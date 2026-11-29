@@ -529,3 +529,51 @@ describe('Hegemonie: kein Leerlauf beim Nachschub', () => {
     for (const e of g.enemies.filter((q) => q.model === 'heg-k')) expect(Math.hypot(e.x - g.px, e.y - g.py)).toBeLessThan(3000);
   });
 });
+
+describe('Hegemonie: Bomber in den Wellen, Torpedoreichweite', () => {
+  type R = { t: number; hegSq?: number; hegBomb?: boolean };
+  it('ab der zweiten Welle kommen Bomberstaffeln auch ohne Träger vom Kartenrand (gegen ein Schiff ab M)', () => {
+    store.clear();
+    const g = new ShooterGame({ level: 3, seed: 3, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship: 'dragon' } } as never, 'heg') as unknown as G & { reinforce: R[]; carrierSpawned: boolean; spawnWave(): void; wave: number };
+    g.resize(390, 780);
+    g.carrierSpawned = true;
+    for (let i = 0; i < 60; i++) g.update(DT);
+    g.enemies = []; g.reinforce.length = 0; g.wave = 1;
+    (g as unknown as { hegWave(i: number, b: boolean): void }).hegWave(1, false);
+    const b = (g.reinforce as R[]).filter((r) => r.hegBomb);
+    expect(b.length).toBeGreaterThanOrEqual(1);
+    for (const r of b) expect([3, 6]).toContain(r.hegSq);
+  });
+  it('gegen einen Jäger (S) ohne Frachter keine Bomberstaffeln in den Wellen', () => {
+    store.clear();
+    const g = new ShooterGame({ level: 5, seed: 3, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship: 'mamba' } } as never, 'heg') as unknown as G & { reinforce: R[] };
+    g.resize(390, 780);
+    for (let i = 0; i < 60; i++) g.update(DT);
+    g.reinforce.length = 0;
+    (g as unknown as { hegWave(i: number, b: boolean): void }).hegWave(3, false);
+    expect((g.reinforce as R[]).some((r) => r.hegBomb)).toBe(false);
+  });
+  it('Torpedos werden aus etwa 1,5 km ausgestoßen', () => {
+    store.clear();
+    const g = new ShooterGame({ level: 3, seed: 3, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship: 'dragon' } } as never, 'heg') as unknown as G & { torpRange: number };
+    expect(g.torpRange).toBeCloseTo(scaledLength(1500, sizeScale()), 0);
+  });
+});
+
+describe('Lenken großer Schiffe', () => {
+  it('Klapperschlange pendelt nicht, wenn der Daumen am rechten Stick leicht zittert', () => {
+    store.clear();
+    const g = new ShooterGame({ level: 1, seed: 3, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship: 'klapperschlange' } } as never, 'pirate') as unknown as G & { aim: unknown; joy: unknown; aimA: number; yawV: number; ctrl: string; fireId: unknown };
+    g.resize(390, 780);
+    g.ctrl = 'zwei';
+    let flips = 0, last = 0;
+    for (let i = 0; i < 60 * 8; i++) {
+      const t = i * DT, a = Math.PI / 2 + 0.05 * Math.sin(t * 37) + 0.03 * Math.sin(t * 23);
+      g.joy = null; g.aim = { id: 2, kx: Math.cos(a) * 0.5, ky: Math.sin(a) * 0.5 };
+      g.update(DT); g.hull = g.shield = 1e6; g.enemies = [];
+      if (t > 4) { const s = Math.abs(g.yawV) > 0.005 ? Math.sign(g.yawV) : 0; if (s && last && s !== last) flips++; if (s) last = s; }
+    }
+    expect(flips).toBe(0);
+    expect(Math.abs(Math.atan2(Math.sin(Math.PI / 2 - g.aimA), Math.cos(Math.PI / 2 - g.aimA)))).toBeLessThan(0.06);
+  });
+});

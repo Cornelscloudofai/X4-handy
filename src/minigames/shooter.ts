@@ -692,7 +692,7 @@ const HB_HP = 6, HB_SH = 3, HB_TORPS = 4, HB_SPEED = 0.85, HB_TURN = 1.0, HB_GAP
  * Torpedo (≈ 13 m – so lang wie die Ladeklappen des Bombers, 14,3 m): Ausstoß nach unten (TORP_DROP s antriebslos), dann
  * Zündung; beschleunigt bis TORP_V und lenkt mit TORP_TURN rad/s. Schaden je Größe des Getroffenen (TORP_CLS). Abschießbar.
  */
-const TORP_LEN = 13, TORP_DROP = 0.6, TORP_V = 230, TORP_ACC = 160, TORP_TURN = 0.75, TORP_DMG = 60, TORP_HP = 14, TORP_LIFE = 11;
+const TORP_LEN = 13, TORP_DROP = 0.6, TORP_V = 300, TORP_ACC = 200, TORP_TURN = 0.75, TORP_DMG = 60, TORP_HP = 14, TORP_RANGE_M = 1500;
 const TORP_CLS: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.3, M: 0.5, L: 1, XL: 1 };
 /**
  * Hegemonie-Jäger (S, ≈ 30 m; Bild 1 122 × 1 402, quadratisch 1 402, Schiff 88 % der Bildhöhe): zwei Laser-Repeater im Bug
@@ -915,11 +915,12 @@ const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown
 const AIM_R = 96;
 /**
  * Zwei Sticks, rechter Stick: bis zum mittleren Ring (AIM_FULL) lenkt er stufenlos – wenig Ausschlag dreht langsam, am
- * Ring mit voller Drehrate, noch ohne zu feuern; erst ab dem äußeren Ring (AIM_FIRE) wird gefeuert.
+ * Ring mit voller Drehrate (kurzes Vibrieren als Rückmeldung), noch ohne zu feuern; erst ab dem äußeren Ring (AIM_FIRE)
+ * wird gefeuert. Zwischen beiden ein deutlicher Abstand, damit man nicht aus Versehen schießt.
  * Schub seitwärts ein Viertel, rückwärts ein Drittel.
  */
-const AIM_FULL = 0.72;
-const AIM_FIRE = 0.88;
+const AIM_FULL = 0.62;
+const AIM_FIRE = 0.9;
 /** Totzone in der Mitte des rechten Sticks */
 const AIM_DEAD = 0.1;
 /**
@@ -929,6 +930,9 @@ const AIM_DEAD = 0.1;
 const LENK_DEAD = 0.1, LENK_FIRE = 0.42;
 /** Lenkstärke 0 … 1 aus dem Ausschlag des rechten Sticks */
 const aimStrength = (ad: number): number => clamp((ad - AIM_DEAD) / (AIM_FULL - AIM_DEAD), 0, 1);
+/** Glättung der Lenkrichtung (s) und Ruhezone (rad) je Schiffsklasse: große Schiffe folgen dem Daumen ruhiger */
+const STEER_TAU: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.04, M: 0.08, L: 0.15, XL: 0.2 };
+const STEER_DEAD: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.004, M: 0.01, L: 0.02, XL: 0.026 };
 const SIDE_THRUST = 1 / 4;
 const BACK_THRUST = 1 / 3;
 const AIM_ASSIST = 0.15;
@@ -1466,7 +1470,7 @@ export class ShooterGame implements MiniGame {
   private bigCd = 0;
   /** Verstärkung einer Welle: kommt einige Sekunden später von anderer Seite */
   /** full: volles Großkampfschiff (zweiter Xenon K der letzten Welle), sonst Großziel */
-  private reinforce: { t: number; kinds: EKind[]; from: number; swarm?: boolean; carrier?: boolean; full?: boolean; /** Hegemonie: Jägerstaffel (Größe) bzw. Schiff */ hegSq?: number; heg?: HegKind }[] = [];
+  private reinforce: { t: number; kinds: EKind[]; from: number; swarm?: boolean; carrier?: boolean; full?: boolean; /** Hegemonie: Jägerstaffel (Größe) bzw. Schiff; Bomberstaffel */ hegSq?: number; heg?: HegKind; hegBomb?: boolean }[] = [];
   /** Elite-Gegner, die in dieser Welle noch kommen, und dafür in Frage kommende Gegner */
   private eliteLeft = 0;
   private eliteRest = 0;
@@ -1838,11 +1842,23 @@ export class ShooterGame implements MiniGame {
    * Bug mit Trägheit auf Richtung a drehen (k: Anteil der vollen Drehrate): Wunschtempo so, dass das Schiff mit seiner
    * Drehbeschleunigung genau am Ziel zum Stehen kommt – kein Überschwingen, kein Zappeln um die Mitte
    */
+  /**
+   * Zum Kurs a drehen. Die Zielrichtung wird geglättet und kleine Abweichungen bleiben unbeachtet (beides wächst mit der
+   * Schiffsgröße): sonst folgt ein träges Schiff jedem Zittern des Daumens und pendelt hin und her
+   */
   private steerTo(a: number, k = 1): void {
-    const err = wrapA(a - this.aimA);
-    if (Math.abs(err) < 0.002) { this.yawWant = 0; return; }
-    this.yawWant = Math.sign(err) * Math.min(this.turnRate * k, Math.sqrt(2 * this.yawAcc * Math.abs(err)) * 0.9);
+    const cls = this.ship.cls, tau = STEER_TAU[cls], db = STEER_DEAD[cls];
+    this.steerGoal = this.steerGoal == null ? a : wrapA(this.steerGoal + wrapA(a - this.steerGoal) * (1 - Math.exp(-this.stepDt / tau)));
+    this.steered = true;
+    const err = wrapA(this.steerGoal - this.aimA);
+    if (Math.abs(err) < Math.max(0.002, db)) { this.yawWant = 0; return; }
+    this.yawWant = Math.sign(err) * Math.min(this.turnRate * k, Math.sqrt(2 * this.yawAcc * (Math.abs(err) - db)) * 0.9);
   }
+  /** geglättete Zielrichtung beim Lenken (null: gerade nicht gelenkt), Bildzeit, in diesem Bild gelenkt, voller Ausschlag */
+  private steerGoal: number | null = null;
+  private stepDt = 1 / 60;
+  private steered = false;
+  private aimFull = false;
 
   private get turnRate(): number { return [3.8, 4.3, 4.8][this.gear.engine - 1] * (1 + 0.1 * this.c('speed')) * this.ship.turn * (1 + this.m('turn')) * (this.sprintT > 0 ? 1.3 : 1); }
   /** Drohnen: aus Verbesserungen, dazu der Begleitjäger der Cobra (immer der letzte) */
@@ -4186,6 +4202,13 @@ export class ShooterGame implements MiniGame {
     if (this.mode === 'endless') for (let q = 0; q < Math.floor(i / 3); q++) sqs.push(HJ_SIZES[Math.min(2, q)]);
     // Wellen 1 und 2 auf Stufe 1: etwas leichter (Aufwärmen)
     if (L === 1 && i === 0) sqs.splice(1);
+    // Bomberstaffeln auch ohne Träger (vom Kartenrand wie die Jäger), sobald es ein Ziel für Torpedos gibt (Frachter, Station,
+    // eigenes Schiff ab M)
+    const bombs: number[] = [];
+    if (i >= 1 && (this.wards.length || this.ship.cls !== 'S')) {
+      if (L >= 2 || i >= 2) bombs.push(L >= 3 && (strong || late) ? 6 : 3);
+      if (L >= 5 && late) bombs.push(3);
+    }
     const ships: HegKind[] = [];
     const corv = i < 1 ? 0 : Math.min(3, (L >= 2 ? 1 : 0) + (L >= 4 ? 1 : 0) + late + strong);
     for (let q = 0; q < corv; q++) ships.push('k');
@@ -4197,10 +4220,11 @@ export class ShooterGame implements MiniGame {
     const first = Math.floor(this.r() * 5);
     this.spawnHegSquadron(sqs[0], first);
     for (let q = 1; q < sqs.length; q++) this.reinforce.push({ t: 3 + q * 4 + this.r() * 2, kinds: ['jaeger'], from: (first + q * 2) % 5, hegSq: sqs[q] });
+    for (const [q, n] of bombs.entries()) this.reinforce.push({ t: 5 + q * 6 + this.r() * 2, kinds: ['jaeger'], from: (first + 3 + q * 2) % 5, hegSq: n, hegBomb: true });
     for (const [q, k] of ships.entries()) this.reinforce.push({ t: (k === 'k' ? 6 : 10) + q * 5 + this.r() * 3, kinds: ['boss'], from: (first + 1 + q * 2) % 5, heg: k });
     this.bannerText = boss ? 'BOSS' : this.mode === 'endless' || !this.counted ? `WELLE ${i + 1}` : `WELLE ${i + 1} VON ${this.nWaves}`;
     const nk = ships.filter((k) => k === 'k').length, nf = ships.filter((k) => k === 'f').length;
-    this.bannerSub = [`Jägerstaffel${sqs.length > 1 ? 'n' : ''} ${sqs.join(' + ')}`, nk ? `${nk > 1 ? `${nk} Korvetten` : 'Korvette'}` : '', nf ? `${nf > 1 ? `${nf} Fregatten` : 'Fregatte'}` : '', ships.includes('z') ? 'Zerstörer – erst die Türme' : '']
+    this.bannerSub = [`Jägerstaffel${sqs.length > 1 ? 'n' : ''} ${sqs.join(' + ')}`, bombs.length ? `Bomberstaffel${bombs.length > 1 ? 'n' : ''} ${bombs.join(' + ')}` : '', nk ? `${nk > 1 ? `${nk} Korvetten` : 'Korvette'}` : '', nf ? `${nf > 1 ? `${nf} Fregatten` : 'Fregatte'}` : '', ships.includes('z') ? 'Zerstörer – erst die Türme' : '']
       .filter(Boolean).join(' · ') + (this.section === 'rocks' ? ' · Asteroidenfeld' : this.section === 'mines' ? ' · Minenfeld' : this.section === 'wracks' ? ' · Wrackfeld (Deckung)' : this.section === 'anomalie' ? ' · Gravitationsanomalie' : this.fogged && i === 0 ? ' · Nebelfeld' : '');
     if (i === 0 && this.place) this.bannerSub = `${this.place.name} · ${this.bannerSub}`;
   }
@@ -4288,9 +4312,10 @@ export class ShooterGame implements MiniGame {
       } else if (st.phase === 'run') {
         const lt = td / (bomb ? TORP_V : HJ_V);
         want = Math.atan2(T.y + T.vy * lt - lead.y, T.x + T.vx * lt - lead.x);
-        if (bomb ? td < this.torpRange : td < HJ_BREAK) {
+        const armed = bomb && m.some((q) => (q.torps ?? 0) > 0);
+        if (armed ? td < this.torpRange : td < HJ_BREAK) {
           // Bomber: alle stoßen ihren Torpedo aus (einer je Anflug), dann abdrehen; Jäger ziehen durch
-          if (bomb) { for (const q of m) this.dropTorpedo(q, T); st.phase = 'pass'; st.t = 0.3; }
+          if (armed) { for (const q of m) this.dropTorpedo(q, T); st.phase = 'pass'; st.t = 0.3; }
           else { st.phase = 'pass'; st.t = 0; }
         }
       } else if (st.phase === 'pass') {
@@ -4369,8 +4394,8 @@ export class ShooterGame implements MiniGame {
     ctx.restore();
   }
 
-  /** Reichweite, aus der die Bomber ihre Torpedos ausstoßen (gut eine Bildschirmbreite: sie fliegen nicht in die Abwehr) */
-  private get torpRange(): number { return sizeScale() === 'bisher' ? 420 : 560; }
+  /** Reichweite, aus der die Bomber ihre Torpedos ausstoßen (≈ 1,5 km: sie fliegen nicht in die Abwehr) */
+  private get torpRange(): number { const sc = sizeScale(); return sc === 'bisher' ? 700 : scaledLength(TORP_RANGE_M, sc); }
   /** Trefferradius eines Torpedos für eigene Geschosse */
   private get torpR(): number { return Math.max(9, this.torpLen * 0.45); }
   private get torpLen(): number { const sc = sizeScale(); return sc === 'bisher' ? 16 : scaledLength(TORP_LEN, sc); }
@@ -4380,7 +4405,7 @@ export class ShooterGame implements MiniGame {
     if (!e.torps || e.torps <= 0) return;
     e.torps--;
     const size = e.r * HB_SCALE, c = Math.cos(e.ang), sn = Math.sin(e.ang), fwd = HB_BAY * size;
-    this.eMissiles.push({ x: e.x + c * fwd, y: e.y + sn * fwd, vx: e.vx * 0.85, vy: e.vy * 0.85, hp: TORP_HP, life: TORP_LIFE, target: T.ward ? 'f' : 'p', wd: T.ward, dmg: TORP_DMG, torp: true, drop: TORP_DROP * (0.85 + this.r() * 0.3), ang: e.ang });
+    this.eMissiles.push({ x: e.x + c * fwd, y: e.y + sn * fwd, vx: e.vx * 0.85, vy: e.vy * 0.85, hp: TORP_HP, life: TORP_DROP + 2 + (this.torpRange * 1.6) / TORP_V, target: T.ward ? 'f' : 'p', wd: T.ward, dmg: TORP_DMG, torp: true, drop: TORP_DROP * (0.85 + this.r() * 0.3), ang: e.ang });
   }
 
   /**
@@ -5322,12 +5347,12 @@ export class ShooterGame implements MiniGame {
       this.pendingSpawn -= dt;
       if (this.pendingSpawn < 0) { this.pendingSpawn = -1; this.spawnWave(); }
     } else if (due) {
-      if (due.hegSq) this.spawnHegSquadron(due.hegSq, due.from);
+      if (due.hegSq) this.spawnHegSquadron(due.hegSq, due.from, { bomber: due.hegBomb });
       else if (due.heg) { const [fx, fy] = this.farPoint(due.from); this.spawnHeg(due.heg, Math.atan2(fy - this.fY, fx - this.fX), 0); }
       else if (due.kinds[0] === 'boss') this.spawnBoss(!due.full, due.from, due.carrier, due.full);
       else this.spawnGroup(due.kinds, due.from, due.swarm);
       this.reinforce = this.reinforce.filter((g) => g !== due);
-      this.floats.add(this.px, this.py - 40, due.hegSq ? `Jägerstaffel im Anflug! (${due.hegSq})` : due.heg ? `${HEG_NAME[due.heg]} im Anflug!` : due.kinds[0] === 'boss' ? (this.side === 'pirate' ? (due.carrier ? 'Piratenträger im Anflug!' : 'Piratenfregatte im Anflug!') : this.side === 'xenon' ? 'Xenon K im Anflug!' : 'Brutschiff im Anflug!') : due.swarm ? (this.side === 'khaak' ? `Cluster im Anflug! (${due.kinds.length})` : `Schwarm im Anflug! (${due.kinds.length})`) : 'Weitere Gruppe im Anflug!', '#ff9aa4', 14);
+      this.floats.add(this.px, this.py - 40, due.hegSq ? `${due.hegBomb ? 'Bomberstaffel' : 'Jägerstaffel'} im Anflug! (${due.hegSq})` : due.heg ? `${HEG_NAME[due.heg]} im Anflug!` : due.kinds[0] === 'boss' ? (this.side === 'pirate' ? (due.carrier ? 'Piratenträger im Anflug!' : 'Piratenfregatte im Anflug!') : this.side === 'xenon' ? 'Xenon K im Anflug!' : 'Brutschiff im Anflug!') : due.swarm ? (this.side === 'khaak' ? `Cluster im Anflug! (${due.kinds.length})` : `Schwarm im Anflug! (${due.kinds.length})`) : 'Weitere Gruppe im Anflug!', '#ff9aa4', 14);
       sfx.alarm();
     } else if (this.wave >= 0 && this.waveCleared && !this.reinforce.length) {
       // Welle besiegt
@@ -5645,6 +5670,9 @@ export class ShooterGame implements MiniGame {
   }
 
   private updatePlayer(dt: number): void {
+    this.stepDt = dt;
+    if (!this.steered) this.steerGoal = null;
+    this.steered = false;
     // Joystick: Richtung = Kurs (der Jäger dreht sich mit begrenzter Rate dorthin), Ausschlag = Schub nach vorn
     // Trägheit wie in der Schwerelosigkeit: Schub beschleunigt in Blickrichtung, ohne Schub driftet der Jäger weiter.
     // Leichter Ausschlag (innerer Ring) dreht nur – so kann man im Driften wenden und nach hinten schießen.
@@ -5682,10 +5710,12 @@ export class ShooterGame implements MiniGame {
       if (this.fireId !== 99) {
         // Lenkachse: über die Feuerlinie quer zur Achse; zwei Sticks: über den Feuerring hinaus
         const fire = a && (this.ctrl === 'lenk' ? this.lenkAxes(a).f > LENK_FIRE : ad > AIM_FIRE) ? a.id : null;
-        // Rückmeldung, sobald der rechte Stick über den Ring geht und die Waffen auslösen: kurzes Vibrieren (wo das
-        // Gerät es erlaubt), leiser Klick und ein Aufleuchten des Rings
-        if (fire !== null && this.fireId === null) { vibrate(25); sfx.tick(); this.ringFlash = 0.25; }
-        if (fire === null && this.fireId !== null) vibrate(8);
+        // Rückmeldung: Vibrieren, sobald die volle Drehrate erreicht ist (mittlerer Ring) – darüber hinaus feuert man; beim
+        // Auslösen der Waffen ein leiser Klick und ein Aufleuchten des Rings
+        const full = !!a && this.ctrl !== 'lenk' && ad >= AIM_FULL;
+        if (full && !this.aimFull) vibrate(20);
+        this.aimFull = full;
+        if (fire !== null && this.fireId === null) { sfx.tick(); this.ringFlash = 0.25; }
         this.fireId = fire;
       }
       thr = clamp((defl - 0.12) / 0.88, 0, 1);

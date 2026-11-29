@@ -82,12 +82,14 @@ in Ordnung und **kein Grund, ihn abzuschwächen**. Balance, genaue Rolle und Geg
   Werte `CARRIER_*` in `src/minigames/shooter.ts`.
 - **Schwerer Bomber** (`heg-bomber-ki`, ≈ 45 m): Hülle ×6, Schild ×3 eines Jägers, kräftige Beschleunigung, träge Kurven.
   Staffeln zu 3 oder 6 im Dreieck. Ziele: Frachter und Stationen, sonst dein Schiff ab Klasse M (gegen einen Jäger bleibt
-  die Bomberstaffel daheim). Geradliniger Anflug, aus ≈ 560 px stößt jeder Bomber genau einen Torpedo aus, dann abdrehen,
-  sammeln, neuer Anflug; vier Torpedos Vorrat, danach heim zum Aufmunitionieren. Zwei leichte Bugkanonen, kein Heckgeschütz.
+  die Bomberstaffel daheim). Geradliniger Anflug, aus ≈ 1,5 km stößt jeder Bomber genau einen Torpedo aus, dann abdrehen,
+  sammeln, neuer Anflug; vier Torpedos Vorrat, danach heim zum Aufmunitionieren (ohne Träger greifen sie danach mit den Bugkanonen an).
+  Bomberstaffeln kommen auch ohne Träger in den Wellen vom Kartenrand (ab Welle 2, Stufe 1 ab Welle 3; nur wenn es ein
+  Torpedoziel gibt: Frachter, Station oder dein Schiff ab M). Zwei leichte Bugkanonen, kein Heckgeschütz.
   Werte `HB_*`.
 - **Torpedo** (`heg-torpedo-ki`, ≈ 13 m – so lang wie die Ladeklappen des Bombers, 14,3 m): wird nach unten ausgestoßen
   (0,6 s antriebslos, kleiner und dunkler unter dem Bomber), dann zündet der Antrieb (Blitz, Cyan-Flamme); beschleunigt auf
-  230 und lenkt träge (0,75 rad/s) – große Schiffe trifft er sicher, wendige können ausweichen. Abschießbar (Hülle 14, auch
+  300 und lenkt träge (0,75 rad/s) – große Schiffe trifft er sicher, wendige können ausweichen. Abschießbar (Hülle 14, auch
   von den eigenen Türmen). Schaden 60 × Gegnerstärke: voll gegen Frachter, Stationen und L/XL, halb gegen M, 30 % gegen S.
   Werte `TORP_*`.
 - **Test-Schalter** im Kampf-Reiter (Entwicklung, auch in Runden gegen andere Fraktionen): „Test: Hegemonie“ – Aus,
