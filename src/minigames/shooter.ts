@@ -5312,6 +5312,11 @@ export class ShooterGame implements MiniGame {
     // Zerstörer einzeln; der verborgene Träger zählt nie mit
     const bigRoom = this.bigCd <= 0 && this.enemies.filter((q) => q.kind === 'boss' && !q.nest && !q.hive && !q.model).length < this.maxBigs;
     const hegRoom = (k: HegKind) => k !== 'z' || !this.enemies.some((q) => q.model === 'heg');
+    // Hegemonie: ist kein Gegner der Welle mehr im Feld, kommt der nächste Nachschub sofort (kein Warten auf den Zeitplan)
+    if (this.side === 'heg' && this.reinforce.length && this.pendingSpawn < 0 && !this.enemies.some((q) => !q.parent && !q.carried && q.model !== 'heg-c')) {
+      const next = Math.min(...this.reinforce.map((g) => g.t));
+      if (next > this.waveT) this.waveT = next;
+    }
     const due = this.enemies.length < this.fieldCap + 4 ? this.reinforce.find((g) => this.waveT >= g.t && (g.kinds[0] !== 'boss' || (g.heg ? hegRoom(g.heg) : bigRoom))) : undefined;
     if (this.pendingSpawn >= 0) {
       this.pendingSpawn -= dt;
