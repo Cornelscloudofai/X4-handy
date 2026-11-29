@@ -8,8 +8,12 @@
 // Endlos-Modus: Wellen ohne Ende, alle fünf Wellen ein Boss.
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
-import { playGameTrack, type GameTrack } from '../audio/music';
+import { playGameTrack, playOneOf, type GameTrack, type LoopPoints } from '../audio/music';
 import invasionUrl from '../assets/music/kampf-invasion.mp3';
+import armadaUrl from '../assets/music/kampf-hegemonie-iron-armada.mp3';
+import chitinUrl from '../assets/music/kampf-khaak-chitin-crystal.mp3';
+import swarmUrl from '../assets/music/kampf-khaak-swarm-protocol.mp3';
+import hiveUrl from '../assets/music/kampf-khaak-hive-cluster.mp3';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
@@ -930,6 +934,18 @@ const AIM_DEAD = 0.1;
 const LENK_DEAD = 0.1, LENK_FIRE = 0.42;
 /** Lenkstärke 0 … 1 aus dem Ausschlag des rechten Sticks */
 const aimStrength = (ad: number): number => clamp((ad - AIM_DEAD) / (AIM_FULL - AIM_DEAD), 0, 1);
+/**
+ * Schleifen der Kampfmusik (s): Ende kurz vor dem Ausklang, Anfang nach der Einleitung an der Taktgrenze, deren Klangbild
+ * (Bass, Mitten, Höhen der 8 s davor) dem Ende am ähnlichsten ist; Überblendung zwei Takte. Ermittelt aus den Taktkarten
+ * (*.beats.json, scripts/analyze-beats.mjs); Ähnlichkeit 0,83–0,95.
+ */
+const COMBAT_LOOPS: Record<'armada' | 'chitin' | 'swarm' | 'hive' | 'invasion', LoopPoints> = {
+  armada: { loopStart: 19.911, loopEnd: 171.491, fade: 3.623 },
+  chitin: { loopStart: 23.266, loopEnd: 151.777, fade: 4.364 },
+  swarm: { loopStart: 10.321, loopEnd: 161.367, fade: 3.529 },
+  hive: { loopStart: 58.712, loopEnd: 158.29, fade: 3.529 },
+  invasion: { loopStart: 76.684, loopEnd: 177.505, fade: 3.81 },
+};
 /** Glättung der Lenkrichtung (s) und Ruhezone (rad) je Schiffsklasse: große Schiffe folgen dem Daumen ruhiger */
 const STEER_TAU: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.04, M: 0.08, L: 0.15, XL: 0.2 };
 const STEER_DEAD: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.004, M: 0.01, L: 0.02, XL: 0.026 };
@@ -1131,7 +1147,13 @@ export class ShooterGame implements MiniGame {
   /** Kampfmusik „Invasion“: startet mit dem Spiel, pausiert mit ihm und blendet am Ende aus */
   private track: GameTrack | null = null;
   phase(p: 'play' | 'pause' | 'end'): void {
-    if (p === 'play') { if (this.track) this.track.resume(); else this.track = playGameTrack(invasionUrl, 0.7); }
+    if (p === 'play') {
+      if (this.track) this.track.resume();
+      // Kampfmusik je Gegner; die Stücke laufen mit überblendeter Schleife (Schleifenpunkte auf Taktgrenzen, siehe COMBAT_LOOPS)
+      else if (this.side === 'heg') this.track = playGameTrack(armadaUrl, 0.7, COMBAT_LOOPS.armada);
+      else if (this.side === 'khaak') this.track = playOneOf('kampf-khaak', [chitinUrl, swarmUrl, hiveUrl], 0.7, { [chitinUrl]: COMBAT_LOOPS.chitin, [swarmUrl]: COMBAT_LOOPS.swarm, [hiveUrl]: COMBAT_LOOPS.hive });
+      else this.track = playGameTrack(invasionUrl, 0.7, COMBAT_LOOPS.invasion);
+    }
     else if (p === 'pause') this.track?.pause();
     else { this.track?.stop(3); this.track = null; }
     // keine Taste und kein Feuer „hängen“ lassen, wenn das Spiel unterbrochen wird
