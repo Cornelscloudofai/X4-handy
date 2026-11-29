@@ -513,3 +513,19 @@ describe('Träger, Bomber und Torpedo der Hegemonie', () => {
     void c;
   });
 });
+
+describe('Hegemonie: kein Leerlauf beim Nachschub', () => {
+  it('Korvetten und Fregatten kommen ohne Wartezeit nacheinander, der verborgene Träger blockiert nichts', () => {
+    store.clear();
+    const g = new ShooterGame({ level: 3, seed: 2, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship: 'dragon' } } as never, 'heg') as unknown as G & { reinforce: { t: number; kinds: string[]; from: number; heg?: string }[]; spawnCarrier(): void; waveT: number };
+    g.resize(390, 780);
+    for (let i = 0; i < 60; i++) g.update(DT);
+    g.spawnCarrier();
+    g.reinforce.push({ t: 0, kinds: ['boss'], from: 0, heg: 'k' }, { t: 0, kinds: ['boss'], from: 1, heg: 'k' }, { t: 0, kinds: ['boss'], from: 2, heg: 'f' });
+    for (let i = 0; i < 60 * 2; i++) { g.update(DT); g.hull = g.shield = 100; }
+    expect(g.enemies.filter((e) => e.model === 'heg-k').length).toBe(2);
+    expect(g.enemies.filter((e) => e.model === 'heg-f').length).toBe(1);
+    // nah genug, dass man sie nicht lange suchen muss
+    for (const e of g.enemies.filter((q) => q.model === 'heg-k')) expect(Math.hypot(e.x - g.px, e.y - g.py)).toBeLessThan(3000);
+  });
+});

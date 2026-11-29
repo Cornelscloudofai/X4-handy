@@ -66,7 +66,9 @@ in Ordnung und **kein Grund, ihn abzuschwächen**. Balance, genaue Rolle und Geg
   Kulisse „Aufmarschgebiet“ (stahlblauer Nebel, Gasriese, Wracks). Wellen: Stufe 1 eine Staffel (6), dann mehr und größere
   Staffeln je Stufe (Stufe 5: 15 + 10 + 6 und mehr), ab der zweiten Welle Korvetten (ab Stufe 2), Fregatten (ab Stufe 3
   oder mit starkem Schiff); in der letzten Welle der Zerstörer (Stufe 1 mit einem Jäger: eine Fregatte). Zusammenstellung
-  vorläufig (`hegWave`).
+  vorläufig (`hegWave`). Korvetten und Fregatten kommen ohne Wartezeit nacheinander (nicht wie Großkampfschiffe einzeln mit
+  15 s Sperre), knapp außerhalb der eigenen Reichweite und schneller (Korvette ×2,4, Fregatte ×1,6 des Boss-Tempos);
+  nur der Zerstörer kommt einzeln, der verborgene Träger blockiert keinen Nachschub.
 - **Träger** (`heg-traeger-ki`, ≈ 1 050 m): Staffelbasis, kein Artillerieschiff – nur acht M-Zwillingsgeschütze als Flak auf
   den kleinen Sockeln. Taucht ab Welle 2 (jede Stufe) mit 50 % Chance je Welle auf, höchstens einer je Runde; steht
   verborgen abseits am Kartenrand und wird nicht angekündigt. Er ist kein Boss und zählt nicht für das Ende einer Welle –

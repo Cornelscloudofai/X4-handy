@@ -675,6 +675,8 @@ const HEG_SHIPS: Record<HegKind, { model: 'heg' | 'heg-f' | 'heg-k' | 'heg-c'; w
 /** Start- und Landebuchten des Trägers im Bild (je zwei an jeder Seite, öffnen nach außen) */
 const HEG_BAYS: [number, number][] = [[160, 683], [630, 683], [152, 1185], [640, 1185]];
 /** Träger: Auffüllen einer heimgekehrten Jägerstaffel, Aufmunitionieren der Bomber, Ersatz einer vernichteten Staffel (s) */
+/** Tempo von Korvette und Fregatte der Hegemonie gegenüber dem Boss-Grundwert (45) */
+const HEG_K_SPEED = 2.4, HEG_F_SPEED = 1.6;
 const CARRIER_REFIT = 20, CARRIER_REARM = 15, CARRIER_REBUILD = 45;
 /** Chance je Welle ab Welle 2, dass ein Träger auftaucht (höchstens einer je Runde); vorläufig */
 const CARRIER_CHANCE = 0.5;
@@ -4496,7 +4498,8 @@ export class ShooterGame implements MiniGame {
     const sc = sizeScale(), len = sc === 'bisher' ? 420 * (S.len / 950) : scaledLength(S.len, sc);
     const size = (len * S.h) / S.hull, k = size / S.h;
     const big = sc === 'bisher' ? 420 : scaledLength(950, sc);
-    const dist = Math.max(2200, big * 0.6 + this.ownReach + this.ship.size * 0.5 + 500) + (kind === 'z' ? 0 : big * 0.3), m = len * 0.6 + 500;
+    // Zerstörer weit draußen; Korvetten und Fregatten knapp außerhalb der eigenen Reichweite – sonst sucht man sie lange
+    const dist = kind === 'z' ? Math.max(2200, big * 0.6 + this.ownReach + this.ship.size * 0.5 + 500) : Math.max(1300, len * 0.6 + this.ownReach + this.ship.size * 0.5 + 350), m = len * 0.6 + 500;
     const sx = -Math.sin(a) * lat * big * 0.35, sy = Math.cos(a) * lat * big * 0.35;
     const x = clamp(pos ? pos[0] : this.fX + Math.cos(a) * dist + sx, m, this.WW - m), y = clamp(pos ? pos[1] : this.fY + Math.sin(a) * dist + sy, m, this.WH - m);
     const b = this.makeEnemy('boss', x, y);
@@ -5305,8 +5308,11 @@ export class ShooterGame implements MiniGame {
     // Großkampfschiffe (Xenon K, Fregatte, Brutschiff): höchstens eines zugleich (ab Stufe 4 zwei), nach einem Abschuss
     // eine kurze Pause – ein wartendes kommt erst, wenn Platz ist
     this.bigCd = Math.max(0, this.bigCd - dt);
-    const bigRoom = this.bigCd <= 0 && this.enemies.filter((q) => q.kind === 'boss' && !q.nest && !q.hive).length < this.maxBigs;
-    const due = this.enemies.length < this.fieldCap + 4 ? this.reinforce.find((g) => this.waveT >= g.t && (g.kinds[0] !== 'boss' || bigRoom)) : undefined;
+    // Großkampfschiffe nacheinander – die Schiffe der Hegemonie nicht: Korvetten und Fregatten kommen wie Gruppen, nur der
+    // Zerstörer einzeln; der verborgene Träger zählt nie mit
+    const bigRoom = this.bigCd <= 0 && this.enemies.filter((q) => q.kind === 'boss' && !q.nest && !q.hive && !q.model).length < this.maxBigs;
+    const hegRoom = (k: HegKind) => k !== 'z' || !this.enemies.some((q) => q.model === 'heg');
+    const due = this.enemies.length < this.fieldCap + 4 ? this.reinforce.find((g) => this.waveT >= g.t && (g.kinds[0] !== 'boss' || (g.heg ? hegRoom(g.heg) : bigRoom))) : undefined;
     if (this.pendingSpawn >= 0) {
       this.pendingSpawn -= dt;
       if (this.pendingSpawn < 0) { this.pendingSpawn = -1; this.spawnWave(); }
@@ -6552,7 +6558,7 @@ export class ShooterGame implements MiniGame {
         }
         const wl = Math.hypot(wx, wy);
         want = Math.atan2(wy, wx);
-        sp = s.speed * clamp(wl, 0, 1);
+        sp = s.speed * clamp(wl, 0, 1) * (e.model === 'heg-k' ? HEG_K_SPEED : e.model === 'heg-f' ? HEG_F_SPEED : 1);
       }
       if (e.hold) sp = 0;
       if (e.elite === 'gepanzert') sp *= 0.7;
@@ -7879,7 +7885,7 @@ export class ShooterGame implements MiniGame {
     // Türme gehen mit dem Schiff unter
     for (const q of this.enemies) if (q.parent === e) this.explode(q.x, q.y, '#ffb070', 0.6, false, this.visualR(q) * 0.9);
     this.enemies = this.enemies.filter((q) => q !== e && q.parent !== e);
-    if (e.kind === 'boss' && !e.nest && !e.hive) this.bigCd = 15;
+    if (e.kind === 'boss' && !e.nest && !e.hive && !e.model) this.bigCd = 15;
     // Explosion in der Größe des Schiffsbilds; große Schiffe (Korvetten aufwärts) brechen in einer Folge von Explosionen
     // auseinander, bevor sie verglühen – statt sich einfach in Luft aufzulösen
     const vis = this.visualR(e);
