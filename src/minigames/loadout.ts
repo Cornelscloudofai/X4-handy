@@ -1260,12 +1260,12 @@ export function setFoesTest(on: boolean): void {
 }
 const HEG_TEST_KEY = 'x4-sektorbau-hegemonie-test';
 /** Test der Hegemonie: welche Schiffe auftauchen – Jägerstaffel, Korvette, Fregatte, Zerstörer oder ein Verband aus allen ('' = aus) */
-export type HegTestMode = '' | 'j' | 'k' | 'f' | 'z' | 'alle';
+export type HegTestMode = '' | 'j' | 'k' | 'f' | 'z' | 'c' | 'alle';
 export function hegTestMode(): HegTestMode {
   try {
     const v = globalThis.localStorage?.getItem(HEG_TEST_KEY) ?? '';
     // früher nur an/aus: '1' war der Zerstörer
-    return v === '1' ? 'z' : v === 'j' || v === 'k' || v === 'f' || v === 'z' || v === 'alle' ? v : '';
+    return v === '1' ? 'z' : v === 'j' || v === 'k' || v === 'f' || v === 'c' || v === 'z' || v === 'alle' ? v : '';
   } catch { return ''; }
 }
 export function setHegTestMode(m: HegTestMode): void {

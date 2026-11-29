@@ -1,5 +1,5 @@
 // Vorschau des Kampfes für Screenshots an den Nutzer – immer mit der Zwei-Stick-Steuerung (die er meist nutzt).
-//   node scripts/kampf-vorschau.mjs <ausgabe.png> [--quer] [--ship dragon] [--weapon plasma] [--side pirates] [--secs 2] [--ohne-sticks] [--heg [abstand]] [--heg-typ k|f|z|alle] [--zoom 0.4]
+//   node scripts/kampf-vorschau.mjs <ausgabe.png> [--quer] [--ship dragon] [--weapon plasma] [--side pirates] [--secs 2] [--ohne-sticks] [--heg [abstand]] [--heg-typ j|k|f|z|c|alle] [--zoom 0.4]
 //   --heg: Testgegner der neuen Fraktion (Hegemonie; --heg-typ: Korvette, Fregatte, Zerstörer oder Verband); das eigene
 //   Schiff steht im Abstand (Standard 700) vor dem Schiff (beim Verband vor dem Zerstörer)
 // Baut nicht selbst: vorher `npx vite build`.
@@ -31,7 +31,7 @@ await page.click('#minigame [data-mg="start"]');
 await page.evaluate((n) => { const g = window.__mg.game; for (let i = 0; i < 60 * n; i++) { g.autopilot(); g.update(1 / 60); } }, heg ? 0.3 : secs);
 // Zerstörer: eigenes Schiff vor ihn stellen, Gegner der Welle entfernen, dann die Geschütze eine Weile feuern lassen
 if (heg) await page.evaluate(([d, n, z, t]) => {
-  const g = window.__mg.game, model = { k: 'heg-k', f: 'heg-f' }[t] ?? 'heg';
+  const g = window.__mg.game, model = { k: 'heg-k', f: 'heg-f', c: 'heg-c' }[t] ?? 'heg';
   for (let i = 0; i < 60 * 20 && !g.enemies.some((e) => e.model === model); i++) g.update(1 / 60);
   const b = g.enemies.find((e) => e.model === model);
   g.enemies = g.enemies.filter((e) => t === 'alle' ? e.model || e.parent?.model : e === b || e.parent === b); g.reinforce.length = 0;

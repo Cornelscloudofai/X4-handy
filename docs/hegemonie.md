@@ -67,8 +67,29 @@ in Ordnung und **kein Grund, ihn abzuschwächen**. Balance, genaue Rolle und Geg
   Staffeln je Stufe (Stufe 5: 15 + 10 + 6 und mehr), ab der zweiten Welle Korvetten (ab Stufe 2), Fregatten (ab Stufe 3
   oder mit starkem Schiff); in der letzten Welle der Zerstörer (Stufe 1 mit einem Jäger: eine Fregatte). Zusammenstellung
   vorläufig (`hegWave`).
+- **Träger** (`heg-traeger-ki`, ≈ 1 050 m): Staffelbasis, kein Artillerieschiff – nur acht M-Zwillingsgeschütze als Flak auf
+  den kleinen Sockeln. Taucht ab Welle 2 (jede Stufe) mit 50 % Chance je Welle auf, höchstens einer je Runde; steht
+  verborgen abseits am Kartenrand und wird nicht angekündigt. Er ist kein Boss und zählt nicht für das Ende einer Welle –
+  ebenso seine Staffeln. Auf Karte, Pfeilen und Lagekarte erscheint er erst, wenn er aufgeklärt ist (Waffenreichweite plus
+  600 oder im Bild; im Nebel nach der Sichtlogik). Rückkehrende Staffeln kann man verfolgen.
+  Staffelplätze: drei Jägerstaffeln und eine Bomberstaffel gleichzeitig (gegen ein Schiff ab L zwei Bomberstaffeln);
+  Größe wächst mit Stufe, Welle und eigener Stärke (Jäger 6/10/15, Bomber 3/6). Start und Landung an den vier seitlichen
+  Buchten im Wechsel. Eine Staffel, die auf ein Drittel geschrumpft ist (Bomber auch ohne Torpedos), fliegt heim und startet
+  nach dem Auffüllen voll neu (Jäger 20 s, Bomber 15 s); eine vernichtete wird nach 45 s ersetzt. Heimkehrende und
+  auffüllende Staffeln belegen ihren Platz. Fällt der Träger, gibt es keinen Ersatz; gestartete Schiffe kämpfen weiter.
+  Werte `CARRIER_*` in `src/minigames/shooter.ts`.
+- **Schwerer Bomber** (`heg-bomber-ki`, ≈ 45 m): Hülle ×6, Schild ×3 eines Jägers, kräftige Beschleunigung, träge Kurven.
+  Staffeln zu 3 oder 6 im Dreieck. Ziele: Frachter und Stationen, sonst dein Schiff ab Klasse M (gegen einen Jäger bleibt
+  die Bomberstaffel daheim). Geradliniger Anflug, aus ≈ 560 px stößt jeder Bomber genau einen Torpedo aus, dann abdrehen,
+  sammeln, neuer Anflug; vier Torpedos Vorrat, danach heim zum Aufmunitionieren. Zwei leichte Bugkanonen, kein Heckgeschütz.
+  Werte `HB_*`.
+- **Torpedo** (`heg-torpedo-ki`, ≈ 13 m – so lang wie die Ladeklappen des Bombers, 14,3 m): wird nach unten ausgestoßen
+  (0,6 s antriebslos, kleiner und dunkler unter dem Bomber), dann zündet der Antrieb (Blitz, Cyan-Flamme); beschleunigt auf
+  230 und lenkt träge (0,75 rad/s) – große Schiffe trifft er sicher, wendige können ausweichen. Abschießbar (Hülle 14, auch
+  von den eigenen Türmen). Schaden 60 × Gegnerstärke: voll gegen Frachter, Stationen und L/XL, halb gegen M, 30 % gegen S.
+  Werte `TORP_*`.
 - **Test-Schalter** im Kampf-Reiter (Entwicklung, auch in Runden gegen andere Fraktionen): „Test: Hegemonie“ – Aus,
-  Staffel (10), Korvette, Fregatte, Zerstörer oder Verband (Zerstörer, Fregatte, zwei Korvetten, eine Staffel aus 6); fliegen in jeder Kampfrunde von Anfang an heran. Vorschau:
+  Staffel (10), Korvette, Fregatte, Zerstörer, Träger (verborgen) oder Verband (Zerstörer, Fregatte, zwei Korvetten, eine Staffel aus 6); fliegen in jeder Kampfrunde von Anfang an heran. Vorschau:
   `node scripts/kampf-vorschau.mjs bild.png --heg 900 --heg-typ f --zoom 0.4`.
 
 ## Vorschlag Spielweise (noch nicht umgesetzt)

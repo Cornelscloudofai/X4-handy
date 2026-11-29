@@ -186,7 +186,9 @@ interface Enemy {
   /** Zwillingsgeschütz: letztes Ziel (für den laufenden Stoß) */
   splitTg?: { x: number; y: number; vx: number; vy: number };
   /** Bauart eines Großkampfschiffs aus einer anderen Fraktion (heg: Zerstörer der Hegemonie, Test) */
-  model?: 'heg' | 'heg-f' | 'heg-k' | 'heg-j';
+  model?: 'heg' | 'heg-f' | 'heg-k' | 'heg-j' | 'heg-b' | 'heg-c';
+  /** Hegemonie: vom Träger gestartet (zählt nicht für das Ende der Welle); Torpedos an Bord (Bomber); Träger noch nicht aufgeklärt */
+  carried?: boolean; torps?: number; unseen?: boolean;
   /** Hegemonie-Jäger: Staffel (Nummer), Takt der Repeater, nächstes Rohr */
   sq?: number; hjCd?: number; hjSide?: number;
   /** Bugwaffen der Hegemonie-Korvette und -Fregatte: Takt, nächste Mündung, Schuss im Feuerstoß */
@@ -339,7 +341,7 @@ interface Missile { /** Kampfprotokoll: Quelle */ src?: string; x: number; y: nu
 /** Senkrechtstart aus dem Silo: Steigen und Überkippen (Sekunden) */
 const SILO_RISE = 1.1;
 /** Gegnerische Lenkrakete: kann abgeschossen werden */
-interface EMissile { x: number; y: number; vx: number; vy: number; hp: number; life: number; target: 'f' | 'p'; wd?: Ward; /** Schaden beim Einschlag */ dmg: number; /** leichte Rakete aus der Salve eines Raketenboots: kleiner, schneller, schwächer */ small?: boolean }
+interface EMissile { x: number; y: number; vx: number; vy: number; hp: number; life: number; target: 'f' | 'p'; wd?: Ward; /** Schaden beim Einschlag */ dmg: number; /** leichte Rakete aus der Salve eines Raketenboots: kleiner, schneller, schwächer */ small?: boolean; /** Torpedo der Hegemonie-Bomber: Ausstoß (Restzeit bis zur Zündung), Kurs */ torp?: boolean; drop?: number; ang?: number }
 /** Fundstücke; „ammo“ = Munitionskiste (selten): füllt das Raketenlager ganz */
 interface Pickup { x: number; y: number; kind: 'repair' | 'shield' | 'missile' | 'ammo'; life: number }
 interface Rock {
@@ -646,7 +648,7 @@ const WING_REPAIR = 14;
 const HEG_Z_M: [number, number][] = [[307, 233], [484, 233], [282, 327], [512, 327], [221, 538], [571, 538], [300, 1203], [490, 1203], [214, 1286], [579, 1286]];
 export const HEG_Z_L: [number, number][] = [[193, 623], [598, 623], [183, 745], [611, 745], [183, 867], [611, 867]];
 export const HEG_Z_XL: [number, number][] = [[396, 418], [396, 682], [396, 1330]];
-type HegKind = 'z' | 'f' | 'k';
+type HegKind = 'z' | 'f' | 'k' | 'c';
 type HegBow = { muz: [number, number][]; gap: number; burst?: number; pause: number; v: number; dmg: number; range: number; cone: number; spread: number; color: string; w: number; flash: number };
 /**
  * Schiffe der Hegemonie (Bildmaße, Rumpflänge im Bild, Länge in m, Sockel, Bugwaffen; vorläufige Werte):
@@ -655,7 +657,7 @@ type HegBow = { muz: [number, number][]; gap: number; burst?: number; pause: num
  * - Korvette 150 m: 4 M, dazu vier Bugkanonen mit mittlerem Tempo
  * mD: Durchmesser der M-Sockel in m (Turm so groß wie sein Sockel); hp, sh: Anteil am Bosswert
  */
-const HEG_SHIPS: Record<HegKind, { model: 'heg' | 'heg-f' | 'heg-k'; w: number; h: number; hull: number; len: number; M: [number, number][]; L: [number, number][]; XL: [number, number][]; mD: number; hp: number; sh: number; bow?: HegBow }> = {
+const HEG_SHIPS: Record<HegKind, { model: 'heg' | 'heg-f' | 'heg-k' | 'heg-c'; w: number; h: number; hull: number; len: number; M: [number, number][]; L: [number, number][]; XL: [number, number][]; mD: number; hp: number; sh: number; bow?: HegBow }> = {
   z: { model: 'heg', w: 793, h: 1983, hull: 1976, len: 950, M: HEG_Z_M, L: HEG_Z_L, XL: HEG_Z_XL, mD: (36 / 1976) * 950, hp: 1.5, sh: 0.6 },
   f: {
     model: 'heg-f', w: 793, h: 1983, hull: 1889, len: 420, M: [[256, 555], [535, 556], [247, 1313], [546, 1313]], L: [[206, 1007], [589, 1007]], XL: [], mD: (70 / 1889) * 420, hp: 0.6, sh: 0.4,
@@ -665,7 +667,31 @@ const HEG_SHIPS: Record<HegKind, { model: 'heg' | 'heg-f' | 'heg-k'; w: number; 
     model: 'heg-k', w: 763, h: 2060, hull: 1967, len: 150, M: [[270, 720], [493, 720], [208, 1408], [552, 1408]], L: [], XL: [], mD: (175 / 1967) * 150, hp: 0.25, sh: 0.25,
     bow: { muz: [[270, 280], [460, 280], [305, 280], [494, 280]], gap: 0.3, pause: 0, v: 520, dmg: 3.5, range: 750, cone: 0.3, spread: 0.04, color: '#ffb46a', w: 2.4, flash: 7 },
   },
+  // Träger ≈ 1 050 m (Bild 793 × 1 983, Rumpf y 6 … 1 954): nur leichte Flak – acht M-Zwillingsgeschütze auf den kleinen Sockeln
+  c: {
+    model: 'heg-c', w: 793, h: 1983, hull: 1948, len: 1050, M: [[253, 300], [540, 300], [158, 518], [633, 518], [153, 955], [640, 955], [158, 1485], [636, 1485]], L: [], XL: [], mD: (40 / 1948) * 1050, hp: 1.3, sh: 0.6,
+  },
 };
+/** Start- und Landebuchten des Trägers im Bild (je zwei an jeder Seite, öffnen nach außen) */
+const HEG_BAYS: [number, number][] = [[160, 683], [630, 683], [152, 1185], [640, 1185]];
+/** Träger: Auffüllen einer heimgekehrten Jägerstaffel, Aufmunitionieren der Bomber, Ersatz einer vernichteten Staffel (s) */
+const CARRIER_REFIT = 20, CARRIER_REARM = 15, CARRIER_REBUILD = 45;
+/** Chance je Welle ab Welle 2, dass ein Träger auftaucht (höchstens einer je Runde); vorläufig */
+const CARRIER_CHANCE = 0.5;
+/**
+ * Schwerer Bomber (S, ≈ 45 m; Bild 1 024 × 1 536, Rumpf 99 % der Höhe): robust (Hülle ×HB_HP), kräftige Beschleunigung, träge
+ * Kurven. Staffeln zu 3 oder 6 (Dreieck); je Anflug stößt jeder Bomber genau einen Torpedo aus, Vorrat HB_TORPS. Zwei leichte
+ * Bugkanonen (Mündungen ±6,5 % seitlich, 33 % vor der Mitte), kein Heckgeschütz. Torpedo aus der Mitte der Ladeklappen (2 % vor
+ * der Mitte). Werte vorläufig.
+ */
+const HB_SCALE = 3.6, HB_FILL = 0.99, HB_LEN = 45, HB_LAT = 0.065, HB_FWD = 0.33, HB_BAY = 0.02;
+const HB_HP = 6, HB_SH = 3, HB_TORPS = 4, HB_SPEED = 0.85, HB_TURN = 1.0, HB_GAP = 0.28, HB_DMG = 1.6, HB_GUN_RANGE = 380;
+/**
+ * Torpedo (≈ 13 m – so lang wie die Ladeklappen des Bombers, 14,3 m): Ausstoß nach unten (TORP_DROP s antriebslos), dann
+ * Zündung; beschleunigt bis TORP_V und lenkt mit TORP_TURN rad/s. Schaden je Größe des Getroffenen (TORP_CLS). Abschießbar.
+ */
+const TORP_LEN = 13, TORP_DROP = 0.6, TORP_V = 230, TORP_ACC = 160, TORP_TURN = 0.75, TORP_DMG = 60, TORP_HP = 14, TORP_LIFE = 11;
+const TORP_CLS: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.3, M: 0.5, L: 1, XL: 1 };
 /**
  * Hegemonie-Jäger (S, ≈ 30 m; Bild 1 122 × 1 402, quadratisch 1 402, Schiff 88 % der Bildhöhe): zwei Laser-Repeater im Bug
  * (Mündungen ±6,3 % seitlich, 40 % vor der Mitte), sehr hohe Feuerrate wie ein schnelles MG – abwechselnd links/rechts alle
@@ -674,7 +700,7 @@ const HEG_SHIPS: Record<HegKind, { model: 'heg' | 'heg-f' | 'heg-k'; w: number; 
  * Fällt der Führer, übernimmt der nächste. Werte vorläufig.
  */
 /** Anzeigenamen der Hegemonie-Schiffe */
-const HEG_NAME: Record<HegKind, string> = { z: 'Zerstörer', f: 'Fregatte', k: 'Korvette' };
+const HEG_NAME: Record<HegKind, string> = { z: 'Zerstörer', f: 'Fregatte', k: 'Korvette', c: 'Träger' };
 const HJ_SCALE = 3.6, HJ_FILL = 0.88, HJ_LEN = 30, HJ_LAT = 0.063, HJ_FWD = 0.4;
 const HJ_GAP = 0.06, HJ_V = 650, HJ_DMG = 0.7, HJ_RANGE = 430, HJ_CONE = 0.2, HJ_BREAK = 200, HJ_TURN = 1.7, HJ_SPEED = 1.1;
 /** Staffelgrößen (Dreieckszahlen: 3, 4 oder 5 Reihen) */
@@ -1367,7 +1393,11 @@ export class ShooterGame implements MiniGame {
    * Staffeln der Hegemonie-Jäger: Mitglieder in Reihenfolge (das erste ist der Staffelführer; fällt er, rückt das nächste
    * nach), Angriffsphase des Führers (Anflug – Durchziehen – Ausholen) und der Punkt, zu dem er ausholt
    */
-  private hegSqs = new Map<number, { m: Enemy[]; phase: 'run' | 'pass' | 'extend'; t: number; ex: number; ey: number; side: 1 | -1 }>();
+  private hegSqs = new Map<number, { m: Enemy[]; phase: 'run' | 'pass' | 'extend'; t: number; ex: number; ey: number; side: 1 | -1; n0: number; bomber?: boolean; carrier?: Enemy; home?: boolean; fired?: boolean }>();
+  /** Träger der Hegemonie: Staffelplätze (Art, Zustand, Restzeit, gestartete Staffel), nächste Startbucht */
+  private carriers: { e: Enemy; slots: { type: 'j' | 'b'; state: 'ready' | 'out' | 'home' | 'refit' | 'rebuild'; t: number; sq?: number }[]; bay: number }[] = [];
+  /** in dieser Runde schon ein Träger aufgetaucht */
+  private carrierSpawned = false;
   private sqN = 0;
   /** Kha'ak-Cluster: Mitte, Tempo, Drehung der Wabe, Flugrichtung */
   private clusters = new Map<number, { x: number; y: number; vx: number; vy: number; ang: number; kind: EKind; mass: [number, number][][] }>();
@@ -2564,7 +2594,7 @@ export class ShooterGame implements MiniGame {
   /** Beobachter: Mitte des dichtesten Gefechts (viele Gegner nah beieinander, eigene Schiffe zählen mehr) */
   private hotspot(): [number, number] {
     const units: [number, number, number][] = [];
-    for (const e of this.enemies) if (!e.parent) units.push([e.x, e.y, 1]);
+    for (const e of this.enemies) if (!e.parent && !e.unseen) units.push([e.x, e.y, 1]);
     const foes = units.length;
     for (const w of this.wings) if (w.state === 'fly') units.push([w.x, w.y, 1.5]);
     if (this.outcome !== 'player') units.push([this.px, this.py, 2]);
@@ -2697,7 +2727,7 @@ export class ShooterGame implements MiniGame {
       dot(this.wx(w), this.wy(w), w.kind === 'station' ? 5 : 3.5, w.kind === 'berger' ? '#6be38f' : '#5ff0d8', w.kind === 'station');
     }
     for (const e of this.enemies) {
-      if (e.parent) continue;
+      if (e.parent || e.unseen) continue;
       const big = e.kind === 'boss' || e.kind === 'cargo';
       dot(e.x, e.y, big ? Math.max(4, e.r * sc) : isStructure(e) ? 2.6 : 2, e.kind === 'boss' ? '#ff5c6c' : SPEC[e.kind].color, isStructure(e) && !big);
     }
@@ -4132,6 +4162,7 @@ export class ShooterGame implements MiniGame {
     const mode = hegTestMode();
     const a = -Math.PI / 2 + (this.r() - 0.5) * 0.8;
     const list: [HegKind, number][] = mode === 'alle' ? [['z', 0], ['f', -1.3], ['k', 1.2], ['k', 1.8]] : [[mode === 'k' || mode === 'f' ? mode : 'z', 0]];
+    if (mode === 'c') { this.spawnCarrier(); this.floats.add(this.px, this.py - 60, 'Test: Träger der Hegemonie (verborgen)', '#ffb3a0', 15); return; }
     if (mode === 'j' || mode === 'alle') this.spawnHegSquadron(mode === 'j' ? 10 : 6, Math.floor(this.r() * 5));
     if (mode !== 'j') for (const [kind, lat] of list) this.spawnHeg(kind, a, lat);
     const name = { j: 'Jägerstaffel', k: 'Korvette', f: 'Fregatte', z: 'Zerstörer', alle: 'Verband' }[mode || 'z'];
@@ -4159,6 +4190,8 @@ export class ShooterGame implements MiniGame {
     if (i >= 1 && (L >= 3 || strong)) ships.push('f');
     if (late && L >= 5) ships.push('f');
     if (boss) ships.push(L === 1 && this.ship.cls === 'S' ? 'f' : 'z');
+    // Träger: ab der zweiten Welle mit einer gewissen Chance (höchstens einer je Runde) – verborgen, nicht angekündigt
+    if (i >= 1 && !this.carrierSpawned && this.r() < CARRIER_CHANCE) this.spawnCarrier();
     const first = Math.floor(this.r() * 5);
     this.spawnHegSquadron(sqs[0], first);
     for (let q = 1; q < sqs.length; q++) this.reinforce.push({ t: 3 + q * 4 + this.r() * 2, kinds: ['jaeger'], from: (first + q * 2) % 5, hegSq: sqs[q] });
@@ -4170,20 +4203,28 @@ export class ShooterGame implements MiniGame {
     if (i === 0 && this.place) this.bannerSub = `${this.place.name} · ${this.bannerSub}`;
   }
 
-  /** Staffel Hegemonie-Jäger (6, 10 oder 15) als Dreieck, Spitze zum Ziel; from: Anflugrichtung wie bei den Gruppen */
-  private spawnHegSquadron(n: number, from: number): void {
-    const [x0, y0] = this.farPoint(from);
+  /**
+   * Staffel der Hegemonie als Dreieck, Spitze zum Ziel. Jäger (6, 10, 15) oder Bomber (3, 6). from: Anflugrichtung wie bei
+   * den Gruppen – oder eine Startbucht des Trägers (at: Ort und Startrichtung)
+   */
+  private spawnHegSquadron(n: number, from: number, o: { bomber?: boolean; carrier?: Enemy; at?: [number, number, number] } = {}): number {
+    const [x0, y0] = o.at ?? this.farPoint(from);
     const id = ++this.sqN, m: Enemy[] = [];
-    const a = Math.atan2(this.fY - y0, this.fX - x0), c = Math.cos(a), sn = Math.sin(a);
-    const sc = sizeScale(), r = sc === 'bisher' ? 10 : scaledLength(HJ_LEN, sc) / (HJ_SCALE * HJ_FILL), gap = Math.max(46, r * 4.6);
+    const a = o.at ? o.at[2] : Math.atan2(this.fY - y0, this.fX - x0), c = Math.cos(a), sn = Math.sin(a);
+    const sc = sizeScale(), bomb = !!o.bomber;
+    const r = bomb ? (sc === 'bisher' ? 14 : scaledLength(HB_LEN, sc) / (HB_SCALE * HB_FILL)) : sc === 'bisher' ? 10 : scaledLength(HJ_LEN, sc) / (HJ_SCALE * HJ_FILL);
+    const gap = Math.max(bomb ? 60 : 46, r * 4.6);
     for (let i = 0; i < n; i++) {
       const { row, col } = sqSlot(i), lat = (col - row / 2) * gap, back = row * gap * 0.87;
       const e = this.makeEnemy('jaeger', x0 - c * back - sn * lat, y0 - sn * back + c * lat);
-      e.model = 'heg-j'; e.sq = id; e.r = r; e.ang = a; e.hjCd = this.r() * 0.3; e.hjSide = 0;
+      e.model = bomb ? 'heg-b' : 'heg-j'; e.sq = id; e.r = r; e.ang = a; e.hjCd = this.r() * 0.3; e.hjSide = 0;
+      if (bomb) { e.hp *= HB_HP; e.max *= HB_HP; e.sh *= HB_SH; e.shMax *= HB_SH; e.torps = HB_TORPS; }
+      if (o.carrier) { e.carried = true; e.vx = c * SPEC.jaeger.speed; e.vy = sn * SPEC.jaeger.speed; }
       this.enemies.push(e);
       m.push(e);
     }
-    this.hegSqs.set(id, { m, phase: 'run', t: 0, ex: 0, ey: 0, side: this.r() < 0.5 ? 1 : -1 });
+    this.hegSqs.set(id, { m, phase: 'run', t: 0, ex: 0, ey: 0, side: this.r() < 0.5 ? 1 : -1, n0: n, bomber: bomb, carrier: o.carrier });
+    return id;
   }
 
   /** Ziel einer Staffel: dein Schiff, ein näherer Begleiter, in Schutzeinsätzen ihr Frachter (bis du ihr zu nahe kommst) */
@@ -4194,46 +4235,83 @@ export class ShooterGame implements MiniGame {
     return w ? { x: w.x, y: w.y, vx: w.vx, vy: w.vy } : { x: this.px, y: this.py, vx: this.pvx, vy: this.pvy };
   }
 
+  /** Ziel der Bomber: Frachter und Stationen, sonst dein Schiff ab Klasse M; gegen einen Jäger keines (null) */
+  private hegBombTarget(lead: Enemy): { x: number; y: number; vx: number; vy: number; ward?: Ward } | null {
+    const ew = this.wardOf(lead);
+    if (ew) return { x: this.wx(ew), y: this.wy(ew), vx: 0, vy: this.moving ? this.fVy : 0, ward: ew };
+    if (this.ship.cls === 'S' || this.outcome === 'player') return null;
+    return { x: this.px, y: this.py, vx: this.pvx, vy: this.pvy };
+  }
+
+  /** nächste Bucht des Trägers (Weltlage und Richtung nach außen) */
+  private carrierBay(c: Enemy, i: number): [number, number, number] {
+    const S = HEG_SHIPS.c, k = (c.r * 4.7) / S.h, [ix, iy] = HEG_BAYS[i % HEG_BAYS.length];
+    const ox = (ix - S.w / 2) * k, oy = (iy - S.h / 2) * k, a = c.ang + Math.PI / 2, cs = Math.cos(a), sn = Math.sin(a);
+    // links liegende Buchten öffnen nach links (im Bild), rechte nach rechts
+    return [c.x + ox * cs - oy * sn, c.y + ox * sn + oy * cs, c.ang + (ix < S.w / 2 ? -Math.PI / 2 : Math.PI / 2)];
+  }
+
   /**
-   * Hegemonie-Jäger: der Staffelführer fliegt die Angriffe, die anderen halten ihren Platz im Dreieck (Geschwindigkeit des
-   * Führers plus Korrektur zum Platz); im Anflug drehen alle die Nase aufs Ziel und feuern gebündelt
+   * Hegemonie-Jäger und -Bomber: der Staffelführer fliegt die Angriffe, die anderen halten ihren Platz im Dreieck
+   * (Geschwindigkeit des Führers plus Korrektur zum Platz); im Anflug drehen alle die Nase aufs Ziel und feuern gebündelt.
+   * Bomber stoßen im Anflug je einen Torpedo aus und drehen ab. Auf dem Heimweg fliegt die Staffel zum Träger und landet.
    */
   private updateHegJ(e: Enemy, dt: number): void {
     const sq = e.sq != null ? this.hegSqs.get(e.sq) : undefined;
     const m = sq?.m.filter((q) => q.hp > 0 && this.enemies.includes(q)) ?? [e];
     if (sq) sq.m = m;
-    const lead = m[0] ?? e, i = Math.max(0, m.indexOf(e));
-    const sp = SPEC.jaeger.speed * HJ_SPEED;
-    const T = this.hegSqTarget(lead);
+    const lead = m[0] ?? e, i = Math.max(0, m.indexOf(e)), bomb = e.model === 'heg-b';
+    const carrier = sq?.carrier && this.enemies.includes(sq.carrier) ? sq.carrier : undefined;
+    if (sq && sq.home && !carrier) sq.home = false;
+    const home = !!sq?.home;
+    const sp = SPEC.jaeger.speed * (bomb ? HB_SPEED : HJ_SPEED), turn = bomb ? HB_TURN : HJ_TURN;
+    let bay: [number, number, number] | null = null;
+    let T: { x: number; y: number; vx: number; vy: number; ward?: Ward } | null;
+    if (home) { bay = this.carrierBay(carrier!, (e.sq ?? 0) % HEG_BAYS.length); T = { x: bay[0], y: bay[1], vx: 0, vy: 0 }; }
+    else T = bomb ? this.hegBombTarget(lead) : this.hegSqTarget(lead);
+    // Bomber ohne Ziel: zurück zum Träger, sonst in Wartestellung kreisen (auf den Spieler zu, ohne zu feuern)
+    if (!T) {
+      if (sq && carrier) { sq.home = true; return; }
+      T = { x: this.px, y: this.py, vx: 0, vy: 0 };
+    }
     const tdx = T.x - lead.x, tdy = T.y - lead.y, td = Math.hypot(tdx, tdy) || 1;
     if (e === lead) {
-      // Angriff in Anflügen: anfliegen, durchziehen, in einem Bogen ausholen, neuer Anflug
-      const st = sq ?? { phase: 'run' as const, t: 0, ex: 0, ey: 0, side: 1 as const };
+      const st = sq ?? { phase: 'run' as const, t: 0, ex: 0, ey: 0, side: 1 as const, n0: 1, fired: false };
       st.t += dt;
       let want: number;
-      if (st.phase === 'run') {
-        const lt = td / HJ_V;
+      if (home) {
+        want = Math.atan2(tdy, tdx);
+        // gelandet: die ganze Staffel verschwindet in der Bucht
+        if (td < Math.max(60, e.r * 4) && sq) { for (const q of m) this.enemies = this.enemies.filter((x) => x !== q); this.fx.add({ x: T.x, y: T.y, color: '#9fe8ff', size: 6, kind: 'ring', max: 0.4 }); sq.m = []; return; }
+      } else if (st.phase === 'run') {
+        const lt = td / (bomb ? TORP_V : HJ_V);
         want = Math.atan2(T.y + T.vy * lt - lead.y, T.x + T.vx * lt - lead.x);
-        if (td < HJ_BREAK) { st.phase = 'pass'; st.t = 0; }
+        if (bomb ? td < this.torpRange : td < HJ_BREAK) {
+          // Bomber: alle stoßen ihren Torpedo aus (einer je Anflug), dann abdrehen; Jäger ziehen durch
+          if (bomb) { for (const q of m) this.dropTorpedo(q, T); st.phase = 'pass'; st.t = 0.3; }
+          else { st.phase = 'pass'; st.t = 0; }
+        }
       } else if (st.phase === 'pass') {
-        want = lead.ang;
+        want = bomb ? lead.ang + st.side * 1.2 : lead.ang;
         if (st.t > 0.6) {
           st.phase = 'extend'; st.t = 0; st.side = st.side === 1 ? -1 : 1;
-          const a = lead.ang + st.side * 0.7;
-          st.ex = T.x + Math.cos(a) * 850; st.ey = T.y + Math.sin(a) * 850;
+          const a = lead.ang + st.side * 0.7, far = bomb ? this.torpRange + 700 : 850;
+          st.ex = T.x + Math.cos(a) * far; st.ey = T.y + Math.sin(a) * far;
         }
       } else {
         want = Math.atan2(st.ey - lead.y, st.ex - lead.x);
-        if (td > 700 || st.t > 4.5) { st.phase = 'run'; st.t = 0; }
+        if (td > (bomb ? this.torpRange + 500 : 700) || st.t > (bomb ? 7 : 4.5)) { st.phase = 'run'; st.t = 0; }
       }
       // am Kartenrand umkehren
       if (e.x < 80 || e.x > this.WW - 80 || e.y < 80 || e.y > this.WH - 80) want = Math.atan2(this.WH / 2 - e.y, this.WW / 2 - e.x);
-      e.ang = wrapA(turnTo(e.ang, want, HJ_TURN * dt));
-      const k = Math.min(1, dt * 3);
-      e.vx += (Math.cos(e.ang) * sp - e.vx) * k; e.vy += (Math.sin(e.ang) * sp - e.vy) * k;
+      // Landeanflug: kurz vor der Bucht langsamer und enger drehen
+      const near = home ? clamp(td / 350, 0.3, 1) : 1;
+      e.ang = wrapA(turnTo(e.ang, want, (turn * dt) / near));
+      const k = Math.min(1, dt * (bomb ? 4 : 3));
+      e.vx += (Math.cos(e.ang) * sp * near - e.vx) * k; e.vy += (Math.sin(e.ang) * sp * near - e.vy) * k;
     } else {
       // Platz im Dreieck hinter dem Führer
-      const { row, col } = sqSlot(i), gap = Math.max(46, e.r * 4.6), f = lead.ang, c = Math.cos(f), sn = Math.sin(f);
+      const { row, col } = sqSlot(i), gap = Math.max(bomb ? 60 : 46, e.r * 4.6), f = lead.ang, c = Math.cos(f), sn = Math.sin(f);
       const lat = (col - row / 2) * gap, back = row * gap * 0.87;
       const gx = lead.x - c * back - sn * lat - e.x, gy = lead.y - sn * back + c * lat - e.y;
       let vx = lead.vx + gx * 2.2, vy = lead.vy + gy * 2.2;
@@ -4241,22 +4319,23 @@ export class ShooterGame implements MiniGame {
       if (v > vm) { vx *= vm / v; vy *= vm / v; }
       const k = Math.min(1, dt * 4);
       e.vx += (vx - e.vx) * k; e.vy += (vy - e.vy) * k;
-      const run = sq?.phase === 'run', aim = Math.atan2(T.y - e.y, T.x - e.x);
-      e.ang = wrapA(turnTo(e.ang, run && Math.abs(wrapA(aim - f)) < 0.7 ? aim : f, HJ_TURN * 1.6 * dt));
+      const run = sq?.phase === 'run' && !home, aim = Math.atan2(T.y - e.y, T.x - e.x);
+      e.ang = wrapA(turnTo(e.ang, run && Math.abs(wrapA(aim - f)) < 0.7 ? aim : f, turn * 1.6 * dt));
     }
     e.x = clamp(e.x + e.vx * dt, 20, this.WW - 20);
     e.y = clamp(e.y + e.vy * dt, 20, this.WH - 20);
-    // Feuer: nur im Anflug, alle gebündelt auf das Ziel der Staffel
+    // Feuer: nur im Anflug, alle gebündelt auf das Ziel der Staffel (Bomber: zwei leichte Bugkanonen)
+    if (home) return;
     e.hjCd = (e.hjCd ?? 0) - dt;
-    const dist = Math.hypot(T.x - e.x, T.y - e.y), lt = dist / HJ_V;
+    const dist = Math.hypot(T.x - e.x, T.y - e.y), lt = dist / HJ_V, range = bomb ? HB_GUN_RANGE : HJ_RANGE;
     const aimAt = Math.atan2(T.y + T.vy * lt - e.y, T.x + T.vx * lt - e.x);
-    if ((sq?.phase ?? 'run') !== 'extend' && dist < HJ_RANGE && Math.abs(wrapA(aimAt - e.ang)) < HJ_CONE && e.hjCd <= 0 && this.outcome !== 'player') {
-      e.hjCd = Math.max(e.hjCd, -dt) + HJ_GAP;
+    if ((sq?.phase ?? 'run') !== 'extend' && dist < range && Math.abs(wrapA(aimAt - e.ang)) < HJ_CONE && e.hjCd <= 0 && this.outcome !== 'player') {
+      e.hjCd = Math.max(e.hjCd, -dt) + (bomb ? HB_GAP : HJ_GAP);
       const side = e.hjSide ?? 0;
       e.hjSide = 1 - side;
-      const size = e.r * HJ_SCALE, a = e.ang, c = Math.cos(a), sn = Math.sin(a);
-      const lat = (side ? 1 : -1) * HJ_LAT * size, fwd = HJ_FWD * size;
-      this.enemyShot(e, a + (this.r() - 0.5) * 0.05, HJ_V, HJ_DMG, '#ff4636', 1.5, (HJ_RANGE + 80) / HJ_V);
+      const size = e.r * (bomb ? HB_SCALE : HJ_SCALE), a = e.ang, c = Math.cos(a), sn = Math.sin(a);
+      const lat = (side ? 1 : -1) * (bomb ? HB_LAT : HJ_LAT) * size, fwd = (bomb ? HB_FWD : HJ_FWD) * size;
+      this.enemyShot(e, a + (this.r() - 0.5) * 0.05, HJ_V, bomb ? HB_DMG : HJ_DMG, bomb ? '#ffb070' : '#ff4636', bomb ? 2 : 1.5, (range + 80) / HJ_V);
       const b = this.bullets[this.bullets.length - 1];
       b.x += c * fwd - sn * lat; b.y += sn * fwd + c * lat;
       b.vx += e.vx; b.vy += e.vy;
@@ -4264,15 +4343,162 @@ export class ShooterGame implements MiniGame {
     }
   }
 
+  /**
+   * Torpedo zeichnen: beim Ausstoß unter dem Bomber (kleiner, dunkler, wird größer, als sänke er hinab), nach der Zündung in
+   * voller Größe mit kompakter Cyan-Flamme am Heck
+   */
+  private drawTorpedo(ctx: CanvasRenderingContext2D, m: EMissile): void {
+    const img = projectileSprite('heg-torpedo-ki'), L = this.torpLen, drop = m.drop != null && m.drop > 0;
+    const f = drop ? 1 - m.drop! / TORP_DROP : 1, k = drop ? 0.7 + 0.3 * f : 1;
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate((m.ang ?? Math.atan2(m.vy, m.vx)) + Math.PI / 2);
+    if (!drop) {
+      // Antrieb: heller Kern, cyanfarbener Schein
+      const fl = L * (0.28 + Math.random() * 0.12);
+      const gr = ctx.createLinearGradient(0, L * 0.48, 0, L * 0.48 + fl);
+      gr.addColorStop(0, 'rgba(230,252,255,0.95)'); gr.addColorStop(0.4, 'rgba(110,225,255,0.7)'); gr.addColorStop(1, 'rgba(60,160,255,0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.moveTo(-L * 0.05, L * 0.47); ctx.lineTo(L * 0.05, L * 0.47); ctx.lineTo(0, L * 0.48 + fl); ctx.closePath(); ctx.fill();
+    }
+    ctx.globalAlpha = drop ? 0.55 + 0.45 * f : 1;
+    if (img) { const sz = (L / 0.975) * k; ctx.drawImage(img, -sz / 2, -sz / 2, sz, sz); }
+    else { ctx.fillStyle = '#2a2d33'; ctx.fillRect(-L * 0.07 * k, -L * 0.5 * k, L * 0.14 * k, L * k); }
+    ctx.restore();
+  }
+
+  /** Reichweite, aus der die Bomber ihre Torpedos ausstoßen (gut eine Bildschirmbreite: sie fliegen nicht in die Abwehr) */
+  private get torpRange(): number { return sizeScale() === 'bisher' ? 420 : 560; }
+  /** Trefferradius eines Torpedos für eigene Geschosse */
+  private get torpR(): number { return Math.max(9, this.torpLen * 0.45); }
+  private get torpLen(): number { const sc = sizeScale(); return sc === 'bisher' ? 16 : scaledLength(TORP_LEN, sc); }
+
+  /** Bomber stößt einen Torpedo nach unten aus (unter dem Rumpf, in der Mitte der Ladeklappen); er zündet kurz darauf */
+  private dropTorpedo(e: Enemy, T: { x: number; y: number; ward?: Ward }): void {
+    if (!e.torps || e.torps <= 0) return;
+    e.torps--;
+    const size = e.r * HB_SCALE, c = Math.cos(e.ang), sn = Math.sin(e.ang), fwd = HB_BAY * size;
+    this.eMissiles.push({ x: e.x + c * fwd, y: e.y + sn * fwd, vx: e.vx * 0.85, vy: e.vy * 0.85, hp: TORP_HP, life: TORP_LIFE, target: T.ward ? 'f' : 'p', wd: T.ward, dmg: TORP_DMG, torp: true, drop: TORP_DROP * (0.85 + this.r() * 0.3), ang: e.ang });
+  }
+
+  /**
+   * Torpedo: nach dem Ausstoß treibt er kurz antriebslos mit (unter dem Bomber, kleiner und dunkler), dann zündet der Antrieb
+   * (Blitz, Cyan-Flamme); er beschleunigt und lenkt träge auf sein Ziel – große Schiffe trifft er sicher, ein wendiges
+   * Schiff kann ausweichen. Abschießbar. Schaden voll gegen Frachter, Stationen und L/XL, halb gegen M, wenig gegen Jäger.
+   */
+  private updateTorpedo(m: EMissile, tx: number, ty: number, mw: Ward | null, dt: number): void {
+    m.life -= dt;
+    if (m.drop != null && m.drop > 0) {
+      m.drop -= dt;
+      const k = Math.exp(-1.2 * dt);
+      m.vx *= k; m.vy *= k;
+      if (m.drop <= 0) {
+        this.fx.add({ x: m.x, y: m.y, color: '#c8f6ff', size: 7, max: 0.08 });
+        this.fx.add({ x: m.x, y: m.y, color: '#6fe0ff', size: 6, kind: 'ring', max: 0.25 });
+        if (this.onScreen(m.x, m.y)) sfx.missile();
+      }
+    } else {
+      const want = Math.atan2(ty - m.y, tx - m.x);
+      m.ang = turnTo(m.ang ?? Math.atan2(m.vy, m.vx), want, TORP_TURN * dt);
+      const v = Math.min(TORP_V, Math.hypot(m.vx, m.vy) + TORP_ACC * dt);
+      m.vx = Math.cos(m.ang) * v; m.vy = Math.sin(m.ang) * v;
+      if (Math.random() < 0.7) this.fx.add({ x: m.x - Math.cos(m.ang) * this.torpLen * 0.5, y: m.y - Math.sin(m.ang) * this.torpLen * 0.5, color: '#7fe8ff', size: 1.4, max: 0.35 });
+    }
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    if (this.cover.length && wreckAt(this.cover, m.x, m.y)) { m.life = 0; this.explode(m.x, m.y, '#ff8a5c', 0.8, false); return; }
+    if (m.drop != null && m.drop > 0) return;
+    const hw = this.wardAt(m.x, m.y, 4);
+    if (hw) { this.hitWard(hw, m.dmg * this.enemyDmg * this.fScale, m.x, m.y); m.life = 0; this.explode(m.x, m.y, '#ffb070', 1.4, true); return; }
+    if (this.onHull(m.x, m.y, 3)) { this.damagePlayer(m.dmg * this.enemyDmg * TORP_CLS[this.ship.cls], 1, [m.x, m.y]); m.life = 0; this.explode(m.x, m.y, '#ffb070', 1.4, true); return; }
+    void mw;
+    if (m.life <= 0) this.explode(m.x, m.y, '#ff8a5c', 0.6, false);
+  }
+
+  /**
+   * Träger der Hegemonie: steht abseits am Kartenrand, verborgen, bis du ihn aufklärst (in Sicht- bzw. Waffenreichweite).
+   * Staffelplätze: drei Jägerstaffeln und eine Bomberstaffel (ab L zwei) gleichzeitig. Eine Staffel, die auf ein Drittel
+   * geschrumpft ist (Bomber auch ohne Torpedos), fliegt heim und wird nach CARRIER_REFIT s voll wieder gestartet; eine
+   * vernichtete wird nach CARRIER_REBUILD s ersetzt. Fällt der Träger, gibt es keinen Ersatz; gestartete Schiffe kämpfen weiter.
+   */
+  private updateCarriers(dt: number): void {
+    this.carriers = this.carriers.filter((c) => this.enemies.includes(c.e));
+    for (const c of this.carriers) {
+      const e = c.e;
+      e.vx = 0; e.vy = 0;
+      // Aufklärung: in Waffenreichweite (plus Abstand) oder im Bild; im Nebel nach der Sichtlogik
+      if (e.unseen && (this.fog > 0.05 ? this.selfDist(e.x, e.y) < this.fogSee + e.r * 2 : Math.hypot(e.x - this.px, e.y - this.py) < this.ownReach + 600 + e.r * 2 || this.onScreen(e.x, e.y, e.r * 2))) {
+        e.unseen = false;
+        this.floats.add(this.px, this.py - 60, 'Träger der Hegemonie aufgeklärt!', '#ffb3a0', 15);
+        sfx.alarm();
+      }
+      for (const s of c.slots) {
+        const sq = s.sq != null ? this.hegSqs.get(s.sq) : undefined;
+        if (s.state === 'out' || s.state === 'home') {
+          const live = sq ? sq.m.filter((q) => this.enemies.includes(q)) : [];
+          if (!live.length) {
+            // gelandet (Staffel leer, aber heimgekehrt) oder vernichtet
+            if (s.state === 'home' && sq?.home && sq.m.length === 0) { s.state = 'refit'; s.t = s.type === 'b' ? CARRIER_REARM : CARRIER_REFIT; }
+            else { s.state = 'rebuild'; s.t = CARRIER_REBUILD; }
+            if (s.sq != null) this.hegSqs.delete(s.sq);
+            s.sq = undefined;
+            continue;
+          }
+          if (s.state === 'out' && sq) {
+            const empty = s.type === 'b' && live.every((q) => !q.torps);
+            if (live.length <= sq.n0 / 3 || empty) { sq.home = true; s.state = 'home'; }
+          }
+          continue;
+        }
+        s.t -= dt;
+        if (s.t > 0) continue;
+        if (s.state !== 'ready') { s.state = 'ready'; s.t = 0; }
+        // Bomber nur, wenn es ein lohnendes Ziel gibt
+        if (s.type === 'b' && !this.hegBombTarget(e)) { s.t = 2; continue; }
+        const at = this.carrierBay(e, c.bay++);
+        s.sq = this.spawnHegSquadron(this.carrierSqSize(s.type), 0, { bomber: s.type === 'b', carrier: e, at });
+        s.state = 'out';
+        // nächster Start frühestens kurz danach (die Buchten wechseln sich ab)
+        for (const o of c.slots) if (o.state === 'ready' && o.t < 1.2) o.t = 1.2;
+      }
+    }
+  }
+
+  /** Größe einer Trägerstaffel: wächst mit Stufe, Welle und eigener Stärke */
+  private carrierSqSize(type: 'j' | 'b'): number {
+    const up = (this.wave >= 3 ? 1 : 0) + (this.power >= 4 || this.big > 1 ? 1 : 0) + (this.level >= 4 ? 1 : 0) + (this.level >= 2 ? 1 : 0);
+    return type === 'b' ? (up >= 2 ? 6 : 3) : HJ_SIZES[Math.min(2, Math.floor(up / 1.5))];
+  }
+
+  /** Träger der Hegemonie: abseits am Kartenrand, weit weg vom Geschehen; verborgen, bis er aufgeklärt ist */
+  private spawnCarrier(): void {
+    this.carrierSpawned = true;
+    const S = HEG_SHIPS.c, sc = sizeScale(), len = sc === 'bisher' ? 460 : scaledLength(S.len, sc);
+    const size = (len * S.h) / S.hull, mgn = len * 0.6 + 200;
+    // Eckpunkt bzw. Randmitte, die am weitesten vom Frachter (bzw. von dir) liegt
+    const cand: [number, number][] = [[mgn, mgn], [this.WW - mgn, mgn], [mgn, this.WH - mgn], [this.WW - mgn, this.WH - mgn], [this.WW / 2, mgn], [mgn, this.WH / 2], [this.WW - mgn, this.WH / 2]];
+    cand.sort((a, b) => Math.hypot(b[0] - this.fX, b[1] - this.fY) - Math.hypot(a[0] - this.fX, a[1] - this.fY));
+    const [x, y] = cand[Math.floor(this.r() * 2)];
+    const b = this.spawnHeg('c', Math.atan2(y - this.fY, x - this.fX), 0, [x, y]);
+    b.unseen = true; b.hold = true;
+    b.ang = Math.atan2(this.WH / 2 - y, this.WW / 2 - x);
+    for (const t of this.enemies) if (t.parent === b) t.aimA = b.ang;
+    void size;
+    const slots: { type: 'j' | 'b'; state: 'ready'; t: number }[] = [];
+    for (let q = 0; q < 3; q++) slots.push({ type: 'j', state: 'ready', t: 2 + q * 1.5 });
+    slots.push({ type: 'b', state: 'ready', t: 6 });
+    if (this.ship.cls === 'L' || this.ship.cls === 'XL') slots.push({ type: 'b', state: 'ready', t: 9 });
+    this.carriers.push({ e: b, slots, bay: Math.floor(this.r() * 4) });
+  }
+
   /** ein Schiff der Hegemonie mit allen Türmen auf seinen Sockeln; lat: Platz im Verband (seitlich versetzt) */
-  private spawnHeg(kind: HegKind, a: number, lat: number): void {
+  private spawnHeg(kind: HegKind, a: number, lat: number, pos?: [number, number]): Enemy {
     const S = HEG_SHIPS[kind];
     const sc = sizeScale(), len = sc === 'bisher' ? 420 * (S.len / 950) : scaledLength(S.len, sc);
     const size = (len * S.h) / S.hull, k = size / S.h;
     const big = sc === 'bisher' ? 420 : scaledLength(950, sc);
     const dist = Math.max(2200, big * 0.6 + this.ownReach + this.ship.size * 0.5 + 500) + (kind === 'z' ? 0 : big * 0.3), m = len * 0.6 + 500;
     const sx = -Math.sin(a) * lat * big * 0.35, sy = Math.cos(a) * lat * big * 0.35;
-    const x = clamp(this.fX + Math.cos(a) * dist + sx, m, this.WW - m), y = clamp(this.fY + Math.sin(a) * dist + sy, m, this.WH - m);
+    const x = clamp(pos ? pos[0] : this.fX + Math.cos(a) * dist + sx, m, this.WW - m), y = clamp(pos ? pos[1] : this.fY + Math.sin(a) * dist + sy, m, this.WH - m);
     const b = this.makeEnemy('boss', x, y);
     b.model = S.model;
     b.mini = true;
@@ -4310,6 +4536,7 @@ export class ShooterGame implements MiniGame {
     }
     // nur der Zerstörer ist geschützt, solange er Türme hat; Fregatte und Korvette sind direkt verwundbar
     b.shielded = kind === 'z';
+    return b;
   }
 
   /**
@@ -4441,6 +4668,8 @@ export class ShooterGame implements MiniGame {
       const a = list[i], b = list[j];
       // Jäger untereinander nicht: sie fliegen ohnehin eigene Anflüge, Schwärme und Cluster sollen dicht bleiben
       if (FIGHTERS.has(a.kind) && FIGHTERS.has(b.kind)) continue;
+      // Trägerstaffeln starten und landen in den Buchten ihres Trägers
+      if ((a.model === 'heg-c' && b.carried) || (b.model === 'heg-c' && a.carried)) continue;
       const big = a.kind === 'boss' || b.kind === 'boss';
       const min = big ? Math.max(a.r, b.r) * 1.7 + Math.min(a.r, b.r) : (a.r + b.r) * 1.6;
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
@@ -4520,7 +4749,7 @@ export class ShooterGame implements MiniGame {
   /** Bildname eines Gegners (wie beim Zeichnen) */
   private spriteKey(e: Enemy): string {
     const kh = this.side === 'khaak';
-    if (e.model) return { heg: 'heg-zerstoerer', 'heg-f': 'heg-fregatte', 'heg-k': 'heg-korvette', 'heg-j': 'heg-jaeger' }[e.model];
+    if (e.model) return { heg: 'heg-zerstoerer', 'heg-f': 'heg-fregatte', 'heg-k': 'heg-korvette', 'heg-j': 'heg-jaeger', 'heg-b': 'heg-bomber', 'heg-c': 'heg-traeger' }[e.model];
     return e.weapon ? `turret-${e.weapon}` : e.kind === 'boss' && e.mini && !e.carrier && (kh || this.side === 'pirate') ? 'boss-mini' : e.kind;
   }
 
@@ -5235,7 +5464,8 @@ export class ShooterGame implements MiniGame {
   private get liveFoes(): number { return this.enemies.filter((e) => !e.parent && !e.nest && !e.plat && !e.hive).length; }
 
   private get waveCleared(): boolean {
-    return this.enemies.every((e) => e.nest || e.parent?.nest || e.kind === 'cargo' || e.plat || e.hive);
+    // Träger der Hegemonie und seine Staffeln zählen nicht: er bleibt verborgen, die Welle endet auch ohne ihn
+    return this.enemies.every((e) => e.nest || e.parent?.nest || e.kind === 'cargo' || e.plat || e.hive || e.carried || e.model === 'heg-c' || e.parent?.model === 'heg-c');
   }
 
   /** Runde gewonnen: Punkte und Abschluss je Einsatz */
@@ -5999,6 +6229,7 @@ export class ShooterGame implements MiniGame {
 
   private updateEnemies(dt: number): void {
     this.retune();
+    if (this.carriers.length) this.updateCarriers(dt);
     this.updateClusters(dt);
     // Schilde laden nach 3 s ohne Treffer wieder auf (ein Viertel je Sekunde)
     for (const e of this.enemies) {
@@ -6218,7 +6449,7 @@ export class ShooterGame implements MiniGame {
       // Nest: steht still; ohne Brutöffnungen feuert der Kern Ringe
       if (e.nest) { this.updateNest(e, dt); continue; }
       // Hegemonie-Jäger: fliegen und feuern nur im Verband ihrer Staffel
-      if (e.model === 'heg-j') { this.updateHegJ(e, dt); continue; }
+      if (e.model === 'heg-j' || e.model === 'heg-b') { this.updateHegJ(e, dt); continue; }
       // Abfangen: wer dem Jäger nahe kommt, kämpft mit ihm; Raketen- und Kanonenboote bleiben stur am Frachter
       const toP = Math.hypot(this.px - e.x, this.py - e.y);
       const ew = this.wardOf(e);
@@ -6397,6 +6628,7 @@ export class ShooterGame implements MiniGame {
     for (const m of this.eMissiles) {
       const mw = m.target === 'f' ? this.wardOf(m) : null;
       const tx = mw ? this.wx(mw) : this.px, ty = mw ? this.wy(mw) : this.py;
+      if (m.torp) { this.updateTorpedo(m, tx, ty, mw, dt); continue; }
       const dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy) || 1;
       const acc = m.small ? 300 : 220, vmax = m.small ? 195 : 150;
       m.vx += (dx / d) * acc * dt;
@@ -7279,8 +7511,8 @@ export class ShooterGame implements MiniGame {
       const rock = this.rocks.length ? this.rockAt(b.x, b.y) : undefined;
       if (rock) { this.fx.burst(b.x, b.y, '#a89a8a', 3, 90, 1.4, 'chunk', 0.3); if (b.from === 'p') this.damageRock(rock, b.dmg); continue; }
       if (b.from === 'p') {
-        const em = this.eMissiles.find((m) => Math.hypot(m.x - b.x, m.y - b.y) < 9);
-        if (em) { em.hp -= b.dmg; if (em.hp <= 0) { this.explode(em.x, em.y, '#ff8a5c', 0.5, false); this.gain(30, em.x, em.y, 'Raketen abgeschossen'); } continue; }
+        const em = this.eMissiles.find((m) => Math.hypot(m.x - b.x, m.y - b.y) < (m.torp ? this.torpR : 9));
+        if (em) { em.hp -= b.dmg; if (em.hp <= 0) { this.explode(em.x, em.y, '#ff8a5c', em.torp ? 0.8 : 0.5, false); this.gain(em.torp ? 60 : 30, em.x, em.y, em.torp ? 'Torpedos abgeschossen' : 'Raketen abgeschossen'); } continue; }
         const mine = this.mines.find((m) => Math.hypot(m.x - b.x, m.y - b.y) < 10);
         if (mine) { mine.hp -= b.dmg; if (mine.hp <= 0) this.detonate(mine); continue; }
         // Der geschützte Boss-Rumpf lässt Geschosse durch – so erreicht man auch die Türme dahinter
@@ -8478,6 +8710,7 @@ export class ShooterGame implements MiniGame {
       ctx.restore();
     }
     for (const m of this.eMissiles) {
+      if (m.torp) { this.drawTorpedo(ctx, m); continue; }
       const a = Math.atan2(m.vy, m.vx);
       ctx.save();
       ctx.translate(m.x, m.y);
@@ -9739,7 +9972,7 @@ export class ShooterGame implements MiniGame {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const e of this.enemies) {
-      if (e.parent || !this.seen(e.x, e.y, e.r)) continue;
+      if (e.parent || e.unseen || !this.seen(e.x, e.y, e.r)) continue;
       const pos = arrow(e.x, e.y, rgba(e.kind === 'boss' ? '#ff5c6c' : SPEC[e.kind].color, 0.85), e.kind === 'boss' || e.kind === 'cargo' ? 9 : 6);
       const L = e.grp != null ? lead.get(e.grp) : undefined;
       if (pos && L && L.e === e && L.d > 220) {
@@ -10281,7 +10514,7 @@ export class ShooterGame implements MiniGame {
     if (this.anomaly) { const p = pos(this.anomaly.x, this.anomaly.y, true); if (p) { ctx.strokeStyle = 'rgba(200,170,255,0.6)'; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(2, this.anomaly.R * sc * 0.5), 0, Math.PI * 2); ctx.stroke(); ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(p[0], p[1], 1.6, 0, Math.PI * 2); ctx.fill(); } }
     for (const m of this.mines) dot(pos(m.x, m.y), 'rgba(255,181,71,0.7)', 1);
     for (const p of this.pickups) dot(pos(p.x, p.y), '#6be38f', 1.4);
-    for (const e of this.enemies) if (!e.parent && this.seen(e.x, e.y, e.r)) dot(pos(e.x, e.y, true), e.kind === 'boss' ? '#ff5c6c' : SPEC[e.kind].color, e.kind === 'boss' || e.kind === 'cargo' ? 3 : 1.7);
+    for (const e of this.enemies) if (!e.parent && !e.unseen && this.seen(e.x, e.y, e.r)) dot(pos(e.x, e.y, true), e.kind === 'boss' ? '#ff5c6c' : SPEC[e.kind].color, e.kind === 'boss' || e.kind === 'cargo' ? 3 : 1.7);
     // Nebel: Radar rauscht, Sichtkreis eingezeichnet
     if (this.fog > 0.05) {
       ctx.fillStyle = `rgba(160,170,180,${0.08 * this.fog})`;

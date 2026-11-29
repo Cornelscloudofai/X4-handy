@@ -24,6 +24,8 @@ const ENGINES: Record<string, { xs: number[]; y: number; color: string }> = {
   'heg-fregatte-ki': { xs: [-0.097, 0.097], y: 0.445, color: '#7fe8ff' },
   'heg-korvette-ki': { xs: [-0.0648, 0.0648], y: 0.455, color: '#7fe8ff' },
   'heg-jaeger-ki': { xs: [-0.129, 0.129], y: 0.375, color: '#7fe8ff' },
+  'heg-bomber-ki': { xs: [-0.163, 0.163], y: 0.469, color: '#7fe8ff' },
+  'heg-traeger-ki': { xs: [-0.078, 0, 0.08], y: 0.478, color: '#7fe8ff' },
   'split-jaeger-s': { xs: [-0.041, 0.041], y: 0.435, color: '#ffb070' },
   'split-jaeger-s-ki': { xs: [-0.056, 0.056], y: 0.41, color: '#ff9a4a' },
   'argon-jaeger-s': { xs: [-0.091, 0.091], y: 0.39, color: '#9fe6ff' },
@@ -215,6 +217,8 @@ const ENEMY_SPRITES: Record<string, { name: string; scale: number; oy?: number }
   'heg-fregatte': { name: 'heg-fregatte-ki', scale: 4.7 },
   'heg-korvette': { name: 'heg-korvette-ki', scale: 4.7 },
   'heg-jaeger': { name: 'heg-jaeger-ki', scale: 3.6 },
+  'heg-bomber': { name: 'heg-bomber-ki', scale: 3.6 },
+  'heg-traeger': { name: 'heg-traeger-ki', scale: 4.7 },
   // Zwillingsgeschütz (M): Drehpunkt ist die Mitte des runden Drehsockels unter der Bildmitte; Sockel 63 % der Bildbreite
   'turret-splitter': { name: 'heg-turm-zwilling-ki', scale: 2 / 0.628, oy: 0.1775 },
   // XL-Drillingsturm: Drehpunkt in der Mitte des Gehäuses (Bild 1 536, Punkt 769 / 1 150), Gehäuse 63,6 % der Bildbreite

@@ -422,3 +422,94 @@ describe('Hegemonie als Gegnerfraktion', () => {
     for (const e of g.enemies) expect(e.model ?? e.parent?.model).toMatch(/^heg/);
   });
 });
+
+describe('Träger, Bomber und Torpedo der Hegemonie', () => {
+  type C = { e: E; slots: { type: string; state: string; t: number; sq?: number }[] };
+  type X = G & { carriers: C[]; hegSqs: Map<number, { m: E[]; n0: number; home?: boolean; bomber?: boolean }>; eMissiles: { torp?: boolean; drop?: number; hp: number; x: number; y: number; vx: number; vy: number; life: number }[]; waveCleared: boolean; killEnemy(e: E, p: boolean): void };
+  const traeger = (ship: ShipId = 'dragon') => {
+    store.set('x4-sektorbau-hegemonie-test', 'c');
+    const g = new ShooterGame({ level: 3, seed: 4, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship } } as never, 'pirate') as unknown as X;
+    g.resize(390, 780);
+    for (let i = 0; i < 60 * 20 && !g.carriers.length; i++) g.update(DT);
+    const c = g.carriers[0];
+    // nur Träger und seine Türme behalten – dazu eine regungslose Boje weit draußen, damit die Welle nicht endet
+    const keep = g.enemies.find((e) => !e.parent && e !== c.e)!;
+    Object.assign(keep, { boje: true, x: 30, y: 30, hp: 1e9, max: 1e9 });
+    g.enemies = g.enemies.filter((e) => e === c.e || e.parent === c.e || e === keep); g.reinforce.length = 0; g.clusters.clear();
+    return { g, c };
+  };
+  const step = (g: X, s: number) => { for (let i = 0; i < 60 * s; i++) { g.update(DT); g.hull = g.shield = 100; } };
+  it('Träger: verborgen am Kartenrand, acht Flaktürme, zählt nicht für das Ende der Welle', () => {
+    const { g, c } = traeger();
+    expect((c.e as unknown as { unseen?: boolean }).unseen).toBe(true);
+    expect(g.enemies.filter((e) => e.parent === c.e && e.weapon === 'splitter').length).toBe(8);
+    expect(Math.hypot(c.e.x - g.px, c.e.y - g.py)).toBeGreaterThan(1500);
+    expect(g.enemies.filter((e) => !e.parent && e !== c.e).every((e) => (e as unknown as { boje?: boolean }).boje)).toBe(true);
+  });
+  it('schickt drei Jägerstaffeln und eine Bomberstaffel gleichzeitig (Staffeln zählen nicht für die Welle)', () => {
+    const { g, c } = traeger();
+    step(g, 10);
+    const out = c.slots.filter((s) => s.state === 'out');
+    expect(out.filter((s) => s.type === 'j').length).toBe(3);
+    expect(out.filter((s) => s.type === 'b').length).toBe(1);
+    const b = g.enemies.filter((e) => e.model === 'heg-b');
+    expect([3, 6]).toContain(b.length);
+    // ohne die Boje wäre die Welle vorbei: Träger und Trägerstaffeln zählen nicht
+    g.enemies = g.enemies.filter((e) => !(e as unknown as { boje?: boolean }).boje);
+    expect(g.waveCleared).toBe(true);
+  });
+  it('gegen einen Jäger (S) bleibt die Bomberstaffel daheim', () => {
+    const { g, c } = traeger('mamba');
+    step(g, 10);
+    expect(c.slots.find((s) => s.type === 'b')!.state).not.toBe('out');
+    expect(g.enemies.some((e) => e.model === 'heg-b')).toBe(false);
+  });
+  it('Staffel auf ein Drittel geschrumpft: fliegt heim, landet, wird nach der Pause voll neu gestartet', () => {
+    const { g, c } = traeger();
+    step(g, 6);
+    const s = c.slots.find((q) => q.type === 'j' && q.state === 'out')!;
+    const sq = g.hegSqs.get(s.sq!)!, n0 = sq.n0;
+    for (const q of sq.m.slice(0, Math.ceil((n0 * 2) / 3))) g.killEnemy(q, true);
+    step(g, 0.2);
+    expect(s.state).toBe('home');
+    // heimfliegen lassen (bis gelandet)
+    for (let i = 0; i < 60 * 60 && s.state === 'home'; i++) { g.update(DT); g.hull = g.shield = 100; }
+    expect(s.state).toBe('refit');
+    for (let i = 0; i < 60 * 30 && s.state !== 'out'; i++) { g.update(DT); g.hull = g.shield = 100; }
+    expect(s.state).toBe('out');
+    expect(g.hegSqs.get(s.sq!)!.m.length).toBe(n0);
+  });
+  it('vernichtete Staffel wird erst nach längerer Zeit ersetzt; fällt der Träger, gibt es keinen Ersatz', () => {
+    const { g, c } = traeger();
+    step(g, 6);
+    const s = c.slots.find((q) => q.type === 'j' && q.state === 'out')!;
+    for (const q of [...g.hegSqs.get(s.sq!)!.m]) g.killEnemy(q, true);
+    step(g, 0.2);
+    expect(s.state).toBe('rebuild');
+    expect(s.t).toBeGreaterThan(30);
+    g.killEnemy(c.e, true);
+    step(g, 60);
+    expect(g.carriers.length).toBe(0);
+  });
+  it('Bomber: je Anflug genau ein Torpedo je Bomber; Torpedo wird ausgestoßen, zündet dann und ist abschießbar', () => {
+    const { g, c } = traeger('klapperschlange');
+    let first: number | undefined, sq: { m: E[] } | undefined;
+    for (let i = 0; i < 60 * 60 && first == null; i++) {
+      g.update(DT); g.hull = g.shield = 1e6;
+      const n = g.eMissiles.filter((m) => m.torp).length;
+      if (n) { first = n; sq = [...g.hegSqs.values()].find((q) => q.bomber); }
+    }
+    expect(first).toBe(sq!.m.length);
+    for (const b of sq!.m) expect((b as unknown as { torps: number }).torps).toBe(3);
+    const t = g.eMissiles.find((m) => m.torp)!;
+    expect(t.drop!).toBeGreaterThan(0);
+    // abschießbar: die Türme der Klapperschlange holen Torpedos herunter – für den Rest des Tests unverwundbar machen
+    const hp0 = t.hp;
+    t.hp = 1e9;
+    expect(hp0).toBeGreaterThan(6);
+    for (let i = 0; i < 60; i++) { g.update(DT); g.hull = g.shield = 1e6; }
+    expect(t.drop!).toBeLessThanOrEqual(0);
+    expect(Math.hypot(t.vx, t.vy)).toBeGreaterThan(100);
+    void c;
+  });
+});
