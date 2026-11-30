@@ -698,8 +698,10 @@ const HB_HP = 6, HB_SH = 3, HB_TORPS = 4, HB_SPEED = 0.85, HB_TURN = 1.0, HB_GAP
  * Torpedo (≈ 13 m – so lang wie die Ladeklappen des Bombers, 14,3 m): Ausstoß nach unten (TORP_DROP s antriebslos), dann
  * Zündung; beschleunigt bis TORP_V und lenkt mit TORP_TURN rad/s. Schaden je Größe des Getroffenen (TORP_CLS). Abschießbar.
  */
-const TORP_LEN = 13, TORP_DROP = 0.6, TORP_V = 300, TORP_ACC = 200, TORP_TURN = 0.75, TORP_DMG = 160, TORP_HP = 60, TORP_RANGE_M = 1500;
+const TORP_LEN = 13, TORP_DROP = 0.6, TORP_V = 400, TORP_ACC = 280, TORP_TURN = 0.85, TORP_DMG = 160, TORP_HP = 120, TORP_RANGE_M = 1500;
 const TORP_CLS: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.3, M: 0.5, L: 1, XL: 1 };
+/** Torpedoschaden je Stufe (flacher als bei den Turmtreffern: auch auf Stufe 1 spürbar) */
+const TORP_LEVEL = [0.6, 0.75, 0.9, 1, 1.1];
 /**
  * Hegemonie-Jäger (S, ≈ 30 m; Bild 1 122 × 1 402, quadratisch 1 402, Schiff 88 % der Bildhöhe): zwei Laser-Repeater im Bug
  * (Mündungen ±6,3 % seitlich, 40 % vor der Mitte), sehr hohe Feuerrate wie ein schnelles MG – abwechselnd links/rechts alle
@@ -2470,8 +2472,13 @@ export class ShooterGame implements MiniGame {
       }
       return;
     }
-    // ein echter Finger ersetzt den gehaltenen Kurs des Trägers (id 98) aus freier Sicht oder Karte
-    if (!this.joy || this.joy.id === 98) this.joy = { id, ox: x, oy: y, kx: 0, ky: 0 };
+    // ein echter Finger ersetzt den gehaltenen Kurs des Trägers (id 98) aus freier Sicht oder Karte; die Mitte steht fest,
+    // so weit vom Rand, dass der ganze Kreis erreichbar bleibt (wie beim rechten Stick)
+    if (!this.joy || this.joy.id === 98) {
+      const ox = clamp(x, JOY_R + 8, this.ctrl === 'eins' ? this.w - JOY_R - 8 : this.w / 2 - JOY_R * 0.5), oy = clamp(y, TOP + JOY_R, this.h - JOY_R - 8);
+      this.joy = { id, ox, oy, kx: 0, ky: 0 };
+      if (ox !== x || oy !== y) this.pointerMove(id, x, y);
+    }
   }
 
   pointerMove(id: number, x: number, y: number): void {
@@ -2513,12 +2520,8 @@ export class ShooterGame implements MiniGame {
     let dx = x - j.ox, dy = y - j.oy;
     const d = Math.hypot(dx, dy), max = j === this.aim ? AIM_R : JOY_R;
     if (d > max) {
-      // linker Stick: Basis wandert mit, damit man nie „am Anschlag hängt“; der rechte bleibt fest (sonst wandert er zum
-      // Bildrand, und der Feuerring auf der Randseite ist nicht mehr zu erreichen)
-      if (j !== this.aim) {
-        j.ox += (dx / d) * (d - max);
-        j.oy += (dy / d) * (d - max);
-      }
+      // beide Sticks bleiben fest, wo der Daumen aufgesetzt hat (man schiebt sie nicht versehentlich über den Bildschirm);
+      // über den Rand hinaus zählt voller Ausschlag in diese Richtung
       dx = (dx / d) * max;
       dy = (dy / d) * max;
     }
@@ -4432,7 +4435,7 @@ export class ShooterGame implements MiniGame {
     if (!e.torps || e.torps <= 0) return;
     e.torps--;
     const size = e.r * HB_SCALE, c = Math.cos(e.ang), sn = Math.sin(e.ang), fwd = HB_BAY * size;
-    this.eMissiles.push({ x: e.x + c * fwd, y: e.y + sn * fwd, vx: e.vx * 0.85, vy: e.vy * 0.85, hp: TORP_HP, life: TORP_DROP + 2 + (this.torpRange * 1.6) / TORP_V, target: T.ward ? 'f' : 'p', wd: T.ward, dmg: TORP_DMG * this.capTurretDmg, torp: true, drop: TORP_DROP * (0.85 + this.r() * 0.3), ang: e.ang });
+    this.eMissiles.push({ x: e.x + c * fwd, y: e.y + sn * fwd, vx: e.vx * 0.85, vy: e.vy * 0.85, hp: TORP_HP, life: TORP_DROP + 2 + (this.torpRange * 1.6) / TORP_V, target: T.ward ? 'f' : 'p', wd: T.ward, dmg: TORP_DMG * TORP_LEVEL[this.level - 1], torp: true, drop: TORP_DROP * (0.85 + this.r() * 0.3), ang: e.ang });
   }
 
   /**

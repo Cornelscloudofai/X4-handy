@@ -90,8 +90,8 @@ in Ordnung und **kein Grund, ihn abzuschwächen**. Balance, genaue Rolle und Geg
   Werte `HB_*`.
 - **Torpedo** (`heg-torpedo-ki`, ≈ 13 m – so lang wie die Ladeklappen des Bombers, 14,3 m): wird nach unten ausgestoßen
   (0,6 s antriebslos, kleiner und dunkler unter dem Bomber), dann zündet der Antrieb (Blitz, Cyan-Flamme); beschleunigt auf
-  300 und lenkt träge (0,75 rad/s) – große Schiffe trifft er sicher, wendige können ausweichen. Abschießbar (Hülle 60 – die M-Türme
-  einer Klapperschlange fangen etwa 40 % ab). Schaden 160 × Stufe (wie die Turmtreffer gestaffelt) × Gegnerstärke: voll gegen Frachter, Stationen und L/XL, halb gegen M, 30 % gegen S.
+  400 und lenkt träge (0,85 rad/s) – große Schiffe trifft er sicher, wendige können ausweichen. Abschießbar (Hülle 120 – gegen eine
+  fliegende Klapperschlange treffen 55–70 % einer Staffel). Schaden 160 × Stufenfaktor 0,6–1,1 × Gegnerstärke: voll gegen Frachter, Stationen und L/XL, halb gegen M, 30 % gegen S.
   Werte `TORP_*`.
 - **Test-Schalter** im Kampf-Reiter (Entwicklung, auch in Runden gegen andere Fraktionen): „Test: Hegemonie“ – Aus,
   Staffel (10), Korvette, Fregatte, Zerstörer, Träger (verborgen) oder Verband (Zerstörer, Fregatte, zwei Korvetten, eine Staffel aus 6); fliegen in jeder Kampfrunde von Anfang an heran. Vorschau:
