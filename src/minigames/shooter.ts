@@ -274,6 +274,10 @@ interface GameGun {
   shieldK?: number; hullK?: number; falloff?: boolean; knock?: number;
   /** Raketenturm: feuert Lenkraketen statt Geschossen */
   missile?: TurretMissile;
+  /** Jagdrepeater (Hetzer): Streuung wächst mit der Schussfolge (siehe TurretDef.spreadUp) */
+  spreadUp?: { grow: number; max: number; rest: number };
+  /** Schneidstrahl (Schlächter): Feuerstoß, Abkühlen und Aufbau der Wirkung (siehe TurretDef.cutter) */
+  cutter?: { on: number; cool: number; start: number; peak: number };
 }
 
 /** Streuung aus den Daten (Grad) wird verdreifacht, damit sie auf dem kleinen Bildschirm sichtbar bleibt */
@@ -318,7 +322,7 @@ function segDist(x0: number, y0: number, x1: number, y1: number, px: number, py:
   return Math.hypot(x0 + dx * t - px, y0 + dy * t - py);
 }
 
-function gameGun(g: X4Gun, o: { beam?: boolean; hullPierce?: number; rail?: boolean; slug?: boolean; gimbal?: number; color: string; w: number; missile?: TurretMissile; flak?: boolean; splash?: number; shieldK?: number; hullK?: number; falloff?: boolean; knock?: number }): GameGun {
+function gameGun(g: X4Gun, o: { spreadUp?: GameGun['spreadUp']; cutter?: GameGun['cutter']; beam?: boolean; hullPierce?: number; rail?: boolean; slug?: boolean; gimbal?: number; color: string; w: number; missile?: TurretMissile; flak?: boolean; splash?: number; shieldK?: number; hullK?: number; falloff?: boolean; knock?: number }): GameGun {
   // Raketenturm: Reichweite und Tempo der Lenkrakete (Reichweite × range), Ziele wählt der Turm nur innerhalb davon
   if (o.missile) {
     const md = TURRET_MISSILES[o.missile.kind], range = md.v * md.life * 0.85 * o.missile.range;
@@ -330,7 +334,7 @@ function gameGun(g: X4Gun, o: { beam?: boolean; hullPierce?: number; rail?: bool
     dmg: g.dmg * DMG_SCALE, interval: beam ? 0 : TIME / g.rate, mag: g.mag, reload: g.reload * TIME * RELOAD,
     speed, life: beam ? 0 : range / speed, range, pellets: g.amt, jitter: g.angle * JITTER,
     beam, hullPierce: o.hullPierce ?? 0, rail: !!o.rail, gimbal: o.gimbal ?? 1, color: o.color, w: o.w, flak: o.flak || undefined, splash: o.splash,
-    shieldK: o.shieldK, hullK: o.hullK, falloff: o.falloff, knock: o.knock,
+    shieldK: o.shieldK, hullK: o.hullK, falloff: o.falloff, knock: o.knock, spreadUp: o.spreadUp, cutter: o.cutter,
   };
 }
 
@@ -1391,7 +1395,7 @@ export class ShooterGame implements MiniGame {
   private foesOn = false;
   private tuneVer = enemyTuneVersion();
   /** Türme des eigenen Schiffs: Pause und Richtung; beim Träger je Turm eigene Art (Waffe, Drehtempo, Bild, L-Turm) */
-  private pTur: ({ cd: number; a: number; mag: number; w?: GameGun; turn?: number; type?: string; L?: boolean; g?: number; /** Raketenturm: noch zu startende Raketen der Salve und Vorrat */ salvo?: number; ammo?: number; /** nächstes Rohr (Mehrlingstürme) */ barrel?: number; /** Sekunden seit dem letzten Schuss (Nachladen in Ruhe) */ idle?: number } & TurretMem)[] = [];
+  private pTur: ({ cd: number; a: number; mag: number; w?: GameGun; turn?: number; type?: string; L?: boolean; g?: number; /** Raketenturm: noch zu startende Raketen der Salve und Vorrat */ salvo?: number; ammo?: number; /** nächstes Rohr (Mehrlingstürme) */ barrel?: number; /** Sekunden seit dem letzten Schuss (Nachladen in Ruhe) */ idle?: number; /** Hetzer: Schüsse der laufenden Kette */ seq?: number; /** Schlächter: Restzeit des Feuerstoßes, zusammenhängende Kontaktzeit und ihr Ziel */ burn?: number; cut?: number; cutE?: Enemy | null } & TurretMem)[] = [];
   /** Drehtempo der Türme (rad/s) und Turmart (für das Bild) */
   private turTurn = 5;
   private turType = 'puls';
@@ -1420,7 +1424,8 @@ export class ShooterGame implements MiniGame {
   /** Strahler: Strahlen dieses Bilds (von – bis) für die Darstellung */
   private beams: [number, number, number, number][] = [];
   /** Strahlentürme: Strahlen dieses Bilds (von – bis) */
-  private tBeams: [number, number, number, number][] = [];
+  /** Strahlen der Türme: Anfang, Ende, Farbe und Breite (Faktor; sonst Strahlenturm) */
+  private tBeams: [number, number, number, number, string?, number?][] = [];
   private dashVx = 0;
   private dashVy = 0;
   private droneA = 0;
@@ -2158,9 +2163,11 @@ export class ShooterGame implements MiniGame {
   /** Feuerart-Taste rechts am Rand über der Spezialtaste (nur mit mehreren Bordkanonen, die Geschosse oder Lanzen feuern) */
   /** (quer ist über der Spezialtaste kein Platz – dort links daneben) */
   private get btnFireMode(): [number, number, number] { const [x, y] = this.btnDashBase; return this.placed('feuer', this.quer ? [x - 64, y, 18] : [x, y - 64, 18], FEUER_EXT); }
-  private get fireModeShown(): boolean { return this.guns.length > 1 && !this.chainGun && !this.wpn.beam && !this.wpn.missile; }
+  private get fireModeShown(): boolean { return this.guns.length > 1 && !this.chainGun && !this.wpn.beam && !this.wpn.missile && !this.pairGun; }
+  /** Paarwaffe (Reißzahn): feuert immer versetzt, ohne Wahl der Feuerart */
+  private get pairGun(): boolean { return !!WEAPONS[this.wpnId as WeaponId]?.pair; }
   /** versetzt feuern: gewählt und sinnvoll (mehrere Rohre, keine Blitz- oder Strahlwaffe) */
-  private get staggerOn(): boolean { return this.staggered && this.fireModeShown; }
+  private get staggerOn(): boolean { return (this.staggered && this.fireModeShown) || (this.pairGun && this.guns.length > 1); }
   private toggleFireMode(): void {
     this.staggered = !this.staggered;
     setFireStaggered(this.wpnId as WeaponId, this.staggered);
@@ -5956,6 +5963,8 @@ export class ShooterGame implements MiniGame {
           const slug = !!WEAPONS[this.wpnId as WeaponId]?.slug;
           this.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * w.speed + this.pvx * 0.3, vy: Math.sin(a) * w.speed + this.pvy * 0.3, dmg: this.damage * (s2 === 0 ? 1 : 0.7), from: 'p', src: 'gun', life: w.life, color: w.color, w: w.w, pierce: this.c('pierce') + (slug ? 1 : 0), hullPierce: w.hullPierce || undefined, splash: Math.max(w.splash ?? 0, this.c('splash') ? 30 + 25 * this.c('splash') : 0) || undefined, slug: slug || undefined, kS: w.shieldK, kH: w.hullK, ...(w.falloff ? { x0: ox, y0: oy, reach: w.range } : {}), knock: w.knock });
           // Mass Driver: Mündungsblitz und kleine Druckwelle an der Mündung
+          // Reißzahn: greller Abschuss und kurzer Feuerstoß aus der Mündung
+          if (this.pairGun) { this.fx.add({ x: ox, y: oy, color: '#fff2d0', size: 9, max: 0.08 }); this.fx.add({ x: ox + Math.cos(a) * 7, y: oy + Math.sin(a) * 7, vx: Math.cos(a) * 40 + this.pvx * 0.5, vy: Math.sin(a) * 40 + this.pvy * 0.5, color: w.color, size: 6, kind: 'fire', max: 0.2, drag: 5 }); }
           if (slug) { this.fx.add({ x: ox, y: oy, color: '#dff4ff', size: 7, max: 0.07 }); this.fx.add({ x: ox + Math.cos(a) * 6, y: oy + Math.sin(a) * 6, color: '#9fdcff', size: 5, kind: 'ring', max: 0.16 }); }
         }
       }
@@ -6137,6 +6146,7 @@ export class ShooterGame implements MiniGame {
       // in Ruhe nachladen wie die Bordwaffen: nach einer Feuerpause von der Länge der Nachladezeit ist das Magazin voll
       t.idle = (t.idle ?? 0) + dt;
       if (w.mag && t.mag < w.mag && t.cd <= 0 && t.idle >= w.reload * this.tempo) t.mag = w.mag;
+      if (w.cutter) { this.cutterTurret(t, x, y, w, range, turn, order, dt, key); continue; }
       const gunAim: TurretGun = { a: t.a, turn, speed: w.beam || w.rail ? 0 : w.speed, tol: w.beam ? 0.08 : w.interval < 0.2 ? 0.035 : 0.15 };
       const aim = this.turretAim(t, x, y, range, order, order === 'alle' || order === 'S', dt, undefined, gunAim);
       if (!aim) { t.a = wrapA(turnTo(t.a, this.aimA, dt * 3)); continue; }
@@ -6164,6 +6174,13 @@ export class ShooterGame implements MiniGame {
       // zu dicht und zu schnell um das Schiff kreist, um ihn nachzuführen)
       const stream = w.interval < 0.2;
       if (t.cd <= 0 && (Math.abs(wrapA(want - t.a)) < (stream ? this.streamTol(x, y, tgt) : 0.15) || (stream && this.enemyAlong(x, y, t.a, range)))) {
+        // Jagdrepeater: nach einer kurzen Pause beginnt die Kette wieder eng, sonst wächst die Streuung je Schuss
+        let jit = w.jitter;
+        if (w.spreadUp) {
+          if ((t.idle ?? 0) >= w.spreadUp.rest * this.tempo) t.seq = 0;
+          jit += Math.min(w.spreadUp.max, w.spreadUp.grow * (t.seq ?? 0)) * JITTER;
+          t.seq = (t.seq ?? 0) + 1;
+        }
         t.idle = 0;
         // Mehrlingsturm: jeder Schuss kommt aus dem nächsten Rohr (Mündung laut Turmbild), mit Mündungsfeuer
         let mx = x, my = y, fwd = 8;
@@ -6175,10 +6192,11 @@ export class ShooterGame implements MiniGame {
           mx = x + ca * ahead * Wt - sa * side * Wt; my = y + sa * ahead * Wt + ca * side * Wt; fwd = 0;
           this.fx.add({ x: mx, y: my, vx: ca * 30, vy: sa * 30, color: '#ffe0a0', size: 3.2, max: 0.07 });
           this.fx.add({ x: mx + ca * 3, y: my + sa * 3, vx: ca * 25, vy: sa * 25, color: '#ff9a4a', size: 2.4, kind: 'fire', max: 0.12, drag: 4 });
-          this.fx.add({ x: mx, y: my, vx: ca * 18 + this.pvx * 0.5, vy: sa * 18 + this.pvy * 0.5, color: '#4a4440', size: 3.5, kind: 'smoke', max: 0.5, drag: 2 });
+          // Energiegeschosse (Hetzer): kein Rauch
+          if (!w.spreadUp) this.fx.add({ x: mx, y: my, vx: ca * 18 + this.pvx * 0.5, vy: sa * 18 + this.pvy * 0.5, color: '#4a4440', size: 3.5, kind: 'smoke', max: 0.5, drag: 2 });
         }
         for (let p = 0; p < w.pellets; p++) {
-          const a = t.a + (this.r() - 0.5) * 2 * w.jitter;
+          const a = t.a + (this.r() - 0.5) * 2 * jit;
           // L-Türme des Trägers: schwere Lanze (orange, dick, langes Nachglühen)
           this.logSrc = key; this.logShot();
           if (w.rail) { this.fireRail(x + Math.cos(a) * 8, y + Math.sin(a) * 8, a, this.tDmg * w.dmg, range, w.color, !!t.L); continue; }
@@ -6193,6 +6211,79 @@ export class ShooterGame implements MiniGame {
         else sfx.turretShot(t.type ?? this.turType, this.panAt(x));
       }
     }
+  }
+
+  /**
+   * Schneidstrahl (Schlächter): zündet, sobald der Turm auf dem Ziel liegt, und brennt dann eine feste Zeit – auch wenn
+   * das Ziel aus dem Strahl wandert, das Zeitfenster ist verbraucht; danach kühlt er ab. Getroffen wird je Schritt
+   * geometrisch, was in Rohrrichtung zuerst im Strahl liegt (Wrack, Fels, Rakete oder Schiff; ein Modul eines Großschiffs
+   * zählt als eigenes Ziel). Am selben Ziel wächst die Wirkung mit der zusammenhängenden Kontaktzeit; ein anderes Ziel
+   * oder abgerissener Kontakt beginnt den Aufbau von vorn.
+   */
+  private cutterTurret(t: (typeof this.pTur)[number], x: number, y: number, w: GameGun, range: number, turn: number, order: TurretOrder, dt: number, key: string): void {
+    const cu = w.cutter!;
+    // Raketen nur, wenn sie zufällig im Strahl liegen – als Ziel wählt er Schiffe und Strukturen; Jäger nur, wenn nichts
+    // Größeres in Reichweite ist (wie das Raketensilo)
+    const bigOnly = this.enemies.some((e) => ECLASS[e.kind] !== 'S' && !(e.kind === 'boss' && e.shielded) && Math.hypot(e.x - x, e.y - y) < range);
+    const aim = this.turretAim(t, x, y, range, order, false, dt, bigOnly ? (e) => ECLASS[e.kind] !== 'S' : undefined, { a: t.a, turn, speed: 0, tol: 0.08 });
+    const want = aim ? Math.atan2(aim.tgt.y - y, aim.tgt.x - x) : null;
+    const burning = (t.burn ?? 0) > 0;
+    if (want != null) t.a = wrapA(turnTo(t.a, want, dt * turn));
+    else if (!burning) t.a = wrapA(turnTo(t.a, this.aimA, dt * 3));
+    if (!burning) {
+      if (want == null || t.cd > 0 || Math.abs(wrapA(want - t.a)) > 0.08) return;
+      t.burn = cu.on * this.tempo; t.cut = 0; t.cutE = null;
+      this.logSrc = key; this.logShot();
+      sfx.heavyShot('schlaechter', this.panAt(x));
+    }
+    // Jäger zerschnitten: der Stoß ist vorbei (der Rest verpufft) – so mäht er keine Schwärme in einem Zug nieder; an
+    // Großschiffen schneidet er nach einem zerstörten Modul weiter
+    if (t.cutE && ECLASS[t.cutE.kind] === 'S' && !this.enemies.includes(t.cutE)) { t.burn = 0; t.cut = 0; t.cutE = null; t.cd = (cu.cool * this.tempo) / this.tRateMul; return; }
+    t.burn = (t.burn ?? 0) - dt;
+    // Strahlaustritt vorn am Strahlkopf (laut Turmbild)
+    const ca = Math.cos(t.a), sa = Math.sin(t.a);
+    const mz = turretMuzzles(t.type ?? 'schlaechter', this.ship.sprite);
+    const Wt = mz ? (this.ship.size * ((t.L ? this.ship.turretDL : undefined) ?? this.ship.turretD ?? 0.1)) / mz.d : 0;
+    const ahead = mz ? mz.pts[0][1] * Wt : 8;
+    const ox = x + ca * ahead, oy = y + sa * ahead;
+    const hit = this.beamHit(ox, oy, t.a, range);
+    // Kontaktzeit am selben Ziel
+    if (hit.e && hit.e === t.cutE) t.cut = (t.cut ?? 0) + dt;
+    else { t.cutE = hit.e; t.cut = hit.e ? dt : 0; }
+    const k = cu.start + (cu.peak - cu.start) * Math.min(1, (t.cut ?? 0) / (cu.on * this.tempo));
+    const dmg = ((this.tDmg * w.dmg) / TIME / this.tempo) * k * dt;
+    if (hit.e) { this.logSrc = key; this.damageEnemy(hit.e, dmg); }
+    else if (hit.m) { hit.m.hp -= dmg; if (hit.m.hp <= 0) { this.explode(hit.m.x, hit.m.y, '#ff8a5c', 0.5, false); this.gain(30, hit.m.x, hit.m.y, 'Raketen abgeschossen'); } }
+    else if (hit.rock) this.damageRock(hit.rock, dmg);
+    const x2 = ox + ca * hit.t, y2 = oy + sa * hit.t;
+    this.tBeams.push([ox, oy, x2, y2, w.color, 0.9 + 0.9 * (k / cu.peak)]);
+    // glühender Auftreffpunkt: Funken, mit der Wirkung dichter
+    if (hit.e || hit.m || hit.rock || hit.cover) {
+      if (Math.random() < 0.5 + 0.4 * (k / cu.peak)) this.fx.add({ x: x2, y: y2, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, color: Math.random() < 0.5 ? '#ffd9a0' : w.color, size: 1.6 + k, kind: 'spark', max: 0.25, drag: 3 });
+      if (Math.random() < 0.35) this.fx.add({ x: x2, y: y2, color: '#fff2d8', size: 3 + 2 * k, max: 0.08 });
+    }
+    // Feuerstoß vorbei: abkühlen, der Aufbau beginnt beim nächsten Stoß von vorn
+    if (t.burn <= 0) { t.burn = 0; t.cut = 0; t.cutE = null; t.cd = (cu.cool * this.tempo) / this.tRateMul; }
+  }
+
+  /** Erstes Hindernis im Strahl ab (ox, oy) in Richtung a: Abstand und was dort liegt (Wrack: cover) */
+  private beamHit(ox: number, oy: number, a: number, range: number): { t: number; e: Enemy | null; m: EMissile | null; rock: Rock | null; cover: boolean } {
+    const c = Math.cos(a), sn = Math.sin(a);
+    const cs = this.coverStop(ox, oy, a, range);
+    let hitT = cs ?? range, e: Enemy | null = null, m: EMissile | null = null, rock: Rock | null = null;
+    const along = (px: number, py: number, r: number): number | null => {
+      const t = (px - ox) * c + (py - oy) * sn;
+      if (t < 0 || t > hitT) return null;
+      return Math.abs(-(px - ox) * sn + (py - oy) * c) < r ? t : null;
+    };
+    for (const q of this.eMissiles) { const t = along(q.x, q.y, 8); if (t != null) { hitT = t; m = q; } }
+    for (const k of this.rocks) { const t = along(k.x, k.y, k.r * 0.8); if (t != null) { hitT = t; rock = k; m = null; } }
+    for (const q of this.enemies) {
+      if (q.kind === 'boss' && q.shielded) continue;
+      const t = along(q.x, q.y, q.r + 3);
+      if (t != null) { hitT = t; e = q; m = null; rock = null; }
+    }
+    return { t: hitT, e, m, rock, cover: !e && !m && !rock && cs != null };
   }
 
   /**
@@ -8709,15 +8800,21 @@ export class ShooterGame implements MiniGame {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
-      for (const [x1, y1, x2, y2] of this.tBeams) {
+      for (const [x1, y1, x2, y2, col, bw] of this.tBeams) {
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
-        ctx.strokeStyle = rgba(this.tw.color, 0.28);
-        ctx.lineWidth = 5;
+        ctx.strokeStyle = rgba(col ?? this.tw.color, 0.28);
+        ctx.lineWidth = 5 * (bw ?? 1);
         ctx.stroke();
-        ctx.strokeStyle = rgba('#e8ffff', 0.75 + 0.25 * Math.random());
-        ctx.lineWidth = 1.2;
+        // Schneidstrahl: dazu ein heißer Saum in der Strahlfarbe, der mit der Wirkung wächst
+        if (bw) {
+          ctx.strokeStyle = rgba(col ?? this.tw.color, 0.55 + 0.25 * Math.random());
+          ctx.lineWidth = 2.2 * bw;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = rgba(bw ? '#fff4e0' : '#e8ffff', 0.75 + 0.25 * Math.random());
+        ctx.lineWidth = 1.2 * (bw ? Math.sqrt(bw) : 1);
         ctx.stroke();
       }
       ctx.restore();

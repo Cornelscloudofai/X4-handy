@@ -5,7 +5,7 @@
 // (vier Mod-Sockel). Navigation: höchstens eine Ebene (Hangar → Schublade); Zurück schließt immer zuerst die Schublade.
 import {
   LTURRET_IDS, LTURRETS, RELOAD, MISSILE_DMG, MISSILE_IDS, MISSILES, SHIELD_IDS, SHIELDS, SHIP_IDS, SHIPS, SPECIALS, TURRET_IDS, TURRETS, WEAPON_IDS, WEAPONS,
-  WING_IDS, X4_LENGTH, flakX4Dmg, loadout, rocketCap, siloCap, sustainedDps, turretDps, turretOf, weaponGun, wingCount, wingGearOf, wingOptions, wingRoom, type Loadout, type ShipId, type X4Gun,
+  WING_IDS, X4_LENGTH, groupDefault, flakX4Dmg, loadout, rocketCap, siloCap, sustainedDps, turretDps, turretOf, weaponGun, wingCount, wingGearOf, wingOptions, wingRoom, type Loadout, type ShipId, type X4Gun,
   LO_TAGS, LOADOUT_SLOTS, LTURRET_ROLE, MISSILE_ROLE, ROLES, TURRET_ROLE, WEAPON_ROLE, loadoutChanged, savedLoadouts, type Role,
 } from '../minigames/loadout';
 import { MODS, MOD_IDS, QUALITY, SLOT_INFO, fmtRange, fmtStat, modRange, modState, modStats, refundOf, shipMods, shipSlots, type ModSlot, type ModStat } from '../minigames/mods';
@@ -90,7 +90,7 @@ const glyph = (k: string, s = 18) => `<svg width="${s}" height="${s}" viewBox="0
 const WEAPON_LOOK: Record<string, [string, string]> = {
   rakete: ['rocket', '#ffb070'], puls: ['gun', '#3fe0c5'], bolzen: ['gun', '#9fe870'], schrot: ['scatter', '#ffb547'], strahl: ['beam', '#5fb4ff'], plasma: ['plasma', '#ff6a3d'],
   neutron: ['gatling', '#7fd8ff'], tau: ['scatter', '#ffd27a'], thermal: ['gun', '#ff8a5c'], boson: ['lance', '#c58bff'], massdriver: ['lance', '#9fdcff'], blitz: ['beam', '#bfe4ff'], stoerblitz: ['beam', '#a8f4ff'],
-  schnellplasma: ['plasma', '#ff8a3d'], plasmasalve: ['plasma', '#ff5c3d'],
+  schnellplasma: ['plasma', '#ff8a3d'], plasmasalve: ['plasma', '#ff5c3d'], reisszahn: ['plasma', '#ff9a3c'], hetzer: ['gun', '#ffc46b'],
 };
 const MISSILE_LOOK: Record<string, string> = { lenk: '#ffb070', schwer: '#ff7a3a', schwarm: '#ffd27a', stoer: '#8fe0ff' };
 
@@ -145,7 +145,7 @@ export function bayOf(id: ShipId): Bay {
 /** Rumpflänge im Schiffsbild (Anteil der Bildhöhe, am Alphakanal gemessen) */
 const HULL_FRAC: Record<ShipId, number> = {
   jaguar: 0.78, mamba: 0.953, asp: 0.746, balaur: 0.866, chimera: 0.793, wolf: 0.897, argon: 0.929,
-  dragon: 0.858, cobra: 0.876, klapperschlange: 0.976, raptor: 0.988,
+  dragon: 0.858, cobra: 0.876, sturmfregatte: 0.958, klapperschlange: 0.976, raptor: 0.988,
 };
 /**
  * Rumpf auf dem Bildschirm (Anteile der Hallenhöhe, cqh): jedes Schiff erscheint etwa gleich groß – je Halle so, dass
@@ -266,7 +266,7 @@ export function loadoutView(m: LoModal): string {
     const siloHint = Number.isFinite(sCap) ? ` Raketensilos in höchstens ${sCap === 1 ? 'einer L-Gruppe' : `${sCap} L-Gruppen`} (${silosUsed}/${sCap} belegt).` : '';
     const rocketHint = cap ? `Raketen-Vierlinge in höchstens ${cap === 1 ? 'einer Gruppe' : `${cap} Gruppen`} (${rocketsUsed}/${cap} belegt).` : 'Raketen-Vierlinge gibt es nur auf L- und XL-Schiffen.';
     body = `<div class="hgr-groups">${groups.map((gr, gi) => {
-      const n = ship.turretGroup!.filter((x) => x === gi).length, cur = lo.groups?.[gi] ?? (gr.kind === 'L' ? 'plasma' : ship.name === 'Raptor' ? 'puls' : lo.turret);
+      const n = ship.turretGroup!.filter((x) => x === gi).length, cur = lo.groups?.[gi] ?? groupDefault(ship, gr.kind, lo.turret);
       const ids: string[] = gr.kind === 'L' ? LTURRET_IDS : TURRET_IDS;
       const def = (id: string) => (gr.kind === 'L' ? LTURRETS[id as keyof typeof LTURRETS] : TURRETS[id as keyof typeof TURRETS]);
       return `<div class="hgr-grp"><div class="hgr-grp-h"><b>${esc(gr.name)}</b><small>${n} × ${gr.kind} · ${num(n * turretDps(def(cur)))}/s</small></div>
@@ -280,13 +280,13 @@ export function loadoutView(m: LoModal): string {
     title = ship.lMounts?.length ? 'M-Türme' : 'Türme'; sub = `${n} × M · schießen von selbst`;
     body = `${sortBar}<div class="hgr-cards">${ordered(TURRET_IDS, (id) => TURRET_ROLE[id], (id) => turretDps(TURRETS[id]), sort).map((id) => {
       const t = TURRETS[id], dps = n * turretDps(t);
-      return card({ key: 'turret', value: id, on: lo.turret === id, name: t.name, big: `${num(dps)}/s`, sm: t.flak ? `je Ziel in der Wolke · ${t.turn}°/s` : `schwenkt ${t.turn}°/s`, ic: 'turret', color: WEAPON_LOOK[id]?.[1], img: spriteUrl(t.missile ? 'split-turm-rakete-ki' : `waffe-${id}-ki`), role: TURRET_ROLE[id], ds: `${delta(dps, curDps, (x) => `${num(x)}/s`)}${delta(t.turn, td.turn, (x) => `${num(x)}°/s`)}` });
+      return card({ key: 'turret', value: id, on: lo.turret === id, name: t.name, big: `${num(dps)}/s`, sm: t.flak ? `je Ziel in der Wolke · ${t.turn}°/s` : `schwenkt ${t.turn}°/s`, ic: 'turret', color: WEAPON_LOOK[id]?.[1], img: spriteUrl(t.missile ? 'split-turm-rakete-ki' : `waffe-${id}-ki`) ?? spriteUrl(`split-turm-${id}-ki`), role: TURRET_ROLE[id], ds: `${delta(dps, curDps, (x) => `${num(x)}/s`)}${delta(t.turn, td.turn, (x) => `${num(x)}°/s`)}` });
     }).join('')}</div><div class="hgr-desc"><b>${esc(td.name)}:</b> ${esc(td.desc)}<small>${esc(td.flak ? gunData({ ...td.gun, dmg: flakX4Dmg() }).replace(' Schaden', ' Schaden je Ziel in der Wolke') : gunData(td.gun, td.beam))}</small></div>`;
   } else if (view === 'lturret') {
     const n = ship.lMounts?.length ?? 0, curDps = n * sustainedDps(ltd.gun);
     title = 'Schwere Türme'; sub = `${n} × L an den Schultern · Werte angenommen`;
     // das Silo braucht einen Sockel im Rumpf (Träger), nicht für die Schulterrohre
-    body = `${sortBar}<div class="hgr-cards">${ordered(LTURRET_IDS.filter((id) => id !== 'silo'), (id) => LTURRET_ROLE[id], (id) => sustainedDps(LTURRETS[id].gun), sort).map((id) => {
+    body = `${sortBar}<div class="hgr-cards">${ordered(LTURRET_IDS.filter((id) => !LTURRETS[id].missile && !LTURRETS[id].cutter), (id) => LTURRET_ROLE[id], (id) => sustainedDps(LTURRETS[id].gun), sort).map((id) => {
       const t = LTURRETS[id], dps = n * sustainedDps(t.gun);
       return card({ key: 'lturret', value: id, on: (lo.lturret ?? 'plasma') === id, name: t.name, big: `${num(dps)}/s`, sm: `${num(km(t.gun), 1)} km · ${t.turn}°/s`, img: spriteUrl(t.barrel), role: LTURRET_ROLE[id], ds: `${delta(dps, curDps, (x) => `${num(x)}/s`)}${delta(km(t.gun), km(ltd.gun), (x) => `${num(x, 1)} km`)}` });
     }).join('')}</div><div class="hgr-desc"><b>${esc(ltd.name)}:</b> ${esc(ltd.desc)}<small>${esc(gunData(ltd.gun))}</small></div>`;

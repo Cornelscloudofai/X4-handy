@@ -98,3 +98,16 @@ Das ist eine Importanleitung, in dieser Übergabe noch nicht ausgeführt. Vor de
 - Kontaktdefinition für Schlächter bei Großschiffmodulen: eigenes Modul oder ganzes Schiff als Zielidentität, abhängig von vorhandener Trefferlogik. Vor der Implementierung bewusst festlegen.
 
 Bei der Integration gezielt prüfen: zeitversetztes Paar aus den richtigen Bugpositionen; Schild-/Hüllenübergang ohne künstlichen Bonus; Hetzer-Laufwechsel und Rücksetzen der Streuung; Schlächter-Kontaktaufbau, Zielwechsel, Verfehlen, Abkühlen und Bildratenunabhängigkeit. Außerdem Turmeffekte bei verschiedenen Drehwinkeln am Sprite ausrichten. Waffen-Ausgleich nach `CLAUDE.md` im Überlebensmodus mit denselben Zufallsstarts vor/nach der Änderung messen. Diese Übergabe selbst ändert keine Laufzeitlogik und beansprucht keine bestandenen Spieltests. Keine Netlify-Veröffentlichung angefordert; kein `[live]` im Commit.
+
+## Stand der Umsetzung (30.11.2026)
+
+Eingebaut mit dem Bild **Standard-Bugkanonen** (`split-sturmfregatte-ki`, 1536 px quadratisch, Rumpf 1472 px ≈ 400 m). Arbeitsname „Sturmfregatte“, Kennung `sturmfregatte`; Name und Kennung bleiben offen. Alle Werte sind eigene Annahmen, gemessen mit `scripts/balance.mjs` (Überlebensmodus, 12 Starts).
+
+| Gegenstand | Werte im Spiel |
+|---|---|
+| Sturmfregatte (L) | Hülle 90 000, 1 L- und 4 M-Schilde, 360 m/s, Drehwiderstand 60, Trägheit 0,5/0,4 s; 2 L-Bugwaffen, Türme: Bugpaar M, Mittelpaar L, Heckpaar M; Spezial Nachbrenner. Ab Werk Hetzer und Schlächter. |
+| Reißzahn | 2 400 je Geschoss, Paar mit 0,15 s Abstand (immer versetzt, ohne Wahl der Feuerart), danach 1,3 s Abkühlen, 4 000 m/s, gut 3,5 km. Kein Schildbonus, kein Durchschlag. |
+| Hetzer | 30 je Schuss, 7 Schuss/s abwechselnd aus beiden Läufen, Stöße zu 12, 1,2 s Nachladen, schwenkt 230°/s. Streuung 0,12° + 0,1° je Schuss der Kette (höchstens +1,2°, im Spiel × 3), nach 0,35 s ohne Schuss wieder eng. |
+| Schlächter | Schneidstrahl 1 s, 2 s Abkühlen, kurze Reichweite (≈ 3,9 km), schwenkt 50°/s. Wirkung steigt am selben Ziel von 0,5 auf 1,5 (Mittel 3 600/s im Stoß); Zielwechsel oder Abreißen beginnt von vorn. Trifft je Schritt geometrisch das erste Objekt im Strahl; ein Modul eines Großschiffs zählt als eigenes Ziel. Wählt Jäger nur, wenn nichts Größeres in Reichweite ist; ist ein Jäger zerschnitten, endet der Stoß. Nur auf Rumpfsockeln, nicht an den Schulterrohren des Zerstörers. |
+
+Messung (Mittel, Spanne): Schlächter gegen Großschiffe wie der schwere Tau-Turm (Piratenfregatte 6 s, Kha'ak-Zerstörer 6 s, Xenon K 13 s), gegen den Brutschiff-Strom schwach wie die Bosonenlanze (104 statt 96–123 Abschüsse/min). Hetzer auf der Cobra wie Puls- und Gatlingturm (Brutschiff-Strom 91 statt 87–96 Abschüsse/min). Reißzahn ohne Türme etwas unter der Plasma-Salvenkanone (Xenon K 18 s statt 15 s) – im stehenden Test ohne Anflug. Sturmfregatte ab Werk liegt zwischen Cobra und Klapperschlange.

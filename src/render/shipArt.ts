@@ -66,6 +66,8 @@ const ENGINES: Record<string, { xs: number[]; y: number; color: string }> = {
   'split-cobra-ki': { xs: [-0.08, 0, 0.083], y: 0.384, color: '#ff9a4a' },
   'split-wolf-ki': { xs: [-0.124, 0.123], y: 0.389, color: '#ff9a4a' },
   'split-klapperschlange-ki': { xs: [-0.1, 0, 0.1], y: 0.455, color: '#ff9a4a' },
+  // Sturmfregatte (Bild 1536 px): zwei Heckantriebsgruppen
+  'split-sturmfregatte-ki': { xs: [-0.095, 0.096], y: 0.455, color: '#ff9a4a' },
   // Träger (Bild 1 : 4, Anteile der Länge): Flammen im Bild, das Spiel lässt die Spitzen flackern
   'split-raptor-ki': { xs: [-0.022, 0, 0.022], y: 0.456, color: '#ff9a4a' },
   // Miner und Frachter auf der Sektorkarte
@@ -251,7 +253,7 @@ export function projectileSprite(name: string): HTMLImageElement | null {
  */
 const HULL: Record<string, [number, number, number]> = {
   'split-jaguar': [150, 64, 32], 'split-asp': [163, 58, 28], 'split-balaur': [127, 62, 43], 'split-chimera': [185, 64, 40],
-  'split-dragon': [193, 51, 39], 'split-cobra': [140, 63, 42], 'split-klapperschlange': [178, 56, 34], 'split-jaeger-s': [133, 65, 38],
+  'split-dragon': [193, 51, 39], 'split-cobra': [140, 63, 42], 'split-klapperschlange': [178, 56, 34], 'split-sturmfregatte': [150, 58, 40], 'split-jaeger-s': [133, 65, 38],
   'split-raptor': [112, 44, 38],
 };
 
@@ -278,6 +280,10 @@ const TURRET_ART: { name: string; type: string; rgb: [number, number, number]; p
   { name: 'split-turm-flak-ki', type: 'flak', rgb: [150, 58, 44], px: 0.5, py: 0.6, d: 0.7, muzzles: [[0.388, 0.015], [0.537, 0.015], [0.463, 0.015], [0.612, 0.015]] },
   // Raketensilo (L): fest im Rumpf, Mitte des Bilds auf dem Sockel, so breit wie der Sockel
   { name: 'split-lturm-silo-ki', type: 'silo', rgb: [140, 60, 50], px: 0.5, py: 0.5, d: 0.54 },
+  // Hetzer (M, eigener Entwurf): Drehkranz unter dem Gehäuse (Kreis x 255–1000 von 1254), zwei Läufe – abwechselnd
+  { name: 'split-turm-hetzer-ki', type: 'hetzer', rgb: [150, 58, 44], px: 0.5, py: 0.695, d: 0.594, muzzles: [[0.437, 0.012], [0.557, 0.012]] },
+  // Schlächter (L, eigener Entwurf): Drehkranz-Ring x 84–1170, Mitte (627, 663); ein Strahlaustritt vorn am Strahlkopf
+  { name: 'split-lturm-schlaechter-ki', type: 'schlaechter', rgb: [150, 58, 44], px: 0.5, py: 0.529, d: 0.866, muzzles: [[0.5, 0.036]] },
 ];
 
 /** Name des Turmbilds, dessen Farbe am besten zum Rumpf des Schiffs passt (ohne Laden – auch für Tests) */

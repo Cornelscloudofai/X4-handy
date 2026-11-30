@@ -271,6 +271,12 @@ const GUNS: Record<string, { s: string[]; rate: number; gain: number; w: number;
   // schwere Plasmawaffen der L-Hauptbatterie: noch tiefer
   schnellplasma: { s: ['sn-schwer-a', 'sn-schwer-b'], rate: 0.82, gain: 0.55, w: 0.26, f: 45, len: 0.28, dur: 1.2 },
   plasmasalve: { s: ['sn-schwer-b', 'sn-schwer-a'], rate: 0.76, gain: 0.58, w: 0.28, f: 42, len: 0.3, dur: 1.1 },
+  // Reißzahn: scharfer, schwerer Plasmaknall (Bolzen- und Schweraufnahme), kurzer harter Bass
+  reisszahn: { s: ['sn-schwer-a', 'sn-bolzen-b'], rate: 0.95, gain: 0.6, w: 0.3, f: 48, len: 0.2, dur: 0.9 },
+  // Hetzer: kurzer, heller Repeater (Pulsaufnahme höher gedreht)
+  hetzer: { s: ['sn-puls-a', 'sn-puls-b', 'sn-puls-c'], rate: 1.2, gain: 0.32, w: 0.12, f: 90, len: 0.08, dur: 0.45 },
+  // Schlächter: tiefes Zischen beim Zünden des Schneidstrahls
+  schlaechter: { s: ['sn-thermal-a', 'sn-thermal-b'], rate: 0.7, gain: 0.55, w: 0.3, f: 40, len: 0.3, dur: 1.2 },
 };
 
 /** Ein Schuss: Aufnahme (Variante, Rate gestreut) durch die Waffen-Klangfarbe, darunter der Bassschlag */

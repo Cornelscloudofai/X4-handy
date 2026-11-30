@@ -1,11 +1,11 @@
 // Ausrüstung für das Kampf-Minispiel: welches Schiff du fliegst, welche Waffen und Türme es trägt, welcher Schild.
 // Vorerst frei wählbar (im Kampfmenü); später kommen Schiffe und Teile aus Werft und eigener Produktion.
 
-export type ShipId = 'jaguar' | 'mamba' | 'asp' | 'balaur' | 'chimera' | 'wolf' | 'dragon' | 'cobra' | 'klapperschlange' | 'raptor' | 'argon';
-export type WeaponId = 'puls' | 'bolzen' | 'schrot' | 'strahl' | 'plasma' | 'neutron' | 'tau' | 'thermal' | 'boson' | 'massdriver' | 'blitz' | 'stoerblitz' | 'schnellplasma' | 'plasmasalve';
-export type TurretId = 'puls' | 'strahl' | 'neutron' | 'tau' | 'plasma' | 'boson' | 'rakete' | 'flak';
+export type ShipId = 'jaguar' | 'mamba' | 'asp' | 'balaur' | 'chimera' | 'wolf' | 'dragon' | 'cobra' | 'klapperschlange' | 'raptor' | 'argon' | 'sturmfregatte';
+export type WeaponId = 'puls' | 'bolzen' | 'schrot' | 'strahl' | 'plasma' | 'neutron' | 'tau' | 'thermal' | 'boson' | 'massdriver' | 'blitz' | 'stoerblitz' | 'schnellplasma' | 'plasmasalve' | 'reisszahn';
+export type TurretId = 'puls' | 'strahl' | 'neutron' | 'tau' | 'plasma' | 'boson' | 'rakete' | 'flak' | 'hetzer';
 /** Schwere L-Türme (Zerstörer): je Waffe ein eigenes Kanonenrohr-Bild */
-export type LTurretId = 'plasma' | 'tau' | 'boson' | 'neutron' | 'silo';
+export type LTurretId = 'plasma' | 'tau' | 'boson' | 'neutron' | 'silo' | 'schlaechter';
 export type ShieldId = 'leicht' | 'schwer';
 /** Spezialfähigkeit auf der Taste über der Feuertaste */
 export type SpecialId = 'dash' | 'sprint' | 'overdrive' | 'torpedo' | 'escort' | 'salvo';
@@ -67,6 +67,8 @@ export interface ShipDef {
   /** Träger: Gruppe je Turm (Index in groups) – die Türme liegen alle in turrets, L-Türme oben auf dem Rumpf */
   turretGroup?: number[];
   groups?: TurretGroup[];
+  /** Turmart der Gruppen, solange nichts gewählt ist (sonst M: die gewählte Turmart, L: schwerer Plasmaturm) */
+  groupDefault?: { M?: TurretId; L?: LTurretId };
   /** Sockeldurchmesser der L-Türme oben auf dem Rumpf (Anteil der Länge) */
   turretDL?: number;
   /**
@@ -237,6 +239,8 @@ function lMounts(img: number, left: { pivot: [number, number]; min: number; max:
   return out;
 }
 
+/** Bildmaße der Sturmfregatte (quadratisch, Bug oben) und Zeichengröße im bisherigen Maßstab */
+const SF_IMG = 1536, SF_SIZE = 120;
 /** Bildmaße der Klapperschlange (KI-Bild 1254 px, Bug oben) */
 const RS_IMG = 1254, RS_SIZE = 200;
 
@@ -288,6 +292,21 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     // zwei Turmgruppen: je Gruppe eigene Turmart und eigener Befehlsknopf (z. B. Flak vorn, Gatling hinten)
     turretGroup: [0, 0, 1, 1], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'Hecktürme', kind: 'M' }], r: 24, size: 92, special: 'escort', sprite: 'split-cobra', fallback: 'split-jaeger-s',
   }),
+  // Eigener Entwurf (kein Schiff aus den X4-Daten): schlanke Sturmfregatte der Split, gut 400 m – zwischen Cobra und
+  // Klapperschlange. Schnell und wendig für ein L-Schiff: anfliegen, zuschlagen, abdrehen. Werte angenommen.
+  sturmfregatte: ship('L', {
+    name: 'Sturmfregatte', role: 'Sturmfregatte', desc: 'Schlanke Sturmfregatte der Split (eigener Entwurf, gut 400 m): zwei feste L-Bugwaffen, zwei L-Türme mittschiffs und je ein M-Turmpaar davor und dahinter. Schnell und wendig für ihre Größe – anfliegen, zuschlagen, abdrehen; die Hülle hält aber weit weniger aus als ein Zerstörer. Nachbrenner: kurz stark beschleunigen.',
+    // eigener Entwurf: 2 L-Triebwerke, 1 L- und 4 M-Schilde, 2 L-Bugwaffen, 2 L- und 4 M-Türme, keine Raketen
+    x4: { hull: 90000, engines: 2, shields: 1, mShields: 4, weapons: 2, launchers: 0, turrets: 6, missiles: 0, v: 360, dragYaw: 60 },
+    agility: { yaw: 0.5, spool: 0.4 },
+    // Bild 1536 px (Original 1024 × 1536 quadratisch aufgefüllt, Rumpf 1472 px ≈ 400 m); Bugrohre an den Innenkanten der Bugspitzen
+    gunWidth: 0, gunPos: fromImage(SF_IMG, SF_SIZE, [[723, 0], [809, 0]]).map(([x]) => x), gunFwd: (768 - 40) / SF_IMG,
+    turrets: fromImage(SF_IMG, SF_SIZE, [[647, 463], [889, 463], [616, 668], [915, 668], [634, 930], [908, 930]]),
+    turretD: 64 / SF_IMG, turretDL: 118 / SF_IMG,
+    turretGroup: [0, 0, 1, 1, 2, 2], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'L-Türme', kind: 'L' }, { name: 'Hecktürme', kind: 'M' }],
+    groupDefault: { M: 'hetzer', L: 'schlaechter' },
+    r: 26, size: SF_SIZE, special: 'sprint', sprite: 'split-sturmfregatte', fallback: 'split-jaeger-s',
+  }),
   klapperschlange: ship('L', {
     rocketGroups: 1,
     name: 'Klapperschlange', role: 'Zerstörer', desc: 'Zerstörer der Split: vier schwere Hauptkanonen im Bug, je zwei schwenkbare L-Türme unter den Schulterplatten, die auch spitz nach vorn über den Bug feuern, dazu zwölf M-Türme. Riesige Hülle und starke Schilde, aber träge. Waffenüberladung: kurz doppelte Feuerrate.',
@@ -316,7 +335,7 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     // 13 715 / Luftwiderstand 120,6. Türme hier nach den Sockeln im Bild: 114 M und 8 L.
     x4: { hull: 590000, engines: 1, shields: 1, mShields: 49, weapons: 0, launchers: 0, turrets: 122, missiles: 0, v: 114, dragYaw: 867 },
     gunWidth: 0, gunPos: [], aspect: RP_W / RP_H,
-    turrets: RP_T.pos, turretGroup: RP_T.group, groups: RP_T.groups,
+    turrets: RP_T.pos, turretGroup: RP_T.group, groups: RP_T.groups, groupDefault: { M: 'puls' },
     turretD: 22 / RP_H, turretDL: 66 / RP_H,
     // 3,2 km Rumpf: deutlich träger, als die Datenwerte allein ergeben (Spieltest: zu wendig und etwas zu schnell)
     handling: { speed: 0.7, turn: 0.15, accel: 0.5 },
@@ -347,11 +366,11 @@ export const SHIP_IDS = Object.keys(SHIPS) as ShipId[];
  */
 export const X4_LENGTH: Record<ShipId, number> = {
   jaguar: 25.8, mamba: 32.0, asp: 26.9, balaur: 30.7, chimera: 31.2, wolf: 30.7, argon: 21.7,
-  dragon: 149.2, cobra: 147.7, klapperschlange: 906.4, raptor: 3191,
+  dragon: 149.2, cobra: 147.7, sturmfregatte: 400, klapperschlange: 906.4, raptor: 3191,
 };
 /** Sichtbare Rumpflänge im bisherigen Maßstab (Spielpunkte; gemessen mit scripts/size-sheet.mjs) */
 const VIS_BEFORE: Record<ShipId, number> = {
-  jaguar: 28, mamba: 38, asp: 33, balaur: 41, chimera: 41, wolf: 45, argon: 37, dragon: 69, cobra: 80, klapperschlange: 195, raptor: 1185,
+  jaguar: 28, mamba: 38, asp: 33, balaur: 41, chimera: 41, wolf: 45, argon: 37, dragon: 69, cobra: 80, sturmfregatte: 115, klapperschlange: 195, raptor: 1185,
 };
 /**
  * Maßstab: x4 – durchgehend echtes X4-Verhältnis, Mamba wie bisher (38 Punkte, 32 m); gestaucht – S-Jäger wie bisher
@@ -406,7 +425,7 @@ export function setSizeScale(scale: SizeScale, remember = true): void {
  * Salve bzw. Magazin (Schüsse, 0 = Dauerfeuer) und Pause danach (s), Geschosstempo (m/s), Flugzeit (s),
  * Streuung (Grad). Strahl: Schaden pro Sekunde.
  */
-export interface X4Gun { dmg: number; rate: number; amt: number; mag: number; reload: number; v: number; life: number; angle: number; /** Strahl: Reichweite in Spielpunkten (sonst 416) */ beamRange?: number }
+export interface X4Gun { dmg: number; rate: number; amt: number; mag: number; reload: number; v: number; life: number; angle: number; /** Strahl: Reichweite in Spielpunkten (sonst 416) */ beamRange?: number; /** Strahl mit Pausen: mittlerer Anteil der vollen Leistung (für die Dauerleistung) */ duty?: number }
 
 export interface WeaponDef {
   name: string;
@@ -434,6 +453,8 @@ export interface WeaponDef {
   knock?: number;
   /** Feuerart ab Werk versetzt (Rohr für Rohr im Takt) statt gebündelt (alle Rohre zugleich); derzeit überall gebündelt */
   stagger?: boolean;
+  /** feuert immer als zeitversetztes Paar (Rohr für Rohr, dann Abkühlpause) – ohne Wahl der Feuerart */
+  pair?: boolean;
   rail?: boolean;
   /** Mass Driver: Projektil mit langer Leuchtspur, durchschlägt ein Ziel und trifft das nächste mit halber Wucht */
   slug?: boolean;
@@ -466,6 +487,8 @@ export const RELOAD = 0.6;
 // – Strahlenemitter: Schaden pro Sekunde; Reichweite wie der Pulslaser.
 // – Bosonenlanze: etwa ein Schuss pro Sekunde (so im Spiel; der Datenwert 12,2 s ist offenbar nicht der Schusstakt),
 //   trifft als blitzschneller Strahl sofort. Plasmaturm (Zweier-Magazin): 1 s zwischen den beiden Schüssen.
+/** Reißzahn: Paarabstand 0,15 s = Takt ÷ (2 Rohre × STAGGER_RATE 0,7), Abkühlen 1,3 s (gemessen mit scripts/balance.mjs) */
+const REISSZAHN: X4Gun = { dmg: 2400, rate: TIME_RATE / (0.15 * 2 * 0.7), amt: 1, mag: 1, reload: 1.3 / (TIME_RATE * RELOAD), v: 4000, life: 0.9, angle: 0.1 };
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
   puls: {
     // Schildbrecher: Energie zehrt am Schild (+60 %), an der Hülle etwas weniger (−10 %)
@@ -576,6 +599,14 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     m: { dmg: 1100, rate: TIME_RATE * 3, amt: 1, mag: 3, reload: 3 / (TIME_RATE * RELOAD), v: 1500, life: 7.3, angle: 0.4 },
     l: { dmg: 1100, rate: TIME_RATE * 3, amt: 1, mag: 3, reload: 3 / (TIME_RATE * RELOAD), v: 1500, life: 7.3, angle: 0.4 },
   },
+  // Eigener Entwurf (keine X4-Werte): Plasma-Speerkanone. Die Rohre feuern immer als Paar mit 0,15 s Abstand (Takt so
+  // gewählt, dass der versetzte Schuss genau diesen Abstand ergibt), danach 1,3 s Abkühlen; schnell, kurze bis mittlere
+  // Reichweite (gut 3,5 km). Gegen Großschiffe zählt die Zahl der Treffer (jeder zerstört ein Modul), nicht ihre Wucht. Kein Schildbruch-Bonus: der zweite Treffer trifft die Hülle nur, wenn der erste den Schild leert.
+  reisszahn: {
+    name: 'Reißzahn', group: 'schwer', pair: true, stagger: true, color: '#ff9a3c', w: 6,
+    desc: 'Plasma-Speerkanone (eigener Entwurf): die Bugrohre feuern als zeitversetztes Paar je ein schweres, sehr schnelles Plasmageschoss, dann eine gute Sekunde Abkühlen. Kurze bis mittlere Reichweite – lohnt den direkten Anflug auf Korvetten und Fregatten, ein Fehlschuss kostet die ganze Pause.',
+    s: REISSZAHN, m: REISSZAHN, l: REISSZAHN,
+  },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS) as WeaponId[];
 
@@ -608,7 +639,15 @@ export function weaponFits(w: WeaponDef, size: GunSize): boolean {
  * salvos: Vorrat je Turm in vollen Salven (danach schweigt er bis zum Ende der Runde)
  */
 export interface TurretMissile { n: number; gap: number; reload: number; dmg: number; range: number; salvos: number; fixed?: boolean; /** Raketenart (TURRET_MISSILES) */ kind: 'silo' | 'spreng' }
-export interface TurretDef { name: string; desc: string; gun: X4Gun; turn: number; color: string; w: number; rail?: boolean; /** Dauerstrahl (Schaden pro Sekunde) */ beam?: boolean; missile?: TurretMissile; /** Flak: Sprenggranaten mit Annäherungszünder */ flak?: boolean; /** Anteil, der den Schild umgeht */ hullPierce?: number; /** Flächenschaden beim Einschlag (Radius) */ splash?: number; /** Wirkung auf Schild und Hülle (Pulsturm: Schildbrecher) */ shieldK?: number; hullK?: number }
+export interface TurretDef { name: string; desc: string; gun: X4Gun; turn: number; color: string; w: number; rail?: boolean; /** Dauerstrahl (Schaden pro Sekunde) */ beam?: boolean; missile?: TurretMissile; /** Flak: Sprenggranaten mit Annäherungszünder */ flak?: boolean; /** Anteil, der den Schild umgeht */ hullPierce?: number; /** Flächenschaden beim Einschlag (Radius) */ splash?: number; /** Wirkung auf Schild und Hülle (Pulsturm: Schildbrecher) */ shieldK?: number; hullK?: number;
+  /** Jagdrepeater (Hetzer): Streuung wächst je Schuss eines Feuerstoßes um grow (Grad) bis höchstens max, nach rest Sekunden ohne Schuss wieder eng */
+  spreadUp?: { grow: number; max: number; rest: number };
+  /**
+   * Schneidstrahl (Schlächter, mit beam): Feuerstoß von on Sekunden, danach cool Sekunden Abkühlen. Am selben Ziel wächst
+   * die Wirkung mit der zusammenhängenden Kontaktzeit von start bis peak (Faktoren auf den Schaden pro Sekunde)
+   */
+  cutter?: { on: number; cool: number; start: number; peak: number };
+}
 export const TURRETS: Record<TurretId, TurretDef> = {
   puls: { name: 'Pulsturm', desc: 'Dauerfeuer ohne Nachladen, schwenkt schnell und trifft genau – wendige Jäger entkommen ihm kaum. Schildbrecher wie der Pulslaser: gegen Schilde deutlich stärker, gegen nackte Hülle etwas schwächer.', turn: 180, color: '#7ffff0', w: 2, shieldK: 1.6, hullK: 0.9,
     gun: { dmg: 44, rate: 3.8, amt: 1, mag: 0, reload: 0, v: 9000, life: 0.39, angle: 0.17 } },
@@ -640,6 +679,11 @@ export const TURRETS: Record<TurretId, TurretDef> = {
     // (6 Schuss in 5 Takten + 3 s ≙ 4 Schuss in 3 Takten + 2,25 s); danach Takt und Nachladen um 40 % schneller
     // schnellere Granaten (wie die Gatling) und gut 4 km Reichweite – Flugbahnen und Sprengwolken weiter draußen
     gun: { dmg: 30, rate: 3.08, amt: 1, mag: 4, reload: 1.6, v: 2500, life: 1.68, angle: 0.3 } },
+  // Eigener Entwurf (keine X4-Werte): Jagdrepeater. Zwei Läufe feuern abwechselnd, kurze Stöße zu zwölf Schuss; die
+  // ersten Schüsse liegen eng, danach wächst die Streuung, nach einer kurzen Pause sitzt die nächste Kette wieder genau
+  hetzer: { name: 'Hetzer', desc: 'Jagdrepeater (eigener Entwurf): zwei Läufe schießen abwechselnd sehr schnelle kleine Energiegeschosse in kurzen Stößen. Die ersten Schüsse eines Stoßes liegen eng, bei längerem Feuer streut er stärker – nach kurzer Pause trifft er wieder genau. Schwenkt sehr schnell; gegen große Ziele schwach.', turn: 230, color: '#ffc46b', w: 1.6,
+    spreadUp: { grow: 0.1, max: 1.2, rest: 0.35 },
+    gun: { dmg: 30, rate: 7, amt: 1, mag: 12, reload: 1.2, v: 7000, life: 0.45, angle: 0.12 } },
 };
 export const TURRET_IDS = Object.keys(TURRETS) as TurretId[];
 
@@ -648,6 +692,8 @@ export const TURRET_IDS = Object.keys(TURRETS) as TurretId[];
  * mit etwa dreifachem Schaden, größerer Reichweite und langsamerem Schwenken. barrel: Bild des Kanonenrohrs.
  */
 export interface LTurretDef extends TurretDef { barrel: string }
+/** Schlächter: Feuerstoß und Abkühlen (Spielsekunden), Wirkung zu Beginn und nach voller Kontaktzeit */
+const SL_CUT = { on: 1, cool: 2, start: 0.5, peak: 1.5 };
 export const LTURRETS: Record<LTurretId, LTurretDef> = {
   // wie der M-Plasmaturm: ruhiger Takt statt Doppelschuss mit langer Pause, 40 % durch den Schild, Spritzschaden;
   // schnellere Kugeln (Reichweite gleich) und etwas schnelleres Schwenken
@@ -663,12 +709,17 @@ export const LTURRETS: Record<LTurretId, LTurretDef> = {
   silo: { name: 'Raketensilo', desc: 'Fest im Rumpf verankert: acht Lenkraketen kurz nacheinander (alle 0,3 s), schwere, langsame Panzerbrecher mit doppelter Reichweite, dann vier Sekunden Nachladen. Stark gegen Boote und Großziele, gegen wendige Jäger ungenau und ohne Flächenschaden. Nur in einer L-Gruppe des Raptors. Vorrat: 160 Raketen je Silo.', turn: 0, color: '#ff9a4a', w: 2.6, barrel: 'split-lturm-silo-ki',
     missile: { n: 8, gap: 0.3, reload: 4, dmg: 1.4, range: 2, salvos: 20, fixed: true, kind: 'silo' },
     gun: { dmg: 0, rate: 1, amt: 8, mag: 0, reload: 0, v: 400, life: 13, angle: 0 } },
+  // Eigener Entwurf (keine X4-Werte): schwerer Plasmaschneider. Schaden pro Sekunde im Mittel eines Feuerstoßes, der
+  // die volle Sekunde am selben Ziel bleibt (Aufbau von halber auf anderthalbfache Wirkung); Reichweite kurz
+  schlaechter: { name: 'Schlächter', desc: 'Schwerer Plasmaschneider (eigener Entwurf): ein kurzer, greller Schneidstrahl liegt etwa eine Sekunde am Ziel, dann kühlt der Turm zwei Sekunden ab. Je länger der Strahl am selben Ziel bleibt, desto tiefer schneidet er – ein Zielwechsel oder Abreißen beginnt von vorn. Kurze Reichweite, schwenkt mäßig; stark gegen Korvetten, Fregatten und Großschiffe. Nicht für die Schulterrohre des Zerstörers.', turn: 50, color: '#ff8a3a', w: 6, beam: true, barrel: 'split-lturm-rohr-plasma-ki',
+    cutter: SL_CUT,
+    gun: { dmg: 3600, rate: 0, amt: 1, mag: 0, reload: 0, v: 0, life: 0, angle: 0, beamRange: 470, duty: (((SL_CUT.start + SL_CUT.peak) / 2) * SL_CUT.on) / (SL_CUT.on + SL_CUT.cool) } },
 };
 export const LTURRET_IDS = Object.keys(LTURRETS) as LTurretId[];
 
 /** Schaden pro Sekunde im Dauerbetrieb (mit Salven- bzw. Nachladepausen), in X4-Werten */
 export function sustainedDps(g: X4Gun, beam = false): number {
-  if (beam) return g.dmg;
+  if (beam) return g.dmg * (g.duty ?? 1);
   const per = g.dmg * g.amt;
   if (!g.mag) return per * g.rate;
   return (per * g.mag) / ((g.mag - 1) / g.rate + Math.max(g.reload * RELOAD, 1 / g.rate));
@@ -847,7 +898,7 @@ function valid(l: (Partial<Record<Exclude<keyof Loadout, 'groups' | 'wing' | 'wi
     turret: turret && turret in TURRETS ? (turret === 'rakete' && !rocketCap(l?.ship && l.ship in SHIPS ? (l.ship as ShipId) : DEFAULT_LOADOUT.ship) ? 'tau' : (turret as TurretId)) : DEFAULT_LOADOUT.turret,
     shield: l?.shield && l.shield in SHIELDS ? (l.shield as ShieldId) : DEFAULT_LOADOUT.shield,
     // das Silo braucht einen Sockel im Rumpf – die Schulterrohre des Zerstörers tragen es nicht
-    lturret: l?.lturret && l.lturret in LTURRETS && l.lturret !== 'silo' ? (l.lturret as LTurretId) : DEFAULT_LOADOUT.lturret,
+    lturret: l?.lturret && l.lturret in LTURRETS && !LTURRETS[l.lturret as LTurretId].missile && !LTURRETS[l.lturret as LTurretId].cutter ? (l.lturret as LTurretId) : DEFAULT_LOADOUT.lturret,
     missile: l?.missile && l.missile in MISSILES ? (l.missile as MissileId) : DEFAULT_LOADOUT.missile,
     groups: validGroups(l?.groups, l?.ship && l.ship in SHIPS ? (l.ship as ShipId) : DEFAULT_LOADOUT.ship, turret && turret in TURRETS ? (turret as TurretId) : DEFAULT_LOADOUT.turret),
     wing: validWing(l?.wing, l?.ship && l.ship in SHIPS ? (l.ship as ShipId) : DEFAULT_LOADOUT.ship),
@@ -931,13 +982,13 @@ function validGroups(g: unknown, ship: ShipId, turret: TurretId): string[] {
   return gs.map((gr, i) => {
     const v = list[i];
     if (gr.kind === 'L') {
-      const l = typeof v === 'string' && v in LTURRETS ? v : 'plasma';
+      const l = typeof v === 'string' && v in LTURRETS ? v : groupDefault(SHIPS[ship], 'L', turret);
       // Raketensilos: nur in so vielen L-Gruppen wie erlaubt (vom Bug an gezählt), die übrigen werden Plasmatürme
       if (l !== 'silo' || silos < siloCap(ship)) { if (l === 'silo') silos++; return l; }
       turretNote = (turretNote ? `${turretNote}. ` : '') + `${SHIPS[ship].name}: Raketensilos in höchstens ${siloCap(ship) === 1 ? 'einer L-Gruppe' : `${siloCap(ship)} L-Gruppen`} – überzählige durch schwere Plasmatürme ersetzt`;
       return 'plasma';
     }
-    const t = typeof v === 'string' && v in TURRETS ? v : ship === 'raptor' ? 'puls' : turret;
+    const t = typeof v === 'string' && v in TURRETS ? v : groupDefault(SHIPS[ship], 'M', turret);
     if (t !== 'rakete') return t;
     if (rockets < cap) { rockets++; return t; }
     turretNote = cap
@@ -954,10 +1005,14 @@ export function siloCap(ship: ShipId): number { return SHIPS[ship].siloGroups ??
 
 
 /** Turm i des Schiffs: Art, Werte und ob es ein L-Turm ist (Träger je Gruppe, sonst die gewählte M-Turmart) */
+/** Turmart einer Gruppe, solange keine gewählt ist */
+export function groupDefault(d: ShipDef, kind: 'M' | 'L', turret: TurretId): string {
+  return kind === 'L' ? d.groupDefault?.L ?? 'plasma' : d.groupDefault?.M ?? turret;
+}
 export function turretOf(lo: Loadout, d: ShipDef, i: number): { id: string; def: TurretDef; L: boolean } {
   const g = d.turretGroup?.[i];
   if (g == null || !d.groups) return { id: lo.turret, def: TURRETS[lo.turret], L: false };
-  const kind = d.groups[g].kind, id = lo.groups?.[g] ?? (kind === 'L' ? 'plasma' : d.name === 'Raptor' ? 'puls' : lo.turret);
+  const kind = d.groups[g].kind, id = lo.groups?.[g] ?? groupDefault(d, kind, lo.turret);
   return kind === 'L' ? { id, def: LTURRETS[(id in LTURRETS ? id : 'plasma') as LTurretId], L: true } : { id, def: TURRETS[(id in TURRETS ? id : 'puls') as TurretId], L: false };
 }
 
@@ -1033,10 +1088,10 @@ export type LoTag = (typeof LO_TAGS)[number];
 /** Wofür Waffen, Türme und Raketen taugen (Kennzeichen auf den Karten im Hangar) */
 export const WEAPON_ROLE: Record<WeaponId, Role> = {
   puls: 'allround', bolzen: 'allround', schrot: 'schwarm', strahl: 'allround', plasma: 'gross', neutron: 'schwarm', tau: 'schwarm',
-  thermal: 'gross', boson: 'gross', massdriver: 'gross', blitz: 'schwarm', stoerblitz: 'allround', schnellplasma: 'gross', plasmasalve: 'gross',
+  thermal: 'gross', boson: 'gross', massdriver: 'gross', blitz: 'schwarm', stoerblitz: 'allround', schnellplasma: 'gross', plasmasalve: 'gross', reisszahn: 'gross',
 };
-export const TURRET_ROLE: Record<TurretId, Role> = { puls: 'allround', strahl: 'allround', neutron: 'schwarm', tau: 'schwarm', plasma: 'gross', boson: 'gross', rakete: 'gross', flak: 'schwarm' };
-export const LTURRET_ROLE: Record<LTurretId, Role> = { plasma: 'gross', tau: 'schwarm', boson: 'gross', neutron: 'schwarm', silo: 'gross' };
+export const TURRET_ROLE: Record<TurretId, Role> = { puls: 'allround', strahl: 'allround', neutron: 'schwarm', tau: 'schwarm', plasma: 'gross', boson: 'gross', rakete: 'gross', flak: 'schwarm', hetzer: 'schwarm' };
+export const LTURRET_ROLE: Record<LTurretId, Role> = { plasma: 'gross', tau: 'schwarm', boson: 'gross', neutron: 'schwarm', silo: 'gross', schlaechter: 'gross' };
 export const MISSILE_ROLE: Record<MissileId, Role> = { lenk: 'allround', schwer: 'gross', schwarm: 'schwarm', stoer: 'allround' };
 
 export interface SavedLoadout { name: string; tag: LoTag; lo: Loadout }
