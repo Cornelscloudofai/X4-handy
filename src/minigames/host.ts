@@ -592,6 +592,7 @@ function setPhase(p: Phase): void {
   s.game.look?.(p === 'hold');
   const layer = s.root.querySelector<HTMLElement>('.mg-layer')!;
   s.root.classList.toggle('playing', p === 'play');
+  s.root.classList.toggle('holding', p === 'hold');
   if (p === 'play') {
     layer.hidden = true;
     layer.innerHTML = '';
