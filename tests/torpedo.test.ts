@@ -8,7 +8,7 @@ type G = {
   update(dt: number): void; resize(w: number, h: number): void; pointerDown(id: number, x: number, y: number): void; pointerMove(id: number, x: number, y: number): void; pointerUp(id: number): void;
   enemies: E[]; missiles: { target: E | null; def: { name: string } }[]; px: number; py: number; aimA: number; zoom: number; camX: number; camY: number;
   dashCd: number; makeEnemy(k: string, x: number, y: number): E; btnDash: [number, number, number];
-  torpAim: { on: boolean; pick: E | null } | null;
+  torpAim: { on: boolean; pick: E | null; rx: number; ry: number } | null;
 };
 const DT = 1 / 60;
 const game = (): G => {
@@ -33,7 +33,7 @@ describe('Dragon-Torpedo', () => {
     expect(g.enemies.includes(e) ? hp0 - (e.hp + e.sh) : hp0).toBeGreaterThan(hp0 * 0.5);
   });
 
-  it('Taste halten: Zielkreis wird gesteuert, Loslassen erfasst das Ziel darunter', () => {
+  it('Taste halten: der Knüppel zeigt auf die Stelle, das Ziel rastet ein, Loslassen feuert darauf', () => {
     const g = game();
     g.aimA = -Math.PI / 2;
     const e = g.makeEnemy('jaeger', g.px - 350, g.py - 150);
@@ -41,8 +41,10 @@ describe('Dragon-Torpedo', () => {
     g.enemies.push(e);
     const [bx, by] = g.btnDash;
     g.pointerDown(5, bx, by);
-    // der Kreis beginnt voraus: nach links unten ziehen und halten, bis er über dem Ziel liegt
-    g.pointerMove(5, bx - 30, by + 32);
+    // der Knüppel zeigt dorthin, wo der Kreis liegen soll (Richtung vom Schiff aus, Ausschlag = Entfernung): zum Ziel
+    // links oben zeigen – das Ziel rastet im Fangradius ein
+    const L = Math.hypot(350, 150);
+    g.pointerMove(5, bx - (350 / L) * 40, by - (150 / L) * 40);
     for (let i = 0; i < 60 * 3 && g.torpAim?.pick !== e; i++) { e.x = g.px - 350; e.y = g.py - 150; e.vx = e.vy = 0; g.update(DT); }
     expect(g.torpAim?.on).toBe(true);
     expect(g.torpAim?.pick).toBe(e);
@@ -58,5 +60,22 @@ describe('Dragon-Torpedo', () => {
     g.pointerDown(6, bx, by);
     g.pointerUp(6);
     expect(g.missiles.some((m) => m.def.name === 'Torpedo')).toBe(true);
+  });
+});
+
+describe('Torpedo zielen: Lage statt Tempo', () => {
+  it('gleicher Ausschlag landet immer an derselben Stelle (der Kreis wandert nicht weiter)', () => {
+    const g = game();
+    const [bx, by] = g.btnDash;
+    g.pointerDown(5, bx, by);
+    g.pointerMove(5, bx + 40, by);
+    for (let i = 0; i < 60; i++) g.update(DT);
+    const a = { x: g.torpAim!.rx - g.px, y: g.torpAim!.ry - g.py };
+    for (let i = 0; i < 120; i++) g.update(DT);
+    const b = { x: g.torpAim!.rx - g.px, y: g.torpAim!.ry - g.py };
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(5);
+    // rechts vom Schiff
+    expect(b.x).toBeGreaterThan(100);
+    expect(Math.abs(b.y)).toBeLessThan(30);
   });
 });

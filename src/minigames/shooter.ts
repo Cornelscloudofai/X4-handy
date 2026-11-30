@@ -203,6 +203,8 @@ interface Enemy {
   salvo?: number; salvoT?: number;
   /** Xenon P: Türme schon montiert; Piratenträger: Zeit bis zum nächsten Jägerstart, gestartete Jäger */
   armed?: boolean; launchT?: number; launched?: number;
+  /** Jäger, der vom Piratenträger gestartet ist (dessen Schiff) */
+  launchedBy?: Enemy;
   /** Turm mit verringerter Stärke (niedrige Stufe): feuert entsprechend seltener */
   fireK?: number;
   /** Großkampfschiff im Anflug auf sein Ziel (sonst hält es Stellung und Kurs) */
@@ -3622,7 +3624,8 @@ export class ShooterGame implements MiniGame {
   }
 
   private moveTorpAim(x: number, y: number): void {
-    const a = this.torpAim!, R = 46;
+    // größerer Weg als vorher (46 px): feiner zu dosieren
+    const a = this.torpAim!, R = 72;
     let kx = (x - a.ox) / R, ky = (y - a.oy) / R;
     const l = Math.hypot(kx, ky);
     if (l > 1) { kx /= l; ky /= l; }
@@ -3630,28 +3633,39 @@ export class ShooterGame implements MiniGame {
     if (l > 0.2) a.on = true;
   }
 
-  /** Zielkreis nachführen (Steuerknüppel: Auslenkung = Tempo), Ziel unter dem Kreis vormerken */
+  /**
+   * Zielkreis nachführen: der Knüppel zeigt direkt dorthin, wo der Kreis liegt – Richtung = Richtung vom Schiff aus,
+   * Ausschlag = Entfernung (bis zur Reichweite des Torpedos bzw. zum Bildrand). Kein Nachsteuern eines wandernden Kreises
+   * mehr: loslassen und neu ansetzen landet immer wieder an derselben Stelle. Das Ziel in der Nähe des Kreises rastet ein
+   * (Fangradius wächst mit der Entfernung), große Ziele bevorzugt.
+   */
   private updateTorpAim(dt: number): void {
     const a = this.torpAim;
     if (!a) return;
     if (!a.on && this.time - a.t0 > 0.22) a.on = true;
     if (!a.on) return;
-    // Tempo nach Bildausschnitt: voller Ausschlag quert die Bildbreite in knapp einer Sekunde, kleiner fein
-    const vw = this.w / this.zoom, vh = this.h / this.zoom, sp = vw * 1.15;
-    a.rx += a.kx * Math.abs(a.kx) * sp * dt;
-    a.ry += a.ky * Math.abs(a.ky) * sp * dt;
-    // im sichtbaren Bereich bleiben (Rand frei für Anzeigen) und nicht weiter als die Reichweite des Torpedos
+    const vw = this.w / this.zoom, vh = this.h / this.zoom, max = TORPEDO.v * TORPEDO.life * 0.9;
+    const reach = Math.min(max, Math.hypot(vw, vh) * 0.55), l = Math.hypot(a.kx, a.ky);
+    if (l > 0.15) {
+      const d = reach * (0.12 + 0.88 * ((Math.min(1, l) - 0.15) / 0.85)), tx = this.px + (a.kx / l) * d, ty = this.py + (a.ky / l) * d;
+      // leicht geglättet, damit der Kreis nicht mit dem Daumen zittert
+      const k = 1 - Math.exp(-dt * 14);
+      a.rx += (tx - a.rx) * k; a.ry += (ty - a.ry) * k;
+    }
+    // im sichtbaren Bereich bleiben (Rand frei für Anzeigen)
     const m = 40 / this.zoom;
     a.rx = clamp(a.rx, this.camX + m, this.camX + vw - m);
     a.ry = clamp(a.ry, this.camY + (TOP + 30) / this.zoom, this.camY + vh - m * 3);
-    const dx = a.rx - this.px, dy = a.ry - this.py, d = Math.hypot(dx, dy), max = TORPEDO.v * TORPEDO.life * 0.9;
-    if (d > max) { a.rx = this.px + (dx / d) * max; a.ry = this.py + (dy / d) * max; }
-    let best: Enemy | null = null, bd = 140;
+    const snap = Math.max(140, Math.hypot(a.rx - this.px, a.ry - this.py) * 0.3);
+    let best: Enemy | null = null, bd = Infinity;
     for (const e of this.enemies) {
       if (e.kind === 'cargo' && this.mission !== 'ueberfall') continue;
-      if (!this.seen(e.x, e.y, e.r)) continue;
+      if (e.unseen || !this.seen(e.x, e.y, e.r)) continue;
       const q = Math.hypot(e.x - a.rx, e.y - a.ry) - e.r;
-      if (q < bd) { bd = q; best = e; }
+      if (q > snap) continue;
+      // große Ziele bevorzugen (ein Torpedo lohnt sich dort), dann das nächste
+      const score = q - (e.kind === 'boss' || e.parent ? snap * 0.4 : 0);
+      if (score < bd) { bd = score; best = e; }
     }
     a.pick = best;
   }
@@ -4876,20 +4890,32 @@ export class ShooterGame implements MiniGame {
   }
 
   /** Piratenträger: alle paar Sekunden startet ein Jäger am Heckende der Startbahn in Flugrichtung */
+  /**
+   * Piratenträger: startet alle 8–10 s zwei Jäger kurz nacheinander von seiner Startbahn – höchstens 2 + Stufe eigene
+   * Jäger zugleich im Feld (mit großem eigenem Schiff mehr), insgesamt 4 + 2 × Stufe; fallen sie, kommen neue nach
+   */
   private carrierLaunch(b: Enemy, dt: number): void {
-    b.launchT = (b.launchT ?? 6) - dt;
+    b.launchT = (b.launchT ?? 4) - dt;
     if (b.launchT > 0) return;
-    b.launchT = 7 + this.r() * 3;
-    if ((b.launched ?? 0) >= 6 * this.big || this.enemies.length >= this.fieldCap || this.enemies.filter((q) => q.kind === 'jaeger').length >= 6 * this.big) return;
+    const own = this.enemies.filter((q) => q.launchedBy === b).length, cap = Math.round((2 + this.level) * this.big);
+    if ((b.launched ?? 0) >= Math.round((4 + 2 * this.level) * this.big)) return;
+    if (own >= cap || this.enemies.length >= this.fieldCap) { b.launchT = 1.5; return; }
+    // zweiter Jäger des Paars 0,6 s nach dem ersten, dann die lange Pause
     b.launched = (b.launched ?? 0) + 1;
+    b.launchT = b.launched % 2 ? 0.6 : 8 + this.r() * 2;
     const k = b.r / SPEC.boss.r, a = b.ang + Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
     const [rx, ry] = CARRIER_RUNWAY;
     const x = b.x + rx * k * c - ry * k * sn, y = b.y + rx * k * sn + ry * k * c;
     const j = this.makeEnemy('jaeger', x, y);
     j.ang = b.ang; j.vx = b.vx + Math.cos(b.ang) * 260; j.vy = b.vy + Math.sin(b.ang) * 260; j.target = 'p';
-    j.brk = 1.2; j.brkA = b.ang;
+    j.brk = 1.2; j.brkA = b.ang; j.launchedBy = b;
     this.enemies.push(j);
+    // Start sichtbar machen: Triebwerksblitz am Bahnende
+    this.fx.add({ x, y, color: '#ffd9a0', size: 7, max: 0.12 });
+    this.fx.add({ x, y, color: '#ff9a4a', size: 6, kind: 'ring', max: 0.35 });
+    if (b.launched === 1 && this.onScreen(b.x, b.y, b.r * 3)) this.floats.add(x, y - 30, 'Jäger starten vom Träger', '#ffc77a', 12);
   }
+
 
   /**
    * Stärke der Türme des Xenon K je nach Stufe: alle 8 L- und 14 M-Sockel sind besetzt; auf Stufe 1 entsprechen sie
