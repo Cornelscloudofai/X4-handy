@@ -1,0 +1,110 @@
+{
+  "stand": "2026-11-30",
+  "fraktion": "Split",
+  "paket": "Sturmfregatte und neue Waffen",
+  "status": "Bild- und Konzeptübergabe; keine Laufzeitintegration. Turmauswahl bestätigt, endgültige Schiffsauswahl offen.",
+  "concept_path": "docs/design/split-sturmfregatte-und-waffen.md",
+  "balance_status": "Zahlenwerte außer ungefähr einer Sekunde Strahldauer noch nicht festgelegt.",
+  "assets": [
+    {
+      "id": "split-sturmfregatte-standard",
+      "file": "fregatte-standard-bugkanonen-original.png",
+      "path": "grafik-vorrat/split-sturmfregatte/fregatte-standard-bugkanonen-original.png",
+      "status": "schiffskandidat",
+      "selection": "Schlanke Fregatte mit freiliegenden Triebwerksrohren und Standard-Bugkanonen als Platzhalter. Endgültige Schiffsauswahl offen.",
+      "view": "nahezu-von-oben",
+      "forward": "oben",
+      "original_unveraendert": true,
+      "size_bytes": 1826846,
+      "sha256": "4f04dc8b74cc94c080d3edd1ffc5eb38b911914c3e3e74663dbb53df98d227e5",
+      "git_blob_sha": "793ae2855e60d1a47c85f83e6904bf5791ed875c",
+      "width_px": 1024,
+      "height_px": 1536,
+      "mode": "RGBA",
+      "alpha_range": [
+        0,
+        254
+      ]
+    },
+    {
+      "id": "split-sturmfregatte-reisszahn",
+      "file": "fregatte-reisszahn-kandidat-original.png",
+      "path": "grafik-vorrat/split-sturmfregatte/fregatte-reisszahn-kandidat-original.png",
+      "status": "schiffskandidat",
+      "selection": "Alternative mit in die Bugspitzen integrierter Reißzahn. Keine endgültige Auswahl.",
+      "view": "nahezu-von-oben",
+      "forward": "oben",
+      "original_unveraendert": true,
+      "size_bytes": 1877063,
+      "sha256": "e6cedeb2503482b186006df9d5f0ce71b7440f6fca86f6799ff5b3dd971658b0",
+      "git_blob_sha": "8b29eb45e1750fc316581e05684d4700701e62da",
+      "width_px": 1024,
+      "height_px": 1536,
+      "mode": "RGBA",
+      "alpha_range": [
+        0,
+        254
+      ]
+    },
+    {
+      "id": "split-turm-m-hetzer",
+      "file": "turm-m-hetzer-original.png",
+      "path": "grafik-vorrat/split-sturmfregatte/turm-m-hetzer-original.png",
+      "status": "bestaetigt",
+      "selection": "Vom Nutzer ausdrücklich bestätigter Hetzer-Entwurf.",
+      "view": "leicht-geneigte-draufsicht",
+      "forward": "oben",
+      "original_unveraendert": true,
+      "size_bytes": 1023220,
+      "sha256": "fe8aaa07d3e7acbc6243c4ad191ce45d26efc802669a9256741900f0a9d88529",
+      "git_blob_sha": "ed733ecd76915342abdbf39b4f01ee026b2acc73",
+      "width_px": 1254,
+      "height_px": 1254,
+      "mode": "RGBA",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "split-turm-l-schlaechter-menue",
+      "file": "turm-l-schlaechter-variante-2-menue-original.png",
+      "path": "grafik-vorrat/split-sturmfregatte/turm-l-schlaechter-variante-2-menue-original.png",
+      "status": "bestaetigt",
+      "selection": "Ausgewählte Variante 2: kurzer massiver Strahlkopf; Ausstattung/Menüreferenz.",
+      "view": "schraeg-von-vorn",
+      "forward": "oben",
+      "original_unveraendert": true,
+      "size_bytes": 2279188,
+      "sha256": "bfeb127fbb3002cdeb358e86f7d561df9d1b3e4d88546cbddfe77238c145f390",
+      "git_blob_sha": "c8ed6ed050361d1e2abb69249693865a27cd157c",
+      "width_px": 1254,
+      "height_px": 1254,
+      "mode": "RGBA",
+      "alpha_range": [
+        0,
+        255
+      ]
+    },
+    {
+      "id": "split-turm-l-schlaechter-draufsicht",
+      "file": "turm-l-schlaechter-variante-2-draufsicht-original.png",
+      "path": "grafik-vorrat/split-sturmfregatte/turm-l-schlaechter-variante-2-draufsicht-original.png",
+      "status": "bestaetigt",
+      "selection": "Ausdrücklich bestätigte Draufsicht von Variante 2, vorgesehene Vorlage für die Platzierung.",
+      "view": "orthografische-draufsicht",
+      "forward": "oben",
+      "original_unveraendert": true,
+      "size_bytes": 2045610,
+      "sha256": "eac62cb2f40b314ec49859e89c3b2ea1276485ae36bd272e95f7b5304f587c4c",
+      "git_blob_sha": "d161c747dfa85930612b9e53dfa607248baf57b7",
+      "width_px": 1254,
+      "height_px": 1254,
+      "mode": "RGBA",
+      "alpha_range": [
+        0,
+        255
+      ]
+    }
+  ]
+}
