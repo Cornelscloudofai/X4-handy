@@ -577,3 +577,41 @@ describe('Lenken großer Schiffe', () => {
     expect(Math.abs(Math.atan2(Math.sin(Math.PI / 2 - g.aimA), Math.cos(Math.PI / 2 - g.aimA)))).toBeLessThan(0.06);
   });
 });
+
+describe('Ausgleich gegen große Schiffe (Klapperschlange, Stufe 3)', () => {
+  const cap = (g: unknown) => { const q = g as { shieldMax: number; ship: { hull: number } }; return q.shieldMax + q.ship.hull; };
+  it('ein XL-Treffer nimmt einen kleinen Teil (eine volle Salve aller drei Türme gut die Hälfte); die Türme feuern versetzt', () => {
+    const { g, b } = game('klapperschlange');
+    const t = g.enemies.filter((e) => e.parent === b && e.weapon === 'xl') as (E & { aimA?: number })[];
+    const G = g as unknown as { xlShot(e: E, i: number, r: number): void };
+    const n0 = g.bullets.length;
+    t[0].aimA = 0;
+    G.xlShot(t[0], 0, 1000);
+    const dmg = g.bullets[n0].dmg, k = dmg / cap(g);
+    expect(k).toBeGreaterThan(0.03);
+    expect(k * 9).toBeLessThan(0.8);
+    // zwei Türme voll geladen und ausgerichtet: der zweite wartet den Abstand ab
+    (b as unknown as { hold: boolean }).hold = true;
+    for (const q of g.enemies) if (q.parent === b && q.weapon !== 'xl') q.cd = 1e9;
+    for (const q of t) (q as unknown as { xlCharge: number }).xlCharge = 1;
+    const locks: number[] = [];
+    const seen = new Set<unknown>();
+    for (let i = 0; i < 60 * 8; i++) {
+      hold(g, b, 900); g.update(DT); g.hull = 1; g.shield = 1e6;
+      for (const q of t) if ((q as unknown as { xlLock?: number }).xlLock != null && !seen.has(q)) { seen.add(q); locks.push(i * DT); }
+    }
+    expect(locks.length).toBeGreaterThanOrEqual(2);
+    expect(locks[1] - locks[0]).toBeGreaterThanOrEqual(2.9);
+  });
+  it('Torpedo: hält etwas aus (M-Türme fangen nicht alle ab) und trifft große Schiffe spürbar', () => {
+    store.clear();
+    const g = new ShooterGame({ level: 3, seed: 3, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship: 'klapperschlange' } } as never, 'heg') as unknown as G & { eMissiles: { torp?: boolean; hp: number; dmg: number }[]; dropTorpedo(e: E, t: { x: number; y: number }): void };
+    g.resize(390, 780);
+    const e = { x: g.px + 2000, y: g.py, vx: 0, vy: 0, r: 15, ang: Math.PI, torps: 1 } as unknown as E;
+    g.dropTorpedo(e, { x: g.px, y: g.py });
+    const t = g.eMissiles.find((m) => m.torp)!;
+    expect(t.hp).toBeGreaterThanOrEqual(60);
+    // Schaden beim Einschlag (Gegnerstärke der Stufe dazu) gegen ein L-Schiff: mindestens 5 % von Schild und Hülle
+    expect((t.dmg * 1.15) / cap(g)).toBeGreaterThan(0.05);
+  });
+});

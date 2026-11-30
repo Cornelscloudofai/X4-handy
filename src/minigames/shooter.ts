@@ -184,6 +184,8 @@ interface Enemy {
   weapon?: 'laser' | 'plasma' | 'brut' | 'm' | 'flak' | 'splitter' | 'xl' | 'lgun';
   /** XL-Drillingsturm: Richtung des Turms (dreht langsam), Ladung 0 … 1, schon gefeuerte Rohre der Salve, Zielphase (s),
    * Zeit seit Salvenbeginn, Mündungsblitz je Rohr */
+  /** Schiff mit XL-Türmen: Zeit der letzten Salve (Türme feuern versetzt) */
+  xlLast?: number;
   aimA?: number; xlCharge?: number; xlFired?: number; xlLock?: number; xlT?: number; xlFlash?: number[];
   /** L-Zwillingskanone: nächstes Rohr (0 links, 1 rechts), Mündungsblitz je Rohr */
   lgSide?: number; lgFlash?: number[];
@@ -696,7 +698,7 @@ const HB_HP = 6, HB_SH = 3, HB_TORPS = 4, HB_SPEED = 0.85, HB_TURN = 1.0, HB_GAP
  * Torpedo (≈ 13 m – so lang wie die Ladeklappen des Bombers, 14,3 m): Ausstoß nach unten (TORP_DROP s antriebslos), dann
  * Zündung; beschleunigt bis TORP_V und lenkt mit TORP_TURN rad/s. Schaden je Größe des Getroffenen (TORP_CLS). Abschießbar.
  */
-const TORP_LEN = 13, TORP_DROP = 0.6, TORP_V = 300, TORP_ACC = 200, TORP_TURN = 0.75, TORP_DMG = 60, TORP_HP = 14, TORP_RANGE_M = 1500;
+const TORP_LEN = 13, TORP_DROP = 0.6, TORP_V = 300, TORP_ACC = 200, TORP_TURN = 0.75, TORP_DMG = 160, TORP_HP = 60, TORP_RANGE_M = 1500;
 const TORP_CLS: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.3, M: 0.5, L: 1, XL: 1 };
 /**
  * Hegemonie-Jäger (S, ≈ 30 m; Bild 1 122 × 1 402, quadratisch 1 402, Schiff 88 % der Bildhöhe): zwei Laser-Repeater im Bug
@@ -740,8 +742,9 @@ const SPLIT_SEQ = [0, 0.06, 0.24, 0.06];
  */
 const XL_SQ = 1536, XL_HOUSING = 0.636, XL_LAT = 0.1445, XL_FWD = 0.737;
 const XL_YB = 1153, XL_YM = 59, XL_BARREL_X = [291, 513, 734].map((x) => x + (1536 - 1024) / 2);
-// Schaden bewusst brachial (20-fach gegenüber dem ersten Entwurf): der Zerstörer soll eine echte Gefahr sein
-const XL_GAP = 0.4, XL_RELOAD = 12, XL_LOCK = 1, XL_TURN = (8 * Math.PI) / 180, XL_V = 1000, XL_DMG = 2200, XL_D = 94 * 1.25, XL_RANGE_M = 1500;
+// Schaden: eine volle Salve aller drei Türme nimmt einer stillstehenden Klapperschlange auf Stufe 3 gut die Hälfte (Stufe 1
+// ein Fünftel, Stufe 5 drei Viertel) – gefährlich, aber nicht mit einem Schlag tödlich; die Türme feuern versetzt (XL_STAGGER)
+const XL_GAP = 0.4, XL_RELOAD = 12, XL_LOCK = 1, XL_TURN = (8 * Math.PI) / 180, XL_V = 1000, XL_DMG = 140, XL_D = 94 * 1.25, XL_RANGE_M = 1500;
 /**
  * L-Zwillingskanone (vorläufige Testwerte): elektromagnetisch unterstützte Schiffsabwehrkanone gegen Korvetten, Fregatten
  * und Großziele. Bild 1 122 × 1 402 (quadratisch 1 402 aufgefüllt), Drehpunkt in der Mitte des runden Sockels (561, 1 060),
@@ -760,6 +763,8 @@ const LG_TURN = (20 * Math.PI) / 180, LG_V = 800, LG_DMG = 35, LG_D = (70 / 1976
 const AP_TRAIL = 0.5;
 /** Schneise der XL-Granate: Nachglühen (s) */
 const XL_TRAIL = 1.1;
+/** Mindestabstand (s) zwischen den Salven zweier XL-Türme desselben Schiffs: Zeit zum Ausweichen */
+const XL_STAGGER = 3;
 /** Flugzeit der Splitter (s); im Flug kühlen sie ab: hellgelb → orange → dunkelrot */
 const SHARD_LIFE = 0.5;
 const SHARD_CLS: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 1, M: 1 / 3, L: 0.1, XL: 0.1 };
@@ -4427,7 +4432,7 @@ export class ShooterGame implements MiniGame {
     if (!e.torps || e.torps <= 0) return;
     e.torps--;
     const size = e.r * HB_SCALE, c = Math.cos(e.ang), sn = Math.sin(e.ang), fwd = HB_BAY * size;
-    this.eMissiles.push({ x: e.x + c * fwd, y: e.y + sn * fwd, vx: e.vx * 0.85, vy: e.vy * 0.85, hp: TORP_HP, life: TORP_DROP + 2 + (this.torpRange * 1.6) / TORP_V, target: T.ward ? 'f' : 'p', wd: T.ward, dmg: TORP_DMG, torp: true, drop: TORP_DROP * (0.85 + this.r() * 0.3), ang: e.ang });
+    this.eMissiles.push({ x: e.x + c * fwd, y: e.y + sn * fwd, vx: e.vx * 0.85, vy: e.vy * 0.85, hp: TORP_HP, life: TORP_DROP + 2 + (this.torpRange * 1.6) / TORP_V, target: T.ward ? 'f' : 'p', wd: T.ward, dmg: TORP_DMG * this.capTurretDmg, torp: true, drop: TORP_DROP * (0.85 + this.r() * 0.3), ang: e.ang });
   }
 
   /**
@@ -7148,7 +7153,7 @@ export class ShooterGame implements MiniGame {
     const want = tg ? (() => { const lt = Math.hypot(tg.x - e.x, tg.y - e.y) / XL_V; return Math.atan2(tg.y + tg.vy * lt - e.y, tg.x + tg.vx * lt - e.x); })() : p.ang;
     e.aimA = turnTo(e.aimA, want, XL_TURN * dt);
     // ausgerichtet, sobald die Rohre auf das Ziel zeigen (Toleranz nach Zielgröße)
-    if (tg && e.xlCharge >= 1 && Math.abs(wrapA(want - e.aimA)) < Math.max(0.02, Math.atan2(tg.r, Math.hypot(tg.x - e.x, tg.y - e.y)))) e.xlLock = XL_LOCK;
+    if (tg && e.xlCharge >= 1 && Math.abs(wrapA(want - e.aimA)) < Math.max(0.02, Math.atan2(tg.r, Math.hypot(tg.x - e.x, tg.y - e.y))) && this.time - (p.xlLast ?? -99) >= XL_STAGGER) { e.xlLock = XL_LOCK; p.xlLast = this.time; }
   }
 
   /** ein Schuss des XL-Drillingsturms aus Rohr i: schnelle, schwere Granate mit blauem Schweif, Mündungsblitz */
