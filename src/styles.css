@@ -698,12 +698,12 @@ html.calm #banner.show.still .banner-in { animation-duration: 3.2s !important; }
 .mg.rot .mg-rot { border-color: var(--teal); }
 .mg:not(.playing) .mg-pause { visibility: hidden; }
 .mg-layer { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(1, 5, 10, 0.62); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
-/* Kurz angehalten (Pause-Taste): nur leicht abgedunkelt, das Spielfeld bleibt lesbar; die ganze Fläche setzt fort */
-.mg-layer:has(.mg-hold) { background: rgba(1, 5, 10, 0.28); backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; }
-.mg-hold { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-align: center; }
-.mg-hold b { font-family: var(--display, "Chakra Petch", sans-serif); font-size: 2rem; letter-spacing: 0.12em; text-transform: uppercase; color: #e4f3f0; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8); }
+/* Kurz angehalten (Pause-Taste): Spielfeld frei zum Umsehen – Ebene lässt Berührungen durch, oben nur ein Hinweis */
+.mg-layer:has(.mg-hold) { background: rgba(1, 5, 10, 0.18); backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; pointer-events: none; place-items: start center; }
+.mg-hold { margin-top: calc(var(--mg-top, 64px) + 14px); display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 8px 16px 10px; border-radius: 14px; background: rgba(4, 10, 16, 0.55); }
+.mg-hold b { font-family: var(--display, "Chakra Petch", sans-serif); font-size: 1.4rem; letter-spacing: 0.12em; text-transform: uppercase; color: #e4f3f0; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8); }
 .mg-hold small { color: #a9c3c6; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
-.mg-hold .btn { margin-top: 10px; }
+.mg-hold .btn { margin-top: 6px; pointer-events: auto; min-height: 38px; }
 .mg-card { width: min(380px, 100%); background: var(--panel-solid); border: 1px solid var(--line-2); border-radius: 18px; padding: 18px 18px 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); animation: contentIn 0.25s; }
 .mg-card .eyebrow { font-family: var(--font-display); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--teal); }
 .mg-card h2 { margin: 2px 0 8px; font-family: var(--font-display); font-weight: 600; font-size: 22px; }

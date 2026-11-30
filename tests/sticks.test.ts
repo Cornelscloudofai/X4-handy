@@ -30,3 +30,23 @@ describe('Sticks bleiben fest', () => {
     expect(g.joy!.oy).toBeLessThan(700);
   });
 });
+
+describe('Pause: frei umsehen', () => {
+  it('angehalten verschiebt ein Finger die Kamera (keine Sticks); danach wieder wie vorher', () => {
+    const g = new ShooterGame({ level: 1, seed: 4, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {} } } as never, 'pirate') as unknown as G & { look(on: boolean): void; lookStep(dt: number): void; camX: number; camY: number; px: number; time: number };
+    g.resize(390, 780);
+    for (let i = 0; i < 30; i++) g.update(1 / 60);
+    g.ctrl = 'zwei';
+    const mode = g.camMode, x0 = g.camX, t0 = g.time, px = g.px;
+    g.look(true);
+    g.pointerDown(1, 200, 500);
+    g.pointerMove(1, 100, 500);
+    g.lookStep(1 / 60);
+    expect(g.joy).toBeNull();
+    expect(g.camX).toBeGreaterThan(x0 + 50);
+    expect(g.time).toBe(t0);
+    expect(g.px).toBe(px);
+    g.look(false);
+    expect(g.camMode).toBe(mode);
+  });
+});

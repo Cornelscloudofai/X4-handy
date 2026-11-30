@@ -180,14 +180,18 @@ await page.mouse.down();
 await page.waitForTimeout(700);
 await page.mouse.up();
 await page.screenshot({ path: `${out}/mg-6b-ore-fine.png` });
-// Pause-Taste hält nur an (Spielfeld sichtbar, kein Menü); Tippen setzt fort, „Menü“ öffnet das Pausenmenü
+// Pause-Taste hält nur an (Spielfeld sichtbar, kein Menü); nochmal tippen setzt fort, „Menü“ öffnet das Pausenmenü
 await page.click('#minigame [data-mg="pause"]');
 await page.waitForTimeout(200);
 if ((await phase()) !== 'hold') fail('Pause-Taste hält nicht an');
 if (await page.locator('#minigame [data-mg="abort"]').count()) fail('Pause-Taste öffnet gleich das Menü');
-await page.click('#minigame .mg-hold', { position: { x: 30, y: 200 } });
+// angehalten bleibt die Fläche frei (Berührungen gehen ans Spiel); weiter geht es mit der Pause-Taste
+await page.mouse.click(200, 500);
 await page.waitForTimeout(200);
-if ((await phase()) !== 'play') fail('Tippen setzt nach der Pause nicht fort');
+if ((await phase()) !== 'hold') fail('Tippen ins Spielfeld beendet die Pause');
+await page.click('#minigame [data-mg="pause"]');
+await page.waitForTimeout(200);
+if ((await phase()) !== 'play') fail('Pause-Taste setzt nicht fort');
 await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
 await page.click('#minigame [data-mg="abort"]');
 await page.waitForTimeout(300);

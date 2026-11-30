@@ -97,3 +97,18 @@ describe('Torpedo zielen: Zeitlupe', () => {
     g.pointerUp(5);
   });
 });
+
+describe('Torpedo zielen am rechten Rand', () => {
+  it('nach rechts reicht der Platz bis zum Bildrand für vollen Ausschlag', () => {
+    const g = game() as unknown as G & { w: number; torpAim: { kx: number; ky: number } | null };
+    const [bx, by] = g.btnDash;
+    g.pointerDown(5, bx, by);
+    // bis kurz vor den rechten Rand ziehen
+    g.pointerMove(5, g.w - 4, by);
+    expect(g.torpAim!.kx).toBeGreaterThan(0.95);
+    // nach links weiter wie bisher: 72 px für vollen Ausschlag
+    g.pointerMove(5, bx - 36, by);
+    expect(g.torpAim!.kx).toBeCloseTo(-0.5, 1);
+    g.pointerUp(5);
+  });
+});

@@ -142,6 +142,9 @@ export interface MiniGame {
   abort(): GameResult;
   /** Rahmen meldet Spielen, Pause und Ende (z. B. für die Musik) */
   phase?(p: 'play' | 'pause' | 'end'): void;
+  /** angehalten (Pause-Taste): frei umsehen – Finger verschieben die Kamera, zwei Finger zoomen; lookStep führt die Kamera nach */
+  look?(on: boolean): void;
+  lookStep?(dt: number): void;
 }
 
 /** Zufallszahlen mit Startwert (mulberry32) */

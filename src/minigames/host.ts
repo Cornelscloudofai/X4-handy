@@ -319,21 +319,23 @@ function bindInput(s: Session): void {
   // als Mausereignisse meldet
   const fine = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
   const mouse = (e: PointerEvent) => fine && e.pointerType === 'mouse' && !!s.game.mouse;
+  // angehalten (Pause-Taste): Spiele mit freier Kamera lassen sich weiter umsehen
+  const live = () => s.phase === 'play' || (s.phase === 'hold' && !!s.game.look);
   s.canvas.addEventListener('pointerdown', (e) => {
-    if (s.phase !== 'play') return;
+    if (!live()) return;
     s.canvas.setPointerCapture?.(e.pointerId);
     if (mouse(e)) s.game.mouse!('down', ...pos(e), e.button);
     else s.game.pointerDown(e.pointerId, ...pos(e));
     e.preventDefault();
   });
   s.canvas.addEventListener('pointermove', (e) => {
-    if (s.phase !== 'play') return;
+    if (!live()) return;
     if (mouse(e)) s.game.mouse!('move', ...pos(e), -1);
     else s.game.pointerMove(e.pointerId, ...pos(e));
   });
   const up = (e: PointerEvent) => { if (mouse(e)) s.game.mouse!('up', ...pos(e), e.button); else s.game.pointerUp(e.pointerId, ...pos(e)); };
   s.canvas.addEventListener('contextmenu', (e) => { if (s.game.mouse) e.preventDefault(); });
-  s.canvas.addEventListener('wheel', (e) => { if (s.phase === 'play' && s.game.wheel) { s.game.wheel(e.deltaY); e.preventDefault(); } }, { passive: false });
+  s.canvas.addEventListener('wheel', (e) => { if (live() && s.game.wheel) { s.game.wheel(e.deltaY); e.preventDefault(); } }, { passive: false });
   if (s.game.mouse && fine) s.canvas.style.cursor = 'crosshair';
   s.canvas.addEventListener('pointerup', up);
   s.canvas.addEventListener('pointercancel', up);
@@ -587,6 +589,7 @@ function setPhase(p: Phase): void {
   if (!s) return;
   s.phase = p;
   s.game.phase?.(p === 'play' ? 'play' : p === 'end' ? 'end' : 'pause');
+  s.game.look?.(p === 'hold');
   const layer = s.root.querySelector<HTMLElement>('.mg-layer')!;
   s.root.classList.toggle('playing', p === 'play');
   if (p === 'play') {
@@ -619,8 +622,9 @@ function setPhase(p: Phase): void {
       ${rec ? `<p class="mg-rec">Rekord: <b class="num">${fmtPts(rec)}</b> Punkte</p>` : ''}
       <div class="mg-actions"><button class="btn ghost" data-mg="quit">Zurück</button><button class="btn primary" data-mg="start">Start</button></div></div>`;
   } else if (p === 'hold') {
-    // angehalten: Spielfeld bleibt sichtbar; Tippen irgendwo setzt fort, das Menü nur auf Wunsch
-    layer.innerHTML = `<div class="mg-hold" data-mg="resume"><b>Pause</b><small>Tippen zum Fortsetzen</small><button class="btn ghost" data-mg="menu">Menü</button></div>`;
+    // angehalten: Spielfeld bleibt frei (umsehen: ziehen, zwei Finger zoomen); oben nur ein Hinweis und „Menü“ –
+    // weiter geht es mit der Pause-Taste rechts oben
+    layer.innerHTML = `<div class="mg-hold"><b>Pause</b><small>${s.game.look ? 'Ziehen zum Umsehen · zwei Finger zoomen · ' : ''}Pause-Taste setzt fort</small><button class="btn ghost" data-mg="menu">Menü</button></div>`;
   } else if (p === 'pause') {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
       ${retunable(g) ? tunePanel(s.cfg.level, { reset: 'data-mg="tune-reset"', fog: 'data-mg="fog-test"', mods: 'data-mg="mods-test"', note: 'Wirkt sofort auf alle Gegner im Feld (angeschlagene bleiben anteilig angeschlagen) und auf alle, die noch kommen. Wird gemerkt.' }) : ''}
@@ -656,6 +660,7 @@ function loop(now: number): void {
   if (!s) return;
   const dt = s.last ? Math.min(0.05, (now - s.last) / 1000) : 0;
   s.last = now;
+  if (s.phase === 'hold') s.game.lookStep?.(dt);
   if (s.phase === 'play') {
     s.game.update(dt);
     const r = s.game.result();

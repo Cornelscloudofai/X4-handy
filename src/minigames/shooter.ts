@@ -1157,6 +1157,25 @@ export class ShooterGame implements MiniGame {
   /** Wertung zum Nachlesen: Sterne nach Frachter-Hülle (Endlos: nach Wellen), Punkte für Abschüsse und das Ziel */
   /** Kampfmusik „Invasion“: startet mit dem Spiel, pausiert mit ihm und blendet am Ende aus */
   private track: GameTrack | null = null;
+  /** Pause zum Umsehen: Kamera frei (vorige Kameraart wird gemerkt), Sticks und Feuer los */
+  private looking = false;
+  private lookPrev: 'schiff' | 'auto' | 'frei' | null = null;
+  look(on: boolean): void {
+    if (on === this.looking) return;
+    this.looking = on;
+    this.camTouch.clear(); this.pinched = false; this.pinchD = 0;
+    if (on) {
+      this.lookPrev = this.camMode as 'schiff' | 'auto' | 'frei';
+      this.camFX = this.camX + this.w / 2 / this.zoom; this.camFY = this.camY + (TOP + (this.h - TOP) * 0.5) / this.zoom;
+      this.camMode = 'frei'; this.camFollow = null;
+      this.joy = null; this.aim = null; if (this.fireId !== 99) this.fireId = null;
+    } else if (this.lookPrev) { this.camMode = this.lookPrev; this.lookPrev = null; }
+  }
+  /** angehalten: nur die Kamera nachführen (Zoom gleitet, Ziehen verschiebt), die Welt steht */
+  lookStep(dt: number): void {
+    if (this.looking) this.followCam(dt, false);
+  }
+
   phase(p: 'play' | 'pause' | 'end'): void {
     if (p === 'play') {
       if (this.track) this.track.resume();
@@ -2425,6 +2444,12 @@ export class ShooterGame implements MiniGame {
   // ---------- Eingabe ----------
 
   pointerDown(id: number, x: number, y: number): void {
+    // angehalten: jeder Finger verschiebt die Kamera, zwei zoomen
+    if (this.looking) {
+      this.camTouch.set(id, { x, y, x0: x, y0: y, t0: performance.now() });
+      if (this.camTouch.size === 2) { const [a, b] = [...this.camTouch.values()]; this.pinchD = Math.hypot(a.x - b.x, a.y - b.y); this.pinched = true; }
+      return;
+    }
     if (this.layEdit) { this.layDown(id, x, y); return; }
     if (id !== MOUSE_ID && this.pc) { this.pc = false; this.keys.clear(); this.mouseFire = false; }
     if (this.choosing) { this.pickCardAt(x, y); return; }
@@ -3629,9 +3654,11 @@ export class ShooterGame implements MiniGame {
   }
 
   private moveTorpAim(x: number, y: number): void {
-    // größerer Weg als vorher (46 px): feiner zu dosieren
-    const a = this.torpAim!, R = 72;
-    let kx = (x - a.ox) / R, ky = (y - a.oy) / R;
+    // Weg für vollen Ausschlag 72 px – zum Bildrand hin nur so viel, wie Platz ist (die Taste sitzt am rechten Rand: nach
+    // rechts reicht dort ein kurzer Weg), mindestens 22 px
+    const a = this.torpAim!, R = 72, room = (d: number) => clamp(d - 6, 22, R);
+    const rx = x >= a.ox ? room(this.w - a.ox) : room(a.ox), ry = y >= a.oy ? room(this.h - a.oy) : room(a.oy);
+    let kx = (x - a.ox) / rx, ky = (y - a.oy) / ry;
     const l = Math.hypot(kx, ky);
     if (l > 1) { kx /= l; ky /= l; }
     a.kx = kx; a.ky = ky;
