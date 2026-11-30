@@ -47,7 +47,7 @@ for (const [kind, mission] of runs) {
   await page.screenshot({ path: `${out}/schauplatz-${name}-weit.png` });
   res[name] = { nah: +a.toFixed(1), weit: +(await spread()).toFixed(1) };
   if (a < 6) errors.push(`${name}: Hintergrund fast leer (Streuung ${a.toFixed(1)})`);
-  for (const sel of ['[data-mg="pause"]', '[data-mg="abort"]', '[data-mg="quit"]']) { if (await page.locator(`#minigame ${sel}`).count()) { await page.click(`#minigame ${sel}`).catch(() => {}); await page.waitForTimeout(200); } }
+  for (const sel of ['[data-mg="pause"]', '[data-mg="menu"]', '[data-mg="abort"]', '[data-mg="quit"]']) { if (await page.locator(`#minigame ${sel}`).count()) { await page.click(`#minigame ${sel}`).catch(() => {}); await page.waitForTimeout(200); } }
   await page.evaluate(() => { const g = window.__game; g.ui.modal = null; g.refresh(); });
   await page.waitForTimeout(300);
 }

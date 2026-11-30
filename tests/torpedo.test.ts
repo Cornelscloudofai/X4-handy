@@ -79,3 +79,21 @@ describe('Torpedo zielen: Lage statt Tempo', () => {
     expect(Math.abs(b.y)).toBeLessThan(30);
   });
 });
+
+describe('Torpedo zielen: Zeitlupe', () => {
+  it('drei Sekunden (echte Zeit) läuft das Spiel auf ein Viertel verlangsamt, danach wieder normal', () => {
+    const g = game() as unknown as G & { time: number; torpSlow: number };
+    const [bx, by] = g.btnDash;
+    g.pointerDown(5, bx, by);
+    g.pointerMove(5, bx + 40, by);
+    g.update(DT);
+    const t0 = g.time;
+    for (let i = 0; i < 60; i++) g.update(DT);
+    expect(g.time - t0).toBeCloseTo(0.25, 1);
+    for (let i = 0; i < 60 * 3; i++) g.update(DT);
+    const t1 = g.time;
+    for (let i = 0; i < 60; i++) g.update(DT);
+    expect(g.time - t1).toBeCloseTo(1, 1);
+    g.pointerUp(5);
+  });
+});

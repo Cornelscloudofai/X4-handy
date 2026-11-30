@@ -701,6 +701,8 @@ const HB_HP = 6, HB_SH = 3, HB_TORPS = 4, HB_SPEED = 0.85, HB_TURN = 1.0, HB_GAP
  * Zündung; beschleunigt bis TORP_V und lenkt mit TORP_TURN rad/s. Schaden je Größe des Getroffenen (TORP_CLS). Abschießbar.
  */
 const TORP_LEN = 13, TORP_DROP = 0.6, TORP_V = 400, TORP_ACC = 280, TORP_TURN = 0.85, TORP_DMG = 160, TORP_HP = 120, TORP_RANGE_M = 1500;
+/** Zeitlupe beim Zielen mit dem Torpedo der Dragon (s echte Zeit, Spiel auf ein Viertel verlangsamt) */
+const TORP_SLOW = 3;
 const TORP_CLS: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.3, M: 0.5, L: 1, XL: 1 };
 /** Torpedoschaden je Stufe (flacher als bei den Turmtreffern: auch auf Stufe 1 spürbar) */
 const TORP_LEVEL = [0.6, 0.75, 0.9, 1, 1.1];
@@ -1386,6 +1388,8 @@ export class ShooterGame implements MiniGame {
    * Torpedo zielen (Dragon): Spezialtaste halten – ein Zielkreis erscheint, die Taste wird zum Steuerknüppel für den
    * Kreis (Weltpunkt rx, ry), Loslassen erfasst das Ziel darunter und feuert. Kurz tippen feuert aufs aktuelle Ziel.
    */
+  /** Zeitlupe beim Torpedozielen: schon verbrauchte echte Zeit */
+  private torpSlow = 0;
   private torpAim: { id: number; ox: number; oy: number; kx: number; ky: number; t0: number; on: boolean; rx: number; ry: number; pick: Enemy | null } | null = null;
   /** Staffel (eigene Begleitschiffe) */
   private wings: Wing[] = [];
@@ -3621,6 +3625,7 @@ export class ShooterGame implements MiniGame {
     const e = this.lock?.e, d0 = 420 + this.ship.size * 0.5;
     const rx = e ? e.x : this.px + Math.cos(this.aimA) * d0, ry = e ? e.y : this.py + Math.sin(this.aimA) * d0;
     this.torpAim = { id, ox: x, oy: y, kx: 0, ky: 0, t0: this.time, on: false, rx, ry, pick: null };
+    this.torpSlow = 0;
   }
 
   private moveTorpAim(x: number, y: number): void {
@@ -3649,7 +3654,8 @@ export class ShooterGame implements MiniGame {
     if (l > 0.15) {
       const d = reach * (0.12 + 0.88 * ((Math.min(1, l) - 0.15) / 0.85)), tx = this.px + (a.kx / l) * d, ty = this.py + (a.ky / l) * d;
       // leicht geglättet, damit der Kreis nicht mit dem Daumen zittert
-      const k = 1 - Math.exp(-dt * 14);
+      // in echter Zeit (auch in der Zeitlupe folgt der Kreis dem Daumen gleich schnell)
+      const k = 1 - Math.exp(-(this.torpSlow < TORP_SLOW ? dt * 4 : dt) * 14);
       a.rx += (tx - a.rx) * k; a.ry += (ty - a.ry) * k;
     }
     // im sichtbaren Bereich bleiben (Rand frei für Anzeigen)
@@ -5356,6 +5362,8 @@ export class ShooterGame implements MiniGame {
     if (this.layEdit) return;
     // taktische Karte: Zeitlupe
     if (this.tac) { if (this.endT >= 0 || this.choosing) this.closeTac(); else dt *= 0.25; }
+    // Torpedo zielen: Zeitlupe für TORP_SLOW s (echte Zeit), danach läuft das Spiel wieder normal – zielen geht weiter
+    else if (this.torpAim?.on && this.torpSlow < TORP_SLOW) { this.torpSlow += dt; dt *= 0.25; }
     this.fx.update(dt);
     this.floats.update(dt);
     this.shake = Math.max(0, this.shake - dt);
@@ -11034,6 +11042,12 @@ export class ShooterGame implements MiniGame {
     // Knüppel: Griff auf der Taste folgt dem Finger
     ctx.fillStyle = 'rgba(255,210,122,0.85)';
     ctx.beginPath(); ctx.arc(bx + a.kx * br * 0.7, by + a.ky * br * 0.7, br * 0.38, 0, Math.PI * 2); ctx.fill();
+    // verbleibende Zeitlupe als schwindender Ring um die Taste
+    if (a.on && this.torpSlow < TORP_SLOW) {
+      ctx.strokeStyle = 'rgba(159,232,255,0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(bx, by, br + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - this.torpSlow / TORP_SLOW)); ctx.stroke();
+    }
     if (a.on) {
       const S = (wx: number, wy: number): [number, number] => [(wx - this.camX) * this.zoom, (wy - this.camY) * this.zoom];
       const [px, py] = S(this.px, this.py), [rx, ry] = S(a.rx, a.ry);

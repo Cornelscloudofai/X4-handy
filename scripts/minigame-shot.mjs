@@ -180,7 +180,15 @@ await page.mouse.down();
 await page.waitForTimeout(700);
 await page.mouse.up();
 await page.screenshot({ path: `${out}/mg-6b-ore-fine.png` });
+// Pause-Taste hält nur an (Spielfeld sichtbar, kein Menü); Tippen setzt fort, „Menü“ öffnet das Pausenmenü
 await page.click('#minigame [data-mg="pause"]');
+await page.waitForTimeout(200);
+if ((await phase()) !== 'hold') fail('Pause-Taste hält nicht an');
+if (await page.locator('#minigame [data-mg="abort"]').count()) fail('Pause-Taste öffnet gleich das Menü');
+await page.click('#minigame .mg-hold', { position: { x: 30, y: 200 } });
+await page.waitForTimeout(200);
+if ((await phase()) !== 'play') fail('Tippen setzt nach der Pause nicht fort');
+await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
 await page.click('#minigame [data-mg="abort"]');
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/mg-7-ore-result.png` });
@@ -216,7 +224,7 @@ for (let k = 0; k < 40; k++) {
 await page.screenshot({ path: `${out}/mg-8-gas.png` });
 const got = await mg(() => window.__mg.game.tank + window.__mg.game.secured);
 if (!(got > 0.3)) fail(`Sammler sammelt nichts (${got})`);
-await page.click('#minigame [data-mg="pause"]');
+await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
 await page.click('#minigame [data-mg="abort"]');
 await page.click('#minigame [data-mg="quit"]');
 
@@ -237,7 +245,7 @@ const pushed = await mg(() => window.__mg.game.boxes.some((b) => b.shots > 0));
 if (!pushed) fail('Frachtraum: Stoß wirkt nicht');
 for (let k = 0; k < 40; k++) { await mg(() => window.__mg.game.autopilot()); await page.waitForTimeout(60); }
 await page.screenshot({ path: `${out}/mg-8c-cargo.png` });
-await page.click('#minigame [data-mg="pause"]');
+await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
 await page.click('#minigame [data-mg="abort"]');
 await page.click('#minigame [data-mg="quit"]');
 
@@ -256,7 +264,7 @@ const hv = await mg(() => window.__mg.game.me);
 if (!(hv.x > hx0 + 0.1 && hv.vx > 0.2)) fail(`Highway: Seitenschub wirkt nicht (${hx0} → ${hv.x}, v ${hv.vx})`);
 for (let k = 0; k < 40; k++) { await mg(() => window.__mg.game.autopilot()); await page.waitForTimeout(60); }
 await page.screenshot({ path: `${out}/mg-8d-highway.png` });
-await page.click('#minigame [data-mg="pause"]');
+await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
 await page.click('#minigame [data-mg="abort"]');
 await page.click('#minigame [data-mg="quit"]');
 
@@ -275,7 +283,7 @@ const oa1 = await mg(() => { const s = window.__mg.game.ship; const r = Math.hyp
 if (!(oa1.e > oa0.e + 0.005 && oa1.f < oa0.f)) fail(`Orbit: Schub hebt die Bahn nicht (${JSON.stringify(oa0)} → ${JSON.stringify(oa1)})`);
 for (let k = 0; k < 40; k++) { await mg(() => window.__mg.game.autopilot()); await page.waitForTimeout(60); }
 await page.screenshot({ path: `${out}/mg-8e-orbit.png` });
-await page.click('#minigame [data-mg="pause"]');
+await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
 await page.click('#minigame [data-mg="abort"]');
 await page.click('#minigame [data-mg="quit"]');
 
@@ -318,7 +326,7 @@ for (const kind of ['pirates', 'xenon', 'khaak']) {
   if (await mg(() => window.__mg.game.state.choosing)) fail(`${kind}: Karte lässt sich nicht wählen`);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${out}/mg-11-${kind}-wave2.png` });
-  await page.click('#minigame [data-mg="pause"]');
+  await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
   await page.click('#minigame [data-mg="abort"]');
   await page.click('#minigame [data-mg="quit"]');
 }
@@ -350,6 +358,7 @@ for (const [mission, kind] of [['station', 'xenon'], ['konvoi', 'pirates'], ['fl
   for (let k = 0; k < 5 && !(await quit.isVisible()); k++) {
     const abort = page.locator('#minigame [data-mg="abort"]');
     if (await abort.isVisible()) await abort.click({ timeout: 5000 }).catch(() => {});
+    else if (await page.locator('#minigame [data-mg="menu"]').isVisible()) await page.click('#minigame [data-mg="menu"]', { timeout: 5000 }).catch(() => {});
     else if (await page.locator('#minigame [data-mg="pause"]').isVisible()) await page.click('#minigame [data-mg="pause"]', { timeout: 5000 }).catch(() => {});
     await quit.waitFor({ state: 'visible', timeout: 1500 }).catch(() => {});
   }
@@ -372,7 +381,7 @@ await page.waitForTimeout(300);
 await page.click('#minigame [data-mg="start"]');
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/mg-13-endless.png` });
-await page.click('#minigame [data-mg="pause"]');
+await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
 await page.click('#minigame [data-mg="abort"]');
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/mg-14-endless-result.png` });

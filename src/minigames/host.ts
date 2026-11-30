@@ -138,7 +138,8 @@ function loadingNote(text: string | null): void {
   el.textContent = text;
 }
 
-type Phase = 'intro' | 'play' | 'pause' | 'end';
+/** hold: kurz angehalten (Pause-Taste) – das Spielfeld bleibt sichtbar, kein Menü; pause: Pausenmenü */
+type Phase = 'intro' | 'play' | 'hold' | 'pause' | 'end';
 
 interface Session {
   kind: MiniKind;
@@ -177,7 +178,7 @@ export function minigameOpen(): boolean {
 export function minigameBack(): boolean {
   if (!cur) return false;
   if (cur.phase === 'play') setPhase('pause');
-  else if (cur.phase === 'pause') setPhase('play');
+  else if (cur.phase === 'pause' || cur.phase === 'hold') setPhase('play');
   else close(cur.phase === 'end' ? cur.result : null);
   return true;
 }
@@ -358,7 +359,9 @@ function bindInput(s: Session): void {
       case 'resume': setPhase('play'); break;
       case 'layout': startLayout(s); break;
       case 'ask-toggle': askChecked = (b as HTMLInputElement).checked; return;
-      case 'pause': if (s.phase === 'play') setPhase('pause'); break;
+      // Pause-Taste: nur anhalten (ohne Menü); nochmal tippen setzt fort
+      case 'pause': if (s.phase === 'play') setPhase('hold'); else if (s.phase === 'hold') setPhase('play'); break;
+      case 'menu': if (s.phase === 'hold') setPhase('pause'); break;
       case 'rot': cycleRot(s); break;
       case 'quit': close(s.phase === 'end' ? s.result : null); break;
       case 'abort': finish(s, s.game.abort()); break;
@@ -615,6 +618,9 @@ function setPhase(p: Phase): void {
       ${rulesBox(g.rules, s.kind, mode, false, !!s.cfg.mission && s.cfg.mission !== 'geleit')}
       ${rec ? `<p class="mg-rec">Rekord: <b class="num">${fmtPts(rec)}</b> Punkte</p>` : ''}
       <div class="mg-actions"><button class="btn ghost" data-mg="quit">Zurück</button><button class="btn primary" data-mg="start">Start</button></div></div>`;
+  } else if (p === 'hold') {
+    // angehalten: Spielfeld bleibt sichtbar; Tippen irgendwo setzt fort, das Menü nur auf Wunsch
+    layer.innerHTML = `<div class="mg-hold" data-mg="resume"><b>Pause</b><small>Tippen zum Fortsetzen</small><button class="btn ghost" data-mg="menu">Menü</button></div>`;
   } else if (p === 'pause') {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
       ${retunable(g) ? tunePanel(s.cfg.level, { reset: 'data-mg="tune-reset"', fog: 'data-mg="fog-test"', mods: 'data-mg="mods-test"', note: 'Wirkt sofort auf alle Gegner im Feld (angeschlagene bleiben anteilig angeschlagen) und auf alle, die noch kommen. Wird gemerkt.' }) : ''}

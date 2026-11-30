@@ -55,7 +55,7 @@ await playSim(page, 'xenon');
 await page.waitForTimeout(1500);
 await page.click('#minigame [data-mg="start"]');
 await page.waitForTimeout(1500);
-await page.click('#minigame [data-mg="pause"]');
+await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
 await page.waitForTimeout(300);
 if (!(await page.locator('#minigame [data-mg="feedback"]').count())) fail('Pausenmenü ohne Feedback-Knopf');
 else {
