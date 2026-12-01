@@ -577,11 +577,12 @@ export function drawStick(ctx: CanvasRenderingContext2D, j: { ox: number; oy: nu
 }): void {
   const { ox, oy } = j, col = o.color, t = o.t ?? 0, m = Math.min(1, Math.hypot(j.kx, j.ky)), ang = Math.atan2(j.ky, j.kx);
   ctx.save();
-  // Glasscheibe: innen fast klar, zum Rand dunkler
+  // Glasscheibe: dunkel getönt, zum Rand dunkler – so bleibt der Stick auch über einem großen, hellen Rumpf (Zerstörer,
+  // Träger) gut zu sehen
   const plate = ctx.createRadialGradient(ox, oy, R * 0.15, ox, oy, R);
-  plate.addColorStop(0, 'rgba(4,12,18,0.08)');
-  plate.addColorStop(0.75, 'rgba(4,12,18,0.22)');
-  plate.addColorStop(1, 'rgba(4,12,18,0.42)');
+  plate.addColorStop(0, 'rgba(4,12,18,0.34)');
+  plate.addColorStop(0.75, 'rgba(4,12,18,0.48)');
+  plate.addColorStop(1, 'rgba(4,12,18,0.62)');
   ctx.fillStyle = plate;
   ctx.beginPath(); ctx.arc(ox, oy, R, 0, Math.PI * 2); ctx.fill();
   // Feuerband (unter der Fassung)
