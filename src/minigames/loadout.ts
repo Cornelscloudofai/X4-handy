@@ -69,6 +69,11 @@ export interface ShipDef {
   groups?: TurretGroup[];
   /** Turmart der Gruppen, solange nichts gewählt ist (sonst M: die gewählte Turmart, L: schwerer Plasmaturm) */
   groupDefault?: { M?: TurretId; L?: LTurretId };
+  /**
+   * Für dieses Schiff entworfene Waffen (Werftabstimmung): beim ersten Auswählen eingebaut, in der Ausrüstung
+   * hervorgehoben und auf diesem Schiff um bonus stärker (Schaden)
+   */
+  native?: { weapon?: WeaponId; turrets?: string[]; bonus: number };
   /** Sockeldurchmesser der L-Türme oben auf dem Rumpf (Anteil der Länge) */
   turretDL?: number;
   /**
@@ -304,7 +309,7 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     turrets: fromImage(SF_IMG, SF_SIZE, [[647, 463], [889, 463], [616, 668], [915, 668], [634, 930], [908, 930]]),
     turretD: 64 / SF_IMG, turretDL: 118 / SF_IMG,
     turretGroup: [0, 0, 1, 1, 2, 2], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'L-Türme', kind: 'L' }, { name: 'Hecktürme', kind: 'M' }],
-    groupDefault: { M: 'hetzer', L: 'schlaechter' },
+    groupDefault: { M: 'hetzer', L: 'schlaechter' }, native: { weapon: 'reisszahn', turrets: ['hetzer', 'schlaechter'], bonus: 0.15 },
     r: 26, size: SF_SIZE, special: 'sprint', sprite: 'split-sturmfregatte', fallback: 'split-jaeger-s',
   }),
   klapperschlange: ship('L', {
@@ -679,11 +684,11 @@ export const TURRETS: Record<TurretId, TurretDef> = {
     // (6 Schuss in 5 Takten + 3 s ≙ 4 Schuss in 3 Takten + 2,25 s); danach Takt und Nachladen um 40 % schneller
     // schnellere Granaten (wie die Gatling) und gut 4 km Reichweite – Flugbahnen und Sprengwolken weiter draußen
     gun: { dmg: 30, rate: 3.08, amt: 1, mag: 4, reload: 1.6, v: 2500, life: 1.68, angle: 0.3 } },
-  // Eigener Entwurf (keine X4-Werte): Jagdrepeater. Zwei Läufe feuern abwechselnd, kurze Stöße zu zwölf Schuss; die
+  // Eigener Entwurf (keine X4-Werte): Jagdrepeater. Zwei Läufe feuern abwechselnd, kurze Stöße zu 15 Schuss; die
   // ersten Schüsse liegen eng, danach wächst die Streuung, nach einer kurzen Pause sitzt die nächste Kette wieder genau
   hetzer: { name: 'Hetzer', desc: 'Jagdrepeater (eigener Entwurf): zwei Läufe schießen abwechselnd sehr schnelle kleine Energiegeschosse in kurzen Stößen. Die ersten Schüsse eines Stoßes liegen eng, bei längerem Feuer streut er stärker – nach kurzer Pause trifft er wieder genau. Schwenkt sehr schnell; gegen große Ziele schwach.', turn: 230, color: '#ffc46b', w: 1.6,
-    spreadUp: { grow: 0.1, max: 1.2, rest: 0.35 },
-    gun: { dmg: 30, rate: 7, amt: 1, mag: 12, reload: 1.2, v: 7000, life: 0.45, angle: 0.12 } },
+    spreadUp: { grow: 0.08, max: 1.2, rest: 0.35 },
+    gun: { dmg: 30, rate: 9, amt: 1, mag: 15, reload: 1.2, v: 7000, life: 0.45, angle: 0.12 } },
 };
 export const TURRET_IDS = Object.keys(TURRETS) as TurretId[];
 
@@ -1005,6 +1010,14 @@ export function siloCap(ship: ShipId): number { return SHIPS[ship].siloGroups ??
 
 
 /** Turm i des Schiffs: Art, Werte und ob es ein L-Turm ist (Träger je Gruppe, sonst die gewählte M-Turmart) */
+/** Werftabstimmung: Faktor auf den Schaden einer Waffe oder Turmart, die für dieses Schiff entworfen ist (sonst 1) */
+export function nativeK(d: ShipDef, id: string): number { return isNative(d, id) ? 1 + d.native!.bonus : 1; }
+export function isNative(d: ShipDef, id: string): boolean { return !!d.native && (d.native.weapon === id || !!d.native.turrets?.includes(id)); }
+/** Erstes Auswählen eines Schiffs: es kommt mit seinen eigenen Waffen (falls es welche hat), Turmgruppen ab Werk */
+function firstFit(cur: Loadout, ship: ShipId): Loadout {
+  const n = SHIPS[ship].native;
+  return n ? { ...cur, ship, weapon: n.weapon ?? cur.weapon, groups: undefined } : { ...cur, ship };
+}
 /** Turmart einer Gruppe, solange keine gewählt ist */
 export function groupDefault(d: ShipDef, kind: 'M' | 'L', turret: TurretId): string {
   return kind === 'L' ? d.groupDefault?.L ?? 'plasma' : d.groupDefault?.M ?? turret;
@@ -1042,7 +1055,7 @@ export function shipLoadout(ship: ShipId): Loadout | null { return memory()[ship
 /** Gespeicherte Ausrüstung, aber mit diesem Schiff (z. B. das eigene Großkampfschiff aus dem Sektor) */
 export function loadoutFor(ship: ShipId): Loadout {
   const l = loadout();
-  return l.ship === ship ? l : memory()[ship] ?? valid({ ...l, ship } as Parameters<typeof valid>[0]);
+  return l.ship === ship ? l : memory()[ship] ?? valid(firstFit(l, ship) as Parameters<typeof valid>[0]);
 }
 
 export function loadout(): Loadout {
@@ -1060,7 +1073,8 @@ export function setLoadout(patch: Partial<Loadout>): Loadout {
   // Schiffswechsel: das neue Schiff bringt seine eigene zuletzt eingebaute Ausrüstung mit
   const cur = loadout(), mem = memory();
   mem[cur.ship] = cur;
-  const base = patch.ship && patch.ship !== cur.ship && mem[patch.ship] ? mem[patch.ship]! : cur;
+  // zum ersten Mal gewählt: mit den Waffen, die für das Schiff entworfen sind
+  const base = patch.ship && patch.ship !== cur.ship ? mem[patch.ship] ?? firstFit(cur, patch.ship) : cur;
   current = valid({ ...base, ...patch });
   mem[current.ship] = current;
   try {

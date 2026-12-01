@@ -17,7 +17,7 @@ import hiveUrl from '../assets/music/kampf-khaak-hive-cluster.mp3';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
-import { broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
+import { nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
 import {
   buzz, clamp, drawButton, drawKnob, drawStick, findMutator, Floaters, Particles, pickGoals, rgba, rng, Score, setGoal, Starfield, TOP,
   type GameCfg, type GameResult, type ReportRow, type Gear, type Goal, type HudItem, type Level, type MiniGame, type Mode, type Mutator, type Rules,
@@ -1604,6 +1604,8 @@ export class ShooterGame implements MiniGame {
     // eigenes Schiff aus dem Sektor: kommt mit seinen Schäden ins Gefecht
     if (cfg.startHull != null) this.hull = clamp(cfg.startHull * 100, 5, 100);
     this.wpnBase = gameGun(weaponGun(wd, this.ship.gunSize), wd);
+    // Werftabstimmung: für dieses Schiff entworfene Waffe trifft härter
+    this.wpnBase.dmg *= nativeK(this.ship, wOk ? lo.weapon : 'puls');
     // Blitzwaffen je Schiff abgestimmt (Cobra: vier Türme decken große Ziele, der Blitz ist dort etwas schwächer)
     if (wd.chain && this.ship.chainK) this.wpnBase.interval /= this.ship.chainK.rate;
     this.wpnId = wOk ? lo.weapon : 'puls';
@@ -1620,6 +1622,7 @@ export class ShooterGame implements MiniGame {
       if (!this.ship.groups) return { cd: this.tw.missile ? this.rv() * 0.6 : 0, a: -Math.PI / 2, mag: this.tw.mag, ammo: this.tw.missile ? this.tw.missile.salvos * this.tw.missile.n : undefined };
       // Träger: Art je Turmgruppe
       const t = turretOf(lo, this.ship, i), w = gameGun(t.def.gun, t.def);
+      w.dmg *= nativeK(this.ship, t.id);
       return { cd: w.missile ? this.rv() * 0.6 : 0, a: -Math.PI / 2, mag: w.mag, w, turn: (5 * t.def.turn) / 180, type: t.id, L: t.L, g: this.ship.turretGroup?.[i], ammo: w.missile ? w.missile.salvos * w.missile.n : undefined };
     });
     // Staffel: Begleitschiffe aus dem Hangar (Träger) bzw. Flügelleute in Formation
@@ -1647,11 +1650,11 @@ export class ShooterGame implements MiniGame {
     const mX4 = MISSILE_DMG * this.mDef.dmg * (this.mDef.split ?? 1) / (DMG_SCALE * 6);
     const missileDps = this.launchers.length ? ((this.launchers.length * 2 / this.mDef.slots) * mX4) / (this.missileCdMax / TIME) / 3 : 0;
     const turretDps = this.ship.groups
-      ? this.ship.turrets.reduce((sum, _, i) => { const t = turretOf(lo, this.ship, i); return sum + effectiveDps(t.def.gun, t.def.beam); }, 0)
+      ? this.ship.turrets.reduce((sum, _, i) => { const t = turretOf(lo, this.ship, i); return sum + effectiveDps(t.def.gun, t.def.beam) * nativeK(this.ship, t.id); }, 0)
       : this.ship.turrets.length * effectiveDps(td.gun, td.beam);
     // Staffel: ihre Bordkanonen zählen zur Hälfte (sie können abgeschossen werden und sind nicht immer im Kampf)
     const wingDps = this.wings.reduce((sum, w) => sum + Math.max(1, w.def.guns.length) * effectiveDps(weaponGun(WEAPONS[w.wType], w.def.gunSize), WEAPONS[w.wType].beam) + w.tur.length * effectiveDps(TURRETS[w.tType].gun, TURRETS[w.tType].beam), 0) * 0.5;
-    const firepower = (this.guns.length * effectiveDps(weaponGun(wd, this.ship.gunSize), wd.beam) + turretDps + this.pL.length * effectiveDps(ltd.gun) + missileDps + wingDps) / (2 * sustainedDps(WEAPONS.puls.s));
+    const firepower = (this.guns.length * effectiveDps(weaponGun(wd, this.ship.gunSize), wd.beam) * nativeK(this.ship, this.wpnId) + turretDps + this.pL.length * effectiveDps(ltd.gun) + missileDps + wingDps) / (2 * sustainedDps(WEAPONS.puls.s));
     // langsame Schiffe (Zerstörer) können nicht überall zugleich sein: ihre Stärke zählt entsprechend weniger –
     // beim Träger nicht: seine Türme decken alle Seiten zugleich ab
     this.big = this.ship.aspect ? 2.5 : 1;

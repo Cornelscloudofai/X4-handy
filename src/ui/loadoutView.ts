@@ -5,7 +5,7 @@
 // (vier Mod-Sockel). Navigation: höchstens eine Ebene (Hangar → Schublade); Zurück schließt immer zuerst die Schublade.
 import {
   LTURRET_IDS, LTURRETS, RELOAD, MISSILE_DMG, MISSILE_IDS, MISSILES, SHIELD_IDS, SHIELDS, SHIP_IDS, SHIPS, SPECIALS, TURRET_IDS, TURRETS, WEAPON_IDS, WEAPONS,
-  WING_IDS, X4_LENGTH, groupDefault, flakX4Dmg, loadout, rocketCap, siloCap, sustainedDps, turretDps, turretOf, weaponGun, wingCount, wingGearOf, wingOptions, wingRoom, type Loadout, type ShipId, type X4Gun,
+  WING_IDS, X4_LENGTH, groupDefault, isNative, nativeK, flakX4Dmg, loadout, rocketCap, siloCap, sustainedDps, turretDps, turretOf, weaponGun, wingCount, wingGearOf, wingOptions, wingRoom, type Loadout, type ShipId, type X4Gun,
   LO_TAGS, LOADOUT_SLOTS, LTURRET_ROLE, MISSILE_ROLE, ROLES, TURRET_ROLE, WEAPON_ROLE, loadoutChanged, savedLoadouts, type Role,
 } from '../minigames/loadout';
 import { MODS, MOD_IDS, QUALITY, SLOT_INFO, fmtRange, fmtStat, modRange, modState, modStats, refundOf, shipMods, shipSlots, type ModSlot, type ModStat } from '../minigames/mods';
@@ -101,7 +101,7 @@ export function hangarStats(lo: Loadout = loadout()): HangarStats {
   const g = weaponGun(wd, d.gunSize);
   const m = (k: ModStat) => 1 + (mx[k] ?? 0);
   return {
-    fire: (d.x4.weapons * sustainedDps(g, wd.beam) + turretSum(lo) + (d.lMounts?.length ?? 0) * sustainedDps(ltd.gun)) * m('dmg') * m('rate'),
+    fire: (d.x4.weapons * sustainedDps(g, wd.beam) * nativeK(d, lo.weapon) + turretSum(lo) + (d.lMounts?.length ?? 0) * sustainedDps(ltd.gun)) * m('dmg') * m('rate'),
     hull: d.x4.hull * m('hull'),
     shield: d.shield * MAMBA_SHIELD * SHIELDS[lo.shield].cap * m('shield'),
     speed: d.x4.v * (d.handling?.speed ?? 1) * m('speed'),
@@ -110,9 +110,14 @@ export function hangarStats(lo: Loadout = loadout()): HangarStats {
 }
 
 /** Dauerleistung aller Türme (Träger: je Turm seine Gruppe) */
+/** Hinweis auf die Werftwaffen eines Schiffs */
+function nativeNote(d: (typeof SHIPS)[ShipId]): string {
+  const n = d.native!, names = [n.weapon ? WEAPONS[n.weapon].name : '', ...(n.turrets ?? []).map((t) => (t in TURRETS ? TURRETS[t as keyof typeof TURRETS] : LTURRETS[t as keyof typeof LTURRETS]).name)].filter(Boolean);
+  return `Werftwaffen der ${d.name}: ${names.join(', ')} – für dieses Schiff entworfen, hier ${Math.round(n.bonus * 100)} % stärker.`;
+}
 function turretSum(lo: Loadout): number {
   const d = SHIPS[lo.ship];
-  return d.turrets.reduce((sum, _, i) => { const t = turretOf(lo, d, i); return sum + turretDps(t.def); }, 0);
+  return d.turrets.reduce((sum, _, i) => { const t = turretOf(lo, d, i); return sum + turretDps(t.def) * nativeK(d, t.id); }, 0);
 }
 
 /** Lage der Bauteile im Schiffsbild (Anteile des Bildes, Bug oben) */
@@ -202,7 +207,7 @@ export function loadoutView(m: LoModal): string {
   type Hot = { view: LoView; slot?: ModSlot; key: string; ic: string; label: string; value: string; cls?: string; color?: string };
   const hots: Hot[] = mode === 'gear'
     ? [
-      ...(ship.x4.weapons ? [{ view: 'weapon' as LoView, key: 'weapon', ic: WEAPON_LOOK[lo.weapon]?.[0] ?? 'gun', label: `Kanonen ${ship.x4.weapons}×${ship.gunSize.toUpperCase()}`, value: wd.name }] : []),
+      ...(ship.x4.weapons ? [{ view: 'weapon' as LoView, key: 'weapon', ic: WEAPON_LOOK[lo.weapon]?.[0] ?? 'gun', label: `Kanonen ${ship.x4.weapons}×${ship.gunSize.toUpperCase()}`, value: wd.name, cls: isNative(ship, lo.weapon) ? 'native' : undefined }] : []),
       ...(ship.lMounts?.length ? [{ view: 'lturret' as LoView, key: 'lturret', ic: 'turret', label: `L-Türme ${ship.lMounts.length}×`, value: ltd.name }] : []),
       ...(ship.groups ? [{ view: 'turret' as LoView, key: 'turret', ic: 'turret', label: `${ship.lMounts?.length ? 'M-Türme' : 'Türme'} ${ship.turrets.length}× in ${ship.groups.length} Gruppen`, value: ship.name === 'Raptor' ? 'je Cluster wählen' : ship.groups.map((_, gi) => turretOf(lo, ship, ship.turretGroup!.indexOf(gi)).def.name.replace(/-?[Tt]urm$/, '')).join(' · ') }]
         : ship.turrets.length ? [{ view: 'turret' as LoView, key: 'turret', ic: 'turret', label: `${ship.lMounts?.length ? 'M-Türme' : 'Türme'} ${ship.turrets.length}×`, value: td.name }] : []),
@@ -231,9 +236,11 @@ export function loadoutView(m: LoModal): string {
   }).join('') + (compact ? '' : '');
 
   // ---------- Schublade ----------
-  const card = (o: { key: string; value: string; on: boolean; name: string; big: string; sm: string; ds?: string; ic?: string; color?: string; img?: string; role?: Role }) =>
-    `<button class="hgr-card ${o.on ? 'on' : ''}" style="--c:${o.color ?? 'var(--teal)'}" ${act('loadout-set', { key: o.key, value: o.value })}>
-      ${o.role ? `<span class="hgr-role" style="--r:${ROLES[o.role].color}">${esc(ROLES[o.role].name)}</span>` : ''}${o.on ? '<span class="hgr-badge">Eingebaut</span>' : ''}<span class="hgr-art">${o.img ? `<img src="${o.img}" alt=""${o.key === 'ship' ? '' : ' class="item"'}>` : glyph(o.ic ?? 'gun', 34)}</span>
+  // Werftwaffe: für dieses Schiff entworfen – leuchtet und trägt ein eigenes Schild
+  const nat = ship.native ? `Werftwaffe +${Math.round(ship.native.bonus * 100)} %` : '';
+  const card = (o: { key: string; value: string; on: boolean; name: string; big: string; sm: string; ds?: string; ic?: string; color?: string; img?: string; role?: Role; native?: boolean }) =>
+    `<button class="hgr-card ${o.on ? 'on' : ''} ${o.native ? 'native' : ''}" style="--c:${o.color ?? 'var(--teal)'}" ${act('loadout-set', { key: o.key, value: o.value })}>
+      ${o.role ? `<span class="hgr-role" style="--r:${ROLES[o.role].color}">${esc(ROLES[o.role].name)}</span>` : ''}${o.on ? '<span class="hgr-badge">Eingebaut</span>' : ''}${o.native ? `<span class="hgr-native">${esc(nat)}</span>` : ''}<span class="hgr-art">${o.img ? `<img src="${o.img}" alt=""${o.key === 'ship' ? '' : ' class="item"'}>` : glyph(o.ic ?? 'gun', 34)}</span>
       <span class="hgr-nm">${esc(o.name)}</span><span class="hgr-big">${esc(o.big)}</span><span class="hgr-sm">${esc(o.sm)}</span><span class="hgr-ds">${o.on ? '' : o.ds ?? ''}</span></button>`;
   let title = '', sub = '', body = '';
   const sort = m.sort ?? 'rolle';
@@ -248,14 +255,14 @@ export function loadoutView(m: LoModal): string {
     body = `<div class="hgr-cards">${cards('S')}${cards('M')}${cards('L')}${cards('XL')}</div>
       <div class="hgr-desc"><b>${esc(ship.name)}:</b> ${esc(ship.desc)} <span class="muted">Spezialfähigkeit: ${esc(SPECIALS[ship.special].name)} (Taste über der Feuertaste).</span></div>`;
   } else if (view === 'weapon') {
-    const n = ship.x4.weapons, size = ship.gunSize, curDps = n * sustainedDps(g, wd.beam), curKm = wd.beam ? 1.6 : km(g);
+    const n = ship.x4.weapons, size = ship.gunSize, curDps = n * sustainedDps(g, wd.beam) * nativeK(ship, lo.weapon), curKm = wd.beam ? 1.6 : km(g);
     title = 'Bordkanonen'; sub = `${n} × ${size.toUpperCase()}-Waffenplatz · Werte aus X4 9.0`;
     const ids = ordered(WEAPON_IDS.filter((id) => WEAPONS[id].group !== 'schwer' || size === 'l'), (id) => WEAPON_ROLE[id], (id) => sustainedDps(weaponGun(WEAPONS[id], size), WEAPONS[id].beam), sort);
     body = `${sortBar}<div class="hgr-cards">${ids.map((id) => {
-      const d = WEAPONS[id], gg = weaponGun(d, size), dps = n * sustainedDps(gg, d.beam), r = d.beam ? 1.6 : km(gg);
+      const d = WEAPONS[id], gg = weaponGun(d, size), dps = n * sustainedDps(gg, d.beam) * nativeK(ship, id), r = d.beam ? 1.6 : km(gg);
       const [ic, col] = WEAPON_LOOK[id] ?? ['gun', '#3fe0c5'];
-      return card({ key: 'weapon', value: id, on: lo.weapon === id, name: d.name, big: `${num(dps)}/s`, sm: d.beam ? 'Dauerstrahl' : `${num(r, 1)} km`, ic, color: col, img: spriteUrl(`waffe-${id}-ki`), role: WEAPON_ROLE[id], ds: `${delta(dps, curDps, (x) => `${num(x)}/s`)}${delta(r, curKm, (x) => `${num(x, 1)} km`)}` });
-    }).join('')}</div><div class="hgr-desc"><b>${esc(wd.name)}:</b> ${esc(wd.desc)}<small>${esc(gunData(g, wd.beam))}</small></div>`;
+      return card({ key: 'weapon', value: id, on: lo.weapon === id, name: d.name, big: `${num(dps)}/s`, sm: d.beam ? 'Dauerstrahl' : `${num(r, 1)} km`, ic, color: col, img: spriteUrl(`waffe-${id}-ki`), role: WEAPON_ROLE[id], native: isNative(ship, id), ds: `${delta(dps, curDps, (x) => `${num(x)}/s`)}${delta(r, curKm, (x) => `${num(x, 1)} km`)}` });
+    }).join('')}</div><div class="hgr-desc">${ship.native?.weapon ? `<b class="hgr-native-t">${esc(nativeNote(ship))}</b><br>` : ''}<b>${esc(wd.name)}:</b> ${esc(wd.desc)}<small>${esc(gunData(g, wd.beam))}</small></div>`;
   } else if (view === 'turret' && ship.groups) {
     // Turmgruppen (Träger, Cobra, Dragon, Klapperschlange): je Gruppe vom Bug zum Heck die Turmart wählen
     title = 'Türme'; sub = ship.name === 'Raptor' ? `${ship.turrets.length} Türme · je Gruppe vom Bug zum Heck · links und rechts gleich` : `${ship.turrets.length} Türme in ${ship.groups.length} Gruppen · je Gruppe eigene Turmart und eigener Befehlsknopf`;
@@ -269,12 +276,12 @@ export function loadoutView(m: LoModal): string {
       const n = ship.turretGroup!.filter((x) => x === gi).length, cur = lo.groups?.[gi] ?? groupDefault(ship, gr.kind, lo.turret);
       const ids: string[] = gr.kind === 'L' ? LTURRET_IDS : TURRET_IDS;
       const def = (id: string) => (gr.kind === 'L' ? LTURRETS[id as keyof typeof LTURRETS] : TURRETS[id as keyof typeof TURRETS]);
-      return `<div class="hgr-grp"><div class="hgr-grp-h"><b>${esc(gr.name)}</b><small>${n} × ${gr.kind} · ${num(n * turretDps(def(cur)))}/s</small></div>
+      return `<div class="hgr-grp"><div class="hgr-grp-h"><b>${esc(gr.name)}</b><small>${n} × ${gr.kind} · ${num(n * turretDps(def(cur)) * nativeK(ship, cur))}/s${isNative(ship, cur) ? ` · <span class="hgr-native-t">${esc(nat)}</span>` : ''}</small></div>
         <div class="hgr-chips">${ids.map((id) => {
           const blocked = id !== cur && ((gr.kind === 'M' && id === 'rakete' && rocketsUsed >= cap) || (gr.kind === 'L' && id === 'silo' && silosUsed >= sCap));
-          return `<button class="hgr-chip ${id === cur ? 'on' : ''}" style="--c:${def(id).color}" ${blocked ? `disabled title="${esc(gr.kind === 'L' ? siloHint.trim() : rocketHint)}"` : act('loadout-group', { g: gi, value: id })}>${esc(def(id).name.replace(/^Schwerer /, '').replace(/-?[Tt]urm$/, ''))}</button>`;
+          return `<button class="hgr-chip ${id === cur ? 'on' : ''} ${isNative(ship, id) ? 'native' : ''}" style="--c:${def(id).color}" ${blocked ? `disabled title="${esc(gr.kind === 'L' ? siloHint.trim() : rocketHint)}"` : act('loadout-group', { g: gi, value: id })}>${esc(def(id).name.replace(/^Schwerer /, '').replace(/-?[Tt]urm$/, ''))}</button>`;
         }).join('')}</div></div>`;
-    }).join('') }</div><div class="hgr-desc">${esc(rocketHint + siloHint)} Flak-, Plasma- und Tau-Türme räumen Schwärme ab, Bosonen- und Tau-Türme knacken große Ziele, Puls- und Strahlentürme treffen wendige Jäger zuverlässig. Im Kampf hat jede Gruppe links einen eigenen kleinen Befehlsknopf (M1 … M8 vom Bug zum Heck, L1 … L3): wischen wählt das Ziel – alle, S, M, L oder Strukturen (Türme, Bauteile, Brutstätten).</div>`;
+    }).join('') }</div><div class="hgr-desc">${ship.native ? `<b class="hgr-native-t">${esc(nativeNote(ship))}</b> ` : ''}${esc(rocketHint + siloHint)} Flak-, Plasma- und Tau-Türme räumen Schwärme ab, Bosonen- und Tau-Türme knacken große Ziele, Puls- und Strahlentürme treffen wendige Jäger zuverlässig. Im Kampf hat jede Gruppe links einen eigenen kleinen Befehlsknopf (M1 … M8 vom Bug zum Heck, L1 … L3): wischen wählt das Ziel – alle, S, M, L oder Strukturen (Türme, Bauteile, Brutstätten).</div>`;
   } else if (view === 'turret') {
     const n = ship.turrets.length, curDps = n * turretDps(td);
     title = ship.lMounts?.length ? 'M-Türme' : 'Türme'; sub = `${n} × M · schießen von selbst`;

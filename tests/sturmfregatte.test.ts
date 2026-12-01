@@ -1,7 +1,7 @@
 // Sturmfregatte (eigener Entwurf) mit Reißzahn (Bugwaffen-Paar), Hetzer (M-Jagdrepeater) und Schlächter (L-Schneidstrahl)
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ShooterGame } from '../src/minigames/shooter';
-import { DEFAULT_LOADOUT, SHIPS, LTURRETS, TURRETS, WEAPONS, sustainedDps, turretOf, type Loadout } from '../src/minigames/loadout';
+import { DEFAULT_LOADOUT, SHIPS, LTURRETS, TURRETS, WEAPONS, isNative, nativeK, setLoadout, sustainedDps, turretOf, type Loadout } from '../src/minigames/loadout';
 
 const DT = 1 / 60;
 const JITTER = 3 * (Math.PI / 180);
@@ -50,6 +50,28 @@ describe('Sturmfregatte', () => {
     for (let i = 0; i < 6; i += 2) expect(Math.abs(d.turrets[i][0] + d.turrets[i + 1][0])).toBeLessThan(d.size * 0.01);
     // der Schlächter passt nicht an die Schulterrohre des Zerstörers (eigene Strahllogik nur für Türme auf Sockeln)
     expect(LTURRETS.schlaechter.cutter).toBeTruthy();
+  });
+});
+
+describe('Werftwaffen', () => {
+  it('beim ersten Auswählen eingebaut: Reißzahn, Hetzer und Schlächter – auch nach einem Zerstörer mit eigener Wahl', () => {
+    setLoadout({ ship: 'klapperschlange' });
+    setLoadout({ weapon: 'plasmasalve', groups: ['flak', 'neutron', 'tau'] });
+    const l = setLoadout({ ship: 'sturmfregatte' });
+    expect(l.weapon).toBe('reisszahn');
+    expect(l.groups).toEqual(['hetzer', 'schlaechter', 'hetzer']);
+    // eigene Wahl bleibt beim Schiff, auch nach einem Wechsel
+    setLoadout({ weapon: 'plasmasalve' });
+    setLoadout({ ship: 'klapperschlange' });
+    expect(setLoadout({ ship: 'sturmfregatte' }).weapon).toBe('plasmasalve');
+  });
+
+  it('auf ihrem Schiff stärker, auf anderen nicht', () => {
+    const d = SHIPS.sturmfregatte, k = 1 + d.native!.bonus;
+    for (const id of ['reisszahn', 'hetzer', 'schlaechter']) { expect(isNative(d, id)).toBe(true); expect(nativeK(d, id)).toBe(k); }
+    expect(nativeK(d, 'plasmasalve')).toBe(1);
+    expect(nativeK(SHIPS.klapperschlange, 'reisszahn')).toBe(1);
+    expect(nativeK(SHIPS.cobra, 'hetzer')).toBe(1);
   });
 });
 
