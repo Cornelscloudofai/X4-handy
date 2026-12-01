@@ -1,5 +1,5 @@
 // Vorschau des Kampfes für Screenshots an den Nutzer – immer mit der Zwei-Stick-Steuerung (die er meist nutzt).
-//   node scripts/kampf-vorschau.mjs <ausgabe.png> [--quer] [--ship dragon] [--weapon plasma] [--side pirates] [--secs 2] [--ohne-sticks] [--heg [abstand]] [--heg-typ j|k|f|z|c|alle] [--zoom 0.4]
+//   node scripts/kampf-vorschau.mjs <ausgabe.png> [--quer] [--ship dragon] [--weapon plasma] [--side pirates] [--secs 2] [--ohne-sticks] [--heg [abstand]] [--heg-typ j|k|f|z|c|alle] [--zoom 0.4] [--feuer]
 //   --heg: Testgegner der neuen Fraktion (Hegemonie; --heg-typ: Korvette, Fregatte, Zerstörer oder Verband); das eigene
 //   Schiff steht im Abstand (Standard 700) vor dem Schiff (beim Verband vor dem Zerstörer)
 // Baut nicht selbst: vorher `npx vite build`.
@@ -41,13 +41,15 @@ if (heg) await page.evaluate(([d, n, z, t]) => {
   for (let i = 0; i < 60 * n; i++) { g.px = b.x + Math.cos(b.ang) * d; g.py = b.y + Math.sin(b.ang) * d; g.hull = g.shield = 100; g.update(1 / 60); }
 }, [hegD, secs, Number(arg('zoom', 0)), hegT]);
 // beide Sticks sichtbar halten: links ein Finger schiebt nach vorn-rechts, rechts einer zielt (sonst sieht man sie nicht)
-if (!process.argv.includes('--ohne-sticks')) await page.evaluate((q) => {
+if (!process.argv.includes('--ohne-sticks')) await page.evaluate(([q, f]) => {
   const g = window.__mg.game, w = g.w, h = g.h;
   const lx = w * (q ? 0.16 : 0.24), ly = h * (q ? 0.68 : 0.78), rx = w * (q ? 0.66 : 0.66), ry = h * (q ? 0.55 : 0.62);
   g.joy = null; g.aim = null; // Autopilot-Kurs (id 99) freigeben, sonst übernimmt der Finger nicht
   g.pointerDown(1, lx, ly); g.pointerDown(2, rx, ry);
-  for (let i = 0; i < 20; i++) { g.pointerMove(1, lx + 22, ly - 40); g.pointerMove(2, rx - 30, ry - 34); g.update(1 / 60); }
-}, quer);
+  // --feuer: rechter Stick ganz ausgelenkt (feuert die Bordwaffen), eine Weile, damit Geschosse unterwegs sind
+  const [fx, fy, n] = f ? [-110, -120, 10] : [-30, -34, 20];
+  for (let i = 0; i < n; i++) { g.pointerMove(1, lx + 22, ly - 40); g.pointerMove(2, rx + fx, ry + fy); g.update(1 / 60); }
+}, [quer, process.argv.includes('--feuer')]);
 await page.waitForTimeout(300);
 await page.screenshot({ path: out });
 await browser.close();
