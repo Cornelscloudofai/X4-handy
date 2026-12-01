@@ -228,7 +228,7 @@ describe('Schlächter', () => {
   });
 });
 
-describe('Speerstoß (Waran)', () => {
+describe('Durchbrand (Waran)', () => {
   /** Zwei Jäger hintereinander vor dem linken Bugrohr; Treffer nach einer Salve */
   const shoot = (special: boolean): [number, number] => {
     const g = game() as G & { doSpecial(): void; guns: number[]; speerT: number; dashCd: number };
@@ -247,13 +247,13 @@ describe('Speerstoß (Waran)', () => {
     return [1e6 - a.hp, 1e6 - b.hp];
   };
 
-  it('ohne Speerstoß bleibt das Geschoss im ersten Jäger stecken', () => {
+  it('ohne Durchbrand bleibt das Geschoss im ersten Jäger stecken', () => {
     const [a, b] = shoot(false);
     expect(a).toBeGreaterThan(0);
     expect(b).toBe(0);
   });
 
-  it('mit Speerstoß schlägt es durch und trifft den zweiten mit voller Wucht', () => {
+  it('mit Durchbrand schlägt es durch und trifft den zweiten mit voller Wucht', () => {
     const [a, b] = shoot(true);
     expect(a).toBeGreaterThan(0);
     expect(b).toBeCloseTo(a, -1);

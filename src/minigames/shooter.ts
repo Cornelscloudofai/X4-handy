@@ -338,7 +338,7 @@ function gameGun(g: X4Gun, o: { spreadUp?: GameGun['spreadUp']; cutter?: GameGun
   };
 }
 
-interface Bullet { /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** Hetzer: glühende Leuchtspur */ glow?: boolean; /** Speerstoß: durchschlägt S-Schiffe mit voller Wucht (jedes nur einmal) */ pierceS?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
+interface Bullet { /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** Hetzer: glühende Leuchtspur */ glow?: boolean; /** Durchbrand: durchschlägt S-Schiffe mit voller Wucht (jedes nur einmal) */ pierceS?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
 /** Eigene Rakete: Art (Schaden, Tempo, Lenkkraft, Besonderheit), Schwarmrakete zerfällt nach split Sekunden */
 interface Missile { /** Kampfprotokoll: Quelle */ src?: string; x: number; y: number; vx: number; vy: number; target: Enemy | null; life: number; def: MissileDef; dmg: number; split?: number; mini?: boolean;
   /** Silo: Senkrechtstart – rise Sekunden bis zum Abflug (erst auf die Kamera zu, dann im Bogen über), ra = Abflugrichtung */
@@ -1364,7 +1364,7 @@ export class ShooterGame implements MiniGame {
   private readonly mods: ModStats;
   /** Waffenüberladung, Nachbrenner, Begleitjäger: Restzeit */
   private odT = 0;
-  /** Speerstoß (Waran): Restzeit, in der die Bugkanonen S-Schiffe durchstoßen */
+  /** Durchbrand (Waran): Restzeit, in der die Bugkanonen S-Schiffe durchstoßen */
   private speerT = 0;
   private sprintT = 0;
   private escortT = 0;
@@ -3758,11 +3758,11 @@ export class ShooterGame implements MiniGame {
       return;
     }
     if (this.ship.special === 'speer') {
-      // Speerstoß: Bugkanonen sofort geladen, ihre Geschosse durchstoßen Jäger
+      // Durchbrand: Bugkanonen sofort geladen, ihre Geschosse durchstoßen Jäger
       this.speerT = 5;
       this.mag = this.wpn.mag; this.fireCd = 0; this.reloading = false; this.reloadLeft = 0; this.gunIdx = 0;
       this.dashCd = this.dashCdMax; this.specials++;
-      this.floats.add(this.px, this.py - 30, 'Speerstoß', '#ff9a3c', 13);
+      this.floats.add(this.px, this.py - 30, 'Durchbrand', '#ff9a3c', 13);
       const fwd = this.ship.size * (this.ship.gunFwd ?? 0.3), c = Math.cos(this.aimA), sn = Math.sin(this.aimA);
       for (const gx of this.guns) this.fx.burst(this.px - sn * gx + c * fwd, this.py + c * gx + sn * fwd, '#ffb070', 8, 120, 1.6, 'spark', 0.35);
       sfx.boost();
@@ -7796,7 +7796,7 @@ export class ShooterGame implements MiniGame {
             this.fx.burst(b.x, b.y, '#cfeeff', 6, 260, 1.1, 'spark', 0.22);
             if (b.pierce > 0) b.dmg *= 0.5;
           }
-          // Speerstoß: durch den Jäger hindurch, mit Feuerstoß auf der Austrittsseite – weiter mit voller Wucht
+          // Durchbrand: durch den Jäger hindurch, mit Feuerstoß auf der Austrittsseite – weiter mit voller Wucht
           if (b.pierceS && ECLASS[e.kind] === 'S' && !e.parent) {
             const v = Math.hypot(b.vx, b.vy) || 1;
             this.fx.add({ x: b.x, y: b.y, color: '#fff0c8', size: 10, max: 0.09 });

@@ -63,13 +63,13 @@ const DRAW: Record<SpecialId, (g: Ctx) => void> = {
     g.bezierCurveTo(-0.3, 0.45, -0.18, 0.22, 0, -0.05);
     g.fill();
   },
-  // Speerstoß: Speerspitze, die durch einen Jäger stößt (Geschoss mit Schweif, Jäger quer dahinter)
+  // Durchbrand: glühendes Geschoss, das sich durch einen Jäger brennt (Geschoss mit Schweif, Jäger quer dahinter)
   speer: (g) => {
     // Schweif
     g.lineWidth = 0.14;
     g.lineCap = 'round';
     g.beginPath(); g.moveTo(0, 0.95); g.lineTo(0, 0.2); g.stroke();
-    // Speerspitze
+    // glühende Geschossspitze
     g.beginPath();
     g.moveTo(0, -1); g.lineTo(0.26, -0.45); g.lineTo(0.09, -0.4); g.lineTo(0.09, 0.25); g.lineTo(-0.09, 0.25); g.lineTo(-0.09, -0.4); g.lineTo(-0.26, -0.45);
     g.closePath(); g.fill();
