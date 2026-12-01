@@ -8,7 +8,7 @@ export type TurretId = 'puls' | 'strahl' | 'neutron' | 'tau' | 'plasma' | 'boson
 export type LTurretId = 'plasma' | 'tau' | 'boson' | 'neutron' | 'silo' | 'schlaechter';
 export type ShieldId = 'leicht' | 'schwer';
 /** Spezialfähigkeit auf der Taste über der Feuertaste */
-export type SpecialId = 'dash' | 'sprint' | 'overdrive' | 'torpedo' | 'escort' | 'salvo' | 'speer';
+export type SpecialId = 'dash' | 'sprint' | 'overdrive' | 'torpedo' | 'feuerleitung' | 'salvo' | 'speer';
 export type MissileId = 'lenk' | 'schwer' | 'schwarm' | 'stoer';
 
 /** Werte aus den X4-Spieldaten, Version 9.0 (siehe docs/design/split-militaerschiffe.md) */
@@ -291,11 +291,11 @@ export const SHIPS: Record<ShipId, ShipDef> = {
   cobra: ship('M', {
     agility: { yaw: 0.42, spool: 0.36 },
     chainK: { rate: 0.85 },
-    name: 'Cobra', role: 'Fregatte', desc: 'Fregatte: drei M-Waffenplätze, vier Türme, zwei Schilde, drei Triebwerke, Andockplatz – keine Raketenwerfer. Begleitjäger: startet für eine Weile eine Mamba.',
+    name: 'Cobra', role: 'Fregatte', desc: 'Fregatte: drei M-Waffenplätze, vier Türme, zwei Schilde, drei Triebwerke, Andockplatz – keine Raketenwerfer. Feuerleitung: acht Sekunden lang nehmen alle Türme dein erfasstes Ziel – weiter, schneller schwenkend und ohne Streuung – und markieren es (es nimmt von allem 20 % mehr Schaden). Fällt es, geht die Feuerleitung auf das nächste Ziel derselben Art über; die Raketenabwehr ruht so lange.',
     x4: { hull: 33000, engines: 3, shields: 2, weapons: 3, launchers: 0, turrets: 4, missiles: 0, v: 518, dragYaw: 11 },
     gunWidth: 16, gunPos: [-3.7, 0, 3.7], turrets: [[-7.2, -0.4], [7.2, -0.4], [-7.2, 18.5], [7.2, 18.5]],
     // zwei Turmgruppen: je Gruppe eigene Turmart und eigener Befehlsknopf (z. B. Flak vorn, Gatling hinten)
-    turretGroup: [0, 0, 1, 1], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'Hecktürme', kind: 'M' }], r: 24, size: 92, special: 'escort', sprite: 'split-cobra', fallback: 'split-jaeger-s',
+    turretGroup: [0, 0, 1, 1], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'Hecktürme', kind: 'M' }], r: 24, size: 92, special: 'feuerleitung', sprite: 'split-cobra', fallback: 'split-jaeger-s',
   }),
   // Eigener Entwurf (kein Schiff aus den X4-Daten): Waran, schlanke Sturmfregatte der Split, gut 400 m (Kennung bleibt
   // „sturmfregatte“, damit gespeicherte Ausrüstungen gültig bleiben) – zwischen Cobra und
@@ -784,7 +784,8 @@ export const SPECIALS: Record<SpecialId, { name: string; key: string; cd: number
   sprint: { name: 'Nachbrenner', key: 'N', cd: 7 },
   overdrive: { name: 'Waffenüberladung', key: 'Ü', cd: 12 },
   torpedo: { name: 'Torpedo', key: 'T', cd: 9 },
-  escort: { name: 'Begleitjäger', key: 'J', cd: 24 },
+  // Cobra: alle Türme auf dein Ziel – weiter, schneller, ohne Streuung; das Ziel ist markiert (+20 % Schaden), 8 s lang
+  feuerleitung: { name: 'Feuerleitung', key: 'F', cd: 20 },
   salvo: { name: 'Raketenschwarm', key: 'S', cd: 15 },
   // Waran: Bugkanonen sofort geladen, ihre Geschosse brennen sich durch S-Schiffe (volle Wucht) – 8 s lang
   speer: { name: 'Durchbrand', key: 'D', cd: 16 },

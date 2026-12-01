@@ -107,10 +107,14 @@ const DRAW: Record<SpecialId, (g: Ctx) => void> = {
     g.closePath();
     g.fill();
   },
-  // Begleitjäger: zwei Jäger in Formation
-  escort: (g) => {
-    fighter(g, -0.45, 0.22, 0.62);
-    fighter(g, 0.45, -0.22, 0.62);
+  // Feuerleitung: Fadenkreuz mit Zielklammern
+  feuerleitung: (g) => {
+    g.lineWidth = 0.14;
+    g.lineCap = 'round';
+    g.beginPath(); g.arc(0, 0, 0.42, 0, Math.PI * 2); g.stroke();
+    for (const [x, y] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) { g.beginPath(); g.moveTo(x * 0.62, y * 0.62); g.lineTo(x * 0.98, y * 0.98); g.stroke(); }
+    g.beginPath(); g.arc(0, 0, 0.13, 0, Math.PI * 2); g.fill();
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) { g.beginPath(); g.moveTo(sx * 0.95, sy * 0.55); g.lineTo(sx * 0.95, sy * 0.95); g.lineTo(sx * 0.55, sy * 0.95); g.stroke(); }
   },
   // Raketenschwarm: drei Raketen im Fächer
   salvo: (g) => {

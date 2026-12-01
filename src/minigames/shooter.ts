@@ -377,10 +377,12 @@ interface TurretMem { tgt?: Enemy | EMissile | null; lvx?: number; lvy?: number;
 /** Turm für die Zielwahl: Rohrrichtung, Schwenktempo (rad/s), Geschosstempo (0 = Strahl/Lanze), Feuerfreigabe (rad) */
 interface TurretGun { a: number; turn: number; speed: number; tol: number }
 
-/** Wirkdauer der Spezialfähigkeiten (s): Durchbrand (Waran), Nachbrenner, Waffenüberladung, Begleitjäger */
-const SPEER_T = 8, SPRINT_T = 2.5, OD_T = 3, ESCORT_T = 15;
+/** Wirkdauer der Spezialfähigkeiten (s): Durchbrand (Waran), Nachbrenner, Waffenüberladung, Feuerleitung (Cobra) */
+const SPEER_T = 8, SPRINT_T = 2.5, OD_T = 3, FL_T = 8;
+/** Feuerleitung: Reichweite und Schwenktempo der Türme (Faktoren), Mehrschaden am markierten Ziel */
+const FL_RANGE = 1.3, FL_TURN = 1.5, FL_MARK = 1.2;
 /** Farbe je Spezialfähigkeit für Glutring und Auslöseblitz an der Taste */
-const SPECIAL_GLOW: Record<string, string> = { speer: '#ff9a3c', sprint: '#ffb070', overdrive: '#ffd23a', escort: '#8fd8ff', dash: '#9ffff0', salvo: '#ffb547', torpedo: '#ffd27a' };
+const SPECIAL_GLOW: Record<string, string> = { speer: '#ff9a3c', sprint: '#ffb070', overdrive: '#ffd23a', feuerleitung: '#ffc04a', dash: '#9ffff0', salvo: '#ffb547', torpedo: '#ffd27a' };
 /** Laserturm der Xenon: Reichweite, Aufladezeit, Brenndauer, Schaden pro Sekunde */
 const LASER_LEN = 600 * RANGE_X, LASER_CHARGE = 0.9, LASER_FIRE = 0.55, LASER_DPS = 34;
 /**
@@ -1369,12 +1371,15 @@ export class ShooterGame implements MiniGame {
   private readonly sh: ShieldDef;
   /** Effekte der Schiffsmodifikationen */
   private readonly mods: ModStats;
-  /** Waffenüberladung, Nachbrenner, Begleitjäger: Restzeit */
+  /** Waffenüberladung, Nachbrenner: Restzeit */
   private odT = 0;
   /** Durchbrand (Waran): Restzeit, in der die Bugkanonen S-Schiffe durchstoßen */
   private speerT = 0;
   private sprintT = 0;
-  private escortT = 0;
+  /** Feuerleitung (Cobra): Restzeit, markiertes Ziel und wo es zuletzt war (für das Folgeziel) */
+  private flT = 0;
+  private flE: Enemy | null = null;
+  private flAt: { x: number; y: number; kind: string; cls: string; parent: Enemy | null } | null = null;
   /** Waffenplätze: mit Bordkanone bzw. mit Raketenwerfer (seitliche Lage) */
   private guns: number[] = [];
   private launchers: number[] = [];
@@ -1932,8 +1937,8 @@ export class ShooterGame implements MiniGame {
   private aimFull = false;
 
   private get turnRate(): number { return [3.8, 4.3, 4.8][this.gear.engine - 1] * (1 + 0.1 * this.c('speed')) * this.ship.turn * (1 + this.m('turn')) * (this.sprintT > 0 ? 1.3 : 1); }
-  /** Drohnen: aus Verbesserungen, dazu der Begleitjäger der Cobra (immer der letzte) */
-  private get droneN(): number { return this.c('drone') + (this.escortT > 0 ? 1 : 0); }
+  /** Drohnen: aus Verbesserungen */
+  private get droneN(): number { return this.c('drone'); }
   /** Takt der Waffen: Mk-Stufe, Schnellfeuer-Verbesserung und Waffenüberladung verkürzen Schusspausen und Nachladen */
   private get tempo(): number { return [0.26, 0.21, 0.17][this.gear.weapon - 1] / 0.26 / (1 + 0.25 * this.c('rapid')) / (1 + this.m('rate')) * (this.odT > 0 ? 0.5 : 1); }
   /** Grundschaden je Mk-Stufe mit Verbesserungen (ohne Schiff und Waffentyp) */
@@ -3786,11 +3791,17 @@ export class ShooterGame implements MiniGame {
       this.fireTorpedo(this.lock?.e ?? this.enemies.find((e) => !e.parent && this.seen(e.x, e.y, e.r)) ?? null);
       return;
     }
-    if (this.ship.special === 'escort') {
-      this.escortT = ESCORT_T;
+    if (this.ship.special === 'feuerleitung') {
+      // Ziel: dein erfasstes, sonst das nächste vor dem Bug in Turmreichweite
+      const range = this.turretReach() * FL_RANGE;
+      const front = this.enemies.filter((e) => !(e.kind === 'boss' && e.shielded) && Math.hypot(e.x - this.px, e.y - this.py) < range && Math.abs(wrapA(Math.atan2(e.y - this.py, e.x - this.px) - this.aimA)) < 0.8)
+        .sort((p, q) => Math.hypot(p.x - this.px, p.y - this.py) - Math.hypot(q.x - this.px, q.y - this.py))[0];
+      const tgt = this.lock?.e && this.enemies.includes(this.lock.e) ? this.lock.e : front;
+      if (!tgt) { this.floats.add(this.px, this.py - 30, 'Kein Ziel', '#ff5c6c', 13); return; }
+      this.flT = FL_T; this.setMark(tgt);
       this.dashCd = this.dashCdMax; this.specials++;
-      this.floats.add(this.px, this.py - 40, 'Begleitjäger gestartet', '#ffb070', 13);
-      sfx.launch();
+      this.floats.add(tgt.x, tgt.y - tgt.r - 16, 'markiert', '#ffc04a', 13);
+      sfx.boost();
       return;
     }
     const j = this.joy;
@@ -5898,10 +5909,10 @@ export class ShooterGame implements MiniGame {
     if (!this.shieldWait && this.mutator?.id !== 'ion') this.shield = Math.min(this.shieldMax, this.shield + 12 * this.ship.regen * this.sh.regen * (1 + 0.5 * this.c('regen')) * (1 + this.m('regen')) * (this.place?.shieldRegen ?? 1) * dt);
     this.odT = Math.max(0, this.odT - dt);
     this.speerT = Math.max(0, this.speerT - dt);
+    this.updateFireControl(dt);
     if (this.specials !== this.specSeen) { this.specSeen = this.specials; this.specFlash = 0.5; }
     this.specFlash = Math.max(0, this.specFlash - dt);
     this.sprintT = Math.max(0, this.sprintT - dt);
-    this.escortT = Math.max(0, this.escortT - dt);
     if (this.sprintT > 0 && Math.random() < 0.8) this.fx.add({ x: this.px - Math.cos(this.aimA) * this.ship.size * 0.4, y: this.py - Math.sin(this.aimA) * this.ship.size * 0.4, color: '#ffb070', size: 1.8, max: 0.3 });
     // Vorhaltepunkte: für jeden Gegner in Feuerreichweite (nach vorn und zur Seite); Hauptziel ist der, dessen
     // Vorhaltepunkt der Mittelachse am nächsten liegt – auf ihn schwenken die Bordkanonen
@@ -6020,8 +6031,7 @@ export class ShooterGame implements MiniGame {
         if (tgt) {
           const a = Math.atan2(tgt.y - dy, tgt.x - dx);
           this.droneAim[k2] = a;
-          const escort = this.escortT > 0 && k2 === drones - 1;
-          this.bullets.push({ x: dx + Math.cos(a) * 10, y: dy + Math.sin(a) * 10, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, dmg: escort ? 10 : 5, from: 'p', src: 'drone', life: 0.5, color: escort ? '#7ffff0' : '#ffb547', w: 1.6, pierce: 0 });
+          this.bullets.push({ x: dx + Math.cos(a) * 10, y: dy + Math.sin(a) * 10, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, dmg: 5, from: 'p', src: 'drone', life: 0.5, color: '#ffb547', w: 1.6, pierce: 0 });
         }
       }
     }
@@ -6173,6 +6183,9 @@ export class ShooterGame implements MiniGame {
       t.idle = (t.idle ?? 0) + dt;
       if (w.mag && t.mag < w.mag && t.cd <= 0 && t.idle >= w.reload * this.tempo) t.mag = w.mag;
       if (w.cutter) { this.cutterTurret(t, x, y, w, range, turn, order, dt, key); continue; }
+      // Feuerleitung: alle Türme auf das markierte Ziel, weiter und schneller schwenkend, ohne Streuung (keine Raketenabwehr)
+      const fl = this.flT > 0 && this.flE && Math.hypot(this.flE.x - x, this.flE.y - y) < range * FL_RANGE ? this.flE : null;
+      if (fl) { this.fireControlTurret(t, x, y, w, range * FL_RANGE, turn * FL_TURN, fl, dt, key); continue; }
       const gunAim: TurretGun = { a: t.a, turn, speed: w.beam || w.rail ? 0 : w.speed, tol: w.beam ? 0.08 : w.interval < 0.2 ? 0.035 : 0.15 };
       const aim = this.turretAim(t, x, y, range, order, order === 'alle' || order === 'S', dt, undefined, gunAim);
       if (!aim) { t.a = wrapA(turnTo(t.a, this.aimA, dt * 3)); continue; }
@@ -6238,6 +6251,114 @@ export class ShooterGame implements MiniGame {
         else sfx.turretShot(t.type ?? this.turType, this.panAt(x));
       }
     }
+  }
+
+  /**
+   * Feuerleitung: feine Zielleitlinien von jedem Turm zum markierten Ziel, pulsierende Klammern um das Ziel und das
+   * Schild „markiert“ – gegen Ende flackernd wie der Ring an der Taste
+   */
+  private drawFireControl(ctx: CanvasRenderingContext2D): void {
+    const e = this.flE;
+    if (this.flT <= 0 || !e || !this.enemies.includes(e)) return;
+    const k = this.flT < 2 ? 0.55 + 0.45 * Math.abs(Math.sin(this.time * 10)) : 1, col = '#ffc04a';
+    const c = Math.cos(this.aimA + Math.PI / 2), sn = Math.sin(this.aimA + Math.PI / 2);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.setLineDash([6 / this.zoom, 5 / this.zoom]);
+    ctx.lineDashOffset = -this.time * 40 / this.zoom;
+    ctx.strokeStyle = rgba(col, 0.38 * k);
+    ctx.lineWidth = 1.1 / this.zoom;
+    for (const [i] of this.pTur.entries()) {
+      const [tx0, ty0] = this.ship.turrets[i];
+      ctx.beginPath(); ctx.moveTo(this.px + tx0 * c - ty0 * sn, this.py + tx0 * sn + ty0 * c); ctx.lineTo(e.x, e.y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // Klammern: atmen leicht, Ecken in der Zielfarbe
+    const R = e.r + 8 / this.zoom + Math.sin(this.time * 6) * 2 / this.zoom, L = Math.max(6 / this.zoom, R * 0.45);
+    ctx.strokeStyle = rgba(col, 0.95 * k);
+    ctx.lineWidth = 2.2 / this.zoom;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      ctx.beginPath();
+      ctx.moveTo(e.x + sx * R, e.y + sy * (R - L)); ctx.lineTo(e.x + sx * R, e.y + sy * R); ctx.lineTo(e.x + sx * (R - L), e.y + sy * R);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.font = `600 ${11 / this.zoom}px "Chakra Petch", Barlow, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = rgba(col, 0.95 * k);
+    ctx.fillText('markiert', e.x, e.y - R - 6 / this.zoom);
+    ctx.restore();
+  }
+
+  /** größte Reichweite der eigenen Türme (für die Zielwahl der Feuerleitung) */
+  private turretReach(): number {
+    let r = 0;
+    for (const t of this.pTur) r = Math.max(r, (t.w ?? this.tw).range * this.tRangeMul);
+    return r;
+  }
+
+  private setMark(e: Enemy): void {
+    this.flE = e;
+    this.flAt = { x: e.x, y: e.y, kind: e.kind, cls: ECLASS[e.kind], parent: e.parent ?? null };
+  }
+
+  /**
+   * Feuerleitung: fällt das markierte Ziel, geht sie auf das nächste über – zuerst dieselbe Art (bei Modulen bevorzugt am
+   * selben Schiff: Turm folgt auf Turm), dann dieselbe Klasse, dann das nächstgelegene überhaupt; gemessen von dort, wo das
+   * alte Ziel zuletzt war, nur in Reichweite der Türme
+   */
+  private updateFireControl(dt: number): void {
+    if (this.flT <= 0) { this.flE = null; return; }
+    this.flT = Math.max(0, this.flT - dt);
+    if (this.flE && this.enemies.includes(this.flE)) { this.setMark(this.flE); return; }
+    const at = this.flAt;
+    if (!at) { this.flE = null; return; }
+    const reach = this.turretReach() * FL_RANGE;
+    const pool = this.enemies.filter((e) => !(e.kind === 'boss' && e.shielded) && Math.hypot(e.x - this.px, e.y - this.py) < reach);
+    const near = (list: Enemy[]) => list.sort((p, q) => Math.hypot(p.x - at.x, p.y - at.y) - Math.hypot(q.x - at.x, q.y - at.y))[0];
+    const same = pool.filter((e) => e.kind === at.kind);
+    const next = near(same.filter((e) => at.parent && e.parent === at.parent)) ?? near(same) ?? near(pool.filter((e) => ECLASS[e.kind] === at.cls)) ?? near(pool);
+    if (next) { this.setMark(next); this.floats.add(next.x, next.y - next.r - 16, 'markiert', '#ffc04a', 12); } else this.flE = null;
+  }
+
+  /** Turm unter Feuerleitung: genaues Nachführen mit Vorhalt, keine Streuung, Takt und Magazin wie sonst */
+  private fireControlTurret(t: (typeof this.pTur)[number], x: number, y: number, w: GameGun, range: number, turn: number, e: Enemy, dt: number, key: string): void {
+    t.tgt = e;
+    const lt = w.beam || w.rail ? 0 : interceptTime(e.x - x, e.y - y, e.vx, e.vy, w.speed);
+    const tt = Number.isFinite(lt) && lt > 0 ? lt : 0;
+    const want = Math.atan2(e.y + e.vy * tt - y, e.x + e.vx * tt - x);
+    t.a = wrapA(turnTo(t.a, want, dt * turn));
+    const off = Math.abs(wrapA(want - t.a));
+    if (w.beam) {
+      if (off > 0.08) return;
+      this.tBeams.push([x + Math.cos(t.a) * 6, y + Math.sin(t.a) * 6, e.x, e.y]);
+      this.logSrc = key; this.damageEnemy(e, ((this.tDmg * w.dmg) / TIME / this.tempo) * dt, 0.3);
+      return;
+    }
+    if (t.cd > 0 || off > 0.06) return;
+    t.idle = 0;
+    let mx = x, my = y, fwd = 8;
+    const mz = turretMuzzles(t.type ?? this.turType, this.ship.sprite);
+    if (mz) {
+      const Wt = (this.ship.size * ((t.L ? this.ship.turretDL : undefined) ?? this.ship.turretD ?? 0.1)) / mz.d;
+      const [side, ahead] = mz.pts[(t.barrel = ((t.barrel ?? -1) + 1) % mz.pts.length)];
+      const ca = Math.cos(t.a), sa = Math.sin(t.a);
+      mx = x + ca * ahead * Wt - sa * side * Wt; my = y + sa * ahead * Wt + ca * side * Wt; fwd = 0;
+      this.fx.add({ x: mx, y: my, vx: ca * 30, vy: sa * 30, color: '#ffe0a0', size: 3.2, max: 0.07 });
+    }
+    for (let p = 0; p < w.pellets; p++) {
+      // Mehrlingsgeschosse (Tau) behalten ihren Fächer, sonst genau aufs Ziel
+      const a = t.a + (w.pellets > 1 ? (this.r() - 0.5) * 2 * w.jitter : 0);
+      this.logSrc = key; this.logShot();
+      if (w.rail) { this.fireRail(mx + Math.cos(a) * 8, my + Math.sin(a) * 8, a, this.tDmg * w.dmg, range, w.color, !!t.L); continue; }
+      const life = w.flak ? Math.min(w.life * FL_RANGE * this.tRangeMul, (Math.hypot(e.x + e.vx * tt - mx, e.y + e.vy * tt - my) + 20) / w.speed) : w.life * FL_RANGE * this.tRangeMul;
+      this.bullets.push({ x: mx + Math.cos(a) * fwd, y: my + Math.sin(a) * fwd, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: this.tDmg * w.dmg, from: 'p', src: key, life, color: w.color, w: Math.min(w.w, 4), pierce: 0, pflak: w.flak || undefined, glow: w.spreadUp ? true : undefined, hullPierce: w.hullPierce || undefined, splash: w.splash, kS: w.shieldK, kH: w.hullK });
+    }
+    t.cd = (w.interval * this.tempo) / this.tRateMul;
+    if (w.mag && --t.mag <= 0) { t.mag = w.mag; t.cd = w.reload * this.tempo; }
+    if (t.type && t.L) sfx.heavyShot(t.type as LTurretId, this.panAt(x));
+    else sfx.turretShot(t.type ?? this.turType, this.panAt(x));
   }
 
   /**
@@ -8109,6 +8230,8 @@ export class ShooterGame implements MiniGame {
 
   private damageEnemy(e: Enemy, dmg: number, bypass = 0.3, toHull = 0, k?: { s: number; h: number }): void {
     if (e.kind === 'boss' && e.shielded) { e.flash = 0.05; return; }
+    // Feuerleitung: das markierte Ziel nimmt von allem mehr Schaden
+    if (this.flT > 0 && e === this.flE) dmg *= FL_MARK;
     // vom Störblitz gelähmt: Systeme und Schildregelung ausgefallen – nimmt mehr Schaden
     if (e.stun && e.stun > 0) dmg *= EMP_VULN;
     else if (e.ion && e.ion > 0) dmg *= ION_VULN;
@@ -8879,6 +9002,7 @@ export class ShooterGame implements MiniGame {
       }
       ctx.restore();
     }
+    this.drawFireControl(ctx);
     // Lichtschein um jedes Geschoss: je dicker, desto größer und heller
     this.drawShotGlow(ctx, 1);
     ctx.save();
@@ -9914,13 +10038,10 @@ export class ShooterGame implements MiniGame {
     const dImg = projectileSprite('split-drohne-ki');
     for (let k = 0; k < this.droneN; k++) {
       const [dx, dy] = this.dronePos(k);
-      // Begleitjäger der Cobra: eine kleine Mamba
-      const escort = this.escortT > 0 && k === this.droneN - 1;
-      const eImg = escort ? shipSprite('split-jaeger-s', 'split-jaeger-s')?.img : null;
-      const img = eImg ?? dImg;
+      const img = dImg;
       if (img) {
         // Bild-Grafik: Split-Drohne, Bug zum Ziel, flackernde Düse
-        const size = escort ? 32 : 24;
+        const size = 24;
         ctx.save();
         ctx.translate(dx, dy);
         ctx.rotate((this.droneAim[k] ?? this.aimA) + Math.PI / 2);
@@ -11261,7 +11382,7 @@ export class ShooterGame implements MiniGame {
 
   /** Laufende Spezialfähigkeit: Anteil der verbleibenden Wirkdauer (null = läuft nicht oder wirkt sofort) */
   private get specialRun(): { f: number; left: number } | null {
-    const run: Partial<Record<string, [number, number]>> = { speer: [this.speerT, SPEER_T], sprint: [this.sprintT, SPRINT_T], overdrive: [this.odT, OD_T], escort: [this.escortT, ESCORT_T] };
+    const run: Partial<Record<string, [number, number]>> = { speer: [this.speerT, SPEER_T], sprint: [this.sprintT, SPRINT_T], overdrive: [this.odT, OD_T], feuerleitung: [this.flT, FL_T] };
     const r = run[this.ship.special];
     return r && r[0] > 0 ? { f: r[0] / r[1], left: r[0] } : null;
   }
