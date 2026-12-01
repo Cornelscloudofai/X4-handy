@@ -520,7 +520,7 @@ const F_MAX = 400, STATION_MAX = 1000, KONVOI_GAP = 560, BERGER_MAX = 800;
 /** Versetztes Feuern: Anteil der Feuerrate gegenüber der gebündelten Salve (Speicher lädt je Einzelschuss) */
 const STAGGER_RATE = 0.7;
 /** Tasten anordnen: verschiebbare Tasten bzw. Gruppen, Größenbereich, Speicher (je Ausrichtung) */
-type LayoutId = 'fire' | 'missile' | 'special' | 'feuer' | 'zoom' | 'radar' | 'orders' | 'vorrat';
+type LayoutId = 'fire' | 'missile' | 'special' | 'feuer' | 'zoom' | 'radar' | 'orders' | 'vorrat' | 'halten';
 /** Ausdehnung um den Anker (links, oben, rechts, unten) in Grundgröße – für Rand und Rahmen */
 type LayExt = [number, number, number, number];
 type LayoutEntry = { dx: number; dy: number; s: number };
@@ -970,8 +970,13 @@ const COMBAT_LOOPS: Record<'armada' | 'chitin' | 'swarm' | 'hive' | 'invasion', 
 /** Glättung der Lenkrichtung (s) und Ruhezone (rad) je Schiffsklasse: große Schiffe folgen dem Daumen ruhiger */
 const STEER_TAU: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.04, M: 0.08, L: 0.15, XL: 0.2 };
 const STEER_DEAD: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.004, M: 0.01, L: 0.02, XL: 0.026 };
-const SIDE_THRUST = 1 / 4;
-const BACK_THRUST = 1 / 3;
+/**
+ * Steuerdüsen je Schiffsklasse: Schub (und Tempo) seitwärts bzw. rückwärts im Verhältnis zu vorwärts. Jäger sind flink
+ * und gleiten fast mit vollem Tempo seitwärts – so weichen sie schweren Geschützen aus und halten den Bug auf dem Ziel;
+ * große Schiffe schieben sich nur träge zur Seite.
+ */
+const SIDE_THRUST: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.7, M: 0.25, L: 0.25, XL: 0.25 };
+const BACK_THRUST: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 0.45, M: 1 / 3, L: 1 / 3, XL: 1 / 3 };
 const AIM_ASSIST = 0.15;
 /**
  * Kardanische Frontwaffen: jede Bordkanone schwenkt von ihrem Platz aus auf einen gemeinsamen Punkt (Vorhaltepunkt
@@ -1328,6 +1333,9 @@ export class ShooterGame implements MiniGame {
   private cruise = 0;
   /** Vorhaltepunkt des anvisierten Gegners */
   private lock: { e: Enemy; x: number; y: number; ok: boolean; off: number } | null = null;
+  /** Zielhaltung: der Bug bleibt auf diesem Ziel, der rechte Stick wird zur Feuertaste (Lage und Finger) */
+  private hold: Enemy | null = null;
+  private holdPad: { id: number | null; x: number; y: number } | null = null;
   /** Lenkachse (Steuerung „Lenkrad“) */
   private lenk: LenkSetup = { axis: 'h', flip: false };
   /** Vorhaltepunkte aller Gegner in Feuerreichweite (das Hauptziel ist lock) */
@@ -1588,7 +1596,8 @@ export class ShooterGame implements MiniGame {
     this.ctrl = cfg.school ? (cfg.school === 'pc' ? 'zwei' : cfg.school) : cfg.controls ?? (cfg.loadout ? 'eins' : controlMode());
     this.lenk = cfg.lenk ?? lenkSetup();
     if (this.ctrl === 'zwei') this.controls = [
-      'Zwei Sticks: links hinhalten und ziehen zum Fliegen, aus Sicht des Jägers – nach oben Schub geradeaus, zur Seite seitwärts, nach unten rückwärts – seitwärts mit einem Viertel, rückwärts mit einem Drittel der Kraft und des Tempos; der Jäger driftet mit Trägheit',
+      'Zwei Sticks: links hinhalten und ziehen zum Fliegen, aus Sicht des Jägers – nach oben Schub geradeaus, zur Seite seitwärts, nach unten rückwärts – seitwärts und rückwärts schwächer (Jäger gleiten fast mit vollem Tempo seitwärts, große Schiffe nur träge); der Jäger driftet mit Trägheit',
+      '„Halten“ neben der Spezialtaste: das grün erfasste Ziel bleibt vor dem Bug – rechts wird der Stick zur Feuertaste mit Fadenkreuz, links kreist du frei um das Ziel; nochmal tippen löst',
       'Rechts hinhalten und ziehen zum Zielen: der Jäger dreht sich dorthin (so entsteht auch Drift); über den Ring hinaus feuern die Bordkanonen – mit kurzem Vibrieren',
       'Raketen (R) suchen ihr Ziel selbst, Spezialtaste darüber; ohne Gegner in der Nähe schaltet der Reiseantrieb zu',
       'Gegner kommen von weit her – fang sie ab, bevor sie den Frachter erreichen',
@@ -1937,6 +1946,26 @@ export class ShooterGame implements MiniGame {
   private aimFull = false;
 
   private get turnRate(): number { return [3.8, 4.3, 4.8][this.gear.engine - 1] * (1 + 0.1 * this.c('speed')) * this.ship.turn * (1 + this.m('turn')) * (this.sprintT > 0 ? 1.3 : 1); }
+  /** Anteil von Schub und Tempo in Schubrichtung c (cos zur Blickrichtung): vorn voll, seitwärts und rückwärts je Klasse */
+  private thrustEff(c: number): number {
+    // ein Stick: kein bewusstes Seitwärtsfliegen – die Düsen bleiben dort wie bei großen Schiffen (nur Drift in Kurven)
+    const cls = this.ctrl === 'eins' ? 'L' : this.ship.cls;
+    const side = SIDE_THRUST[cls], back = BACK_THRUST[cls];
+    return c >= 0 ? side + (1 - side) * c * c : side + (back - side) * c * c;
+  }
+  /** Taste „Ziel halten“: nur mit zwei Sticks (bzw. Lenkachse) und Bordkanonen */
+  private get holdShown(): boolean { return this.ctrl !== 'eins' && !this.pc && this.guns.length > 0; }
+  private get btnHoldBase(): [number, number, number] { const [x, y] = this.btnDashBase; return this.quer ? [x - 62, y, 20] : [x - 62, y, 20]; }
+  private get btnHold(): [number, number, number] { return this.placed('halten', this.btnHoldBase); }
+  /** Zielhaltung an bzw. aus: hält das grün erfasste Ziel */
+  private toggleHold(): void {
+    if (this.hold) { this.hold = null; this.holdPad = null; if (this.fireId !== 99) this.fireId = null; sfx.tap(); return; }
+    const e = this.lock?.ok ? this.lock.e : null;
+    if (!e) { this.floats.add(this.px, this.py - 30, 'Kein Ziel erfasst', '#ff5c6c', 13); return; }
+    this.hold = e; this.aim = null;
+    this.floats.add(e.x, e.y - e.r - 16, 'Ziel gehalten', '#7ff0ff', 13);
+    sfx.tick();
+  }
   /** Drohnen: aus Verbesserungen */
   private get droneN(): number { return this.c('drone'); }
   /** Takt der Waffen: Mk-Stufe, Schnellfeuer-Verbesserung und Waffenüberladung verkürzen Schusspausen und Nachladen */
@@ -2237,6 +2266,7 @@ export class ShooterGame implements MiniGame {
     if (this.ctrl === 'eins' && !this.pc && this.guns.length) add('fire', 'Feuer', this.btnFire, 40);
     if (this.launchers.length) add('missile', 'Raketen', this.btnMissile, 27, [27, 42, 27, 27]);
     add('special', SPECIALS[this.ship.special].name, this.btnDash, this.btnDashBase[2]);
+    if (this.holdShown) add('halten', 'Ziel halten', this.btnHold, this.btnHoldBase[2]);
     if (this.fireModeShown) add('feuer', 'Feuerart', this.btnFireMode, 18, FEUER_EXT);
     add('zoom', 'Sicht und Zoom', this.btnZoomIn, 15, ZOOM_EXT);
     { const [rx, ry, rw] = this.radarRect; add('radar', 'Radar', [rx + rw / 2, ry + rw / 2, rw / 2], 46); }
@@ -2498,6 +2528,7 @@ export class ShooterGame implements MiniGame {
       this.setPan(y);
       return;
     }
+    if (this.holdShown) { const [hx, hy, hr] = this.btnHold; if (Math.hypot(x - hx, y - hy) < hr + 8) { this.toggleHold(); return; } }
     const [bx, by, br] = this.btnMissile;
     if (Math.hypot(x - bx, y - by) < br + 10) { this.fireMissiles(); return; }
     const [dx, dy, dr] = this.btnDash;
@@ -2519,6 +2550,11 @@ export class ShooterGame implements MiniGame {
     if (this.camMode !== 'schiff') this.stickTap = { id, x, y, t: performance.now() };
     // zwei Sticks: rechte Hälfte zielt und feuert, linke fliegt
     if (this.ctrl !== 'eins' && x > this.w / 2) {
+      // Zielhaltung: rechts ist eine Feuertaste (Fadenkreuz), solange der Finger liegt, wird gefeuert
+      if (this.hold) {
+        if (this.holdPad?.id == null) { this.holdPad = { id, x: clamp(x, this.w / 2 + 50, this.w - 58), y: clamp(y, TOP + 58, this.h - 58) }; if (this.fireId !== 99) { this.fireId = id; this.ringFlash = 0.25; sfx.tick(); } }
+        return;
+      }
       if (!this.aim) {
         // Mitte so weit vom Rand, dass der ganze Kreis samt Feuerring erreichbar bleibt
         const ox = clamp(x, this.w / 2 + AIM_R * 0.5, this.w - AIM_R - 8), oy = clamp(y, TOP + AIM_R, this.h - AIM_R - 8);
@@ -2624,6 +2660,7 @@ export class ShooterGame implements MiniGame {
     }
     if (this.joy?.id === id) this.joy = null;
     if (this.aim?.id === id) this.aim = null;
+    if (this.holdPad?.id === id) this.holdPad.id = null;
     if (this.fireId === id) this.fireId = null;
   }
 
@@ -5828,7 +5865,7 @@ export class ShooterGame implements MiniGame {
         const rel = Math.atan2(fy, fx) + Math.PI / 2;
         thrA = wrapA(this.aimA + rel);
         const c = Math.cos(rel);
-        eff = c >= 0 ? SIDE_THRUST + (1 - SIDE_THRUST) * c * c : SIDE_THRUST + (BACK_THRUST - SIDE_THRUST) * c * c;
+        eff = this.thrustEff(c);
       }
     } else if (this.ctrl !== 'eins' && j?.id !== 99) {
       // zwei Sticks: rechts bestimmt die Blickrichtung (weit ausgelenkt: feuern), links der Schub in jede Richtung –
@@ -5839,7 +5876,14 @@ export class ShooterGame implements MiniGame {
         const { s } = this.lenkAxes(a);
         if (Math.abs(s) > LENK_DEAD) this.yawWant = Math.sign(s) * ((Math.abs(s) - LENK_DEAD) / (1 - LENK_DEAD)) * this.turnRate;
       } else if (a && ad > AIM_DEAD) this.steerTo(Math.atan2(a.ky, a.kx), aimStrength(ad));
-      if (this.fireId !== 99) {
+      // Zielhaltung: Bug mit Vorhalt auf das gehaltene Ziel (volle Drehrate), Feuern über die Fadenkreuz-Taste
+      if (this.hold) {
+        const e = this.hold, sp = this.wpn.speed > 0 && this.wpn.speed < 1e5 ? this.wpn.speed : 0;
+        const lt = sp ? interceptTime(e.x - this.px, e.y - this.py, e.vx - this.pvx * 0.3, e.vy - this.pvy * 0.3, sp) : 0;
+        const tt = Number.isFinite(lt) && lt > 0 ? lt : 0;
+        this.steerTo(Math.atan2(e.y + e.vy * tt - this.py, e.x + e.vx * tt - this.px), 1);
+      }
+      if (this.fireId !== 99 && !this.hold) {
         // Lenkachse: über die Feuerlinie quer zur Achse; zwei Sticks: über den Feuerring hinaus
         const fire = a && (this.ctrl === 'lenk' ? this.lenkAxes(a).f > LENK_FIRE : ad > AIM_FIRE) ? a.id : null;
         // Rückmeldung: Vibrieren, sobald die volle Drehrate erreicht ist (mittlerer Ring) – darüber hinaus feuert man; beim
@@ -5857,7 +5901,7 @@ export class ShooterGame implements MiniGame {
         thrA = wrapA(this.aimA + rel);
         // Steuerdüsen: seitwärts ein Viertel, rückwärts ein Drittel von Schub und Tempo nach vorn
         const c = Math.cos(rel);
-        eff = c >= 0 ? SIDE_THRUST + (1 - SIDE_THRUST) * c * c : SIDE_THRUST + (BACK_THRUST - SIDE_THRUST) * c * c;
+        eff = this.thrustEff(c);
       }
     } else {
       if (j && defl > 0.12) this.steerTo(Math.atan2(j.ky, j.kx));
@@ -5878,7 +5922,7 @@ export class ShooterGame implements MiniGame {
     if (tMag > 1e-3) {
       thrA = Math.atan2(this.thrY, this.thrX);
       const c = Math.cos(wrapA(thrA - this.aimA));
-      eff = c >= 0 ? SIDE_THRUST + (1 - SIDE_THRUST) * c * c : SIDE_THRUST + (BACK_THRUST - SIDE_THRUST) * c * c;
+      eff = this.thrustEff(c);
     }
     const thrNow = tMag > 1e-3 ? clamp(tMag / eff, 0, 1) : 0;
     this.thrust = thrNow;
@@ -5910,6 +5954,7 @@ export class ShooterGame implements MiniGame {
     this.odT = Math.max(0, this.odT - dt);
     this.speerT = Math.max(0, this.speerT - dt);
     this.updateFireControl(dt);
+    if (this.hold && !this.enemies.includes(this.hold)) { this.hold = null; if (this.holdPad?.id != null && this.fireId === this.holdPad.id) this.fireId = null; this.holdPad = null; }
     if (this.specials !== this.specSeen) { this.specSeen = this.specials; this.specFlash = 0.5; }
     this.specFlash = Math.max(0, this.specFlash - dt);
     this.sprintT = Math.max(0, this.sprintT - dt);
@@ -6288,6 +6333,20 @@ export class ShooterGame implements MiniGame {
     ctx.textAlign = 'center';
     ctx.fillStyle = rgba(col, 0.95 * k);
     ctx.fillText('markiert', e.x, e.y - R - 6 / this.zoom);
+    ctx.restore();
+  }
+
+  /** Zielhaltung: kreisende Klammern in Türkis um das gehaltene Ziel */
+  private drawHeld(ctx: CanvasRenderingContext2D): void {
+    const e = this.hold;
+    if (!e) return;
+    const R = e.r + 10 / this.zoom, a0 = this.time * 1.6;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = rgba('#7ff0ff', 0.85);
+    ctx.lineWidth = 2 / this.zoom;
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 4; k++) { const a = a0 + (k * Math.PI) / 2; ctx.beginPath(); ctx.arc(e.x, e.y, R, a, a + 0.7); ctx.stroke(); }
     ctx.restore();
   }
 
@@ -9003,6 +9062,7 @@ export class ShooterGame implements MiniGame {
       ctx.restore();
     }
     this.drawFireControl(ctx);
+    this.drawHeld(ctx);
     // Lichtschein um jedes Geschoss: je dicker, desto größer und heller
     this.drawShotGlow(ctx, 1);
     ctx.save();
@@ -11285,12 +11345,49 @@ export class ShooterGame implements MiniGame {
     ctx.restore();
   }
 
+  /**
+   * Zielhaltung: Taste „Ziel halten“ (Schloss mit Klammern, leuchtet, solange sie hält) und – während sie hält – rechts
+   * die Fadenkreuz-Feuertaste an Stelle des Sticks
+   */
+  private drawHold(ctx: CanvasRenderingContext2D, t: number): void {
+    if (!this.holdShown) return;
+    const [hx, hy, hr] = this.btnHold, on = !!this.hold, col = '#7ff0ff';
+    drawKnob(ctx, hx, hy, hr, { color: on ? col : '#5ff0d8', on, dim: !on && !this.lock?.ok, t });
+    ctx.save();
+    ctx.strokeStyle = on ? '#e8ffff' : this.lock?.ok ? '#bffff6' : 'rgba(159,255,240,0.4)';
+    ctx.lineWidth = 2; ctx.lineCap = 'round';
+    const s = hr * 0.5;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) { ctx.beginPath(); ctx.moveTo(hx + sx * s, hy + sy * s * 0.45); ctx.lineTo(hx + sx * s, hy + sy * s); ctx.lineTo(hx + sx * s * 0.45, hy + sy * s); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(hx, hy, s * 0.32, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+    hudLabel(ctx, on ? 'HÄLT' : 'HALTEN', hx, hy + hr + 12, on ? 'rgba(127,240,255,0.95)' : 'rgba(169,195,198,0.75)');
+    if (!on) return;
+    // Fadenkreuz-Feuertaste rechts: liegt der Finger drauf, wird gefeuert
+    const pad = this.holdPad, px = pad?.x ?? this.w - 96, py = pad?.y ?? this.h - 150, R = 52, firing = pad?.id != null;
+    ctx.save();
+    ctx.globalAlpha = firing ? 1 : 0.8;
+    ctx.fillStyle = firing ? 'rgba(255,181,71,0.22)' : 'rgba(6,20,26,0.55)';
+    ctx.strokeStyle = firing ? '#ffb547' : col;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(px, py, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    const pulse = firing ? 1 + 0.06 * Math.sin(t * 18) : 1;
+    ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(px, py, R * 0.42 * pulse, 0, Math.PI * 2); ctx.stroke();
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) { ctx.beginPath(); ctx.moveTo(px + dx * R * 0.58, py + dy * R * 0.58); ctx.lineTo(px + dx * R * 0.86, py + dy * R * 0.86); ctx.stroke(); }
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    hudLabel(ctx, 'FEUER', px, py + R + 14, firing ? 'rgba(255,181,71,0.95)' : 'rgba(127,240,255,0.8)');
+  }
+
   private drawControls(ctx: CanvasRenderingContext2D, t: number): void {
     const j = this.joy;
     if (this.pc) this.drawPcHint(ctx);
     // linker Stick: innerer Ring = ein Stick nur drehen (ohne Schub), zwei Sticks Totzone
     if (j && j.id < 98 && !this.pc) drawStick(ctx, j, JOY_R, { color: '#3fe0c5', t, rings: [{ r: this.ctrl === 'zwei' ? 0.12 : TURN_ONLY, dashed: true }] });
-    if (this.aim && this.ctrl === 'lenk') this.drawLenk(ctx, this.aim);
+    this.drawHold(ctx, t);
+    if (this.hold) { /* rechts die Fadenkreuz-Feuertaste statt des Sticks */ }
+    else if (this.aim && this.ctrl === 'lenk') this.drawLenk(ctx, this.aim);
     else if (this.aim) {
       // mittlerer Ring (gestrichelt): volle Lenkung; Band außen ab dem Feuerring: feuern (leuchtet kurz beim Überschreiten)
       const firing = this.fireId !== null;
