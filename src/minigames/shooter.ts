@@ -338,7 +338,7 @@ function gameGun(g: X4Gun, o: { spreadUp?: GameGun['spreadUp']; cutter?: GameGun
   };
 }
 
-interface Bullet { /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** Hetzer: glühende Leuchtspur */ glow?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
+interface Bullet { /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** Hetzer: glühende Leuchtspur */ glow?: boolean; /** Speerstoß: durchschlägt S-Schiffe mit voller Wucht (jedes nur einmal) */ pierceS?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
 /** Eigene Rakete: Art (Schaden, Tempo, Lenkkraft, Besonderheit), Schwarmrakete zerfällt nach split Sekunden */
 interface Missile { /** Kampfprotokoll: Quelle */ src?: string; x: number; y: number; vx: number; vy: number; target: Enemy | null; life: number; def: MissileDef; dmg: number; split?: number; mini?: boolean;
   /** Silo: Senkrechtstart – rise Sekunden bis zum Abflug (erst auf die Kamera zu, dann im Bogen über), ra = Abflugrichtung */
@@ -1364,6 +1364,8 @@ export class ShooterGame implements MiniGame {
   private readonly mods: ModStats;
   /** Waffenüberladung, Nachbrenner, Begleitjäger: Restzeit */
   private odT = 0;
+  /** Speerstoß (Waran): Restzeit, in der die Bugkanonen S-Schiffe durchstoßen */
+  private speerT = 0;
   private sprintT = 0;
   private escortT = 0;
   /** Waffenplätze: mit Bordkanone bzw. mit Raketenwerfer (seitliche Lage) */
@@ -3755,6 +3757,17 @@ export class ShooterGame implements MiniGame {
       sfx.boost();
       return;
     }
+    if (this.ship.special === 'speer') {
+      // Speerstoß: Bugkanonen sofort geladen, ihre Geschosse durchstoßen Jäger
+      this.speerT = 5;
+      this.mag = this.wpn.mag; this.fireCd = 0; this.reloading = false; this.reloadLeft = 0; this.gunIdx = 0;
+      this.dashCd = this.dashCdMax; this.specials++;
+      this.floats.add(this.px, this.py - 30, 'Speerstoß', '#ff9a3c', 13);
+      const fwd = this.ship.size * (this.ship.gunFwd ?? 0.3), c = Math.cos(this.aimA), sn = Math.sin(this.aimA);
+      for (const gx of this.guns) this.fx.burst(this.px - sn * gx + c * fwd, this.py + c * gx + sn * fwd, '#ffb070', 8, 120, 1.6, 'spark', 0.35);
+      sfx.boost();
+      return;
+    }
     if (this.ship.special === 'sprint') {
       this.sprintT = 2.5;
       this.dashCd = this.dashCdMax; this.specials++;
@@ -5877,6 +5890,7 @@ export class ShooterGame implements MiniGame {
     this.shieldWait = Math.max(0, this.shieldWait - dt);
     if (!this.shieldWait && this.mutator?.id !== 'ion') this.shield = Math.min(this.shieldMax, this.shield + 12 * this.ship.regen * this.sh.regen * (1 + 0.5 * this.c('regen')) * (1 + this.m('regen')) * (this.place?.shieldRegen ?? 1) * dt);
     this.odT = Math.max(0, this.odT - dt);
+    this.speerT = Math.max(0, this.speerT - dt);
     this.sprintT = Math.max(0, this.sprintT - dt);
     this.escortT = Math.max(0, this.escortT - dt);
     if (this.sprintT > 0 && Math.random() < 0.8) this.fx.add({ x: this.px - Math.cos(this.aimA) * this.ship.size * 0.4, y: this.py - Math.sin(this.aimA) * this.ship.size * 0.4, color: '#ffb070', size: 1.8, max: 0.3 });
@@ -5964,7 +5978,7 @@ export class ShooterGame implements MiniGame {
           this.logSrc = 'gun'; this.logShot();
           if (w.rail) { this.fireRail(ox, oy, a, this.damage * (s2 === 0 ? 1 : 0.7) * (over ? 2 : 1), w.range, over ? '#ffd27a' : w.color, this.ship.gunSize === 'l' || over, this.c('pierce')); continue; }
           const slug = !!WEAPONS[this.wpnId as WeaponId]?.slug;
-          this.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * w.speed + this.pvx * 0.3, vy: Math.sin(a) * w.speed + this.pvy * 0.3, dmg: this.damage * (s2 === 0 ? 1 : 0.7), from: 'p', src: 'gun', life: w.life, color: w.color, w: w.w, pierce: this.c('pierce') + (slug ? 1 : 0), hullPierce: w.hullPierce || undefined, splash: Math.max(w.splash ?? 0, this.c('splash') ? 30 + 25 * this.c('splash') : 0) || undefined, slug: slug || undefined, burn: this.pairGun || undefined, kS: w.shieldK, kH: w.hullK, ...(w.falloff ? { x0: ox, y0: oy, reach: w.range } : {}), knock: w.knock });
+          this.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * w.speed + this.pvx * 0.3, vy: Math.sin(a) * w.speed + this.pvy * 0.3, dmg: this.damage * (s2 === 0 ? 1 : 0.7), from: 'p', src: 'gun', life: w.life, color: w.color, w: w.w, pierce: this.c('pierce') + (slug ? 1 : 0), hullPierce: w.hullPierce || undefined, splash: Math.max(w.splash ?? 0, this.c('splash') ? 30 + 25 * this.c('splash') : 0) || undefined, slug: slug || undefined, burn: this.pairGun || undefined, pierceS: this.speerT > 0 || undefined, kS: w.shieldK, kH: w.hullK, ...(w.falloff ? { x0: ox, y0: oy, reach: w.range } : {}), knock: w.knock });
           // Mass Driver: Mündungsblitz und kleine Druckwelle an der Mündung
           // Reißzahn: greller Abschuss und kurzer Feuerstoß aus der Mündung
           if (this.pairGun) { this.fx.add({ x: ox, y: oy, color: '#fff2d0', size: 9, max: 0.08 }); this.fx.add({ x: ox + Math.cos(a) * 7, y: oy + Math.sin(a) * 7, vx: Math.cos(a) * 40 + this.pvx * 0.5, vy: Math.sin(a) * 40 + this.pvy * 0.5, color: w.color, size: 6, kind: 'fire', max: 0.2, drag: 5 }); }
@@ -7781,6 +7795,14 @@ export class ShooterGame implements MiniGame {
             this.fx.add({ x: b.x, y: b.y, color: '#9fdcff', size: 9, kind: 'ring', max: 0.22 });
             this.fx.burst(b.x, b.y, '#cfeeff', 6, 260, 1.1, 'spark', 0.22);
             if (b.pierce > 0) b.dmg *= 0.5;
+          }
+          // Speerstoß: durch den Jäger hindurch, mit Feuerstoß auf der Austrittsseite – weiter mit voller Wucht
+          if (b.pierceS && ECLASS[e.kind] === 'S' && !e.parent) {
+            const v = Math.hypot(b.vx, b.vy) || 1;
+            this.fx.add({ x: b.x, y: b.y, color: '#fff0c8', size: 10, max: 0.09 });
+            for (let k = 0; k < 6; k++) { const a = Math.atan2(b.vy, b.vx) + (Math.random() - 0.5) * 0.9, sp = 80 + Math.random() * 160; this.fx.add({ x: b.x + (b.vx / v) * e.r, y: b.y + (b.vy / v) * e.r, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color: Math.random() < 0.5 ? '#ffd27a' : b.color, size: 2.5 + Math.random() * 2.5, kind: 'fire', max: 0.35 + Math.random() * 0.25, drag: 3 }); }
+            (b.hit ??= new Set()).add(e); keep.push(b);
+            continue;
           }
           if (b.pierce > 0) { b.pierce--; (b.hit ??= new Set()).add(e); keep.push(b); }
           continue;

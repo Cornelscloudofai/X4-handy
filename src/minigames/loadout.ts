@@ -8,7 +8,7 @@ export type TurretId = 'puls' | 'strahl' | 'neutron' | 'tau' | 'plasma' | 'boson
 export type LTurretId = 'plasma' | 'tau' | 'boson' | 'neutron' | 'silo' | 'schlaechter';
 export type ShieldId = 'leicht' | 'schwer';
 /** Spezialfähigkeit auf der Taste über der Feuertaste */
-export type SpecialId = 'dash' | 'sprint' | 'overdrive' | 'torpedo' | 'escort' | 'salvo';
+export type SpecialId = 'dash' | 'sprint' | 'overdrive' | 'torpedo' | 'escort' | 'salvo' | 'speer';
 export type MissileId = 'lenk' | 'schwer' | 'schwarm' | 'stoer';
 
 /** Werte aus den X4-Spieldaten, Version 9.0 (siehe docs/design/split-militaerschiffe.md) */
@@ -297,10 +297,11 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     // zwei Turmgruppen: je Gruppe eigene Turmart und eigener Befehlsknopf (z. B. Flak vorn, Gatling hinten)
     turretGroup: [0, 0, 1, 1], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'Hecktürme', kind: 'M' }], r: 24, size: 92, special: 'escort', sprite: 'split-cobra', fallback: 'split-jaeger-s',
   }),
-  // Eigener Entwurf (kein Schiff aus den X4-Daten): schlanke Sturmfregatte der Split, gut 400 m – zwischen Cobra und
+  // Eigener Entwurf (kein Schiff aus den X4-Daten): Waran, schlanke Sturmfregatte der Split, gut 400 m (Kennung bleibt
+  // „sturmfregatte“, damit gespeicherte Ausrüstungen gültig bleiben) – zwischen Cobra und
   // Klapperschlange. Schnell und wendig für ein L-Schiff: anfliegen, zuschlagen, abdrehen. Werte angenommen.
   sturmfregatte: ship('L', {
-    name: 'Sturmfregatte', role: 'Sturmfregatte', desc: 'Schlanke Sturmfregatte der Split (eigener Entwurf, gut 400 m): zwei feste L-Bugwaffen, zwei L-Türme mittschiffs und je ein M-Turmpaar davor und dahinter. Schnell und wendig für ihre Größe – anfliegen, zuschlagen, abdrehen; die Hülle hält aber weit weniger aus als ein Zerstörer. Nachbrenner: kurz stark beschleunigen.',
+    name: 'Waran', role: 'Sturmfregatte', desc: 'Schlanke Sturmfregatte der Split (eigener Entwurf, gut 400 m): zwei feste L-Bugwaffen, zwei L-Türme mittschiffs und je ein M-Turmpaar davor und dahinter. Schnell und wendig für ihre Größe – anfliegen, zuschlagen, abdrehen; die Hülle hält aber weit weniger aus als ein Zerstörer. Speerstoß: die Bugkanonen sind sofort geladen, und fünf Sekunden lang schlagen ihre Geschosse durch Jäger hindurch ins nächste Ziel.',
     // eigener Entwurf: 2 L-Triebwerke, 1 L- und 4 M-Schilde, 2 L-Bugwaffen, 2 L- und 4 M-Türme, keine Raketen
     x4: { hull: 90000, engines: 2, shields: 1, mShields: 4, weapons: 2, launchers: 0, turrets: 6, missiles: 0, v: 360, dragYaw: 60 },
     agility: { yaw: 0.5, spool: 0.4 },
@@ -310,7 +311,7 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     turretD: 64 / SF_IMG, turretDL: 118 / SF_IMG,
     turretGroup: [0, 0, 1, 1, 2, 2], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'L-Türme', kind: 'L' }, { name: 'Hecktürme', kind: 'M' }],
     groupDefault: { M: 'hetzer', L: 'schlaechter' }, native: { weapon: 'reisszahn', turrets: ['hetzer', 'schlaechter'], bonus: 0.15 },
-    r: 26, size: SF_SIZE, special: 'sprint', sprite: 'split-sturmfregatte', fallback: 'split-jaeger-s',
+    r: 26, size: SF_SIZE, special: 'speer', sprite: 'split-sturmfregatte', fallback: 'split-jaeger-s',
   }),
   klapperschlange: ship('L', {
     rocketGroups: 1,
@@ -785,6 +786,8 @@ export const SPECIALS: Record<SpecialId, { name: string; key: string; cd: number
   torpedo: { name: 'Torpedo', key: 'T', cd: 9 },
   escort: { name: 'Begleitjäger', key: 'J', cd: 24 },
   salvo: { name: 'Raketenschwarm', key: 'S', cd: 15 },
+  // Waran: Bugkanonen sofort geladen, ihre Geschosse durchstoßen S-Schiffe (volle Wucht) – 5 s lang
+  speer: { name: 'Speerstoß', key: 'D', cd: 14 },
 };
 
 /**

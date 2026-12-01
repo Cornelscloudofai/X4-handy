@@ -227,3 +227,40 @@ describe('Schlächter', () => {
     expect(sustainedDps(d.gun, true)).toBeCloseTo((d.gun.dmg * ((c.start + c.peak) / 2) * c.on) / (c.on + c.cool), 5);
   });
 });
+
+describe('Speerstoß (Waran)', () => {
+  /** Zwei Jäger hintereinander vor dem linken Bugrohr; Treffer nach einer Salve */
+  const shoot = (special: boolean): [number, number] => {
+    const g = game() as G & { doSpecial(): void; guns: number[]; speerT: number; dashCd: number };
+    const gx = g.guns[0];
+    const a = g.makeEnemy('jaeger', g.px + gx, g.py - 260), b = g.makeEnemy('jaeger', g.px + gx, g.py - 420);
+    for (const e of [a, b]) { e.hp = e.max = 1e6; e.sh = e.shMax = 0; }
+    g.enemies.push(a, b);
+    if (special) { g.dashCd = 0; g.doSpecial(); expect(g.speerT).toBeGreaterThan(0); }
+    for (let i = 0; i < 60; i++) {
+      still(g, [a, b]);
+      [a, b].forEach((e, k) => { e.x = g.px + gx; e.y = g.py - (k ? 420 : 260); e.vx = e.vy = 0; });
+      g.fireId = i < 3 ? 1 : null;
+      g.pTur.forEach((t) => { t.cd = 1e9; });
+      g.update(DT);
+    }
+    return [1e6 - a.hp, 1e6 - b.hp];
+  };
+
+  it('ohne Speerstoß bleibt das Geschoss im ersten Jäger stecken', () => {
+    const [a, b] = shoot(false);
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBe(0);
+  });
+
+  it('mit Speerstoß schlägt es durch und trifft den zweiten mit voller Wucht', () => {
+    const [a, b] = shoot(true);
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBeCloseTo(a, -1);
+  });
+
+  it('heißt Waran, Kennung bleibt sturmfregatte', () => {
+    expect(SHIPS.sturmfregatte.name).toBe('Waran');
+    expect(SHIPS.sturmfregatte.special).toBe('speer');
+  });
+});
