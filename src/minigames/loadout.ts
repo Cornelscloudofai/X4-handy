@@ -301,7 +301,7 @@ export const SHIPS: Record<ShipId, ShipDef> = {
   // „sturmfregatte“, damit gespeicherte Ausrüstungen gültig bleiben) – zwischen Cobra und
   // Klapperschlange. Schnell und wendig für ein L-Schiff: anfliegen, zuschlagen, abdrehen. Werte angenommen.
   sturmfregatte: ship('L', {
-    name: 'Waran', role: 'Sturmfregatte', desc: 'Schlanke Sturmfregatte der Split (eigener Entwurf, gut 400 m): zwei feste L-Bugwaffen, zwei L-Türme mittschiffs und je ein M-Turmpaar davor und dahinter. Schnell und wendig für ihre Größe – anfliegen, zuschlagen, abdrehen; die Hülle hält aber weit weniger aus als ein Zerstörer. Durchbrand: die Bugkanonen sind sofort geladen, und fünf Sekunden lang brennen sich ihre Geschosse durch Jäger hindurch ins nächste Ziel.',
+    name: 'Waran', role: 'Sturmfregatte', desc: 'Schlanke Sturmfregatte der Split (eigener Entwurf, gut 400 m): zwei feste L-Bugwaffen, zwei L-Türme mittschiffs und je ein M-Turmpaar davor und dahinter. Schnell und wendig für ihre Größe – anfliegen, zuschlagen, abdrehen; die Hülle hält aber weit weniger aus als ein Zerstörer. Durchbrand: die Bugkanonen sind sofort geladen, und acht Sekunden lang brennen sich ihre Geschosse durch Jäger hindurch ins nächste Ziel.',
     // eigener Entwurf: 2 L-Triebwerke, 1 L- und 4 M-Schilde, 2 L-Bugwaffen, 2 L- und 4 M-Türme, keine Raketen
     x4: { hull: 90000, engines: 2, shields: 1, mShields: 4, weapons: 2, launchers: 0, turrets: 6, missiles: 0, v: 360, dragYaw: 60 },
     agility: { yaw: 0.5, spool: 0.4 },
@@ -786,8 +786,8 @@ export const SPECIALS: Record<SpecialId, { name: string; key: string; cd: number
   torpedo: { name: 'Torpedo', key: 'T', cd: 9 },
   escort: { name: 'Begleitjäger', key: 'J', cd: 24 },
   salvo: { name: 'Raketenschwarm', key: 'S', cd: 15 },
-  // Waran: Bugkanonen sofort geladen, ihre Geschosse durchstoßen S-Schiffe (volle Wucht) – 5 s lang
-  speer: { name: 'Durchbrand', key: 'D', cd: 14 },
+  // Waran: Bugkanonen sofort geladen, ihre Geschosse brennen sich durch S-Schiffe (volle Wucht) – 8 s lang
+  speer: { name: 'Durchbrand', key: 'D', cd: 16 },
 };
 
 /**

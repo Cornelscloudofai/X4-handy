@@ -377,6 +377,8 @@ interface TurretMem { tgt?: Enemy | EMissile | null; lvx?: number; lvy?: number;
 /** Turm für die Zielwahl: Rohrrichtung, Schwenktempo (rad/s), Geschosstempo (0 = Strahl/Lanze), Feuerfreigabe (rad) */
 interface TurretGun { a: number; turn: number; speed: number; tol: number }
 
+/** Durchbrand (Waran): Wirkdauer in Sekunden */
+const SPEER_T = 8;
 /** Laserturm der Xenon: Reichweite, Aufladezeit, Brenndauer, Schaden pro Sekunde */
 const LASER_LEN = 600 * RANGE_X, LASER_CHARGE = 0.9, LASER_FIRE = 0.55, LASER_DPS = 34;
 /**
@@ -3759,7 +3761,7 @@ export class ShooterGame implements MiniGame {
     }
     if (this.ship.special === 'speer') {
       // Durchbrand: Bugkanonen sofort geladen, ihre Geschosse durchstoßen Jäger
-      this.speerT = 5;
+      this.speerT = SPEER_T;
       this.mag = this.wpn.mag; this.fireCd = 0; this.reloading = false; this.reloadLeft = 0; this.gunIdx = 0;
       this.dashCd = this.dashCdMax; this.specials++;
       this.floats.add(this.px, this.py - 30, 'Durchbrand', '#ff9a3c', 13);
@@ -11247,6 +11249,26 @@ export class ShooterGame implements MiniGame {
     const sp = this.ship.special;
     this.drawTorpAim(ctx, t, dx, dy, dr);
     drawButton(ctx, dx, dy, dr, 1 - this.dashCd / this.dashCdMax, '#5ff0d8', (x, y, sz, col) => drawSpecialIcon(ctx, sp, x, y, sz, col), t);
+    // Durchbrand läuft: die Taste glüht orange, ein Glutring um sie leert sich mit der Restzeit (letzte zwei Sekunden flackernd)
+    if (this.speerT > 0) {
+      const f = this.speerT / SPEER_T, end = this.speerT < 2 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 10)) : 1;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(dx, dy, dr * 0.5, dx, dy, dr * 1.6);
+      g.addColorStop(0, rgba('#ff9a3c', 0.32 * end)); g.addColorStop(1, rgba('#ff5a24', 0));
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(dx, dy, dr * 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.lineCap = 'round';
+      const a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * f;
+      for (const [w, col, al] of [[9, '#ff5a24', 0.35], [4.5, '#ff9a3c', 0.9], [1.6, '#fff0c8', 0.95]] as const) {
+        ctx.strokeStyle = rgba(col, al * end); ctx.lineWidth = w;
+        ctx.beginPath(); ctx.arc(dx, dy, dr + 7, a0, a1); ctx.stroke();
+      }
+      // Glutfunke an der Spitze des Rings
+      ctx.fillStyle = rgba('#fff4dc', end);
+      ctx.beginPath(); ctx.arc(dx + Math.cos(a1) * (dr + 7), dy + Math.sin(a1) * (dr + 7), 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
   }
 
   /** Torpedo zielen: Zielkreis in der Welt, Linie vom Schiff, Klammern um das erfasste Ziel, Knüppel auf der Taste */
