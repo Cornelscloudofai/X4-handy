@@ -338,7 +338,7 @@ function gameGun(g: X4Gun, o: { spreadUp?: GameGun['spreadUp']; cutter?: GameGun
   };
 }
 
-interface Bullet { /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
+interface Bullet { /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** Hetzer: glühende Leuchtspur */ glow?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
 /** Eigene Rakete: Art (Schaden, Tempo, Lenkkraft, Besonderheit), Schwarmrakete zerfällt nach split Sekunden */
 interface Missile { /** Kampfprotokoll: Quelle */ src?: string; x: number; y: number; vx: number; vy: number; target: Enemy | null; life: number; def: MissileDef; dmg: number; split?: number; mini?: boolean;
   /** Silo: Senkrechtstart – rise Sekunden bis zum Abflug (erst auf die Kamera zu, dann im Bogen über), ra = Abflugrichtung */
@@ -1395,7 +1395,7 @@ export class ShooterGame implements MiniGame {
   private foesOn = false;
   private tuneVer = enemyTuneVersion();
   /** Türme des eigenen Schiffs: Pause und Richtung; beim Träger je Turm eigene Art (Waffe, Drehtempo, Bild, L-Turm) */
-  private pTur: ({ cd: number; a: number; mag: number; w?: GameGun; turn?: number; type?: string; L?: boolean; g?: number; /** Raketenturm: noch zu startende Raketen der Salve und Vorrat */ salvo?: number; ammo?: number; /** nächstes Rohr (Mehrlingstürme) */ barrel?: number; /** Sekunden seit dem letzten Schuss (Nachladen in Ruhe) */ idle?: number; /** Hetzer: Schüsse der laufenden Kette */ seq?: number; /** Schlächter: Restzeit des Feuerstoßes, zusammenhängende Kontaktzeit und ihr Ziel */ burn?: number; cut?: number; cutE?: Enemy | null } & TurretMem)[] = [];
+  private pTur: ({ cd: number; a: number; mag: number; w?: GameGun; turn?: number; type?: string; L?: boolean; g?: number; /** Raketenturm: noch zu startende Raketen der Salve und Vorrat */ salvo?: number; ammo?: number; /** nächstes Rohr (Mehrlingstürme) */ barrel?: number; /** Sekunden seit dem letzten Schuss (Nachladen in Ruhe) */ idle?: number; /** Hetzer: Schüsse der laufenden Kette */ seq?: number; /** Schlächter: Restzeit des Feuerstoßes, zusammenhängende Kontaktzeit und ihr Ziel */ burn?: number; cut?: number; cutE?: Enemy | null; /** Schlächter: Glut des Strahlkopfs (1 = eben abgeschaltet, kühlt ab) */ heat?: number } & TurretMem)[] = [];
   /** Drehtempo der Türme (rad/s) und Turmart (für das Bild) */
   private turTurn = 5;
   private turType = 'puls';
@@ -6193,7 +6193,8 @@ export class ShooterGame implements MiniGame {
           const [side, ahead] = mz.pts[(t.barrel = ((t.barrel ?? -1) + 1) % mz.pts.length)];
           const ca = Math.cos(t.a), sa = Math.sin(t.a);
           mx = x + ca * ahead * Wt - sa * side * Wt; my = y + sa * ahead * Wt + ca * side * Wt; fwd = 0;
-          this.fx.add({ x: mx, y: my, vx: ca * 30, vy: sa * 30, color: '#ffe0a0', size: 3.2, max: 0.07 });
+          this.fx.add({ x: mx, y: my, vx: ca * 30, vy: sa * 30, color: '#ffe0a0', size: w.spreadUp ? 4.5 : 3.2, max: w.spreadUp ? 0.09 : 0.07 });
+          if (w.spreadUp) this.fx.add({ x: mx + ca * 4, y: my + sa * 4, vx: ca * 60, vy: sa * 60, color: w.color, size: 3, kind: 'fire', max: 0.1, drag: 6 });
           this.fx.add({ x: mx + ca * 3, y: my + sa * 3, vx: ca * 25, vy: sa * 25, color: '#ff9a4a', size: 2.4, kind: 'fire', max: 0.12, drag: 4 });
           // Energiegeschosse (Hetzer): kein Rauch
           if (!w.spreadUp) this.fx.add({ x: mx, y: my, vx: ca * 18 + this.pvx * 0.5, vy: sa * 18 + this.pvy * 0.5, color: '#4a4440', size: 3.5, kind: 'smoke', max: 0.5, drag: 2 });
@@ -6206,7 +6207,7 @@ export class ShooterGame implements MiniGame {
           // Flak: Zeitzünder knapp hinter dem Ziel, dazu der Annäherungszünder (siehe updateShots)
           // Flak: Zeitzünder knapp hinter dem Abfangpunkt; vorher zündet meist schon der Annäherungszünder
           const life = w.flak ? Math.min(w.life * this.tRangeMul, (Math.hypot(tgt.x + aim.vx * lt - mx, tgt.y + aim.vy * lt - my) + 20) / w.speed) : w.life * this.tRangeMul;
-          this.bullets.push({ x: mx + Math.cos(a) * fwd, y: my + Math.sin(a) * fwd, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: this.tDmg * w.dmg, from: 'p', src: key, life, color: w.color, w: Math.min(w.w, 4), pierce: 0, pflak: w.flak || undefined, hullPierce: w.hullPierce || undefined, splash: w.splash, kS: w.shieldK, kH: w.hullK });
+          this.bullets.push({ x: mx + Math.cos(a) * fwd, y: my + Math.sin(a) * fwd, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: this.tDmg * w.dmg, from: 'p', src: key, life, color: w.color, w: Math.min(w.w, 4), pierce: 0, pflak: w.flak || undefined, glow: w.spreadUp ? true : undefined, hullPierce: w.hullPierce || undefined, splash: w.splash, kS: w.shieldK, kH: w.hullK });
         }
         t.cd = (w.interval * this.tempo) / this.tRateMul;
         if (w.mag && --t.mag <= 0) { t.mag = w.mag; t.cd = w.reload * this.tempo; }
@@ -6225,6 +6226,8 @@ export class ShooterGame implements MiniGame {
    */
   private cutterTurret(t: (typeof this.pTur)[number], x: number, y: number, w: GameGun, range: number, turn: number, order: TurretOrder, dt: number, key: string): void {
     const cu = w.cutter!;
+    // Glut des Strahlkopfs verblasst über die Abkühlzeit
+    if (!((t.burn ?? 0) > 0)) t.heat = Math.max(0, (t.heat ?? 0) - dt / (cu.cool * this.tempo));
     // Raketen nur, wenn sie zufällig im Strahl liegen – als Ziel wählt er Schiffe und Strukturen; Jäger nur, wenn nichts
     // Größeres in Reichweite ist (wie das Raketensilo)
     const bigOnly = this.enemies.some((e) => ECLASS[e.kind] !== 'S' && !(e.kind === 'boss' && e.shielded) && Math.hypot(e.x - x, e.y - y) < range);
@@ -6264,8 +6267,12 @@ export class ShooterGame implements MiniGame {
     if (hit.e || hit.m || hit.rock || hit.cover) {
       if (Math.random() < 0.5 + 0.4 * (k / cu.peak)) this.fx.add({ x: x2, y: y2, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, color: Math.random() < 0.5 ? '#ffd9a0' : w.color, size: 1.6 + k, kind: 'spark', max: 0.25, drag: 3 });
       if (Math.random() < 0.35) this.fx.add({ x: x2, y: y2, color: '#fff2d8', size: 3 + 2 * k, max: 0.08 });
+      // Schmelztropfen spritzen zurück, glühen nach und verlöschen; dazu dunkler Rauch aus dem Schnitt
+      if (Math.random() < 0.3 + 0.3 * (k / cu.peak)) { const a = t.a + Math.PI + (Math.random() - 0.5) * 2.2, sp = 60 + Math.random() * 120; this.fx.add({ x: x2, y: y2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, color: Math.random() < 0.4 ? '#ffd27a' : '#ff6a2a', size: 2 + Math.random() * 1.6, kind: 'fire', max: 0.5 + Math.random() * 0.4, drag: 2.5 }); }
+      if (Math.random() < 0.12) this.fx.add({ x: x2, y: y2, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, color: '#3a3030', size: 4 + 2 * k, kind: 'smoke', max: 0.9, drag: 1.5 });
     }
     // Feuerstoß vorbei: abkühlen, der Aufbau beginnt beim nächsten Stoß von vorn
+    t.heat = 1;
     if (t.burn <= 0) { t.burn = 0; t.cut = 0; t.cutE = null; t.cd = (cu.cool * this.tempo) / this.tRateMul; }
   }
 
@@ -7715,6 +7722,8 @@ export class ShooterGame implements MiniGame {
         const f = Math.random();
         this.fx.add({ x: bx0 + (b.x - bx0) * f + (Math.random() - 0.5) * 3, y: by0 + (b.y - by0) * f + (Math.random() - 0.5) * 3, vx: -b.vx * 0.04 + (Math.random() - 0.5) * 30, vy: -b.vy * 0.04 + (Math.random() - 0.5) * 30, color: Math.random() < 0.35 ? '#ffe2a8' : Math.random() < 0.6 ? b.color : '#ff5a24', size: 3.5 + Math.random() * 3.5, kind: 'fire', max: 0.35 + Math.random() * 0.3, drag: 3 });
       }
+      // Hetzer: ab und zu ein glimmender Funke in der Spur
+      if (b.glow && Math.random() < 0.35) this.fx.add({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 25, vy: (Math.random() - 0.5) * 25, color: Math.random() < 0.5 ? '#ffe6b0' : b.color, size: 1.4 + Math.random(), kind: 'spark', max: 0.18 + Math.random() * 0.12, drag: 4 });
       if ((b.xl || b.ap) && this.xlTrails.length < 600) this.xlTrails.push({ x1: bx0, y1: by0, x2: b.x, y2: b.y, t: 0, red: b.ap });
       b.life -= dt;
       if (this.anomaly) { const [ax, ay] = anomalyPull(this.anomaly, b.x, b.y, 0.35); b.vx += ax * dt; b.vy += ay * dt; }
@@ -8815,8 +8824,20 @@ export class ShooterGame implements MiniGame {
         ctx.strokeStyle = rgba(col ?? this.tw.color, 0.28);
         ctx.lineWidth = 5 * (bw ?? 1);
         ctx.stroke();
-        // Schneidstrahl: dazu ein heißer Saum in der Strahlfarbe, der mit der Wirkung wächst
+        // Schneidstrahl: weiter Hitzehof, ein heißer Saum in der Strahlfarbe (wächst mit der Wirkung), Glut an Austritt und Ziel
         if (bw) {
+          ctx.strokeStyle = rgba(col ?? this.tw.color, 0.1);
+          ctx.lineWidth = 16 * bw;
+          ctx.stroke();
+          for (const [gx, gy, r] of [[x1, y1, 7 * bw], [x2, y2, (10 + 4 * Math.random()) * bw]] as const) {
+            const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, r);
+            g.addColorStop(0, rgba('#fff6e0', 0.95)); g.addColorStop(0.3, rgba(col ?? this.tw.color, 0.7)); g.addColorStop(1, rgba(col ?? this.tw.color, 0));
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(gx, gy, r, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
           ctx.strokeStyle = rgba(col ?? this.tw.color, 0.55 + 0.25 * Math.random());
           ctx.lineWidth = 2.2 * bw;
           ctx.stroke();
@@ -8853,6 +8874,19 @@ export class ShooterGame implements MiniGame {
         ctx.strokeStyle = '#f6fcff';
         ctx.lineWidth = b.w * 0.8;
         ctx.beginPath(); ctx.moveTo(b.x + ux * 3, b.y + uy * 3); ctx.lineTo(b.x - ux * 16, b.y - uy * 16); ctx.stroke();
+        continue;
+      }
+      if (b.glow) {
+        // Hetzer: schmale, glühende Leuchtspur mit hellem Kopf und weichem Hof
+        const v = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / v, uy = b.vy / v, L = 34;
+        const halo = glowSprite(b.color);
+        if (halo) { ctx.save(); ctx.globalAlpha = 0.55; ctx.drawImage(halo, b.x - 11, b.y - 11, 22, 22); ctx.restore(); }
+        for (const [wd, col, a, len] of [[b.w * 3.2, b.color, 0.28, L], [b.w * 1.4, b.color, 0.85, L * 0.8], [b.w * 0.6, '#fff6dc', 1, L * 0.45]] as const) {
+          const g = ctx.createLinearGradient(b.x, b.y, b.x - ux * len, b.y - uy * len);
+          g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
+          ctx.strokeStyle = g; ctx.lineWidth = wd;
+          ctx.beginPath(); ctx.moveTo(b.x + ux * 2, b.y + uy * 2); ctx.lineTo(b.x - ux * len, b.y - uy * len); ctx.stroke();
+        }
         continue;
       }
       if (b.burn) {
@@ -9968,6 +10002,15 @@ export class ShooterGame implements MiniGame {
         const W = (this.ship.size * ((tur.L ? this.ship.turretDL : undefined) ?? this.ship.turretD ?? 0.1)) / ts.d;
         ctx.rotate(tur.a + Math.PI / 2);
         ctx.drawImage(ts.img, -ts.px * W, -ts.py * W, W, W);
+        // Schlächter: der Strahlkopf glüht nach dem Feuerstoß nach und kühlt über die Abkühlzeit ab
+        if (tur.heat) {
+          const mz = turretMuzzles(tur.type ?? '', this.ship.sprite), hy = mz ? -mz.pts[0][1] * W : -W * 0.45, r = W * 0.16 * (0.6 + 0.4 * tur.heat);
+          ctx.globalCompositeOperation = 'lighter';
+          const g = ctx.createRadialGradient(0, hy, 0, 0, hy, r);
+          g.addColorStop(0, rgba('#ffe2a8', 0.85 * tur.heat)); g.addColorStop(0.4, rgba('#ff6a2a', 0.6 * tur.heat)); g.addColorStop(1, rgba('#ff3a1a', 0));
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(0, hy, r, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
         continue;
       }
