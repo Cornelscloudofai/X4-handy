@@ -377,8 +377,10 @@ interface TurretMem { tgt?: Enemy | EMissile | null; lvx?: number; lvy?: number;
 /** Turm für die Zielwahl: Rohrrichtung, Schwenktempo (rad/s), Geschosstempo (0 = Strahl/Lanze), Feuerfreigabe (rad) */
 interface TurretGun { a: number; turn: number; speed: number; tol: number }
 
-/** Durchbrand (Waran): Wirkdauer in Sekunden */
-const SPEER_T = 8;
+/** Wirkdauer der Spezialfähigkeiten (s): Durchbrand (Waran), Nachbrenner, Waffenüberladung, Begleitjäger */
+const SPEER_T = 8, SPRINT_T = 2.5, OD_T = 3, ESCORT_T = 15;
+/** Farbe je Spezialfähigkeit für Glutring und Auslöseblitz an der Taste */
+const SPECIAL_GLOW: Record<string, string> = { speer: '#ff9a3c', sprint: '#ffb070', overdrive: '#ffd23a', escort: '#8fd8ff', dash: '#9ffff0', salvo: '#ffb547', torpedo: '#ffd27a' };
 /** Laserturm der Xenon: Reichweite, Aufladezeit, Brenndauer, Schaden pro Sekunde */
 const LASER_LEN = 600 * RANGE_X, LASER_CHARGE = 0.9, LASER_FIRE = 0.55, LASER_DPS = 34;
 /**
@@ -1340,6 +1342,9 @@ export class ShooterGame implements MiniGame {
   private smokeAcc = 0;
   /** ausgelöste Spezialfähigkeiten (Flugschule) */
   private specials = 0;
+  /** Auslöseblitz an der Spezialtaste: Restzeit (s) und zuletzt gesehene Zahl der Auslösungen */
+  private specFlash = 0;
+  private specSeen = 0;
   /** Flugschule: Lektion (Steuerung) und Ablauf; neue Bestzeit */
   private schoolCfg: SchoolCtrl | null = null;
   private school: FlightSchool | null = null;
@@ -3753,7 +3758,7 @@ export class ShooterGame implements MiniGame {
       return;
     }
     if (this.ship.special === 'overdrive') {
-      this.odT = 3;
+      this.odT = OD_T;
       this.dashCd = this.dashCdMax; this.specials++;
       this.floats.add(this.px, this.py - 30, 'Waffenüberladung', '#ffb547', 13);
       sfx.boost();
@@ -3771,7 +3776,7 @@ export class ShooterGame implements MiniGame {
       return;
     }
     if (this.ship.special === 'sprint') {
-      this.sprintT = 2.5;
+      this.sprintT = SPRINT_T;
       this.dashCd = this.dashCdMax; this.specials++;
       sfx.boost();
       return;
@@ -3782,7 +3787,7 @@ export class ShooterGame implements MiniGame {
       return;
     }
     if (this.ship.special === 'escort') {
-      this.escortT = 15;
+      this.escortT = ESCORT_T;
       this.dashCd = this.dashCdMax; this.specials++;
       this.floats.add(this.px, this.py - 40, 'Begleitjäger gestartet', '#ffb070', 13);
       sfx.launch();
@@ -5893,6 +5898,8 @@ export class ShooterGame implements MiniGame {
     if (!this.shieldWait && this.mutator?.id !== 'ion') this.shield = Math.min(this.shieldMax, this.shield + 12 * this.ship.regen * this.sh.regen * (1 + 0.5 * this.c('regen')) * (1 + this.m('regen')) * (this.place?.shieldRegen ?? 1) * dt);
     this.odT = Math.max(0, this.odT - dt);
     this.speerT = Math.max(0, this.speerT - dt);
+    if (this.specials !== this.specSeen) { this.specSeen = this.specials; this.specFlash = 0.5; }
+    this.specFlash = Math.max(0, this.specFlash - dt);
     this.sprintT = Math.max(0, this.sprintT - dt);
     this.escortT = Math.max(0, this.escortT - dt);
     if (this.sprintT > 0 && Math.random() < 0.8) this.fx.add({ x: this.px - Math.cos(this.aimA) * this.ship.size * 0.4, y: this.py - Math.sin(this.aimA) * this.ship.size * 0.4, color: '#ffb070', size: 1.8, max: 0.3 });
@@ -11249,26 +11256,47 @@ export class ShooterGame implements MiniGame {
     const sp = this.ship.special;
     this.drawTorpAim(ctx, t, dx, dy, dr);
     drawButton(ctx, dx, dy, dr, 1 - this.dashCd / this.dashCdMax, '#5ff0d8', (x, y, sz, col) => drawSpecialIcon(ctx, sp, x, y, sz, col), t);
-    // Durchbrand läuft: die Taste glüht orange, ein Glutring um sie leert sich mit der Restzeit (letzte zwei Sekunden flackernd)
-    if (this.speerT > 0) {
-      const f = this.speerT / SPEER_T, end = this.speerT < 2 ? 0.55 + 0.45 * Math.abs(Math.sin(t * 10)) : 1;
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+    this.drawSpecialRun(ctx, t, dx, dy, dr);
+  }
+
+  /** Laufende Spezialfähigkeit: Anteil der verbleibenden Wirkdauer (null = läuft nicht oder wirkt sofort) */
+  private get specialRun(): { f: number; left: number } | null {
+    const run: Partial<Record<string, [number, number]>> = { speer: [this.speerT, SPEER_T], sprint: [this.sprintT, SPRINT_T], overdrive: [this.odT, OD_T], escort: [this.escortT, ESCORT_T] };
+    const r = run[this.ship.special];
+    return r && r[0] > 0 ? { f: r[0] / r[1], left: r[0] } : null;
+  }
+
+  /**
+   * Spezialtaste: solange die Fähigkeit wirkt, glüht sie in ihrer Farbe, und ein Glutring leert sich mit der Restzeit
+   * (gegen Ende flackernd); beim Auslösen geht ein Lichtring von der Taste aus – auch bei Fähigkeiten, die sofort wirken
+   */
+  private drawSpecialRun(ctx: CanvasRenderingContext2D, t: number, dx: number, dy: number, dr: number): void {
+    const col = SPECIAL_GLOW[this.ship.special] ?? '#5ff0d8', run = this.specialRun;
+    if (!run && this.specFlash <= 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    if (this.specFlash > 0) {
+      const p = 1 - this.specFlash / 0.5;
+      ctx.strokeStyle = rgba(col, 0.85 * (1 - p)); ctx.lineWidth = 4 * (1 - p) + 1;
+      ctx.beginPath(); ctx.arc(dx, dy, dr * (1 + 0.9 * p), 0, Math.PI * 2); ctx.stroke();
+    }
+    if (run) {
+      const warn = Math.min(2, run.left / run.f * 0.3), end = run.left < warn ? 0.55 + 0.45 * Math.abs(Math.sin(t * 10)) : 1;
       const g = ctx.createRadialGradient(dx, dy, dr * 0.5, dx, dy, dr * 1.6);
-      g.addColorStop(0, rgba('#ff9a3c', 0.32 * end)); g.addColorStop(1, rgba('#ff5a24', 0));
+      g.addColorStop(0, rgba(col, 0.32 * end)); g.addColorStop(1, rgba(col, 0));
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(dx, dy, dr * 1.6, 0, Math.PI * 2); ctx.fill();
-      ctx.lineCap = 'round';
-      const a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * f;
-      for (const [w, col, al] of [[9, '#ff5a24', 0.35], [4.5, '#ff9a3c', 0.9], [1.6, '#fff0c8', 0.95]] as const) {
-        ctx.strokeStyle = rgba(col, al * end); ctx.lineWidth = w;
+      const a0 = -Math.PI / 2, a1 = a0 + Math.PI * 2 * run.f;
+      for (const [w, c, al] of [[9, col, 0.35], [4.5, col, 0.9], [1.6, '#fff4e0', 0.95]] as const) {
+        ctx.strokeStyle = rgba(c, al * end); ctx.lineWidth = w;
         ctx.beginPath(); ctx.arc(dx, dy, dr + 7, a0, a1); ctx.stroke();
       }
-      // Glutfunke an der Spitze des Rings
+      // heller Funke an der Spitze des Rings
       ctx.fillStyle = rgba('#fff4dc', end);
       ctx.beginPath(); ctx.arc(dx + Math.cos(a1) * (dr + 7), dy + Math.sin(a1) * (dr + 7), 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
     }
+    ctx.restore();
   }
 
   /** Torpedo zielen: Zielkreis in der Welt, Linie vom Schiff, Klammern um das erfasste Ziel, Knüppel auf der Taste */
