@@ -10153,12 +10153,12 @@ export class ShooterGame implements MiniGame {
       // Bild-Grafik: flackernde Triebwerksflammen hinter den Düsen, darüber das Schiff.
       // Jäger: KI-Bilder füllen das Bild fast ganz aus, die gerenderten haben mehr Rand – daher kleiner gezeichnet.
       const size = this.ship.size === 40 ? (shipArt() === 'ai' ? SPRITE_SIZE * 0.86 : SPRITE_SIZE) : this.ship.size;
-      const { xs, y, color } = sprite.engines;
-      const fw = size / 22, rot = this.aimA + Math.PI / 2, rc = Math.cos(rot), rs = Math.sin(rot);
+      const { xs, y, color, w: ew, neck } = sprite.engines;
+      const fw = ew ? ew * size : size / 22, rot = this.aimA + Math.PI / 2, rc = Math.cos(rot), rs = Math.sin(rot);
       this.jetPts = [];
       for (const [i, fx] of xs.entries()) {
         const ex = fx * size, ey = y * size;
-        drawJet(ctx, ex, ey, fw, Math.min(size, 120) * 0.6, color, thrust, t, i * 1.7);
+        drawJet(ctx, ex, ey, fw, Math.min(size, 120) * 0.6, color, thrust, t, i * 1.7, neck);
         this.jetPts.push({ x: this.px + ex * rc - ey * rs, y: this.py + ex * rs + ey * rc, w: fw, col: color });
       }
       // lange Schiffe (Träger): Bild im eigenen Seitenverhältnis, size ist die Länge

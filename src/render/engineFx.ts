@@ -35,9 +35,10 @@ const flick = (t: number, s: number) => 0.5 + 0.22 * Math.sin(t * 31 + s * 7.1) 
 
 /**
  * Ein Triebwerksstrahl. w: halbe Düsenbreite, len: volle Länge bei Schub 1, power: Schub (0 = Glimmen, über 1 =
- * Reiseantrieb), seed: unterscheidet die Düsen
+ * Reiseantrieb), seed: unterscheidet die Düsen, neck: Breite des Ansatzes an der Düse im Verhältnis zur Fahne (1 = so breit
+ * wie die Fahne; kleiner: setzt schmal in der Düsenöffnung an, weitet sich dahinter und läuft spitz aus)
  */
-export function drawJet(ctx: CanvasRenderingContext2D, ex: number, ey: number, w: number, len: number, color: string, power: number, t: number, seed = 0): void {
+export function drawJet(ctx: CanvasRenderingContext2D, ex: number, ey: number, w: number, len: number, color: string, power: number, t: number, seed = 0, neck = 1): void {
   const p = Math.max(0, power), f = flick(t, seed);
   const L = len * (0.18 + 0.82 * Math.min(1.5, p)) * (0.9 + 0.2 * f);
   if (L < 0.5) return;
@@ -49,7 +50,7 @@ export function drawJet(ctx: CanvasRenderingContext2D, ex: number, ey: number, w
   if (halo) {
     ctx.globalAlpha = Math.min(1, 0.25 + 0.4 * Math.min(1, p)) * (0.85 + 0.15 * f);
     const gw = w * 7, gh = L * 1.25 + w * 4;
-    ctx.drawImage(halo, ex - gw / 2, ey - w * 2.5, gw, gh);
+    ctx.drawImage(halo, ex - gw / 2, ey - w * 2.5 * neck, gw, gh);
     ctx.globalAlpha = 1;
   }
   // Fahne: an der Düse so breit wie sie, weitet sich kurz, läuft spitz aus; leicht gewellt
@@ -62,9 +63,11 @@ export function drawJet(ctx: CanvasRenderingContext2D, ex: number, ey: number, w
     gr.addColorStop(1, rgba(col, a1));
     ctx.fillStyle = gr;
     ctx.beginPath();
-    ctx.moveTo(ex - ww, ey);
-    ctx.bezierCurveTo(ex - ww * 1.25, ey + ll * 0.25, ex - ww * 0.55 + sway * 0.5, ey + ll * 0.7, ex + sway, ey + ll);
-    ctx.bezierCurveTo(ex + ww * 0.55 + sway * 0.5, ey + ll * 0.7, ex + ww * 1.25, ey + ll * 0.25, ex + ww, ey);
+    // schmaler Ansatz: die Fahne bläht sich erst ein Stück hinter der Düse auf
+    const b = neck < 1 ? 1.4 : 1.25, by = neck < 1 ? 0.3 : 0.25;
+    ctx.moveTo(ex - ww * neck, ey);
+    ctx.bezierCurveTo(ex - ww * b, ey + ll * by, ex - ww * 0.55 + sway * 0.5, ey + ll * 0.7, ex + sway, ey + ll);
+    ctx.bezierCurveTo(ex + ww * 0.55 + sway * 0.5, ey + ll * 0.7, ex + ww * b, ey + ll * by, ex + ww * neck, ey);
     ctx.closePath();
     ctx.fill();
   };
@@ -86,7 +89,7 @@ export function drawJet(ctx: CanvasRenderingContext2D, ex: number, ey: number, w
   // gleißende Düsenmündung
   ctx.fillStyle = rgba(white, 0.55 + 0.35 * Math.min(1, p) * f);
   ctx.beginPath();
-  ctx.ellipse(ex, ey + w * 0.15, w * 0.8, w * 0.35, 0, 0, Math.PI * 2);
+  ctx.ellipse(ex, ey + w * 0.15, w * 0.8 * Math.min(1, neck + 0.2), w * 0.35, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }

@@ -18,7 +18,12 @@ const SUFFIX: Record<ShipArt, string> = { ai: '-ki', render: '', vector: '' };
  * Triebwerksdüsen je Bild (Anteile der Bildbreite, Mitte = 0; y nach unten) und Farbe der Flamme –
  * die Flammen zeichnet das Spiel selbst, damit sie mit dem Schub flackern.
  */
-const ENGINES: Record<string, { xs: number[]; y: number; color: string }> = {
+/**
+ * Triebwerke je Bild: Lage der Düsen (Anteile), Farbe; w = halbe Düsenöffnung (Anteil der Zeichengröße, sonst 1/22),
+ * neck = Breite des Strahlansatzes an der Düse im Verhältnis zur Fahne (sonst 1): schmal ansetzen, dann aufweiten
+ */
+export interface EngineDef { xs: number[]; y: number; color: string; w?: number; neck?: number }
+const ENGINES: Record<string, EngineDef> = {
   // Hegemonie-Zerstörer: zwei große Antriebsgondeln und ein kleiner Hilfsantrieb in der Mitte, kühles Cyan
   'heg-zerstoerer-ki': { xs: [-0.0764, 0, 0.0764], y: 0.49, color: '#7fe8ff' },
   'heg-fregatte-ki': { xs: [-0.097, 0.097], y: 0.445, color: '#7fe8ff' },
@@ -67,7 +72,8 @@ const ENGINES: Record<string, { xs: number[]; y: number; color: string }> = {
   'split-wolf-ki': { xs: [-0.124, 0.123], y: 0.389, color: '#ff9a4a' },
   'split-klapperschlange-ki': { xs: [-0.1, 0, 0.1], y: 0.455, color: '#ff9a4a' },
   // Sturmfregatte (Bild 1536 px): zwei Heckantriebsgruppen
-  'split-sturmfregatte-ki': { xs: [-0.095, 0.096], y: 0.455, color: '#ff9a4a' },
+  // Öffnung der Düsenglocken etwa 6 % der Bildbreite: Strahl setzt schmal in der Öffnung an und weitet sich dahinter
+  'split-sturmfregatte-ki': { xs: [-0.095, 0.096], y: 0.455, color: '#ff9a4a', w: 0.03, neck: 0.55 },
   // Träger (Bild 1 : 4, Anteile der Länge): Flammen im Bild, das Spiel lässt die Spitzen flackern
   'split-raptor-ki': { xs: [-0.022, 0, 0.022], y: 0.456, color: '#ff9a4a' },
   // Miner und Frachter auf der Sektorkarte
@@ -151,7 +157,7 @@ export function preloadSprites(): void {
   for (const name of URLS.keys()) load(name);
 }
 
-export interface FighterSprite { img: HTMLImageElement; engines: { xs: number[]; y: number; color: string } }
+export interface FighterSprite { img: HTMLImageElement; engines: EngineDef }
 
 /** Bild des eigenen Jägers für die aktuelle Einstellung, sonst null (dann per Code zeichnen) */
 export function fighterSprite(): FighterSprite | null {
