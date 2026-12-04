@@ -17,6 +17,7 @@ import hiveUrl from '../assets/music/kampf-khaak-hive-cluster.mp3';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
+import { STICK_DEFAULT, stickSettings, type StickSettings } from './stickSettings';
 import { nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
 import {
   buzz, clamp, drawButton, drawKnob, drawStick, findMutator, Floaters, Particles, pickGoals, rgba, rng, Score, setGoal, Starfield, TOP,
@@ -939,13 +940,11 @@ const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown
 /** Rechter Steuerkreis: fest an der Stelle, wo der Daumen aufsetzt, ganz im Bild (nie bis an den Rand verschoben) */
 const AIM_R = 96;
 /**
- * Zwei Sticks, rechter Stick: bis zum mittleren Ring (AIM_FULL) lenkt er stufenlos – wenig Ausschlag dreht langsam, am
- * Ring mit voller Drehrate (kurzes Vibrieren als Rückmeldung), noch ohne zu feuern; erst ab dem äußeren Ring (AIM_FIRE)
- * wird gefeuert. Zwischen beiden ein deutlicher Abstand, damit man nicht aus Versehen schießt.
- * Schub seitwärts ein Viertel, rückwärts ein Drittel.
+ * Zwei Sticks, rechter Stick: bis zum mittleren Ring (Lenkzone, Standard 0,62) lenkt er stufenlos – wenig Ausschlag dreht
+ * langsam, am Ring mit voller Drehrate (kurzes Vibrieren als Rückmeldung), noch ohne zu feuern; erst ab dem äußeren Ring
+ * (Feuerzone, Standard 0,9) wird gefeuert. Beide einstellbar (stickSettings), mit deutlichem Abstand dazwischen.
  */
-const AIM_FULL = 0.62;
-const AIM_FIRE = 0.9;
+const AIM_FULL = STICK_DEFAULT.full;
 /** Totzone in der Mitte des rechten Sticks */
 const AIM_DEAD = 0.1;
 /**
@@ -954,7 +953,7 @@ const AIM_DEAD = 0.1;
  */
 const LENK_DEAD = 0.1, LENK_FIRE = 0.42;
 /** Lenkstärke 0 … 1 aus dem Ausschlag des rechten Sticks */
-const aimStrength = (ad: number): number => clamp((ad - AIM_DEAD) / (AIM_FULL - AIM_DEAD), 0, 1);
+const aimStrength = (ad: number, full = AIM_FULL): number => clamp((ad - AIM_DEAD) / (full - AIM_DEAD), 0, 1);
 /**
  * Schleifen der Kampfmusik (s): Ende kurz vor dem Ausklang, Anfang nach der Einleitung an der Taktgrenze, deren Klangbild
  * (Bass, Mitten, Höhen der 8 s davor) dem Ende am ähnlichsten ist; Überblendung zwei Takte. Ermittelt aus den Taktkarten
@@ -1333,6 +1332,10 @@ export class ShooterGame implements MiniGame {
   private cruise = 0;
   /** Vorhaltepunkt des anvisierten Gegners */
   private lock: { e: Enemy; x: number; y: number; ok: boolean; off: number } | null = null;
+  /** Sticks: Größe, Deckkraft und Zonen des rechten Sticks (Einstellungen) */
+  private stick: StickSettings = stickSettings();
+  private get joyR(): number { return JOY_R * this.stick.size; }
+  private get aimR(): number { return AIM_R * this.stick.size; }
   /** Zielhaltung: der Bug bleibt auf diesem Ziel, der rechte Stick wird zur Feuertaste (Lage und Finger) */
   private hold: Enemy | null = null;
   private holdPad: { id: number | null; x: number; y: number } | null = null;
@@ -1774,7 +1777,7 @@ export class ShooterGame implements MiniGame {
       get joy() { return g.joy && g.joy.id !== 98 && g.joy.id !== 99 ? g.joy : null; }, get aim() { return g.aim; }, get firing() { return g.fireId !== null; },
       get w() { return g.w; }, get h() { return g.h; }, top: TOP,
       get btnFire() { return g.btnFire; }, get btnMissile() { return g.btnMissile; }, get btnDash() { return g.btnDash; },
-      joyR: JOY_R, aimR: AIM_R,
+      get joyR() { return g.joyR; }, get aimR() { return g.aimR; },
       toScreen: (x, y) => [(x - g.camX) * g.zoom, (y - g.camY) * g.zoom],
       spawnBuoy: (x, y, far) => {
         const e = g.makeEnemy('turret', x, y);
@@ -2198,12 +2201,12 @@ export class ShooterGame implements MiniGame {
   /** Finger, die beim Verlassen der Schiffskamera auf den Sticks lagen */
   private heldJoy: number | null = null;
   /** Freie Sicht: Beginn eines Stick-Fingers (kurz angetippt = dem Objekt dort folgen statt steuern) */
-  private stickTap: { id: number; x: number; y: number; t: number } | null = null;
+  private stickTap: { id: number; x: number; y: number; t: number; moved?: boolean } | null = null;
   private heldAim: number | null = null;
   /** Taktische Karte (Radar antippen): ganze Karte in Zeitlupe, Ziel für die Staffel wählen */
   private tac = false;
   /** Freie Sicht: über dieser Linie verschieben Finger die Kamera, darunter steuern die Sticks */
-  private get camZoneY(): number { return this.h * 0.75; }
+  private get camZoneY(): number { return this.h * 0.6; }
   /** Taste für die Kamera: links neben den Zoom-Tasten */
   private get btnCam(): [number, number, number] { const z = this.zoomGroup; return [z[0] - 88 * z[2], z[1], 15 * z[2]]; }
   /** Feuerart-Taste rechts am Rand über der Spezialtaste (nur mit mehreren Bordkanonen, die Geschosse oder Lanzen feuern) */
@@ -2555,9 +2558,11 @@ export class ShooterGame implements MiniGame {
         if (this.holdPad?.id == null) { this.holdPad = { id, x: clamp(x, this.w / 2 + 50, this.w - 58), y: clamp(y, TOP + 58, this.h - 58) }; if (this.fireId !== 99) { this.fireId = id; this.ringFlash = 0.25; sfx.tick(); } }
         return;
       }
-      if (!this.aim) {
+      // ein neuer Finger übernimmt den Stick immer (falls das Loslassen eines alten Fingers verloren ging, hinge er sonst fest)
+      if (!this.aim || this.aim.id !== id) {
+        if (this.aim && this.fireId === this.aim.id) this.fireId = null;
         // Mitte so weit vom Rand, dass der ganze Kreis samt Feuerring erreichbar bleibt
-        const ox = clamp(x, this.w / 2 + AIM_R * 0.5, this.w - AIM_R - 8), oy = clamp(y, TOP + AIM_R, this.h - AIM_R - 8);
+        const R = this.aimR, ox = clamp(x, this.w / 2 + R * 0.5, this.w - R - 8), oy = clamp(y, TOP + R, this.h - R - 8);
         this.aim = { id, ox, oy, kx: 0, ky: 0 };
         this.pointerMove(id, x, y);
       }
@@ -2565,14 +2570,16 @@ export class ShooterGame implements MiniGame {
     }
     // ein echter Finger ersetzt den gehaltenen Kurs des Trägers (id 98) aus freier Sicht oder Karte; die Mitte steht fest,
     // so weit vom Rand, dass der ganze Kreis erreichbar bleibt (wie beim rechten Stick)
-    if (!this.joy || this.joy.id === 98) {
-      const ox = clamp(x, JOY_R + 8, this.ctrl === 'eins' ? this.w - JOY_R - 8 : this.w / 2 - JOY_R * 0.5), oy = clamp(y, TOP + JOY_R, this.h - JOY_R - 8);
+    // ein neuer Finger übernimmt den linken Stick immer – auch wenn das Loslassen des alten verloren ging
+    if (!this.joy || this.joy.id !== 99) {
+      const R = this.joyR, ox = clamp(x, R + 8, this.ctrl === 'eins' ? this.w - R - 8 : this.w / 2 - R * 0.5), oy = clamp(y, TOP + R, this.h - R - 8);
       this.joy = { id, ox, oy, kx: 0, ky: 0 };
       if (ox !== x || oy !== y) this.pointerMove(id, x, y);
     }
   }
 
   pointerMove(id: number, x: number, y: number): void {
+    if (this.stickTap?.id === id && Math.hypot(x - this.stickTap.x, y - this.stickTap.y) > 12) this.stickTap.moved = true;
     if (this.layEdit) { this.layMove(id, x, y); return; }
     if (this.panId === id) { this.setPan(y); return; }
     if (this.torpAim?.id === id) { this.moveTorpAim(x, y); return; }
@@ -2609,7 +2616,7 @@ export class ShooterGame implements MiniGame {
     const j = this.joy?.id === id ? this.joy : this.aim?.id === id ? this.aim : null;
     if (!j) return;
     let dx = x - j.ox, dy = y - j.oy;
-    const d = Math.hypot(dx, dy), max = j === this.aim ? AIM_R : JOY_R;
+    const d = Math.hypot(dx, dy), max = j === this.aim ? this.aimR : this.joyR;
     if (d > max) {
       // beide Sticks bleiben fest, wo der Daumen aufgesetzt hat (man schiebt sie nicht versehentlich über den Bildschirm);
       // über den Rand hinaus zählt voller Ausschlag in diese Richtung
@@ -2629,8 +2636,8 @@ export class ShooterGame implements MiniGame {
     const st = this.stickTap;
     if (st?.id === id) {
       this.stickTap = null;
-      const j = this.joy?.id === id ? this.joy : this.aim?.id === id ? this.aim : null;
-      if (this.camMode !== 'schiff' && performance.now() - st.t < 350 && (!j || Math.hypot(j.kx, j.ky) < 0.12)) this.followAt(st.x, st.y);
+      // kurz angetippt, ohne den Finger zu bewegen: dorthin sehen (nicht nach dem Stickausschlag – am Rand ist die Stickmitte verschoben)
+      if (this.camMode !== 'schiff' && performance.now() - st.t < 350 && !st.moved) this.followAt(st.x, st.y);
     }
     if (this.heldAim === id) this.heldAim = null;
     const ct = this.camTouch.get(id);
@@ -5875,7 +5882,7 @@ export class ShooterGame implements MiniGame {
         // Lenkachse: entlang der Achse drehen (je weiter aus der Mitte, desto schneller; in der Ruhezone geradeaus)
         const { s } = this.lenkAxes(a);
         if (Math.abs(s) > LENK_DEAD) this.yawWant = Math.sign(s) * ((Math.abs(s) - LENK_DEAD) / (1 - LENK_DEAD)) * this.turnRate;
-      } else if (a && ad > AIM_DEAD) this.steerTo(Math.atan2(a.ky, a.kx), aimStrength(ad));
+      } else if (a && ad > AIM_DEAD) this.steerTo(Math.atan2(a.ky, a.kx), aimStrength(ad, this.stick.full));
       // Zielhaltung: Bug mit Vorhalt auf das gehaltene Ziel (volle Drehrate), Feuern über die Fadenkreuz-Taste
       if (this.hold) {
         const e = this.hold, sp = this.wpn.speed > 0 && this.wpn.speed < 1e5 ? this.wpn.speed : 0;
@@ -5885,10 +5892,10 @@ export class ShooterGame implements MiniGame {
       }
       if (this.fireId !== 99 && !this.hold) {
         // Lenkachse: über die Feuerlinie quer zur Achse; zwei Sticks: über den Feuerring hinaus
-        const fire = a && (this.ctrl === 'lenk' ? this.lenkAxes(a).f > LENK_FIRE : ad > AIM_FIRE) ? a.id : null;
+        const fire = a && (this.ctrl === 'lenk' ? this.lenkAxes(a).f > LENK_FIRE : ad > this.stick.fire) ? a.id : null;
         // Rückmeldung: Vibrieren, sobald die volle Drehrate erreicht ist (mittlerer Ring) – darüber hinaus feuert man; beim
         // Auslösen der Waffen ein leiser Klick und ein Aufleuchten des Rings
-        const full = !!a && this.ctrl !== 'lenk' && ad >= AIM_FULL;
+        const full = !!a && this.ctrl !== 'lenk' && ad >= this.stick.full;
         if (full && !this.aimFull) vibrate(20);
         this.aimFull = full;
         if (fire !== null && this.fireId === null) { sfx.tick(); this.ringFlash = 0.25; }
@@ -11306,7 +11313,7 @@ export class ShooterGame implements MiniGame {
 
   /** Lenkachse zeichnen: Achse mit Ruhezone, Feuerlinie auf der gewählten Seite, Griff am Daumen */
   private drawLenk(ctx: CanvasRenderingContext2D, a: { ox: number; oy: number; kx: number; ky: number }): void {
-    const { axis, flip } = this.lenk, R = AIM_R, firing = this.fireId !== null;
+    const { axis, flip } = this.lenk, R = this.aimR, firing = this.fireId !== null;
     // Achsenrichtung (ux, uy) und Richtung zur Feuerseite (fx, fy)
     const [ux, uy] = axis === 'h' ? [1, 0] : [0, 1];
     const [fx, fy] = axis === 'h' ? [0, flip ? 1 : -1] : [flip ? -1 : 1, 0];
@@ -11384,19 +11391,23 @@ export class ShooterGame implements MiniGame {
     const j = this.joy;
     if (this.pc) this.drawPcHint(ctx);
     // linker Stick: innerer Ring = ein Stick nur drehen (ohne Schub), zwei Sticks Totzone
-    if (j && j.id < 98 && !this.pc) drawStick(ctx, j, JOY_R, { color: '#3fe0c5', t, rings: [{ r: this.ctrl === 'zwei' ? 0.12 : TURN_ONLY, dashed: true }] });
+    // Deckkraft der Sticks nach Einstellung
+    ctx.save();
+    ctx.globalAlpha = this.stick.alpha;
+    if (j && j.id < 98 && !this.pc) drawStick(ctx, j, this.joyR, { color: '#3fe0c5', t, rings: [{ r: this.ctrl === 'zwei' ? 0.12 : TURN_ONLY, dashed: true }] });
     this.drawHold(ctx, t);
     if (this.hold) { /* rechts die Fadenkreuz-Feuertaste statt des Sticks */ }
     else if (this.aim && this.ctrl === 'lenk') this.drawLenk(ctx, this.aim);
     else if (this.aim) {
       // mittlerer Ring (gestrichelt): volle Lenkung; Band außen ab dem Feuerring: feuern (leuchtet kurz beim Überschreiten)
       const firing = this.fireId !== null;
-      drawStick(ctx, this.aim, AIM_R, {
-        color: firing ? '#ffb547' : '#3fe0c5', t, rings: [{ r: AIM_FULL, dashed: true }],
-        band: { from: AIM_FIRE, to: 1, color: '#ffb547', on: firing },
-        flash: this.ringFlash > 0 ? { r: AIM_FIRE, a: Math.min(1, this.ringFlash * 3) } : undefined,
+      drawStick(ctx, this.aim, this.aimR, {
+        color: firing ? '#ffb547' : '#3fe0c5', t, rings: [{ r: this.stick.full, dashed: true }],
+        band: { from: this.stick.fire, to: 1, color: '#ffb547', on: firing },
+        flash: this.ringFlash > 0 ? { r: this.stick.fire, a: Math.min(1, this.ringFlash * 3) } : undefined,
       });
     }
+    ctx.restore();
     this.drawAmmo(ctx);
     this.drawTurretAmmo(ctx);
     this.drawOrders(ctx);
@@ -11428,11 +11439,11 @@ export class ShooterGame implements MiniGame {
         // Grenze: oben Kamera, unten Steuerung – dezent
         const yz = this.camZoneY;
         ctx.save();
-        ctx.strokeStyle = 'rgba(255,210,122,0.16)';
+        ctx.strokeStyle = 'rgba(255,210,122,0.3)';
         ctx.setLineDash([4, 8]);
-        ctx.beginPath(); ctx.moveTo(this.w * 0.25, yz); ctx.lineTo(this.w * 0.75, yz); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(this.w * 0.15, yz); ctx.lineTo(this.w * 0.85, yz); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = 'rgba(255,210,122,0.45)';
+        ctx.fillStyle = 'rgba(255,210,122,0.7)';
         ctx.font = '600 9px "Chakra Petch", Barlow, sans-serif';
         ctx.fillText('KAMERA ↑   ↓ STEUERN', this.w / 2, yz - 6);
         ctx.restore();

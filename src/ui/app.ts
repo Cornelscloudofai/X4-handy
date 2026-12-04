@@ -59,6 +59,7 @@ import { fmtClock, fmtCr } from './format';
 import { icon } from './icons';
 import { setSound, sfx, soundEnabled } from './sound';
 import { applyHudScale, hudScale, setHudScale } from './hudScale';
+import { resetStickSettings, setStickSettings } from '../minigames/stickSettings';
 import { initLifecycle, meterPeak, preloadSamples, renderOffline, setLevel, setMusicStyle, settings as audioSettingsRef, type Bus } from '../audio/engine';
 import { nextMood, renderMood, setNear, setScene, setSectorMood } from '../audio/ambience';
 import { SOUND_DEMO } from '../audio/sounds';
@@ -80,7 +81,7 @@ import { activePlan, buildOrder, planMissing, diagramBounds, diagramEditor, node
 import { editorBusy, fitView, initDiagramEditor } from './diagramEditor';
 import { MODULE_MAP } from '../data/modules';
 import { WARES } from '../data/wares';
-import { cardHtml, commandHtml, hudHtml, modalHtml, navHtml, objectiveHtml, panelHtml, setSectorTab } from './views';
+import { stickPreview, cardHtml, commandHtml, hudHtml, modalHtml, navHtml, objectiveHtml, panelHtml, setSectorTab } from './views';
 import { linkFrom, type LedgerFilter, type NewsFilter } from './newsView';
 
 let state: GameState;
@@ -164,7 +165,7 @@ export function start(): void {
   initLifecycle();
   initEditor();
   // Schieberegler live nachführen
-  document.addEventListener('input', (e) => { const f = (e.target as HTMLElement).dataset?.change ?? ''; if (['sell-amount', 'buy-amount', 'trade-amount', 'trade-margin', 'storage-share', 'storage-reserve', 'buy-price', 'buy-order-price', 'buy-order-fill', 'sell-order-price', 'sell-order-keep', 'sell-reserve', 'search', 'build-move-in', 'build-move-out', 'label-density', 'enemy-tune', 'hud-scale'].includes(f)) onChange(e); });
+  document.addEventListener('input', (e) => { const f = (e.target as HTMLElement).dataset?.change ?? ''; if (['sell-amount', 'buy-amount', 'trade-amount', 'trade-margin', 'storage-share', 'storage-reserve', 'buy-price', 'buy-order-price', 'buy-order-fill', 'sell-order-price', 'sell-order-keep', 'sell-reserve', 'search', 'build-move-in', 'build-move-out', 'label-density', 'enemy-tune', 'hud-scale', 'stick'].includes(f)) onChange(e); });
   initDragLists((list, uid, to) => {
     const st = list.dataset.st;
     if (st) { withUndo(state, () => ui.plan, 'Verschieben', () => A.moveQueued(state, st, Number(uid), to)); sfx.tap(); }
@@ -1446,6 +1447,7 @@ function onClick(e: MouseEvent): void {
       case 'chart-range': if (ui.modal?.type === 'chart') ui.modal = { ...ui.modal, hours: Number(d.hours) || 6 }; refresh(); break;
       case 'icon-style': ui.iconStyle = d.style === 'line' ? 'line' : 'glow'; saveIconStyle(ui.iconStyle); setWareIconStyle(ui.iconStyle); refresh(); break;
       case 'hud-reset': setHudScale(1); refresh(); break;
+      case 'stick-reset': resetStickSettings(); refresh(); break;
       case 'ware-icons': ui.modal = { type: 'wareIcons' }; refresh(); break;
       case 'minigames': ui.modal = { type: 'minigames' }; refresh(); break;
       // Einsatzzentrale und ihre vier Orte; „Zurück“ führt von dort wieder in den Raum
@@ -2170,6 +2172,21 @@ function onChange(e: Event): void {
     const key = el.dataset.key === 'shield' ? 'shield' : 'hull';
     setEnemyTune({ [key]: tuneFromSlider(Number(el.value)) });
     refresh();
+    return;
+  }
+  if (field === 'stick') {
+    // Sticks: beim Ziehen Zahl und Vorschau nachführen, beim Loslassen speichern (Lenk- und Feuerzone halten 10 % Abstand)
+    const key = el.dataset.key as 'size' | 'alpha' | 'full' | 'fire';
+    const v = Number(el.value) / 100;
+    if (e.type === 'change') { setStickSettings({ [key]: v }); refresh(); return; }
+    const sec = el.closest('.box');
+    const out = sec?.querySelector(`.stick-val[data-key="${key}"]`);
+    if (out) out.textContent = `${Math.round(v * 100)} %`;
+    if (key === 'full' || key === 'fire') {
+      const val = (k: string) => Number((sec?.querySelector(`input[data-key="${k}"]`) as HTMLInputElement | null)?.value ?? 0) / 100;
+      const box = sec?.querySelector('.stick-prev-box');
+      if (box) box.innerHTML = stickPreview(Math.min(val('full'), val('fire') - 0.1), Math.max(val('fire'), val('full') + 0.1));
+    }
     return;
   }
   if (field === 'hud-scale') {

@@ -13,6 +13,7 @@ import { FIGHTER_NAME, classSpriteUrl, moduleSpriteUrl, fighterKind, shipArt, sp
 import { artPic, artStyle, CAREER, PANEL_HERO } from './menuArt';
 import { modState } from '../minigames/mods';
 import { controlMode, lenkSetup, enemyBars, ENEMY_BAR_STEPS, sizeScale } from '../minigames/loadout';
+import { STICK_DEFAULT, STICK_LIMITS, stickSettings } from '../minigames/stickSettings';
 
 let vectorUrl = '';
 /** Die Neon-Zeichnung des Jägers als Bild (für den Vergleich) */
@@ -129,6 +130,43 @@ function intelTag(state: GameState, key: string): string {
 function unknownBox(key: string): string {
   return `<div class="box empty">Noch nicht erfasst. Schick ein Schiff hin (es erfasst Stationen im Vorbeiflug) oder setz im Sektor einen Satelliten aus.
     <div class="card-actions" style="margin-top:8px"><button class="btn small" ${act('explore-modal', { k: key })}>${icon('trader', 16)}Schiff hinschicken</button></div></div>`;
+}
+
+// ---------- Sticks im Kampf ----------
+
+/** Vorschau des rechten Sticks: innen Lenkzone (gestrichelt, volle Drehrate am Ring), außen das Feuerband */
+export function stickPreview(full: number, fire: number): string {
+  const R = 44, c = 50;
+  return `<svg class="stick-prev" viewBox="0 0 100 100" width="100" height="100" aria-hidden="true">
+    <circle cx="${c}" cy="${c}" r="${R}" fill="rgba(4,12,18,0.6)" stroke="#3fe0c5" stroke-width="2"/>
+    <circle cx="${c}" cy="${c}" r="${(R * (1 + fire)) / 2}" fill="none" stroke="rgba(255,181,71,0.45)" stroke-width="${R * (1 - fire)}"/>
+    <circle cx="${c}" cy="${c}" r="${R * fire}" fill="none" stroke="#ffb547" stroke-width="1.5"/>
+    <circle cx="${c}" cy="${c}" r="${R * full}" fill="none" stroke="#3fe0c5" stroke-width="1.4" stroke-dasharray="4 4"/>
+    <circle cx="${c}" cy="${c}" r="9" fill="#3fe0c5" opacity="0.85"/>
+  </svg>`;
+}
+
+/** Einstellungen der Sticks: Größe, Deckkraft und (zwei Sticks) die Zonen des rechten Sticks */
+function stickSection(): string {
+  const s = stickSettings(), pct = (v: number) => `${Math.round(v * 100)} %`;
+  const slider = (key: 'size' | 'alpha' | 'full' | 'fire', title: string, sub: string, lo: string, hi: string) => {
+    const [a, b] = STICK_LIMITS[key];
+    return `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${title} <span class="stick-val num muted" data-key="${key}">${pct(s[key])}</span></div>
+      <div class="sub">${sub}</div>
+      <div class="range-row"><span class="small muted">${lo}</span><input type="range" min="${Math.round(a * 100)}" max="${Math.round(b * 100)}" step="1" value="${Math.round(s[key] * 100)}" data-change="stick" data-key="${key}" aria-label="${title}"><span class="small muted">${hi}</span></div></div></div>`;
+  };
+  const changed = (['size', 'alpha', 'full', 'fire'] as const).some((k) => Math.abs(s[k] - STICK_DEFAULT[k]) > 0.001);
+  return `<div class="section"><h3>Kampf · Sticks</h3><div class="box rows">
+    ${slider('size', 'Größe der Sticks', 'Beide Sticks – größer braucht weniger genauen Daumen, kleiner lässt mehr Spielfeld frei', 'klein', 'groß')}
+    ${slider('alpha', 'Deckkraft', 'Wie deutlich die Sticks über dem Spielfeld liegen', 'zart', 'kräftig')}
+    ${controlMode() === 'zwei' ? `<div class="row stick-zones"><div class="grow">
+      <div class="title" style="font-weight:500">Rechter Stick: Zonen</div>
+      <div class="sub">Bis zum gestrichelten Ring lenkt er stufenlos, am Ring mit voller Drehrate; ab dem orangen Band wird gefeuert. Zwischen beiden bleiben mindestens 10 % Abstand.</div></div>
+      <div class="stick-prev-box">${stickPreview(s.full, s.fire)}</div></div>
+    ${slider('full', 'Volle Drehrate ab', 'Ausschlag, ab dem der Jäger mit voller Drehrate dreht (gestrichelter Ring)', 'früh', 'spät')}
+    ${slider('fire', 'Feuern ab', 'Ausschlag, ab dem die Bordkanonen feuern (oranges Band)', 'früh', 'spät')}` : ''}
+    ${changed ? `<div class="row"><div class="grow"><div class="sub">Abweichend von der Grundeinstellung</div></div><button class="btn small" ${act('stick-reset')}>Zurücksetzen</button></div>` : ''}
+  </div></div>`;
 }
 
 // ---------- HUD ----------
@@ -1875,13 +1913,14 @@ function morePanel(state: GameState, ui: UIState): string {
           ${linkRow('play', 'Trailer jetzt ansehen', 'Den Trailer noch einmal abspielen', 'intro-play')}` : ''}
         </div></div>
         <div class="section"><h3>Kampf · Steuerung</h3><div class="segment">${(['eins', 'zwei', 'lenk'] as const).map((c) => `<button class="${controlMode() === c ? 'on' : ''}" ${act('mg-controls', { mode: c })}>${c === 'eins' ? 'Ein Stick' : c === 'zwei' ? 'Zwei Sticks' : 'Lenkrad'}</button>`).join('')}</div>
-        <p class="small muted" style="margin:8px 0 0">${controlMode() === 'eins' ? 'Links ein Stick: Richtung und Schub (im inneren Ring nur drehen), rechts Feuertaste.' : controlMode() === 'zwei' ? 'Links fliegen aus Sicht des Jägers: oben = geradeaus Schub, seitwärts ¼, rückwärts ⅓ des Tempos. Rechts zeigen, wohin der Jäger blickt; über den Ring hinaus wird gefeuert.' : (lenkSetup().axis === 'h' ? 'Links fliegen wie bei zwei Sticks. Rechts eine waagerechte Lenkachse: Daumen nach links/rechts dreht (je weiter aus der Mitte, desto schneller); quer über die Feuerlinie geschoben wird gefeuert.' : 'Links fliegen wie bei zwei Sticks. Rechts eine senkrechte Lenkachse: Daumen nach oben dreht nach links, nach unten nach rechts; quer über die Feuerlinie geschoben wird gefeuert. Der Daumen verdeckt so weniger vom Bild.')} Beim Überschreiten der Feuerschwelle leuchtet sie auf, klickt leise und vibriert, wo das Gerät es zulässt.</p>
+        <p class="small muted" style="margin:8px 0 0">${controlMode() === 'eins' ? 'Links ein Stick: Richtung und Schub (im inneren Ring nur drehen), rechts Feuertaste.' : controlMode() === 'zwei' ? 'Links fliegen aus Sicht des Jägers: oben = geradeaus Schub, seitwärts und rückwärts schwächer – Jäger gleiten fast mit vollem Tempo seitwärts, große Schiffe nur träge. Rechts zeigen, wohin der Jäger blickt; über den Ring hinaus wird gefeuert.' : (lenkSetup().axis === 'h' ? 'Links fliegen wie bei zwei Sticks. Rechts eine waagerechte Lenkachse: Daumen nach links/rechts dreht (je weiter aus der Mitte, desto schneller); quer über die Feuerlinie geschoben wird gefeuert.' : 'Links fliegen wie bei zwei Sticks. Rechts eine senkrechte Lenkachse: Daumen nach oben dreht nach links, nach unten nach rechts; quer über die Feuerlinie geschoben wird gefeuert. Der Daumen verdeckt so weniger vom Bild.')} Beim Überschreiten der Feuerschwelle leuchtet sie auf, klickt leise und vibriert, wo das Gerät es zulässt.</p>
         <button class="btn ghost" style="margin-top:10px" ${act('mg-school', { ctrl: controlMode() })}>${icon('play', 16)} In der Flugschule üben</button>
         ${controlMode() === 'lenk' ? `<div class="small muted" style="margin:10px 0 4px">Lenkachse</div>
         <div class="segment">${(['h', 'v'] as const).map((ax) => `<button class="${lenkSetup().axis === ax ? 'on' : ''}" ${act('mg-lenk', { axis: ax })}>${ax === 'h' ? 'Waagerecht' : 'Senkrecht'}</button>`).join('')}</div>
         <div class="small muted" style="margin:10px 0 4px">Feuerlinie</div>
         <div class="segment">${([false, true] as const).map((fl) => `<button class="${lenkSetup().flip === fl ? 'on' : ''}" ${act('mg-lenk', { flip: fl ? '1' : '0' })}>${lenkSetup().axis === 'h' ? (fl ? 'Unter der Achse' : 'Über der Achse') : fl ? 'Links der Achse' : 'Rechts der Achse'}</button>`).join('')}</div>` : ''}
         <p class="small muted" style="margin:6px 0 0">Am PC schaltet sich die Maus-und-Tastatur-Steuerung von selbst ein: Das Schiff dreht sich zur Maus, W/A/S/D (oder Pfeiltasten) fliegen vorwärts, rückwärts und seitwärts, Linksklick feuert, Rechtsklick oder R Raketen, Leertaste Spezialfähigkeit, Mausrad Zoom.</p></div>
+        ${stickSection()}
         <div class="section"><h3>Kampf · Anzeige über den Gegnern</h3><div class="segment">${ENEMY_BAR_STEPS.map((v, i) => `<button class="${enemyBars() === v ? 'on' : ''}" ${act('mg-bars', { v: String(v) })}>${['Aus', 'Dezent', 'Mittel', 'Deutlich'][i]}</button>`).join('')}</div>
         <p class="small muted" style="margin:8px 0 0">Zwei feine Linien über jedem Gegner: oben der Schild (hellblau, lädt nach 3 s ohne Treffer wieder auf), darunter die Hülle. Unbeschädigte Gegner noch blasser.</p></div>
         <div class="section"><h3>Kampf · Größenverhältnis</h3><div class="segment">${(['x4', 'gestaucht', 'bisher'] as const).map((k) => `<button class="${sizeScale() === k ? 'on' : ''}" ${act('mg-scale', { scale: k })}>${k === 'x4' ? 'Wie in X4' : k === 'gestaucht' ? 'Gestaucht' : 'Bisher'}</button>`).join('')}</div>
