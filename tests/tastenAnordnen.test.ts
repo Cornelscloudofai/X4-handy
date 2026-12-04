@@ -31,7 +31,7 @@ const drag = (g: G, from: [number, number], to: [number, number]) => {
   g.pointerUp(7);
 };
 const panelSlider = (g: G, f: number) => {
-  const p = g.layPanel, y = p.y + 57, x = p.x + 70 + f * (p.w - 140);
+  const p = g.layPanel, y = p.y + 57, x = p.x + 84 + f * (p.w - 150);
   g.pointerDown(8, x, y); g.pointerUp(8);
 };
 

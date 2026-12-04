@@ -77,3 +77,30 @@ describe('Sticks bleiben bedienbar', () => {
     expect(g.joy?.id).toBe(1);
   });
 });
+
+describe('Sticks im Editor „Tasten und Sticks“', () => {
+  type L = G & { layoutEdit(on: boolean): void; layoutItems: { id: string; a: [number, number] }[]; laySel: string | null; layPanel: { x: number; y: number; w: number; h: number }; layRows: { key: string }[] };
+  it('beide Sticks wählbar; Regler stellen Größe und Feuerzone sofort ein, nicht verschiebbar', () => {
+    const g = game() as L;
+    g.layoutEdit(true);
+    const ids = g.layoutItems.map((i) => i.id);
+    expect(ids).toContain('stickL');
+    expect(ids).toContain('stickR');
+    // rechten Stick antippen
+    const r = g.layoutItems.find((i) => i.id === 'stickR')!;
+    g.pointerDown(1, r.a[0], r.a[1]);
+    g.pointerMove(1, r.a[0] - 80, r.a[1] - 80);
+    g.pointerUp(1);
+    expect(g.laySel).toBe('stickR');
+    expect(g.layoutItems.find((i) => i.id === 'stickR')!.a).toEqual(r.a);
+    expect(g.layRows.map((q) => q.key)).toEqual(['size', 'alpha', 'full', 'fire']);
+    // Feuerzone ganz nach rechts, Größe ganz nach links
+    const p = g.layPanel, rowY = (k: number) => p.y + 57 + k * 34;
+    g.pointerDown(2, p.x + p.w - 20, rowY(3)); g.pointerUp(2);
+    expect(stickSettings().fire).toBeCloseTo(0.97, 2);
+    const p2 = g.layPanel;
+    g.pointerDown(3, p2.x + 60, p2.y + 57); g.pointerUp(3);
+    expect(stickSettings().size).toBeCloseTo(0.7, 2);
+    expect(g.aimR).toBeCloseTo(96 * 0.7, 1);
+  });
+});

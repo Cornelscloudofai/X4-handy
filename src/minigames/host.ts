@@ -631,7 +631,7 @@ function setPhase(p: Phase): void {
       ${retunable(g) ? tunePanel(s.cfg.level, { reset: 'data-mg="tune-reset"', fog: 'data-mg="fog-test"', mods: 'data-mg="mods-test"', note: 'Wirkt sofort auf alle Gegner im Feld (angeschlagene bleiben anteilig angeschlagen) und auf alle, die noch kommen. Wird gemerkt.' }) : ''}
       ${g.goals.length ? `<div class="mg-goals">${g.goals.map((q) => `<div class="${q.done ? 'done' : ''}"><i></i>${esc(q.text)}</div>`).join('')}</div>` : ''}
       ${rulesBox(g.rules, s.kind, mode, true, !!s.cfg.mission && s.cfg.mission !== 'geleit')}
-      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button>${layoutable(g) ? '<button class="btn ghost" data-mg="layout">Tasten anordnen</button>' : ''}<button class="btn ghost" data-mg="abort">Aufgeben</button>${feedbackHook ? '<button class="btn ghost" data-mg="feedback">Feedback geben</button>' : ''}</div></div>`;
+      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button>${layoutable(g) ? '<button class="btn ghost" data-mg="layout">Tasten und Sticks</button>' : ''}<button class="btn ghost" data-mg="abort">Aufgeben</button>${feedbackHook ? '<button class="btn ghost" data-mg="feedback">Feedback geben</button>' : ''}</div></div>`;
   } else {
     const r = s.result!;
     const o = s.outcome;

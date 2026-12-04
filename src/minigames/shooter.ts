@@ -17,7 +17,7 @@ import hiveUrl from '../assets/music/kampf-khaak-hive-cluster.mp3';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
-import { STICK_DEFAULT, stickSettings, type StickSettings } from './stickSettings';
+import { STICK_DEFAULT, STICK_LIMITS, resetStickSettings, setStickSettings, stickSettings, type StickSettings } from './stickSettings';
 import { nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
 import {
   buzz, clamp, drawButton, drawKnob, drawStick, findMutator, Floaters, Particles, pickGoals, rgba, rng, Score, setGoal, Starfield, TOP,
@@ -526,7 +526,11 @@ type LayoutId = 'fire' | 'missile' | 'special' | 'feuer' | 'zoom' | 'radar' | 'o
 type LayExt = [number, number, number, number];
 type LayoutEntry = { dx: number; dy: number; s: number };
 /** Anordnen: Anker (verschoben) und Rahmen x0, y0, x1, y1 */
-type LayItem = { id: LayoutId; name: string; a: [number, number]; b: [number, number, number, number] };
+/** Sticks im Editor: lassen sich nicht verschieben (sie erscheinen, wo der Daumen aufsetzt), aber einstellen */
+type StickSel = 'stickL' | 'stickR';
+type LaySel = LayoutId | StickSel;
+type LayItem = { id: LaySel; name: string; a: [number, number]; b: [number, number, number, number] };
+const isStickSel = (id: LaySel | null): id is StickSel => id === 'stickL' || id === 'stickR';
 /** Feuerart: Beschriftung unter dem Knopf; Zoom: Sicht- und Minus-Knopf links vom Plus, Beschriftung darunter */
 const FEUER_EXT: LayExt = [38, 18, 38, 38], ZOOM_EXT: LayExt = [116, 15, 17, 38];
 const LAY_KEY = 'x4-sektorbau-tasten', LAY_MIN = 0.7, LAY_MAX = 1.6;
@@ -2262,7 +2266,7 @@ export class ShooterGame implements MiniGame {
   /** Tasten, die gerade zu sehen sind (nur die lassen sich anordnen): Anker und Rahmen samt Beschriftung */
   private get layoutItems(): LayItem[] {
     const out: LayItem[] = [];
-    const add = (id: LayoutId, name: string, c: [number, number, number], r0: number, e?: LayExt) => {
+    const add = (id: LaySel, name: string, c: [number, number, number], r0: number, e?: LayExt) => {
       const k = c[2] / r0, [l, t, r, b] = e ?? [r0, r0, r0, r0];
       out.push({ id, name, a: [c[0], c[1]], b: [c[0] - l * k, c[1] - t * k, c[0] + r * k, c[1] + b * k] });
     };
@@ -2276,12 +2280,18 @@ export class ShooterGame implements MiniGame {
     const ob = this.orderBtns, ob0 = this.orderBtnsBase;
     if (ob.length) add('orders', 'Turmbefehle', [ob[0][1], ob[0][2], ob[0][3]], ob0[0][3], this.ordersExt);
     if (this.ammoRows) add('vorrat', this.ammoRows > 1 ? 'Magazin und Vorrat' : 'Magazin', this.ammoPlace, 1, this.ammoExt);
+    // Sticks (nur beim Anordnen): Vorschau an ihrer üblichen Stelle, zum Einstellen von Größe, Deckkraft und Zonen
+    if (this.layEdit && !this.pc) {
+      const [lx, ly] = this.stickHome('L');
+      add('stickL', this.ctrl === 'eins' ? 'Stick' : 'Linker Stick', [lx, ly, this.joyR], this.joyR);
+      if (this.ctrl !== 'eins') { const [rx, ry] = this.stickHome('R'); add('stickR', 'Rechter Stick', [rx, ry, this.aimR], this.aimR); }
+    }
     return out;
   }
   /** Tasten anordnen: aktiv, gewählte Taste, laufendes Ziehen (Taste oder Größenregler) */
   private layEdit = false;
-  private laySel: LayoutId | null = null;
-  private layDrag: { id: number; what: 'item' | 'size'; key?: LayoutId; gx: number; gy: number } | null = null;
+  private laySel: LaySel | null = null;
+  private layDrag: { id: number; what: 'item' | 'size'; key?: LaySel; row?: number; gx: number; gy: number } | null = null;
   private layDone: (() => void) | null = null;
   /** vom Spielrahmen: Tasten anordnen ein-/ausschalten (das Spiel steht so lange still) */
   layoutEdit(on: boolean, done?: () => void): void {
@@ -2293,10 +2303,10 @@ export class ShooterGame implements MiniGame {
   /** Bedienfeld beim Anordnen: dort, wo es am wenigsten verdeckt (die gewählte Taste nie); steht still, solange gezogen wird */
   private layPanelAt: { x: number; y: number } | null = null;
   private get layPanel(): { x: number; y: number; w: number; h: number } {
-    const w = Math.min(this.w - 24, 340), h = 116;
+    const w = Math.min(this.w - 24, 340), h = 82 + 34 * this.layRows.length;
     if (!this.layDrag || !this.layPanelAt) {
       const xs = this.quer ? [(this.w - w) / 2, 16, this.w - w - 16] : [(this.w - w) / 2];
-      const ys = [(this.h - h) / 2, TOP + 112, this.h - h - 24];
+      const ys = [(this.h - h) / 2, TOP + 112, this.h - h - 24, TOP + 8];
       let best = Infinity;
       for (const y of ys) for (const x of xs) {
         let cost = 0;
@@ -2309,7 +2319,25 @@ export class ShooterGame implements MiniGame {
     }
     return { ...this.layPanelAt!, w, h };
   }
-  private layHit(x: number, y: number): { kind: 'slider' | 'reset' | 'all' | 'done' | 'panel' } | null {
+  /** Regler im Bedienfeld: Tasten haben nur die Größe, Sticks Größe, Deckkraft und (rechts, zwei Sticks) die Zonen */
+  private get layRows(): { key: 'layS' | keyof StickSettings; label: string; lo: number; hi: number }[] {
+    const sel = this.laySel;
+    if (!isStickSel(sel)) return [{ key: 'layS', label: 'Größe', lo: LAY_MIN, hi: LAY_MAX }];
+    const L = STICK_LIMITS;
+    const rows: { key: 'layS' | keyof StickSettings; label: string; lo: number; hi: number }[] = [
+      { key: 'size', label: 'Größe', lo: L.size[0], hi: L.size[1] }, { key: 'alpha', label: 'Deckkraft', lo: L.alpha[0], hi: L.alpha[1] },
+    ];
+    if (sel === 'stickR' && this.ctrl === 'zwei') rows.push({ key: 'full', label: 'Drehen voll', lo: L.full[0], hi: L.full[1] }, { key: 'fire', label: 'Feuern ab', lo: L.fire[0], hi: L.fire[1] });
+    return rows;
+  }
+  /** übliche Stelle eines Sticks (Vorschau beim Anordnen) */
+  private stickHome(side: 'L' | 'R'): [number, number] {
+    const q = this.quer;
+    if (side === 'L') { const R = this.joyR; return [clamp(this.w * (q ? 0.16 : 0.24), R + 8, this.w / 2 - R * 0.5), clamp(this.h * (q ? 0.68 : 0.78), TOP + R, this.h - R - 8)]; }
+    const R = this.aimR;
+    return [clamp(this.w * 0.7, this.w / 2 + R * 0.5, this.w - R - 8), clamp(this.h * (q ? 0.55 : 0.6), TOP + R, this.h - R - 8)];
+  }
+  private layHit(x: number, y: number): { kind: 'slider' | 'reset' | 'all' | 'done' | 'panel'; row?: number } | null {
     const p = this.layPanel;
     if (x < p.x || x > p.x + p.w || y < p.y || y > p.y + p.h) return null;
     const by = p.y + p.h - 34, bw = (p.w - 32) / 3;
@@ -2317,20 +2345,24 @@ export class ShooterGame implements MiniGame {
       const k = Math.floor((x - p.x - 12) / (bw + 4));
       return { kind: k <= 0 ? 'reset' : k === 1 ? 'all' : 'done' };
     }
-    if (y > p.y + 40 && y < p.y + 74) return { kind: 'slider' };
+    const row = Math.floor((y - p.y - 40) / 34);
+    if (y > p.y + 40 && row >= 0 && row < this.layRows.length) return { kind: 'slider', row };
     return { kind: 'panel' };
   }
-  private laySize(x: number): void {
-    if (!this.laySel) return;
-    const p = this.layPanel, f = clamp((x - p.x - 70) / (p.w - 140), 0, 1);
-    setLayout(this.quer, this.laySel, { s: LAY_MIN + f * (LAY_MAX - LAY_MIN) });
+  private laySize(x: number, row = 0): void {
+    const sel = this.laySel, r = this.layRows[row];
+    if (!sel || !r) return;
+    const p = this.layPanel, f = clamp((x - p.x - 84) / (p.w - 150), 0, 1), v = r.lo + f * (r.hi - r.lo);
+    if (r.key === 'layS') { if (!isStickSel(sel)) setLayout(this.quer, sel, { s: v }); return; }
+    // Sticks: wirkt sofort auf die Vorschau (und im Kampf)
+    this.stick = setStickSettings({ [r.key]: Math.round(v * 100) / 100 });
   }
   private layDown(id: number, x: number, y: number): void {
     const h = this.layHit(x, y);
     if (h) {
-      if (h.kind === 'slider') { this.layDrag = { id, what: 'size', gx: 0, gy: 0 }; this.laySize(x); }
-      else if (h.kind === 'reset' && this.laySel) { setLayout(this.quer, this.laySel, null); sfx.tap(); }
-      else if (h.kind === 'all') { resetLayout(this.quer); sfx.tap(); }
+      if (h.kind === 'slider') { this.layDrag = { id, what: 'size', row: h.row, gx: 0, gy: 0 }; this.laySize(x, h.row); }
+      else if (h.kind === 'reset' && this.laySel) { if (isStickSel(this.laySel)) this.resetStick(this.laySel); else setLayout(this.quer, this.laySel, null); sfx.tap(); }
+      else if (h.kind === 'all') { resetLayout(this.quer); this.stick = resetStickSettings(); sfx.tap(); }
       else if (h.kind === 'done') { sfx.tap(); const d = this.layDone; this.layoutEdit(false); d?.(); }
       return;
     }
@@ -2350,8 +2382,10 @@ export class ShooterGame implements MiniGame {
   private layMove(id: number, x: number, y: number): void {
     const d = this.layDrag;
     if (!d || d.id !== id) return;
-    if (d.what === 'size') { this.laySize(x); return; }
-    const key = d.key!, at = () => this.layoutItems.find((i) => i.id === key)?.a;
+    if (d.what === 'size') { this.laySize(x, d.row); return; }
+    // Sticks bleiben, wo der Daumen aufsetzt – nicht verschiebbar
+    if (isStickSel(d.key ?? null)) return;
+    const key = d.key as LayoutId, at = () => this.layoutItems.find((i) => i.id === key)?.a;
     const a = at();
     if (!a) return;
     // um die Verschiebung des Ankers weiterschieben; am Rand nicht weiter zählen (sonst klebt die Taste beim Zurückziehen)
@@ -2360,9 +2394,27 @@ export class ShooterGame implements MiniGame {
     const b = at()!, o2 = layoutOf(this.quer)[key]!;
     setLayout(this.quer, key, { dx: o2.dx - (tx - b[0]), dy: o2.dy - (ty - b[1]) });
   }
+  /** Stick auf Grundeinstellung (links: Größe und Deckkraft gelten für beide; rechts zusätzlich die Zonen) */
+  private resetStick(sel: StickSel): void {
+    const d = STICK_DEFAULT;
+    this.stick = setStickSettings(sel === 'stickR' ? { size: d.size, alpha: d.alpha, full: d.full, fire: d.fire } : { size: d.size, alpha: d.alpha });
+  }
   /** Tasten anordnen: Rahmen um jede Taste, die gewählte leuchtet; Bedienfeld mit Größenregler */
   private drawLayout(ctx: CanvasRenderingContext2D, t: number): void {
     ctx.save();
+    // Vorschau der Sticks in eingestellter Größe und Deckkraft (rechts mit Lenkring und Feuerband)
+    if (!this.pc) {
+      ctx.save();
+      ctx.globalAlpha = this.stick.alpha;
+      const [lx, ly] = this.stickHome('L');
+      drawStick(ctx, { ox: lx, oy: ly, kx: 0.3, ky: -0.35 }, this.joyR, { color: '#3fe0c5', t, rings: [{ r: this.ctrl === 'zwei' ? 0.12 : TURN_ONLY, dashed: true }] });
+      if (this.ctrl !== 'eins') {
+        const [rx, ry] = this.stickHome('R');
+        if (this.ctrl === 'zwei') drawStick(ctx, { ox: rx, oy: ry, kx: -0.2, ky: -0.4 }, this.aimR, { color: '#3fe0c5', t, rings: [{ r: this.stick.full, dashed: true }], band: { from: this.stick.fire, to: 1, color: '#ffb547', on: false } });
+        else drawStick(ctx, { ox: rx, oy: ry, kx: 0, ky: 0 }, this.aimR, { color: '#3fe0c5', t });
+      }
+      ctx.restore();
+    }
     for (const it of this.layoutItems) {
       const [x0, y0, x1, y1] = it.b, on = it.id === this.laySel;
       ctx.setLineDash(on ? [] : [5, 5]);
@@ -2373,7 +2425,7 @@ export class ShooterGame implements MiniGame {
       ctx.shadowBlur = 0;
     }
     ctx.setLineDash([]);
-    const p = this.layPanel, sel = this.layoutItems.find((i) => i.id === this.laySel), o = this.laySel ? layoutOf(this.quer)[this.laySel] : undefined;
+    const p = this.layPanel, sel = this.layoutItems.find((i) => i.id === this.laySel), o = this.laySel && !isStickSel(this.laySel) ? layoutOf(this.quer)[this.laySel] : undefined;
     ctx.fillStyle = 'rgba(4,10,15,0.92)';
     ctx.strokeStyle = 'rgba(110,220,205,0.4)';
     ctx.lineWidth = 1;
@@ -2381,26 +2433,31 @@ export class ShooterGame implements MiniGame {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#e4f3f0';
     ctx.font = '600 13px "Chakra Petch", Barlow, sans-serif';
-    ctx.fillText('Tasten anordnen', p.x + 12, p.y + 20);
+    ctx.fillText('Tasten und Sticks', p.x + 12, p.y + 20);
     ctx.fillStyle = '#ffd27a';
     ctx.textAlign = 'right';
     ctx.fillText(sel ? sel.name : 'Taste antippen', p.x + p.w - 12, p.y + 20);
     ctx.font = '500 11px Barlow, sans-serif';
     ctx.fillStyle = 'rgba(169,195,198,0.85)';
     ctx.textAlign = 'left';
-    ctx.fillText(`Ziehen zum Verschieben · ${this.quer ? 'quer' : 'hochkant'} gemerkt`, p.x + 12, p.y + 35);
-    // Größenregler
-    const sy = p.y + 57, sx0 = p.x + 70, sx1 = p.x + p.w - 70, f = ((o?.s ?? 1) - LAY_MIN) / (LAY_MAX - LAY_MIN);
-    ctx.fillStyle = 'rgba(169,195,198,0.85)';
-    ctx.fillText('Größe', p.x + 12, sy + 4);
-    ctx.textAlign = 'right';
-    ctx.fillText(`${Math.round((o?.s ?? 1) * 100)} %`, p.x + p.w - 12, sy + 4);
-    ctx.strokeStyle = 'rgba(110,220,205,0.25)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(sx0, sy); ctx.lineTo(sx1, sy); ctx.stroke();
-    ctx.strokeStyle = '#5ff0d8';
-    ctx.beginPath(); ctx.moveTo(sx0, sy); ctx.lineTo(sx0 + (sx1 - sx0) * f, sy); ctx.stroke();
-    ctx.lineCap = 'butt';
-    drawKnob(ctx, sx0 + (sx1 - sx0) * f, sy, 10, { color: '#ffb547', on: true, t });
+    ctx.fillText(isStickSel(this.laySel) ? 'Sticks erscheinen, wo der Daumen aufsetzt' : `Ziehen zum Verschieben · ${this.quer ? 'quer' : 'hochkant'} gemerkt`, p.x + 12, p.y + 35);
+    // Regler: Tasten nur Größe, Sticks Größe, Deckkraft und Zonen
+    for (const [k, r] of this.layRows.entries()) {
+      const v = r.key === 'layS' ? (o?.s ?? 1) : this.stick[r.key], f = clamp((v - r.lo) / (r.hi - r.lo), 0, 1);
+      const sy = p.y + 57 + k * 34, sx0 = p.x + 84, sx1 = p.x + p.w - 66;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(169,195,198,0.85)';
+      ctx.font = '500 11px Barlow, sans-serif';
+      ctx.fillText(r.label, p.x + 12, sy + 4);
+      ctx.textAlign = 'right';
+      ctx.fillText(`${Math.round(v * 100)} %`, p.x + p.w - 12, sy + 4);
+      ctx.strokeStyle = 'rgba(110,220,205,0.25)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sx0, sy); ctx.lineTo(sx1, sy); ctx.stroke();
+      ctx.strokeStyle = r.key === 'fire' ? '#ffb547' : '#5ff0d8';
+      ctx.beginPath(); ctx.moveTo(sx0, sy); ctx.lineTo(sx0 + (sx1 - sx0) * f, sy); ctx.stroke();
+      ctx.lineCap = 'butt';
+      drawKnob(ctx, sx0 + (sx1 - sx0) * f, sy, 10, { color: '#ffb547', on: true, t });
+    }
     // Knöpfe
     const by = p.y + p.h - 34, bw = (p.w - 32) / 3;
     for (const [k, label] of [[0, 'Zurücksetzen'], [1, 'Alle zurück'], [2, 'Fertig']] as const) {
