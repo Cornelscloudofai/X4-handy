@@ -1401,6 +1401,8 @@ export class ShooterGame implements MiniGame {
   /** Nebengänge: Öffnung 0–1 und Ziel (versteckte gehen auf, Scheingänge zu) */
   private branchOpen: number[] = [];
   private branchGoal: number[] = [];
+  /** Takt der Fasern beim Durchgleiten des weichen Saums */
+  private tissueT = 0;
   private spores: { x: number; y: number; r: number; cd: number }[] = [];
   /** alle Fragmente gefunden: die Naht des Kerns ist bekannt (Kern nimmt mehr Schaden) */
   private coreWeak = false;
@@ -1902,7 +1904,8 @@ export class ShooterGame implements MiniGame {
     const fr = rng(cfg.seed ^ 0x4e45);
     const fogOk = this.mission !== 'bergung' && this.mission !== 'nest' && this.mission !== 'ueberfall';
     const roll = fr() < 0.35;
-    this.fogged = cfg.fog ?? (fogTest() || (fogOk && roll));
+    // im Hive nie: dort gibt es eigene Dunkelheit, Nebel darüber würde sie gleichmäßig aufhellen
+    this.fogged = this.mission === 'hive' ? false : cfg.fog ?? (fogTest() || (fogOk && roll));
     this.fogTone = 0.5 + fr() * 1.0;
     if (this.fogged) this.fog = 1;
     if (this.schoolCfg) this.setupSchool(this.schoolCfg);
@@ -5663,6 +5666,13 @@ export class ShooterGame implements MiniGame {
         }
       }
     }
+    // weiches Gewebe: durch die Lippen des Saums (ragen ~60 Punkte vor die eigentliche Wand) gleitet man hindurch – es
+    // löst Fasern vom Schiff, kostet aber nichts und macht den Hive nicht unruhig
+    this.tissueT -= dt;
+    if (!c.hit && this.tissueT <= 0 && Math.hypot(this.pvx, this.pvy) > 30 && mazeClamp(t, this.px, this.py, 58, hwAt, bo, cy, this.hiveEsc).hit) {
+      this.tissueT = 0.07;
+      for (let k = 0; k < 2; k++) this.fx.add({ x: this.px + (Math.random() - 0.5) * 20, y: this.py + (Math.random() - 0.5) * 20, vx: -this.pvx * 0.2 + (Math.random() - 0.5) * 50, vy: -this.pvy * 0.2 + (Math.random() - 0.5) * 50, color: Math.random() < 0.5 ? '#8a3a8a' : '#5a2a6a', size: 1.5 + Math.random() * 2, kind: 'spark', max: 0.7, drag: 2.5 });
+    }
     // Gegner bleiben im Labyrinth (Strukturen und Schläfer sitzen fest)
     for (const e of this.enemies) {
       if (e.parent || e.plat || e.hive || e.nest || e.sleep) continue;
@@ -6116,6 +6126,32 @@ export class ShooterGame implements MiniGame {
       g.fillStyle = gr;
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     }
+    // hinter einem Schließmuskel: völlig dunkel, auch der Scheinwerfer reicht nicht hindurch – nur durch die Öffnung
+    // schimmert, je nachdem wie weit sie gerade offen ist, ein schwacher Blick auf die andere Seite
+    const T = this.tube;
+    if (T) for (const gt of T.gates) {
+      const d = this.py - gt.y;
+      if (Math.abs(d) < 70 || Math.abs(d) > 1400) continue;
+      const sd = Math.sign(d), hw0 = tubeHw0(T, gt.y), hw = this.tubeHwAt(gt.y), ry = (hw0 + 70) * 0.5;
+      // Grenze am fernen Rand des Muskelrings (der Ring selbst bleibt sichtbar), weicher Übergang
+      const by = (gt.y - sd * ry * 0.92 - this.camY) * z, soft = 40 * z;
+      g.globalCompositeOperation = 'source-over';
+      const gr = g.createLinearGradient(0, by + sd * soft, 0, by - sd * soft);
+      gr.addColorStop(0, 'rgba(2,0,5,0)'); gr.addColorStop(1, '#020005');
+      g.fillStyle = gr;
+      if (sd > 0) { g.fillRect(0, by - soft, this.w, soft * 2); g.fillStyle = '#020005'; g.fillRect(0, 0, this.w, Math.max(0, by - soft)); }
+      else { g.fillRect(0, by - soft, this.w, soft * 2); g.fillStyle = '#020005'; g.fillRect(0, by + soft, this.w, Math.max(0, this.h - by - soft)); }
+      // Blick durch die Öffnung
+      const open = clamp(hw / hw0, 0, 1);
+      if (open > 0.15) {
+        const ox = (tubeCx(T, gt.y) - this.camX) * z, oy = (gt.y - sd * 160 - this.camY) * z, R = hw * z * 1.1;
+        g.globalCompositeOperation = 'destination-out';
+        const pg = g.createRadialGradient(ox, oy, 0, ox, oy, R);
+        pg.addColorStop(0, `rgba(0,0,0,${0.55 * open})`); pg.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = pg; g.beginPath(); g.arc(ox, oy, R, 0, Math.PI * 2); g.fill();
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
     ctx.save();
     ctx.setTransform(xf);
     ctx.imageSmoothingEnabled = true;
@@ -6133,8 +6169,15 @@ export class ShooterGame implements MiniGame {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
-    // Streulicht im Lichtkegel: Dunst wird vom Scheinwerfer angestrahlt
+    // Streulicht im Lichtkegel: Dunst wird vom Scheinwerfer angestrahlt – nicht durch einen Schließmuskel hindurch
     {
+      ctx.save();
+      for (const gt of T.gates) {
+        const d = this.py - gt.y;
+        if (Math.abs(d) < 70 || Math.abs(d) > 1400) continue;
+        const sd = Math.sign(d), by = gt.y - sd * (tubeHw0(T, gt.y) + 70) * 0.5 * 0.92;
+        ctx.beginPath(); ctx.rect(this.px - 3000, sd > 0 ? by : by - 6000, 6000, 6000); ctx.clip();
+      }
       const a = this.aimA, L = 560;
       for (const [half, al] of [[0.55, 0.05], [0.34, 0.07], [0.18, 0.08]] as const) {
         const gr = ctx.createRadialGradient(this.px, this.py, 10, this.px, this.py, L);
@@ -6142,6 +6185,7 @@ export class ShooterGame implements MiniGame {
         ctx.fillStyle = gr;
         ctx.beginPath(); ctx.moveTo(this.px, this.py); ctx.arc(this.px, this.py, L, a - half, a + half); ctx.closePath(); ctx.fill();
       }
+      ctx.restore();
     }
     // Wandsaum nahe dem Jäger
     const y0 = Math.max(T.capY, this.py - R), y1 = Math.min(T.entryY, this.py + R), bo = (i: number) => this.branchOpen[i] ?? 0;
