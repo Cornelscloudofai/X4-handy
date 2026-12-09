@@ -13,6 +13,7 @@ type G = {
   enemies: E[]; rocks: { x: number; y: number }[]; bullets: { x: number; y: number; vx: number; vy: number; from: string }[]; tube: ReturnType<typeof makeTube>; hiveEsc: boolean; collapseY: number | null;
   wallHits: number; outcome: string | null; wave: number; killEnemy?: unknown; damageEnemy(e: E, d: number): void;
   unrest: number; speed: number; relics: { x: number; y: number; kind: string; got: boolean }[]; logShow: { text: string } | null; stir(v: number): void;
+  nodes: { x: number; y: number; step: number; lit: boolean }[]; pocketOpen: boolean[]; spores: { x: number; y: number }[]; coreWeak: boolean; sideAt(y: number, s: -1 | 1): number;
 };
 let store: Map<string, string>;
 beforeEach(() => {
@@ -130,7 +131,8 @@ describe('Der schlafende Hive', () => {
   it('Schläfer bleiben reglos, solange es ruhig ist', () => {
     const g = game();
     const sl = g.enemies.filter((e) => e.sleep);
-    expect(sl.length).toBe(g.tube.sleepers.length + 2);
+    // Wandschläfer, Schläfernest (2) und Kernwache (2 auf Stufe 1)
+    expect(sl.length).toBe(g.tube.sleepers.length + 2 + 2);
     const at = sl.map((e) => [e.x, e.y]);
     for (let i = 0; i < 60 * 3; i++) { g.hull = g.shield = 100; g.update(DT); }
     for (const [i, e] of sl.entries()) { expect(e.sleep).toBeTruthy(); expect(e.x).toBeCloseTo(at[i][0], 5); expect(e.y).toBeCloseTo(at[i][1], 5); }
@@ -162,16 +164,68 @@ describe('Der schlafende Hive', () => {
 
   it('Funde: Kristallnest bringt Punkte, das Wrack zeigt sein Logbuch', () => {
     const g = game();
-    const w = g.relics.find((q) => q.kind === 'wrack')!;
+    const w = g.relics.find((q) => q.kind === 'log')!;
     g.px = w.x; g.py = w.y;
     g.update(DT);
     expect(w.got).toBe(true);
-    expect(g.logShow?.text).toContain('Logbuch');
+    expect(g.logShow?.text).toContain('Kreuzotter');
   });
 
   it('halbes Tempo für alle im Hive', () => {
     const g = game();
     const s = new ShooterGame({ level: 1, seed: 3, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship: 'mamba' } } as never, 'khaak') as unknown as G;
     expect(g.speed / s.speed).toBeCloseTo(0.5, 5);
+  });
+});
+
+describe('Tiefe: Kammern, Rätsel, Sporen, Fragmente', () => {
+  const shoot = (g: G, x: number, y: number) => { g.bullets.push({ x, y: y + 30, vx: 0, vy: -900, from: 'p', dmg: 1, life: 1, color: '#fff', w: 1, pierce: 0 } as never); for (let i = 0; i < 4; i++) g.update(DT); };
+  it('verschlossene Kammer: Leuchtknoten in falscher Reihenfolge erlöschen, in richtiger öffnen sie die Membran', () => {
+    const g = game();
+    const lk = g.tube.pockets.findIndex((p) => p.locked), p = g.tube.pockets[lk];
+    expect(g.pocketOpen[lk]).toBe(false);
+    const side = p.side, before = g.sideAt(p.y, side);
+    const order = [...g.nodes].sort((a, b) => a.step - b.step);
+    // falsch: mit dem zweiten anfangen
+    g.px = order[1].x - side * 120; g.py = order[1].y + 100;
+    shoot(g, order[1].x, order[1].y);
+    expect(g.nodes.some((q) => q.lit)).toBe(false);
+    // richtig
+    for (const nd of order) { g.px = nd.x - side * 120; g.py = nd.y + 100; shoot(g, nd.x, nd.y); }
+    expect(g.nodes.every((q) => q.lit)).toBe(true);
+    expect(g.pocketOpen[lk]).toBe(true);
+    expect(g.sideAt(p.y, side)).toBeGreaterThan(before + 100);
+  });
+
+  it('Sporenwolke dämpft die Unruhe', () => {
+    const g = game();
+    g.stir(60);
+    const sp = g.spores[1];
+    g.px = sp.x; g.py = sp.y; g.pvx = g.pvy = 0;
+    g.update(DT);
+    expect(g.unrest).toBeLessThan(40);
+  });
+
+  it('alle fünf Fragmente: Schwachstelle des Kerns bekannt, er nimmt mehr Schaden', () => {
+    const g = game();
+    const core = g.enemies.find((e) => e.nest)!;
+    // (die verschlossene Kammer erst öffnen – vorher schiebt ihre Membran den Jäger hinaus)
+    g.pocketOpen.fill(true);
+    for (const rl of g.relics.filter((q) => q.kind === 'log')) { g.px = rl.x; g.py = rl.y; g.update(DT); }
+    expect(g.coreWeak).toBe(true);
+    // Brutöffnungen weg (sonst schützt ein Schild den Kern)
+    g.enemies = g.enemies.filter((e) => !e.parent);
+    g.update(DT);
+    const h0 = core.hp + core.sh;
+    g.damageEnemy(core, 100);
+    expect(h0 - (core.hp + core.sh)).toBeGreaterThan(100 * 1.3);
+  });
+
+  it('jeder Flug anders: Länge und Lage der Kammern hängen vom Zufall ab', () => {
+    const a = makeTube(rng(1)), b = makeTube(rng(2));
+    expect(a.entryY).not.toBe(b.entryY);
+    expect(a.pockets.map((p) => p.content).join()).not.toBe('') ;
+    expect(a.pockets.length).toBe(3);
+    expect(a.relics.filter((r) => r.kind === 'log').length).toBe(5);
   });
 });

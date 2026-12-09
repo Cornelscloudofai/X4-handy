@@ -380,6 +380,26 @@ function missile(): void {
 }
 
 /** Treffer am Gegner: kurzer, dumpfer Einschlag (häufig – darum leise und kurz) */
+/** Herzschlag des Hives: tiefer Doppelschlag (lub-dub), Lautstärke nach Nähe zum Kern */
+function heartbeat(level = 0.5): void {
+  if (!gate('heart', 250)) return;
+  const k = Math.max(0.05, Math.min(1, level));
+  play('sfx', { verb: 0.25, gain: 0.9 * k }, (g, o, t) => {
+    tone(g, o, { f: 62, to: 38, t, type: 'sine', a: 0.006, d: 0.22, gain: 0.55, glide: 0.18 });
+    noise(g, o, { t, type: 'lowpass', f: 180, q: 0.7, a: 0.004, d: 0.12, gain: 0.25 });
+    tone(g, o, { f: 54, to: 34, t: t + 0.24, type: 'sine', a: 0.006, d: 0.2, gain: 0.38, glide: 0.16 });
+  });
+}
+
+/** Funkrauschen aus der Tiefe (Hive): bandbegrenztes Rauschen mit Knacksern */
+function radioStatic(): void {
+  if (!gate('radio', 400)) return;
+  play('sfx', { verb: 0.3, gain: 0.5 }, (g, o, t) => {
+    noise(g, o, { t, type: 'bandpass', f: 1800, q: 1.2, a: 0.05, d: 1.4, gain: 0.08 });
+    for (let i = 0; i < 5; i++) noise(g, o, { t: t + 0.1 + i * 0.23 + Math.random() * 0.1, type: 'bandpass', f: 3200, q: 2, a: 0.001, d: 0.03, gain: 0.18 });
+  });
+}
+
 function hit(pan = 0): void {
   if (!gate('hit', 50)) return;
   play('sfx', { pan: pan * 0.6, verb: 0.08, gain: 1 }, (g, o, t) => {
@@ -601,7 +621,7 @@ function place(): void {
 export const sfx = {
   tap, open, close, toggle, deny, tick,
   coin, build, buildDone, success, chapter, warn, ping, launch, dock, accept,
-  shot, turretShot, heavyShot, enemyShot, splitterShot, splitterBurst, missile, missileWarn, hit, zap, kyon, phase, explosion, thunder, shield, hull, alarm, boss, pickup, fail,
+  shot, turretShot, heavyShot, heartbeat, radioStatic, enemyShot, splitterShot, splitterBurst, missile, missileWarn, hit, zap, kyon, phase, explosion, thunder, shield, hull, alarm, boss, pickup, fail,
   crack, crystal, valve, flow, boost, chime, thrust, place,
 };
 

@@ -5,6 +5,14 @@
 
 export interface HiveGate { y: number; period: number; phase: number }
 export interface HiveSpot { y: number; side: -1 | 1 }
+/**
+ * Seitenkammer: Ausbuchtung einer Wand (Mitte y, Seite, Tiefe, halbe Höhe). locked: hinter einer Membran, die sich erst
+ * öffnet, wenn die drei Leuchtknoten davor in der richtigen Reihenfolge getroffen sind. content: Schläfernest, Sporenwolke
+ * oder (verschlossen) ein Fund
+ */
+export interface HivePocket { y: number; side: -1 | 1; depth: number; r: number; locked: boolean; content: 'nest' | 'spore' | 'secret' }
+/** Fund: Logbuch-Fragment (Nummer) oder Kristallnest; in einer Kammer (pocket) oder an der Wand des Hauptschlauchs */
+export interface HiveRelic { y: number; side: -1 | 1; kind: 'log' | 'kristall'; log?: number; pocket?: number }
 
 export interface HiveTube {
   WW: number;
@@ -27,8 +35,14 @@ export interface HiveTube {
   turrets: HiveSpot[];
   /** Schläfer: reglose Kha'ak-Jäger, halb in die Wand gewachsen (erwachen bei Unruhe oder Störung) */
   sleepers: HiveSpot[];
-  /** Funde im Gewebe: ein eingewachsenes Split-Wrack mit Logbuch, Kristallnester */
-  relics: (HiveSpot & { kind: 'wrack' | 'kristall' })[];
+  /** Funde: Logbuch-Fragmente der „Kreuzotter“ (das letzte nahe dem Kern) und Kristallnester */
+  relics: HiveRelic[];
+  /** Seitenkammern */
+  pockets: HivePocket[];
+  /** Sporenwolken: dämpfen die Unruhe (Lage: y, Seite, Tiefe in die Kammer bzw. 0 = Hauptschlauch) */
+  spores: { y: number; side: -1 | 1; pocket?: number }[];
+  /** Leuchtknoten vor der verschlossenen Kammer: Reihenfolge, in der sie getroffen werden müssen (Index je Knoten) */
+  nodeOrder: number[];
 }
 
 /** halbe Breite der Kernkammer und Länge des Übergangs dorthin */
@@ -41,26 +55,53 @@ export const HIVE_SLOW = 0.5;
 export const UNREST_STIR = 40, UNREST_ALARM = 75;
 /** Schließmuskel: Anteil der Breite, um den er sich ganz geschlossen zusammenzieht, und Reichweite längs (σ) */
 export const HIVE_GATE_PINCH = 0.88, HIVE_GATE_SPAN = 70;
+/** Atmen der Wände (Anteil der Breite) */
+export const HIVE_BREATH = 0.035;
 /** Einsturz: so lang ist die Zone hinter der Front, in der die Wände zusammenrücken */
 export const HIVE_COLLAPSE_SPAN = 240;
 
-/** Schlauch anlegen: Länge len (Spielpunkte) von der Öffnung bis zum Kern, Zufall für Windungen und Ausstattung */
-export function makeTube(rand: () => number, len = 5200): HiveTube {
-  const amp = 200, side = 260 + 620;
-  const WW = Math.round(2 * side), top = 700;
+/** Anzahl der Logbuch-Fragmente */
+export const HIVE_FRAGMENTS = 5;
+
+/**
+ * Schlauch anlegen: Länge len (Spielpunkte) von der Öffnung bis zum Kern (ohne Angabe zufällig 4 800–5 800), Zufall für
+ * Windungen, Lage der Kammern, Wachen und Funde – jeder Flug ist anders
+ */
+export function makeTube(rand: () => number, len = 4800 + Math.round(rand() * 1000)): HiveTube {
+  const amp = 200, half = 260 + 620;
+  const WW = Math.round(2 * half), top = 700;
   const coreY = top, capY = top - 470, entryY = top + len, WH = entryY + 700;
   const waves: [number, number, number][] = [[amp, 2800, rand() * Math.PI * 2], [60, 1300, rand() * Math.PI * 2]];
   const width: [number, number, number, number] = [235, 55, 900, rand() * Math.PI * 2];
   // Abschnitte von unten nach oben: Ruhe nach dem Einflug, dann Säcke, Sperren, Muskeln und Türme im Wechsel
   const at = (f: number) => Math.round(entryY - f * (entryY - coreY - HIVE_CHAMBER_RAMP - 300));
-  const gates: HiveGate[] = [0.42, 0.78].map((f, i) => ({ y: at(f), period: 4.6 + i * 0.6, phase: rand() }));
-  // ruhiger Hive: wenige Wachen, dafür Schläfer, die man umfliegen kann, und Funde für Neugierige
-  const chokes = [0.3, 0.68].map(at);
-  const sacs: HiveSpot[] = [0.5, 0.86].map((f, i) => ({ y: at(f), side: i % 2 ? 1 : -1 }));
-  const turrets: HiveSpot[] = [0.6, 0.95].map((f, i) => ({ y: at(f), side: i % 2 ? -1 : 1 }));
-  const sleepers: HiveSpot[] = [0.14, 0.22, 0.37, 0.45, 0.55, 0.73, 0.8, 0.9, 0.99].map((f, i) => ({ y: at(f) + Math.round((rand() - 0.5) * 80), side: (i + (rand() < 0.3 ? 1 : 0)) % 2 ? 1 : -1 }));
-  const relics: (HiveSpot & { kind: 'wrack' | 'kristall' })[] = [{ y: at(0.33), side: 1, kind: 'kristall' }, { y: at(0.58), side: -1, kind: 'wrack' }, { y: at(0.83), side: 1, kind: 'kristall' }];
-  return { WW, WH, entryY, coreY, capY, waves, width, gates, chokes, sacs, turrets, sleepers, relics };
+  const jit = (f: number, d = 0.03) => f + (rand() - 0.5) * 2 * d;
+  const side = (): -1 | 1 => (rand() < 0.5 ? -1 : 1);
+  const gates: HiveGate[] = [jit(0.42), jit(0.8)].map((f, i) => ({ y: at(f), period: 4.6 + i * 0.6, phase: rand() }));
+  // ruhiger Hive: wenige Wachen, dafür Schläfer, die man umfliegen kann, Kammern und Funde für Neugierige
+  const chokes = [jit(0.3), jit(0.68)].map(at);
+  const sacs: HiveSpot[] = [jit(0.5), jit(0.88)].map((f) => ({ y: at(f), side: side() }));
+  const turrets: HiveSpot[] = [jit(0.6), jit(0.96, 0.01)].map((f) => ({ y: at(f), side: side() }));
+  const sleepers: HiveSpot[] = [0.14, 0.24, 0.37, 0.46, 0.56, 0.73, 0.82, 0.9, 0.99].map((f) => ({ y: at(jit(f, 0.02)), side: side() }));
+  // drei Seitenkammern zwischen Sperren und Muskeln: ein Schläfernest, eine Sporenkammer, eine verschlossene
+  const kinds: HivePocket['content'][] = ['nest', 'spore', 'secret'];
+  for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+  const pockets: HivePocket[] = [jit(0.2, 0.02), jit(0.53, 0.02), jit(0.74, 0.02)].map((f, i) => ({ y: at(f), side: side(), depth: 200 + rand() * 70, r: 190 + rand() * 40, locked: kinds[i] === 'secret', content: kinds[i] }));
+  const pk = (c: HivePocket['content']) => pockets.findIndex((p) => p.content === c);
+  // Fragmente: am Anfang, im Schläfernest, in der verschlossenen Kammer, in der Sporenkammer, das letzte nahe dem Kern
+  const relics: HiveRelic[] = [
+    { y: at(jit(0.08, 0.02)), side: side(), kind: 'log', log: 0 },
+    { y: pockets[pk('nest')].y, side: pockets[pk('nest')].side, kind: 'log', log: 1, pocket: pk('nest') },
+    { y: pockets[pk('secret')].y, side: pockets[pk('secret')].side, kind: 'log', log: 2, pocket: pk('secret') },
+    { y: pockets[pk('spore')].y - 60, side: pockets[pk('spore')].side, kind: 'log', log: 3, pocket: pk('spore') },
+    { y: coreY + 330, side: side(), kind: 'log', log: 4 },
+    { y: at(jit(0.34, 0.02)), side: side(), kind: 'kristall' },
+    { y: pockets[pk('secret')].y + 70, side: pockets[pk('secret')].side, kind: 'kristall', pocket: pk('secret') },
+  ];
+  const spores = [{ y: pockets[pk('spore')].y + 40, side: pockets[pk('spore')].side, pocket: pk('spore') }, { y: at(jit(0.64, 0.02)), side: side() }];
+  const nodeOrder = [0, 1, 2];
+  for (let i = 2; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [nodeOrder[i], nodeOrder[j]] = [nodeOrder[j], nodeOrder[i]]; }
+  return { WW, WH, entryY, coreY, capY, waves, width, gates, chokes, sacs, turrets, sleepers, relics, pockets, spores, nodeOrder };
 }
 
 /** Mittellinie bei y */
@@ -96,10 +137,28 @@ export function gateClose(g: HiveGate, time: number): number {
  * darunter rücken die Wände über HIVE_COLLAPSE_SPAN hinweg zusammen
  */
 export function tubeHw(t: HiveTube, y: number, time: number, collapseY?: number): number {
-  let hw = tubeHw0(t, y);
+  // die Wände atmen: weiten und verengen sich langsam um wenige Prozent
+  let hw = tubeHw0(t, y) * (1 + HIVE_BREATH * Math.sin(time * 0.9 + y * 0.004));
   for (const g of t.gates) { const k = gateClose(g, time); if (k > 0) hw *= 1 - HIVE_GATE_PINCH * k * Math.exp(-(((y - g.y) / HIVE_GATE_SPAN) ** 2)); }
   if (collapseY != null) hw *= smooth(collapseY, collapseY + HIVE_COLLAPSE_SPAN, y);
   return hw;
+}
+
+/** Ausbuchtung einer Seitenkammer an dieser Wand bei y (0 = keine) */
+export function pocketExtra(p: HivePocket, y: number): number {
+  const d = (y - p.y) / p.r;
+  return Math.abs(d) >= 1 ? 0 : p.depth * Math.pow(1 - d * d, 0.6);
+}
+
+/**
+ * halbe Breite einer Seite (−1 links, 1 rechts) mit Seitenkammern: open(i) – ist Kammer i offen (verschlossene zählen
+ * für die Kollision erst, wenn ihre Membran offen ist; gezeichnet werden sie immer, hinter der Membran)
+ */
+export function tubeSide(t: HiveTube, y: number, side: -1 | 1, time: number, collapseY: number | undefined, open: (i: number) => boolean): number {
+  let hw = tubeHw(t, y, time, collapseY), ex = 0;
+  for (const [i, p] of t.pockets.entries()) if (p.side === side && open(i)) ex = Math.max(ex, pocketExtra(p, y));
+  if (ex > 0 && collapseY != null) ex *= smooth(collapseY, collapseY + HIVE_COLLAPSE_SPAN, y);
+  return hw + ex;
 }
 
 /**
@@ -107,29 +166,32 @@ export function tubeHw(t: HiveTube, y: number, time: number, collapseY?: number)
  * Außenhülle (außer open: die Öffnung ist frei, bei der Flucht). hit: Seite der berührten Wand (−1 links, 1 rechts,
  * 0 keine), depth: wie tief er in der Wand steckte
  */
-export function tubeClamp(t: HiveTube, x: number, y: number, r: number, hwAt: (y: number) => number, open = false): { x: number; y: number; hit: -1 | 0 | 1; depth: number } {
+export function tubeClamp(t: HiveTube, x: number, y: number, r: number, hwAt: (y: number, side: -1 | 1) => number, open = false): { x: number; y: number; hit: -1 | 0 | 1; depth: number } {
   let hit: -1 | 0 | 1 = 0, depth = 0;
   if (y < t.capY + r) { depth = t.capY + r - y; y = t.capY + r; hit = 1; }
   if (!open && y > t.entryY - r) { depth = Math.max(depth, y - (t.entryY - r)); y = t.entryY - r; }
-  const cx = tubeCx(t, y), hw = Math.max(0, hwAt(y) - r), dx = x - cx;
+  const cx = tubeCx(t, y), dx = x - cx, sd: -1 | 1 = dx < 0 ? -1 : 1, hw = Math.max(0, hwAt(y, sd) - r);
   if (dx > hw) { depth = Math.max(depth, dx - hw); x = cx + hw; hit = 1; }
   else if (dx < -hw) { depth = Math.max(depth, -hw - dx); x = cx - hw; hit = -1; }
   return { x, y, hit, depth };
 }
 
 /** liegt der Punkt im Schlauch (mit Rand r)? Unterhalb der Öffnung ist freier Raum */
-export function inTube(t: HiveTube, x: number, y: number, r: number, hwAt: (y: number) => number): boolean {
+export function inTube(t: HiveTube, x: number, y: number, r: number, hwAt: (y: number, side: -1 | 1) => number): boolean {
   if (y > t.entryY) return true;
   if (y < t.capY) return false;
-  return Math.abs(x - tubeCx(t, y)) <= Math.max(0, hwAt(y) - r);
+  const dx = x - tubeCx(t, y);
+  return Math.abs(dx) <= Math.max(0, hwAt(y, dx < 0 ? -1 : 1) - r);
 }
 
-/** Logbuch aus dem eingewachsenen Split-Wrack (Fund im Hive): je Zeile ein Eintrag */
+/**
+ * Logbuch des Aufklärers „Kreuzotter“ (Haus Zyarth), in fünf Fragmenten über den Hive verteilt – zusammen ergeben sie,
+ * was mit der Besatzung geschah, und verraten die Schwachstelle des Kerns. Erste Zeile: Kopf, danach der Eintrag.
+ */
 export const HIVE_LOGS: string[] = [
-  [
-    'Logbuch Aufklärer „Kreuzotter“, Patrouille Haus Zyarth',
-    'Tag 3, 04:10 – Kanal zum Träger stumm. Die Wände werden wärmer, sobald wir die Scheinwerfer abblenden.',
-    'Tag 4 – Bordschütze Kesh hat zwei Kha’ak an der Wand gesehen, reglos. Sie reagieren nicht auf Funk. Wir fliegen langsam weiter.',
-    'Tag 4, später – Die Öffnung hinter uns ist kleiner geworden. Schub auf ein Drittel. Nicht die Wand berühren.',
-  ].join('\n'),
+  'Fragment 1/5 · Aufklärer „Kreuzotter“, Haus Zyarth\nTag 3, 04:10. Kanal zum Träger „Erbarmungslos“ stumm. Pilotin Vash, Bordschütze Kesh, Techniker Ilm an Bord. Die Wände werden wärmer, sobald wir die Scheinwerfer abblenden.',
+  'Fragment 2/5 · Aufklärer „Kreuzotter“\nTag 3, 09:40. Seitenkammer, zwei Kha’ak an der Wand. Keine Emissionen, kein Funk. Kesh will schießen, ich verbiete es. Wir gleiten vorbei, Abstand gut dreißig Meter. Sie bleiben still.',
+  'Fragment 3/5 · Aufklärer „Kreuzotter“\nTag 4, 01:15. Drei Knoten vor einer Membran, sie leuchten im Wechsel: einmal, zweimal, dreimal. Ilm hat sie in dieser Reihenfolge getroffen, die Membran ging auf. Dahinter Kristall, fast rein. Ilm ist dort geblieben, um zu messen.',
+  'Fragment 4/5 · Aufklärer „Kreuzotter“\nTag 4, 06:00. Die Sporen stören unsere Sensoren – und offenbar auch den Hive. Nach jeder Wolke wird das Pochen langsamer. Von Ilm seit vier Stunden nichts.',
+  'Fragment 5/5 · Aufklärer „Kreuzotter“\nTag 4, 11:52. Der Kern. An seiner Unterseite eine helle Naht, dort pocht es. Kesh ist mit der Rettungskapsel raus. Ich bleibe und markiere die Stelle. Wer das liest: auf die Naht zielen.',
 ];
