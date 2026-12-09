@@ -1259,6 +1259,8 @@ function jagged(a: [number, number], b: [number, number], amp: number, depth: nu
 
 /** Lichtkreis um den Jäger im Hive: darüber hinaus ist alles schwarz (nur der Scheinwerfer reicht weiter) */
 const HIVE_LIGHT_R = 620;
+/** Feldgröße der Karte im Kopf (Punkte) */
+const HIVE_MAP_CELL = 60;
 /** liegt der Punkt im Schlauch eines Nebengangs (ohne Endkammer)? – dort hat die Kammer keinen Saum */
 function nearBranchCorridor(b: { pts: [number, number][] }, x: number, y: number, hw: number): boolean {
   for (let i = 0; i < b.pts.length - 1; i++) {
@@ -1420,6 +1422,17 @@ export class ShooterGame implements MiniGame {
   private tissueT = 0;
   /** Wandschmuck im Hive: Kristallgruppen und Brutsäcke (Bilder), halb ins Gewebe eingewachsen */
   private hiveDecor: { x: number; y: number; img: string; size: number; rot: number }[] = [];
+  /** Karte im Kopf: gesehene Felder (HIVE_MAP_CELL Punkte) – das Radar zeigt nur sie */
+  private mapSeen: Uint8Array | null = null;
+  /** Ilms Plan: alle Felder im Labyrinth (einmal berechnet, wenn er gefunden ist) */
+  private mapPlan: Uint8Array | null = null;
+  private mapT = 0;
+  /** lebende Wand: wie lange der Jäger schon reglos im Gewebe hängt, und ob es ihn gerade festhält (Wandpunkt) */
+  private stickT = 0;
+  private grab: { x: number; y: number; t: number } | null = null;
+  /** Echo-Schläfer: folgt lautlos, solange er nicht im Licht ist; cd: bis er wieder auftaucht */
+  private echo: { x: number; y: number; lit: boolean } | null = null;
+  private echoCd = 0;
   private spores: { x: number; y: number; r: number; cd: number }[] = [];
   /** alle Fragmente gefunden: die Naht des Kerns ist bekannt (Kern nimmt mehr Schaden) */
   private coreWeak = false;
@@ -5556,6 +5569,8 @@ export class ShooterGame implements MiniGame {
     const inPocket = (i: number, y: number, f: number) => { const p = t.pockets[i]; return tubeCx(t, y) + p.side * (tubeHw0(t, y) + pocketExtra(p, y) * f); };
     // Funde: in Kammern tief drinnen, sonst an der Wand des Hauptschlauchs (das letzte Fragment in der Kernkammer)
     this.hiveDecor = this.makeHiveDecor();
+    this.mapSeen = new Uint8Array(Math.ceil(t.WW / HIVE_MAP_CELL) * Math.ceil(t.WH / HIVE_MAP_CELL));
+    this.mapPlan = null; this.grab = null; this.stickT = 0; this.echo = null; this.echoCd = 25;
     this.relics = t.relics.map((rl) => ({ x: rl.x != null ? rl.x : rl.pocket != null ? inPocket(rl.pocket, rl.y, 0.6) : wall(rl.y, rl.side, 22), y: rl.y, kind: rl.kind, log: rl.log, side: rl.side, got: false }));
     // Schläfernest: zwei Schläfer in der Kammer
     for (const [i, p] of t.pockets.entries()) if (p.content === 'nest') for (const dy of [-70, 70]) this.addSleeper('kj', inPocket(i, p.y + dy, 0.35), p.y + dy, p.side);
@@ -5600,6 +5615,9 @@ export class ShooterGame implements MiniGame {
     this.banner = this.bannerMax = 2.4;
     this.bannerText = 'FLUCHT';
     this.bannerSub = 'Der Hive stürzt ein – hinaus durch die Öffnung!';
+    // anderer Rückweg: die Verwachsungen reißen auf, dafür schließen sich die Umwege
+    for (const [i, b] of t.branches.entries()) if (b.kind === 'loop') this.branchGoal[i] = 0;
+    sfx.flesh(1);
     this.score.add(1000, 'Kern zerstört');
     this.shake = Math.max(this.shake, 0.8);
     sfx.alarm();
@@ -5692,6 +5710,7 @@ export class ShooterGame implements MiniGame {
       sfx.flesh(0.18);
       for (let k = 0; k < 2; k++) this.fx.add({ x: this.px + (Math.random() - 0.5) * 20, y: this.py + (Math.random() - 0.5) * 20, vx: -this.pvx * 0.2 + (Math.random() - 0.5) * 50, vy: -this.pvy * 0.2 + (Math.random() - 0.5) * 50, color: Math.random() < 0.5 ? '#8a3a8a' : '#5a2a6a', size: 1.5 + Math.random() * 2, kind: 'spark', max: 0.7, drag: 2.5 });
     }
+    this.updateHiveMind(dt, hwAt, bo, cy);
     // Gegner bleiben im Labyrinth (Strukturen und Schläfer sitzen fest)
     for (const e of this.enemies) {
       if (e.parent || e.plat || e.hive || e.nest || e.sleep) continue;
@@ -5721,6 +5740,13 @@ export class ShooterGame implements MiniGame {
       else {
         this.score.add(400, 'Funde im Hive');
         this.logShow = { text: HIVE_LOGS[rl.log ?? 0], t: 0.4, hold: true };
+        // Ilms Plan: das Radar zeigt ab jetzt alle Gänge
+        if (rl.log === 2) {
+          const C = HIVE_MAP_CELL, W = Math.ceil(t.WW / C), H = Math.ceil(t.WH / C), plan = new Uint8Array(W * H);
+          const hw = (y: number, sd: -1 | 1) => this.sideAt(y, sd), open = (i: number) => (t.branches[i].kind === 'false' ? 0 : 1);
+          for (let gy = 0; gy < H; gy++) for (let gx = 0; gx < W; gx++) if (inMaze(t, (gx + 0.5) * C, (gy + 0.5) * C, 0, hw, open)) plan[gy * W + gx] = 1;
+          this.mapPlan = plan;
+        }
         this.keys.clear(); this.mouseFire = false;
         const n = this.relics.filter((q) => q.kind === 'log' && q.got).length;
         // alle Fragmente: die Naht des Kerns ist bekannt
@@ -6025,6 +6051,30 @@ export class ShooterGame implements MiniGame {
       const R0 = tubeHw0(T, z) + 150;
       ctx.save(); ctx.translate(tubeCx(T, z), z); ctx.rotate(z * 0.01);
       ctx.drawImage(seal, -R0, -R0 * 0.8, R0 * 2, R0 * 1.6);
+      ctx.restore();
+    }
+    // Echo-Schläfer: dunkle Gestalt eines Kha'ak-Jägers, immer zum Jäger gewandt (nur im Licht zu sehen)
+    if (this.echo) {
+      const model = this.enemies.find((q) => q.sleep), spr = model ? enemySprite(this.spriteKey(model), 'khaak') : null;
+      if (spr && model) {
+        const sz = model.r * spr.scale;
+        ctx.save(); ctx.translate(this.echo.x, this.echo.y); ctx.rotate(Math.atan2(this.py - this.echo.y, this.px - this.echo.x) + Math.PI / 2);
+        ctx.globalAlpha = 0.85; ctx.filter = 'brightness(0.45)';
+        ctx.drawImage(spr.img, -sz / 2, -sz / 2 - spr.oy * sz, sz, sz);
+        ctx.restore();
+      }
+    }
+    // lebende Wand: Fasern vom Gewebe zum Jäger
+    if (this.grab) {
+      const g = this.grab, n = 5;
+      ctx.save(); ctx.lineCap = 'round';
+      for (let k = 0; k < n; k++) {
+        const off = (k - (n - 1) / 2) * 16, w = Math.sin(time * 6 + k) * 10, tx = this.px + (Math.random() - 0.5) * 6, ty = this.py + (Math.random() - 0.5) * 6;
+        const nx = -(ty - g.y), ny = tx - g.x, nl = Math.hypot(nx, ny) || 1;
+        ctx.strokeStyle = k % 2 ? 'rgba(90,30,90,0.9)' : 'rgba(140,60,140,0.85)'; ctx.lineWidth = 3 - Math.abs(off) / 20;
+        ctx.beginPath(); ctx.moveTo(g.x + (nx / nl) * off, g.y + (ny / nl) * off);
+        ctx.quadraticCurveTo((g.x + tx) / 2 + (nx / nl) * (off + w), (g.y + ty) / 2 + (ny / nl) * (off + w), tx, ty); ctx.stroke();
+      }
       ctx.restore();
     }
     // Wandschmuck: Kristallgruppen und Brutsäcke, halb ins Gewebe eingewachsen
@@ -6351,6 +6401,15 @@ export class ShooterGame implements MiniGame {
       ctx.fillStyle = rgba('#e8fbff', 0.5 + 0.5 * b);
       ctx.beginPath(); ctx.arc(nd.x, nd.y, 5, 0, Math.PI * 2); ctx.fill();
     }
+    // Echo-Schläfer im Dunkeln: nur zwei schwache Augen
+    if (this.echo && !this.echo.lit && Math.hypot(this.echo.x - this.px, this.echo.y - this.py) < 900) {
+      const e = this.echo, a = Math.atan2(this.py - e.y, this.px - e.x), b = 0.35 + 0.2 * Math.sin(time * 1.3);
+      for (const s2 of [-1, 1]) {
+        const ex = e.x + Math.cos(a) * 8 + Math.cos(a + Math.PI / 2) * s2 * 6, ey = e.y + Math.sin(a) * 8 + Math.sin(a + Math.PI / 2) * s2 * 6;
+        ctx.fillStyle = rgba('#ff4d6a', b); ctx.beginPath(); ctx.arc(ex, ey, 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = rgba('#ff4d6a', b * 0.25); ctx.beginPath(); ctx.arc(ex, ey, 8, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     // Sporenwolken: schwebende, grünlich glimmende Teilchen (nach dem Durchfliegen blass, bis sie nachgewachsen sind)
     for (const sp of this.spores) {
       if (Math.abs(sp.y - this.py) > 1200) continue;
@@ -6580,6 +6639,75 @@ export class ShooterGame implements MiniGame {
       out.push({ x: tubeCx(t, y) + p.side * (tubeHw0(t, y) + pocketExtra(p, y) * f), y, img: `hive-brut-${'abc'[(i + Math.round(f * 10)) % 3]}`, size: 110, rot: h(y) * 6 });
     }
     return out;
+  }
+
+  /**
+   * Karte im Kopf, lebende Wand und Echo-Schläfer:
+   * - Karte: was im Licht lag, merkt sich das Radar (Felder im Labyrinth)
+   * - Wand: wer reglos im weichen Gewebe hängt, wird nach 1,5 s von Fasern gehalten – sie bremsen und machen unruhig, bis
+   *   man sich losreißt
+   * - Echo: ein Kha'ak-Jäger folgt lautlos, solange er nicht im Licht ist; im Licht erstarrt er. Erreicht er den Jäger,
+   *   schlägt er zu und verschwindet
+   */
+  private updateHiveMind(dt: number, hwAt: (y: number, sd: -1 | 1) => number, bo: (i: number) => number, cy: number | undefined): void {
+    const t = this.tube!;
+    // Karte
+    this.mapT -= dt;
+    if (this.mapSeen && this.mapT <= 0) {
+      this.mapT = 0.25;
+      const C = HIVE_MAP_CELL, W = Math.ceil(t.WW / C), R = 520;
+      for (let gy = Math.max(0, Math.floor((this.py - R) / C)); gy <= Math.floor((this.py + R) / C); gy++) for (let gx = Math.max(0, Math.floor((this.px - R) / C)); gx < W && gx <= Math.floor((this.px + R) / C); gx++) {
+        const k = gy * W + gx;
+        if (this.mapSeen[k] || k >= this.mapSeen.length) continue;
+        const x = (gx + 0.5) * C, y = (gy + 0.5) * C, d = Math.hypot(x - this.px, y - this.py);
+        const inCone = d < R && Math.abs(Math.atan2(Math.sin(Math.atan2(y - this.py, x - this.px) - this.aimA), Math.cos(Math.atan2(y - this.py, x - this.px) - this.aimA))) < 0.62;
+        if ((d < 300 || inCone) && inMaze(t, x, y, 0, hwAt, bo, cy)) this.mapSeen[k] = 1;
+      }
+    }
+    // lebende Wand
+    const speed = Math.hypot(this.pvx, this.pvy), inLip = mazeClamp(t, this.px, this.py, 58, hwAt, bo, cy, this.hiveEsc);
+    this.stickT = inLip.hit && speed < 45 ? this.stickT + dt : Math.max(0, this.stickT - dt * 3);
+    if (!this.grab && this.stickT > 1.5) {
+      const dx = inLip.x - this.px, dy = inLip.y - this.py, dl = Math.hypot(dx, dy) || 1;
+      this.grab = { x: this.px - (dx / dl) * 60, y: this.py - (dy / dl) * 60, t: 0 };
+      sfx.flesh(0.7);
+    }
+    if (this.grab) {
+      this.grab.t += dt;
+      this.pvx *= Math.max(0, 1 - 2.6 * dt); this.pvy *= Math.max(0, 1 - 2.6 * dt);
+      this.stir(3 * dt);
+      // losgerissen: weit genug weg vom Haltepunkt
+      if (Math.hypot(this.px - this.grab.x, this.py - this.grab.y) > 140 || this.hiveEsc) {
+        for (let k = 0; k < 10; k++) this.fx.add({ x: this.px, y: this.py, vx: (Math.random() - 0.5) * 140, vy: (Math.random() - 0.5) * 140, color: Math.random() < 0.5 ? '#8a3a8a' : '#5a2a6a', size: 2 + Math.random() * 2, kind: 'spark', max: 0.8, drag: 2 });
+        sfx.flesh(0.8);
+        this.grab = null; this.stickT = 0;
+      }
+    }
+    // Echo-Schläfer
+    const prog = (t.entryY - this.py) / (t.entryY - t.coreY);
+    this.echoCd -= dt;
+    if (!this.echo && this.echoCd <= 0 && prog > 0.2 && !this.hiveEsc && this.enemies.some((e) => e.sleep)) {
+      // taucht hinter dem Jäger auf, außer Sicht
+      const y = Math.min(t.entryY - 100, this.py + 620), q = mazeClamp(t, tubeCx(t, y), y, 20, hwAt, bo, cy);
+      this.echo = { x: q.x, y: q.y, lit: false };
+    }
+    if (this.echo) {
+      const e = this.echo, d = Math.hypot(this.px - e.x, this.py - e.y);
+      const ang = Math.atan2(e.y - this.py, e.x - this.px), da = Math.abs(Math.atan2(Math.sin(ang - this.aimA), Math.cos(ang - this.aimA)));
+      e.lit = d < 300 || (d < HIVE_LIGHT_R && da < 0.6);
+      if (!e.lit) {
+        const sp = 95 * HIVE_SLOW * 2;
+        // gleitet lautlos auch durch das Gewebe – an keine Wand gebunden
+        e.x += ((this.px - e.x) / Math.max(1, d)) * sp * dt; e.y += ((this.py - e.y) / Math.max(1, d)) * sp * dt;
+      }
+      if (d < 45) {
+        this.damagePlayer(6 + this.level * 2, 0.6, [e.x, e.y]);
+        this.stir(28); this.shake = Math.max(this.shake, 0.5); this.beatPulse = 1;
+        sfx.flesh(1); sfx.heartbeat(1);
+        for (let k = 0; k < 16; k++) this.fx.add({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 220, vy: (Math.random() - 0.5) * 220, color: Math.random() < 0.5 ? '#c08bff' : '#2a0f3a', size: 2 + Math.random() * 3, kind: 'spark', max: 0.7, drag: 2 });
+        this.echo = null; this.echoCd = 45 + this.r() * 25;
+      } else if (this.hiveEsc || d > 1600) { this.echo = null; this.echoCd = 30; }
+    }
   }
 
   /** Nebengänge: versteckte öffnen sich bei Annäherung, Scheingänge schließen sich kurz davor */
@@ -12506,6 +12634,20 @@ export class ShooterGame implements MiniGame {
       if (m > 1) { if (!edge) return null; rx /= m; ry /= m; }
       return [cx + rx, cy + ry];
     };
+    // Hive: Karte im Kopf – nur die gesehenen Gänge (bzw. alle, sobald Ilms Plan gefunden ist)
+    if (this.tube && this.mapSeen) {
+      const t = this.tube, C = HIVE_MAP_CELL, W = Math.ceil(t.WW / C), cs = C * sc + 0.6, seen = new Path2D(), plan = new Path2D();
+      for (let gy = Math.max(0, Math.floor((this.py - RADAR) / C)); gy <= Math.floor((this.py + RADAR) / C); gy++) for (let gx = Math.max(0, Math.floor((this.px - RADAR) / C)); gx < W && gx <= Math.floor((this.px + RADAR) / C); gx++) {
+        const k = gy * W + gx, x = gx * C, y = gy * C;
+        if (k >= this.mapSeen.length) continue;
+        const p = pos(x, y);
+        if (!p) continue;
+        if (this.mapSeen[k]) seen.rect(p[0], p[1], cs, cs);
+        else if (this.mapPlan?.[k]) plan.rect(p[0], p[1], cs, cs);
+      }
+      ctx.fillStyle = 'rgba(180,107,255,0.16)'; ctx.fill(plan);
+      ctx.fillStyle = 'rgba(180,107,255,0.38)'; ctx.fill(seen);
+    }
     // Kartenrand und Bildausschnitt
     ctx.strokeStyle = 'rgba(110,220,205,0.18)';
     ctx.strokeRect(cx + (0 - this.px) * sc, cy + (0 - this.py) * sc, this.WW * sc, this.WH * sc);

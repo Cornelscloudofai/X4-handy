@@ -342,7 +342,7 @@ export function mazeClamp(t: HiveTube, x: number, y: number, r: number, hwAt: (y
 export const HIVE_LOGS: string[] = [
   'Fragment 1/5 · Aufklärer „Kreuzotter“, Haus Zyarth\nTag 3, 04:10. Kanal zum Träger „Erbarmungslos“ stumm. Pilotin Vash, Bordschütze Kesh, Techniker Ilm an Bord. Die Wände werden wärmer, sobald wir die Scheinwerfer abblenden.',
   'Fragment 2/5 · Aufklärer „Kreuzotter“\nTag 3, 09:40. Seitenkammer, zwei Kha’ak an der Wand. Keine Emissionen, kein Funk. Kesh will schießen, ich verbiete es. Wir gleiten vorbei, Abstand gut dreißig Meter. Sie bleiben still.',
-  'Fragment 3/5 · Aufklärer „Kreuzotter“\nTag 4, 01:15. Drei Knoten vor einer Membran, sie leuchten im Wechsel: einmal, zweimal, dreimal. Ilm hat sie in dieser Reihenfolge getroffen, die Membran ging auf. Dahinter Kristall, fast rein. Ilm ist dort geblieben, um zu messen.',
+  'Fragment 3/5 · Aufklärer „Kreuzotter“\nTag 4, 01:15. Drei Knoten vor einer Membran, sie leuchten im Wechsel: einmal, zweimal, dreimal. Ilm ist in dieser Reihenfolge darübergeflogen, die Membran ging auf. Dahinter Kristall, fast rein. Ilm hat bis hier jeden Gang kartiert – Plan liegt bei. Er ist geblieben, um zu messen.',
   'Fragment 4/5 · Aufklärer „Kreuzotter“\nTag 4, 06:00. Die Sporen stören unsere Sensoren – und offenbar auch den Hive. Nach jeder Wolke wird das Pochen langsamer. Von Ilm seit vier Stunden nichts.',
   'Fragment 5/5 · Aufklärer „Kreuzotter“\nTag 4, 11:52. Der Kern. An seiner Unterseite eine helle Naht, dort pocht es. Kesh ist mit der Rettungskapsel raus. Ich bleibe und markiere die Stelle. Wer das liest: auf die Naht zielen.',
 ];

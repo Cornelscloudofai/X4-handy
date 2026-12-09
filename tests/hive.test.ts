@@ -254,6 +254,54 @@ describe('Tiefe: Kammern, Rätsel, Sporen, Fragmente', () => {
     expect(g.branchOpen[fi]).toBeLessThan(0.01);
   });
 
+  it('Flucht: die Umwege schließen sich (anderer Rückweg)', () => {
+    const g = game() as G & { branchOpen: number[]; startEscape(): void };
+    const li = g.tube.branches.findIndex((b) => b.kind === 'loop');
+    expect(g.branchOpen[li]).toBe(1);
+    g.startEscape();
+    for (let i = 0; i < 90; i++) { g.hull = g.shield = 100; g.update(DT); }
+    expect(g.branchOpen[li]).toBeLessThan(0.05);
+  });
+
+  it('Karte im Kopf: das Radar merkt sich Gesehenes; Ilms Plan zeigt alles', () => {
+    const g = game() as G & { mapSeen: Uint8Array; mapPlan: Uint8Array | null };
+    for (let i = 0; i < 30; i++) g.update(DT);
+    const seen = g.mapSeen.reduce((a, v) => a + v, 0);
+    expect(seen).toBeGreaterThan(10);
+    expect(seen).toBeLessThan(g.mapSeen.length / 10);
+    openAll(g);
+    g.pocketOpen.fill(true);
+    const r = g.relics.find((q) => (q as { log?: number }).log === 2)!;
+    g.px = r.x; g.py = r.y; g.update(DT);
+    expect(g.mapPlan).not.toBeNull();
+    expect(g.mapPlan!.reduce((a, v) => a + v, 0)).toBeGreaterThan(seen * 5);
+  });
+
+  it('lebende Wand: reglos im Gewebe hält es den Jäger fest, losreißen befreit', () => {
+    const g = game() as G & { grab: unknown };
+    const y = g.tube.entryY - 900, x = tubeCx(g.tube, y) + g.sideAt(y, 1) - 50;
+    for (let i = 0; i < 120; i++) { g.px = x; g.py = y; g.pvx = g.pvy = 0; g.hull = g.shield = 100; g.update(DT); }
+    expect(g.grab).not.toBeNull();
+    g.pvx = 300; g.update(DT); expect(g.pvx).toBeLessThan(300);
+    g.px = x - 200; g.update(DT);
+    expect(g.grab).toBeNull();
+  });
+
+  it('Echo-Schläfer: folgt im Dunkeln, erstarrt im Licht', () => {
+    const g = game() as G & { echo: { x: number; y: number; lit: boolean } | null; echoCd: number; aimA: number };
+    const y = g.tube.entryY - (g.tube.entryY - g.tube.coreY) * 0.4, x = tubeCx(g.tube, y);
+    g.echoCd = 0; g.px = x; g.py = y; g.pvx = g.pvy = 0; g.aimA = -Math.PI / 2; g.update(DT);
+    expect(g.echo).not.toBeNull();
+    const e = g.echo!, d0 = Math.hypot(e.x - g.px, e.y - g.py);
+    for (let i = 0; i < 30; i++) { g.px = x; g.py = y; g.pvx = g.pvy = 0; g.aimA = -Math.PI / 2; g.update(DT); }
+    const d1 = Math.hypot(g.echo!.x - g.px, g.echo!.y - g.py);
+    expect(d1).toBeLessThan(d0 - 20);
+    // umdrehen: Scheinwerfer auf ihn – er steht still
+    const ex = g.echo!.x, ey = g.echo!.y;
+    for (let i = 0; i < 30; i++) { g.px = x; g.py = y; g.pvx = g.pvy = 0; g.aimA = Math.atan2(g.echo!.y - y, g.echo!.x - x); g.update(DT); }
+    if (Math.hypot(ex - x, ey - y) < 600) expect(Math.hypot(g.echo!.x - ex, g.echo!.y - ey)).toBeLessThan(2);
+  });
+
   it('Sporenwolke dämpft die Unruhe', () => {
     const g = game();
     g.stir(60);
