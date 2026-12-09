@@ -171,6 +171,22 @@ describe('Der schlafende Hive', () => {
     expect(g.logShow?.text).toContain('Kreuzotter');
   });
 
+  it('Logbuch lesen: die Zeit steht, bis man tippt', () => {
+    const g = game() as G & { time: number; pointerDown(id: number, x: number, y: number): void };
+    const w = g.relics.find((q) => q.kind === 'log')!;
+    g.px = w.x; g.py = w.y;
+    g.update(DT);
+    const t0 = g.time, y0 = g.py;
+    g.pvy = -200;
+    for (let i = 0; i < 30; i++) g.update(DT);
+    expect(g.time).toBe(t0);
+    expect(g.py).toBe(y0);
+    g.pointerDown(1, 10, 10);
+    for (let i = 0; i < 30; i++) g.update(DT);
+    expect(g.time).toBeGreaterThan(t0);
+    expect(g.logShow).toBeNull();
+  });
+
   it('halbes Tempo für alle im Hive', () => {
     const g = game();
     const s = new ShooterGame({ level: 1, seed: 3, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship: 'mamba' } } as never, 'khaak') as unknown as G;
@@ -211,7 +227,7 @@ describe('Tiefe: Kammern, Rätsel, Sporen, Fragmente', () => {
     const core = g.enemies.find((e) => e.nest)!;
     // (die verschlossene Kammer erst öffnen – vorher schiebt ihre Membran den Jäger hinaus)
     g.pocketOpen.fill(true);
-    for (const rl of g.relics.filter((q) => q.kind === 'log')) { g.px = rl.x; g.py = rl.y; g.update(DT); }
+    for (const rl of g.relics.filter((q) => q.kind === 'log')) { g.px = rl.x; g.py = rl.y; g.update(DT); g.logShow = null; }
     expect(g.coreWeak).toBe(true);
     // Brutöffnungen weg (sonst schützt ein Schild den Kern)
     g.enemies = g.enemies.filter((e) => !e.parent);

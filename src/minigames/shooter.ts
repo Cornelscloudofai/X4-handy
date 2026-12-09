@@ -9,6 +9,7 @@
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
 import { playGameTrack, playOneOf, type GameTrack, type LoopPoints } from '../audio/music';
+import { playHiveMusic, type HiveTrack } from '../audio/hiveMusic';
 import invasionUrl from '../assets/music/kampf-invasion.mp3';
 import armadaUrl from '../assets/music/kampf-hegemonie-iron-armada.mp3';
 import chitinUrl from '../assets/music/kampf-khaak-chitin-crystal.mp3';
@@ -1192,6 +1193,8 @@ export class ShooterGame implements MiniGame {
   /** Wertung zum Nachlesen: Sterne nach Frachter-Hülle (Endlos: nach Wellen), Punkte für Abschüsse und das Ziel */
   /** Kampfmusik „Invasion“: startet mit dem Spiel, pausiert mit ihm und blendet am Ende aus */
   private track: GameTrack | null = null;
+  /** eigene, live erzeugte Musik im Hive (folgt der Unruhe) */
+  private hiveTrack: HiveTrack | null = null;
   /** Pause zum Umsehen: Kamera frei (vorige Kameraart wird gemerkt), Sticks und Feuer los */
   private looking = false;
   private lookPrev: 'schiff' | 'auto' | 'frei' | null = null;
@@ -1215,12 +1218,14 @@ export class ShooterGame implements MiniGame {
     if (p === 'play') {
       if (this.track) this.track.resume();
       // Kampfmusik je Gegner; die Stücke laufen mit überblendeter Schleife (Schleifenpunkte auf Taktgrenzen, siehe COMBAT_LOOPS)
+      // im Hive: ruhige, live erzeugte Musik statt Kampfmusik
+      else if (this.mission === 'hive') this.track = this.hiveTrack = playHiveMusic(0.6);
       else if (this.side === 'heg') this.track = playGameTrack(armadaUrl, 0.7, COMBAT_LOOPS.armada);
       else if (this.side === 'khaak') this.track = playOneOf('kampf-khaak', [chitinUrl, swarmUrl, hiveUrl], 0.7, { [chitinUrl]: COMBAT_LOOPS.chitin, [swarmUrl]: COMBAT_LOOPS.swarm, [hiveUrl]: COMBAT_LOOPS.hive });
       else this.track = playGameTrack(invasionUrl, 0.7, COMBAT_LOOPS.invasion);
     }
     else if (p === 'pause') this.track?.pause();
-    else { this.track?.stop(3); this.track = null; }
+    else { this.track?.stop(3); this.track = null; this.hiveTrack = null; }
     // keine Taste und kein Feuer „hängen“ lassen, wenn das Spiel unterbrochen wird
     if (p !== 'play') { this.keys.clear(); this.mouseFire = false; }
     // Pause beendet das Anordnen der Tasten
@@ -1316,7 +1321,8 @@ export class ShooterGame implements MiniGame {
   /** unheimliche Ereignisse: Zeit bis zum nächsten, das laufende */
   private eventT = 12;
   private hEvent: { kind: 'schatten' | 'augen' | 'funk' | 'licht'; t: number; x: number; y: number; e?: Enemy } | null = null;
-  private logShow: { text: string; t: number } | null = null;
+  /** angezeigtes Logbuch-Fragment: hold = das Spiel steht, bis man tippt; danach blendet es über t s aus */
+  private logShow: { text: string; t: number; hold: boolean } | null = null;
   /** geweckte Schläfer an den Wänden (ohne Kernwache) */
   private woken = 0;
   /** Würfel nur für Raketen-Eigenarten und Turmversatz (eigene Folge, damit der Rundenablauf gleich bleibt) */
@@ -1593,6 +1599,8 @@ export class ShooterGame implements MiniGame {
   private wave = -1;
   private waveT = 0;
   private banner = 0;
+  /** Anzeigedauer des Banners (für das Einblenden) */
+  private bannerMax = 2.4;
   private bannerText = '';
   private bannerSub = '';
   private kills = 0;
@@ -2636,6 +2644,7 @@ export class ShooterGame implements MiniGame {
     if (this.layEdit) { this.layDown(id, x, y); return; }
     if (id !== MOUSE_ID && this.pc) { this.pc = false; this.keys.clear(); this.mouseFire = false; }
     if (this.choosing) { this.pickCardAt(x, y); return; }
+    if (this.logShow?.hold) { this.closeLog(); return; }
     if (this.tac) { this.tacTap(x, y); return; }
     const [rx, ry, rw, rh] = this.radarRect;
     if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) { this.openTac(); return; }
@@ -3086,6 +3095,7 @@ export class ShooterGame implements MiniGame {
   key(code: string, down: boolean, repeat: boolean): boolean {
     if (code === '*') { this.keys.clear(); this.mouseFire = false; return false; }
     if (!down) { this.keys.delete(code); return MOVE_KEYS.has(code); }
+    if (this.logShow?.hold) { if (!repeat) this.closeLog(); return true; }
     if (MOVE_KEYS.has(code)) { this.usePc(); this.keys.add(code); return true; }
     if (repeat) return code === 'Space' || code === 'KeyR';
     if (code === 'Space') { this.usePc(); this.doSpecial(); return true; }
@@ -4166,7 +4176,7 @@ export class ShooterGame implements MiniGame {
     if (this.mode === 'endless' && this.fY - LEG < MAP_PAD) this.shiftWorld(LEG * 3);
     // nächster Streckenabschnitt
     if (this.moving) this.fGoal = Math.max(MAP_PAD, this.fY - LEG);
-    this.banner = 2.4;
+    this.banner = this.bannerMax = 2.4;
     this.section = this.mode === 'endless' ? this.sectionPlan[this.wave % this.sectionPlan.length] : this.sectionPlan[this.wave] ?? 'none';
     // im Wrackfeld, am Nest und beim Überfall keine Felsen oder Minen (eigene Hindernisse genug)
     if ((this.mission === 'bergung' || this.mission === 'nest' || this.mission === 'ueberfall') && !fogTest()) this.section = 'none';
@@ -5470,7 +5480,7 @@ export class ShooterGame implements MiniGame {
     this.hiveEsc = true;
     this.escT = 0;
     this.collapseY = t.capY - HIVE_COLLAPSE_SPAN;
-    this.banner = 2.4;
+    this.banner = this.bannerMax = 2.4;
     this.bannerText = 'FLUCHT';
     this.bannerSub = 'Der Hive stürzt ein – hinaus durch die Öffnung!';
     this.score.add(1000, 'Kern zerstört');
@@ -5575,7 +5585,8 @@ export class ShooterGame implements MiniGame {
       if (rl.kind === 'kristall') { this.score.add(250, 'Funde im Hive'); this.floats.add(rl.x, rl.y - 30, 'Kristallnest +250', '#9ff0ff', 13); }
       else {
         this.score.add(400, 'Funde im Hive');
-        this.logShow = { text: HIVE_LOGS[rl.log ?? 0], t: 11 };
+        this.logShow = { text: HIVE_LOGS[rl.log ?? 0], t: 0.4, hold: true };
+        this.keys.clear(); this.mouseFire = false;
         const n = this.relics.filter((q) => q.kind === 'log' && q.got).length;
         // alle Fragmente: die Naht des Kerns ist bekannt
         if (n >= HIVE_FRAGMENTS && !this.coreWeak) { this.coreWeak = true; this.score.add(1000, 'Funde im Hive'); this.floats.add(this.px, this.py - 60, 'Alle Fragmente: Schwachstelle des Kerns bekannt', '#ffd27a', 14); }
@@ -5583,7 +5594,8 @@ export class ShooterGame implements MiniGame {
       }
       sfx.pickup();
     }
-    if (this.logShow) { this.logShow.t -= dt; if (this.logShow.t <= 0) this.logShow = null; }
+    if (this.logShow && !this.logShow.hold) { this.logShow.t -= dt; if (this.logShow.t <= 0) this.logShow = null; }
+    this.hiveTrack?.tension(this.unrest / 100);
     // Leuchtknoten: Treffer in der richtigen Reihenfolge öffnen die Membran der verschlossenen Kammer, falsche lassen alle
     // erlöschen und machen den Hive unruhig
     for (const nd of this.nodes) nd.flash = Math.max(0, nd.flash - dt);
@@ -5591,11 +5603,13 @@ export class ShooterGame implements MiniGame {
       const lk = t.pockets.findIndex((q) => q.locked);
       if (!this.nodeHint && Math.hypot(this.nodes[1].x - this.px, this.nodes[1].y - this.py) < 520) {
         this.nodeHint = true;
-        this.floats.add(this.px, this.py - 50, 'Drei Knoten glimmen im Takt …', '#9ff0ff', 13);
+        this.bannerText = 'VERSCHLOSSENE KAMMER';
+        this.bannerSub = 'Leuchtknoten anschießen: erst den, der 1× blinkt, dann 2×, dann 3×';
+        this.banner = this.bannerMax = 6;
       }
       for (const b of this.bullets) {
         if (b.from !== 'p' || b.life <= 0) continue;
-        const nd = this.nodes.find((q) => !q.lit && Math.hypot(q.x - b.x, q.y - b.y) < 18);
+        const nd = this.nodes.find((q) => !q.lit && Math.hypot(q.x - b.x, q.y - b.y) < 28);
         if (!nd) continue;
         b.life = 0;
         if (nd.step === this.nodeNext) {
@@ -5612,7 +5626,7 @@ export class ShooterGame implements MiniGame {
           for (const q of this.nodes) { q.lit = false; q.flash = 0.4; }
           this.nodeNext = 0;
           this.stir(6);
-          this.floats.add(nd.x, nd.y - 30, 'Falsche Reihenfolge', '#ff9aa4', 12);
+          this.floats.add(nd.x, nd.y - 30, 'Falsche Reihenfolge – erst 1×, dann 2×, dann 3×', '#ff9aa4', 12);
         }
       }
     }
@@ -6019,8 +6033,15 @@ export class ShooterGame implements MiniGame {
   }
 
   /** Logbuch eines Fundes: Fenster unten über den Sticks, blendet ein und aus */
+  /** Fragment gelesen: weiterfliegen (Finger und Tasten neu ansetzen, nichts „hängt“) */
+  private closeLog(): void {
+    if (!this.logShow) return;
+    this.logShow.hold = false; this.logShow.t = 0.4;
+    this.keys.clear(); this.mouseFire = false; this.joy = null; this.aim = null;
+  }
+
   private drawHiveLog(ctx: CanvasRenderingContext2D): void {
-    const lg = this.logShow!, lines = lg.text.split('\n'), a = Math.min(1, lg.t, (9 - lg.t) * 3);
+    const lg = this.logShow!, lines = lg.text.split('\n'), a = lg.hold ? 1 : lg.t / 0.4;
     const w = Math.min(this.w - 24, 420), x = (this.w - w) / 2;
     ctx.save();
     ctx.globalAlpha = Math.max(0, a);
@@ -6032,7 +6053,7 @@ export class ShooterGame implements MiniGame {
       for (const word of l.split(' ')) { const nx = cur ? `${cur} ${word}` : word; if (ctx.measureText(nx).width > w - 24) { rows.push([cur, i === 0]); cur = word; } else cur = nx; }
       rows.push([cur, i === 0]);
     }
-    const h = 18 + rows.length * 15, y = TOP + 70;
+    const h = 36 + rows.length * 15, y = TOP + 70;
     ctx.fillStyle = 'rgba(6,3,12,0.88)';
     ctx.strokeStyle = 'rgba(255,210,122,0.45)';
     ctx.lineWidth = 1;
@@ -6042,6 +6063,11 @@ export class ShooterGame implements MiniGame {
       ctx.fillStyle = head ? '#ffd27a' : '#e4f3f0';
       ctx.font = head ? '600 12px "Chakra Petch", Barlow, sans-serif' : '500 11.5px Barlow, sans-serif';
       ctx.fillText(txt, x + 12, y + 20 + i * 15);
+    }
+    if (lg.hold) {
+      ctx.textAlign = 'right'; ctx.fillStyle = rgba('#ffd27a', 0.55 + 0.25 * Math.sin(performance.now() / 400));
+      ctx.font = '600 10.5px "Chakra Petch", Barlow, sans-serif';
+      ctx.fillText(this.pc ? 'TASTE DRÜCKEN – WEITER' : 'TIPPEN – WEITER', x + w - 12, y + h - 10);
     }
     ctx.restore();
   }
@@ -6335,6 +6361,8 @@ export class ShooterGame implements MiniGame {
       return;
     }
     if (this.choosing) return;
+    // Logbuch-Fragment lesen: die Zeit steht, bis man tippt
+    if (this.logShow?.hold) return;
     this.time += dt;
     this.score.update(dt);
     // Nebelschwaden vorab berechnen (eines je Sekunde, solange ein Nebelfeld ansteht), damit es beim Aufziehen nicht ruckelt
@@ -9715,7 +9743,7 @@ export class ShooterGame implements MiniGame {
     if (this.logShow) this.drawHiveLog(ctx);
     if (this.tac) this.drawTac(ctx);
     if (this.banner > 0) {
-      const a = Math.min(1, this.banner * 2) * Math.min(1, (2.4 - this.banner) * 4);
+      const a = Math.min(1, this.banner * 2) * Math.min(1, (this.bannerMax - this.banner) * 4);
       ctx.save();
       ctx.globalAlpha = a;
       ctx.textAlign = 'center';
