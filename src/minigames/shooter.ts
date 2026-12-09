@@ -381,6 +381,20 @@ interface TurretMem { tgt?: Enemy | EMissile | null; lvx?: number; lvy?: number;
 /** Turm für die Zielwahl: Rohrrichtung, Schwenktempo (rad/s), Geschosstempo (0 = Strahl/Lanze), Feuerfreigabe (rad) */
 interface TurretGun { a: number; turn: number; speed: number; tol: number }
 
+/** weiches Glutbild für die glimmenden Zellen der Hive-Wände (einmal je Farbe erzeugt) */
+const HIVE_GLOW = new Map<string, HTMLCanvasElement>();
+function hiveGlowSprite(color: string): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  let c = HIVE_GLOW.get(color);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, rgba(color, 1)); gr.addColorStop(1, rgba('#7a33d6', 0));
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  HIVE_GLOW.set(color, c);
+  return c;
+}
 /** Wirkdauer der Spezialfähigkeiten (s): Durchbrand (Waran), Nachbrenner, Waffenüberladung, Feuerleitung (Cobra) */
 const SPEER_T = 8, SPRINT_T = 2.5, OD_T = 3, FL_T = 8;
 /** Feuerleitung: Reichweite und Schwenktempo der Türme (Faktoren), Mehrschaden am markierten Ziel */
@@ -5559,7 +5573,7 @@ export class ShooterGame implements MiniGame {
       kg.addColorStop(0, rgba('#b45cff', 0.3 + 0.1 * beat)); kg.addColorStop(0.35, rgba('#6a2bb0', 0.08)); kg.addColorStop(1, rgba('#2a0f4a', 0));
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = kg;
-      ctx.fillRect(vx0, vy0, vx1 - vx0, yIn - vy0);
+      if (Math.abs(this.fY - (vy0 + vy1) / 2) < 1500 + (vy1 - vy0)) { ctx.beginPath(); ctx.arc(this.fX, this.fY, 1500, 0, Math.PI * 2); ctx.fill(); }
       // Sporen: schweben und glimmen (festes Raster, damit sie nicht springen)
       const cell = 150;
       for (let gy = Math.floor(vy0 / cell); gy <= Math.ceil(Math.min(yIn, vy1) / cell); gy++) for (let gx = Math.floor(vx0 / cell); gx <= Math.ceil(vx1 / cell); gx++) {
@@ -5581,8 +5595,10 @@ export class ShooterGame implements MiniGame {
         const cx = tubeCx(T, Math.min(y, T.entryY)), hw = this.tubeHwAt(Math.min(y, T.entryY)) + out;
         L.push([cx - hw, y]); R.push([cx + hw, y]);
       }
-      // Wand: festes, organisches Gewebe – dunkel in der Tiefe, zum Saum hin violett, mit Zellen und Glutpunkten
-      const wallFill = (pts: [number, number][], edgeX: number, sd: number) => {
+      // Wand: festes, organisches Gewebe – dunkel in der Tiefe, zum Saum hin violett, mit Zellen und Glutpunkten.
+      // Sparsam gezeichnet: die Tiefe als breite, weiche Striche entlang des Saums (statt je Streifen einen Verlauf), alle
+      // Zellen in einem Pfad, die glimmenden als fertiges Glutbild
+      const wallFill = (pts: [number, number][], edgeX: number) => {
         ctx.save();
         ctx.beginPath(); ctx.moveTo(edgeX, pts[0][1]);
         for (const [x, y] of pts) ctx.lineTo(x, y);
@@ -5590,34 +5606,30 @@ export class ShooterGame implements MiniGame {
         ctx.fillStyle = '#120720';
         ctx.fill();
         ctx.clip();
-        // Tiefe: zum Saum hin heller (je Stützpunkt ein waagerechter Verlauf, damit er den Windungen folgt)
-        for (let i = 0; i < pts.length - 1; i++) {
-          const [x, y] = pts[i], y2 = pts[i + 1][1];
-          const g = ctx.createLinearGradient(x, 0, x - sd * 170, 0);
-          g.addColorStop(0, '#4a1f78'); g.addColorStop(0.25, '#2a1145'); g.addColorStop(1, 'rgba(18,7,32,0)');
-          ctx.fillStyle = g;
-          ctx.fillRect(Math.min(x, x - sd * 170), y, 170, y2 - y + 1);
+        ctx.lineJoin = 'round';
+        const edge = new Path2D();
+        pts.forEach(([x, y], i) => (i ? edge.lineTo(x, y) : edge.moveTo(x, y)));
+        for (const [w, col] of [[300, 'rgba(42,17,69,0.5)'], [150, 'rgba(58,24,96,0.55)'], [50, 'rgba(74,31,120,0.6)']] as const) {
+          ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(edge);
         }
-        // Zellen: runde Kammern im Gewebe, einige glimmen
-        const cell = 46;
+        // Zellen: runde Kammern im Gewebe (ein Pfad), einige glimmen
+        const cell = 46, xs = pts.map((q) => q[0]), xa = Math.min(edgeX, ...xs), xb = Math.max(edgeX, ...xs);
+        const cells = new Path2D(), glow = hiveGlowSprite(this.hiveEsc ? '#ff8a5c' : '#c77dff');
+        ctx.globalCompositeOperation = 'lighter';
         for (let gy = Math.floor(pts[0][1] / cell); gy <= Math.ceil(pts[pts.length - 1][1] / cell); gy++) {
-          for (let gx = Math.floor(Math.min(edgeX, pts[0][0]) / cell) - 1; gx <= Math.ceil(Math.max(edgeX, ...pts.map((q) => q[0])) / cell) + 1; gx++) {
+          for (let gx = Math.floor(xa / cell) - 1; gx <= Math.ceil(xb / cell) + 1; gx++) {
             const h = hash(gx * 91 + gy * 37), x = (gx + 0.5 + (hash(gx + gy * 13) - 0.5) * 0.6) * cell, y = (gy + 0.5 + (hash(gy + gx * 17) - 0.5) * 0.6) * cell;
             const r = cell * (0.28 + h * 0.22);
-            ctx.strokeStyle = rgba('#6a2fb0', 0.22 + 0.15 * h); ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
-            if (h > 0.82) {
-              const a = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 2 + h * 30));
-              const gg = ctx.createRadialGradient(x, y, 0, x, y, r);
-              gg.addColorStop(0, rgba(this.hiveEsc ? '#ff8a5c' : '#c77dff', a)); gg.addColorStop(1, rgba('#7a33d6', 0));
-              ctx.fillStyle = gg;
-              ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-            }
+            cells.moveTo(x + r, y); cells.arc(x, y, r, 0, Math.PI * 2);
+            if (h > 0.82 && glow) { ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 2 + h * 30)); ctx.drawImage(glow, x - r, y - r, r * 2, r * 2); }
           }
         }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = 'rgba(106,47,176,0.3)'; ctx.lineWidth = 1.5; ctx.stroke(cells);
         ctx.restore();
       };
-      wallFill(L, vx0, 1); wallFill(R, vx1, -1);
+      wallFill(L, vx0); wallFill(R, vx1);
       // Kuppel oberhalb der Kammer
       if (vy0 < T.capY) { ctx.fillStyle = '#0c0517'; ctx.fillRect(vx0, vy0, vx1 - vx0, T.capY - vy0 + 2); }
       // Kristallzacken an der Wand: zeigen ins Innere
@@ -5735,7 +5747,9 @@ export class ShooterGame implements MiniGame {
    */
   private darkCv: HTMLCanvasElement | null = null;
   private drawHiveDark(ctx: CanvasRenderingContext2D, xf: DOMMatrix): void {
-    const k = Math.max(1, xf.a), W = Math.round(this.w * k), H = Math.round(this.h * k);
+    // weiche Maske ohne Einzelheiten: halbe CSS-Auflösung genügt (beim Hochskalieren geglättet) – spart auf dem Handy
+    // bei dreifacher Pixeldichte über 97 % der Bildpunkte je Bild
+    const k = 0.5, W = Math.round(this.w * k), H = Math.round(this.h * k);
     const cv = (this.darkCv ??= document.createElement('canvas'));
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     const g = cv.getContext('2d')!;
@@ -5763,6 +5777,8 @@ export class ShooterGame implements MiniGame {
     }
     ctx.save();
     ctx.setTransform(xf);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(cv, 0, 0, this.w, this.h);
     ctx.restore();
   }
@@ -9431,8 +9447,12 @@ export class ShooterGame implements MiniGame {
       ctx.globalAlpha = 1;
     } else {
       // eigener Schauplatz je Gegner: Himmel, fernes Objekt, Tiefenebenen und Staub
-      this.backdrop ??= new BattleBackdrop(this.side, this.bgSeed, this.mission);
-      this.backdrop.draw(ctx, this.w, this.h, this.camX + this.w / 2 / this.zoom, this.camY + this.h / 2 / this.zoom, this.zoom, t);
+      // im Hive verdeckt der dunkle Innenraum alles – die Kulisse nur, wenn die Öffnung nach draußen im Bild ist
+      if (this.tube && this.camY + this.h / this.zoom < this.tube.entryY - 60) { ctx.fillStyle = '#040109'; ctx.fillRect(0, 0, this.w, this.h); }
+      else {
+        this.backdrop ??= new BattleBackdrop(this.side, this.bgSeed, this.mission);
+        this.backdrop.draw(ctx, this.w, this.h, this.camX + this.w / 2 / this.zoom, this.camY + this.h / 2 / this.zoom, this.zoom, t);
+      }
     }
     ctx.save();
     if (this.shake > 0 && !document.documentElement.classList.contains('calm')) ctx.translate((Math.random() - 0.5) * 12 * this.shake, (Math.random() - 0.5) * 12 * this.shake);
