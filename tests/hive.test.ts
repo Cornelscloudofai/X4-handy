@@ -16,6 +16,8 @@ type G = {
   nodes: { x: number; y: number; step: number; lit: boolean }[]; pocketOpen: boolean[]; spores: { x: number; y: number }[]; coreWeak: boolean; sideAt(y: number, s: -1 | 1): number;
 };
 let store: Map<string, string>;
+/** alle Nebengänge öffnen (versteckte Nischen) */
+const openAll = (g: G) => { (g as unknown as { branchOpen: number[] }).branchOpen.fill(1); (g as unknown as { branchGoal: number[] }).branchGoal.fill(1); };
 beforeEach(() => {
   store = new Map();
   (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) };
@@ -164,6 +166,7 @@ describe('Der schlafende Hive', () => {
 
   it('Funde: Kristallnest bringt Punkte, das Wrack zeigt sein Logbuch', () => {
     const g = game();
+    openAll(g);
     const w = g.relics.find((q) => q.kind === 'log')!;
     g.px = w.x; g.py = w.y;
     g.update(DT);
@@ -173,6 +176,7 @@ describe('Der schlafende Hive', () => {
 
   it('Logbuch lesen: die Zeit steht, bis man tippt', () => {
     const g = game() as G & { time: number; pointerDown(id: number, x: number, y: number): void };
+    openAll(g);
     const w = g.relics.find((q) => q.kind === 'log')!;
     g.px = w.x; g.py = w.y;
     g.update(DT);
@@ -181,7 +185,13 @@ describe('Der schlafende Hive', () => {
     for (let i = 0; i < 30; i++) g.update(DT);
     expect(g.time).toBe(t0);
     expect(g.py).toBe(y0);
-    g.pointerDown(1, 10, 10);
+    // daneben tippen: nichts passiert
+    g.pointerDown(1, 10, 700);
+    for (let i = 0; i < 5; i++) g.update(DT);
+    expect(g.time).toBe(t0);
+    // auf den Kasten tippen: weiter
+    (g as unknown as { logRect: number[] }).logRect = [20, 100, 300, 120];
+    g.pointerDown(2, 100, 150);
     for (let i = 0; i < 30; i++) g.update(DT);
     expect(g.time).toBeGreaterThan(t0);
     expect(g.logShow).toBeNull();
@@ -216,6 +226,34 @@ describe('Tiefe: Kammern, Rätsel, Sporen, Fragmente', () => {
     expect(g.sideAt(p.y, side)).toBeGreaterThan(before + 100);
   });
 
+  it('Labyrinth: Verwachsung sperrt den Hauptschlauch, der Umweg führt vorbei; versteckte Gänge öffnen sich, Scheingänge schließen sich', () => {
+    const g = game() as G & { branchOpen: number[]; branchGoal: number[] };
+    const t = g.tube;
+    expect(t.seals.length).toBe(2);
+    // in der Verwachsung: man wird hinausgedrückt
+    const s0 = t.seals[0];
+    g.px = tubeCx(t, s0); g.py = s0; g.pvx = g.pvy = 0;
+    g.update(DT);
+    expect(Math.abs(g.py - s0)).toBeGreaterThan(60);
+    // im Umweg auf Höhe der Verwachsung: frei
+    const loop = t.branches.find((b) => b.kind === 'loop')!;
+    const mid = loop.pts[Math.floor(loop.pts.length / 2)];
+    g.px = mid[0]; g.py = mid[1]; g.update(DT);
+    expect(Math.hypot(g.px - mid[0], g.py - mid[1])).toBeLessThan(5);
+    // versteckt: zu, bis man nah an der Mündung ist
+    const hi = t.branches.findIndex((b) => b.kind === 'hidden'), hb = t.branches[hi];
+    expect(g.branchOpen[hi]).toBe(0);
+    g.px = tubeCx(t, hb.mouth[1]); g.py = hb.mouth[1];
+    for (let i = 0; i < 90; i++) { g.hull = g.shield = 100; g.pvx = g.pvy = 0; g.update(DT); }
+    expect(g.branchOpen[hi]).toBeGreaterThan(0.9);
+    // Scheingang: offen, schließt sich vor einem
+    const fi = t.branches.findIndex((b) => b.kind === 'false'), fb = t.branches[fi];
+    g.branchOpen[fi] = g.branchGoal[fi] = 1;
+    g.px = tubeCx(t, fb.mouth[1]); g.py = fb.mouth[1];
+    for (let i = 0; i < 60; i++) { g.hull = g.shield = 100; g.pvx = g.pvy = 0; g.update(DT); }
+    expect(g.branchOpen[fi]).toBeLessThan(0.01);
+  });
+
   it('Sporenwolke dämpft die Unruhe', () => {
     const g = game();
     g.stir(60);
@@ -230,6 +268,7 @@ describe('Tiefe: Kammern, Rätsel, Sporen, Fragmente', () => {
     const core = g.enemies.find((e) => e.nest)!;
     // (die verschlossene Kammer erst öffnen – vorher schiebt ihre Membran den Jäger hinaus)
     g.pocketOpen.fill(true);
+    openAll(g);
     for (const rl of g.relics.filter((q) => q.kind === 'log')) { g.px = rl.x; g.py = rl.y; g.update(DT); g.logShow = null; }
     expect(g.coreWeak).toBe(true);
     // Brutöffnungen weg (sonst schützt ein Schild den Kern)

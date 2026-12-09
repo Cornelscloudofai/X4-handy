@@ -18,7 +18,7 @@ import hiveUrl from '../assets/music/kampf-khaak-hive-cluster.mp3';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
-import { HIVE_FRAGMENTS, HIVE_LOGS, HIVE_SLOW, pocketExtra, tubeSide, UNREST_ALARM, UNREST_STIR, HIVE_COLLAPSE_SPAN, gateClose, inTube, makeTube, tubeClamp, tubeCx, tubeHw, tubeHw0, type HiveTube } from './hive';
+import { HIVE_FRAGMENTS, HIVE_LOGS, HIVE_SLOW, pocketExtra, tubeSide, UNREST_ALARM, UNREST_STIR, HIVE_COLLAPSE_SPAN, gateClose, inBranch, inMaze, makeTube, mazeClamp, tubeCx, tubeHw, tubeHw0, type HiveTube } from './hive';
 import { STICK_DEFAULT, STICK_LIMITS, resetStickSettings, setStickSettings, stickSettings, type StickSettings } from './stickSettings';
 import { nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
 import {
@@ -1178,6 +1178,15 @@ function jagged(a: [number, number], b: [number, number], amp: number, depth: nu
   return pts;
 }
 
+/** Lichtkreis um den Jäger im Hive: darüber hinaus ist alles schwarz (nur der Scheinwerfer reicht weiter) */
+const HIVE_LIGHT_R = 620;
+/** liegt der Punkt im Hauptschlauch (ohne Nebengänge)? */
+function inTubeAt(t: HiveTube, x: number, y: number, hwAt: (y: number, side: -1 | 1) => number): boolean {
+  if (y < t.capY || y > t.entryY) return false;
+  const dx = x - tubeCx(t, y);
+  return Math.abs(dx) < hwAt(y, dx < 0 ? -1 : 1) - 2;
+}
+
 /** unheimliche Ereignisse im Hive */
 type HiveEv = 'schatten' | 'augen' | 'funk' | 'licht' | 'spiegel' | 'phantom' | 'fluestern' | 'gang' | 'spur' | 'stoerung' | 'sterne' | 'blicke';
 
@@ -1316,6 +1325,9 @@ export class ShooterGame implements MiniGame {
   private nodeNext = 0;
   /** Knoten, über dem der Jäger gerade schwebt (-1: keiner) – jeder Überflug zählt einmal */
   private nodeIn = -1;
+  /** Nebengänge: Öffnung 0–1 und Ziel (versteckte gehen auf, Scheingänge zu) */
+  private branchOpen: number[] = [];
+  private branchGoal: number[] = [];
   private spores: { x: number; y: number; r: number; cd: number }[] = [];
   /** alle Fragmente gefunden: die Naht des Kerns ist bekannt (Kern nimmt mehr Schaden) */
   private coreWeak = false;
@@ -1328,6 +1340,8 @@ export class ShooterGame implements MiniGame {
   private hEvent: { kind: HiveEv; t: number; dur: number; x: number; y: number; e?: Enemy; side?: -1 | 1; pts?: { x: number; y: number; a: number }[]; txt?: string[] } | null = null;
   /** angezeigtes Logbuch-Fragment: hold = das Spiel steht, bis man tippt; danach blendet es über t s aus */
   private logShow: { text: string; t: number; hold: boolean } | null = null;
+  /** Lage des Logbuch-Kastens auf dem Bildschirm (zum Antippen) */
+  private logRect: [number, number, number, number] = [0, 0, 0, 0];
   /** geweckte Schläfer an den Wänden (ohne Kernwache) */
   private woken = 0;
   /** Würfel nur für Raketen-Eigenarten und Turmversatz (eigene Folge, damit der Rundenablauf gleich bleibt) */
@@ -2649,7 +2663,8 @@ export class ShooterGame implements MiniGame {
     if (this.layEdit) { this.layDown(id, x, y); return; }
     if (id !== MOUSE_ID && this.pc) { this.pc = false; this.keys.clear(); this.mouseFire = false; }
     if (this.choosing) { this.pickCardAt(x, y); return; }
-    if (this.logShow?.hold) { this.closeLog(); return; }
+    // Logbuch: nur ein Tipp auf den Kasten schließt ihn – daneben passiert nichts (kein versehentliches Wegklicken)
+    if (this.logShow?.hold) { const [lx, ly, lw, lh] = this.logRect; if (x >= lx && x <= lx + lw && y >= ly && y <= ly + lh) this.closeLog(); return; }
     if (this.tac) { this.tacTap(x, y); return; }
     const [rx, ry, rw, rh] = this.radarRect;
     if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) { this.openTac(); return; }
@@ -3100,7 +3115,7 @@ export class ShooterGame implements MiniGame {
   key(code: string, down: boolean, repeat: boolean): boolean {
     if (code === '*') { this.keys.clear(); this.mouseFire = false; return false; }
     if (!down) { this.keys.delete(code); return MOVE_KEYS.has(code); }
-    if (this.logShow?.hold) { if (!repeat) this.closeLog(); return true; }
+    if (this.logShow?.hold) { if (!repeat && (code === 'Enter' || code === 'Space' || code === 'NumpadEnter')) this.closeLog(); return true; }
     if (MOVE_KEYS.has(code)) { this.usePc(); this.keys.add(code); return true; }
     if (repeat) return code === 'Space' || code === 'KeyR';
     if (code === 'Space') { this.usePc(); this.doSpecial(); return true; }
@@ -5446,7 +5461,7 @@ export class ShooterGame implements MiniGame {
     // Punkt in einer Kammer: von der Grundwand aus ein Stück (f) in die Ausbuchtung
     const inPocket = (i: number, y: number, f: number) => { const p = t.pockets[i]; return tubeCx(t, y) + p.side * (tubeHw0(t, y) + pocketExtra(p, y) * f); };
     // Funde: in Kammern tief drinnen, sonst an der Wand des Hauptschlauchs (das letzte Fragment in der Kernkammer)
-    this.relics = t.relics.map((rl) => ({ x: rl.pocket != null ? inPocket(rl.pocket, rl.y, 0.6) : wall(rl.y, rl.side, 22), y: rl.y, kind: rl.kind, log: rl.log, side: rl.side, got: false }));
+    this.relics = t.relics.map((rl) => ({ x: rl.x != null ? rl.x : rl.pocket != null ? inPocket(rl.pocket, rl.y, 0.6) : wall(rl.y, rl.side, 22), y: rl.y, kind: rl.kind, log: rl.log, side: rl.side, got: false }));
     // Schläfernest: zwei Schläfer in der Kammer
     for (const [i, p] of t.pockets.entries()) if (p.content === 'nest') for (const dy of [-70, 70]) this.addSleeper('kj', inPocket(i, p.y + dy, 0.35), p.y + dy, p.side);
     // Sporenwolken: in der Sporenkammer und eine im Hauptschlauch
@@ -5455,6 +5470,8 @@ export class ShooterGame implements MiniGame {
     const lk = t.pockets.findIndex((p) => p.locked);
     this.nodes = lk < 0 ? [] : [-0.55, 0, 0.55].map((f, k) => { const p = t.pockets[lk], y = p.y + f * p.r; return { x: tubeCx(t, y) + p.side * (tubeHw0(t, y) - 85), y, step: t.nodeOrder[k], lit: false, flash: 0 }; });
     this.nodeNext = 0; this.nodeIn = -1;
+    this.branchOpen = t.branches.map((b) => (b.kind === 'hidden' ? 0 : 1));
+    this.branchGoal = [...this.branchOpen];
     this.bannerText = 'INS INNERE DES HIVES';
     this.bannerSub = 'Der Hive schläft – leise fliegen, Wände meiden, Schläfer nicht wecken';
   }
@@ -5551,30 +5568,40 @@ export class ShooterGame implements MiniGame {
       if (this.py > t.entryY + 60 && !this.outcome) { this.winRound(); return; }
     }
     // Spieler: an den Wänden abprallen; Berührung kostet etwas Hülle und macht den Hive unruhig
-    const r = this.ship.r * 0.8, c = tubeClamp(t, this.px, this.py, r, hwAt, this.hiveEsc);
+    // Nebengänge: versteckte öffnen sich, wenn du nah bist; Scheingänge schließen sich kurz vor dir
+    this.updateBranches(dt);
+    const bo = (i: number) => this.branchOpen[i] ?? 0, cy = this.collapseY ?? undefined;
+    // Spieler: an den Wänden abprallen; Berührung kostet etwas Hülle und macht den Hive unruhig
+    const r = this.ship.r * 0.8, c = mazeClamp(t, this.px, this.py, r, hwAt, bo, cy, this.hiveEsc);
     if (c.hit || c.depth > 0) {
+      // Wandnormale aus der Verschiebung: Geschwindigkeit in die Wand hinein wird zurückgeworfen
+      const dx = c.x - this.px, dy = c.y - this.py, dl = Math.hypot(dx, dy), nx = dl > 0.01 ? dx / dl : -c.hit, ny = dl > 0.01 ? dy / dl : 0;
       this.px = c.x; this.py = c.y;
       if (c.hit) {
-        if (this.pvx * c.hit > 0) this.pvx = -this.pvx * 0.35;
+        const vn = this.pvx * nx + this.pvy * ny;
+        if (vn < 0) { this.pvx -= 1.35 * vn * nx; this.pvy -= 1.35 * vn * ny; }
         if (this.wallCd <= 0) {
           this.wallCd = 0.8; this.wallHits++;
-          this.damagePlayer(2 + this.level, 0.6, [this.px + c.hit * r, this.py]);
+          this.damagePlayer(2 + this.level, 0.6, [this.px - nx * r, this.py - ny * r]);
           this.stir(8);
           vibrate(20);
-          for (let k = 0; k < 8; k++) this.fx.add({ x: this.px + c.hit * r, y: this.py, vx: -c.hit * (40 + Math.random() * 90), vy: (Math.random() - 0.5) * 120, color: Math.random() < 0.5 ? '#d9a8ff' : '#7a33d6', size: 2 + Math.random() * 2, kind: 'spark', max: 0.4, drag: 3 });
+          for (let k = 0; k < 8; k++) this.fx.add({ x: this.px - nx * r, y: this.py - ny * r, vx: nx * (40 + Math.random() * 90) + (Math.random() - 0.5) * 60, vy: ny * (40 + Math.random() * 90) + (Math.random() - 0.5) * 60, color: Math.random() < 0.5 ? '#d9a8ff' : '#7a33d6', size: 2 + Math.random() * 2, kind: 'spark', max: 0.4, drag: 3 });
         }
       }
     }
-    // Gegner bleiben im Schlauch (Strukturen und Schläfer sitzen fest)
+    // Gegner bleiben im Labyrinth (Strukturen und Schläfer sitzen fest)
     for (const e of this.enemies) {
       if (e.parent || e.plat || e.hive || e.nest || e.sleep) continue;
-      const q = tubeClamp(t, e.x, e.y, e.r * 0.8, hwAt, true);
-      if (q.hit) { e.x = q.x; e.y = q.y; if (e.vx * q.hit > 0) e.vx = -e.vx * 0.5; }
-      else if (q.depth > 0) e.y = q.y;
+      const q = mazeClamp(t, e.x, e.y, e.r * 0.8, hwAt, bo, cy, true);
+      if (q.hit || q.depth > 0) {
+        const dx = q.x - e.x, dy = q.y - e.y, dl = Math.hypot(dx, dy);
+        e.x = q.x; e.y = q.y;
+        if (dl > 0.01) { const nx = dx / dl, ny = dy / dl, vn = e.vx * nx + e.vy * ny; if (vn < 0) { e.vx -= 1.5 * vn * nx; e.vy -= 1.5 * vn * ny; } }
+      }
     }
     // Raketen schlagen in die Wände ein
-    for (const m of [...this.missiles]) if (!inTube(t, m.x, m.y, 0, hwAt)) { this.explode(m.x, m.y, '#d9a8ff', 0.4, false); this.missiles.splice(this.missiles.indexOf(m), 1); this.stir(4); }
-    for (const m of [...this.eMissiles]) if (!inTube(t, m.x, m.y, 0, hwAt)) { this.explode(m.x, m.y, '#d9a8ff', 0.4, false); this.eMissiles.splice(this.eMissiles.indexOf(m), 1); }
+    for (const m of [...this.missiles]) if (!inMaze(t, m.x, m.y, 0, hwAt, bo, cy)) { this.explode(m.x, m.y, '#d9a8ff', 0.4, false); this.missiles.splice(this.missiles.indexOf(m), 1); this.stir(4); }
+    for (const m of [...this.eMissiles]) if (!inMaze(t, m.x, m.y, 0, hwAt, bo, cy)) { this.explode(m.x, m.y, '#d9a8ff', 0.4, false); this.eMissiles.splice(this.eMissiles.indexOf(m), 1); }
     // alarmiert: höchstens alle 25 s ein kleiner Späher-Trupp aus der Tiefe vor dir
     this.alarmCd = Math.max(0, this.alarmCd - dt);
     if (lvl === 2 && this.alarmCd <= 0 && !this.hiveEsc) {
@@ -5663,7 +5690,9 @@ export class ShooterGame implements MiniGame {
    */
   private drawTube(ctx: CanvasRenderingContext2D, t: number): void {
     const T = this.tube!, time = this.time;
-    const vx0 = this.camX - 80, vx1 = this.camX + this.w / this.zoom + 80, vy0 = this.camY - 80, vy1 = this.camY + this.h / this.zoom + 80;
+    // nur gezeichnet, was im Licht liegen kann – darüber hinaus ist es schwarz (spart beim Herauszoomen viel)
+    const LR = HIVE_LIGHT_R + 120;
+    const vx0 = Math.max(this.camX - 80, this.px - LR), vx1 = Math.min(this.camX + this.w / this.zoom + 80, this.px + LR), vy0 = Math.max(this.camY - 80, this.py - LR), vy1 = Math.min(this.camY + this.h / this.zoom + 80, this.py + LR);
     const hash = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
     ctx.save();
     // Innenraum: dunkel, oberhalb der Öffnung (darunter bleibt der freie Raum mit Sternen)
@@ -5736,13 +5765,38 @@ export class ShooterGame implements MiniGame {
         ctx.restore();
       };
       wallFill(L, vx0); wallFill(R, vx1);
+      // Nebengänge: durch die Wand gebrochen – Saum nur außerhalb des Hauptschlauchs, innen dunkel
+      const inner = new Path2D();
+      L.forEach(([x, y], i) => (i ? inner.lineTo(x, y) : inner.moveTo(x, y)));
+      for (let i = R.length - 1; i >= 0; i--) inner.lineTo(R[i][0], R[i][1]);
+      inner.closePath();
+      for (const [i, b] of T.branches.entries()) {
+        const o = this.branchOpen[i] ?? 0;
+        if (o <= 0.02 || b.box[2] < vx0 || b.box[0] > vx1 || b.box[3] < vy0 || b.box[1] > vy1) continue;
+        const path = new Path2D(), hw = b.hw * o, end = b.pts[b.pts.length - 1];
+        b.pts.forEach(([x, y], k) => (k ? path.lineTo(x, y) : path.moveTo(x, y)));
+        ctx.save();
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.save();
+        const clip = new Path2D(); clip.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); clip.addPath(inner);
+        ctx.clip(clip, 'evenodd');
+        for (const [w, col] of [[22, '#3a1860'], [8, '#5a2a8a']] as const) {
+          ctx.strokeStyle = col; ctx.lineWidth = 2 * hw + w; ctx.stroke(path);
+          if (b.endR) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o + w / 2, 0, Math.PI * 2); ctx.fill(); }
+        }
+        ctx.restore();
+        ctx.strokeStyle = '#05020a'; ctx.lineWidth = 2 * hw; ctx.stroke(path);
+        if (b.endR) { ctx.fillStyle = '#05020a'; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      }
+      const bo = (i: number) => this.branchOpen[i] ?? 0;
       // Kuppel oberhalb der Kammer
       if (vy0 < T.capY) { ctx.fillStyle = '#0c0517'; ctx.fillRect(vx0, vy0, vx1 - vx0, T.capY - vy0 + 2); }
       // Kristallzacken an der Wand: zeigen ins Innere
       for (const [pts, sd] of [[L, 1], [R, -1]] as const) {
         for (let i = 1; i < pts.length - 1; i += 4) {
           const [x, y] = pts[i], k = Math.floor(y / (step * 4)), h = hash(k * (sd > 0 ? 3 : 7));
-          if (h < 0.35 || y > T.entryY) continue;
+          if (h < 0.35 || y > T.entryY || inBranch(T, x, y, -24, bo) >= 0) continue;
           const len = 10 + h * 26, w = 6 + h * 6;
           ctx.fillStyle = h > 0.75 ? '#5a2a8a' : '#33164f';
           ctx.beginPath(); ctx.moveTo(x - sd * 2, y - w); ctx.lineTo(x + sd * len, y + (h - 0.5) * 8); ctx.lineTo(x - sd * 2, y + w); ctx.closePath(); ctx.fill();
@@ -5877,22 +5931,26 @@ export class ShooterGame implements MiniGame {
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
     g.globalCompositeOperation = 'source-over';
-    g.fillStyle = this.hiveEsc ? 'rgba(4,1,8,0.55)' : 'rgba(3,1,7,0.8)';
+    // außerhalb des Lichts ist es schwarz: man sieht nicht, wohin der Weg führt
+    g.fillStyle = this.hiveEsc ? 'rgba(6,1,8,0.97)' : '#020005';
     g.fillRect(0, 0, this.w, this.h);
     g.globalCompositeOperation = 'destination-out';
     const z = this.zoom, sx = (this.px - this.camX) * z, sy = (this.py - this.camY) * z, a = this.aimA;
     // Lichtkegel nach vorn: drei Stufen, außen breiter und schwächer
-    const L = 560 * z;
-    for (const [half, al] of [[0.62, 0.35], [0.42, 0.55], [0.26, 0.7]] as const) {
+    const L = HIVE_LIGHT_R * z;
+    for (const [half, al] of [[0.62, 0.4], [0.42, 0.62], [0.26, 0.8]] as const) {
       const gr = g.createRadialGradient(sx, sy, 0, sx, sy, L);
       gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.6, `rgba(0,0,0,${al * 0.6})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr;
       g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy, L, a - half, a + half); g.closePath(); g.fill();
     }
     // Schein ums Schiff und Licht des Kerns
-    for (const [x, y, r, al] of [[sx, sy, 170 * z, 0.9], [(this.fX - this.camX) * z, (this.fY - this.camY) * z, 760 * z, 0.75]] as const) {
+    // Licht des Kerns nur, wenn man schon nah ist
+    const coreK = clamp(1 - Math.hypot(this.fX - this.px, this.fY - this.py) / 1500, 0, 1);
+    for (const [x, y, r, al] of [[sx, sy, 380 * z, 0.92], [(this.fX - this.camX) * z, (this.fY - this.camY) * z, 760 * z, 0.75 * coreK]] as const) {
+      if (al <= 0.01) continue;
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.45, `rgba(0,0,0,${al * 0.7})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr;
       g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
     }
@@ -5924,12 +5982,50 @@ export class ShooterGame implements MiniGame {
       }
     }
     // Wandsaum nahe dem Jäger
-    const y0 = Math.max(T.capY, this.py - R), y1 = Math.min(T.entryY, this.py + R);
+    const y0 = Math.max(T.capY, this.py - R), y1 = Math.min(T.entryY, this.py + R), bo = (i: number) => this.branchOpen[i] ?? 0;
+    // Nebengänge: Saum leuchtet ebenso; Scheingänge locken mit warmem Licht am Ende, versteckte verraten sich nur durch
+    // Adern, die an der Stelle der Wand zusammenlaufen und schwach pochen
+    const hwIn = (y: number, sd: -1 | 1) => this.sideAt(y, sd, true);
+    for (const [i, b] of T.branches.entries()) {
+      const o = bo(i);
+      if (b.box[2] < this.px - R || b.box[0] > this.px + R || b.box[3] < this.py - R || b.box[1] > this.py + R) continue;
+      if (b.kind === 'hidden' && o < 0.5) {
+        const [mx, my] = b.mouth, gr = ctx.createRadialGradient(mx, my, 0, mx, my, 60), a = 0.12 + 0.12 * this.beatPulse;
+        gr.addColorStop(0, rgba('#b46bff', a)); gr.addColorStop(1, rgba('#6a2bb0', 0));
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(mx, my, 60, 0, Math.PI * 2); ctx.fill();
+      }
+      if (o <= 0.02) continue;
+      const hw = b.hw * o;
+      for (const sd of [-1, 1]) {
+        let qx = NaN, qy = NaN;
+        for (let k = 0; k < b.pts.length; k++) {
+          const [ax, ay] = b.pts[Math.max(0, k - 1)], [bx, by] = b.pts[Math.min(b.pts.length - 1, k + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
+          const x = b.pts[k][0] - ((by - ay) / l) * sd * hw, y = b.pts[k][1] + ((bx - ax) / l) * sd * hw;
+          const inside = inTubeAt(T, x, y, hwIn);
+          if (!inside && !Number.isNaN(qx)) {
+            const f = Math.max(0, 1 - Math.hypot(x - this.px, y - this.py) / R) * (1 + 0.5 * this.beatPulse);
+            if (f > 0.02) { ctx.strokeStyle = rgba(this.hiveEsc ? '#ff8a5c' : '#b46bff', 0.55 * f * f); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(x, y); ctx.stroke(); }
+          }
+          if (inside) { qx = NaN; qy = NaN; } else { qx = x; qy = y; }
+        }
+      }
+      const [ex, ey] = b.pts[b.pts.length - 1];
+      if (b.endR) {
+        const f = Math.max(0, 1 - Math.hypot(ex - this.px, ey - this.py) / R);
+        if (f > 0.02) { ctx.strokeStyle = rgba('#b46bff', 0.5 * f * f); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ex, ey, b.endR * o, 0, Math.PI * 2); ctx.stroke(); }
+      }
+      if (b.kind === 'false') {
+        const gr = ctx.createRadialGradient(ex, ey, 0, ex, ey, 90), a = 0.3 * o * (0.8 + 0.2 * Math.sin(time * 1.7));
+        gr.addColorStop(0, rgba('#ffe2b0', a)); gr.addColorStop(1, rgba('#ff9a5c', 0));
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(ex, ey, 90, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     for (const sd of [-1, 1]) {
       let px = 0, py = 0;
       for (let y = y0; y <= y1; y += 12) {
         const x = tubeCx(T, y) + sd * this.sideAt(y, sd as -1 | 1, true);
-        if (y > y0) {
+        const gap = inBranch(T, x, y, -10, bo) >= 0;
+        if (y > y0 && !gap) {
           const d = Math.hypot(x - this.px, y - this.py), f = Math.max(0, 1 - d / R) * (1 + 0.5 * this.beatPulse);
           if (f > 0.02) {
             ctx.strokeStyle = rgba(this.hiveEsc ? '#ff8a5c' : '#b46bff', 0.55 * f * f); ctx.lineWidth = 3;
@@ -6153,6 +6249,7 @@ export class ShooterGame implements MiniGame {
       rows.push([cur, i === 0]);
     }
     const h = 36 + rows.length * 15, y = TOP + 70;
+    this.logRect = [x, y, w, h];
     ctx.fillStyle = 'rgba(6,3,12,0.88)';
     ctx.strokeStyle = 'rgba(255,210,122,0.45)';
     ctx.lineWidth = 1;
@@ -6166,9 +6263,30 @@ export class ShooterGame implements MiniGame {
     if (lg.hold) {
       ctx.textAlign = 'right'; ctx.fillStyle = rgba('#ffd27a', 0.55 + 0.25 * Math.sin(performance.now() / 400));
       ctx.font = '600 10.5px "Chakra Petch", Barlow, sans-serif';
-      ctx.fillText(this.pc ? 'TASTE DRÜCKEN – WEITER' : 'TIPPEN – WEITER', x + w - 12, y + h - 10);
+      ctx.fillText(this.pc ? 'LEERTASTE – WEITER' : 'HIER TIPPEN – WEITER', x + w - 12, y + h - 10);
     }
     ctx.restore();
+  }
+
+  /** Nebengänge: versteckte öffnen sich bei Annäherung, Scheingänge schließen sich kurz davor */
+  private updateBranches(dt: number): void {
+    const t = this.tube!;
+    for (const [i, b] of t.branches.entries()) {
+      const d = Math.hypot(b.mouth[0] - this.px, b.mouth[1] - this.py);
+      if (b.kind === 'hidden' && this.branchGoal[i] === 0 && d < 300) {
+        this.branchGoal[i] = 1;
+        // die Wand reißt auf: Fasern, ein tiefes, nasses Geräusch
+        for (let k = 0; k < 26; k++) this.fx.add({ x: b.mouth[0] + (Math.random() - 0.5) * 30, y: b.mouth[1] + (Math.random() - 0.5) * 160, vx: b.side * (30 + Math.random() * 80), vy: (Math.random() - 0.5) * 60, color: Math.random() < 0.5 ? '#b46bff' : '#5a2a8a', size: 2 + Math.random() * 2.5, kind: 'spark', max: 1, drag: 1.4 });
+        sfx.heartbeat(0.7);
+        this.shake = Math.max(this.shake, 0.25);
+      }
+      if (b.kind === 'false' && this.branchGoal[i] === 1 && d < 330) {
+        this.branchGoal[i] = 0;
+        sfx.heartbeat(0.5);
+      }
+      const g = this.branchGoal[i], rate = b.kind === 'false' ? 2.2 : 0.9;
+      this.branchOpen[i] += clamp(g - this.branchOpen[i], -rate * dt, rate * dt);
+    }
   }
 
   /**
@@ -8970,7 +9088,7 @@ export class ShooterGame implements MiniGame {
       if ((b.xl || b.ap) && this.xlTrails.length < 600) this.xlTrails.push({ x1: bx0, y1: by0, x2: b.x, y2: b.y, t: 0, red: b.ap });
       b.life -= dt;
       // Hive: Geschosse schlagen in die Wände ein
-      if (this.tube && !inTube(this.tube, b.x, b.y, 0, (y, sd) => this.sideAt(y, sd))) {
+      if (this.tube && !inMaze(this.tube, b.x, b.y, 0, (y, sd) => this.sideAt(y, sd), (i) => this.branchOpen[i] ?? 0, this.collapseY ?? undefined)) {
         if (b.from === 'p') { this.stir(1); for (const e of this.enemies) if (e.sleep && Math.hypot(e.x - b.x, e.y - b.y) < 150) this.wake(e, 'aufgeschreckt'); }
         if (Math.random() < 0.6) this.fx.add({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 60, color: Math.random() < 0.5 ? '#d9a8ff' : b.color, size: 2, kind: 'spark', max: 0.25, drag: 3 });
         continue;

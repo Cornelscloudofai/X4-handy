@@ -12,7 +12,13 @@ export interface HiveSpot { y: number; side: -1 | 1 }
  */
 export interface HivePocket { y: number; side: -1 | 1; depth: number; r: number; locked: boolean; content: 'nest' | 'spore' | 'secret' }
 /** Fund: Logbuch-Fragment (Nummer) oder Kristallnest; in einer Kammer (pocket) oder an der Wand des Hauptschlauchs */
-export interface HiveRelic { y: number; side: -1 | 1; kind: 'log' | 'kristall'; log?: number; pocket?: number }
+export interface HiveRelic { y: number; side: -1 | 1; kind: 'log' | 'kristall'; log?: number; pocket?: number; /** feste Lage (in einem Nebengang) */ x?: number }
+/**
+ * Nebengang: Polylinie mit halber Breite hw, beginnt an der Mittellinie des Hauptschlauchs (mouth: wo er die Wand
+ * durchbricht). loop: Umweg, der weiter oben zurückführt; hidden: Wand öffnet sich erst, wenn man nah ist; false: sieht
+ * aus wie ein Gang und schließt sich, kurz bevor man davor steht; dead: Sackgasse. endR: runde Kammer am Ende.
+ */
+export interface HiveBranch { kind: 'loop' | 'hidden' | 'false' | 'dead'; pts: [number, number][]; hw: number; mouth: [number, number]; side: -1 | 1; endR?: number; box: [number, number, number, number] }
 
 export interface HiveTube {
   WW: number;
@@ -43,6 +49,10 @@ export interface HiveTube {
   spores: { y: number; side: -1 | 1; pocket?: number }[];
   /** Leuchtknoten vor der verschlossenen Kammer: Reihenfolge, in der sie getroffen werden müssen (Index je Knoten) */
   nodeOrder: number[];
+  /** Nebengänge (Labyrinth) */
+  branches: HiveBranch[];
+  /** Verwachsungen: hier ist der Hauptschlauch zu – nur ein Umweg führt vorbei (bei der Flucht reißen sie auf) */
+  seals: number[];
 }
 
 /** halbe Breite der Kernkammer und Länge des Übergangs dorthin */
@@ -59,6 +69,8 @@ export const HIVE_GATE_PINCH = 0.88, HIVE_GATE_SPAN = 70;
 export const HIVE_BREATH = 0.035;
 /** Einsturz: so lang ist die Zone hinter der Front, in der die Wände zusammenrücken */
 export const HIVE_COLLAPSE_SPAN = 240;
+/** Verwachsung: ganz zu bis HIVE_SEAL_CORE Abstand, wieder volle Breite ab HIVE_SEAL_SPAN */
+export const HIVE_SEAL_CORE = 70, HIVE_SEAL_SPAN = 240;
 
 /** Anzahl der Logbuch-Fragmente */
 export const HIVE_FRAGMENTS = 5;
@@ -68,7 +80,7 @@ export const HIVE_FRAGMENTS = 5;
  * Windungen, Lage der Kammern, Wachen und Funde – jeder Flug ist anders
  */
 export function makeTube(rand: () => number, len = 4800 + Math.round(rand() * 1000)): HiveTube {
-  const amp = 200, half = 260 + 620;
+  const amp = 200, half = 260 + 900;
   const WW = Math.round(2 * half), top = 700;
   const coreY = top, capY = top - 470, entryY = top + len, WH = entryY + 700;
   const waves: [number, number, number][] = [[amp, 2800, rand() * Math.PI * 2], [60, 1300, rand() * Math.PI * 2]];
@@ -101,7 +113,74 @@ export function makeTube(rand: () => number, len = 4800 + Math.round(rand() * 10
   const spores = [{ y: pockets[pk('spore')].y + 40, side: pockets[pk('spore')].side, pocket: pk('spore') }, { y: at(jit(0.64, 0.02)), side: side() }];
   const nodeOrder = [0, 1, 2];
   for (let i = 2; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [nodeOrder[i], nodeOrder[j]] = [nodeOrder[j], nodeOrder[i]]; }
-  return { WW, WH, entryY, coreY, capY, waves, width, gates, chokes, sacs, turrets, sleepers, relics, pockets, spores, nodeOrder };
+  const t: HiveTube = { WW, WH, entryY, coreY, capY, waves, width, gates, chokes, sacs, turrets, sleepers, relics, pockets, spores, nodeOrder, branches: [], seals: [] };
+  // Labyrinth: zwei Verwachsungen mit Umweg (auf der Seite ohne Kammer), versteckte Nischen, Scheingänge, eine Sackgasse
+  const near = (f: number) => pockets.reduce((a, q) => (Math.abs(q.y - at(f)) < Math.abs(a.y - at(f)) ? q : a));
+  // An jeder Verwachsung zwei Abzweigungen, die gleich aussehen: der Umweg auf der einen Seite, auf der anderen ein
+  // langer Gang, der kurz vor dem Ziel blind endet (dort immerhin ein Kristallnest)
+  for (const f of [jit(0.36, 0.01), jit(0.64, 0.01)]) {
+    const sd = (-near(f).side) as -1 | 1, ys = at(f);
+    t.seals.push(ys);
+    const b = loopBranch(t, ys + 520, ys - 520, sd, rand);
+    t.branches.push(b);
+    // vom Umweg zweigt eine kurze Sackgasse nach außen ab
+    const [mx, my] = b.pts[Math.floor(b.pts.length * 0.55)];
+    t.branches.push(branch(t, 'dead', [[mx, my], [mx + sd * 150, my - 50], [mx + sd * 230, my - 160]], 90, sd, 80));
+    // Gegenseite: blinder Gang
+    const y1 = ys + 300, o = (y: number) => tubeHw0(t, y) + 330;
+    const raw: [number, number][] = [[tubeCx(t, y1), y1], [tubeCx(t, y1) - sd * o(y1) * 0.6, y1 - 50]];
+    for (let k = 1; k <= 4; k++) { const y = y1 - 90 - k * 80; raw.push([tubeCx(t, y) - sd * (o(y) + Math.sin(k * 1.7 + rand()) * 50), y]); }
+    const d = branch(t, 'dead', raw, 110, (-sd) as -1 | 1, 105);
+    t.branches.push(d);
+    const [ex, ey] = d.pts[d.pts.length - 1];
+    relics.push({ y: ey, side: (-sd) as -1 | 1, kind: 'kristall', x: ex });
+  }
+  // nichts in einer Verwachsung: Wachen, Funde, Sporen, Muskeln und Sperren dort an ihren Rand schieben
+  const clear = (y: number) => { for (const z of t.seals) if (Math.abs(y - z) < 300) return z + (y >= z ? 300 : -300); return y; };
+  for (const q of [...sleepers, ...sacs, ...turrets, ...gates, ...relics.filter((r) => r.pocket == null && r.x == null), ...spores.filter((r) => r.pocket == null)]) q.y = clear(q.y);
+  for (let i = 0; i < chokes.length; i++) chokes[i] = clear(chokes[i]);
+  // versteckte Nischen: die Wand öffnet sich, wenn man nah ist – in der ersten liegt das erste Logbuch-Fragment
+  for (const [f, what] of [[jit(0.13, 0.01), 'log'], [jit(0.86, 0.01), 'kristall']] as const) {
+    const y = at(f), sd = side(), cx = tubeCx(t, y), hw = tubeHw0(t, y);
+    const b = branch(t, 'hidden', [[cx, y], [cx + sd * (hw + 90), y - 40], [cx + sd * (hw + 230), y - 200], [cx + sd * (hw + 300), y - 360]], 100, sd, 140);
+    t.branches.push(b);
+    const [ex, ey] = b.pts[b.pts.length - 1];
+    if (what === 'log') relics[0] = { y: ey, side: sd, kind: 'log', log: 0, x: ex };
+    else relics.push({ y: ey, side: sd, kind: 'kristall', x: ex });
+  }
+  // Scheingänge: schließen sich, kurz bevor man davor steht
+  for (const f of [jit(0.06, 0.01), jit(0.47, 0.01), jit(0.78, 0.01)]) {
+    const y = at(f), sd = side(), cx = tubeCx(t, y), hw = tubeHw0(t, y);
+    t.branches.push(branch(t, 'false', [[cx, y], [cx + sd * (hw + 120), y - 60], [cx + sd * (hw + 300), y - 140]], 105, sd));
+  }
+  // eine lange, gewundene Sackgasse
+  {
+    const y = at(jit(0.92, 0.01)), sd = side(), cx = tubeCx(t, y), hw = tubeHw0(t, y);
+    t.branches.push(branch(t, 'dead', [[cx, y], [cx + sd * (hw + 140), y + 40], [cx + sd * (hw + 330), y - 60], [cx + sd * (hw + 380), y - 280], [cx + sd * (hw + 250), y - 430]], 105, sd, 110));
+  }
+  return t;
+}
+
+/** Nebengang anlegen: Punkte verdichten (alle ~40), Mündung an der Wand, Hüllkasten */
+function branch(t: HiveTube, kind: HiveBranch['kind'], raw: [number, number][], hw: number, side: -1 | 1, endR?: number): HiveBranch {
+  const pts: [number, number][] = [];
+  for (let i = 0; i < raw.length - 1; i++) {
+    const [ax, ay] = raw[i], [bx, by] = raw[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 40));
+    for (let k = 0; k < n; k++) pts.push([ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n]);
+  }
+  pts.push(raw[raw.length - 1]);
+  const [x0, y0] = raw[0], mouth: [number, number] = [x0 + side * tubeHw0(t, y0), y0];
+  const m = hw + (endR ?? 0) + 10, xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+  return { kind, pts, hw, mouth, side, endR, box: [Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) + m, Math.max(...ys) + m] };
+}
+
+/** Umweg um eine Verwachsung: von y1 (unten) seitlich hinaus, außen entlang (leicht gewunden) und bei y2 zurück */
+function loopBranch(t: HiveTube, y1: number, y2: number, sd: -1 | 1, rand: () => number): HiveBranch {
+  const ph = rand() * 6, off = (y: number) => tubeHw0(t, y) + 360 + 70 * Math.sin(y / 170 + ph);
+  const raw: [number, number][] = [[tubeCx(t, y1), y1], [tubeCx(t, y1) + sd * off(y1) * 0.6, y1 - 60]];
+  for (let k = 1; k <= 8; k++) { const y = y1 - 120 - ((y1 - y2 - 240) * k) / 8; raw.push([tubeCx(t, y) + sd * off(y), y]); }
+  raw.push([tubeCx(t, y2) + sd * off(y2) * 0.6, y2 + 60], [tubeCx(t, y2), y2]);
+  return branch(t, 'loop', raw, 115, sd);
 }
 
 /** Mittellinie bei y */
@@ -141,6 +220,8 @@ export function tubeHw(t: HiveTube, y: number, time: number, collapseY?: number)
   let hw = tubeHw0(t, y) * (1 + HIVE_BREATH * Math.sin(time * 0.9 + y * 0.004));
   for (const g of t.gates) { const k = gateClose(g, time); if (k > 0) hw *= 1 - HIVE_GATE_PINCH * k * Math.exp(-(((y - g.y) / HIVE_GATE_SPAN) ** 2)); }
   if (collapseY != null) hw *= smooth(collapseY, collapseY + HIVE_COLLAPSE_SPAN, y);
+  // Verwachsungen (nicht mehr bei der Flucht): die Wände wachsen über HIVE_SEAL_SPAN zusammen
+  else for (const s of t.seals) hw *= smooth(HIVE_SEAL_CORE, HIVE_SEAL_SPAN, Math.abs(y - s));
   return hw;
 }
 
@@ -180,8 +261,76 @@ export function tubeClamp(t: HiveTube, x: number, y: number, r: number, hwAt: (y
 export function inTube(t: HiveTube, x: number, y: number, r: number, hwAt: (y: number, side: -1 | 1) => number): boolean {
   if (y > t.entryY) return true;
   if (y < t.capY) return false;
-  const dx = x - tubeCx(t, y);
-  return Math.abs(dx) <= Math.max(0, hwAt(y, dx < 0 ? -1 : 1) - r);
+  const dx = x - tubeCx(t, y), lim = hwAt(y, dx < 0 ? -1 : 1) - r;
+  // zugewachsen (Verwachsung, Einsturz): kein Platz
+  return lim > 0 && Math.abs(dx) <= lim;
+}
+
+/** nächster Punkt einer Polylinie: Abstand und Lage */
+function nearestOn(pts: [number, number][], x: number, y: number): { d: number; qx: number; qy: number } {
+  let best = { d: Infinity, qx: x, qy: y };
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy || 1;
+    const u = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / l2)), qx = ax + vx * u, qy = ay + vy * u, d = Math.hypot(x - qx, y - qy);
+    if (d < best.d) best = { d, qx, qy };
+  }
+  return best;
+}
+
+/** halbe Breite eines Nebengangs bei y: Öffnung (0–1) und bei der Flucht der Einsturz */
+function branchScale(open: number, y: number, collapseY: number | undefined): number {
+  return open * (collapseY != null ? smooth(collapseY, collapseY + HIVE_COLLAPSE_SPAN, y) : 1);
+}
+
+/** liegt der Punkt (Rand r) in einem offenen Nebengang? Gibt dessen Index zurück, sonst -1 */
+export function inBranch(t: HiveTube, x: number, y: number, r: number, open: (i: number) => number, collapseY?: number): number {
+  for (const [i, b] of t.branches.entries()) {
+    const o = open(i);
+    if (o <= 0.02 || x < b.box[0] || x > b.box[2] || y < b.box[1] || y > b.box[3]) continue;
+    const k = branchScale(o, y, collapseY);
+    if (nearestOn(b.pts, x, y).d <= b.hw * k - r) return i;
+    if (b.endR) { const [ex, ey] = b.pts[b.pts.length - 1]; if (Math.hypot(x - ex, y - ey) <= b.endR * k - r) return i; }
+  }
+  return -1;
+}
+
+/** im Labyrinth: Hauptschlauch (ohne den zugewachsenen Kern einer Verwachsung) oder ein offener Nebengang */
+export function inMaze(t: HiveTube, x: number, y: number, r: number, hwAt: (y: number, side: -1 | 1) => number, open: (i: number) => number, collapseY?: number): boolean {
+  return inTube(t, x, y, r, hwAt) || inBranch(t, x, y, r, open, collapseY) >= 0;
+}
+
+/**
+ * Punkt ins Labyrinth drücken: bleibt, wo er ist, wenn er im Hauptschlauch oder in einem offenen Nebengang liegt; sonst
+ * zum nächsten freien Platz (Wand des Hauptschlauchs, Verwachsung längs, Rand eines Nebengangs)
+ */
+export function mazeClamp(t: HiveTube, x: number, y: number, r: number, hwAt: (y: number, side: -1 | 1) => number, open: (i: number) => number, collapseY: number | undefined, exitOpen = false): { x: number; y: number; hit: -1 | 0 | 1; depth: number } {
+  if (y > t.entryY - r || inTube(t, x, y, r, hwAt) || inBranch(t, x, y, r, open, collapseY) >= 0) {
+    if (y > t.entryY - r) return tubeClamp(t, x, y, r, hwAt, exitOpen);
+    return { x, y, hit: 0, depth: 0 };
+  }
+  // Hauptschlauch: waagerecht an die Wand; steckt der Punkt in einer Verwachsung, längs aus ihr heraus
+  let m = tubeClamp(t, x, y, r, hwAt, exitOpen);
+  if (collapseY == null) for (const s of t.seals) {
+    if (Math.abs(m.y - s) > HIVE_SEAL_SPAN) continue;
+    const sd: -1 | 1 = m.y < s ? -1 : 1;
+    let e = HIVE_SEAL_CORE;
+    while (e < HIVE_SEAL_SPAN && Math.min(hwAt(s + sd * e, -1), hwAt(s + sd * e, 1)) - r < 6) e += 6;
+    if (Math.abs(m.y - s) < e) { const ny = s + sd * e; m = tubeClamp(t, x, ny, r, hwAt, exitOpen); m.hit = m.hit || 1; }
+  }
+  let best = { ...m, cost: Math.hypot(m.x - x, m.y - y) };
+  for (const [i, b] of t.branches.entries()) {
+    const o = open(i);
+    if (o <= 0.02 || x < b.box[0] - 200 || x > b.box[2] + 200 || y < b.box[1] - 200 || y > b.box[3] + 200) continue;
+    const k = branchScale(o, y, collapseY), lim = b.hw * k - r;
+    if (lim <= 2) continue;
+    const q = nearestOn(b.pts, x, y), f = q.d > 0 ? lim / q.d : 0, nx = q.qx + (x - q.qx) * f, ny = q.qy + (y - q.qy) * f, c = q.d - lim;
+    if (c < best.cost) best = { x: nx, y: ny, hit: b.side, depth: c, cost: c };
+    if (b.endR) {
+      const [ex, ey] = b.pts[b.pts.length - 1], d = Math.hypot(x - ex, y - ey), L = b.endR * k - r;
+      if (L > 2 && d - L < best.cost) { const g = L / Math.max(1e-6, d); best = { x: ex + (x - ex) * g, y: ey + (y - ey) * g, hit: b.side, depth: d - L, cost: d - L }; }
+    }
+  }
+  return { x: best.x, y: best.y, hit: best.hit, depth: Math.max(best.depth, m.depth) * (best.hit ? 1 : 0) };
 }
 
 /**
