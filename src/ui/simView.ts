@@ -41,11 +41,11 @@ const pts = (n: number) => Math.round(n).toLocaleString('de-DE');
 const starRow = (n: number) => `<span class="mg-best" aria-label="${Math.max(0, n)} von 3 Sternen">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</span>`;
 
 /** Geleitschutz ist der Grundeinsatz (eigene Rekorde je Gegnerseite) und steht als erster in der Liste */
-const GELEIT = { name: 'Geleitschutz', sub: 'Den Frachter bis zum Sprungtor bringen – die Gegner greifen in Wellen an', sides: COMBAT_KINDS };
+const GELEIT: { name: string; sub: string; sides: typeof COMBAT_KINDS; only?: 'S' } = { name: 'Geleitschutz', sub: 'Den Frachter bis zum Sprungtor bringen – die Gegner greifen in Wellen an', sides: COMBAT_KINDS };
 const missionInfo = (id: SimMission) => (id === 'geleit' ? GELEIT : MISSIONS[id]);
 const MISSION_LIST: SimMission[] = ['geleit', 'ueberleben', ...MISSION_IDS.filter((m) => m !== 'ueberleben')];
 /** Vorschaubild je Einsatz (Motiv aus den vorhandenen Menübildern) */
-const MISSION_ART: Record<SimMission, string> = { ueberleben: 'xenon', geleit: 'orbit', station: 'pipes', konvoi: 'cargo', flucht: 'highway', bergung: 'ore', ueberfall: 'pirates', nest: 'khaak' };
+const MISSION_ART: Record<SimMission, string> = { ueberleben: 'xenon', geleit: 'orbit', station: 'pipes', konvoi: 'cargo', flucht: 'highway', bergung: 'ore', ueberfall: 'pirates', nest: 'khaak', hive: 'khaak' };
 
 /** Sterne eines Einsatzes über alle Gegnerseiten und Stufen */
 function missionStars(id: SimMission): number {
@@ -112,7 +112,9 @@ export function simGameHtml(m: SimGame): { title: string; eyebrow: string; body:
     return `<button class="sim-lv ${l === lvl ? 'on' : ''} ${ok ? '' : 'locked'}" ${act('mg-level', { level: l })} aria-pressed="${l === lvl}"><b>${l}</b>${ok ? starRow(s) : icon('lock', 13)}</button>`;
   }).join('')}</div>
     <p class="small muted sim-lv-info">${open ? (b ? `Rekord ${pts(b.points)} Punkte · ${b.stars} von 3 Sternen` : 'Noch nicht gespielt') : `Gesperrt: ab ${UNLOCK[lvl]} Sternen in ${esc(info.name)} – noch ${UNLOCK[lvl] - totalStars(kind)}`}</p></div>`;
-  const start = `<button class="btn primary sim-start" ${open ? act('mg-play', { kind, ...(mission && mission !== 'geleit' ? { mission } : {}) }) : 'disabled'}>${icon('play', 18)}${open ? `Starten · Stufe ${lvl}` : 'Stufe gesperrt'}</button>`;
+  // Hive: nur S-Jäger passen in den Schlauch
+  const shipOk = !mi?.only || SHIPS[loadout().ship].cls === mi.only;
+  const start = `<button class="btn primary sim-start" ${open && shipOk ? act('mg-play', { kind, ...(mission && mission !== 'geleit' ? { mission } : {}) }) : 'disabled'}>${icon('play', 18)}${!shipOk ? 'Nur mit einem S-Jäger' : open ? `Starten · Stufe ${lvl}` : 'Stufe gesperrt'}</button>${shipOk ? '' : `<p class="small muted" style="margin:6px 0 0">Der Schlauch ist zu eng für ${esc(SHIPS[loadout().ship].name)} – wähle unten einen S-Jäger (Mamba, Asp, Jaguar …).</p>`}`;
   const ship = combat ? `<div class="section"><div class="box rows"><div class="row tap" ${act('loadout-open')}>${icon('fighter', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(SHIPS[loadout().ship].name)}</div><div class="sub wrap">${esc(loadoutLabel())}</div></div><span class="small muted">Hangar</span>${icon('chev', 20, 'chev')}</div></div></div>` : '';
   // weitere Modi: Leitungskette bzw. Endlos, Tagesaufgabe dieses Spiels
   const survive = mission === 'ueberleben';

@@ -1,5 +1,5 @@
 // Vorschau des Kampfes für Screenshots an den Nutzer – immer mit der Zwei-Stick-Steuerung (die er meist nutzt).
-//   node scripts/kampf-vorschau.mjs <ausgabe.png> [--quer] [--ship dragon] [--weapon plasma] [--side pirates] [--secs 2] [--ohne-sticks] [--heg [abstand]] [--heg-typ j|k|f|z|c|alle] [--zoom 0.4] [--feuer]
+//   node scripts/kampf-vorschau.mjs <ausgabe.png> [--quer] [--ship dragon] [--weapon plasma] [--side pirates] [--secs 2] [--ohne-sticks] [--heg [abstand]] [--heg-typ j|k|f|z|c|alle] [--zoom 0.4] [--feuer] [--mission hive]
 //   --heg: Testgegner der neuen Fraktion (Hegemonie; --heg-typ: Korvette, Fregatte, Zerstörer oder Verband); das eigene
 //   Schiff steht im Abstand (Standard 700) vor dem Schiff (beim Verband vor dem Zerstörer)
 // Baut nicht selbst: vorher `npx vite build`.
@@ -25,7 +25,7 @@ await page.waitForTimeout(700);
 await page.click('text=Loslegen');
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = { type: 'minigames' }; g.refresh(); });
 await page.waitForTimeout(300);
-await playSim(page, side, { mission: 'ueberleben' });
+await playSim(page, side, { mission: arg('mission', 'ueberleben') });
 await page.waitForTimeout(300);
 await page.click('#minigame [data-mg="start"]');
 await page.evaluate((n) => { const g = window.__mg.game; for (let i = 0; i < 60 * n; i++) { g.autopilot(); g.update(1 / 60); } }, heg ? 0.3 : secs);

@@ -17,6 +17,7 @@ import hiveUrl from '../assets/music/kampf-khaak-hive-cluster.mp3';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
+import { HIVE_COLLAPSE_SPAN, gateClose, inTube, makeTube, tubeClamp, tubeCx, tubeHw, tubeHw0, type HiveTube } from './hive';
 import { STICK_DEFAULT, STICK_LIMITS, resetStickSettings, setStickSettings, stickSettings, type StickSettings } from './stickSettings';
 import { nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
 import {
@@ -1254,6 +1255,7 @@ export class ShooterGame implements MiniGame {
       case 'ueberleben': return this.mode === 'endless'
         ? { stars: ['4 Wellen überstehen', '7 Wellen überstehen', '10 Wellen überstehen'], points: ['Jede überstandene Welle: 300 × Wellennummer', 'Alle fünf Wellen ein Großkampfschiff, jede Welle etwas stärker'] }
         : { stars: ['Alle Wellen überstehen', '… mit mindestens 50 % Hülle', '… mit mindestens 80 % Hülle'], points: ['Alle Wellen überstanden: 1.000, dazu bis 2.000 nach eigener Hülle'] };
+      case 'hive': return { stars: ['Kern zerstören und entkommen', '… mit mindestens 40 % Hülle', '… mit mindestens 70 % Hülle'], points: ['Brutsack 750, Kern 1.500, entkommen 1.000 + 1.500, dazu bis 2.000 nach eigener Hülle', 'Die Wände leben: jede Berührung kostet Hülle – Schließmuskeln öffnen sich im Takt, Kristallsperren lassen sich freischießen'] };
       case 'nest': return { stars: ['Das Nest ausheben', '… in unter 4 Minuten', '… in unter 2:30 Minuten'], points: ['Brutöffnung 200, Kern 1.500, dazu bis 2.000 für Tempo (je Sekunde unter 5 Minuten fast 7)', this.side === 'khaak' ? 'Zwei Nebennester (je 750, brüten Späher-Cluster) und vier Turmplattformen (je 200) – freiwillige Ziele' : 'Zwei Nebennester (je 750, schicken Xenon-N-Drohnen) und vier Turmplattformen (je 200: Gatling, Zwillingskanone, schwerer Laser) – freiwillige Ziele'] };
       default: return null;
     }
@@ -1265,6 +1267,16 @@ export class ShooterGame implements MiniGame {
   /** Kampf aus der Spielwelt: Ort, Szene und Umstand (im Kampfmenü leer) */
   private place: Place | null;
   private r: () => number;
+  /** Hive (Einsatz „Ins Innere des Hives“): Schlauch, Flucht (Einsturzfront), ausgelöste Hinterhalte, Wandberührungen */
+  private tube: HiveTube | null = null;
+  private hiveEsc = false;
+  private collapseY: number | null = null;
+  private escT = 0;
+  private hiveAmb = new Set<number>();
+  private hiveGuard = false;
+  private wallCd = 0;
+  private wallHits = 0;
+  private sacsLeft = 0;
   /** Würfel nur für Raketen-Eigenarten und Turmversatz (eigene Folge, damit der Rundenablauf gleich bleibt) */
   private rv: () => number;
   private gear: Gear;
@@ -1717,6 +1729,8 @@ export class ShooterGame implements MiniGame {
                 ? this.mode === 'endless'
                   ? `Kein Frachter, keine Station: nur dein Jäger gegen ${foe}. Welle um Welle aus allen Richtungen, alle fünf Wellen ein Großkampfschiff, jede Welle etwas stärker. Wie lange hältst du durch?`
                   : `Kein Frachter, keine Station: nur dein Jäger. Die ${foe} kommen in Wellen aus allen Richtungen, zum Schluss ein Großkampfschiff. Überleb alle Wellen.`
+              : this.mission === 'hive'
+                ? 'Durch die Öffnung ins Innere des Hives: ein gewundener, lebender Schlauch bis zum Kern. Die Wände brennen bei Berührung, Schließmuskeln ziehen sich im Takt zu, Kristallsperren musst du freischießen. Zerstöre zuerst die Brutöffnungen, dann den Kern – danach stürzt der Hive ein, und du musst zurück nach draußen.'
               : this.mission === 'nest'
                 ? `Ein ${side === 'khaak' ? 'Kha’ak-Nest' : 'Xenon-Nest'} spuckt ununterbrochen Drohnen aus. Zerstöre erst die ${NEST_OPEN} Brutöffnungen – solange sie stehen, schützt ein Schild den Kern. Dann den Kern.`
                 : this.mode === 'endless'
@@ -2060,6 +2074,14 @@ export class ShooterGame implements MiniGame {
       this.wards = m === 'konvoi' ? [frachter(-KONVOI_GAP, 0, 0, 'West'), frachter(0, 50, 2.1, 'Mitte'), frachter(KONVOI_GAP, 0, 4.2, 'Ost')] : [frachter(0)];
       this.px = this.fX;
       this.py = this.fY + 120;
+      return;
+    }
+    if (m === 'hive') {
+      // Schlauch von der Öffnung (unten) zum Kern (oben); Bezugspunkt ist der Kern
+      const t = this.tube = makeTube(this.r);
+      this.WW = t.WW; this.WH = t.WH;
+      this.fX = tubeCx(t, t.coreY); this.fY = this.fGoal = t.coreY;
+      this.py = t.entryY - 160; this.px = tubeCx(t, this.py);
       return;
     }
     // die übrigen Einsätze auf einer quadratischen Karte
@@ -2543,6 +2565,11 @@ export class ShooterGame implements MiniGame {
       case 'bergung': return [{ label: 'Container', value: `${this.crateDone}/${CRATES}`, warn: CRATES - this.crateLost < CRATES_MIN + 1 }, { label: 'Schiff', value: `${Math.ceil(pct(w0) * 100)} %`, warn: pct(w0) < 0.35 }, me];
       case 'ueberfall': return [{ label: 'Frachter', value: `${this.cargoKilled}/${CARGO_N}`, warn: this.cargoEscaped > 0 }, me];
       case 'ueberleben': return [{ label: 'Welle', value: this.mode === 'endless' ? `${Math.max(1, this.wave + 1)}` : `${Math.max(1, this.wave + 1)}/${this.nWaves}` }, me];
+      case 'hive': {
+        const core = this.enemies.find((e) => e.nest), t = this.tube!;
+        if (this.hiveEsc) return [{ label: 'Ausgang', value: `${Math.max(0, Math.round((t.entryY - this.py) / 10))} m`, warn: this.collapseY != null && this.py - this.collapseY < 500 }, me];
+        return [{ label: 'Kern', value: core ? `${Math.ceil(((core.hp + core.sh) / (core.max + core.shMax)) * 100)} %` : '–' }, me];
+      }
       case 'nest': {
         const core = this.enemies.find((e) => e.nest);
         const open = this.enemies.filter((e) => e.parent?.nest && e.weapon === 'brut').length;
@@ -3995,7 +4022,7 @@ export class ShooterGame implements MiniGame {
     // mit einem starken Schiff schicken die Gegner mehr Schiffe
     // Einsätze: Konvoi mehr (die Gegner teilen sich auf), Nest weniger (es brütet selbst), Bergung und Flucht wachsen langsamer;
     // Überleben etwas mehr (alle Gegner gehen auf dich, du kannst frei ausweichen)
-    const ms = { geleit: 1, konvoi: 1.45, station: 1.4, flucht: 1.1, bergung: 0.85, nest: 0.4, ueberfall: 0.8, ueberleben: 1.2 }[this.mission];
+    const ms = { geleit: 1, konvoi: 1.45, station: 1.4, flucht: 1.1, bergung: 0.85, nest: 0.4, ueberfall: 0.8, ueberleben: 1.2, hive: 0.6 }[this.mission];
     const ii = this.mission === 'bergung' || this.mission === 'nest' || this.mission === 'ueberfall' ? Math.min(i, 3) * 0.8 : i;
     return (5 + ii * 3 + this.level * 1.6) * swarm * this.foeCount * ms * (this.mode === 'endless' ? 1 + i * 0.08 : 1);
   }
@@ -4090,6 +4117,8 @@ export class ShooterGame implements MiniGame {
     this.wave++;
     this.waveT = 0;
     this.reinforce = [];
+    // Hive: keine Wellen – alles liegt im Schlauch bereit, Hinterhalte kommen unterwegs
+    if (this.mission === 'hive') { if (this.wave === 0) this.spawnTube(); return; }
     this.eliteLeft = this.eliteRest = 0;
     // Endlos: Karte nach oben verschieben, wenn der Frachter oben ankommt
     if (this.mode === 'endless' && this.fY - LEG < MAP_PAD) this.shiftWorld(LEG * 3);
@@ -5299,6 +5328,311 @@ export class ShooterGame implements MiniGame {
   private get towing(): boolean { return this.mission === 'bergung' && this.crates.some((c) => c.tow); }
 
   /** Nest: großer Kern, rundum Brutöffnungen (spucken Drohnen) und zwei Strahltürme; Kern geschützt, solange die Teile stehen */
+  // ---------- Hive: der Schlauch ----------
+
+  /** wirksame halbe Breite des Schlauchs bei y (Schließmuskeln, Einsturz) */
+  private tubeHwAt(y: number): number { return this.tube ? tubeHw(this.tube, y, this.time, this.collapseY ?? undefined) : Infinity; }
+
+  /**
+   * Hive anlegen: Kern samt Brutöffnungen und Lasertürmen in der Kammer oben, Brutsäcke und Kha'ak-Türme an den Wänden,
+   * Kristallsperren an den Engstellen. Späher-Cluster warten an den Kontrollpunkten, Jäger vor dem Kern.
+   */
+  private spawnTube(): void {
+    const t = this.tube!;
+    this.section = 'none';
+    this.spawnNest();
+    // die Umgebung des Nests gibt es hier nicht (der Hive hat seine eigene)
+    this.enemies = this.enemies.filter((e) => e.nest || e.parent?.nest);
+    const wall = (y: number, side: -1 | 1, inset: number) => tubeCx(t, y) + side * Math.max(60, tubeHw0(t, y) - inset);
+    // Brutsäcke: kleine Nebennester an der Wand, brüten Späher, sobald du in der Nähe bist
+    for (const sp of t.sacs) {
+      const h = this.makeEnemy('boss', wall(sp.y, sp.side, 46), sp.y);
+      const st = enemyStats('boss', this.level, { mini: true, tune: this.tune });
+      h.hp = h.max = st.hp * 0.7; h.sh = h.shMax = st.sh * 0.5;
+      h.r = 38; h.mini = true; h.hive = { img: sp.side < 0 ? 'khaak-nebennest-a-ki' : 'khaak-nebennest-b-ki' }; h.target = 'p';
+      h.ang = this.r() * Math.PI * 2;
+      h.broodT = 2 + this.r() * 3;
+      this.enemies.push(h);
+    }
+    this.sacsLeft = t.sacs.length;
+    // eingewachsene Türme
+    const plats = ['dreifach', 'zwilling', 'lanze', 'strahl'] as (keyof typeof PLATS)[];
+    this.spawnPlats(t.turrets.map((sp, i) => [wall(sp.y, sp.side, 34), sp.y, plats[i % plats.length]] as [number, number, keyof typeof PLATS]));
+    // Kristallsperren: Kristallbrocken quer über die Engstelle (freischießen)
+    for (const y0 of t.chokes) {
+      const cx = tubeCx(t, y0), hw = tubeHw0(t, y0);
+      for (let x = cx - hw + 26; x <= cx + hw - 20; x += 44) {
+        const r = 24 + this.r() * 10, y = y0 + (this.r() - 0.5) * 40;
+        const pts: number[] = [];
+        for (let k = 0; k < 9; k++) pts.push(0.75 + this.r() * 0.35);
+        const hp = ROCK_HP * (r / ROCK_R) * 1.4;
+        this.rocks.push({ x, y, r, vx: 0, vy: 0, rot: this.r() * 6, vr: 0, pts, v: 5, hp, max: hp, flash: 0, bumps: 0, bumpCd: 0 });
+      }
+    }
+    this.bannerText = 'INS INNERE DES HIVES';
+    this.bannerSub = 'Zum Kern vordringen · Wände nicht berühren · Schließmuskeln abpassen';
+  }
+
+  /** Kern zerstört: der Hive stürzt ein – zurück zur Öffnung, bevor die Einsturzfront dich einholt */
+  private startEscape(): void {
+    const t = this.tube!;
+    this.hiveEsc = true;
+    this.escT = 0;
+    this.collapseY = t.capY - HIVE_COLLAPSE_SPAN;
+    this.banner = 2.4;
+    this.bannerText = 'FLUCHT';
+    this.bannerSub = 'Der Hive stürzt ein – hinaus durch die Öffnung!';
+    this.score.add(1000, 'Kern zerstört');
+    this.shake = Math.max(this.shake, 0.8);
+    sfx.alarm();
+    vibrate(80);
+  }
+
+  /** Hive je Bild: Wände (Spieler prallt ab, Gegner bleiben drin), Hinterhalte, Einsturz und Ausgang */
+  private updateTube(dt: number): void {
+    const t = this.tube!, hwAt = (y: number) => this.tubeHwAt(y);
+    this.wallCd = Math.max(0, this.wallCd - dt);
+    // Einsturz: Front läuft von der Kuppel nach unten, etwas langsamer als ein Jäger fliegt
+    if (this.hiveEsc && this.collapseY != null) {
+      this.escT += dt;
+      if (this.escT > 2.5) this.collapseY += dt * this.speed * (0.5 + 0.12 * (this.level - 1)) * Math.min(1, (this.escT - 2.5) / 3);
+      if (Math.random() < 0.6) this.shake = Math.max(this.shake, 0.12);
+      // eingeholt: zerquetscht
+      if (this.py < this.collapseY + HIVE_COLLAPSE_SPAN * 0.35) this.damagePlayer(70 * dt, 0.3);
+      // Gegner hinter der Front gehen mit unter
+      for (const e of [...this.enemies]) if (!e.parent && e.y < this.collapseY + 20 && this.enemies.includes(e)) this.killEnemyQuiet(e);
+      if (this.py > t.entryY + 60 && !this.outcome) { this.winRound(); return; }
+    }
+    // Spieler: an den Wänden abprallen, Berührung kostet Hülle (kurze Sperre, damit Schrammen nicht sofort tödlich sind)
+    const r = this.ship.r * 0.8, c = tubeClamp(t, this.px, this.py, r, hwAt, this.hiveEsc);
+    if (c.hit || c.depth > 0) {
+      this.px = c.x; this.py = c.y;
+      if (c.hit) {
+        if (this.pvx * c.hit > 0) this.pvx = -this.pvx * 0.45;
+        if (this.wallCd <= 0) {
+          this.wallCd = 0.6; this.wallHits++;
+          this.damagePlayer(5 + 3 * this.level, 0.6, [this.px + c.hit * r, this.py]);
+          vibrate(25);
+          for (let k = 0; k < 8; k++) this.fx.add({ x: this.px + c.hit * r, y: this.py, vx: -c.hit * (40 + Math.random() * 90), vy: (Math.random() - 0.5) * 120, color: Math.random() < 0.5 ? '#d9a8ff' : '#7a3cff', size: 2 + Math.random() * 2, kind: 'spark', max: 0.4, drag: 3 });
+        }
+      }
+    }
+    // Gegner bleiben im Schlauch (Strukturen sitzen ohnehin fest)
+    for (const e of this.enemies) {
+      if (e.parent || e.plat || e.hive || e.nest) continue;
+      const q = tubeClamp(t, e.x, e.y, e.r * 0.8, hwAt, true);
+      if (q.hit) { e.x = q.x; e.y = q.y; if (e.vx * q.hit > 0) e.vx = -e.vx * 0.5; }
+      else if (q.depth > 0) e.y = q.y;
+    }
+    // Raketen schlagen in die Wände ein
+    for (const m of [...this.missiles]) if (!inTube(t, m.x, m.y, 0, hwAt)) { this.explode(m.x, m.y, '#d9a8ff', 0.4, false); this.missiles.splice(this.missiles.indexOf(m), 1); }
+    for (const m of [...this.eMissiles]) if (!inTube(t, m.x, m.y, 0, hwAt)) { this.explode(m.x, m.y, '#d9a8ff', 0.4, false); this.eMissiles.splice(this.eMissiles.indexOf(m), 1); }
+    // Hinterhalte: an Kontrollpunkten Späher-Cluster aus der Tiefe vor dir
+    if (!this.hiveEsc) for (const y of t.ambush) {
+      if (this.hiveAmb.has(y) || this.py > y + 260) continue;
+      this.hiveAmb.add(y);
+      const n = 4 + Math.min(4, this.level), ay = Math.max(t.capY + 200, y - 760);
+      for (let k = 0; k < n; k++) this.spawnTubeFoe(k % 3 === 2 && this.level >= 2 ? 'kj' : 'ks', ay - k * 30, k);
+      this.floats.add(this.px, this.py - 40, `Späher im Schlauch! (${n})`, '#ff9aa4', 14);
+      sfx.alarm();
+    }
+    // Wache vor dem Kern
+    if (!this.hiveGuard && this.py < t.coreY + 1300) {
+      this.hiveGuard = true;
+      const n = 3 + Math.min(4, this.level);
+      for (let k = 0; k < n; k++) this.spawnTubeFoe(k < 2 ? 'ka' : 'kj', t.coreY + 260 + (k % 3) * 60, k);
+      this.floats.add(this.px, this.py - 40, 'Kernwache!', '#ff9aa4', 14);
+      sfx.alarm();
+    }
+    // Flucht: aus den Säcken drängen Späher nach
+    if (this.hiveEsc && this.escT > 3 && Math.random() < dt * (0.35 + 0.08 * this.level) && this.liveFoes < 14) {
+      this.spawnTubeFoe('ks', Math.min(t.entryY - 300, this.py + 500 + this.r() * 400), Math.floor(this.r() * 5));
+    }
+  }
+
+  /**
+   * Hive zeichnen (Code-Grafik, bis Bilder da sind): dunkler Innenraum mit Licht vom Kern und schwebenden Sporen,
+   * organische Wände mit glühendem Saum, pulsierenden Adern und Kristallzacken, Schließmuskeln (warnen vor dem Zuziehen),
+   * die Einsturzfront und – bei der Flucht – die helle Öffnung nach draußen
+   */
+  private drawTube(ctx: CanvasRenderingContext2D, t: number): void {
+    const T = this.tube!, time = this.time;
+    const vx0 = this.camX - 80, vx1 = this.camX + this.w / this.zoom + 80, vy0 = this.camY - 80, vy1 = this.camY + this.h / this.zoom + 80;
+    const hash = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    ctx.save();
+    // Innenraum: dunkel, oberhalb der Öffnung (darunter bleibt der freie Raum mit Sternen)
+    const yIn = Math.min(vy1, T.entryY + 40);
+    if (yIn > vy0) {
+      const g = ctx.createLinearGradient(0, T.entryY + 40, 0, T.entryY - 500);
+      g.addColorStop(0, 'rgba(4,1,9,0)'); g.addColorStop(1, 'rgba(4,1,9,0.96)');
+      ctx.fillStyle = g;
+      ctx.fillRect(vx0, vy0, vx1 - vx0, yIn - vy0);
+      // Licht vom Kern: je näher, desto heller; pulsiert mit dem Herzschlag des Hives
+      const beat = 0.5 + 0.5 * Math.sin(time * (this.hiveEsc ? 7 : 2.4));
+      const kg = ctx.createRadialGradient(this.fX, this.fY, 0, this.fX, this.fY, 1500);
+      kg.addColorStop(0, rgba('#b45cff', 0.3 + 0.1 * beat)); kg.addColorStop(0.35, rgba('#6a2bb0', 0.08)); kg.addColorStop(1, rgba('#2a0f4a', 0));
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = kg;
+      ctx.fillRect(vx0, vy0, vx1 - vx0, yIn - vy0);
+      // Sporen: schweben und glimmen (festes Raster, damit sie nicht springen)
+      const cell = 150;
+      for (let gy = Math.floor(vy0 / cell); gy <= Math.ceil(Math.min(yIn, vy1) / cell); gy++) for (let gx = Math.floor(vx0 / cell); gx <= Math.ceil(vx1 / cell); gx++) {
+        const h = hash(gx * 73 + gy * 151), x = (gx + hash(gx * 11 + gy)) * cell + Math.sin(time * 0.4 + h * 9) * 18, y = (gy + hash(gy * 7 + gx * 3)) * cell + Math.cos(time * 0.3 + h * 5) * 14;
+        const a = 0.15 + 0.2 * (0.5 + 0.5 * Math.sin(time * 1.5 + h * 20));
+        ctx.fillStyle = rgba(h < 0.5 ? '#c79bff' : '#7fd8ff', a);
+        ctx.beginPath(); ctx.arc(x, y, 1.2 + h * 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    // Wände: links und rechts der Mittellinie bis an den Bildrand, die Kuppel oben
+    const ys: number[] = [], step = 14, yA = Math.max(vy0, T.capY - 40), yB = Math.min(vy1, T.entryY + 160);
+    for (let y = yA; y <= yB; y += step) ys.push(y);
+    if (yB > yA) {
+      const L: [number, number][] = [], R: [number, number][] = [];
+      for (const y of ys) {
+        // unter der Öffnung: Außenhülle, die nach außen zurückweicht (die Öffnung wird weit)
+        const out = y > T.entryY ? (y - T.entryY) * 2.2 : 0;
+        const cx = tubeCx(T, Math.min(y, T.entryY)), hw = this.tubeHwAt(Math.min(y, T.entryY)) + out;
+        L.push([cx - hw, y]); R.push([cx + hw, y]);
+      }
+      // Wand: festes, organisches Gewebe – dunkel in der Tiefe, zum Saum hin violett, mit Zellen und Glutpunkten
+      const wallFill = (pts: [number, number][], edgeX: number, sd: number) => {
+        ctx.save();
+        ctx.beginPath(); ctx.moveTo(edgeX, pts[0][1]);
+        for (const [x, y] of pts) ctx.lineTo(x, y);
+        ctx.lineTo(edgeX, pts[pts.length - 1][1]); ctx.closePath();
+        ctx.fillStyle = '#120720';
+        ctx.fill();
+        ctx.clip();
+        // Tiefe: zum Saum hin heller (je Stützpunkt ein waagerechter Verlauf, damit er den Windungen folgt)
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [x, y] = pts[i], y2 = pts[i + 1][1];
+          const g = ctx.createLinearGradient(x, 0, x - sd * 170, 0);
+          g.addColorStop(0, '#4a1f78'); g.addColorStop(0.25, '#2a1145'); g.addColorStop(1, 'rgba(18,7,32,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(Math.min(x, x - sd * 170), y, 170, y2 - y + 1);
+        }
+        // Zellen: runde Kammern im Gewebe, einige glimmen
+        const cell = 46;
+        for (let gy = Math.floor(pts[0][1] / cell); gy <= Math.ceil(pts[pts.length - 1][1] / cell); gy++) {
+          for (let gx = Math.floor(Math.min(edgeX, pts[0][0]) / cell) - 1; gx <= Math.ceil(Math.max(edgeX, ...pts.map((q) => q[0])) / cell) + 1; gx++) {
+            const h = hash(gx * 91 + gy * 37), x = (gx + 0.5 + (hash(gx + gy * 13) - 0.5) * 0.6) * cell, y = (gy + 0.5 + (hash(gy + gx * 17) - 0.5) * 0.6) * cell;
+            const r = cell * (0.28 + h * 0.22);
+            ctx.strokeStyle = rgba('#6a2fb0', 0.22 + 0.15 * h); ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+            if (h > 0.82) {
+              const a = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 2 + h * 30));
+              const gg = ctx.createRadialGradient(x, y, 0, x, y, r);
+              gg.addColorStop(0, rgba(this.hiveEsc ? '#ff8a5c' : '#c77dff', a)); gg.addColorStop(1, rgba('#7a33d6', 0));
+              ctx.fillStyle = gg;
+              ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+        ctx.restore();
+      };
+      wallFill(L, vx0, 1); wallFill(R, vx1, -1);
+      // Kuppel oberhalb der Kammer
+      if (vy0 < T.capY) { ctx.fillStyle = '#0c0517'; ctx.fillRect(vx0, vy0, vx1 - vx0, T.capY - vy0 + 2); }
+      // Kristallzacken an der Wand: zeigen ins Innere
+      for (const [pts, sd] of [[L, 1], [R, -1]] as const) {
+        for (let i = 1; i < pts.length - 1; i += 4) {
+          const [x, y] = pts[i], k = Math.floor(y / (step * 4)), h = hash(k * (sd > 0 ? 3 : 7));
+          if (h < 0.35 || y > T.entryY) continue;
+          const len = 10 + h * 26, w = 6 + h * 6;
+          ctx.fillStyle = h > 0.75 ? '#5a2a8a' : '#33164f';
+          ctx.beginPath(); ctx.moveTo(x - sd * 2, y - w); ctx.lineTo(x + sd * len, y + (h - 0.5) * 8); ctx.lineTo(x - sd * 2, y + w); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = rgba('#d9b8ff', 0.35 + 0.25 * h); ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x - sd * 2, y - w); ctx.lineTo(x + sd * len, y + (h - 0.5) * 8); ctx.stroke();
+        }
+      }
+      // glühender Saum (weiter Schein, Saum, heller Kern)
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      const edge = (pts: [number, number][]) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [w, col, a] of [[18, '#9a4dff', 0.12], [6, '#7a33d6', 0.55], [1.8, '#e6c8ff', 0.6 + 0.2 * Math.sin(time * 2)]] as const) {
+        ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w;
+        edge(L); edge(R);
+      }
+      // Adern in der Wand: wandernde Lichtpulse
+      for (const [pts, sd] of [[L, -1], [R, 1]] as const) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const [x, y] = pts[i], [x2, y2] = pts[i + 1];
+          if (y > T.entryY) break;
+          const off = 22 + 10 * Math.sin(y * 0.021), off2 = 22 + 10 * Math.sin(y2 * 0.021);
+          const a = 0.12 + 0.4 * Math.max(0, Math.sin(y * 0.018 + time * (this.hiveEsc ? 9 : 3)));
+          ctx.strokeStyle = rgba(this.hiveEsc ? '#ff7a5c' : '#a050ff', a); ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(x + sd * off, y); ctx.lineTo(x2 + sd * off2, y2); ctx.stroke();
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    // Schließmuskeln: Membran zieht sich zu; kurz davor leuchten die Ränder warnend auf
+    for (const gt of T.gates) {
+      if (gt.y < vy0 - 200 || gt.y > vy1 + 200) continue;
+      const ph = ((time / gt.period + gt.phase) % 1 + 1) % 1, k = gateClose(gt, time), cx = tubeCx(T, gt.y), hw = this.tubeHwAt(gt.y), hw0 = tubeHw0(T, gt.y);
+      // Falten der Muskelwand
+      ctx.strokeStyle = rgba('#b070ff', 0.35 + 0.3 * k); ctx.lineWidth = 2;
+      for (let i = -3; i <= 3; i++) { const y = gt.y + i * 22; ctx.beginPath(); ctx.moveTo(cx - hw0 - 30, y); ctx.quadraticCurveTo(cx - (hw + 10), y + i * 2, cx - hw, y); ctx.moveTo(cx + hw0 + 30, y); ctx.quadraticCurveTo(cx + (hw + 10), y + i * 2, cx + hw, y); ctx.stroke(); }
+      if (k > 0.02) {
+        // Membran quer durch den Schlauch, je weiter zu, desto dichter
+        const g = ctx.createLinearGradient(0, gt.y - 50, 0, gt.y + 50);
+        g.addColorStop(0, rgba('#8a3cff', 0)); g.addColorStop(0.5, rgba('#b46bff', 0.45 * k)); g.addColorStop(1, rgba('#8a3cff', 0));
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - hw0, gt.y - 50, hw0 * 2, 100);
+      }
+      const warn = ph > 0.42 && ph < 0.55 ? 0.5 + 0.5 * Math.sin(time * 18) : 0;
+      if (warn > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = rgba('#ff5c8a', 0.25 * warn);
+        for (const sd of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sd * hw, gt.y, 22, 60, 0, 0, Math.PI * 2); ctx.fill(); }
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+    // Einsturzfront: hinter ihr ist alles zu; an der Front glühen Bruchstellen
+    if (this.collapseY != null && this.collapseY + HIVE_COLLAPSE_SPAN > vy0) {
+      const yf = this.collapseY;
+      ctx.fillStyle = 'rgba(6,2,10,0.92)';
+      ctx.fillRect(vx0, vy0, vx1 - vx0, Math.max(0, yf - vy0));
+      const g = ctx.createLinearGradient(0, yf - 40, 0, yf + HIVE_COLLAPSE_SPAN);
+      g.addColorStop(0, rgba('#ff6a3a', 0.55)); g.addColorStop(0.3, rgba('#b03cff', 0.25)); g.addColorStop(1, rgba('#b03cff', 0));
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = g;
+      ctx.fillRect(vx0, yf - 40, vx1 - vx0, HIVE_COLLAPSE_SPAN + 40);
+      ctx.globalCompositeOperation = 'source-over';
+      if (Math.random() < 0.7) this.fx.add({ x: tubeCx(T, yf + 60) + (Math.random() - 0.5) * 300, y: yf + 40 + Math.random() * 60, vx: (Math.random() - 0.5) * 80, vy: 60 + Math.random() * 80, color: Math.random() < 0.5 ? '#ff8a5c' : '#c77dff', size: 2 + Math.random() * 3, kind: 'fire', max: 0.6, drag: 1.5 });
+    }
+    // Flucht: die Öffnung leuchtet hell – dort geht es hinaus
+    if (this.hiveEsc && T.entryY > vy0 - 200 && T.entryY < vy1 + 200) {
+      const cx = tubeCx(T, T.entryY), g = ctx.createRadialGradient(cx, T.entryY + 60, 0, cx, T.entryY + 60, 420);
+      g.addColorStop(0, rgba('#e8fbff', 0.5 + 0.2 * Math.sin(time * 5))); g.addColorStop(0.4, rgba('#7fd8ff', 0.2)); g.addColorStop(1, rgba('#7fd8ff', 0));
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(cx, T.entryY + 60, 420, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = 'rgba(232,251,255,0.9)';
+      ctx.font = `600 ${16 / this.zoom}px "Chakra Petch", Barlow, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('AUSGANG', cx, T.entryY + 20);
+    }
+    void t;
+    ctx.restore();
+  }
+
+  /** ein Gegner im Schlauch bei y, quer verteilt (k) */
+  private spawnTubeFoe(kind: EKind, y: number, k: number): void {
+    const t = this.tube!, hw = Math.max(40, tubeHw0(t, y) - 60), x = tubeCx(t, y) + (((k * 0.37) % 1) * 2 - 1) * hw;
+    const e = this.makeEnemy(kind, x, y);
+    e.target = 'p';
+    this.enemies.push(e);
+  }
+
+  /** Gegner ohne Punkte und Beute entfernen (Einsturz) – mit Explosion */
+  private killEnemyQuiet(e: Enemy): void {
+    this.explode(e.x, e.y, '#c77dff', 0.6, false);
+    this.enemies = this.enemies.filter((q) => q !== e && q.parent !== e);
+  }
+
   private spawnNest(): void {
     const core = this.makeEnemy('boss', this.fX, this.fY);
     const st = enemyStats('boss', this.level, { extra: 2.4, tune: this.tune });
@@ -5433,6 +5767,8 @@ export class ShooterGame implements MiniGame {
   private updateHive(e: Enemy, dt: number): void {
     e.vx = 0; e.vy = 0;
     e.ang = wrapA(e.ang + dt * 0.04);
+    // im Hive brüten die Säcke erst, wenn du in der Nähe bist
+    if (this.tube && Math.abs(e.y - this.py) > 1000) return;
     e.broodT = (e.broodT ?? 8) - dt;
     if (e.broodT > 0) return;
     e.broodT = Math.max(9, 16 - this.level) + this.r() * 4;
@@ -5587,7 +5923,7 @@ export class ShooterGame implements MiniGame {
       this.reinforce = this.reinforce.filter((g) => g !== due);
       this.floats.add(this.px, this.py - 40, due.hegSq ? `${due.hegBomb ? 'Bomberstaffel' : 'Jägerstaffel'} im Anflug! (${due.hegSq})` : due.heg ? `${HEG_NAME[due.heg]} im Anflug!` : due.kinds[0] === 'boss' ? (this.side === 'pirate' ? (due.carrier ? 'Piratenträger im Anflug!' : 'Piratenfregatte im Anflug!') : this.side === 'xenon' ? 'Xenon K im Anflug!' : 'Brutschiff im Anflug!') : due.swarm ? (this.side === 'khaak' ? `Cluster im Anflug! (${due.kinds.length})` : `Schwarm im Anflug! (${due.kinds.length})`) : 'Weitere Gruppe im Anflug!', '#ff9aa4', 14);
       sfx.alarm();
-    } else if (this.wave >= 0 && this.waveCleared && !this.reinforce.length) {
+    } else if (this.mission !== 'hive' && this.wave >= 0 && this.waveCleared && !this.reinforce.length) {
       // Welle besiegt
       if (this.wave + 1 >= this.totalWaves) {
         this.winRound();
@@ -5602,7 +5938,7 @@ export class ShooterGame implements MiniGame {
       this.section = 'none';
       this.offerCards();
       return;
-    } else if (this.wave >= 0 && this.waveT > (!this.counted ? 35 : this.isBossWave(this.wave + 1) ? 100 : 75) && !this.isBossWave(this.wave) && this.wave + 1 < this.totalWaves
+    } else if (this.mission !== 'hive' && this.wave >= 0 && this.waveT > (!this.counted ? 35 : this.isBossWave(this.wave + 1) ? 100 : 75) && !this.isBossWave(this.wave) && this.wave + 1 < this.totalWaves
       && !this.reinforce.length && this.liveFoes <= Math.max(10, this.fieldCap * 0.35)) {
       // zu langsam: nächste Welle kommt trotzdem (ohne Verbesserung) – aber erst, wenn die alte ausgedünnt ist und keine
       // Gruppe mehr wartet; sonst würden sich die Wellen endlos stapeln
@@ -5783,6 +6119,12 @@ export class ShooterGame implements MiniGame {
         this.score.add(Math.round((this.hull / 100) * 2000), 'Eigene Hülle');
         setGoal(this.goals, 'sv80', this.hull > 80);
         break;
+      case 'hive':
+        this.score.add(1500, 'Aus dem Hive entkommen');
+        this.score.add(Math.round((this.hull / 100) * 2000), 'Eigene Hülle');
+        setGoal(this.goals, 'sacs', this.sacsLeft === 0);
+        setGoal(this.goals, 'nowall', this.wallHits <= 3);
+        break;
       case 'nest':
         this.score.add(Math.max(0, Math.round(2000 - this.time * 6.67)), 'Tempo');
         setGoal(this.goals, 'nest150', this.time < 150);
@@ -5802,6 +6144,7 @@ export class ShooterGame implements MiniGame {
     // Überleben: Bezugspunkt (Anflug der Wellen, Kamera am Ende) ist der eigene Jäger
     if (this.mission === 'ueberleben') { this.fX = this.px; this.fY = this.py; }
     if (this.wave < 0) return;
+    if (this.tube) { this.updateTube(dt); return; }
     if (this.mission === 'flucht') {
       this.charge = Math.min(1, this.charge + dt / this.fluchtT);
       // gegen Ende ein Großkampfschiff, das den Sprung verhindern soll
@@ -7993,6 +8336,11 @@ export class ShooterGame implements MiniGame {
       if (b.glow && Math.random() < 0.35) this.fx.add({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 25, vy: (Math.random() - 0.5) * 25, color: Math.random() < 0.5 ? '#ffe6b0' : b.color, size: 1.4 + Math.random(), kind: 'spark', max: 0.18 + Math.random() * 0.12, drag: 4 });
       if ((b.xl || b.ap) && this.xlTrails.length < 600) this.xlTrails.push({ x1: bx0, y1: by0, x2: b.x, y2: b.y, t: 0, red: b.ap });
       b.life -= dt;
+      // Hive: Geschosse schlagen in die Wände ein
+      if (this.tube && !inTube(this.tube, b.x, b.y, 0, (y) => this.tubeHwAt(y))) {
+        if (Math.random() < 0.6) this.fx.add({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 60, color: Math.random() < 0.5 ? '#d9a8ff' : b.color, size: 2, kind: 'spark', max: 0.25, drag: 3 });
+        continue;
+      }
       if (this.anomaly) { const [ax, ay] = anomalyPull(this.anomaly, b.x, b.y, 0.35); b.vx += ax * dt; b.vy += ay * dt; }
       // Wrack im Weg: Geschoss bleibt hängen (alle Seiten), Flak zerplatzt dort
       if (this.cover.length) {
@@ -8227,7 +8575,8 @@ export class ShooterGame implements MiniGame {
       }
     }
     // Felsen weit hinter dem Frachter: solange der Abschnitt dauert, voraus neu; danach verschwinden sie
-    for (const k of this.rocks) if (k.y > this.fY + 700) {
+    // (im Hive liegen die Kristallsperren fest im Schlauch)
+    if (!this.tube) for (const k of this.rocks) if (k.y > this.fY + 700) {
       if (this.section === 'rocks') { [k.x, k.y] = this.fieldPoint(); k.y = Math.min(k.y, this.fY - LEG * 0.6); }
       else k.r = 0;
     }
@@ -8413,6 +8762,8 @@ export class ShooterGame implements MiniGame {
       this.floats.add(e.x, e.y - 40, `Piratenfrachter zerstört (${this.cargoKilled}/${CARGO_N})`, '#6be38f', 15);
     }
     if (e.nest && this.mission === 'nest' && !this.outcome) { this.bossKills++; this.winRound(); return; }
+    if (e.nest && this.tube && !this.hiveEsc && !this.outcome) { this.bossKills++; this.startEscape(); return; }
+    if (e.hive && this.tube) this.sacsLeft = Math.max(0, this.sacsLeft - 1);
     if (e.kind === 'boss' && !e.mini) {
       this.bossKills++;
       setGoal(this.goals, 'boss30', this.bossT < 30);
@@ -8768,6 +9119,14 @@ export class ShooterGame implements MiniGame {
         }
         break;
       }
+      case 'hive': {
+        const hf = this.hull / 100;
+        oks = [win, win && hf >= 0.4, win && hf >= 0.7];
+        got = [win ? '' : lost || (this.hiveEsc ? 'Nicht entkommen' : 'Kern steht noch'), `${Math.round(hf * 100)} % Hülle`, `${Math.round(hf * 100)} % Hülle`];
+        headline = win ? 'Hive zerstört – entkommen' : lost || (this.hiveEsc ? 'Im Hive verschüttet' : 'Kern steht noch');
+        lines.push(['Zeit', mm(this.time)], ['Wand berührt', `${this.wallHits}×`]);
+        break;
+      }
       case 'nest':
         oks = [win, win && this.time < 240, win && this.time < 150];
         got = [win ? '' : lost || 'Nest steht noch', mm(this.time), mm(this.time)];
@@ -8830,12 +9189,15 @@ export class ShooterGame implements MiniGame {
     if (this.shake > 0 && !document.documentElement.classList.contains('calm')) ctx.translate((Math.random() - 0.5) * 12 * this.shake, (Math.random() - 0.5) * 12 * this.shake);
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
-    // Rand des Spielfelds
-    ctx.strokeStyle = 'rgba(110,220,205,0.12)';
-    ctx.setLineDash([6, 10]);
-    ctx.lineWidth = 1;
-    ctx.strokeRect(0, 0, this.WW, this.WH);
-    ctx.setLineDash([]);
+    // Rand des Spielfelds (im Hive die Wände des Schlauchs)
+    if (this.tube) this.drawTube(ctx, t);
+    else {
+      ctx.strokeStyle = 'rgba(110,220,205,0.12)';
+      ctx.setLineDash([6, 10]);
+      ctx.lineWidth = 1;
+      ctx.strokeRect(0, 0, this.WW, this.WH);
+      ctx.setLineDash([]);
+    }
     if (this.gateT >= 0) this.drawGate(ctx, t);
     if (this.anomaly) drawAnomaly(ctx, this.anomaly, t);
     for (const k of this.rocks) this.drawRock(ctx, k, t);
@@ -11145,6 +11507,14 @@ export class ShooterGame implements MiniGame {
     };
     const m = this.mission;
     if (m === 'flucht') bar('SPRUNGANTRIEB', this.charge, '#7fd8ff');
+    else if (m === 'hive' && this.tube) {
+      // Hive: Weg zum Kern (bzw. bei der Flucht zum Ausgang) und offene Brutöffnungen, Brutsäcke
+      const t = this.tube, go = this.hiveEsc ? clamp((this.py - t.coreY) / (t.entryY - t.coreY), 0, 1) : clamp((t.entryY - this.py) / (t.entryY - t.coreY), 0, 1);
+      bar(this.hiveEsc ? 'FLUCHT ZUM AUSGANG' : 'ZUM KERN', go, this.hiveEsc ? '#ff9a5c' : '#c77dff');
+      const open = this.enemies.filter((e) => e.parent?.nest && e.weapon === 'brut').length;
+      ctx.fillStyle = 'rgba(169,195,198,0.85)';
+      if (!this.hiveEsc) ctx.fillText(`${open ? `BRUTÖFFNUNGEN ${open}/${NEST_OPEN}` : this.enemies.some((e) => e.nest) ? 'KERN UNGESCHÜTZT' : ''}${this.sacsLeft ? ` · BRUTSÄCKE ${this.sacsLeft}` : ''}`, x, y + 16);
+    }
     else if (m === 'bergung') bar(`CONTAINER ${this.crateDone}/${CRATES}${this.crateLost ? ` · ${this.crateLost} VERLOREN` : ''}`, this.crateDone / CRATES, '#6be38f');
     else if (m === 'ueberfall') {
       ctx.fillText(`PIRATENKONVOI · ${this.cargoKilled} ZERSTÖRT${this.cargoEscaped ? ` · ${this.cargoEscaped} ENTKOMMEN` : ''}`, x, y);
