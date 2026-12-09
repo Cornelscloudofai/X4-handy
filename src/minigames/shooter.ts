@@ -427,6 +427,11 @@ function bakeHiveSaum(): void {
   const g = c.getContext('2d')!;
   g.imageSmoothingQuality = 'high';
   g.drawImage(im, 0, 0, w, h);
+  // Unterseite weich ausblenden: der Saum geht ins Wandgewebe über, ohne sichtbare Kante (die Lippe liegt bei ~40 %)
+  const fade = g.createLinearGradient(0, 0, 0, h);
+  fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.5, 'rgba(0,0,0,1)'); fade.addColorStop(0.8, 'rgba(0,0,0,0.35)'); fade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = fade; g.fillRect(0, 0, w, h);
   hiveBaked.saum = c;
 }
 function loadHiveTex(): void {
@@ -5802,7 +5807,7 @@ export class ShooterGame implements MiniGame {
       ctx.globalCompositeOperation = 'source-over';
     }
     // Wände: links und rechts der Mittellinie bis an den Bildrand, die Kuppel oben
-    const ys: number[] = [], step = 14, yA = Math.max(vy0, T.capY - 40), yB = Math.min(vy1, T.entryY + 160);
+    const ys: number[] = [], step = 14, yA = Math.floor(Math.max(vy0, T.capY - 40) / 14) * 14, yB = Math.min(vy1, T.entryY + 160);
     for (let y = yA; y <= yB; y += step) ys.push(y);
     if (yB > yA) {
       const L: [number, number][] = [], R: [number, number][] = [];
@@ -5866,12 +5871,14 @@ export class ShooterGame implements MiniGame {
       const saum = hiveBaked.saum;
       if (saum) {
         const H = HIVE_SAUM_H, tw = (saum.width / saum.height) * H, k = saum.width / tw;
-        const strip = (pts: [number, number][], cx: (x: number, y: number) => [number, number], skip: (x: number, y: number) => boolean) => {
+        // byY: Musterlage nach der Höhe (Hauptwände – fest im Raum, rutscht nicht mit, wenn das Bild weiterwandert),
+        // sonst nach der Weglänge ab dem festen Anfang (Nebengänge, Endkammern)
+        const strip = (pts: [number, number][], cx: (x: number, y: number) => [number, number], skip: (x: number, y: number) => boolean, byY = false) => {
           let u = 0;
           for (let i = 0; i < pts.length - 1; i++) {
             const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
             if (len < 0.5) continue;
-            const seg = u; u += len;
+            const seg = byY ? ((y0 % tw) + tw) % tw : u; u += len;
             if (skip((x0 + x1) / 2, (y0 + y1) / 2)) continue;
             const tx = dx / len, ty = dy / len;
             // Normale ins Innere (zur Gangmitte)
@@ -5891,26 +5898,28 @@ export class ShooterGame implements MiniGame {
         };
         const mid = (_x: number, y: number): [number, number] => [tubeCx(T, Math.min(y, T.entryY)), y];
         const inB = (x: number, y: number) => inBranch(T, x, y, -14, bo) >= 0 || y > T.entryY;
-        // jeder dritte Punkt genügt (Stücke von ~40 Punkten) – weniger Zeichenaufrufe
-        const thin = (pts: [number, number][]) => pts.filter((q, i) => q[1] >= T.capY && (i % 3 === 0 || i === pts.length - 1));
-        strip(thin(L), mid, inB);
-        strip(thin(R), mid, inB);
+        // kurze Stücke (~14 Punkte): folgen der Kurve, ohne Lücken an den Knicken
+        strip(L.filter((q) => q[1] >= T.capY), mid, inB, true);
+        strip(R.filter((q) => q[1] >= T.capY), mid, inB, true);
         const hwIn = (y: number, sd: -1 | 1) => this.sideAt(y, sd, true);
         for (const [i, b] of T.branches.entries()) {
           const o = bo(i);
           if (o <= 0.02 || b.box[2] < vx0 || b.box[0] > vx1 || b.box[3] < vy0 || b.box[1] > vy1) continue;
           const hw = b.hw * o;
           for (const sd of [-1, 1]) {
-            const pts: [number, number][] = b.pts.map(([px, py], kk) => {
+            const off: [number, number][] = b.pts.map(([px, py], kk) => {
               const [ax, ay] = b.pts[Math.max(0, kk - 1)], [bx, by] = b.pts[Math.min(b.pts.length - 1, kk + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
               return [px - ((by - ay) / l) * sd * hw, py + ((bx - ax) / l) * sd * hw];
             });
+            // halbiert (Stücke von ~20 Punkten), damit der Saum der Biegung folgt
+            const pts: [number, number][] = [];
+            off.forEach((q, kk) => { pts.push(q); const nx = off[kk + 1]; if (nx) pts.push([(q[0] + nx[0]) / 2, (q[1] + nx[1]) / 2]); });
             const near = (x: number, y: number): [number, number] => { let best = b.pts[0], bd = Infinity; for (const q of b.pts) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < bd) { bd = d; best = q; } } return [best[0], best[1]]; };
             strip(pts, near, (x, y) => inTubeAt(T, x, y, hwIn));
           }
           if (b.endR) {
             const [ex, ey] = b.pts[b.pts.length - 1], R0 = b.endR * o, n = Math.max(12, Math.ceil(R0 / 14)), ring: [number, number][] = [];
-            for (let kk = 0; kk <= n; kk++) { const a = (kk / n) * Math.PI * 2; ring.push([ex + Math.cos(a) * R0, ey + Math.sin(a) * R0]); }
+            for (let kk = 0; kk <= n * 2; kk++) { const a = (kk / (n * 2)) * Math.PI * 2; ring.push([ex + Math.cos(a) * R0, ey + Math.sin(a) * R0]); }
             strip(ring, () => [ex, ey], (x, y) => nearBranchCorridor(b, x, y, hw));
           }
         }
@@ -5932,7 +5941,8 @@ export class ShooterGame implements MiniGame {
         ctx.strokeStyle = 'rgba(199,155,255,0.25)'; ctx.lineWidth = 1;
         for (let k = -2; k <= 2; k++) { ctx.beginPath(); for (let y = p.y - p.r * 0.85; y <= p.y + p.r * 0.85; y += 12) { const x = tubeCx(T, y) + p.side * (this.tubeHwAt(y) + 12 + k * 9 + Math.sin(y * 0.05 + k) * 4); if (y === p.y - p.r * 0.85) ctx.moveTo(x, y); else ctx.lineTo(x, y); } ctx.stroke(); }
       }
-      // glühender Saum (weiter Schein, Saum, heller Kern)
+      // glühender Saum (weiter Schein, Saum, heller Kern) und Adern – nur ohne Texturen (dann zeigt der Saumstreifen die Kante)
+      if (!hiveBaked.wand) {
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
       const edge = (pts: [number, number][]) => { ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); };
       ctx.globalCompositeOperation = 'lighter';
@@ -5952,6 +5962,7 @@ export class ShooterGame implements MiniGame {
         }
       }
       ctx.globalCompositeOperation = 'source-over';
+      }
     }
     // Funde im Gewebe: Kristallnest (eisblaue Kristalle) bzw. eingewachsenes Split-Wrackteil
     for (const rl of this.relics) {
@@ -6108,8 +6119,9 @@ export class ShooterGame implements MiniGame {
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(mx, my, 60, 0, Math.PI * 2); ctx.fill();
       }
       if (o <= 0.02) continue;
-      const hw = b.hw * o;
-      for (const sd of [-1, 1]) {
+      const hw = b.hw * o, lines = !hiveBaked.saum;
+      // gezeichnete Kantenlinien nur ohne Texturen (mit Texturen zeigt der Saum die Kante)
+      for (const sd of lines ? [-1, 1] : []) {
         let qx = NaN, qy = NaN;
         for (let k = 0; k < b.pts.length; k++) {
           const [ax, ay] = b.pts[Math.max(0, k - 1)], [bx, by] = b.pts[Math.min(b.pts.length - 1, k + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
@@ -6123,7 +6135,7 @@ export class ShooterGame implements MiniGame {
         }
       }
       const [ex, ey] = b.pts[b.pts.length - 1];
-      if (b.endR) {
+      if (b.endR && lines) {
         const f = Math.max(0, 1 - Math.hypot(ex - this.px, ey - this.py) / R);
         if (f > 0.02) { ctx.strokeStyle = rgba('#b46bff', 0.5 * f * f); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ex, ey, b.endR * o, 0, Math.PI * 2); ctx.stroke(); }
       }
@@ -6133,7 +6145,7 @@ export class ShooterGame implements MiniGame {
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(ex, ey, 90, 0, Math.PI * 2); ctx.fill();
       }
     }
-    for (const sd of [-1, 1]) {
+    for (const sd of hiveBaked.saum ? [] : [-1, 1]) {
       let px = 0, py = 0;
       for (let y = y0; y <= y1; y += 12) {
         const x = tubeCx(T, y) + sd * this.sideAt(y, sd as -1 | 1, true);
