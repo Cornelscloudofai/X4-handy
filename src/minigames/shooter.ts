@@ -5807,7 +5807,7 @@ export class ShooterGame implements MiniGame {
       ctx.globalCompositeOperation = 'source-over';
     }
     // Wände: links und rechts der Mittellinie bis an den Bildrand, die Kuppel oben
-    const ys: number[] = [], step = 14, yA = Math.floor(Math.max(vy0, T.capY - 40) / 14) * 14, yB = Math.min(vy1, T.entryY + 160);
+    const ys: number[] = [], step = 14, yA = Math.floor(vy0 / 14) * 14, yB = Math.min(vy1, T.entryY + 160);
     for (let y = yA; y <= yB; y += step) ys.push(y);
     if (yB > yA) {
       const L: [number, number][] = [], R: [number, number][] = [];
@@ -5842,6 +5842,8 @@ export class ShooterGame implements MiniGame {
       L.forEach(([x, y], i) => (i ? inner.lineTo(x, y) : inner.moveTo(x, y)));
       for (let i = R.length - 1; i >= 0; i--) inner.lineTo(R[i][0], R[i][1]);
       inner.closePath();
+      // Gänge zeichnen (mit Texturen erst nach dem Saum der Hauptwände: der Gangboden schneidet hineinragende Saumstücke ab)
+      const drawBranches = () => {
       for (const [i, b] of T.branches.entries()) {
         const o = this.branchOpen[i] ?? 0;
         if (o <= 0.02 || b.box[2] < vx0 || b.box[0] > vx1 || b.box[3] < vy0 || b.box[1] > vy1) continue;
@@ -5866,6 +5868,8 @@ export class ShooterGame implements MiniGame {
         if (b.endR) { ctx.fillStyle = fl; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o, 0, Math.PI * 2); ctx.fill(); }
         ctx.restore();
       }
+      };
+      if (!hiveBaked.saum) drawBranches();
       const bo = (i: number) => this.branchOpen[i] ?? 0;
       // Saum: Gewebelippe mit Hörnern entlang jeder Kante, ins Innere gerichtet (Streifen in Stücken entlang der Kante)
       const saum = hiveBaked.saum;
@@ -5901,6 +5905,11 @@ export class ShooterGame implements MiniGame {
         // kurze Stücke (~14 Punkte): folgen der Kurve, ohne Lücken an den Knicken
         strip(L.filter((q) => q[1] >= T.capY), mid, inB, true);
         strip(R.filter((q) => q[1] >= T.capY), mid, inB, true);
+        drawBranches();
+        // Saum der Nebengänge nur außerhalb des Hauptschlauchs (ragt sonst an der Mündung in den Schlauch)
+        ctx.save();
+        const outer = new Path2D(); outer.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); outer.addPath(inner);
+        ctx.clip(outer, 'evenodd');
         const hwIn = (y: number, sd: -1 | 1) => this.sideAt(y, sd, true);
         for (const [i, b] of T.branches.entries()) {
           const o = bo(i);
@@ -5923,9 +5932,11 @@ export class ShooterGame implements MiniGame {
             strip(ring, () => [ex, ey], (x, y) => nearBranchCorridor(b, x, y, hw));
           }
         }
+        ctx.restore();
       }
       // Kuppel oberhalb der Kammer
-      if (vy0 < T.capY) { ctx.fillStyle = '#0c0517'; ctx.fillRect(vx0, vy0, vx1 - vx0, T.capY - vy0 + 2); }
+      // (über der Kuppel ist alles Wand: die Wandflächen reichen bis an den Bildrand)
+      if (vy0 < T.capY && !hiveBaked.wand) { ctx.fillStyle = '#0c0517'; ctx.fillRect(vx0, vy0, vx1 - vx0, T.capY - vy0 + 2); }
       // verschlossene Kammern: schimmernde Membran über der Öffnung (dahinter dunkel die Kammer)
       for (const [i, p] of T.pockets.entries()) {
         if (this.pocketOpen[i] || p.y + p.r < vy0 || p.y - p.r > vy1) continue;
@@ -5933,6 +5944,18 @@ export class ShooterGame implements MiniGame {
         for (let y = p.y - p.r; y <= p.y + p.r; y += 10) { const x = tubeCx(T, y) + p.side * this.tubeHwAt(y); if (y === p.y - p.r) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
         for (let y = p.y + p.r; y >= p.y - p.r; y -= 10) ctx.lineTo(tubeCx(T, y) + p.side * this.sideAt(y, p.side, true), y);
         ctx.closePath();
+        const mem = projectileSprite('hive-membran');
+        if (mem) {
+          // Membran (Bild): über die Kammeröffnung gespannt, langsam pulsierend
+          ctx.save(); ctx.clip();
+          const mx = tubeCx(T, p.y) + p.side * (this.tubeHwAt(p.y) + p.depth * 0.4), R0 = Math.max(p.r, p.depth) * 1.25, sc = 1 + 0.03 * Math.sin(time * 1.6);
+          ctx.translate(mx, p.y); ctx.rotate(time * 0.05); ctx.scale(sc, sc);
+          ctx.globalAlpha = 0.95;
+          ctx.beginPath(); ctx.arc(0, 0, R0, 0, Math.PI * 2); ctx.clip();
+          ctx.drawImage(mem, -R0, -R0, R0 * 2, R0 * 2);
+          ctx.restore();
+          continue;
+        }
         ctx.fillStyle = 'rgba(70,24,120,0.72)';
         ctx.fill();
         ctx.strokeStyle = rgba('#c79bff', 0.35 + 0.15 * Math.sin(time * 2.2)); ctx.lineWidth = 2;
@@ -5992,10 +6015,25 @@ export class ShooterGame implements MiniGame {
     for (const gt of T.gates) {
       if (gt.y < vy0 - 200 || gt.y > vy1 + 200) continue;
       const gtime = this.gateTime, ph = ((gtime / gt.period + gt.phase) % 1 + 1) % 1, k = gateClose(gt, gtime), cx = tubeCx(T, gt.y), hw = this.tubeHwAt(gt.y), hw0 = tubeHw0(T, gt.y);
-      // Falten der Muskelwand
+      const mus = projectileSprite('hive-muskel');
+      if (mus) {
+        // Schließmuskel (Bild): Ring quer im Schlauch, innen offen so weit wie der Schlauch gerade ist; dreht sich beim Schließen
+        const Rg = hw0 + 70, sy = 0.5, ry = Rg * sy;
+        ctx.save();
+        const ring = new Path2D();
+        ring.ellipse(cx, gt.y, Rg, ry, 0, 0, Math.PI * 2);
+        ring.ellipse(cx, gt.y, Math.max(1, hw * 0.98), Math.max(1, ry * (hw / hw0) * 0.9), 0, 0, Math.PI * 2);
+        ctx.clip(ring, 'evenodd');
+        ctx.translate(cx, gt.y); ctx.scale(1, sy); ctx.rotate(k * 0.7 + gt.phase * 6);
+        ctx.drawImage(mus, -Rg, -Rg, Rg * 2, Rg * 2);
+        ctx.restore();
+      }
+      // Falten der Muskelwand (ohne Bild)
+      if (!mus) {
       ctx.strokeStyle = rgba('#b070ff', 0.35 + 0.3 * k); ctx.lineWidth = 2;
       for (let i = -3; i <= 3; i++) { const y = gt.y + i * 22; ctx.beginPath(); ctx.moveTo(cx - hw0 - 30, y); ctx.quadraticCurveTo(cx - (hw + 10), y + i * 2, cx - hw, y); ctx.moveTo(cx + hw0 + 30, y); ctx.quadraticCurveTo(cx + (hw + 10), y + i * 2, cx + hw, y); ctx.stroke(); }
-      if (k > 0.02) {
+      }
+      if (k > 0.02 && !mus) {
         // Membran quer durch den Schlauch, je weiter zu, desto dichter
         const g = ctx.createLinearGradient(0, gt.y - 50, 0, gt.y + 50);
         g.addColorStop(0, rgba('#8a3cff', 0)); g.addColorStop(0.5, rgba('#b46bff', 0.45 * k)); g.addColorStop(1, rgba('#8a3cff', 0));
