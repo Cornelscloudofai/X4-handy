@@ -391,6 +391,17 @@ function heartbeat(level = 0.5): void {
   });
 }
 
+/** nasses Gewebe (Hive): eine Wand reißt auf bzw. man gleitet durch weiches Gewebe – dumpfes Schmatzen */
+function flesh(level = 0.6): void {
+  if (!gate('flesh', 140)) return;
+  const k = Math.max(0.05, Math.min(1, level));
+  play('sfx', { verb: 0.25, gain: 0.8 * k }, (g, o, t) => {
+    noise(g, o, { t, type: 'lowpass', f: 1100, to: 160, q: 3, a: 0.02, d: 0.38, gain: 0.5, glide: 0.32 });
+    noise(g, o, { t: t + 0.06, type: 'bandpass', f: 420, to: 240, q: 5, a: 0.01, d: 0.2, gain: 0.25, glide: 0.18 });
+    tone(g, o, { f: 92, to: 52, t, type: 'sine', a: 0.01, d: 0.3, gain: 0.3, glide: 0.26 });
+  });
+}
+
 /** Funkrauschen aus der Tiefe (Hive): bandbegrenztes Rauschen mit Knacksern */
 function radioStatic(): void {
   if (!gate('radio', 400)) return;
@@ -621,7 +632,7 @@ function place(): void {
 export const sfx = {
   tap, open, close, toggle, deny, tick,
   coin, build, buildDone, success, chapter, warn, ping, launch, dock, accept,
-  shot, turretShot, heavyShot, heartbeat, radioStatic, enemyShot, splitterShot, splitterBurst, missile, missileWarn, hit, zap, kyon, phase, explosion, thunder, shield, hull, alarm, boss, pickup, fail,
+  shot, turretShot, heavyShot, heartbeat, radioStatic, flesh, enemyShot, splitterShot, splitterBurst, missile, missileWarn, hit, zap, kyon, phase, explosion, thunder, shield, hull, alarm, boss, pickup, fail,
   crack, crystal, valve, flow, boost, chime, thrust, place,
 };
 
