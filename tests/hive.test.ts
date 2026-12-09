@@ -7,11 +7,12 @@ import { rng } from '../src/minigames/common';
 import { HIVE_CHAMBER, HIVE_CHOKE, gateClose, inTube, makeTube, tubeClamp, tubeCx, tubeHw, tubeHw0 } from '../src/minigames/hive';
 
 const DT = 1 / 60;
-type E = { x: number; y: number; hp: number; sh: number; nest?: boolean; hive?: unknown; plat?: unknown; parent?: unknown };
+type E = { x: number; y: number; hp: number; sh: number; max: number; nest?: boolean; hive?: unknown; plat?: unknown; parent?: unknown; sleep?: { guard: boolean } };
 type G = {
   update(dt: number): void; resize(w: number, h: number): void; result(): { success: boolean } | null; px: number; py: number; pvx: number; pvy: number; hull: number; shield: number;
   enemies: E[]; rocks: { x: number; y: number }[]; bullets: { x: number; y: number; vx: number; vy: number; from: string }[]; tube: ReturnType<typeof makeTube>; hiveEsc: boolean; collapseY: number | null;
   wallHits: number; outcome: string | null; wave: number; killEnemy?: unknown; damageEnemy(e: E, d: number): void;
+  unrest: number; speed: number; relics: { x: number; y: number; kind: string; got: boolean }[]; logShow: { text: string } | null; stir(v: number): void;
 };
 let store: Map<string, string>;
 beforeEach(() => {
@@ -122,5 +123,55 @@ describe('Einsatz', () => {
     const slow = run(false);
     expect(slow.outcome).not.toBe('win');
     expect(slow.collapseY!).toBeGreaterThan(slow.tube.coreY);
+  });
+});
+
+describe('Der schlafende Hive', () => {
+  it('Schläfer bleiben reglos, solange es ruhig ist', () => {
+    const g = game();
+    const sl = g.enemies.filter((e) => e.sleep);
+    expect(sl.length).toBe(g.tube.sleepers.length + 2);
+    const at = sl.map((e) => [e.x, e.y]);
+    for (let i = 0; i < 60 * 3; i++) { g.hull = g.shield = 100; g.update(DT); }
+    for (const [i, e] of sl.entries()) { expect(e.sleep).toBeTruthy(); expect(e.x).toBeCloseTo(at[i][0], 5); expect(e.y).toBeCloseTo(at[i][1], 5); }
+  });
+
+  it('Wandberührung macht unruhig, Ruhe lässt die Unruhe abklingen; unruhig wecken nahe Schläfer auf', () => {
+    const g = game();
+    g.px = tubeCx(g.tube, g.py) + 1500; g.pvx = 200;
+    g.update(DT);
+    expect(g.unrest).toBeGreaterThanOrEqual(8);
+    const u = g.unrest;
+    for (let i = 0; i < 60 * 6; i++) { g.px = tubeCx(g.tube, g.py); g.pvx = 0; g.pvy = -40; g.update(DT); }
+    expect(g.unrest).toBeLessThan(u);
+    // unruhig: ein Schläfer in der Nähe erwacht
+    const s = g.enemies.find((e) => e.sleep && !e.sleep.guard)!;
+    g.py = s.y + 300; g.px = tubeCx(g.tube, g.py);
+    g.stir(50);
+    g.update(DT);
+    expect(s.sleep).toBeFalsy();
+  });
+
+  it('getroffene Schläfer erwachen', () => {
+    const g = game();
+    const s = g.enemies.find((e) => e.sleep && !e.sleep.guard)!;
+    g.damageEnemy(s, 1);
+    g.update(DT);
+    expect(s.sleep).toBeFalsy();
+  });
+
+  it('Funde: Kristallnest bringt Punkte, das Wrack zeigt sein Logbuch', () => {
+    const g = game();
+    const w = g.relics.find((q) => q.kind === 'wrack')!;
+    g.px = w.x; g.py = w.y;
+    g.update(DT);
+    expect(w.got).toBe(true);
+    expect(g.logShow?.text).toContain('Logbuch');
+  });
+
+  it('halbes Tempo für alle im Hive', () => {
+    const g = game();
+    const s = new ShooterGame({ level: 1, seed: 3, mutator: null, mode: 'normal', mission: 'ueberleben', fog: false, loadout: { ...DEFAULT_LOADOUT, wing: {}, ship: 'mamba' } } as never, 'khaak') as unknown as G;
+    expect(g.speed / s.speed).toBeCloseTo(0.5, 5);
   });
 });

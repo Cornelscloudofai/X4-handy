@@ -17,7 +17,7 @@ import hiveUrl from '../assets/music/kampf-khaak-hive-cluster.mp3';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
-import { HIVE_COLLAPSE_SPAN, gateClose, inTube, makeTube, tubeClamp, tubeCx, tubeHw, tubeHw0, type HiveTube } from './hive';
+import { HIVE_LOGS, HIVE_SLOW, UNREST_ALARM, UNREST_STIR, HIVE_COLLAPSE_SPAN, gateClose, inTube, makeTube, tubeClamp, tubeCx, tubeHw, tubeHw0, type HiveTube } from './hive';
 import { STICK_DEFAULT, STICK_LIMITS, resetStickSettings, setStickSettings, stickSettings, type StickSettings } from './stickSettings';
 import { nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
 import {
@@ -145,6 +145,8 @@ interface Crate { x: number; y: number; vx: number; vy: number; rot: number; hp:
 /** Wrack (Deko und Deckung im Wrackfeld) */
 interface Enemy {
   kind: EKind; x: number; y: number; vx: number; vy: number;
+  /** Hive: schläft an der Wand (Platz; guard = Kernwache) – regt sich nicht und feuert nicht, bis er erwacht */
+  sleep?: { x: number; y: number; guard: boolean; ang: number };
   /** Störblitz: lahmgelegt (Restzeit, s) – treibt antriebslos und trudelnd (Drehtempo), schießt nicht */
   stun?: number; stunSpin?: number;
   /** Sperre gegen Dauerlähmung: Lähmung am Stück bisher (s) und Restzeit der Unempfindlichkeit danach (s) */
@@ -1255,7 +1257,7 @@ export class ShooterGame implements MiniGame {
       case 'ueberleben': return this.mode === 'endless'
         ? { stars: ['4 Wellen überstehen', '7 Wellen überstehen', '10 Wellen überstehen'], points: ['Jede überstandene Welle: 300 × Wellennummer', 'Alle fünf Wellen ein Großkampfschiff, jede Welle etwas stärker'] }
         : { stars: ['Alle Wellen überstehen', '… mit mindestens 50 % Hülle', '… mit mindestens 80 % Hülle'], points: ['Alle Wellen überstanden: 1.000, dazu bis 2.000 nach eigener Hülle'] };
-      case 'hive': return { stars: ['Kern zerstören und entkommen', '… mit mindestens 40 % Hülle', '… mit mindestens 70 % Hülle'], points: ['Brutsack 750, Kern 1.500, entkommen 1.000 + 1.500, dazu bis 2.000 nach eigener Hülle', 'Die Wände leben: jede Berührung kostet Hülle – Schließmuskeln öffnen sich im Takt, Kristallsperren lassen sich freischießen'] };
+      case 'hive': return { stars: ['Kern zerstören und entkommen', '… ohne dass der Hive alarmiert wird (Unruhe unter 75 %)', '… und höchstens zweimal die Wand berührt'], points: ['Kern 1.500 + 1.000, entkommen 1.500, dazu bis 2.000 nach eigener Hülle; Funde im Gewebe 250 bis 400', 'Der Hive schläft: Wandberührungen, Schüsse in die Wand, zerstörte Brutsäcke und Verweilen machen ihn unruhig – dann erwachen Schläfer, alarmiert kommen Späher'] };
       case 'nest': return { stars: ['Das Nest ausheben', '… in unter 4 Minuten', '… in unter 2:30 Minuten'], points: ['Brutöffnung 200, Kern 1.500, dazu bis 2.000 für Tempo (je Sekunde unter 5 Minuten fast 7)', this.side === 'khaak' ? 'Zwei Nebennester (je 750, brüten Späher-Cluster) und vier Turmplattformen (je 200) – freiwillige Ziele' : 'Zwei Nebennester (je 750, schicken Xenon-N-Drohnen) und vier Turmplattformen (je 200: Gatling, Zwillingskanone, schwerer Laser) – freiwillige Ziele'] };
       default: return null;
     }
@@ -1272,11 +1274,24 @@ export class ShooterGame implements MiniGame {
   private hiveEsc = false;
   private collapseY: number | null = null;
   private escT = 0;
-  private hiveAmb = new Set<number>();
-  private hiveGuard = false;
   private wallCd = 0;
   private wallHits = 0;
   private sacsLeft = 0;
+  /** Unruhe des Hives (0–100), höchster Wert, Ruhezeit, Verweilen, zuletzt gemeldete Stufe, Takt der Schließmuskeln */
+  private unrest = 0;
+  private unrestMax = 0;
+  private calmT = 0;
+  private lingerT = 0;
+  private unrestLvlShown = 0;
+  private gateTime = 0;
+  private alarmCd = 0;
+  private debrisT = 2;
+  /** Funde im Gewebe und gerade angezeigter Logbucheintrag */
+  private relics: { x: number; y: number; kind: 'wrack' | 'kristall'; side: -1 | 1; got: boolean }[] = [];
+  private logShow: { text: string; t: number } | null = null;
+  private logIdx = 0;
+  /** geweckte Schläfer an den Wänden (ohne Kernwache) */
+  private woken = 0;
   /** Würfel nur für Raketen-Eigenarten und Turmversatz (eigene Folge, damit der Rundenablauf gleich bleibt) */
   private rv: () => number;
   private gear: Gear;
@@ -1941,7 +1956,7 @@ export class ShooterGame implements MiniGame {
   }
   /** Test-Schalter „Mods aus“ wurde umgelegt (Pausenmenü): die Bordwaffe neu berechnen, alles andere wirkt sofort */
   modsChanged(): void { this.wpn = this.wpnMods(); }
-  private get speed(): number { return [200, 235, 270][this.gear.engine - 1] * (1 + 0.12 * this.c('speed')) * this.ship.speed * (1 + this.m('speed')) * (this.sprintT > 0 ? 1.7 : 1) * (this.towing ? 0.82 : 1); }
+  private get speed(): number { return [200, 235, 270][this.gear.engine - 1] * (1 + 0.12 * this.c('speed')) * this.ship.speed * (1 + this.m('speed')) * (this.sprintT > 0 ? 1.7 : 1) * (this.towing ? 0.82 : 1) * (this.tube ? HIVE_SLOW : 1); }
   /** Drehbeschleunigung (rad/s²): volle Drehrate nach agility.yaw Sekunden */
   private get yawAcc(): number { return this.turnRate / (this.ship.agility?.yaw ?? 0.12); }
   /**
@@ -5330,12 +5345,21 @@ export class ShooterGame implements MiniGame {
   /** Nest: großer Kern, rundum Brutöffnungen (spucken Drohnen) und zwei Strahltürme; Kern geschützt, solange die Teile stehen */
   // ---------- Hive: der Schlauch ----------
 
-  /** wirksame halbe Breite des Schlauchs bei y (Schließmuskeln, Einsturz) */
-  private tubeHwAt(y: number): number { return this.tube ? tubeHw(this.tube, y, this.time, this.collapseY ?? undefined) : Infinity; }
+  /** wirksame halbe Breite des Schlauchs bei y (Schließmuskeln im eigenen Takt, Einsturz) */
+  private tubeHwAt(y: number): number { return this.tube ? tubeHw(this.tube, y, this.gateTime, this.collapseY ?? undefined) : Infinity; }
+  /** Unruhe-Stufe: 0 ruhig, 1 unruhig, 2 alarmiert */
+  private get unrestLevel(): 0 | 1 | 2 { return this.unrest >= UNREST_ALARM ? 2 : this.unrest >= UNREST_STIR ? 1 : 0; }
+  /** Unruhe erhöhen (Wand, Schüsse in die Wand, zerstörte Brutsäcke, Verweilen) */
+  private stir(v: number): void {
+    if (!this.tube || this.outcome) return;
+    this.unrest = clamp(this.unrest + v, 0, 100);
+    this.unrestMax = Math.max(this.unrestMax, this.unrest);
+    this.calmT = 0;
+  }
 
   /**
-   * Hive anlegen: Kern samt Brutöffnungen und Lasertürmen in der Kammer oben, Brutsäcke und Kha'ak-Türme an den Wänden,
-   * Kristallsperren an den Engstellen. Späher-Cluster warten an den Kontrollpunkten, Jäger vor dem Kern.
+   * Hive anlegen („der schlafende Hive“): Kern samt Brutöffnungen und Lasertürmen in der Kammer oben, zwei Brutsäcke
+   * und zwei Türme an den Wänden, zwei Kristallsperren, Schläfer an den Wänden und eine schlafende Kernwache, Funde im Gewebe
    */
   private spawnTube(): void {
     const t = this.tube!;
@@ -5344,20 +5368,19 @@ export class ShooterGame implements MiniGame {
     // die Umgebung des Nests gibt es hier nicht (der Hive hat seine eigene)
     this.enemies = this.enemies.filter((e) => e.nest || e.parent?.nest);
     const wall = (y: number, side: -1 | 1, inset: number) => tubeCx(t, y) + side * Math.max(60, tubeHw0(t, y) - inset);
-    // Brutsäcke: kleine Nebennester an der Wand, brüten Späher, sobald du in der Nähe bist
+    // Brutsäcke: brüten nur, wenn der Hive alarmiert ist
     for (const sp of t.sacs) {
       const h = this.makeEnemy('boss', wall(sp.y, sp.side, 46), sp.y);
       const st = enemyStats('boss', this.level, { mini: true, tune: this.tune });
-      h.hp = h.max = st.hp * 0.7; h.sh = h.shMax = st.sh * 0.5;
+      h.hp = h.max = st.hp * 0.6; h.sh = h.shMax = st.sh * 0.4;
       h.r = 38; h.mini = true; h.hive = { img: sp.side < 0 ? 'khaak-nebennest-a-ki' : 'khaak-nebennest-b-ki' }; h.target = 'p';
       h.ang = this.r() * Math.PI * 2;
-      h.broodT = 2 + this.r() * 3;
+      h.broodT = 6 + this.r() * 4;
       this.enemies.push(h);
     }
     this.sacsLeft = t.sacs.length;
-    // eingewachsene Türme
-    const plats = ['dreifach', 'zwilling', 'lanze', 'strahl'] as (keyof typeof PLATS)[];
-    this.spawnPlats(t.turrets.map((sp, i) => [wall(sp.y, sp.side, 34), sp.y, plats[i % plats.length]] as [number, number, keyof typeof PLATS]));
+    // zwei eingewachsene Türme
+    this.spawnPlats(t.turrets.map((sp, i) => [wall(sp.y, sp.side, 34), sp.y, (['dreifach', 'zwilling'] as (keyof typeof PLATS)[])[i % 2]] as [number, number, keyof typeof PLATS]));
     // Kristallsperren: Kristallbrocken quer über die Engstelle (freischießen)
     for (const y0 of t.chokes) {
       const cx = tubeCx(t, y0), hw = tubeHw0(t, y0);
@@ -5365,12 +5388,37 @@ export class ShooterGame implements MiniGame {
         const r = 24 + this.r() * 10, y = y0 + (this.r() - 0.5) * 40;
         const pts: number[] = [];
         for (let k = 0; k < 9; k++) pts.push(0.75 + this.r() * 0.35);
-        const hp = ROCK_HP * (r / ROCK_R) * 1.4;
+        const hp = ROCK_HP * (r / ROCK_R) * 1.2;
         this.rocks.push({ x, y, r, vx: 0, vy: 0, rot: this.r() * 6, vr: 0, pts, v: 5, hp, max: hp, flash: 0, bumps: 0, bumpCd: 0 });
       }
     }
+    // Schläfer an den Wänden, dazu die Kernwache (schläft, bis der Kern angegriffen wird)
+    for (const sp of t.sleepers) this.addSleeper('kj', wall(sp.y, sp.side, 34), sp.y, sp.side);
+    for (let k = 0; k < Math.min(3, 1 + this.level); k++) { const sd = k % 2 ? 1 : -1; this.addSleeper('kj', wall(t.coreY + 300 + k * 70, sd as -1 | 1, 90), t.coreY + 300 + k * 70, sd as -1 | 1, true); }
+    // Funde im Gewebe
+    this.relics = t.relics.map((rl) => ({ x: wall(rl.y, rl.side, 22), y: rl.y, kind: rl.kind, side: rl.side, got: false }));
     this.bannerText = 'INS INNERE DES HIVES';
-    this.bannerSub = 'Zum Kern vordringen · Wände nicht berühren · Schließmuskeln abpassen';
+    this.bannerSub = 'Der Hive schläft – leise fliegen, Wände meiden, Schläfer nicht wecken';
+  }
+
+  /** schlafender Kha'ak-Jäger an der Wand, Bug zur Mitte (guard: Kernwache) */
+  private addSleeper(kind: EKind, x: number, y: number, side: -1 | 1, guard = false): void {
+    const e = this.makeEnemy(kind, x, y);
+    e.target = 'p';
+    e.ang = side > 0 ? Math.PI : 0;
+    e.sleep = { x, y, guard, ang: e.ang };
+    e.cd = 1e9;
+    this.enemies.push(e);
+  }
+
+  /** Schläfer erwacht: löst sich aus der Wand und greift an */
+  private wake(e: Enemy, why = ''): void {
+    if (!e.sleep) return;
+    if (!e.sleep.guard) this.woken++;
+    e.sleep = undefined;
+    e.cd = 1 + this.r() * 1.5;
+    this.floats.add(e.x, e.y - 24, why || 'erwacht', '#ff9aa4', 12);
+    for (let k = 0; k < 6; k++) this.fx.add({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, color: '#c77dff', size: 2.5, kind: 'spark', max: 0.5, drag: 2 });
   }
 
   /** Kern zerstört: der Hive stürzt ein – zurück zur Öffnung, bevor die Einsturzfront dich einholt */
@@ -5388,66 +5436,104 @@ export class ShooterGame implements MiniGame {
     vibrate(80);
   }
 
-  /** Hive je Bild: Wände (Spieler prallt ab, Gegner bleiben drin), Hinterhalte, Einsturz und Ausgang */
+  /**
+   * Hive je Bild: Unruhe (steigt durch Lärm, sinkt in Ruhe), Schläfer (wachen bei Unruhe, Nähe oder Treffern auf), Wände
+   * (Spieler prallt ab, Gegner bleiben drin), Funde, Einsturz und Ausgang
+   */
   private updateTube(dt: number): void {
     const t = this.tube!, hwAt = (y: number) => this.tubeHwAt(y);
     this.wallCd = Math.max(0, this.wallCd - dt);
-    // Einsturz: Front läuft von der Kuppel nach unten, etwas langsamer als ein Jäger fliegt
+    // Schließmuskeln: im alarmierten Hive schneller
+    this.gateTime += dt * (this.unrestLevel === 2 ? 1.6 : 1);
+    // Unruhe: Verweilen auf der Stelle macht unruhig, sonst klingt sie nach drei Sekunden Ruhe langsam ab
+    const still = Math.hypot(this.pvx, this.pvy) < 25;
+    this.lingerT = still ? this.lingerT + dt : 0;
+    if (this.lingerT > 5) this.stir(2 * dt);
+    this.calmT += dt;
+    if (this.calmT > 3 && !this.hiveEsc) this.unrest = Math.max(0, this.unrest - 4 * dt);
+    const lvl = this.unrestLevel;
+    if (lvl > this.unrestLvlShown) {
+      this.floats.add(this.px, this.py - 50, lvl === 2 ? 'Der Hive ist alarmiert!' : 'Der Hive wird unruhig …', lvl === 2 ? '#ff6a7a' : '#ffb547', 14);
+      if (lvl === 2) sfx.alarm();
+    }
+    this.unrestLvlShown = lvl;
+    // Schläfer: bleiben, wo sie sind; erwachen bei Unruhe in der Nähe, wenn du sie streifst oder sie getroffen werden
+    for (const e of this.enemies) {
+      const z = e.sleep;
+      if (!z) continue;
+      e.x = z.x; e.y = z.y; e.vx = e.vy = 0;
+      const d = Math.hypot(e.x - this.px, e.y - this.py);
+      const coreHit = z.guard && this.enemies.some((q) => q.nest && q.hp + q.sh < (q.max + q.shMax) * 0.97);
+      if (e.hp < e.max || e.sh < e.shMax) this.wake(e, 'getroffen – erwacht');
+      else if (d < 70) this.wake(e);
+      else if (coreHit || (z.guard && d < 380)) this.wake(e, 'Kernwache erwacht');
+      else if ((lvl >= 1 && d < 520) || (lvl === 2 && d < 1000)) this.wake(e);
+    }
+    // Einsturz: Front läuft von der Kuppel nach unten, langsamer als ein Jäger fliegt
     if (this.hiveEsc && this.collapseY != null) {
       this.escT += dt;
-      if (this.escT > 2.5) this.collapseY += dt * this.speed * (0.5 + 0.12 * (this.level - 1)) * Math.min(1, (this.escT - 2.5) / 3);
-      if (Math.random() < 0.6) this.shake = Math.max(this.shake, 0.12);
+      if (this.escT > 3) this.collapseY += dt * this.speed * (0.4 + 0.06 * (this.level - 1)) * Math.min(1, (this.escT - 3) / 3);
+      if (Math.random() < 0.4) this.shake = Math.max(this.shake, 0.08);
       // eingeholt: zerquetscht
       if (this.py < this.collapseY + HIVE_COLLAPSE_SPAN * 0.35) this.damagePlayer(70 * dt, 0.3);
       // Gegner hinter der Front gehen mit unter
       for (const e of [...this.enemies]) if (!e.parent && e.y < this.collapseY + 20 && this.enemies.includes(e)) this.killEnemyQuiet(e);
+      // herabfallende Kristallbrocken vor dir (Hindernisse, keine Gegner)
+      this.debrisT -= dt;
+      if (this.debrisT <= 0) {
+        this.debrisT = 2.2 + this.r() * 1.8;
+        const y = this.py + 350 + this.r() * 300;
+        if (y < t.entryY - 100) {
+          const sd = this.r() < 0.5 ? -1 : 1, x = tubeCx(t, y) + sd * (tubeHw0(t, y) - 20), r = 16 + this.r() * 12, pts: number[] = [];
+          for (let k = 0; k < 9; k++) pts.push(0.75 + this.r() * 0.35);
+          const hp = ROCK_HP * (r / ROCK_R);
+          this.rocks.push({ x, y, r, vx: -sd * (25 + this.r() * 30), vy: 10, rot: this.r() * 6, vr: (this.r() - 0.5), pts, v: 5, hp, max: hp, flash: 0, bumps: 0, bumpCd: 0 });
+        }
+      }
       if (this.py > t.entryY + 60 && !this.outcome) { this.winRound(); return; }
     }
-    // Spieler: an den Wänden abprallen, Berührung kostet Hülle (kurze Sperre, damit Schrammen nicht sofort tödlich sind)
+    // Spieler: an den Wänden abprallen; Berührung kostet etwas Hülle und macht den Hive unruhig
     const r = this.ship.r * 0.8, c = tubeClamp(t, this.px, this.py, r, hwAt, this.hiveEsc);
     if (c.hit || c.depth > 0) {
       this.px = c.x; this.py = c.y;
       if (c.hit) {
-        if (this.pvx * c.hit > 0) this.pvx = -this.pvx * 0.45;
+        if (this.pvx * c.hit > 0) this.pvx = -this.pvx * 0.35;
         if (this.wallCd <= 0) {
-          this.wallCd = 0.6; this.wallHits++;
-          this.damagePlayer(5 + 3 * this.level, 0.6, [this.px + c.hit * r, this.py]);
-          vibrate(25);
-          for (let k = 0; k < 8; k++) this.fx.add({ x: this.px + c.hit * r, y: this.py, vx: -c.hit * (40 + Math.random() * 90), vy: (Math.random() - 0.5) * 120, color: Math.random() < 0.5 ? '#d9a8ff' : '#7a3cff', size: 2 + Math.random() * 2, kind: 'spark', max: 0.4, drag: 3 });
+          this.wallCd = 0.8; this.wallHits++;
+          this.damagePlayer(2 + this.level, 0.6, [this.px + c.hit * r, this.py]);
+          this.stir(8);
+          vibrate(20);
+          for (let k = 0; k < 8; k++) this.fx.add({ x: this.px + c.hit * r, y: this.py, vx: -c.hit * (40 + Math.random() * 90), vy: (Math.random() - 0.5) * 120, color: Math.random() < 0.5 ? '#d9a8ff' : '#7a33d6', size: 2 + Math.random() * 2, kind: 'spark', max: 0.4, drag: 3 });
         }
       }
     }
-    // Gegner bleiben im Schlauch (Strukturen sitzen ohnehin fest)
+    // Gegner bleiben im Schlauch (Strukturen und Schläfer sitzen fest)
     for (const e of this.enemies) {
-      if (e.parent || e.plat || e.hive || e.nest) continue;
+      if (e.parent || e.plat || e.hive || e.nest || e.sleep) continue;
       const q = tubeClamp(t, e.x, e.y, e.r * 0.8, hwAt, true);
       if (q.hit) { e.x = q.x; e.y = q.y; if (e.vx * q.hit > 0) e.vx = -e.vx * 0.5; }
       else if (q.depth > 0) e.y = q.y;
     }
     // Raketen schlagen in die Wände ein
-    for (const m of [...this.missiles]) if (!inTube(t, m.x, m.y, 0, hwAt)) { this.explode(m.x, m.y, '#d9a8ff', 0.4, false); this.missiles.splice(this.missiles.indexOf(m), 1); }
+    for (const m of [...this.missiles]) if (!inTube(t, m.x, m.y, 0, hwAt)) { this.explode(m.x, m.y, '#d9a8ff', 0.4, false); this.missiles.splice(this.missiles.indexOf(m), 1); this.stir(4); }
     for (const m of [...this.eMissiles]) if (!inTube(t, m.x, m.y, 0, hwAt)) { this.explode(m.x, m.y, '#d9a8ff', 0.4, false); this.eMissiles.splice(this.eMissiles.indexOf(m), 1); }
-    // Hinterhalte: an Kontrollpunkten Späher-Cluster aus der Tiefe vor dir
-    if (!this.hiveEsc) for (const y of t.ambush) {
-      if (this.hiveAmb.has(y) || this.py > y + 260) continue;
-      this.hiveAmb.add(y);
-      const n = 4 + Math.min(4, this.level), ay = Math.max(t.capY + 200, y - 760);
-      for (let k = 0; k < n; k++) this.spawnTubeFoe(k % 3 === 2 && this.level >= 2 ? 'kj' : 'ks', ay - k * 30, k);
-      this.floats.add(this.px, this.py - 40, `Späher im Schlauch! (${n})`, '#ff9aa4', 14);
-      sfx.alarm();
+    // alarmiert: höchstens alle 25 s ein kleiner Späher-Trupp aus der Tiefe vor dir
+    this.alarmCd = Math.max(0, this.alarmCd - dt);
+    if (lvl === 2 && this.alarmCd <= 0 && !this.hiveEsc) {
+      this.alarmCd = 25;
+      const y = Math.max(t.capY + 300, this.py - 700);
+      for (let k = 0; k < 3; k++) this.spawnTubeFoe('ks', y - k * 40, k);
+      this.floats.add(this.px, this.py - 40, 'Späher kommen!', '#ff9aa4', 14);
     }
-    // Wache vor dem Kern
-    if (!this.hiveGuard && this.py < t.coreY + 1300) {
-      this.hiveGuard = true;
-      const n = 3 + Math.min(4, this.level);
-      for (let k = 0; k < n; k++) this.spawnTubeFoe(k < 2 ? 'ka' : 'kj', t.coreY + 260 + (k % 3) * 60, k);
-      this.floats.add(this.px, this.py - 40, 'Kernwache!', '#ff9aa4', 14);
-      sfx.alarm();
+    // Funde: einsammeln, wenn du nah heranfliegst
+    for (const rl of this.relics) {
+      if (rl.got || Math.hypot(rl.x - this.px, rl.y - this.py) > 70) continue;
+      rl.got = true;
+      if (rl.kind === 'kristall') { this.score.add(250, 'Funde im Hive'); this.floats.add(rl.x, rl.y - 30, 'Kristallnest +250', '#9ff0ff', 13); }
+      else { this.score.add(400, 'Funde im Hive'); this.logShow = { text: HIVE_LOGS[this.logIdx++ % HIVE_LOGS.length], t: 9 }; }
+      sfx.pickup();
     }
-    // Flucht: aus den Säcken drängen Späher nach
-    if (this.hiveEsc && this.escT > 3 && Math.random() < dt * (0.35 + 0.08 * this.level) && this.liveFoes < 14) {
-      this.spawnTubeFoe('ks', Math.min(t.entryY - 300, this.py + 500 + this.r() * 400), Math.floor(this.r() * 5));
-    }
+    if (this.logShow) { this.logShow.t -= dt; if (this.logShow.t <= 0) this.logShow = null; }
   }
 
   /**
@@ -5567,10 +5653,34 @@ export class ShooterGame implements MiniGame {
       }
       ctx.globalCompositeOperation = 'source-over';
     }
+    // Funde im Gewebe: Kristallnest (eisblaue Kristalle) bzw. eingewachsenes Split-Wrackteil
+    for (const rl of this.relics) {
+      if (rl.got || rl.y < vy0 - 80 || rl.y > vy1 + 80) continue;
+      ctx.save();
+      ctx.translate(rl.x, rl.y);
+      if (rl.kind === 'kristall') {
+        for (let i = 0; i < 6; i++) {
+          const a = -rl.side * Math.PI / 2 + (i - 2.5) * 0.38 + rl.side * Math.PI, len = 18 + hash(i + rl.y) * 18;
+          ctx.save(); ctx.rotate(a + Math.PI);
+          ctx.fillStyle = i % 2 ? '#7fd8ff' : '#bff4ff';
+          ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(0, -len); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      } else {
+        // kantiges Rumpfstück in Split-Rot, zur Hälfte vom Gewebe überwuchert
+        ctx.rotate(rl.side * 0.5);
+        ctx.fillStyle = '#5a2a22';
+        ctx.beginPath(); ctx.moveTo(-22, -8); ctx.lineTo(14, -12); ctx.lineTo(24, 0); ctx.lineTo(10, 10); ctx.lineTo(-18, 8); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#a24c3a'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = 'rgba(58,23,96,0.85)';
+        ctx.beginPath(); ctx.ellipse(rl.side * 14, 0, 14, 12, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
     // Schließmuskeln: Membran zieht sich zu; kurz davor leuchten die Ränder warnend auf
     for (const gt of T.gates) {
       if (gt.y < vy0 - 200 || gt.y > vy1 + 200) continue;
-      const ph = ((time / gt.period + gt.phase) % 1 + 1) % 1, k = gateClose(gt, time), cx = tubeCx(T, gt.y), hw = this.tubeHwAt(gt.y), hw0 = tubeHw0(T, gt.y);
+      const gtime = this.gateTime, ph = ((gtime / gt.period + gt.phase) % 1 + 1) % 1, k = gateClose(gt, gtime), cx = tubeCx(T, gt.y), hw = this.tubeHwAt(gt.y), hw0 = tubeHw0(T, gt.y);
       // Falten der Muskelwand
       ctx.strokeStyle = rgba('#b070ff', 0.35 + 0.3 * k); ctx.lineWidth = 2;
       for (let i = -3; i <= 3; i++) { const y = gt.y + i * 22; ctx.beginPath(); ctx.moveTo(cx - hw0 - 30, y); ctx.quadraticCurveTo(cx - (hw + 10), y + i * 2, cx - hw, y); ctx.moveTo(cx + hw0 + 30, y); ctx.quadraticCurveTo(cx + (hw + 10), y + i * 2, cx + hw, y); ctx.stroke(); }
@@ -5616,6 +5726,137 @@ export class ShooterGame implements MiniGame {
       ctx.fillText('AUSGANG', cx, T.entryY + 20);
     }
     void t;
+    ctx.restore();
+  }
+
+  /**
+   * Dunkelheit im Hive (Bildschirmebene): fast schwarz, ausgespart der Lichtkegel des Jägers nach vorn (weich in drei
+   * Stufen), ein Schein rund ums Schiff und das Licht des Kerns. Bei der Flucht glüht der Hive – dann weniger dunkel.
+   */
+  private darkCv: HTMLCanvasElement | null = null;
+  private drawHiveDark(ctx: CanvasRenderingContext2D, xf: DOMMatrix): void {
+    const k = Math.max(1, xf.a), W = Math.round(this.w * k), H = Math.round(this.h * k);
+    const cv = (this.darkCv ??= document.createElement('canvas'));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext('2d')!;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    g.clearRect(0, 0, this.w, this.h);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = this.hiveEsc ? 'rgba(4,1,8,0.55)' : 'rgba(3,1,7,0.8)';
+    g.fillRect(0, 0, this.w, this.h);
+    g.globalCompositeOperation = 'destination-out';
+    const z = this.zoom, sx = (this.px - this.camX) * z, sy = (this.py - this.camY) * z, a = this.aimA;
+    // Lichtkegel nach vorn: drei Stufen, außen breiter und schwächer
+    const L = 560 * z;
+    for (const [half, al] of [[0.62, 0.35], [0.42, 0.55], [0.26, 0.7]] as const) {
+      const gr = g.createRadialGradient(sx, sy, 0, sx, sy, L);
+      gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.6, `rgba(0,0,0,${al * 0.6})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy, L, a - half, a + half); g.closePath(); g.fill();
+    }
+    // Schein ums Schiff und Licht des Kerns
+    for (const [x, y, r, al] of [[sx, sy, 170 * z, 0.9], [(this.fX - this.camX) * z, (this.fY - this.camY) * z, 760 * z, 0.75]] as const) {
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+    ctx.save();
+    ctx.setTransform(xf);
+    ctx.drawImage(cv, 0, 0, this.w, this.h);
+    ctx.restore();
+  }
+
+  /**
+   * Lichter über der Dunkelheit (Weltebene): Wandsaum und Adern leuchten auf, wo du vorbeifliegst, und verglimmen mit der
+   * Entfernung; Schläfer verraten sich durch schwach pulsierende Augen; Funde glimmen als Leuchtpunkte
+   */
+  private drawHiveLights(ctx: CanvasRenderingContext2D, t: number): void {
+    const T = this.tube!, time = this.time, R = 620;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    // Streulicht im Lichtkegel: Dunst wird vom Scheinwerfer angestrahlt
+    {
+      const a = this.aimA, L = 560;
+      for (const [half, al] of [[0.55, 0.05], [0.34, 0.07], [0.18, 0.08]] as const) {
+        const gr = ctx.createRadialGradient(this.px, this.py, 10, this.px, this.py, L);
+        gr.addColorStop(0, rgba('#cfe0ff', al * 1.6)); gr.addColorStop(0.5, rgba('#a890e0', al)); gr.addColorStop(1, rgba('#7a5cc0', 0));
+        ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.moveTo(this.px, this.py); ctx.arc(this.px, this.py, L, a - half, a + half); ctx.closePath(); ctx.fill();
+      }
+    }
+    // Wandsaum nahe dem Jäger
+    const y0 = Math.max(T.capY, this.py - R), y1 = Math.min(T.entryY, this.py + R);
+    for (const sd of [-1, 1]) {
+      let px = 0, py = 0;
+      for (let y = y0; y <= y1; y += 12) {
+        const x = tubeCx(T, y) + sd * this.tubeHwAt(y);
+        if (y > y0) {
+          const d = Math.hypot(x - this.px, y - this.py), f = Math.max(0, 1 - d / R);
+          if (f > 0.02) {
+            ctx.strokeStyle = rgba(this.hiveEsc ? '#ff8a5c' : '#b46bff', 0.55 * f * f); ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+            // Ader dahinter: wandernde Pulse
+            const pulse = Math.max(0, Math.sin(y * 0.02 - time * 4));
+            ctx.strokeStyle = rgba('#d9a8ff', 0.4 * f * pulse); ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(px + sd * 20, py); ctx.lineTo(x + sd * 20, y); ctx.stroke();
+          }
+        }
+        px = x; py = y;
+      }
+    }
+    // Schläfer: zwei Augenpunkte, die langsam glimmen
+    for (const e of this.enemies) {
+      if (!e.sleep) continue;
+      const b = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 1.3 + e.x * 0.05));
+      const ca = Math.cos(e.ang), sa = Math.sin(e.ang);
+      for (const s of [-1, 1]) {
+        const x = e.x + ca * e.r * 0.35 - sa * s * e.r * 0.22, y = e.y + sa * e.r * 0.35 + ca * s * e.r * 0.22;
+        const gr = ctx.createRadialGradient(x, y, 0, x, y, 9);
+        gr.addColorStop(0, rgba('#ff6a9a', b)); gr.addColorStop(1, rgba('#ff6a9a', 0));
+        ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // Funde: Kristallnest (kalt leuchtend) bzw. Wrack (blinkendes Positionslicht)
+    for (const rl of this.relics) {
+      if (rl.got) continue;
+      const cyan = rl.kind === 'kristall', b = cyan ? 0.5 + 0.2 * Math.sin(time * 2) : Math.sin(time * 3) > 0.6 ? 0.9 : 0.15;
+      const r = cyan ? 46 : 26, gr = ctx.createRadialGradient(rl.x, rl.y, 0, rl.x, rl.y, r);
+      gr.addColorStop(0, rgba(cyan ? '#9ff0ff' : '#ffd27a', b)); gr.addColorStop(1, rgba(cyan ? '#5fb4ff' : '#ff9a3c', 0));
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.arc(rl.x, rl.y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    void t;
+  }
+
+  /** Logbuch eines Fundes: Fenster unten über den Sticks, blendet ein und aus */
+  private drawHiveLog(ctx: CanvasRenderingContext2D): void {
+    const lg = this.logShow!, lines = lg.text.split('\n'), a = Math.min(1, lg.t, (9 - lg.t) * 3);
+    const w = Math.min(this.w - 24, 420), x = (this.w - w) / 2;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.font = '500 11.5px Barlow, sans-serif';
+    // Zeilen umbrechen
+    const rows: [string, boolean][] = [];
+    for (const [i, l] of lines.entries()) {
+      let cur = '';
+      for (const word of l.split(' ')) { const nx = cur ? `${cur} ${word}` : word; if (ctx.measureText(nx).width > w - 24) { rows.push([cur, i === 0]); cur = word; } else cur = nx; }
+      rows.push([cur, i === 0]);
+    }
+    const h = 18 + rows.length * 15, y = TOP + 70;
+    ctx.fillStyle = 'rgba(6,3,12,0.88)';
+    ctx.strokeStyle = 'rgba(255,210,122,0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'left';
+    for (const [i, [txt, head]] of rows.entries()) {
+      ctx.fillStyle = head ? '#ffd27a' : '#e4f3f0';
+      ctx.font = head ? '600 12px "Chakra Petch", Barlow, sans-serif' : '500 11.5px Barlow, sans-serif';
+      ctx.fillText(txt, x + 12, y + 20 + i * 15);
+    }
     ctx.restore();
   }
 
@@ -5768,7 +6009,7 @@ export class ShooterGame implements MiniGame {
     e.vx = 0; e.vy = 0;
     e.ang = wrapA(e.ang + dt * 0.04);
     // im Hive brüten die Säcke erst, wenn du in der Nähe bist
-    if (this.tube && Math.abs(e.y - this.py) > 1000) return;
+    if (this.tube && (this.unrestLevel < 2 || Math.abs(e.y - this.py) > 1000)) return;
     e.broodT = (e.broodT ?? 8) - dt;
     if (e.broodT > 0) return;
     e.broodT = Math.max(9, 16 - this.level) + this.r() * 4;
@@ -5949,7 +6190,10 @@ export class ShooterGame implements MiniGame {
     this.emitSmoke(dt);
     // freie Sicht oder Karte ohne Eingabe: Jäger bremsen ab und halten die Stelle (der Träger behält seinen Kurs)
     if ((this.camMode !== 'schiff' || this.tac) && !this.joy) { const k = Math.max(0, 1 - dt * 1.2); this.pvx *= k; this.pvy *= k; }
-    this.updateEnemies(dt);
+    // Hive: alle Gegner langsamer (Bewegung, Wenden, Takt) – lauernd statt hektisch
+    this.updateEnemies(this.tube ? dt * HIVE_SLOW : dt);
+    // Schläfer bleiben reglos an der Wand
+    if (this.tube) for (const e of this.enemies) if (e.sleep) { e.x = e.sleep.x; e.y = e.sleep.y; e.vx = e.vy = 0; e.ang = e.sleep.ang; e.cd = 1e9; }
     this.updateDying(dt);
     this.updateBlasts(dt);
     this.updateShots(dt);
@@ -6122,8 +6366,9 @@ export class ShooterGame implements MiniGame {
       case 'hive':
         this.score.add(1500, 'Aus dem Hive entkommen');
         this.score.add(Math.round((this.hull / 100) * 2000), 'Eigene Hülle');
-        setGoal(this.goals, 'sacs', this.sacsLeft === 0);
-        setGoal(this.goals, 'nowall', this.wallHits <= 3);
+        setGoal(this.goals, 'quiet', this.unrestMax < UNREST_STIR);
+        setGoal(this.goals, 'relics', this.relics.every((q) => q.got));
+        setGoal(this.goals, 'sleepers', this.woken === 0);
         break;
       case 'nest':
         this.score.add(Math.max(0, Math.round(2000 - this.time * 6.67)), 'Tempo');
@@ -8338,6 +8583,7 @@ export class ShooterGame implements MiniGame {
       b.life -= dt;
       // Hive: Geschosse schlagen in die Wände ein
       if (this.tube && !inTube(this.tube, b.x, b.y, 0, (y) => this.tubeHwAt(y))) {
+        if (b.from === 'p') { this.stir(1); for (const e of this.enemies) if (e.sleep && Math.hypot(e.x - b.x, e.y - b.y) < 150) this.wake(e, 'aufgeschreckt'); }
         if (Math.random() < 0.6) this.fx.add({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 60, color: Math.random() < 0.5 ? '#d9a8ff' : b.color, size: 2, kind: 'spark', max: 0.25, drag: 3 });
         continue;
       }
@@ -8763,7 +9009,7 @@ export class ShooterGame implements MiniGame {
     }
     if (e.nest && this.mission === 'nest' && !this.outcome) { this.bossKills++; this.winRound(); return; }
     if (e.nest && this.tube && !this.hiveEsc && !this.outcome) { this.bossKills++; this.startEscape(); return; }
-    if (e.hive && this.tube) this.sacsLeft = Math.max(0, this.sacsLeft - 1);
+    if (e.hive && this.tube) { this.sacsLeft = Math.max(0, this.sacsLeft - 1); this.stir(15); }
     if (e.kind === 'boss' && !e.mini) {
       this.bossKills++;
       setGoal(this.goals, 'boss30', this.bossT < 30);
@@ -9121,10 +9367,11 @@ export class ShooterGame implements MiniGame {
       }
       case 'hive': {
         const hf = this.hull / 100;
-        oks = [win, win && hf >= 0.4, win && hf >= 0.7];
-        got = [win ? '' : lost || (this.hiveEsc ? 'Nicht entkommen' : 'Kern steht noch'), `${Math.round(hf * 100)} % Hülle`, `${Math.round(hf * 100)} % Hülle`];
+        oks = [win, win && this.unrestMax < UNREST_ALARM, win && this.wallHits <= 2];
+        got = [win ? '' : lost || (this.hiveEsc ? 'Nicht entkommen' : 'Kern steht noch'), `Unruhe höchstens ${Math.round(this.unrestMax)} %`, `${this.wallHits}× Wand`];
+        void hf;
         headline = win ? 'Hive zerstört – entkommen' : lost || (this.hiveEsc ? 'Im Hive verschüttet' : 'Kern steht noch');
-        lines.push(['Zeit', mm(this.time)], ['Wand berührt', `${this.wallHits}×`]);
+        lines.push(['Zeit', mm(this.time)], ['Wand berührt', `${this.wallHits}×`], ['Höchste Unruhe', `${Math.round(this.unrestMax)} %`], ['Funde', `${this.relics.filter((q) => q.got).length}/${this.relics.length}`]);
         break;
       }
       case 'nest':
@@ -9171,6 +9418,8 @@ export class ShooterGame implements MiniGame {
 
   draw(ctx: CanvasRenderingContext2D, now: number): void {
     const t = now / 1000;
+    // Grundtransformation (Bildschirm, mit Pixeldichte) – für die Dunkelheit im Hive
+    const screenXf = ctx.getTransform();
     // Kampf aus der Spielwelt: die Szene des Sektors dahinter, abgedunkelt; die Kamera verschiebt sie leicht
     const cx = (this.camX + this.w / 2 / this.zoom) / Math.max(1, this.WW), cy = (this.camY + this.h / 2 / this.zoom) / Math.max(1, this.WH);
     const scene = !!this.place?.draw?.(ctx, this.w, this.h, clamp(cx * 2 - 1, -1, 1) * 0.7, clamp(cy * 2 - 1, -1, 1) * 0.7, t);
@@ -9231,6 +9480,8 @@ export class ShooterGame implements MiniGame {
     this.drawBeams(ctx, t);
     this.drawIons(ctx);
     this.drawZaps(ctx);
+    // Hive: Dunkelheit über Wänden und Schiffen, Lichtkegel des Jägers; darüber leuchten Adern, Schläferaugen und Funde
+    if (this.tube) { this.drawHiveDark(ctx, screenXf); this.drawHiveLights(ctx, t); }
     // Geschosse über den Schiffen: die Türme liegen oben auf dem Rumpf, ihre Schüsse fliegen darüber hinweg
     this.drawShots(ctx);
     if (this.outcome !== 'player') { this.drawLock(ctx); this.drawMissileWarn(ctx, t); }
@@ -9244,6 +9495,7 @@ export class ShooterGame implements MiniGame {
     this.drawHullBars(ctx);
     this.drawControls(ctx, t);
     if (this.school) this.school.drawHud(ctx); else this.drawProgress(ctx);
+    if (this.logShow) this.drawHiveLog(ctx);
     if (this.tac) this.drawTac(ctx);
     if (this.banner > 0) {
       const a = Math.min(1, this.banner * 2) * Math.min(1, (2.4 - this.banner) * 4);
@@ -11513,7 +11765,21 @@ export class ShooterGame implements MiniGame {
       bar(this.hiveEsc ? 'FLUCHT ZUM AUSGANG' : 'ZUM KERN', go, this.hiveEsc ? '#ff9a5c' : '#c77dff');
       const open = this.enemies.filter((e) => e.parent?.nest && e.weapon === 'brut').length;
       ctx.fillStyle = 'rgba(169,195,198,0.85)';
-      if (!this.hiveEsc) ctx.fillText(`${open ? `BRUTÖFFNUNGEN ${open}/${NEST_OPEN}` : this.enemies.some((e) => e.nest) ? 'KERN UNGESCHÜTZT' : ''}${this.sacsLeft ? ` · BRUTSÄCKE ${this.sacsLeft}` : ''}`, x, y + 16);
+      // Unruhe: ruhig (blassviolett), unruhig (gelb), alarmiert (rot, pulsierend)
+      const lv = this.unrestLevel, ucol = lv === 2 ? '#ff5c6c' : lv === 1 ? '#ffb547' : '#a98bd8';
+      const uy = y + 16, ul = lv === 2 ? 'ALARMIERT' : lv === 1 ? 'UNRUHIG' : 'UNRUHE';
+      ctx.fillStyle = lv === 2 ? rgba('#ff8a96', 0.7 + 0.3 * Math.sin(this.time * 8)) : 'rgba(169,195,198,0.85)';
+      ctx.fillText(ul, x, uy);
+      const ubx = x + ctx.measureText(ul).width + 8;
+      ctx.fillStyle = 'rgba(110,220,205,0.2)';
+      ctx.fillRect(ubx, uy - 6, 110, 4);
+      ctx.fillStyle = ucol;
+      ctx.fillRect(ubx, uy - 6, 110 * clamp(this.unrest / 100, 0, 1), 4);
+      // Schwellen als feine Striche
+      ctx.fillStyle = 'rgba(228,243,240,0.5)';
+      for (const th of [UNREST_STIR, UNREST_ALARM]) ctx.fillRect(ubx + 110 * (th / 100), uy - 8, 1, 8);
+      ctx.fillStyle = 'rgba(169,195,198,0.85)';
+      if (!this.hiveEsc) ctx.fillText(`${open ? `BRUTÖFFNUNGEN ${open}/${NEST_OPEN}` : this.enemies.some((e) => e.nest) ? 'KERN UNGESCHÜTZT' : ''}`, x, uy + 16);
     }
     else if (m === 'bergung') bar(`CONTAINER ${this.crateDone}/${CRATES}${this.crateLost ? ` · ${this.crateLost} VERLOREN` : ''}`, this.crateDone / CRATES, '#6be38f');
     else if (m === 'ueberfall') {

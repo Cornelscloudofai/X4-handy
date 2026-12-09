@@ -25,14 +25,20 @@ export interface HiveTube {
   /** Brutsäcke und eingewachsene Türme an den Wänden */
   sacs: HiveSpot[];
   turrets: HiveSpot[];
-  /** Kontrollpunkte: beim Erreichen kommen Späher-Cluster aus der Tiefe */
-  ambush: number[];
+  /** Schläfer: reglose Kha'ak-Jäger, halb in die Wand gewachsen (erwachen bei Unruhe oder Störung) */
+  sleepers: HiveSpot[];
+  /** Funde im Gewebe: ein eingewachsenes Split-Wrack mit Logbuch, Kristallnester */
+  relics: (HiveSpot & { kind: 'wrack' | 'kristall' })[];
 }
 
 /** halbe Breite der Kernkammer und Länge des Übergangs dorthin */
 export const HIVE_CHAMBER = 560, HIVE_CHAMBER_RAMP = 520;
 /** Engstelle: so schmal (halbe Breite) an einer Kristallsperre */
 export const HIVE_CHOKE = 150;
+/** Tempo aller Schiffe im Hive (Anteil): langsam und lauernd statt hektisch */
+export const HIVE_SLOW = 0.5;
+/** Unruhe: Schwellen „unruhig“ und „alarmiert“ (0–100) */
+export const UNREST_STIR = 40, UNREST_ALARM = 75;
 /** Schließmuskel: Anteil der Breite, um den er sich ganz geschlossen zusammenzieht, und Reichweite längs (σ) */
 export const HIVE_GATE_PINCH = 0.88, HIVE_GATE_SPAN = 70;
 /** Einsturz: so lang ist die Zone hinter der Front, in der die Wände zusammenrücken */
@@ -48,11 +54,13 @@ export function makeTube(rand: () => number, len = 5200): HiveTube {
   // Abschnitte von unten nach oben: Ruhe nach dem Einflug, dann Säcke, Sperren, Muskeln und Türme im Wechsel
   const at = (f: number) => Math.round(entryY - f * (entryY - coreY - HIVE_CHAMBER_RAMP - 300));
   const gates: HiveGate[] = [0.42, 0.78].map((f, i) => ({ y: at(f), period: 4.6 + i * 0.6, phase: rand() }));
-  const chokes = [0.28, 0.62, 0.92].map(at);
-  const sacs: HiveSpot[] = [0.18, 0.35, 0.52, 0.7, 0.86].map((f, i) => ({ y: at(f), side: i % 2 ? 1 : -1 }));
-  const turrets: HiveSpot[] = [0.24, 0.47, 0.66, 0.82, 0.97].map((f, i) => ({ y: at(f), side: i % 2 ? -1 : 1 }));
-  const ambush = [0.12, 0.4, 0.75].map(at);
-  return { WW, WH, entryY, coreY, capY, waves, width, gates, chokes, sacs, turrets, ambush };
+  // ruhiger Hive: wenige Wachen, dafür Schläfer, die man umfliegen kann, und Funde für Neugierige
+  const chokes = [0.3, 0.68].map(at);
+  const sacs: HiveSpot[] = [0.5, 0.86].map((f, i) => ({ y: at(f), side: i % 2 ? 1 : -1 }));
+  const turrets: HiveSpot[] = [0.6, 0.95].map((f, i) => ({ y: at(f), side: i % 2 ? -1 : 1 }));
+  const sleepers: HiveSpot[] = [0.14, 0.22, 0.37, 0.45, 0.55, 0.73, 0.8, 0.9, 0.99].map((f, i) => ({ y: at(f) + Math.round((rand() - 0.5) * 80), side: (i + (rand() < 0.3 ? 1 : 0)) % 2 ? 1 : -1 }));
+  const relics: (HiveSpot & { kind: 'wrack' | 'kristall' })[] = [{ y: at(0.33), side: 1, kind: 'kristall' }, { y: at(0.58), side: -1, kind: 'wrack' }, { y: at(0.83), side: 1, kind: 'kristall' }];
+  return { WW, WH, entryY, coreY, capY, waves, width, gates, chokes, sacs, turrets, sleepers, relics };
 }
 
 /** Mittellinie bei y */
@@ -115,3 +123,13 @@ export function inTube(t: HiveTube, x: number, y: number, r: number, hwAt: (y: n
   if (y < t.capY) return false;
   return Math.abs(x - tubeCx(t, y)) <= Math.max(0, hwAt(y) - r);
 }
+
+/** Logbuch aus dem eingewachsenen Split-Wrack (Fund im Hive): je Zeile ein Eintrag */
+export const HIVE_LOGS: string[] = [
+  [
+    'Logbuch Aufklärer „Kreuzotter“, Patrouille Haus Zyarth',
+    'Tag 3, 04:10 – Kanal zum Träger stumm. Die Wände werden wärmer, sobald wir die Scheinwerfer abblenden.',
+    'Tag 4 – Bordschütze Kesh hat zwei Kha’ak an der Wand gesehen, reglos. Sie reagieren nicht auf Funk. Wir fliegen langsam weiter.',
+    'Tag 4, später – Die Öffnung hinter uns ist kleiner geworden. Schub auf ein Drittel. Nicht die Wand berühren.',
+  ].join('\n'),
+];

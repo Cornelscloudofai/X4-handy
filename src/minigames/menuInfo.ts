@@ -145,7 +145,7 @@ export const MISSION_GOALS: Record<Exclude<Mission, 'geleit'> | 'nestKhaak', Goa
   bergung: [{ id: 'crate8', text: 'Alle acht Container bergen' }, { id: 'nolost', text: 'Keinen Container verlieren' }, G_COMBO3, G_TOUGH],
   ueberfall: [{ id: 'cargo3', text: 'Alle drei Piratenfrachter zerstören' }, { id: 'cargo45', text: 'Den ersten Frachter in unter 45 s zerstören' }, G_COMBO3, G_NOMISSILE],
   ueberleben: [{ id: 'sv80', text: 'Mit über 80 % Hülle überleben' }, { id: 'kills40', text: '40 Gegner abschießen' }, G_COMBO3, G_LOOT3, G_NOMISSILE],
-  hive: [{ id: 'hive180', text: 'Kern in unter 3:00 erreichen und zerstören' }, { id: 'sacs', text: 'Alle Brutsäcke zerstören' }, { id: 'nowall', text: 'Höchstens dreimal die Wand berühren' }, G_TOUGH, G_NOMISSILE],
+  hive: [{ id: 'quiet', text: 'Der Hive wird nie unruhig (Unruhe unter 40 %)' }, { id: 'relics', text: 'Alle Funde im Gewebe einsammeln' }, { id: 'sleepers', text: 'Keinen Schläfer an den Wänden wecken' }, G_TOUGH],
   nest: [{ id: 'nest150', text: 'Das Nest in unter 2:30 ausheben' }, { id: 'combo4', text: 'Kombo ×4 erreichen' }, G_TOUGH, G_NOMISSILE],
   // nur beim Kha'ak-Nest (dort gibt es Nebennester und Turmplattformen)
   nestKhaak: [{ id: 'hives', text: 'Auch beide Nebennester zerstören' }, { id: 'plats', text: 'Alle vier Turmplattformen zerstören' }, { id: 'nest150', text: 'Das Nest in unter 2:30 ausheben' }, G_TOUGH, G_NOMISSILE],
