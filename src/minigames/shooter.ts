@@ -394,21 +394,56 @@ interface TurretGun { a: number; turn: number; speed: number; tol: number }
 const HIVE_TEX_URLS = { wand: hiveWandUrl, boden: hiveBodenUrl, adern: hiveAdernUrl, adernBoden: hiveAdernBodenUrl, saum: hiveSaumUrl };
 type HiveTexKey = keyof typeof HIVE_TEX_URLS;
 const hiveTex: Partial<Record<HiveTexKey, HTMLImageElement>> = {};
+/**
+ * fertig zusammengesetzte Kacheln: Boden (aufgehellt, mit Adern) und Wand (mit Adern) – je Fläche nur ein Durchgang beim
+ * Zeichnen statt mehrerer übereinander (die Grafikkarte des Handys schafft sonst bei dreifacher Pixeldichte die Fläche nicht)
+ */
+const hiveBaked: Partial<Record<'wand' | 'boden' | 'saum', HTMLCanvasElement>> = {};
+function bakeHiveTex(): void {
+  const { wand, boden, adern, adernBoden } = hiveTex;
+  if (!wand || !boden || !adern || !adernBoden || hiveBaked.wand) return;
+  // in 2048 px angelegt: beim Zeichnen wird dann nur verkleinert (Mipmaps, günstig) – vergrößerte Muster rechnet der
+  // Browser bei hoher Glättung bikubisch (16 Zugriffe je Bildpunkt), das schafft die Grafikkarte über den ganzen Schirm nicht
+  const bake = (base: HTMLImageElement, add: [HTMLImageElement, number, number][]) => {
+    const c = document.createElement('canvas'); c.width = HIVE_BAKE; c.height = HIVE_BAKE;
+    const g = c.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(base, 0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'lighter';
+    for (const [im, a, reps] of add) { g.globalAlpha = a; for (let x = 0; x < reps; x++) for (let y = 0; y < reps; y++) g.drawImage(im, (x * c.width) / reps, (y * c.height) / reps, c.width / reps, c.height / reps); }
+    return c;
+  };
+  // Boden: die dunkle Membran ein zweites Mal aufaddiert, dazu schwach die vereinzelten Adern
+  hiveBaked.boden = bake(boden, [[boden, 0.8, 1], [adernBoden, 0.22, 1]]);
+  // Wand: Gewebe mit dem dichten Adernetz
+  hiveBaked.wand = bake(wand, [[adern, 0.3, 1]]);
+}
+/** Saum in Zielgröße (Höhe ≈ Saumhöhe × größter Zoom × 3 Bildpunkte je CSS-Pixel): kein Herunterrechnen je Bild */
+function bakeHiveSaum(): void {
+  const im = hiveTex.saum;
+  if (!im || hiveBaked.saum) return;
+  const h = Math.min(im.height, 440), w = Math.round((im.width * h) / im.height);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(im, 0, 0, w, h);
+  hiveBaked.saum = c;
+}
 function loadHiveTex(): void {
   if (typeof Image === 'undefined') return;
   for (const [k, u] of Object.entries(HIVE_TEX_URLS) as [HiveTexKey, string][]) {
     if (hiveTex[k]) continue;
     const im = new Image();
-    im.onload = () => { hiveTex[k] = im; };
+    im.onload = () => { hiveTex[k] = im; bakeHiveTex(); bakeHiveSaum(); };
     im.src = u;
   }
 }
 /** Weltgröße einer Kachel (Spielpunkte) und Höhe des Saums */
-const HIVE_TILE = { wand: 620, boden: 760, adern: 900, adernBoden: 1100 }, HIVE_SAUM_H = 120;
-const hivePat = new WeakMap<CanvasRenderingContext2D, Partial<Record<HiveTexKey, CanvasPattern | null>>>();
+const HIVE_TILE = { wand: 620, boden: 760 }, HIVE_SAUM_H = 120, HIVE_BAKE = 2048;
+const hivePat = new WeakMap<CanvasRenderingContext2D, Partial<Record<'wand' | 'boden', CanvasPattern | null>>>();
 /** Kachelmuster in Weltkoordinaten (fest im Raum, unabhängig von Bewegung und Atmen der Wände) */
-function hivePattern(ctx: CanvasRenderingContext2D, k: Exclude<HiveTexKey, 'saum'>): CanvasPattern | null {
-  const im = hiveTex[k];
+function hivePattern(ctx: CanvasRenderingContext2D, k: 'wand' | 'boden'): CanvasPattern | null {
+  const im = hiveBaked[k];
   if (!im) return null;
   let m = hivePat.get(ctx);
   if (!m) { m = {}; hivePat.set(ctx, m); }
@@ -5729,6 +5764,9 @@ export class ShooterGame implements MiniGame {
     const vx0 = Math.max(this.camX - 80, this.px - LR), vx1 = Math.min(this.camX + this.w / this.zoom + 80, this.px + LR), vy0 = Math.max(this.camY - 80, this.py - LR), vy1 = Math.min(this.camY + this.h / this.zoom + 80, this.py + LR);
     const hash = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
     ctx.save();
+    // Kacheln und Saum: bilinear mit Mipmaps (bei „hoch“ rechnet der Browser vergrößerte Muster bikubisch – über den ganzen
+    // Bildschirm zu teuer); die Kacheln sind so groß angelegt, dass sie fast immer nur verkleinert werden
+    ctx.imageSmoothingQuality = 'medium';
     // Innenraum: dunkel, oberhalb der Öffnung (darunter bleibt der freie Raum mit Sternen)
     const yIn = Math.min(vy1, T.entryY + 40);
     if (yIn > vy0) {
@@ -5736,16 +5774,12 @@ export class ShooterGame implements MiniGame {
       g.addColorStop(0, 'rgba(4,1,9,0)'); g.addColorStop(1, 'rgba(4,1,9,0.96)');
       const floor = hivePattern(ctx, 'boden');
       if (floor) {
-        // Boden: feuchte Membran (Textur), zur Öffnung hin ausgeblendet; darauf schwach glimmende Adern
+        // Boden: feuchte Membran mit Adern (fertige Kachel, ein Durchgang), zur Öffnung hin ausgeblendet
         const yF = Math.min(yIn, T.entryY - 300);
         ctx.fillStyle = floor;
         if (yF > vy0) ctx.fillRect(vx0, vy0, vx1 - vx0, yF - vy0);
         for (let k = 0; k < 6; k++) { const a = T.entryY - 300 + k * 57, b = a + 57; if (b < vy0 || a > yIn) continue; ctx.globalAlpha = 1 - (k + 0.5) / 6; ctx.fillRect(vx0, Math.max(vy0, a), vx1 - vx0, Math.min(yIn, b) - Math.max(vy0, a)); }
-        // die Bodentextur ist sehr dunkel: ein zweites Mal aufaddiert, damit man im Licht die Membran erkennt
-        if (yF > vy0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.fillRect(vx0, vy0, vx1 - vx0, yF - vy0); ctx.globalCompositeOperation = 'source-over'; }
         ctx.globalAlpha = 1;
-        const fv = hivePattern(ctx, 'adernBoden');
-        if (fv && yF > vy0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.2 * this.beatPulse; ctx.fillStyle = fv; ctx.fillRect(vx0, vy0, vx1 - vx0, yF - vy0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
       } else {
         ctx.fillStyle = g;
         ctx.fillRect(vx0, vy0, vx1 - vx0, yIn - vy0);
@@ -5781,16 +5815,15 @@ export class ShooterGame implements MiniGame {
       // Wand: festes, organisches Gewebe – dunkel in der Tiefe, zum Saum hin violett, mit Zellen und Glutpunkten.
       // Sparsam gezeichnet: die Tiefe als breite, weiche Striche entlang des Saums (statt je Streifen einen Verlauf), alle
       // Zellen in einem Pfad, die glimmenden als fertiges Glutbild
-      const wallPat = hivePattern(ctx, 'wand'), veinPat = hivePattern(ctx, 'adern');
+      const wallPat = hivePattern(ctx, 'wand');
       const wallFill = (pts: [number, number][], edgeX: number) => {
         ctx.save();
         ctx.beginPath(); ctx.moveTo(edgeX, pts[0][1]);
         for (const [x, y] of pts) ctx.lineTo(x, y);
         ctx.lineTo(edgeX, pts[pts.length - 1][1]); ctx.closePath();
         if (wallPat) {
-          // Gewebe (Textur), darauf die Adern: leuchten im Takt des Herzschlags auf
+          // Gewebe mit Adern (fertige Kachel, ein Durchgang); das Pochen übernimmt der Lichtsaum an der Kante
           ctx.fillStyle = wallPat; ctx.fill();
-          if (veinPat) { ctx.save(); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.3 * this.beatPulse; ctx.fillStyle = veinPat; ctx.fill(); ctx.restore(); }
           ctx.restore();
           return;
         }
@@ -5811,29 +5844,26 @@ export class ShooterGame implements MiniGame {
         b.pts.forEach(([x, y], k) => (k ? path.lineTo(x, y) : path.moveTo(x, y)));
         ctx.save();
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-        ctx.save();
-        const clip = new Path2D(); clip.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); clip.addPath(inner);
-        ctx.clip(clip, 'evenodd');
-        const tex = !!wallPat;
-        for (const [w, col] of (tex ? [[90, 'rgba(0,0,0,0.3)'], [30, 'rgba(0,0,0,0.35)']] : [[22, '#3a1860'], [8, '#5a2a8a']]) as [number, string][]) {
-          ctx.strokeStyle = col; ctx.lineWidth = 2 * hw + w; ctx.stroke(path);
-          if (b.endR) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o + w / 2, 0, Math.PI * 2); ctx.fill(); }
+        // ohne Texturen: gezeichneter Saum außerhalb des Hauptschlauchs (mit Texturen übernimmt das der Saumstreifen)
+        if (!wallPat) {
+          ctx.save();
+          const clip = new Path2D(); clip.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); clip.addPath(inner);
+          ctx.clip(clip, 'evenodd');
+          for (const [w, col] of [[22, '#3a1860'], [8, '#5a2a8a']] as const) {
+            ctx.strokeStyle = col; ctx.lineWidth = 2 * hw + w; ctx.stroke(path);
+            if (b.endR) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o + w / 2, 0, Math.PI * 2); ctx.fill(); }
+          }
+          ctx.restore();
         }
-        ctx.restore();
         // Gang: Boden wie im Hauptschlauch (Textur), sonst dunkel
         const fl = hivePattern(ctx, 'boden') ?? '#05020a';
-        for (const k of typeof fl === 'string' ? [0] : [0, 1]) {
-          // wie im Hauptschlauch: die dunkle Bodentextur ein zweites Mal aufaddiert
-          if (k) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; }
-          ctx.strokeStyle = fl; ctx.lineWidth = 2 * hw; ctx.stroke(path);
-          if (b.endR) { ctx.fillStyle = fl; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o, 0, Math.PI * 2); ctx.fill(); }
-        }
-        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        ctx.strokeStyle = fl; ctx.lineWidth = 2 * hw; ctx.stroke(path);
+        if (b.endR) { ctx.fillStyle = fl; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o, 0, Math.PI * 2); ctx.fill(); }
         ctx.restore();
       }
       const bo = (i: number) => this.branchOpen[i] ?? 0;
       // Saum: Gewebelippe mit Hörnern entlang jeder Kante, ins Innere gerichtet (Streifen in Stücken entlang der Kante)
-      const saum = hiveTex.saum;
+      const saum = hiveBaked.saum;
       if (saum) {
         const H = HIVE_SAUM_H, tw = (saum.width / saum.height) * H, k = saum.width / tw;
         const strip = (pts: [number, number][], cx: (x: number, y: number) => [number, number], skip: (x: number, y: number) => boolean) => {
@@ -5861,8 +5891,10 @@ export class ShooterGame implements MiniGame {
         };
         const mid = (_x: number, y: number): [number, number] => [tubeCx(T, Math.min(y, T.entryY)), y];
         const inB = (x: number, y: number) => inBranch(T, x, y, -14, bo) >= 0 || y > T.entryY;
-        strip(L.filter((q) => q[1] >= T.capY), mid, inB);
-        strip(R.filter((q) => q[1] >= T.capY), mid, inB);
+        // jeder dritte Punkt genügt (Stücke von ~40 Punkten) – weniger Zeichenaufrufe
+        const thin = (pts: [number, number][]) => pts.filter((q, i) => q[1] >= T.capY && (i % 3 === 0 || i === pts.length - 1));
+        strip(thin(L), mid, inB);
+        strip(thin(R), mid, inB);
         const hwIn = (y: number, sd: -1 | 1) => this.sideAt(y, sd, true);
         for (const [i, b] of T.branches.entries()) {
           const o = bo(i);
