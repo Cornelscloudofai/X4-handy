@@ -195,19 +195,22 @@ describe('Der schlafende Hive', () => {
 });
 
 describe('Tiefe: Kammern, Rätsel, Sporen, Fragmente', () => {
-  const shoot = (g: G, x: number, y: number) => { g.bullets.push({ x, y: y + 30, vx: 0, vy: -900, from: 'p', dmg: 1, life: 1, color: '#fff', w: 1, pierce: 0 } as never); for (let i = 0; i < 4; i++) g.update(DT); };
-  it('verschlossene Kammer: Leuchtknoten in falscher Reihenfolge erlöschen, in richtiger öffnen sie die Membran', () => {
+  // über einen Knoten fliegen und wieder weg
+  const visit = (g: G, nd: { x: number; y: number }, side: number) => { g.px = nd.x; g.py = nd.y; g.pvx = g.pvy = 0; g.update(DT); g.px = nd.x - side * 150; g.py = nd.y; g.update(DT); };
+  it('verschlossene Kammer: Überflug in richtiger Reihenfolge leuchtet dauerhaft, ein falscher setzt zurück', () => {
     const g = game();
     const lk = g.tube.pockets.findIndex((p) => p.locked), p = g.tube.pockets[lk];
     expect(g.pocketOpen[lk]).toBe(false);
     const side = p.side, before = g.sideAt(p.y, side);
     const order = [...g.nodes].sort((a, b) => a.step - b.step);
-    // falsch: mit dem zweiten anfangen
-    g.px = order[1].x - side * 120; g.py = order[1].y + 100;
-    shoot(g, order[1].x, order[1].y);
+    // richtig angefangen: bleibt an
+    visit(g, order[0], side);
+    expect(order[0].lit).toBe(true);
+    // dann ein falscher: alles aus
+    visit(g, order[2], side);
     expect(g.nodes.some((q) => q.lit)).toBe(false);
     // richtig
-    for (const nd of order) { g.px = nd.x - side * 120; g.py = nd.y + 100; shoot(g, nd.x, nd.y); }
+    for (const nd of order) visit(g, nd, side);
     expect(g.nodes.every((q) => q.lit)).toBe(true);
     expect(g.pocketOpen[lk]).toBe(true);
     expect(g.sideAt(p.y, side)).toBeGreaterThan(before + 100);

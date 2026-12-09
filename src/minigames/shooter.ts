@@ -1178,6 +1178,9 @@ function jagged(a: [number, number], b: [number, number], amp: number, depth: nu
   return pts;
 }
 
+/** unheimliche Ereignisse im Hive */
+type HiveEv = 'schatten' | 'augen' | 'funk' | 'licht' | 'spiegel' | 'phantom' | 'fluestern' | 'gang' | 'spur' | 'stoerung' | 'sterne' | 'blicke';
+
 export class ShooterGame implements MiniGame {
   eyebrow: string;
   title: string;
@@ -1311,7 +1314,8 @@ export class ShooterGame implements MiniGame {
   private pocketOpen: boolean[] = [];
   private nodes: { x: number; y: number; step: number; lit: boolean; flash: number }[] = [];
   private nodeNext = 0;
-  private nodeHint = false;
+  /** Knoten, über dem der Jäger gerade schwebt (-1: keiner) – jeder Überflug zählt einmal */
+  private nodeIn = -1;
   private spores: { x: number; y: number; r: number; cd: number }[] = [];
   /** alle Fragmente gefunden: die Naht des Kerns ist bekannt (Kern nimmt mehr Schaden) */
   private coreWeak = false;
@@ -1320,7 +1324,8 @@ export class ShooterGame implements MiniGame {
   private beatPulse = 0;
   /** unheimliche Ereignisse: Zeit bis zum nächsten, das laufende */
   private eventT = 12;
-  private hEvent: { kind: 'schatten' | 'augen' | 'funk' | 'licht'; t: number; x: number; y: number; e?: Enemy } | null = null;
+  private lastEv: HiveEv | null = null;
+  private hEvent: { kind: HiveEv; t: number; dur: number; x: number; y: number; e?: Enemy; side?: -1 | 1; pts?: { x: number; y: number; a: number }[]; txt?: string[] } | null = null;
   /** angezeigtes Logbuch-Fragment: hold = das Spiel steht, bis man tippt; danach blendet es über t s aus */
   private logShow: { text: string; t: number; hold: boolean } | null = null;
   /** geweckte Schläfer an den Wänden (ohne Kernwache) */
@@ -5448,8 +5453,8 @@ export class ShooterGame implements MiniGame {
     this.spores = t.spores.map((sp) => ({ x: sp.pocket != null ? inPocket(sp.pocket, sp.y, 0.45) : tubeCx(t, sp.y) + sp.side * tubeHw0(t, sp.y) * 0.35, y: sp.y, r: 95, cd: 0 }));
     // Leuchtknoten vor der verschlossenen Kammer: an der Grundwand vor der Membran
     const lk = t.pockets.findIndex((p) => p.locked);
-    this.nodes = lk < 0 ? [] : [-0.55, 0, 0.55].map((f, k) => { const p = t.pockets[lk], y = p.y + f * p.r; return { x: tubeCx(t, y) + p.side * (tubeHw0(t, y) - 34), y, step: t.nodeOrder[k], lit: false, flash: 0 }; });
-    this.nodeNext = 0;
+    this.nodes = lk < 0 ? [] : [-0.55, 0, 0.55].map((f, k) => { const p = t.pockets[lk], y = p.y + f * p.r; return { x: tubeCx(t, y) + p.side * (tubeHw0(t, y) - 85), y, step: t.nodeOrder[k], lit: false, flash: 0 }; });
+    this.nodeNext = 0; this.nodeIn = -1;
     this.bannerText = 'INS INNERE DES HIVES';
     this.bannerSub = 'Der Hive schläft – leise fliegen, Wände meiden, Schläfer nicht wecken';
   }
@@ -5596,37 +5601,31 @@ export class ShooterGame implements MiniGame {
     }
     if (this.logShow && !this.logShow.hold) { this.logShow.t -= dt; if (this.logShow.t <= 0) this.logShow = null; }
     this.hiveTrack?.tension(this.unrest / 100);
-    // Leuchtknoten: Treffer in der richtigen Reihenfolge öffnen die Membran der verschlossenen Kammer, falsche lassen alle
-    // erlöschen und machen den Hive unruhig
+    // Leuchtknoten: darüberfliegen. Der richtige (Reihenfolge nach Blinkzahl) leuchtet dauerhaft, ein falscher lässt alle
+    // erlöschen und macht den Hive unruhig. Kein Hinweis – das Blinken ist der einzige Anhaltspunkt.
     for (const nd of this.nodes) nd.flash = Math.max(0, nd.flash - dt);
     if (this.nodes.length && !this.nodes.every((q) => q.lit)) {
       const lk = t.pockets.findIndex((q) => q.locked);
-      if (!this.nodeHint && Math.hypot(this.nodes[1].x - this.px, this.nodes[1].y - this.py) < 520) {
-        this.nodeHint = true;
-        this.bannerText = 'VERSCHLOSSENE KAMMER';
-        this.bannerSub = 'Leuchtknoten anschießen: erst den, der 1× blinkt, dann 2×, dann 3×';
-        this.banner = this.bannerMax = 6;
-      }
-      for (const b of this.bullets) {
-        if (b.from !== 'p' || b.life <= 0) continue;
-        const nd = this.nodes.find((q) => !q.lit && Math.hypot(q.x - b.x, q.y - b.y) < 28);
-        if (!nd) continue;
-        b.life = 0;
-        if (nd.step === this.nodeNext) {
-          nd.lit = true; nd.flash = 0.6; this.nodeNext++;
-          sfx.tick();
-          if (this.nodeNext >= this.nodes.length) {
-            this.pocketOpen[lk] = true;
-            this.floats.add(nd.x, nd.y - 40, 'Die Membran öffnet sich', '#9ff0ff', 14);
-            const p = t.pockets[lk];
-            for (let k = 0; k < 24; k++) { const y = p.y + (Math.random() - 0.5) * 2 * p.r, x = tubeCx(t, y) + p.side * tubeHw0(t, y); this.fx.add({ x, y, vx: p.side * (20 + Math.random() * 60), vy: (Math.random() - 0.5) * 40, color: Math.random() < 0.5 ? '#b46bff' : '#9ff0ff', size: 2 + Math.random() * 2, kind: 'spark', max: 0.8, drag: 1.5 }); }
-            sfx.pickup();
+      const inside = this.nodes.findIndex((q) => Math.hypot(q.x - this.px, q.y - this.py) < 46);
+      if (inside !== this.nodeIn) {
+        this.nodeIn = inside;
+        const nd = inside >= 0 ? this.nodes[inside] : null;
+        if (nd && !nd.lit) {
+          if (nd.step === this.nodeNext) {
+            nd.lit = true; nd.flash = 0.6; this.nodeNext++;
+            sfx.tick();
+            if (this.nodeNext >= this.nodes.length) {
+              this.pocketOpen[lk] = true;
+              const p = t.pockets[lk];
+              for (let k = 0; k < 24; k++) { const y = p.y + (Math.random() - 0.5) * 2 * p.r, x = tubeCx(t, y) + p.side * tubeHw0(t, y); this.fx.add({ x, y, vx: p.side * (20 + Math.random() * 60), vy: (Math.random() - 0.5) * 40, color: Math.random() < 0.5 ? '#b46bff' : '#9ff0ff', size: 2 + Math.random() * 2, kind: 'spark', max: 0.8, drag: 1.5 }); }
+              sfx.pickup();
+            }
+          } else {
+            for (const q of this.nodes) { q.lit = false; q.flash = 0.4; }
+            this.nodeNext = 0;
+            this.stir(6);
+            sfx.radioStatic();
           }
-        } else {
-          for (const q of this.nodes) { q.lit = false; q.flash = 0.4; }
-          this.nodeNext = 0;
-          this.stir(6);
-          this.floats.add(nd.x, nd.y - 30, 'Falsche Reihenfolge – erst 1×, dann 2×, dann 3×', '#ff9aa4', 12);
         }
       }
     }
@@ -5649,10 +5648,10 @@ export class ShooterGame implements MiniGame {
       sfx.heartbeat(0.2 + 0.7 * near);
     }
     // unheimliche Ereignisse, solange es ruhig ist
-    if (this.hEvent) { this.hEvent.t -= dt; if (this.hEvent.t <= 0) this.hEvent = null; }
+    if (this.hEvent) { this.updateHiveEvent(dt); this.hEvent.t -= dt; if (this.hEvent.t <= 0) this.hEvent = null; }
     this.eventT -= dt;
     if (this.eventT <= 0 && !this.hEvent && !this.hiveEsc && this.unrestLevel === 0) {
-      this.eventT = 14 + this.r() * 12;
+      this.eventT = 8 + this.r() * 8;
       this.startHiveEvent();
     }
   }
@@ -6029,7 +6028,107 @@ export class ShooterGame implements MiniGame {
       ctx.beginPath(); ctx.moveTo(-10, -6); ctx.lineTo(-30, -26); ctx.lineTo(4, -8); ctx.moveTo(-10, 6); ctx.lineTo(-30, 26); ctx.lineTo(4, 8); ctx.fill();
       ctx.restore();
     }
+    if (ev) this.drawHiveEvent(ctx, ev);
     void t;
+  }
+
+  /** neue Erscheinungen: Spiegelbild, Geisterjäger, Flüstern, falscher Gang, Spur, Fenster, Blicke */
+  private drawHiveEvent(ctx: CanvasRenderingContext2D, ev: NonNullable<ShooterGame['hEvent']>): void {
+    const T = this.tube!, time = this.time, life = ev.t / ev.dur, p = 1 - life;
+    // weich ein- und ausblenden
+    const fade = Math.min(1, p * ev.dur * 2, ev.t * 2);
+    ctx.save();
+    if (ev.kind === 'spiegel') {
+      const sprite = shipSprite(this.ship.sprite, this.ship.fallback);
+      const size = (this.ship.size === 40 ? SPRITE_SIZE * 0.86 : this.ship.size), y = 2 * ev.y - this.py;
+      if (sprite && y < this.py - 60) {
+        // gespiegelte Blickrichtung, leicht versetzte, blasse Doppelbilder (wie ein schlechtes Echo)
+        for (const [dx, a] of [[-2.5, 0.16], [2.5, 0.16], [0, 0.4]] as const) {
+          ctx.save();
+          ctx.globalAlpha = a * fade * (0.8 + 0.2 * Math.sin(time * 23));
+          ctx.translate(ev.x + dx, y);
+          // Punktspiegelung: das Gegenbild schaut dich an
+          ctx.rotate(this.aimA + Math.PI * 1.5);
+          ctx.drawImage(sprite.img, -size / 2, -size / 2, size, size);
+          ctx.restore();
+        }
+        // die Spiegelfläche: ein kaum sichtbares Flimmern quer durch den Schlauch
+        const hw = tubeHw0(T, ev.y), cx = tubeCx(T, ev.y);
+        ctx.globalAlpha = 0.12 * fade;
+        ctx.strokeStyle = '#b8d8ff'; ctx.lineWidth = 1;
+        ctx.beginPath(); for (let x = -hw; x <= hw; x += 12) ctx.lineTo(cx + x, ev.y + Math.sin(x * 0.05 + time * 4) * 3); ctx.stroke();
+      }
+    } else if (ev.kind === 'phantom' && ev.e) {
+      const spr = enemySprite(this.spriteKey(ev.e), 'khaak');
+      const a = ev.t > 1 ? fade : ev.t, ang = Math.atan2(this.py - ev.y, this.px - ev.x) + Math.PI / 2;
+      const gr = ctx.createRadialGradient(ev.x, ev.y, 0, ev.x, ev.y, 70);
+      gr.addColorStop(0, rgba('#c08bff', 0.35 * a)); gr.addColorStop(1, rgba('#6a2bb0', 0));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(ev.x, ev.y, 70, 0, Math.PI * 2); ctx.fill();
+      if (spr) {
+        const size = ev.e.r * spr.scale;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.45 * a * (0.7 + 0.3 * Math.sin(time * 31));
+        ctx.translate(ev.x, ev.y); ctx.rotate(ang);
+        ctx.drawImage(spr.img, -size / 2, -size / 2 - spr.oy * size, size, size);
+      }
+    } else if (ev.kind === 'fluestern' && ev.pts && ev.txt) {
+      ctx.font = 'italic 500 15px Barlow, sans-serif';
+      ctx.textAlign = 'center';
+      for (const [i, q] of ev.pts.entries()) {
+        // Wort für Wort, jedes taucht auf und verblasst wieder
+        const k = clamp(p * ev.dur - i * 0.7, 0, 3), a = Math.sin((k / 3) * Math.PI) * 0.55;
+        if (a <= 0.01) continue;
+        ctx.save();
+        ctx.translate(q.x, q.y); ctx.scale(q.a, 1);
+        ctx.fillStyle = rgba('#d8c8ff', a);
+        ctx.shadowColor = '#b46bff'; ctx.shadowBlur = 10;
+        ctx.fillText(ev.txt[i], Math.sin(time * 3 + i) * 2, 0);
+        ctx.restore();
+      }
+    } else if (ev.kind === 'gang' && ev.side) {
+      // heller Durchgang, der sich öffnet (Lippen auseinander) und wieder schließt
+      const open = Math.min(1, p * ev.dur / 1.5) * Math.min(1, ev.t / 0.8);
+      const h = 70 * open, x = ev.x - ev.side * 10;
+      const gr = ctx.createRadialGradient(x, ev.y, 0, x, ev.y, 90);
+      gr.addColorStop(0, rgba('#ffe9c8', 0.5 * open)); gr.addColorStop(0.5, rgba('#b46bff', 0.2 * open)); gr.addColorStop(1, rgba('#6a2bb0', 0));
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, ev.y, 90, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = rgba('#fff4e0', 0.55 * open);
+      ctx.beginPath(); ctx.ellipse(x, ev.y, 14, Math.max(1, h / 2), 0, 0, Math.PI * 2); ctx.fill();
+    } else if (ev.kind === 'spur' && ev.pts) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (const q of ev.pts) {
+        // die Spur verglüht von hinten nach vorn
+        const a = clamp(q.a * 1.2 - p * 1.2, 0, 1) * Math.min(1, p * ev.dur * 3) * 0.5;
+        if (a <= 0.01) continue;
+        const gr = ctx.createRadialGradient(q.x, q.y, 0, q.x, q.y, 14);
+        gr.addColorStop(0, rgba('#9fd8ff', a)); gr.addColorStop(1, rgba('#3f7fff', 0));
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(q.x, q.y, 14, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (ev.kind === 'sterne' && ev.pts) {
+      // Fenster in der Wand: tiefes Blau mit Sternen
+      const R = 55;
+      ctx.globalAlpha = fade * 0.9;
+      ctx.beginPath(); ctx.ellipse(ev.x, ev.y, R * 0.7, R, 0, 0, Math.PI * 2); ctx.clip();
+      const gr = ctx.createRadialGradient(ev.x, ev.y, 0, ev.x, ev.y, R);
+      gr.addColorStop(0, '#0c1838'); gr.addColorStop(1, '#02030a');
+      ctx.fillStyle = gr; ctx.fillRect(ev.x - R, ev.y - R, R * 2, R * 2);
+      for (const q of ev.pts) { ctx.fillStyle = rgba('#e8f0ff', q.a * (0.6 + 0.4 * Math.sin(time * 4 + q.a * 9))); ctx.fillRect(ev.x + q.x * R * 0.7, ev.y + q.y * R, 1.6, 1.6); }
+    } else if (ev.kind === 'blicke' && ev.pts) {
+      for (const q of ev.pts) {
+        // jedes Paar öffnet sich zu seiner Zeit; im Lichtkegel oder zu nah: weg
+        const k = p * ev.dur - q.a;
+        if (k < 0 || k > 3.5 || Math.hypot(q.x - this.px, q.y - this.py) < 240) continue;
+        const blink = Math.abs(Math.sin(time * 0.9 + q.a * 4)) > 0.12 ? 1 : 0.1, a = Math.min(1, k * 2, (3.5 - k) * 2) * blink;
+        for (const s of [-1, 1]) {
+          const gx = q.x + s * 7;
+          ctx.fillStyle = rgba('#ff5c6c', 0.85 * a);
+          ctx.beginPath(); ctx.ellipse(gx, q.y, 3.6, 1.6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = rgba('#ff5c6c', 0.18 * a);
+          ctx.beginPath(); ctx.arc(gx, q.y, 10, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
   }
 
   /** Logbuch eines Fundes: Fenster unten über den Sticks, blendet ein und aus */
@@ -6077,24 +6176,74 @@ export class ShooterGame implements MiniGame {
    * Funkrauschen der „Kreuzotter“ aus der Tiefe oder ein fernes Licht, das erlischt, wenn man näher kommt
    */
   private startHiveEvent(): void {
-    const t = this.tube!;
+    const t = this.tube!, r = () => this.r();
     const gate = t.gates.find((g) => g.y < this.py && this.py - g.y < 900);
     const sleeper = this.enemies.filter((e) => e.sleep && Math.hypot(e.x - this.px, e.y - this.py) < 700)[0];
-    const opts: ('schatten' | 'augen' | 'funk' | 'licht')[] = ['funk', 'licht'];
-    if (gate) opts.push('schatten', 'schatten');
-    if (sleeper) opts.push('augen', 'augen');
-    const kind = opts[Math.floor(this.r() * opts.length)];
-    if (kind === 'schatten') this.hEvent = { kind, t: 3, x: tubeCx(t, gate!.y), y: gate!.y };
-    else if (kind === 'augen') this.hEvent = { kind, t: 1.8, x: sleeper.x, y: sleeper.y, e: sleeper };
+    // nie zweimal dasselbe hintereinander
+    const opts: HiveEv[] = ['funk', 'licht', 'spiegel', 'phantom', 'fluestern', 'gang', 'spur', 'stoerung', 'sterne', 'blicke'];
+    if (gate) opts.push('schatten');
+    if (sleeper) opts.push('augen');
+    const pool = opts.filter((k) => k !== this.lastEv && (k !== 'phantom' || this.enemies.some((e) => e.sleep)));
+    const kind = pool[Math.floor(r() * pool.length)];
+    this.lastEv = kind;
+    const side = (r() < 0.5 ? -1 : 1) as -1 | 1;
+    const ev = (o: { t: number; x: number; y: number; e?: Enemy; side?: -1 | 1; pts?: { x: number; y: number; a: number }[]; txt?: string[] }) => { this.hEvent = { kind, dur: o.t, ...o }; };
+    const ahead = (d: number) => Math.max(t.capY + 200, this.py - d);
+    if (kind === 'schatten') ev({ t: 3, x: tubeCx(t, gate!.y), y: gate!.y });
+    else if (kind === 'augen') ev({ t: 1.8, x: sleeper.x, y: sleeper.y, e: sleeper });
     else if (kind === 'funk') {
-      this.hEvent = { kind, t: 2, x: this.px, y: this.py };
+      ev({ t: 2, x: this.px, y: this.py });
       sfx.radioStatic();
-      const lines = ['… Kreuzotter … hört uns … jemand …', '… Ilm … melde dich … Ilm …', '… Naht … unten … zielen …'];
-      this.floats.add(this.px, this.py - 70, lines[Math.floor(this.r() * lines.length)], '#8fa3a8', 12);
-    } else {
-      const y = Math.max(t.capY + 200, this.py - 750);
-      this.hEvent = { kind: 'licht', t: 12, x: tubeCx(t, y) + (this.r() - 0.5) * 200, y };
+      const lines = ['… Kreuzotter … hört uns … jemand …', '… Ilm … melde dich … Ilm …', '… Naht … unten … zielen …', '… Vash an alle … nicht zurück … Gang schließt …', '… wir sind schon drin … wir waren immer drin …'];
+      this.floats.add(this.px, this.py - 70, lines[Math.floor(r() * lines.length)], '#8fa3a8', 12);
+    } else if (kind === 'licht') { const y = ahead(750); ev({ t: 12, x: tubeCx(t, y) + (r() - 0.5) * 200, y }); }
+    // Spiegelbild: ein blasser Jäger wie deiner kommt dir entgegen, spiegelt jede Bewegung und verschwindet kurz vor dir
+    else if (kind === 'spiegel') ev({ t: 8, x: 0, y: ahead(240) });
+    // Geisterjäger: ein Kha'ak-Jäger rast auf dich zu – und fliegt durch dich hindurch
+    else if (kind === 'phantom') { const y = ahead(700); ev({ t: 6, x: tubeCx(t, y) + (r() - 0.5) * 120, y, e: this.enemies.find((e) => e.sleep) }); }
+    // Flüstern: blasse Worte an den Wänden, manche spiegelverkehrt
+    else if (kind === 'fluestern') {
+      const sets = [['kehr', 'um'], ['du', 'warst', 'schon', 'hier'], ['Ilm?'], ['nicht', 'atmen'], ['es', 'träumt', 'dich'], ['Kesh', 'hört', 'zu'], ['zähl', 'die', 'Herzschläge']];
+      const words = sets[Math.floor(r() * sets.length)];
+      const pts = words.map((_, i) => { const y = this.py - 160 - i * 70 - r() * 40, sd = i % 2 ? side : -side; return { x: tubeCx(t, y) + sd * (tubeHw0(t, y) - 70 - r() * 40), y, a: r() < 0.35 ? -1 : 1 }; });
+      ev({ t: 6, x: this.px, y: this.py, pts, txt: words });
     }
+    // falscher Gang: in der Wand öffnet sich ein heller Durchgang – und schließt sich, wenn du näher kommst
+    else if (kind === 'gang') { const y = ahead(520); ev({ t: 14, x: tubeCx(t, y) + side * tubeHw0(t, y), y, side }); }
+    // Spur: frische Triebwerksspuren vor dir, als sei gerade jemand hier entlanggeflogen
+    else if (kind === 'spur') {
+      const pts: { x: number; y: number; a: number }[] = [];
+      let x = this.px;
+      for (let i = 0; i < 40; i++) { const y = this.py - 120 - i * 22; x += (tubeCx(t, y) - x) * 0.08 + Math.sin(i * 0.5) * 6; pts.push({ x, y, a: 1 - i / 40 }); }
+      ev({ t: 6, x: this.px, y: this.py, pts });
+    }
+    // Störung: Anzeigen flackern, der Weg zum Kern springt, Rauschen
+    else if (kind === 'stoerung') { ev({ t: 2.6, x: this.px, y: this.py }); sfx.radioStatic(); }
+    // Fenster: ein Stück Wand wird durchsichtig – dahinter Sterne, wo keine sein können
+    else if (kind === 'sterne') {
+      const y = ahead(330), pts = Array.from({ length: 30 }, () => ({ x: (r() - 0.5) * 2, y: (r() - 0.5) * 2, a: 0.3 + r() * 0.7 }));
+      ev({ t: 7, x: tubeCx(t, y) + side * (tubeHw0(t, y) - 20), y, side, pts });
+    }
+    // Blicke: Augenpaare in den Wänden öffnen sich, eines nach dem anderen – im Licht sind sie fort
+    else {
+      const pts = Array.from({ length: 7 }, (_, i) => { const y = this.py - 140 - r() * 600, sd = i % 2 ? 1 : -1; return { x: tubeCx(t, y) + sd * (tubeHw0(t, y) + 6), y, a: r() * 2.5 }; });
+      ev({ t: 7, x: this.px, y: this.py, pts });
+    }
+  }
+
+  /** laufendes Ereignis: was sich bewegt oder auf Nähe reagiert */
+  private updateHiveEvent(dt: number): void {
+    const ev = this.hEvent!, t = this.tube!;
+    if (ev.kind === 'spiegel') {
+      // Spiegel quer zum Schlauch bei ev.y: das Bild steht so weit dahinter wie du davor
+      ev.x = 2 * tubeCx(t, ev.y) - this.px;
+      if (this.py - ev.y < 120 && ev.t > 0.5) ev.t = 0.5;
+    } else if (ev.kind === 'phantom') {
+      const d = Math.hypot(this.px - ev.x, this.py - ev.y), sp = 300;
+      if (ev.t > 1) { ev.x += ((this.px - ev.x) / Math.max(1, d)) * sp * dt; ev.y += ((this.py - ev.y) / Math.max(1, d)) * sp * dt; }
+      else ev.y += sp * dt;
+      if (d < 50 && ev.t > 1) { ev.t = 1; this.beatPulse = 1; sfx.heartbeat(0.9); }
+    } else if ((ev.kind === 'gang' || ev.kind === 'sterne') && Math.hypot(ev.x - this.px, ev.y - this.py) < (ev.kind === 'gang' ? 280 : 200) && ev.t > 0.8) ev.t = 0.8;
   }
 
   /** ein Gegner im Schlauch bei y, quer verteilt (k) */
@@ -12007,7 +12156,14 @@ export class ShooterGame implements MiniGame {
     else if (m === 'hive' && this.tube) {
       // Hive: Weg zum Kern (bzw. bei der Flucht zum Ausgang) und offene Brutöffnungen, Brutsäcke
       const t = this.tube, go = this.hiveEsc ? clamp((this.py - t.coreY) / (t.entryY - t.coreY), 0, 1) : clamp((t.entryY - this.py) / (t.entryY - t.coreY), 0, 1);
-      bar(this.hiveEsc ? 'FLUCHT ZUM AUSGANG' : 'ZUM KERN', go, this.hiveEsc ? '#ff9a5c' : '#c77dff');
+      // Störung: der Weg zum Kern springt, Zeichen zerfallen
+      const glitch = this.hEvent?.kind === 'stoerung';
+      bar(glitch && Math.random() < 0.5 ? 'Z█M K█RN' : this.hiveEsc ? 'FLUCHT ZUM AUSGANG' : 'ZUM KERN', glitch ? Math.random() : go, this.hiveEsc ? '#ff9a5c' : '#c77dff');
+      if (glitch) {
+        ctx.save();
+        for (let i = 0; i < 7; i++) { ctx.fillStyle = rgba(i % 2 ? '#b46bff' : '#9ff0ff', 0.04 + Math.random() * 0.07); ctx.fillRect(0, Math.random() * this.h, this.w, 2 + Math.random() * 12); }
+        ctx.restore();
+      }
       const open = this.enemies.filter((e) => e.parent?.nest && e.weapon === 'brut').length;
       ctx.fillStyle = 'rgba(169,195,198,0.85)';
       // Unruhe: ruhig (blassviolett), unruhig (gelb), alarmiert (rot, pulsierend)

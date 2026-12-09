@@ -15,12 +15,12 @@ export interface HiveTrack extends GameTrack {
   tension(v: number): void;
 }
 
-export function playHiveMusic(level = 0.6): HiveTrack {
+export function playHiveMusic(level = 0.8): HiveTrack {
   let out: GainNode | null = null, flt: BiquadFilterNode | null = null;
   let nodes: AudioScheduledSourceNode[] = [];
   let timer: ReturnType<typeof setInterval> | null = null;
   let tense = 0, paused = false, stopped = false, elapsed = 0, startedAt = 0;
-  let nextBell = 0, nextBreath = 0, nextGroan = 0;
+  let nextBell = 0, nextBreath = 0, nextGroan = 0, nextPad = 0, nextMotif = 0;
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
   const begin = () => {
@@ -35,7 +35,7 @@ export function playHiveMusic(level = 0.6): HiveTrack {
     // dessen Öffnung sehr langsam schwankt (wie Atmen)
     flt = c.createBiquadFilter();
     flt.type = 'lowpass'; flt.Q.value = 3; flt.frequency.value = 160 + tense * 420;
-    const drone = c.createGain(); drone.gain.value = 0.16;
+    const drone = c.createGain(); drone.gain.value = 0.22;
     flt.connect(drone).connect(out);
     for (const [f, type, gain] of [[55, 'sawtooth', 0.5], [55.35, 'sawtooth', 0.5], [58.27, 'sawtooth', 0.18], [27.5, 'sine', 0.9]] as const) {
       const o = c.createOscillator(), og = c.createGain();
@@ -47,7 +47,7 @@ export function playHiveMusic(level = 0.6): HiveTrack {
     lfo.frequency.value = 0.045; lg.gain.value = 70;
     lfo.connect(lg).connect(flt.frequency);
     lfo.start(t); nodes.push(lfo);
-    nextBell = t + rnd(3, 6); nextBreath = t + rnd(6, 10); nextGroan = t + rnd(12, 20);
+    nextBell = t + rnd(2, 4); nextBreath = t + rnd(6, 10); nextGroan = t + rnd(12, 20); nextPad = t + rnd(1, 3); nextMotif = t + rnd(8, 12);
     timer = setInterval(() => plan(g), 250);
   };
 
@@ -61,7 +61,7 @@ export function playHiveMusic(level = 0.6): HiveTrack {
       const f = pool[Math.floor(Math.random() * pool.length)];
       bell(g, out, { f, t: nextBell, ratio: 2.76, index: 1.2, dur: rnd(5, 8), gain: 0.045, a: 0.02 });
       if (Math.random() < 0.35) bell(g, out, { f: f * (Math.random() < 0.5 ? 1.0595 : 0.9439), t: nextBell + rnd(0.7, 1.6), ratio: 2.76, index: 1, dur: 6, gain: 0.028, a: 0.02 });
-      nextBell += rnd(5, 11) * (1 - tense * 0.4);
+      nextBell += rnd(3.5, 7) * (1 - tense * 0.4);
     }
     if (nextBreath < ahead) {
       // ein Atemzug: Rauschen, dessen Band langsam steigt und wieder fällt
@@ -74,6 +74,25 @@ export function playHiveMusic(level = 0.6): HiveTrack {
       tone(g, out, { f, to: f * 0.92, t: nextGroan, type: 'triangle', a: 2.5, d: 1.5, sus: 0.7, hold: 1, r: 4, gain: 0.07, glide: 6 });
       tone(g, out, { f: f * 1.414, to: f * 1.3, t: nextGroan + 0.8, type: 'sine', a: 3, d: 1, sus: 0.6, hold: 0.5, r: 4, gain: 0.025, glide: 6 });
       nextGroan += rnd(16, 28);
+    }
+    if (nextPad < ahead) {
+      // Fläche: ein dunkler Akkord schwillt langsam an und ab (a-Moll mit kleiner None, mal mit Tritonus)
+      const chord = Math.random() < 0.5 ? [110, 130.81, 164.81, 233.08] : [110, 130.81, 155.56, 207.65];
+      for (const [i, f] of chord.entries()) tone(g, out, { f, t: nextPad + i * 0.15, type: 'sawtooth', a: 4, d: 2, sus: 0.7, hold: 3, r: 5, gain: 0.022, detune: (Math.random() - 0.5) * 14 });
+      for (const f of chord.slice(0, 2)) tone(g, out, { f: f * 2, t: nextPad + 1, type: 'sine', a: 4, d: 2, sus: 0.6, hold: 2, r: 5, gain: 0.02 });
+      nextPad += rnd(13, 19);
+    }
+    if (nextMotif < ahead) {
+      // Bruchstück einer Melodie: drei bis fünf leise Töne mit Echo, nie ganz gleich
+      const n = 3 + Math.floor(Math.random() * 3), step = rnd(0.45, 0.7);
+      let k = Math.floor(Math.random() * 5);
+      for (let i = 0; i < n; i++) {
+        k = Math.max(0, Math.min(BELLS.length - 1, k + (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2))));
+        const f = BELLS[k] * (tense > 0.5 ? 0.5 : 1), at = nextMotif + i * step;
+        tone(g, out, { f, t: at, type: 'triangle', a: 0.02, d: 1.2, sus: 0.0001, r: 0.4, gain: 0.07 });
+        tone(g, out, { f, t: at + 0.42, type: 'sine', a: 0.02, d: 1, sus: 0.0001, r: 0.4, gain: 0.03 });
+      }
+      nextMotif += rnd(11, 18);
     }
   };
 
