@@ -136,8 +136,10 @@ export function makeTube(rand: () => number, len = 4800 + Math.round(rand() * 10
     relics.push({ y: ey, side: (-sd) as -1 | 1, kind: 'kristall', x: ex });
   }
   // nichts in einer Verwachsung: Wachen, Funde, Sporen, Muskeln und Sperren dort an ihren Rand schieben
-  const clear = (y: number) => { for (const z of t.seals) if (Math.abs(y - z) < 300) return z + (y >= z ? 300 : -300); return y; };
-  for (const q of [...sleepers, ...sacs, ...turrets, ...gates, ...relics.filter((r) => r.pocket == null && r.x == null), ...spores.filter((r) => r.pocket == null)]) q.y = clear(q.y);
+  const clear = (y: number, m = 300) => { for (const z of t.seals) if (Math.abs(y - z) < m) return z + (y >= z ? m : -m); return y; };
+  for (const q of [...sleepers, ...sacs, ...turrets, ...relics.filter((r) => r.pocket == null && r.x == null), ...spores.filter((r) => r.pocket == null)]) q.y = clear(q.y);
+  // Tore weit weg (hinter die Mündungen des Umwegs): ein Tor direkt hinter einer Verwachsung sähe aus wie ein Durchgang
+  for (const g of gates) g.y = clear(g.y, 700);
   for (let i = 0; i < chokes.length; i++) chokes[i] = clear(chokes[i]);
   // versteckte Nischen: die Wand öffnet sich, wenn man nah ist – in der ersten liegt das erste Logbuch-Fragment
   for (const [f, what] of [[jit(0.13, 0.01), 'log'], [jit(0.86, 0.01), 'kristall']] as const) {

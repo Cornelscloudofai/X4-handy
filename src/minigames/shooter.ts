@@ -5911,7 +5911,9 @@ export class ShooterGame implements MiniGame {
           }
         };
         const mid = (_x: number, y: number): [number, number] => [tubeCx(T, Math.min(y, T.entryY)), y];
-        const inB = (x: number, y: number) => inBranch(T, x, y, -14, bo) >= 0 || y > T.entryY;
+        // an Verwachsungen kein Saum: dort stoßen die Wände massiv zusammen (sonst sähe es aus wie ein weicher Durchgang)
+        const sealed = (y: number) => !this.hiveEsc && T.seals.some((z) => Math.abs(y - z) < 150);
+        const inB = (x: number, y: number) => inBranch(T, x, y, -14, bo) >= 0 || y > T.entryY || sealed(y);
         // kurze Stücke (~14 Punkte): folgen der Kurve, ohne Lücken an den Knicken
         strip(L.filter((q) => q[1] >= T.capY), mid, inB, true);
         strip(R.filter((q) => q[1] >= T.capY), mid, inB, true);
@@ -6093,6 +6095,20 @@ export class ShooterGame implements MiniGame {
    * Stufen), ein Schein rund ums Schiff und das Licht des Kerns. Bei der Flucht glüht der Hive – dann weniger dunkel.
    */
   private darkCv: HTMLCanvasElement | null = null;
+  /**
+   * Fläche hinter einem Schließmuskel (Seite sd: 1 = darüber, -1 = darunter): ferner Bogen des Muskelrings, dann den
+   * Wänden entlang (um grow nach außen erweitert) bis 1 400 Punkte weit; to: Welt → Zielkoordinaten
+   */
+  private gateShadow(gt: { y: number }, sd: -1 | 1, grow: number, to: (x: number, y: number) => [number, number]): Path2D {
+    const T = this.tube!, cx = tubeCx(T, gt.y), rx = tubeHw0(T, gt.y) + 70 + grow, ry = (tubeHw0(T, gt.y) + 70) * 0.5, p = new Path2D();
+    const L: [number, number][] = [], R: [number, number][] = [];
+    for (let k = 0; k <= 16; k++) { const a = Math.PI + (k / 16) * Math.PI; L.push([cx + Math.cos(a) * rx, gt.y + sd * Math.sin(a) * ry * 0.6]); }
+    for (let dy = ry; dy <= 1400; dy += 40) { const y = gt.y - sd * dy, c = tubeCx(T, y); R.push([c + this.sideAt(y, 1, true) + 60 + grow, y]); L.unshift([c - this.sideAt(y, -1, true) - 60 - grow, y]); }
+    [...L, ...R].forEach(([x, y], i) => { const [sx, sy] = to(x, y); if (i) p.lineTo(sx, sy); else p.moveTo(sx, sy); });
+    p.closePath();
+    return p;
+  }
+
   private drawHiveDark(ctx: CanvasRenderingContext2D, xf: DOMMatrix): void {
     // weiche Maske ohne Einzelheiten: halbe CSS-Auflösung genügt (beim Hochskalieren geglättet) – spart auf dem Handy
     // bei dreifacher Pixeldichte über 97 % der Bildpunkte je Bild
@@ -6132,15 +6148,19 @@ export class ShooterGame implements MiniGame {
     if (T) for (const gt of T.gates) {
       const d = this.py - gt.y;
       if (Math.abs(d) < 70 || Math.abs(d) > 1400) continue;
-      const sd = Math.sign(d), hw0 = tubeHw0(T, gt.y), hw = this.tubeHwAt(gt.y), ry = (hw0 + 70) * 0.5;
-      // Grenze am fernen Rand des Muskelrings (der Ring selbst bleibt sichtbar), weicher Übergang
-      const by = (gt.y - sd * ry * 0.92 - this.camY) * z, soft = 40 * z;
+      const sd = Math.sign(d) as -1 | 1, hw0 = tubeHw0(T, gt.y), hw = this.tubeHwAt(gt.y), ry = (hw0 + 70) * 0.5;
+      // Dunkelheit folgt dem Gang hinter dem Tor: beginnt am fernen Rand des Muskelrings, wird über ~160 Punkte dicht
+      // und läuft seitlich weich in die Wände aus (drei Lagen, nach außen breiter und blasser)
+      const y0 = gt.y - sd * ry * 0.6, y1 = gt.y - sd * (ry + 160);
+      const gr = g.createLinearGradient(0, (y0 - this.camY) * z, 0, (y1 - this.camY) * z);
+      gr.addColorStop(0, 'rgba(2,0,5,0)'); gr.addColorStop(1, 'rgba(2,0,5,1)');
       g.globalCompositeOperation = 'source-over';
-      const gr = g.createLinearGradient(0, by + sd * soft, 0, by - sd * soft);
-      gr.addColorStop(0, 'rgba(2,0,5,0)'); gr.addColorStop(1, '#020005');
       g.fillStyle = gr;
-      if (sd > 0) { g.fillRect(0, by - soft, this.w, soft * 2); g.fillStyle = '#020005'; g.fillRect(0, 0, this.w, Math.max(0, by - soft)); }
-      else { g.fillRect(0, by - soft, this.w, soft * 2); g.fillStyle = '#020005'; g.fillRect(0, by + soft, this.w, Math.max(0, this.h - by - soft)); }
+      for (const [grow, a] of [[220, 0.35], [110, 0.5], [0, 1]] as const) {
+        g.globalAlpha = a;
+        g.fill(this.gateShadow(gt, sd, grow, (x, y) => [(x - this.camX) * z, (y - this.camY) * z]));
+      }
+      g.globalAlpha = 1;
       // Blick durch die Öffnung
       const open = clamp(hw / hw0, 0, 1);
       if (open > 0.15) {
@@ -6175,8 +6195,11 @@ export class ShooterGame implements MiniGame {
       for (const gt of T.gates) {
         const d = this.py - gt.y;
         if (Math.abs(d) < 70 || Math.abs(d) > 1400) continue;
-        const sd = Math.sign(d), by = gt.y - sd * (tubeHw0(T, gt.y) + 70) * 0.5 * 0.92;
-        ctx.beginPath(); ctx.rect(this.px - 3000, sd > 0 ? by : by - 6000, 6000, 6000); ctx.clip();
+        // Schleier endet dort, wo die Dunkelheit hinter dem Tor schon dicht ist (Kante liegt im Dunkeln, folgt dem Gang)
+        const sd = Math.sign(d) as -1 | 1, ex = new Path2D();
+        ex.rect(this.px - 6000, this.py - 6000, 12000, 12000);
+        ex.addPath(this.gateShadow({ y: gt.y - sd * 110 }, sd, 0, (x, y) => [x, y]));
+        ctx.clip(ex, 'evenodd');
       }
       const a = this.aimA, L = 560;
       for (const [half, al] of [[0.55, 0.05], [0.34, 0.07], [0.18, 0.08]] as const) {
