@@ -15,6 +15,11 @@ import armadaUrl from '../assets/music/kampf-hegemonie-iron-armada.mp3';
 import chitinUrl from '../assets/music/kampf-khaak-chitin-crystal.mp3';
 import swarmUrl from '../assets/music/kampf-khaak-swarm-protocol.mp3';
 import hiveUrl from '../assets/music/kampf-khaak-hive-cluster.mp3';
+import hiveWandUrl from '../assets/hive/wand.webp';
+import hiveBodenUrl from '../assets/hive/boden.webp';
+import hiveAdernUrl from '../assets/hive/adern.webp';
+import hiveAdernBodenUrl from '../assets/hive/adern-boden.webp';
+import hiveSaumUrl from '../assets/hive/saum.webp';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
@@ -382,20 +387,39 @@ interface TurretMem { tgt?: Enemy | EMissile | null; lvx?: number; lvy?: number;
 /** Turm für die Zielwahl: Rohrrichtung, Schwenktempo (rad/s), Geschosstempo (0 = Strahl/Lanze), Feuerfreigabe (rad) */
 interface TurretGun { a: number; turn: number; speed: number; tol: number }
 
-/** weiches Glutbild für die glimmenden Zellen der Hive-Wände (einmal je Farbe erzeugt) */
-const HIVE_GLOW = new Map<string, HTMLCanvasElement>();
-function hiveGlowSprite(color: string): HTMLCanvasElement | null {
-  if (typeof document === 'undefined') return null;
-  let c = HIVE_GLOW.get(color);
-  if (c) return c;
-  c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, rgba(color, 1)); gr.addColorStop(1, rgba('#7a33d6', 0));
-  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  HIVE_GLOW.set(color, c);
-  return c;
+/**
+ * Texturen des Hives (KI-Bilder, nahtlos kachelbar): Wandgewebe, Boden, Aderkarten (zum Aufaddieren) und der Saum
+ * entlang der Gangkanten. Werden erst geladen, wenn der Einsatz beginnt; bis dahin zeichnet der Hive ohne sie.
+ */
+const HIVE_TEX_URLS = { wand: hiveWandUrl, boden: hiveBodenUrl, adern: hiveAdernUrl, adernBoden: hiveAdernBodenUrl, saum: hiveSaumUrl };
+type HiveTexKey = keyof typeof HIVE_TEX_URLS;
+const hiveTex: Partial<Record<HiveTexKey, HTMLImageElement>> = {};
+function loadHiveTex(): void {
+  if (typeof Image === 'undefined') return;
+  for (const [k, u] of Object.entries(HIVE_TEX_URLS) as [HiveTexKey, string][]) {
+    if (hiveTex[k]) continue;
+    const im = new Image();
+    im.onload = () => { hiveTex[k] = im; };
+    im.src = u;
+  }
 }
+/** Weltgröße einer Kachel (Spielpunkte) und Höhe des Saums */
+const HIVE_TILE = { wand: 620, boden: 760, adern: 900, adernBoden: 1100 }, HIVE_SAUM_H = 120;
+const hivePat = new WeakMap<CanvasRenderingContext2D, Partial<Record<HiveTexKey, CanvasPattern | null>>>();
+/** Kachelmuster in Weltkoordinaten (fest im Raum, unabhängig von Bewegung und Atmen der Wände) */
+function hivePattern(ctx: CanvasRenderingContext2D, k: Exclude<HiveTexKey, 'saum'>): CanvasPattern | null {
+  const im = hiveTex[k];
+  if (!im) return null;
+  let m = hivePat.get(ctx);
+  if (!m) { m = {}; hivePat.set(ctx, m); }
+  if (m[k] === undefined) {
+    const pt = ctx.createPattern(im, 'repeat');
+    pt?.setTransform(new DOMMatrix().scale(HIVE_TILE[k] / im.width));
+    m[k] = pt;
+  }
+  return m[k] ?? null;
+}
+
 /** Wirkdauer der Spezialfähigkeiten (s): Durchbrand (Waran), Nachbrenner, Waffenüberladung, Feuerleitung (Cobra) */
 const SPEER_T = 8, SPRINT_T = 2.5, OD_T = 3, FL_T = 8;
 /** Feuerleitung: Reichweite und Schwenktempo der Türme (Faktoren), Mehrschaden am markierten Ziel */
@@ -1180,6 +1204,15 @@ function jagged(a: [number, number], b: [number, number], amp: number, depth: nu
 
 /** Lichtkreis um den Jäger im Hive: darüber hinaus ist alles schwarz (nur der Scheinwerfer reicht weiter) */
 const HIVE_LIGHT_R = 620;
+/** liegt der Punkt im Schlauch eines Nebengangs (ohne Endkammer)? – dort hat die Kammer keinen Saum */
+function nearBranchCorridor(b: { pts: [number, number][] }, x: number, y: number, hw: number): boolean {
+  for (let i = 0; i < b.pts.length - 1; i++) {
+    const [ax, ay] = b.pts[i], [bx, by] = b.pts[i + 1], vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy || 1;
+    const u = Math.max(0, Math.min(1, ((x - ax) * vx + (y - ay) * vy) / l2));
+    if (Math.hypot(x - ax - vx * u, y - ay - vy * u) < hw - 4) return true;
+  }
+  return false;
+}
 /** liegt der Punkt im Hauptschlauch (ohne Nebengänge)? */
 function inTubeAt(t: HiveTube, x: number, y: number, hwAt: (y: number, side: -1 | 1) => number): boolean {
   if (y < t.capY || y > t.entryY) return false;
@@ -5423,6 +5456,7 @@ export class ShooterGame implements MiniGame {
    * und zwei Türme an den Wänden, zwei Kristallsperren, Schläfer an den Wänden und eine schlafende Kernwache, Funde im Gewebe
    */
   private spawnTube(): void {
+    loadHiveTex();
     const t = this.tube!;
     this.section = 'none';
     this.spawnNest();
@@ -5700,8 +5734,22 @@ export class ShooterGame implements MiniGame {
     if (yIn > vy0) {
       const g = ctx.createLinearGradient(0, T.entryY + 40, 0, T.entryY - 500);
       g.addColorStop(0, 'rgba(4,1,9,0)'); g.addColorStop(1, 'rgba(4,1,9,0.96)');
-      ctx.fillStyle = g;
-      ctx.fillRect(vx0, vy0, vx1 - vx0, yIn - vy0);
+      const floor = hivePattern(ctx, 'boden');
+      if (floor) {
+        // Boden: feuchte Membran (Textur), zur Öffnung hin ausgeblendet; darauf schwach glimmende Adern
+        const yF = Math.min(yIn, T.entryY - 300);
+        ctx.fillStyle = floor;
+        if (yF > vy0) ctx.fillRect(vx0, vy0, vx1 - vx0, yF - vy0);
+        for (let k = 0; k < 6; k++) { const a = T.entryY - 300 + k * 57, b = a + 57; if (b < vy0 || a > yIn) continue; ctx.globalAlpha = 1 - (k + 0.5) / 6; ctx.fillRect(vx0, Math.max(vy0, a), vx1 - vx0, Math.min(yIn, b) - Math.max(vy0, a)); }
+        // die Bodentextur ist sehr dunkel: ein zweites Mal aufaddiert, damit man im Licht die Membran erkennt
+        if (yF > vy0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; ctx.fillRect(vx0, vy0, vx1 - vx0, yF - vy0); ctx.globalCompositeOperation = 'source-over'; }
+        ctx.globalAlpha = 1;
+        const fv = hivePattern(ctx, 'adernBoden');
+        if (fv && yF > vy0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.12 + 0.2 * this.beatPulse; ctx.fillStyle = fv; ctx.fillRect(vx0, vy0, vx1 - vx0, yF - vy0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+      } else {
+        ctx.fillStyle = g;
+        ctx.fillRect(vx0, vy0, vx1 - vx0, yIn - vy0);
+      }
       // Licht vom Kern: je näher, desto heller; pulsiert mit dem Herzschlag des Hives
       const beat = 0.5 + 0.5 * Math.sin(time * (this.hiveEsc ? 7 : 2.4));
       const kg = ctx.createRadialGradient(this.fX, this.fY, 0, this.fX, this.fY, 1500);
@@ -5733,35 +5781,21 @@ export class ShooterGame implements MiniGame {
       // Wand: festes, organisches Gewebe – dunkel in der Tiefe, zum Saum hin violett, mit Zellen und Glutpunkten.
       // Sparsam gezeichnet: die Tiefe als breite, weiche Striche entlang des Saums (statt je Streifen einen Verlauf), alle
       // Zellen in einem Pfad, die glimmenden als fertiges Glutbild
+      const wallPat = hivePattern(ctx, 'wand'), veinPat = hivePattern(ctx, 'adern');
       const wallFill = (pts: [number, number][], edgeX: number) => {
         ctx.save();
         ctx.beginPath(); ctx.moveTo(edgeX, pts[0][1]);
         for (const [x, y] of pts) ctx.lineTo(x, y);
         ctx.lineTo(edgeX, pts[pts.length - 1][1]); ctx.closePath();
+        if (wallPat) {
+          // Gewebe (Textur), darauf die Adern: leuchten im Takt des Herzschlags auf
+          ctx.fillStyle = wallPat; ctx.fill();
+          if (veinPat) { ctx.save(); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.18 + 0.3 * this.beatPulse; ctx.fillStyle = veinPat; ctx.fill(); ctx.restore(); }
+          ctx.restore();
+          return;
+        }
         ctx.fillStyle = '#120720';
         ctx.fill();
-        ctx.clip();
-        ctx.lineJoin = 'round';
-        const edge = new Path2D();
-        pts.forEach(([x, y], i) => (i ? edge.lineTo(x, y) : edge.moveTo(x, y)));
-        for (const [w, col] of [[300, 'rgba(42,17,69,0.5)'], [150, 'rgba(58,24,96,0.55)'], [50, 'rgba(74,31,120,0.6)']] as const) {
-          ctx.strokeStyle = col; ctx.lineWidth = w; ctx.stroke(edge);
-        }
-        // Zellen: runde Kammern im Gewebe (ein Pfad), einige glimmen
-        const cell = 46, xs = pts.map((q) => q[0]), xa = Math.min(edgeX, ...xs), xb = Math.max(edgeX, ...xs);
-        const cells = new Path2D(), glow = hiveGlowSprite(this.hiveEsc ? '#ff8a5c' : '#c77dff');
-        ctx.globalCompositeOperation = 'lighter';
-        for (let gy = Math.floor(pts[0][1] / cell); gy <= Math.ceil(pts[pts.length - 1][1] / cell); gy++) {
-          for (let gx = Math.floor(xa / cell) - 1; gx <= Math.ceil(xb / cell) + 1; gx++) {
-            const h = hash(gx * 91 + gy * 37), x = (gx + 0.5 + (hash(gx + gy * 13) - 0.5) * 0.6) * cell, y = (gy + 0.5 + (hash(gy + gx * 17) - 0.5) * 0.6) * cell;
-            const r = cell * (0.28 + h * 0.22);
-            cells.moveTo(x + r, y); cells.arc(x, y, r, 0, Math.PI * 2);
-            if (h > 0.82 && glow) { ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(time * 2 + h * 30)); ctx.drawImage(glow, x - r, y - r, r * 2, r * 2); }
-          }
-        }
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(106,47,176,0.3)'; ctx.lineWidth = 1.5; ctx.stroke(cells);
         ctx.restore();
       };
       wallFill(L, vx0); wallFill(R, vx1);
@@ -5780,30 +5814,77 @@ export class ShooterGame implements MiniGame {
         ctx.save();
         const clip = new Path2D(); clip.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); clip.addPath(inner);
         ctx.clip(clip, 'evenodd');
-        for (const [w, col] of [[22, '#3a1860'], [8, '#5a2a8a']] as const) {
+        const tex = !!wallPat;
+        for (const [w, col] of (tex ? [[90, 'rgba(0,0,0,0.3)'], [30, 'rgba(0,0,0,0.35)']] : [[22, '#3a1860'], [8, '#5a2a8a']]) as [number, string][]) {
           ctx.strokeStyle = col; ctx.lineWidth = 2 * hw + w; ctx.stroke(path);
           if (b.endR) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o + w / 2, 0, Math.PI * 2); ctx.fill(); }
         }
         ctx.restore();
-        ctx.strokeStyle = '#05020a'; ctx.lineWidth = 2 * hw; ctx.stroke(path);
-        if (b.endR) { ctx.fillStyle = '#05020a'; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o, 0, Math.PI * 2); ctx.fill(); }
+        // Gang: Boden wie im Hauptschlauch (Textur), sonst dunkel
+        const fl = hivePattern(ctx, 'boden') ?? '#05020a';
+        for (const k of typeof fl === 'string' ? [0] : [0, 1]) {
+          // wie im Hauptschlauch: die dunkle Bodentextur ein zweites Mal aufaddiert
+          if (k) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.8; }
+          ctx.strokeStyle = fl; ctx.lineWidth = 2 * hw; ctx.stroke(path);
+          if (b.endR) { ctx.fillStyle = fl; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o, 0, Math.PI * 2); ctx.fill(); }
+        }
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
         ctx.restore();
       }
       const bo = (i: number) => this.branchOpen[i] ?? 0;
-      // Kuppel oberhalb der Kammer
-      if (vy0 < T.capY) { ctx.fillStyle = '#0c0517'; ctx.fillRect(vx0, vy0, vx1 - vx0, T.capY - vy0 + 2); }
-      // Kristallzacken an der Wand: zeigen ins Innere
-      for (const [pts, sd] of [[L, 1], [R, -1]] as const) {
-        for (let i = 1; i < pts.length - 1; i += 4) {
-          const [x, y] = pts[i], k = Math.floor(y / (step * 4)), h = hash(k * (sd > 0 ? 3 : 7));
-          if (h < 0.35 || y > T.entryY || inBranch(T, x, y, -24, bo) >= 0) continue;
-          const len = 10 + h * 26, w = 6 + h * 6;
-          ctx.fillStyle = h > 0.75 ? '#5a2a8a' : '#33164f';
-          ctx.beginPath(); ctx.moveTo(x - sd * 2, y - w); ctx.lineTo(x + sd * len, y + (h - 0.5) * 8); ctx.lineTo(x - sd * 2, y + w); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = rgba('#d9b8ff', 0.35 + 0.25 * h); ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.moveTo(x - sd * 2, y - w); ctx.lineTo(x + sd * len, y + (h - 0.5) * 8); ctx.stroke();
+      // Saum: Gewebelippe mit Hörnern entlang jeder Kante, ins Innere gerichtet (Streifen in Stücken entlang der Kante)
+      const saum = hiveTex.saum;
+      if (saum) {
+        const H = HIVE_SAUM_H, tw = (saum.width / saum.height) * H, k = saum.width / tw;
+        const strip = (pts: [number, number][], cx: (x: number, y: number) => [number, number], skip: (x: number, y: number) => boolean) => {
+          let u = 0;
+          for (let i = 0; i < pts.length - 1; i++) {
+            const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+            if (len < 0.5) continue;
+            const seg = u; u += len;
+            if (skip((x0 + x1) / 2, (y0 + y1) / 2)) continue;
+            const tx = dx / len, ty = dy / len;
+            // Normale ins Innere (zur Gangmitte)
+            let nx = -ty, ny = tx;
+            const [mx, my] = cx((x0 + x1) / 2, (y0 + y1) / 2);
+            if ((mx - x0) * nx + (my - y0) * ny < 0) { nx = -nx; ny = -ny; }
+            let sx = (seg % tw) * k, rest = len + 1.5, off = 0;
+            ctx.save();
+            ctx.transform(tx, ty, -nx, -ny, x0, y0);
+            while (rest > 0.01) {
+              const w = Math.min(rest, (saum.width - sx) / k);
+              ctx.drawImage(saum, sx, 0, w * k, saum.height, off, -H * 0.55, w + 0.6, H);
+              rest -= w; off += w; sx = 0;
+            }
+            ctx.restore();
+          }
+        };
+        const mid = (_x: number, y: number): [number, number] => [tubeCx(T, Math.min(y, T.entryY)), y];
+        const inB = (x: number, y: number) => inBranch(T, x, y, -14, bo) >= 0 || y > T.entryY;
+        strip(L.filter((q) => q[1] >= T.capY), mid, inB);
+        strip(R.filter((q) => q[1] >= T.capY), mid, inB);
+        const hwIn = (y: number, sd: -1 | 1) => this.sideAt(y, sd, true);
+        for (const [i, b] of T.branches.entries()) {
+          const o = bo(i);
+          if (o <= 0.02 || b.box[2] < vx0 || b.box[0] > vx1 || b.box[3] < vy0 || b.box[1] > vy1) continue;
+          const hw = b.hw * o;
+          for (const sd of [-1, 1]) {
+            const pts: [number, number][] = b.pts.map(([px, py], kk) => {
+              const [ax, ay] = b.pts[Math.max(0, kk - 1)], [bx, by] = b.pts[Math.min(b.pts.length - 1, kk + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
+              return [px - ((by - ay) / l) * sd * hw, py + ((bx - ax) / l) * sd * hw];
+            });
+            const near = (x: number, y: number): [number, number] => { let best = b.pts[0], bd = Infinity; for (const q of b.pts) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < bd) { bd = d; best = q; } } return [best[0], best[1]]; };
+            strip(pts, near, (x, y) => inTubeAt(T, x, y, hwIn));
+          }
+          if (b.endR) {
+            const [ex, ey] = b.pts[b.pts.length - 1], R0 = b.endR * o, n = Math.max(12, Math.ceil(R0 / 14)), ring: [number, number][] = [];
+            for (let kk = 0; kk <= n; kk++) { const a = (kk / n) * Math.PI * 2; ring.push([ex + Math.cos(a) * R0, ey + Math.sin(a) * R0]); }
+            strip(ring, () => [ex, ey], (x, y) => nearBranchCorridor(b, x, y, hw));
+          }
         }
       }
+      // Kuppel oberhalb der Kammer
+      if (vy0 < T.capY) { ctx.fillStyle = '#0c0517'; ctx.fillRect(vx0, vy0, vx1 - vx0, T.capY - vy0 + 2); }
       // verschlossene Kammern: schimmernde Membran über der Öffnung (dahinter dunkel die Kammer)
       for (const [i, p] of T.pockets.entries()) {
         if (this.pocketOpen[i] || p.y + p.r < vy0 || p.y - p.r > vy1) continue;
@@ -5947,7 +6028,7 @@ export class ShooterGame implements MiniGame {
     // Schein ums Schiff und Licht des Kerns
     // Licht des Kerns nur, wenn man schon nah ist
     const coreK = clamp(1 - Math.hypot(this.fX - this.px, this.fY - this.py) / 1500, 0, 1);
-    for (const [x, y, r, al] of [[sx, sy, 380 * z, 0.92], [(this.fX - this.camX) * z, (this.fY - this.camY) * z, 760 * z, 0.75 * coreK]] as const) {
+    for (const [x, y, r, al] of [[sx, sy, 440 * z, 0.95], [(this.fX - this.camX) * z, (this.fY - this.camY) * z, 760 * z, 0.75 * coreK]] as const) {
       if (al <= 0.01) continue;
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
       gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.45, `rgba(0,0,0,${al * 0.7})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -6004,7 +6085,7 @@ export class ShooterGame implements MiniGame {
           const inside = inTubeAt(T, x, y, hwIn);
           if (!inside && !Number.isNaN(qx)) {
             const f = Math.max(0, 1 - Math.hypot(x - this.px, y - this.py) / R) * (1 + 0.5 * this.beatPulse);
-            if (f > 0.02) { ctx.strokeStyle = rgba(this.hiveEsc ? '#ff8a5c' : '#b46bff', 0.55 * f * f); ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(x, y); ctx.stroke(); }
+            if (f > 0.02) { ctx.strokeStyle = rgba(this.hiveEsc ? '#ff8a5c' : '#b46bff', (hiveTex.saum ? 0.22 : 0.55) * f * f); ctx.lineWidth = hiveTex.saum ? 2 : 3; ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(x, y); ctx.stroke(); }
           }
           if (inside) { qx = NaN; qy = NaN; } else { qx = x; qy = y; }
         }
@@ -6028,11 +6109,11 @@ export class ShooterGame implements MiniGame {
         if (y > y0 && !gap) {
           const d = Math.hypot(x - this.px, y - this.py), f = Math.max(0, 1 - d / R) * (1 + 0.5 * this.beatPulse);
           if (f > 0.02) {
-            ctx.strokeStyle = rgba(this.hiveEsc ? '#ff8a5c' : '#b46bff', 0.55 * f * f); ctx.lineWidth = 3;
+            ctx.strokeStyle = rgba(this.hiveEsc ? '#ff8a5c' : '#b46bff', (hiveTex.saum ? 0.22 : 0.55) * f * f); ctx.lineWidth = hiveTex.saum ? 2 : 3;
             ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
             // Ader dahinter: wandernde Pulse
             const near = 1 - clamp((y - T.coreY) / (T.entryY - T.coreY), 0, 1), pulse = Math.max(0, Math.sin(y * 0.02 - time * (3 + 6 * near)));
-            ctx.strokeStyle = rgba('#d9a8ff', 0.4 * f * pulse); ctx.lineWidth = 2;
+            ctx.strokeStyle = rgba('#d9a8ff', (hiveTex.saum ? 0.14 : 0.4) * f * pulse); ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(px + sd * 20, py); ctx.lineTo(x + sd * 20, y); ctx.stroke();
           }
         }
