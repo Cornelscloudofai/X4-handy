@@ -6352,7 +6352,8 @@ export class ShooterGame implements MiniGame {
     // Schein ums Schiff und Licht des Kerns
     // Licht des Kerns nur, wenn man schon nah ist
     const coreK = clamp(1 - Math.hypot(this.fX - this.px, this.fY - this.py) / 1500, 0, 1);
-    for (const [x, y, r, al] of [[sx, sy, 440 * z * (1 + 0.05 * this.beatPulse), 0.95], [(this.fX - this.camX) * z, (this.fY - this.camY) * z, 760 * z, 0.75 * coreK]] as const) {
+    // Rundumschein nur als Dämmerlicht (klein, schwach): sehen kann man vor allem im Kegel
+    for (const [x, y, r, al] of [[sx, sy, 300 * z * (1 + 0.05 * this.beatPulse), 0.62], [(this.fX - this.camX) * z, (this.fY - this.camY) * z, 760 * z, 0.75 * coreK]] as const) {
       if (al <= 0.01) continue;
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
       gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.45, `rgba(0,0,0,${al * 0.7})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
