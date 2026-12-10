@@ -21,10 +21,14 @@ import hiveAdernUrl from '../assets/hive/adern.webp';
 import hiveAdernBodenUrl from '../assets/hive/adern-boden.webp';
 import hiveSaumUrl from '../assets/hive/saum.webp';
 import hiveVerwachsungUrl from '../assets/hive/verwachsung.webp';
+import hiveWand2Url from '../assets/hive/wand2.webp';
+import hiveBoden2Url from '../assets/hive/boden2.webp';
+import hiveSaum2Url from '../assets/hive/saum2.webp';
+import hiveKernbodenUrl from '../assets/hive/kernboden.webp';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
-import { HIVE_FRAGMENTS, HIVE_LOGS, HIVE_SLOW, pocketExtra, tubeSide, UNREST_ALARM, UNREST_STIR, HIVE_COLLAPSE_SPAN, gateClose, inBranch, inMaze, makeTube, mazeClamp, tubeCx, tubeHw, tubeHw0, type HiveTube } from './hive';
+import { HIVE_CHAMBER_RAMP, HIVE_FRAGMENTS, HIVE_LOGS, HIVE_SLOW, pocketExtra, tubeSide, UNREST_ALARM, UNREST_STIR, HIVE_COLLAPSE_SPAN, gateClose, inBranch, inMaze, makeTube, mazeClamp, tubeCx, tubeHw, tubeHw0, type HiveTube } from './hive';
 import { STICK_DEFAULT, STICK_LIMITS, resetStickSettings, setStickSettings, stickSettings, type StickSettings } from './stickSettings';
 import { nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
 import {
@@ -392,7 +396,9 @@ interface TurretGun { a: number; turn: number; speed: number; tol: number }
  * Texturen des Hives (KI-Bilder, nahtlos kachelbar): Wandgewebe, Boden, Aderkarten (zum Aufaddieren) und der Saum
  * entlang der Gangkanten. Werden erst geladen, wenn der Einsatz beginnt; bis dahin zeichnet der Hive ohne sie.
  */
-const HIVE_TEX_URLS = { wand: hiveWandUrl, boden: hiveBodenUrl, adern: hiveAdernUrl, adernBoden: hiveAdernBodenUrl, saum: hiveSaumUrl, verwachsung: hiveVerwachsungUrl };
+const HIVE_TEX_URLS = { wand: hiveWandUrl, boden: hiveBodenUrl, adern: hiveAdernUrl, adernBoden: hiveAdernBodenUrl, saum: hiveSaumUrl, verwachsung: hiveVerwachsungUrl, wand2: hiveWand2Url, boden2: hiveBoden2Url, saum2: hiveSaum2Url, kernboden: hiveKernbodenUrl };
+/** Abwechslung je Flug: welche Wand-, Boden- und Saumvariante dieser Hive trägt */
+const hiveSel: { wand: 'wand' | 'wand2'; boden: 'boden' | 'boden2'; saum: 'saum' | 'saum2' } = { wand: 'wand', boden: 'boden', saum: 'saum' };
 type HiveTexKey = keyof typeof HIVE_TEX_URLS;
 const hiveTex: Partial<Record<HiveTexKey, HTMLImageElement>> = {};
 /**
@@ -401,7 +407,7 @@ const hiveTex: Partial<Record<HiveTexKey, HTMLImageElement>> = {};
  */
 const hiveBaked: Partial<Record<'wand' | 'boden' | 'saum' | 'verwachsung' | 'adern' | 'adernRot' | 'glanz', HTMLCanvasElement>> = {};
 function bakeHiveTex(): void {
-  const { wand, boden, adern, adernBoden } = hiveTex;
+  const wand = hiveTex[hiveSel.wand], boden = hiveTex[hiveSel.boden], { adern, adernBoden } = hiveTex;
   if (!wand || !boden || !adern || !adernBoden || hiveBaked.wand) return;
   // in 2048 px angelegt: beim Zeichnen wird dann nur verkleinert (Mipmaps, günstig) – vergrößerte Muster rechnet der
   // Browser bei hoher Glättung bikubisch (16 Zugriffe je Bildpunkt), das schafft die Grafikkarte über den ganzen Schirm nicht
@@ -415,7 +421,8 @@ function bakeHiveTex(): void {
     return c;
   };
   // Boden: die dunkle Membran ein zweites Mal aufaddiert, dazu schwach die vereinzelten Adern
-  hiveBaked.boden = bake(boden, [[boden, 0.8, 1], [adernBoden, 0.22, 1]]);
+  // die zweite Bodenvariante ist von sich aus heller: nur wenig aufhellen
+  hiveBaked.boden = bake(boden, [[boden, hiveSel.boden === 'boden2' ? 0.1 : 0.8, 1], [adernBoden, 0.22, 1]]);
   // Wand: Gewebe mit dem dichten Adernetz
   hiveBaked.wand = bake(wand, [[adern, 0.3, 1]]);
   // Adern allein (zum Pochen im Lichtkreis) und rot umgefärbt (Unruhe), deckungsgleich zur Wandkachel
@@ -458,7 +465,7 @@ function bakeHiveSeal(): void {
 }
 /** Saum in Zielgröße (Höhe ≈ Saumhöhe × größter Zoom × 3 Bildpunkte je CSS-Pixel): kein Herunterrechnen je Bild */
 function bakeHiveSaum(): void {
-  const im = hiveTex.saum;
+  const im = hiveTex[hiveSel.saum];
   if (!im || hiveBaked.saum) return;
   const h = Math.min(im.height, 440), w = Math.round((im.width * h) / im.height);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -472,6 +479,15 @@ function bakeHiveSaum(): void {
   g.fillStyle = fade; g.fillRect(0, 0, w, h);
   hiveBaked.saum = c;
 }
+/** Variante für diesen Flug wählen (v: 0–1 aus der Lage des Schlauchs); bei Wechsel neu zusammensetzen */
+function selectHiveVariant(v: number): void {
+  const next = { wand: v % 0.5 < 0.25 ? 'wand' : 'wand2', boden: v < 0.5 ? 'boden' : 'boden2', saum: (v * 7) % 1 < 0.5 ? 'saum' : 'saum2' } as typeof hiveSel;
+  if (next.wand === hiveSel.wand && next.boden === hiveSel.boden && next.saum === hiveSel.saum) return;
+  Object.assign(hiveSel, next);
+  for (const k of ['wand', 'boden', 'saum', 'adern', 'adernRot', 'glanz'] as const) delete hiveBaked[k];
+  hivePat = new WeakMap();
+  if (typeof document !== 'undefined') { bakeHiveTex(); bakeHiveSaum(); }
+}
 function loadHiveTex(): void {
   if (typeof Image === 'undefined') return;
   for (const [k, u] of Object.entries(HIVE_TEX_URLS) as [HiveTexKey, string][]) {
@@ -482,12 +498,12 @@ function loadHiveTex(): void {
   }
 }
 /** Weltgröße einer Kachel (Spielpunkte) und Höhe des Saums */
-const HIVE_TILE = { wand: 620, boden: 760, adern: 620, adernRot: 620, glanz: 620 }, HIVE_SAUM_H = 120, HIVE_BAKE = 2048;
-type HivePatKey = 'wand' | 'boden' | 'adern' | 'adernRot' | 'glanz';
-const hivePat = new WeakMap<CanvasRenderingContext2D, Partial<Record<HivePatKey, CanvasPattern | null>>>();
+const HIVE_TILE = { wand: 620, boden: 760, adern: 620, adernRot: 620, glanz: 620, kernboden: 760 }, HIVE_SAUM_H = 120, HIVE_BAKE = 2048;
+type HivePatKey = 'wand' | 'boden' | 'adern' | 'adernRot' | 'glanz' | 'kernboden';
+let hivePat = new WeakMap<CanvasRenderingContext2D, Partial<Record<HivePatKey, CanvasPattern | null>>>();
 /** Kachelmuster in Weltkoordinaten (fest im Raum, unabhängig von Bewegung und Atmen der Wände) */
 function hivePattern(ctx: CanvasRenderingContext2D, k: HivePatKey): CanvasPattern | null {
-  const im = hiveBaked[k];
+  const im = k === 'kernboden' ? hiveTex.kernboden : hiveBaked[k];
   if (!im) return null;
   let m = hivePat.get(ctx);
   if (!m) { m = {}; hivePat.set(ctx, m); }
@@ -1482,6 +1498,8 @@ export class ShooterGame implements MiniGame {
   private tissueT = 0;
   /** Raumklang: nächster Tropfen, Knarzen oder Atemzug */
   private ambT = 2;
+  /** Bildvarianten dieses Flugs: Schlund am Einflug, Herz unter dem Kern */
+  private hiveLook: { schlund: 'a' | 'b'; herz: 'a' | 'b' } = { schlund: 'a', herz: 'a' };
   /** Aderwellen: laufen als Ringe von zufälligen Punkten durch das Adernetz (wave) bzw. flackern als Fleck auf */
   private veinWaves: { x: number; y: number; t: number; life: number; wave: boolean; size: number }[] = [];
   private veinT = 0;
@@ -5594,6 +5612,11 @@ export class ShooterGame implements MiniGame {
    * und zwei Türme an den Wänden, zwei Kristallsperren, Schläfer an den Wänden und eine schlafende Kernwache, Funde im Gewebe
    */
   private spawnTube(): void {
+    const t0 = this.tube!;
+    // Abwechslung je Flug: Wand-, Boden- und Saumvariante aus der Lage des Schlauchs (ohne den Spielzufall zu verschieben)
+    const vv = Math.abs(Math.sin(t0.entryY * 0.0137 + t0.waves[0][2] * 3.1)) % 1;
+    selectHiveVariant(vv);
+    this.hiveLook = { schlund: vv * 3 % 1 < 0.5 ? 'a' : 'b', herz: vv * 5 % 1 < 0.5 ? 'a' : 'b' };
     loadHiveTex();
     const t = this.tube!;
     this.section = 'none';
@@ -5668,6 +5691,8 @@ export class ShooterGame implements MiniGame {
     e.sleep = undefined;
     e.cd = 1 + this.r() * 1.5;
     this.floats.add(e.x, e.y - 24, why || 'erwacht', '#ff9aa4', 12);
+    // der Kokon reißt auf: Fetzen und Schleim
+    if (this.tube) { sfx.flesh(0.8); for (let k = 0; k < 18; k++) this.fx.add({ x: e.x + (Math.random() - 0.5) * 30, y: e.y + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 160, vy: (Math.random() - 0.5) * 160, color: Math.random() < 0.5 ? '#8a3a8a' : '#d9b8ff', size: 2 + Math.random() * 2.5, kind: 'spark', max: 0.9, drag: 2 }); }
     for (let k = 0; k < 6; k++) this.fx.add({ x: e.x, y: e.y, vx: (Math.random() - 0.5) * 80, vy: (Math.random() - 0.5) * 80, color: '#c77dff', size: 2.5, kind: 'spark', max: 0.5, drag: 2 });
   }
 
@@ -5947,6 +5972,34 @@ export class ShooterGame implements MiniGame {
       }
       ctx.globalCompositeOperation = 'source-over';
     }
+    // Kernkammer: eigener Boden (zur Kammer hin eingeblendet), darunter das Herz und ein pochender Adernkranz
+    if (vy0 < T.coreY + HIVE_CHAMBER_RAMP && hiveTex.kernboden) {
+      const kp = hivePattern(ctx, 'kernboden');
+      if (kp) {
+        kp.setTransform(new DOMMatrix().translate(this.camX * 0.15, this.camY * 0.15).scale(760 / hiveTex.kernboden.width));
+        ctx.fillStyle = kp;
+        const y1 = T.coreY + 120;
+        if (y1 > vy0) ctx.fillRect(vx0, vy0, vx1 - vx0, Math.min(vy1, y1) - vy0);
+        for (let k = 0; k < 8; k++) { const a = y1 + k * 50, b = a + 50; if (b < vy0 || a > vy1) continue; ctx.globalAlpha = 1 - (k + 0.5) / 8; ctx.fillRect(vx0, a, vx1 - vx0, 50); }
+        ctx.globalAlpha = 1;
+      }
+    }
+    {
+      const core = this.enemies.find((q) => q.nest);
+      if (core && Math.abs(core.y - (vy0 + vy1) / 2) < 1400) {
+        const heart = projectileSprite(`hive-herz-${this.hiveLook.herz}`), crown = projectileSprite('hive-adernkranz'), bp = this.beatPulse;
+        if (crown) {
+          const sz = 1500 * (1 + 0.025 * bp);
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.35 * bp;
+          ctx.translate(core.x, core.y); ctx.rotate(0.4); ctx.drawImage(crown, -sz / 2, -sz / 2, sz, sz); ctx.restore();
+        }
+        if (heart) {
+          const sz = 760 * (1 + 0.035 * bp);
+          ctx.save(); ctx.translate(core.x, core.y); ctx.rotate(time * 0.02);
+          ctx.drawImage(heart, -sz / 2, -sz / 2, sz, sz); ctx.restore();
+        }
+      }
+    }
     // Wände: links und rechts der Mittellinie bis an den Bildrand, die Kuppel oben
     const ys: number[] = [], step = 14, yA = Math.floor(vy0 / 14) * 14, yB = Math.min(vy1, T.entryY + 160);
     for (let y = yA; y <= yB; y += step) ys.push(y);
@@ -6208,6 +6261,21 @@ export class ShooterGame implements MiniGame {
       }
       ctx.restore();
     }
+    // Einflug: Schlund aus Gewebe, Zähnen und Kristall um die Öffnung (Loch frei – man fliegt hindurch)
+    {
+      const mouth = projectileSprite(`hive-schlund-${this.hiveLook.schlund}`), ey = T.entryY;
+      if (mouth && ey > vy0 - 900 && ey < vy1 + 900) {
+        const hw = tubeHw0(T, ey), sz = (2 * hw * 1.08) / 0.53, sy = 0.55, cx = tubeCx(T, ey);
+        ctx.save();
+        const ring = new Path2D();
+        ring.ellipse(cx, ey, sz / 2 + 4, (sz / 2) * sy + 4, 0, 0, Math.PI * 2);
+        ring.ellipse(cx, ey, hw * 1.04, hw * 1.04 * sy, 0, 0, Math.PI * 2);
+        ctx.clip(ring, 'evenodd');
+        ctx.translate(cx, ey); ctx.scale(1, sy);
+        ctx.drawImage(mouth, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      }
+    }
     // Wandschmuck: Kristallgruppen und Brutsäcke, halb ins Gewebe eingewachsen
     for (const d of this.hiveDecor) {
       if (d.y < vy0 - 80 || d.y > vy1 + 80 || d.x < vx0 - 80 || d.x > vx1 + 80) continue;
@@ -6221,7 +6289,7 @@ export class ShooterGame implements MiniGame {
     for (const rl of this.relics) {
       if (rl.got || rl.y < vy0 - 80 || rl.y > vy1 + 80) continue;
       // Bilder: Wrackteile der „Kreuzotter“ (je Fragment ein anderes) bzw. Kristallgruppen
-      const spr = projectileSprite(rl.kind === 'kristall' ? `hive-kristall-${'abc'[Math.floor(hash(rl.y) * 3)]}` : `hive-wrack-${'abc'[(rl.log ?? 0) % 3]}`);
+      const spr = projectileSprite(rl.kind === 'kristall' ? `hive-kristall-${'abcd'[Math.floor(hash(rl.y) * 4)]}` : `hive-wrack-${'abcd'[(rl.log ?? 0) % 4]}`);
       if (spr) {
         const sz = rl.kind === 'kristall' ? 95 : 140;
         ctx.save(); ctx.translate(rl.x, rl.y); ctx.rotate(hash(rl.y * 1.7) * Math.PI * 2);
@@ -6254,7 +6322,7 @@ export class ShooterGame implements MiniGame {
     for (const gt of T.gates) {
       if (gt.y < vy0 - 200 || gt.y > vy1 + 200) continue;
       const gtime = this.gateTime, ph = ((gtime / gt.period + gt.phase) % 1 + 1) % 1, k = gateClose(gt, gtime), cx = tubeCx(T, gt.y), hw = this.tubeHwAt(gt.y), hw0 = tubeHw0(T, gt.y);
-      const mus = projectileSprite('hive-muskel');
+      const mus = projectileSprite(T.gates.indexOf(gt) % 2 ? 'hive-muskel-d' : 'hive-muskel');
       if (mus) {
         // Schließmuskel (Bild): Ring quer im Schlauch, innen offen so weit wie der Schlauch gerade ist; dreht sich beim Schließen
         const Rg = hw0 + HIVE_GATE_RIM, sy = 0.5, ry = Rg * sy;
@@ -6759,7 +6827,7 @@ export class ShooterGame implements MiniGame {
   private makeHiveDecor(): { x: number; y: number; img: string; size: number; rot: number }[] {
     const t = this.tube!, out: { x: number; y: number; img: string; size: number; rot: number }[] = [];
     const h = (n: number) => { const v = Math.sin(n * 91.37 + 17.1) * 43758.5453; return v - Math.floor(v); };
-    const pick = (n: number) => (h(n * 3.1) < 0.55 ? `hive-kristall-${'abc'[Math.floor(h(n * 5.7) * 3)]}` : `hive-brut-${'abc'[Math.floor(h(n * 7.3) * 3)]}`);
+    const pick = (n: number) => (h(n * 3.1) < 0.55 ? `hive-kristall-${'abcd'[Math.floor(h(n * 5.7) * 4)]}` : `hive-brut-${'abcd'[Math.floor(h(n * 7.3) * 4)]}`);
     const busy = (x: number, y: number) => t.seals.some((z) => Math.abs(y - z) < 320) || t.gates.some((g) => Math.abs(y - g.y) < 360)
       || t.chokes.some((c) => Math.abs(y - c) < 220) || t.pockets.some((p) => Math.abs(y - p.y) < p.r + 60)
       || t.branches.some((b) => Math.hypot(b.mouth[0] - x, b.mouth[1] - y) < b.hw + 140) || y < t.coreY + 400;
@@ -11038,7 +11106,7 @@ export class ShooterGame implements MiniGame {
     ctx.translate(k.x, k.y);
     ctx.rotate(k.rot);
     // Gestein; bei den Kha'ak wachsen lila Kristalle darauf (nur dort)
-    const kh = this.side === 'khaak', hiveImg = this.tube ? projectileSprite(`hive-kristall-${'abc'[Math.floor(k.rot * 7) % 3]}`) : null;
+    const kh = this.side === 'khaak', hiveImg = this.tube ? projectileSprite(`hive-kristall-${'abcd'[Math.floor(k.rot * 7) % 4]}`) : null;
     // im Hive: Kristallsperren aus Hive-Kristallen statt Gestein
     if (hiveImg) {
       const size = k.r * 2.5;
@@ -11698,6 +11766,17 @@ export class ShooterGame implements MiniGame {
 
   private drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, t: number): void {
     if (e.boje) { this.drawBuoy(ctx, e, t); return; }
+    // Hive: Schläfer liegen eingesponnen im Kokon (Bug zur Gangmitte); beim Aufwachen reißt er auf
+    if (this.tube && e.sleep) {
+      const v = Math.floor(Math.abs(e.sleep.x * 0.37 + e.sleep.y * 0.11)) % 2, coc = projectileSprite(v ? 'hive-kokon-b' : 'hive-kokon-a');
+      if (coc) {
+        const sz = e.r * 6.5 * (1 + 0.02 * Math.sin(t * 1.3 + e.sleep.y));
+        ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.sleep.ang + (v ? Math.PI / 2 : 0));
+        ctx.drawImage(coc, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+        return;
+      }
+    }
     if (e.nest) { this.drawNest(ctx, e, t); this.drawEnemyStatus(ctx, e); return; }
     if (e.plat) { this.drawPlat(ctx, e, t); this.drawEnemyStatus(ctx, e); return; }
     if (e.hive) { this.drawHive(ctx, e, t); this.drawEnemyStatus(ctx, e); return; }
