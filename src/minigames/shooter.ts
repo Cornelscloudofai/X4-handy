@@ -515,6 +515,34 @@ function hivePattern(ctx: CanvasRenderingContext2D, k: HivePatKey): CanvasPatter
   return m[k] ?? null;
 }
 /**
+ * Herz der Kernkammer mit Adernkranz (aufaddiert) als ein fertiges Bild (1300 Punkte ≙ 1536 px); einmal je Variante
+ * zusammengesetzt, sobald beide Bilder geladen sind
+ */
+const hiveHeartCache = new Map<string, HTMLCanvasElement>();
+function hiveHeart(v: 'a' | 'b'): HTMLCanvasElement | null {
+  const c0 = hiveHeartCache.get(v);
+  if (c0) return c0;
+  const heart = projectileSprite(`hive-herz-${v}`), crown = projectileSprite('hive-adernkranz');
+  if (!heart || !crown || !heart.complete || !crown.complete) return null;
+  const n = 1536, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingQuality = 'high';
+  g.translate(n / 2, n / 2);
+  g.save(); g.rotate(0.4); g.globalAlpha = 0.6; g.drawImage(crown, -n / 2, -n / 2, n, n); g.restore();
+  const hs = n * (760 / 1300);
+  g.drawImage(heart, -hs / 2, -hs / 2, hs, hs);
+  // eingeschlossenes Hintergrund-Schwarz zwischen den Adern (von außen nicht freigestellt) weich durchsichtig machen
+  const id = g.getImageData(0, 0, n, n), px = id.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const l = Math.max(px[i], px[i + 1], px[i + 2]);
+    if (l < 34) px[i + 3] = Math.round(px[i + 3] * Math.max(0, (l - 10) / 24));
+  }
+  g.putImageData(id, 0, 0);
+  hiveHeartCache.set(v, c);
+  return c;
+}
+
+/**
  * Scheinwerferkegel als fertiges, stufenloses Lichtbild (einmal berechnet): fällt zur Kegelmitte hin und mit der
  * Entfernung weich ab. Spitze links in der Mitte, Kegel zeigt nach rechts; Länge = Bildbreite. tint: Farbe des Dunstes
  * (sonst reine Deckkraft für die Dunkelmaske)
@@ -5948,7 +5976,9 @@ export class ShooterGame implements MiniGame {
         // Boden: feuchte Membran mit Adern (fertige Kachel, ein Durchgang), zur Öffnung hin ausgeblendet
         const yF = Math.min(yIn, T.entryY - 300);
         ctx.fillStyle = floor;
-        if (yF > vy0) ctx.fillRect(vx0, vy0, vx1 - vx0, yF - vy0);
+        // in der Kernkammer liegt ihr eigener Boden – dort nicht doppelt zeichnen
+        const yK = hiveTex.kernboden ? Math.max(vy0, T.coreY + 120) : vy0;
+        if (yF > yK) ctx.fillRect(vx0, yK, vx1 - vx0, yF - yK);
         for (let k = 0; k < 6; k++) { const a = T.entryY - 300 + k * 57, b = a + 57; if (b < vy0 || a > yIn) continue; ctx.globalAlpha = 1 - (k + 0.5) / 6; ctx.fillRect(vx0, Math.max(vy0, a), vx1 - vx0, Math.min(yIn, b) - Math.max(vy0, a)); }
         ctx.globalAlpha = 1;
       } else {
@@ -5957,11 +5987,11 @@ export class ShooterGame implements MiniGame {
       }
       // Licht vom Kern: je näher, desto heller; pulsiert mit dem Herzschlag des Hives
       const beat = 0.5 + 0.5 * Math.sin(time * (this.hiveEsc ? 7 : 2.4));
-      const kg = ctx.createRadialGradient(this.fX, this.fY, 0, this.fX, this.fY, 1500);
+      const KR = 700, kg = ctx.createRadialGradient(this.fX, this.fY, 0, this.fX, this.fY, KR);
       kg.addColorStop(0, rgba('#b45cff', 0.16 + 0.07 * beat)); kg.addColorStop(0.35, rgba('#6a2bb0', 0.05)); kg.addColorStop(1, rgba('#2a0f4a', 0));
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = kg;
-      if (Math.abs(this.fY - (vy0 + vy1) / 2) < 1500 + (vy1 - vy0)) { ctx.beginPath(); ctx.arc(this.fX, this.fY, 1500, 0, Math.PI * 2); ctx.fill(); }
+      if (Math.abs(this.fY - (vy0 + vy1) / 2) < KR + (vy1 - vy0)) { ctx.beginPath(); ctx.arc(this.fX, this.fY, KR, 0, Math.PI * 2); ctx.fill(); }
       // Sporen: schweben und glimmen (festes Raster, damit sie nicht springen)
       const cell = 150;
       for (let gy = Math.floor(vy0 / cell); gy <= Math.ceil(Math.min(yIn, vy1) / cell); gy++) for (let gx = Math.floor(vx0 / cell); gx <= Math.ceil(vx1 / cell); gx++) {
@@ -5987,16 +6017,12 @@ export class ShooterGame implements MiniGame {
     {
       const core = this.enemies.find((q) => q.nest);
       if (core && Math.abs(core.y - (vy0 + vy1) / 2) < 1400) {
-        const heart = projectileSprite(`hive-herz-${this.hiveLook.herz}`), crown = projectileSprite('hive-adernkranz'), bp = this.beatPulse;
-        if (crown) {
-          const sz = 1500 * (1 + 0.025 * bp);
-          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.35 + 0.35 * bp;
-          ctx.translate(core.x, core.y); ctx.rotate(0.4); ctx.drawImage(crown, -sz / 2, -sz / 2, sz, sz); ctx.restore();
-        }
-        if (heart) {
-          const sz = 760 * (1 + 0.035 * bp);
-          ctx.save(); ctx.translate(core.x, core.y); ctx.rotate(time * 0.02);
-          ctx.drawImage(heart, -sz / 2, -sz / 2, sz, sz); ctx.restore();
+        // Herz und Adernkranz einmal zu einem Bild zusammengesetzt: ein Zeichenaufruf, pocht durch leichtes Anschwellen
+        const heartImg = hiveHeart(this.hiveLook.herz);
+        if (heartImg) {
+          const sz = 1300 * (1 + 0.03 * this.beatPulse);
+          ctx.save(); ctx.translate(core.x, core.y);
+          ctx.drawImage(heartImg, -sz / 2, -sz / 2, sz, sz); ctx.restore();
         }
       }
     }
@@ -6243,7 +6269,8 @@ export class ShooterGame implements MiniGame {
       if (spr && model) {
         const sz = model.r * spr.scale;
         ctx.save(); ctx.translate(this.echo.x, this.echo.y); ctx.rotate(Math.atan2(this.py - this.echo.y, this.px - this.echo.x) + Math.PI / 2);
-        ctx.globalAlpha = 0.85; ctx.filter = 'brightness(0.45)';
+        // dunkle, halb durchsichtige Gestalt (ohne Bildfilter – der ist auf dem Handy teuer)
+        ctx.globalAlpha = 0.5;
         ctx.drawImage(spr.img, -sz / 2, -sz / 2 - spr.oy * sz, sz, sz);
         ctx.restore();
       }
