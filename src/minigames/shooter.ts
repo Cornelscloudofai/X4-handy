@@ -451,7 +451,7 @@ function bakeHiveSeal(): void {
   g.imageSmoothingQuality = 'high';
   g.drawImage(im, 0, 0, n, n);
   const f = g.createRadialGradient(n / 2, n / 2, n * 0.18, n / 2, n / 2, n / 2);
-  f.addColorStop(0, 'rgba(0,0,0,1)'); f.addColorStop(0.6, 'rgba(0,0,0,0.85)'); f.addColorStop(1, 'rgba(0,0,0,0)');
+  f.addColorStop(0, 'rgba(0,0,0,0.9)'); f.addColorStop(0.35, 'rgba(0,0,0,0.75)'); f.addColorStop(0.7, 'rgba(0,0,0,0.3)'); f.addColorStop(1, 'rgba(0,0,0,0)');
   g.globalCompositeOperation = 'destination-in';
   g.fillStyle = f; g.fillRect(0, 0, n, n);
   hiveBaked.verwachsung = c;
@@ -1317,6 +1317,8 @@ function jagged(a: [number, number], b: [number, number], amp: number, depth: nu
 
 /** Lichtkreis um den Jäger im Hive: darüber hinaus ist alles schwarz (nur der Scheinwerfer reicht weiter) */
 const HIVE_LIGHT_R = 620;
+/** Schließmuskel: so weit ragt der Ring über die Wandkante (der Saum verdeckt den Übergang) */
+const HIVE_GATE_RIM = 28;
 /** Feldgröße der Karte im Kopf (Punkte) */
 const HIVE_MAP_CELL = 60;
 /** liegt der Punkt im Schlauch eines Nebengangs (ohne Endkammer)? – dort hat die Kammer keinen Saum */
@@ -5931,7 +5933,7 @@ export class ShooterGame implements MiniGame {
       // Licht vom Kern: je näher, desto heller; pulsiert mit dem Herzschlag des Hives
       const beat = 0.5 + 0.5 * Math.sin(time * (this.hiveEsc ? 7 : 2.4));
       const kg = ctx.createRadialGradient(this.fX, this.fY, 0, this.fX, this.fY, 1500);
-      kg.addColorStop(0, rgba('#b45cff', 0.3 + 0.1 * beat)); kg.addColorStop(0.35, rgba('#6a2bb0', 0.08)); kg.addColorStop(1, rgba('#2a0f4a', 0));
+      kg.addColorStop(0, rgba('#b45cff', 0.16 + 0.07 * beat)); kg.addColorStop(0.35, rgba('#6a2bb0', 0.05)); kg.addColorStop(1, rgba('#2a0f4a', 0));
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = kg;
       if (Math.abs(this.fY - (vy0 + vy1) / 2) < 1500 + (vy1 - vy0)) { ctx.beginPath(); ctx.arc(this.fX, this.fY, 1500, 0, Math.PI * 2); ctx.fill(); }
@@ -6056,13 +6058,15 @@ export class ShooterGame implements MiniGame {
         const H = HIVE_SAUM_H, tw = (saum.width / saum.height) * H, k = saum.width / tw;
         // byY: Musterlage nach der Höhe (Hauptwände – fest im Raum, rutscht nicht mit, wenn das Bild weiterwandert),
         // sonst nach der Weglänge ab dem festen Anfang (Nebengänge, Endkammern)
-        const strip = (pts: [number, number][], cx: (x: number, y: number) => [number, number], skip: (x: number, y: number) => boolean, byY = false) => {
+        const strip = (pts: [number, number][], cx: (x: number, y: number) => [number, number], skip: (x: number, y: number) => boolean, byY = false, fade?: (y: number) => number) => {
           let u = 0;
           for (let i = 0; i < pts.length - 1; i++) {
             const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
             if (len < 0.5) continue;
             const seg = byY ? ((y0 % tw) + tw) % tw : u; u += len;
             if (skip((x0 + x1) / 2, (y0 + y1) / 2)) continue;
+            const al = fade ? fade((y0 + y1) / 2) : 1;
+            if (al <= 0.02) continue;
             const tx = dx / len, ty = dy / len;
             // Normale ins Innere (zur Gangmitte)
             let nx = -ty, ny = tx;
@@ -6070,6 +6074,7 @@ export class ShooterGame implements MiniGame {
             if ((mx - x0) * nx + (my - y0) * ny < 0) { nx = -nx; ny = -ny; }
             let sx = (seg % tw) * k, rest = len + 1.5, off = 0;
             ctx.save();
+            ctx.globalAlpha = al;
             ctx.transform(tx, ty, -nx, -ny, x0, y0);
             while (rest > 0.01) {
               const w = Math.min(rest, (saum.width - sx) / k);
@@ -6081,11 +6086,13 @@ export class ShooterGame implements MiniGame {
         };
         const mid = (_x: number, y: number): [number, number] => [tubeCx(T, Math.min(y, T.entryY)), y];
         // an Verwachsungen kein Saum: dort stoßen die Wände massiv zusammen (sonst sähe es aus wie ein weicher Durchgang)
-        const sealed = (y: number) => !this.hiveEsc && T.seals.some((z) => Math.abs(y - z) < 150);
+        const sealed = (y: number) => !this.hiveEsc && T.seals.some((z) => Math.abs(y - z) < 90);
+        // zur Verwachsung hin blendet der Saum weich aus, statt abrupt zu enden
+        const sealFade = (y: number) => (this.hiveEsc ? 1 : T.seals.reduce((m, z) => Math.min(m, clamp((Math.abs(y - z) - 90) / 220, 0, 1)), 1));
         const inB = (x: number, y: number) => inBranch(T, x, y, -14, bo) >= 0 || y > T.entryY || sealed(y);
         // kurze Stücke (~14 Punkte): folgen der Kurve, ohne Lücken an den Knicken
-        strip(L.filter((q) => q[1] >= T.capY), mid, inB, true);
-        strip(R.filter((q) => q[1] >= T.capY), mid, inB, true);
+        strip(L.filter((q) => q[1] >= T.capY), mid, inB, true, sealFade);
+        strip(R.filter((q) => q[1] >= T.capY), mid, inB, true, sealFade);
         drawBranches();
         // Saum der Nebengänge nur außerhalb des Hauptschlauchs (ragt sonst an der Mündung in den Schlauch)
         ctx.save();
@@ -6250,7 +6257,7 @@ export class ShooterGame implements MiniGame {
       const mus = projectileSprite('hive-muskel');
       if (mus) {
         // Schließmuskel (Bild): Ring quer im Schlauch, innen offen so weit wie der Schlauch gerade ist; dreht sich beim Schließen
-        const Rg = hw0 + 70, sy = 0.5, ry = Rg * sy;
+        const Rg = hw0 + HIVE_GATE_RIM, sy = 0.5, ry = Rg * sy;
         ctx.save();
         const ring = new Path2D();
         ring.ellipse(cx, gt.y, Rg, ry, 0, 0, Math.PI * 2);
@@ -6320,7 +6327,7 @@ export class ShooterGame implements MiniGame {
    * Wänden entlang (um grow nach außen erweitert) bis 1 400 Punkte weit; to: Welt → Zielkoordinaten
    */
   private gateShadow(gt: { y: number }, sd: -1 | 1, grow: number, to: (x: number, y: number) => [number, number]): Path2D {
-    const T = this.tube!, cx = tubeCx(T, gt.y), rx = tubeHw0(T, gt.y) + 70 + grow, ry = (tubeHw0(T, gt.y) + 70) * 0.5, p = new Path2D();
+    const T = this.tube!, cx = tubeCx(T, gt.y), rx = tubeHw0(T, gt.y) + HIVE_GATE_RIM + grow, ry = (tubeHw0(T, gt.y) + HIVE_GATE_RIM) * 0.5, p = new Path2D();
     const L: [number, number][] = [], R: [number, number][] = [];
     for (let k = 0; k <= 16; k++) { const a = Math.PI + (k / 16) * Math.PI; L.push([cx + Math.cos(a) * rx, gt.y + sd * Math.sin(a) * ry * 0.6]); }
     for (let dy = ry; dy <= 1400; dy += 40) { const y = gt.y - sd * dy, c = tubeCx(T, y); R.push([c + this.sideAt(y, 1, true) + 60 + grow, y]); L.unshift([c - this.sideAt(y, -1, true) - 60 - grow, y]); }
@@ -6366,7 +6373,7 @@ export class ShooterGame implements MiniGame {
     if (T) for (const gt of T.gates) {
       const d = this.py - gt.y;
       if (Math.abs(d) < 70 || Math.abs(d) > 1400) continue;
-      const sd = Math.sign(d) as -1 | 1, hw0 = tubeHw0(T, gt.y), hw = this.tubeHwAt(gt.y), ry = (hw0 + 70) * 0.5;
+      const sd = Math.sign(d) as -1 | 1, hw0 = tubeHw0(T, gt.y), hw = this.tubeHwAt(gt.y), ry = (hw0 + HIVE_GATE_RIM) * 0.5;
       // Dunkelheit folgt dem Gang hinter dem Tor: beginnt am fernen Rand des Muskelrings, wird über ~160 Punkte dicht
       // und läuft seitlich weich in die Wände aus (drei Lagen, nach außen breiter und blasser)
       const y0 = gt.y - sd * ry * 0.6, y1 = gt.y - sd * (ry + 160);
@@ -6753,7 +6760,7 @@ export class ShooterGame implements MiniGame {
     const t = this.tube!, out: { x: number; y: number; img: string; size: number; rot: number }[] = [];
     const h = (n: number) => { const v = Math.sin(n * 91.37 + 17.1) * 43758.5453; return v - Math.floor(v); };
     const pick = (n: number) => (h(n * 3.1) < 0.55 ? `hive-kristall-${'abc'[Math.floor(h(n * 5.7) * 3)]}` : `hive-brut-${'abc'[Math.floor(h(n * 7.3) * 3)]}`);
-    const busy = (x: number, y: number) => t.seals.some((z) => Math.abs(y - z) < 320) || t.gates.some((g) => Math.abs(y - g.y) < 220)
+    const busy = (x: number, y: number) => t.seals.some((z) => Math.abs(y - z) < 320) || t.gates.some((g) => Math.abs(y - g.y) < 360)
       || t.chokes.some((c) => Math.abs(y - c) < 220) || t.pockets.some((p) => Math.abs(y - p.y) < p.r + 60)
       || t.branches.some((b) => Math.hypot(b.mouth[0] - x, b.mouth[1] - y) < b.hw + 140) || y < t.coreY + 400;
     let n = 0;
@@ -11031,7 +11038,16 @@ export class ShooterGame implements MiniGame {
     ctx.translate(k.x, k.y);
     ctx.rotate(k.rot);
     // Gestein; bei den Kha'ak wachsen lila Kristalle darauf (nur dort)
-    const kh = this.side === 'khaak', img = projectileSprite(kh ? `asteroid-kristall-${(k.v % 6) + 1}` : `asteroid-stein-${(k.v % 5) + 1}`);
+    const kh = this.side === 'khaak', hiveImg = this.tube ? projectileSprite(`hive-kristall-${'abc'[Math.floor(k.rot * 7) % 3]}`) : null;
+    // im Hive: Kristallsperren aus Hive-Kristallen statt Gestein
+    if (hiveImg) {
+      const size = k.r * 2.5;
+      ctx.drawImage(hiveImg, -size / 2, -size / 2, size, size);
+      if (k.flash > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, k.flash * 4) * 0.6; ctx.drawImage(hiveImg, -size / 2, -size / 2, size, size); }
+      ctx.restore();
+      return;
+    }
+    const img = projectileSprite(kh ? `asteroid-kristall-${(k.v % 6) + 1}` : `asteroid-stein-${(k.v % 5) + 1}`);
     if (img) {
       // so groß, dass die deckende Fläche des Bilds der Trefferfläche entspricht
       const size = (k.r * 1.05) / Math.sqrt(spriteFill(img) / Math.PI);
