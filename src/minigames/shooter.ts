@@ -399,7 +399,7 @@ const hiveTex: Partial<Record<HiveTexKey, HTMLImageElement>> = {};
  * fertig zusammengesetzte Kacheln: Boden (aufgehellt, mit Adern) und Wand (mit Adern) – je Fläche nur ein Durchgang beim
  * Zeichnen statt mehrerer übereinander (die Grafikkarte des Handys schafft sonst bei dreifacher Pixeldichte die Fläche nicht)
  */
-const hiveBaked: Partial<Record<'wand' | 'boden' | 'saum' | 'verwachsung', HTMLCanvasElement>> = {};
+const hiveBaked: Partial<Record<'wand' | 'boden' | 'saum' | 'verwachsung' | 'adern' | 'adernRot' | 'glanz', HTMLCanvasElement>> = {};
 function bakeHiveTex(): void {
   const { wand, boden, adern, adernBoden } = hiveTex;
   if (!wand || !boden || !adern || !adernBoden || hiveBaked.wand) return;
@@ -418,6 +418,29 @@ function bakeHiveTex(): void {
   hiveBaked.boden = bake(boden, [[boden, 0.8, 1], [adernBoden, 0.22, 1]]);
   // Wand: Gewebe mit dem dichten Adernetz
   hiveBaked.wand = bake(wand, [[adern, 0.3, 1]]);
+  // Adern allein (zum Pochen im Lichtkreis) und rot umgefärbt (Unruhe), deckungsgleich zur Wandkachel
+  const veins = (tint: string | null) => {
+    const c = document.createElement('canvas'); c.width = c.height = 1024;
+    const g = c.getContext('2d')!;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(adern, 0, 0, 1024, 1024);
+    // nur multiplizieren: Schwarz bleibt Schwarz (wird aufaddiert), Lila wird Rot
+    if (tint) { g.globalCompositeOperation = 'multiply'; g.fillStyle = tint; g.fillRect(0, 0, 1024, 1024); }
+    return c;
+  };
+  hiveBaked.adern = veins(null);
+  hiveBaked.adernRot = veins('#ff6070');
+  // Glanz: nur die hellsten Stellen des Gewebes (nasse Grate), blass lila – leuchtet im Scheinwerfer auf
+  const gc = document.createElement('canvas'); gc.width = gc.height = 1024;
+  const gg = gc.getContext('2d', { willReadFrequently: true })!;
+  gg.drawImage(wand, 0, 0, 1024, 1024);
+  const id = gg.getImageData(0, 0, 1024, 1024), px = id.data;
+  for (let i = 0; i < px.length; i += 4) {
+    const l = Math.max(px[i], px[i + 1], px[i + 2]), a = Math.max(0, Math.min(1, (l - 95) / 90));
+    px[i] = 235; px[i + 1] = 215; px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a);
+  }
+  gg.putImageData(id, 0, 0);
+  hiveBaked.glanz = gc;
 }
 /** Verwachsung: Plattengewebe als runde Scheibe, die nach außen weich ausläuft (über der Stelle, an der der Schlauch zu ist) */
 function bakeHiveSeal(): void {
@@ -459,10 +482,11 @@ function loadHiveTex(): void {
   }
 }
 /** Weltgröße einer Kachel (Spielpunkte) und Höhe des Saums */
-const HIVE_TILE = { wand: 620, boden: 760 }, HIVE_SAUM_H = 120, HIVE_BAKE = 2048;
-const hivePat = new WeakMap<CanvasRenderingContext2D, Partial<Record<'wand' | 'boden', CanvasPattern | null>>>();
+const HIVE_TILE = { wand: 620, boden: 760, adern: 620, adernRot: 620, glanz: 620 }, HIVE_SAUM_H = 120, HIVE_BAKE = 2048;
+type HivePatKey = 'wand' | 'boden' | 'adern' | 'adernRot' | 'glanz';
+const hivePat = new WeakMap<CanvasRenderingContext2D, Partial<Record<HivePatKey, CanvasPattern | null>>>();
 /** Kachelmuster in Weltkoordinaten (fest im Raum, unabhängig von Bewegung und Atmen der Wände) */
-function hivePattern(ctx: CanvasRenderingContext2D, k: 'wand' | 'boden'): CanvasPattern | null {
+function hivePattern(ctx: CanvasRenderingContext2D, k: HivePatKey): CanvasPattern | null {
   const im = hiveBaked[k];
   if (!im) return null;
   let m = hivePat.get(ctx);
@@ -473,6 +497,12 @@ function hivePattern(ctx: CanvasRenderingContext2D, k: 'wand' | 'boden'): Canvas
     m[k] = pt;
   }
   return m[k] ?? null;
+}
+/** Bodenmuster mit Tiefenversatz: läuft beim Fliegen um 15 % langsamer mit als die Wände – der Boden liegt tiefer */
+function hiveFloorPattern(ctx: CanvasRenderingContext2D, camX: number, camY: number): CanvasPattern | null {
+  const pt = hivePattern(ctx, 'boden'), im = hiveBaked.boden;
+  if (pt && im) pt.setTransform(new DOMMatrix().translate(camX * 0.15, camY * 0.15).scale(HIVE_TILE.boden / im.width));
+  return pt;
 }
 
 /** Wirkdauer der Spezialfähigkeiten (s): Durchbrand (Waran), Nachbrenner, Waffenüberladung, Feuerleitung (Cobra) */
@@ -1420,6 +1450,8 @@ export class ShooterGame implements MiniGame {
   private branchGoal: number[] = [];
   /** Takt der Fasern beim Durchgleiten des weichen Saums */
   private tissueT = 0;
+  /** Raumklang: nächster Tropfen, Knarzen oder Atemzug */
+  private ambT = 2;
   /** Wandschmuck im Hive: Kristallgruppen und Brutsäcke (Bilder), halb ins Gewebe eingewachsen */
   private hiveDecor: { x: number; y: number; img: string; size: number; rot: number }[] = [];
   /** Karte im Kopf: gesehene Felder (HIVE_MAP_CELL Punkte) – das Radar zeigt nur sie */
@@ -5711,6 +5743,13 @@ export class ShooterGame implements MiniGame {
       for (let k = 0; k < 2; k++) this.fx.add({ x: this.px + (Math.random() - 0.5) * 20, y: this.py + (Math.random() - 0.5) * 20, vx: -this.pvx * 0.2 + (Math.random() - 0.5) * 50, vy: -this.pvy * 0.2 + (Math.random() - 0.5) * 50, color: Math.random() < 0.5 ? '#8a3a8a' : '#5a2a6a', size: 1.5 + Math.random() * 2, kind: 'spark', max: 0.7, drag: 2.5 });
     }
     this.updateHiveMind(dt, hwAt, bo, cy);
+    // Raumklang: Tropfen, Knarzen, fernes Atmen – links oder rechts, mit der Unruhe dichter und lauter
+    this.ambT -= dt;
+    if (this.ambT <= 0) {
+      const u = clamp(this.unrest / 100, 0, 1), k = Math.random();
+      this.ambT = (1.4 + Math.random() * 3) * (1 - u * 0.4);
+      sfx.hiveAmb(k < 0.5 ? 'drip' : k < 0.8 ? 'creak' : 'breath', (Math.random() - 0.5) * 1.6, 0.45 + 0.4 * u);
+    }
     // Gegner bleiben im Labyrinth (Strukturen und Schläfer sitzen fest)
     for (const e of this.enemies) {
       if (e.parent || e.plat || e.hive || e.nest || e.sleep) continue;
@@ -5832,7 +5871,7 @@ export class ShooterGame implements MiniGame {
     if (yIn > vy0) {
       const g = ctx.createLinearGradient(0, T.entryY + 40, 0, T.entryY - 500);
       g.addColorStop(0, 'rgba(4,1,9,0)'); g.addColorStop(1, 'rgba(4,1,9,0.96)');
-      const floor = hivePattern(ctx, 'boden');
+      const floor = hiveFloorPattern(ctx, this.camX, this.camY);
       if (floor) {
         // Boden: feuchte Membran mit Adern (fertige Kachel, ein Durchgang), zur Öffnung hin ausgeblendet
         const yF = Math.min(yIn, T.entryY - 300);
@@ -5882,8 +5921,27 @@ export class ShooterGame implements MiniGame {
         for (const [x, y] of pts) ctx.lineTo(x, y);
         ctx.lineTo(edgeX, pts[pts.length - 1][1]); ctx.closePath();
         if (wallPat) {
-          // Gewebe mit Adern (fertige Kachel, ein Durchgang); das Pochen übernimmt der Lichtsaum an der Kante
+          // Gewebe mit Adern (fertige Kachel, ein Durchgang)
           ctx.fillStyle = wallPat; ctx.fill();
+          ctx.clip();
+          ctx.globalCompositeOperation = 'lighter';
+          // Glanz: nasse Grate leuchten im Scheinwerfer auf (zwei Stufen, außen schwächer)
+          const gl = hivePattern(ctx, 'glanz');
+          if (gl) {
+            ctx.fillStyle = gl;
+            for (const [half, al] of [[0.45, 0.14], [0.22, 0.18]] as const) {
+              ctx.globalAlpha = al;
+              ctx.beginPath(); ctx.moveTo(this.px, this.py); ctx.arc(this.px, this.py, HIVE_LIGHT_R, this.aimA - half, this.aimA + half); ctx.closePath(); ctx.fill();
+            }
+          }
+          // Adern pochen im Herzschlag – nur im Lichtkreis um den Jäger; mit der Unruhe röter
+          const u = clamp(this.unrest / 100, 0, 1), pulse = this.beatPulse;
+          if (pulse > 0.04) {
+            const ad = hivePattern(ctx, 'adern'), ar = hivePattern(ctx, 'adernRot');
+            ctx.beginPath(); ctx.arc(this.px, this.py, 460, 0, Math.PI * 2);
+            if (ad) { ctx.globalAlpha = 0.5 * pulse * (1 - u); ctx.fillStyle = ad; ctx.fill(); }
+            if (ar && u > 0.05) { ctx.globalAlpha = 0.6 * pulse * u; ctx.fillStyle = ar; ctx.fill(); }
+          }
           ctx.restore();
           return;
         }
@@ -5897,6 +5955,21 @@ export class ShooterGame implements MiniGame {
       L.forEach(([x, y], i) => (i ? inner.lineTo(x, y) : inner.moveTo(x, y)));
       for (let i = R.length - 1; i >= 0; i--) inner.lineTo(R[i][0], R[i][1]);
       inner.closePath();
+      // Schatten am Wandfuß: der Boden dunkelt zur Wand hin weich ab (nur im Hauptschlauch, nicht über Gangmündungen)
+      if (wallPat) {
+        const foot = new Path2D(), boAo = (i: number) => this.branchOpen[i] ?? 0;
+        for (const pts of [L, R]) {
+          let on = false;
+          for (const [x, y] of pts) {
+            const ok = y >= T.capY && y <= T.entryY && inBranch(T, x, y, -30, boAo) < 0;
+            if (ok && on) foot.lineTo(x, y); else if (ok) { foot.moveTo(x, y); on = true; } else on = false;
+          }
+        }
+        ctx.save(); ctx.clip(inner);
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        for (const [w, a] of [[170, 0.22], [90, 0.25], [36, 0.3]] as const) { ctx.strokeStyle = `rgba(2,0,6,${a})`; ctx.lineWidth = w; ctx.stroke(foot); }
+        ctx.restore();
+      }
       // Gänge zeichnen (mit Texturen erst nach dem Saum der Hauptwände: der Gangboden schneidet hineinragende Saumstücke ab)
       const drawBranches = () => {
       for (const [i, b] of T.branches.entries()) {
@@ -5918,7 +5991,7 @@ export class ShooterGame implements MiniGame {
           ctx.restore();
         }
         // Gang: Boden wie im Hauptschlauch (Textur), sonst dunkel
-        const fl = hivePattern(ctx, 'boden') ?? '#05020a';
+        const fl = hiveFloorPattern(ctx, this.camX, this.camY) ?? '#05020a';
         ctx.strokeStyle = fl; ctx.lineWidth = 2 * hw; ctx.stroke(path);
         if (b.endR) { ctx.fillStyle = fl; ctx.beginPath(); ctx.arc(end[0], end[1], b.endR * o, 0, Math.PI * 2); ctx.fill(); }
         ctx.restore();
@@ -6231,7 +6304,7 @@ export class ShooterGame implements MiniGame {
     // Schein ums Schiff und Licht des Kerns
     // Licht des Kerns nur, wenn man schon nah ist
     const coreK = clamp(1 - Math.hypot(this.fX - this.px, this.fY - this.py) / 1500, 0, 1);
-    for (const [x, y, r, al] of [[sx, sy, 440 * z, 0.95], [(this.fX - this.camX) * z, (this.fY - this.camY) * z, 760 * z, 0.75 * coreK]] as const) {
+    for (const [x, y, r, al] of [[sx, sy, 440 * z * (1 + 0.05 * this.beatPulse), 0.95], [(this.fX - this.camX) * z, (this.fY - this.camY) * z, 760 * z, 0.75 * coreK]] as const) {
       if (al <= 0.01) continue;
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
       gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.45, `rgba(0,0,0,${al * 0.7})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
@@ -6268,6 +6341,13 @@ export class ShooterGame implements MiniGame {
       }
     }
     g.globalCompositeOperation = 'source-over';
+    // Unruhe: die Ränder färben sich dunkelrot, im Herzschlag etwas stärker
+    const uq = clamp(this.unrest / 100, 0, 1);
+    if (uq > 0.05) {
+      const vg = g.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.hypot(this.w, this.h) * 0.6);
+      vg.addColorStop(0, 'rgba(70,0,14,0)'); vg.addColorStop(1, `rgba(70,0,14,${(0.35 + 0.15 * this.beatPulse) * uq})`);
+      g.fillStyle = vg; g.fillRect(0, 0, this.w, this.h);
+    }
     ctx.save();
     ctx.setTransform(xf);
     ctx.imageSmoothingEnabled = true;
@@ -6305,6 +6385,21 @@ export class ShooterGame implements MiniGame {
         ctx.beginPath(); ctx.moveTo(this.px, this.py); ctx.arc(this.px, this.py, L, a - half, a + half); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
+    }
+    // Schwebeteilchen: glitzern nur, wo der Scheinwerfer sie trifft (Feld um den Jäger, das beim Fliegen mitwandert)
+    {
+      const B = 1000, hh = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+      for (let i = 0; i < 70; i++) {
+        const fx = hh(i + 1) * B + Math.sin(time * 0.3 + i) * 30 + time * 6, fy = hh(i + 101) * B + Math.cos(time * 0.25 + i * 1.3) * 30 + time * 4;
+        const x = this.px + ((((fx - this.px) % B) + B) % B) - B / 2, y = this.py + ((((fy - this.py) % B) + B) % B) - B / 2;
+        const d = Math.hypot(x - this.px, y - this.py), da = Math.abs(Math.atan2(Math.sin(Math.atan2(y - this.py, x - this.px) - this.aimA), Math.cos(Math.atan2(y - this.py, x - this.px) - this.aimA)));
+        let a = d < HIVE_LIGHT_R && da < 0.55 ? (1 - d / HIVE_LIGHT_R) * (1 - da / 0.55) : 0;
+        a = Math.max(a, d < 160 ? 0.25 * (1 - d / 160) : 0);
+        if (a < 0.03) continue;
+        const tw = 0.6 + 0.4 * Math.sin(time * 5 + i * 2.1), r = 0.8 + hh(i + 7) * 1.6;
+        ctx.fillStyle = rgba(i % 4 ? '#e8dcff' : '#c9f0ff', 0.75 * a * tw);
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
     }
     // Wandsaum nahe dem Jäger
     const y0 = Math.max(T.capY, this.py - R), y1 = Math.min(T.entryY, this.py + R), bo = (i: number) => this.branchOpen[i] ?? 0;

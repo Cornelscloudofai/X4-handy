@@ -391,6 +391,27 @@ function heartbeat(level = 0.5): void {
   });
 }
 
+/**
+ * Raumklang im Hive (Atmosphäre, im Raum verteilt mit Hall): drip – ein Tropfen fällt; creak – Gewebe knarzt unter
+ * Spannung; breath – fernes Ein- und Ausatmen. pan: −1 links … 1 rechts
+ */
+function hiveAmb(kind: 'drip' | 'creak' | 'breath', pan = 0, level = 0.5): void {
+  if (!gate('hiveAmb', 300)) return;
+  play('amb', { pan, verb: 0.7, gain: level }, (g, o, t) => {
+    if (kind === 'drip') {
+      const f = vary(1500, 0.25);
+      tone(g, o, { f, to: f * 0.55, t, type: 'sine', a: 0.002, d: 0.12, gain: 0.25, glide: 0.08 });
+      tone(g, o, { f: f * 0.7, to: f * 0.4, t: t + 0.09, type: 'sine', a: 0.002, d: 0.1, gain: 0.08, glide: 0.07 });
+    } else if (kind === 'creak') {
+      noise(g, o, { t, type: 'bandpass', f: vary(260, 0.2), to: vary(150, 0.2), q: 9, a: 0.25, d: 0.6, sus: 0.4, hold: 0.3, r: 0.5, gain: 0.35, glide: 1.2 });
+      tone(g, o, { f: vary(70, 0.1), to: 58, t: t + 0.1, type: 'sawtooth', a: 0.3, d: 0.5, sus: 0.3, hold: 0.2, r: 0.4, gain: 0.04, glide: 1 });
+    } else {
+      noise(g, o, { t, type: 'lowpass', f: 300, to: 700, q: 1.5, a: 1.2, d: 0.4, sus: 0.6, hold: 0.3, r: 1.4, gain: 0.3, glide: 1.6 });
+      noise(g, o, { t: t + 2.2, type: 'lowpass', f: 600, to: 220, q: 1.5, a: 0.8, d: 0.5, sus: 0.5, hold: 0.2, r: 1.6, gain: 0.22, glide: 1.8 });
+    }
+  });
+}
+
 /** nasses Gewebe (Hive): eine Wand reißt auf bzw. man gleitet durch weiches Gewebe – dumpfes Schmatzen */
 function flesh(level = 0.6): void {
   if (!gate('flesh', 140)) return;
@@ -632,7 +653,7 @@ function place(): void {
 export const sfx = {
   tap, open, close, toggle, deny, tick,
   coin, build, buildDone, success, chapter, warn, ping, launch, dock, accept,
-  shot, turretShot, heavyShot, heartbeat, radioStatic, flesh, enemyShot, splitterShot, splitterBurst, missile, missileWarn, hit, zap, kyon, phase, explosion, thunder, shield, hull, alarm, boss, pickup, fail,
+  shot, turretShot, heavyShot, heartbeat, radioStatic, flesh, hiveAmb, enemyShot, splitterShot, splitterBurst, missile, missileWarn, hit, zap, kyon, phase, explosion, thunder, shield, hull, alarm, boss, pickup, fail,
   crack, crystal, valve, flow, boost, chime, thrust, place,
 };
 
