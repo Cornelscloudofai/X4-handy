@@ -498,6 +498,34 @@ function hivePattern(ctx: CanvasRenderingContext2D, k: HivePatKey): CanvasPatter
   }
   return m[k] ?? null;
 }
+/**
+ * Scheinwerferkegel als fertiges, stufenloses Lichtbild (einmal berechnet): fällt zur Kegelmitte hin und mit der
+ * Entfernung weich ab. Spitze links in der Mitte, Kegel zeigt nach rechts; Länge = Bildbreite. tint: Farbe des Dunstes
+ * (sonst reine Deckkraft für die Dunkelmaske)
+ */
+const HIVE_CONE_HALF = 0.62, HIVE_CONE_W = 512, HIVE_CONE_H = Math.ceil(2 * HIVE_CONE_W * Math.sin(HIVE_CONE_HALF)) + 8;
+const hiveCone = new Map<string, HTMLCanvasElement>();
+function hiveConeSprite(tint: string | null): HTMLCanvasElement {
+  const key = tint ?? 'mask';
+  let c = hiveCone.get(key);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = HIVE_CONE_W; c.height = HIVE_CONE_H;
+  const g = c.getContext('2d')!, id = g.createImageData(HIVE_CONE_W, HIVE_CONE_H), d = id.data, cy = HIVE_CONE_H / 2;
+  const [r, gg, b, k] = tint ? (tint.match(/\w\w/g)!.map((h) => parseInt(h, 16)).concat([0.32]) as number[]) : [0, 0, 0, 1];
+  for (let y = 0; y < HIVE_CONE_H; y++) for (let x = 0; x < HIVE_CONE_W; x++) {
+    const dx = x + 0.5, dy = y + 0.5 - cy, dist = Math.hypot(dx, dy) / HIVE_CONE_W, ang = Math.abs(Math.atan2(dy, dx));
+    if (dist >= 1 || ang >= HIVE_CONE_HALF) continue;
+    // breite helle Mitte, weicher Rand; Reichweite fällt erst spät ab
+    const fa = Math.pow(1 - Math.pow(ang / HIVE_CONE_HALF, 2), 1.3), fr = Math.pow(1 - dist, 0.75) * Math.min(1, (1 - dist) * 4);
+    // Dunst: nahe am Schiff heller (Streulicht), weiter draußen dünner
+    const a = tint ? fa * fr * (0.5 + 0.5 * (1 - dist)) : Math.min(1, fa * fr * 1.25);
+    const i = (y * HIVE_CONE_W + x) * 4;
+    d[i] = r; d[i + 1] = gg; d[i + 2] = b; d[i + 3] = Math.round(255 * a * k);
+  }
+  g.putImageData(id, 0, 0);
+  hiveCone.set(key, c);
+  return c;
+}
 /** Bodenmuster mit Tiefenversatz: läuft beim Fliegen um 15 % langsamer mit als die Wände – der Boden liegt tiefer */
 function hiveFloorPattern(ctx: CanvasRenderingContext2D, camX: number, camY: number): CanvasPattern | null {
   const pt = hivePattern(ctx, 'boden'), im = hiveBaked.boden;
@@ -1452,6 +1480,9 @@ export class ShooterGame implements MiniGame {
   private tissueT = 0;
   /** Raumklang: nächster Tropfen, Knarzen oder Atemzug */
   private ambT = 2;
+  /** Aderwellen: laufen als Ringe von zufälligen Punkten durch das Adernetz (wave) bzw. flackern als Fleck auf */
+  private veinWaves: { x: number; y: number; t: number; life: number; wave: boolean; size: number }[] = [];
+  private veinT = 0;
   /** Wandschmuck im Hive: Kristallgruppen und Brutsäcke (Bilder), halb ins Gewebe eingewachsen */
   private hiveDecor: { x: number; y: number; img: string; size: number; rot: number }[] = [];
   /** Karte im Kopf: gesehene Felder (HIVE_MAP_CELL Punkte) – das Radar zeigt nur sie */
@@ -5743,6 +5774,15 @@ export class ShooterGame implements MiniGame {
       for (let k = 0; k < 2; k++) this.fx.add({ x: this.px + (Math.random() - 0.5) * 20, y: this.py + (Math.random() - 0.5) * 20, vx: -this.pvx * 0.2 + (Math.random() - 0.5) * 50, vy: -this.pvy * 0.2 + (Math.random() - 0.5) * 50, color: Math.random() < 0.5 ? '#8a3a8a' : '#5a2a6a', size: 1.5 + Math.random() * 2, kind: 'spark', max: 0.7, drag: 2.5 });
     }
     this.updateHiveMind(dt, hwAt, bo, cy);
+    // Adern: einzelne Stellen flackern unregelmäßig auf; abgelaufene Wellen fallen weg
+    this.veinT -= dt;
+    if (this.veinT <= 0) {
+      this.veinT = 0.35 + Math.random() * 1.1;
+      const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 380;
+      this.veinWaves.push({ x: this.px + Math.cos(a) * d, y: this.py + Math.sin(a) * d, t: 0, life: 0.5 + Math.random() * 0.7, wave: false, size: 50 + Math.random() * 70 });
+    }
+    for (const w of this.veinWaves) w.t += dt;
+    this.veinWaves = this.veinWaves.filter((w) => w.t < w.life);
     // Raumklang: Tropfen, Knarzen, fernes Atmen – links oder rechts, mit der Unruhe dichter und lauter
     this.ambT -= dt;
     if (this.ambT <= 0) {
@@ -5841,6 +5881,11 @@ export class ShooterGame implements MiniGame {
       this.beatT = Math.max(0.45, 1.9 - 1.0 * near - this.unrest * 0.006 - (this.hiveEsc ? 0.6 : 0));
       this.beatPulse = 1;
       sfx.heartbeat(0.2 + 0.7 * near);
+      // Herzschlag: zwei, drei Wellen laufen von zufälligen Stellen aus durch die Adern
+      for (let k = 0, n = 2 + (Math.random() < 0.5 ? 1 : 0); k < n; k++) {
+        const a = Math.random() * Math.PI * 2, d = 150 + Math.random() * 320;
+        this.veinWaves.push({ x: this.px + Math.cos(a) * d, y: this.py + Math.sin(a) * d, t: -k * 0.15 - Math.random() * 0.2, life: 1.3 + Math.random() * 0.6, wave: true, size: 240 + Math.random() * 160 });
+      }
     }
     // unheimliche Ereignisse, solange es ruhig ist
     if (this.hEvent) { this.updateHiveEvent(dt); this.hEvent.t -= dt; if (this.hEvent.t <= 0) this.hEvent = null; }
@@ -5929,18 +5974,24 @@ export class ShooterGame implements MiniGame {
           const gl = hivePattern(ctx, 'glanz');
           if (gl) {
             ctx.fillStyle = gl;
-            for (const [half, al] of [[0.45, 0.14], [0.22, 0.18]] as const) {
+            for (const [half, al] of [[0.5, 0.07], [0.36, 0.08], [0.22, 0.09], [0.1, 0.09]] as const) {
               ctx.globalAlpha = al;
               ctx.beginPath(); ctx.moveTo(this.px, this.py); ctx.arc(this.px, this.py, HIVE_LIGHT_R, this.aimA - half, this.aimA + half); ctx.closePath(); ctx.fill();
             }
           }
-          // Adern pochen im Herzschlag – nur im Lichtkreis um den Jäger; mit der Unruhe röter
-          const u = clamp(this.unrest / 100, 0, 1), pulse = this.beatPulse;
-          if (pulse > 0.04) {
-            const ad = hivePattern(ctx, 'adern'), ar = hivePattern(ctx, 'adernRot');
-            ctx.beginPath(); ctx.arc(this.px, this.py, 460, 0, Math.PI * 2);
-            if (ad) { ctx.globalAlpha = 0.5 * pulse * (1 - u); ctx.fillStyle = ad; ctx.fill(); }
-            if (ar && u > 0.05) { ctx.globalAlpha = 0.6 * pulse * u; ctx.fillStyle = ar; ctx.fill(); }
+          // Adern: Wellen laufen als Ringe durchs Netz, einzelne Stellen flackern auf; mit der Unruhe röter
+          const u = clamp(this.unrest / 100, 0, 1), ad = hivePattern(ctx, 'adern'), ar = hivePattern(ctx, 'adernRot');
+          for (const w of this.veinWaves) {
+            if (w.t <= 0) continue;
+            const f = w.t / w.life, path = new Path2D();
+            if (w.wave) {
+              // Ring: wächst nach außen, wird dabei breiter und blasser
+              const r = 30 + f * w.size, bw = 40 + f * 50;
+              path.arc(w.x, w.y, r + bw / 2, 0, Math.PI * 2); path.arc(w.x, w.y, Math.max(0, r - bw / 2), 0, Math.PI * 2, true);
+            } else path.arc(w.x, w.y, w.size, 0, Math.PI * 2);
+            const a = w.wave ? 0.7 * (1 - f) * Math.min(1, f * 6) : 0.5 * Math.sin(Math.PI * f);
+            if (ad) { ctx.globalAlpha = a * (1 - u); ctx.fillStyle = ad; ctx.fill(path); }
+            if (ar && u > 0.05) { ctx.globalAlpha = a * u * 1.2; ctx.fillStyle = ar; ctx.fill(path); }
           }
           ctx.restore();
           return;
@@ -6293,14 +6344,11 @@ export class ShooterGame implements MiniGame {
     g.fillRect(0, 0, this.w, this.h);
     g.globalCompositeOperation = 'destination-out';
     const z = this.zoom, sx = (this.px - this.camX) * z, sy = (this.py - this.camY) * z, a = this.aimA;
-    // Lichtkegel nach vorn: drei Stufen, außen breiter und schwächer
-    const L = HIVE_LIGHT_R * z;
-    for (const [half, al] of [[0.62, 0.4], [0.42, 0.62], [0.26, 0.8]] as const) {
-      const gr = g.createRadialGradient(sx, sy, 0, sx, sy, L);
-      gr.addColorStop(0, `rgba(0,0,0,${al})`); gr.addColorStop(0.6, `rgba(0,0,0,${al * 0.6})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr;
-      g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy, L, a - half, a + half); g.closePath(); g.fill();
-    }
+    // Lichtkegel nach vorn: stufenlos (fertiges Lichtbild, ein Zeichenaufruf)
+    const L = HIVE_LIGHT_R * z, cone = hiveConeSprite(null);
+    g.save(); g.translate(sx, sy); g.rotate(a);
+    g.drawImage(cone, 0, -(HIVE_CONE_H / HIVE_CONE_W) * L / 2, L, (HIVE_CONE_H / HIVE_CONE_W) * L);
+    g.restore();
     // Schein ums Schiff und Licht des Kerns
     // Licht des Kerns nur, wenn man schon nah ist
     const coreK = clamp(1 - Math.hypot(this.fX - this.px, this.fY - this.py) / 1500, 0, 1);
@@ -6377,13 +6425,10 @@ export class ShooterGame implements MiniGame {
         ex.addPath(this.gateShadow({ y: gt.y - sd * 110 }, sd, 0, (x, y) => [x, y]));
         ctx.clip(ex, 'evenodd');
       }
-      const a = this.aimA, L = 560;
-      for (const [half, al] of [[0.55, 0.05], [0.34, 0.07], [0.18, 0.08]] as const) {
-        const gr = ctx.createRadialGradient(this.px, this.py, 10, this.px, this.py, L);
-        gr.addColorStop(0, rgba('#cfe0ff', al * 1.6)); gr.addColorStop(0.5, rgba('#a890e0', al)); gr.addColorStop(1, rgba('#7a5cc0', 0));
-        ctx.fillStyle = gr;
-        ctx.beginPath(); ctx.moveTo(this.px, this.py); ctx.arc(this.px, this.py, L, a - half, a + half); ctx.closePath(); ctx.fill();
-      }
+      // stufenloser Dunst im Kegel (fertiges Lichtbild)
+      const L = 560, haze = hiveConeSprite('c4bff0');
+      ctx.translate(this.px, this.py); ctx.rotate(this.aimA);
+      ctx.drawImage(haze, 0, -(HIVE_CONE_H / HIVE_CONE_W) * L / 2, L, (HIVE_CONE_H / HIVE_CONE_W) * L);
       ctx.restore();
     }
     // Schwebeteilchen: glitzern nur, wo der Scheinwerfer sie trifft (Feld um den Jäger, das beim Fliegen mitwandert)
@@ -6729,6 +6774,9 @@ export class ShooterGame implements MiniGame {
         out.push({ x: b.pts[k][0] - ((by - ay) / l) * sd * (b.hw + 25), y: b.pts[k][1] + ((bx - ax) / l) * sd * (b.hw + 25), img: pick(n), size: 70 + h(n * 2.3) * 40, rot: h(n * 4.1) * Math.PI * 2 });
       }
     }
+    // nichts, dessen Mitte frei im Gang schwebt (z. B. Umweg-Rand, der in den Hauptschlauch fällt)
+    const hw = (y: number) => tubeHw0(t, y), all = () => 1;
+    for (let i = out.length - 1; i >= 0; i--) if (inMaze(t, out[i].x, out[i].y, 12, hw, all)) out.splice(i, 1);
     for (const [i, p] of t.pockets.entries()) if (p.content === 'nest') for (const f of [0.6, 0.85]) {
       const y = p.y + (f - 0.72) * p.r * 2.2;
       out.push({ x: tubeCx(t, y) + p.side * (tubeHw0(t, y) + pocketExtra(p, y) * f), y, img: `hive-brut-${'abc'[(i + Math.round(f * 10)) % 3]}`, size: 110, rot: h(y) * 6 });
