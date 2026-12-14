@@ -546,8 +546,9 @@ function hiveHeart(v: 'a' | 'b'): HTMLCanvasElement | null {
     if (l < 34) px[i + 3] = Math.round(px[i + 3] * Math.max(0, (l - 10) / 24));
   }
   g.putImageData(id, 0, 0);
-  hiveHeartCache.set(v, gpuCopy(c));
-  return c;
+  const cp = gpuCopy(c);
+  hiveHeartCache.set(v, cp);
+  return cp;
 }
 
 /**
@@ -698,6 +699,33 @@ function glowSprite(color: string): HTMLCanvasElement | null {
   GLOW.set(color, c);
   return c;
 }
+/**
+ * Weicher Lichtpunkt als fertiges Bild (je Farbverlauf einmal berechnet, 256 px), Deckkraft über alpha. Ersetzt Verläufe,
+ * die sonst jedes Bild neu angelegt würden: WebKit (iPhone/iPad) reicht jeden an seinen Grafikprozess weiter und gibt
+ * ihn erst bei der Speicherbereinigung frei – über Minuten staut sich das bis zum Stillstand.
+ * stops: [Lage 0–1, CSS-Farbe mit voller Deckkraft des Verlaufs]
+ */
+const DOTS = new Map<string, HTMLCanvasElement>();
+function softDot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, stops: readonly (readonly [number, string])[], alpha = 1): void {
+  if (alpha <= 0.002 || r <= 0 || typeof document === 'undefined') return;
+  const key = stops.map((q) => q.join(' ')).join('|');
+  let c = DOTS.get(key);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!, gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    for (const [o, col] of stops) gr.addColorStop(o, col);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 256);
+    DOTS.set(key, c);
+  }
+  const ga = ctx.globalAlpha;
+  ctx.globalAlpha = ga * Math.min(1, alpha);
+  ctx.drawImage(c, x - r, y - r, r * 2, r * 2);
+  ctx.globalAlpha = ga;
+}
+/** Verlauf von Farbe a (voll) nach Farbe b (durchsichtig), Hex-Farben */
+const dotAB = (a: string, b: string): [number, string][] => [[0, rgba(a, 1)], [1, rgba(b, 0)]];
 /** Nebel: Sichtweite um dein Schiff und um jedes Schutzziel (Spielpunkte) */
 const FOG_SEE = 460, FOG_WARD = 280;
 const RB_SALVO = 6, RB_DMG = 6, RB_LOCK = 2.2, RB_LOCK_P = 0.9, RB_CD = 5.5;
@@ -6578,9 +6606,8 @@ export class ShooterGame implements MiniGame {
       const o = bo(i);
       if (b.box[2] < this.px - R || b.box[0] > this.px + R || b.box[3] < this.py - R || b.box[1] > this.py + R) continue;
       if (b.kind === 'hidden' && o < 0.5) {
-        const [mx, my] = b.mouth, gr = ctx.createRadialGradient(mx, my, 0, mx, my, 60), a = 0.12 + 0.12 * this.beatPulse;
-        gr.addColorStop(0, rgba('#b46bff', a)); gr.addColorStop(1, rgba('#6a2bb0', 0));
-        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(mx, my, 60, 0, Math.PI * 2); ctx.fill();
+        const [mx, my] = b.mouth;
+        softDot(ctx, mx, my, 60, dotAB('#b46bff', '#6a2bb0'), 0.12 + 0.12 * this.beatPulse);
       }
       if (o <= 0.02) continue;
       const hw = b.hw * o, lines = !hiveBaked.saum;
@@ -6604,9 +6631,7 @@ export class ShooterGame implements MiniGame {
         if (f > 0.02) { ctx.strokeStyle = rgba('#b46bff', 0.5 * f * f); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ex, ey, b.endR * o, 0, Math.PI * 2); ctx.stroke(); }
       }
       if (b.kind === 'false') {
-        const gr = ctx.createRadialGradient(ex, ey, 0, ex, ey, 90), a = 0.3 * o * (0.8 + 0.2 * Math.sin(time * 1.7));
-        gr.addColorStop(0, rgba('#ffe2b0', a)); gr.addColorStop(1, rgba('#ff9a5c', 0));
-        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(ex, ey, 90, 0, Math.PI * 2); ctx.fill();
+        softDot(ctx, ex, ey, 90, dotAB('#ffe2b0', '#ff9a5c'), 0.3 * o * (0.8 + 0.2 * Math.sin(time * 1.7)));
       }
     }
     for (const sd of hiveBaked.saum ? [] : [-1, 1]) {
@@ -6636,20 +6661,14 @@ export class ShooterGame implements MiniGame {
       const ca = Math.cos(e.ang), sa = Math.sin(e.ang);
       for (const s of [-1, 1]) {
         const x = e.x + ca * e.r * 0.35 - sa * s * e.r * 0.22, y = e.y + sa * e.r * 0.35 + ca * s * e.r * 0.22;
-        const gr = ctx.createRadialGradient(x, y, 0, x, y, 9);
-        gr.addColorStop(0, rgba('#ff6a9a', b)); gr.addColorStop(1, rgba('#ff6a9a', 0));
-        ctx.fillStyle = gr;
-        ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+        softDot(ctx, x, y, 9, dotAB('#ff6a9a', '#ff6a9a'), b);
       }
     }
     // Funde: Kristallnest (kalt leuchtend) bzw. Wrack (blinkendes Positionslicht)
     for (const rl of this.relics) {
       if (rl.got) continue;
       const cyan = rl.kind === 'kristall', b = cyan ? 0.5 + 0.2 * Math.sin(time * 2) : Math.sin(time * 3) > 0.6 ? 0.9 : 0.15;
-      const r = cyan ? 46 : 26, gr = ctx.createRadialGradient(rl.x, rl.y, 0, rl.x, rl.y, r);
-      gr.addColorStop(0, rgba(cyan ? '#9ff0ff' : '#ffd27a', b)); gr.addColorStop(1, rgba(cyan ? '#5fb4ff' : '#ff9a3c', 0));
-      ctx.fillStyle = gr;
-      ctx.beginPath(); ctx.arc(rl.x, rl.y, r, 0, Math.PI * 2); ctx.fill();
+      softDot(ctx, rl.x, rl.y, cyan ? 46 : 26, cyan ? dotAB('#9ff0ff', '#5fb4ff') : dotAB('#ffd27a', '#ff9a3c'), b);
     }
     // Leuchtknoten: jeder blinkt so oft, wie seine Stelle in der Reihenfolge (1, 2, 3); getroffene leuchten ruhig
     for (const nd of this.nodes) {
@@ -6657,10 +6676,7 @@ export class ShooterGame implements MiniGame {
       let on = nd.lit ? 1 : 0;
       if (!nd.lit) for (let k = 0; k <= nd.step; k++) if (c >= k * 0.36 && c < k * 0.36 + 0.2) on = 1;
       const b = Math.max(on ? (nd.lit ? 0.75 : 0.95) : 0.18, nd.flash * 1.5);
-      const gr = ctx.createRadialGradient(nd.x, nd.y, 0, nd.x, nd.y, 26);
-      gr.addColorStop(0, rgba(nd.lit ? '#9fffc8' : '#9ff0ff', b)); gr.addColorStop(0.4, rgba('#5fb4ff', b * 0.5)); gr.addColorStop(1, rgba('#5fb4ff', 0));
-      ctx.fillStyle = gr;
-      ctx.beginPath(); ctx.arc(nd.x, nd.y, 26, 0, Math.PI * 2); ctx.fill();
+      softDot(ctx, nd.x, nd.y, 26, [[0, rgba(nd.lit ? '#9fffc8' : '#9ff0ff', 1)], [0.4, rgba('#5fb4ff', 0.5)], [1, rgba('#5fb4ff', 0)]], b);
       ctx.fillStyle = rgba('#e8fbff', 0.5 + 0.5 * b);
       ctx.beginPath(); ctx.arc(nd.x, nd.y, 5, 0, Math.PI * 2); ctx.fill();
     }
@@ -6697,19 +6713,13 @@ export class ShooterGame implements MiniGame {
     // Ereignis Schatten: schwaches Gegenlicht hinter der Membran, vor dem sich die Gestalt abzeichnet
     if (ev?.kind === 'schatten') {
       const hw = tubeHw0(T, ev.y), a = Math.sin((1 - ev.t / 3) * Math.PI) * 0.35;
-      const gr = ctx.createRadialGradient(ev.x, ev.y - 20, 0, ev.x, ev.y - 20, hw);
-      gr.addColorStop(0, rgba('#b46bff', a)); gr.addColorStop(1, rgba('#6a2bb0', 0));
-      ctx.fillStyle = gr;
-      ctx.beginPath(); ctx.arc(ev.x, ev.y - 20, hw, 0, Math.PI * 2); ctx.fill();
+      softDot(ctx, ev.x, ev.y - 20, hw, dotAB('#b46bff', '#6a2bb0'), a);
     }
     if (ev?.kind === 'licht') {
       const d = Math.hypot(ev.x - this.px, ev.y - this.py);
       if (d < 380 && ev.t > 0.8) ev.t = 0.8;
       const a = Math.min(1, ev.t / 0.8) * 0.8;
-      const gr = ctx.createRadialGradient(ev.x, ev.y, 0, ev.x, ev.y, 60);
-      gr.addColorStop(0, rgba('#e8f4ff', a)); gr.addColorStop(1, rgba('#7fa8ff', 0));
-      ctx.fillStyle = gr;
-      ctx.beginPath(); ctx.arc(ev.x, ev.y, 60, 0, Math.PI * 2); ctx.fill();
+      softDot(ctx, ev.x, ev.y, 60, dotAB('#e8f4ff', '#7fa8ff'), a);
     }
     ctx.restore();
     // Ereignis: Schatten huscht hinter dem Schließmuskel vorbei (dunkle Gestalt, über die Membran gezogen)
@@ -11642,11 +11652,7 @@ export class ShooterGame implements MiniGame {
     ctx.translate(e.x, e.y);
     ctx.rotate(e.ang + Math.PI / 2);
     // Glimmen unter dem Nest
-    const g = ctx.createRadialGradient(0, 60, 0, 0, 60, 260);
-    g.addColorStop(0, `rgba(${lay.glow},0.18)`);
-    g.addColorStop(1, `rgba(${lay.glow},0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 60, 260, 0, Math.PI * 2); ctx.fill();
+    softDot(ctx, 0, 60, 260, [[0, `rgba(${lay.glow},1)`], [1, `rgba(${lay.glow},0)`]], 0.18);
     for (const [i, m] of lay.mods.entries()) {
       const dead = m.opens.every(([x, y]) => !alive(x, y));
       ctx.globalAlpha = dead ? 0.5 : 1;
@@ -11669,11 +11675,7 @@ export class ShooterGame implements MiniGame {
       if (alive(x, y)) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        const pg = ctx.createRadialGradient(ox, oy, 0, ox, oy, 18);
-        pg.addColorStop(0, `rgba(${lay.glow},${0.35 + 0.25 * Math.sin(t * 3 + x)})`);
-        pg.addColorStop(1, `rgba(${lay.glow},0)`);
-        ctx.fillStyle = pg;
-        ctx.beginPath(); ctx.arc(ox, oy, 18, 0, Math.PI * 2); ctx.fill();
+        softDot(ctx, ox, oy, 18, [[0, `rgba(${lay.glow},1)`], [1, `rgba(${lay.glow},0)`]], 0.35 + 0.25 * Math.sin(t * 3 + x));
         ctx.restore();
       } else {
         ctx.fillStyle = 'rgba(12,8,12,0.85)';
@@ -11734,11 +11736,7 @@ export class ShooterGame implements MiniGame {
       ctx.globalCompositeOperation = 'lighter';
       for (const sd of d.side) {
         const [mx, my] = this.platMuzzle(e, sd);
-        const g = ctx.createRadialGradient(mx, my, 0, mx, my, 6 + 8 * k);
-        g.addColorStop(0, `rgba(${glow[0]},0.9)`);
-        g.addColorStop(1, `rgba(${glow[1]},0)`);
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(mx, my, 6 + 8 * k, 0, Math.PI * 2); ctx.fill();
+        softDot(ctx, mx, my, 6 + 8 * k, [[0, `rgba(${glow[0]},1)`], [1, `rgba(${glow[1]},0)`]], 0.9);
       }
       ctx.restore();
     }
@@ -11749,11 +11747,7 @@ export class ShooterGame implements MiniGame {
     const img = projectileSprite(e.hive!.img), size = 190, col = this.side === 'khaak' ? '180,92,255' : '255,59,74';
     ctx.save();
     ctx.translate(e.x, e.y);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.6);
-    g.addColorStop(0, `rgba(${col},${0.16 + 0.06 * Math.sin(t * 2 + e.x)})`);
-    g.addColorStop(1, `rgba(${col},0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 0, size * 0.6, 0, Math.PI * 2); ctx.fill();
+    softDot(ctx, 0, 0, size * 0.6, [[0, `rgba(${col},1)`], [1, `rgba(${col},0)`]], 0.16 + 0.06 * Math.sin(t * 2 + e.x));
     ctx.rotate(e.ang);
     if (img) {
       ctx.drawImage(img, -size / 2, -size / 2, size, size);
@@ -11792,13 +11786,7 @@ export class ShooterGame implements MiniGame {
       }
     }
     // Glühpunkte an beiden Anschlüssen
-    for (const [px, py] of [[x1, y1], [x2, y2]]) {
-      const gg = ctx.createRadialGradient(px, py, 0, px, py, 7);
-      gg.addColorStop(0, 'rgba(240,210,255,0.9)');
-      gg.addColorStop(1, 'rgba(180,92,255,0)');
-      ctx.fillStyle = gg;
-      ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
-    }
+    for (const [px, py] of [[x1, y1], [x2, y2]]) softDot(ctx, px, py, 7, [[0, 'rgba(240,210,255,1)'], [1, 'rgba(180,92,255,0)']], 0.9);
     ctx.restore();
   }
 
