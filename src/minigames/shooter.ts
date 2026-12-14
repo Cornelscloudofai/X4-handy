@@ -527,27 +527,6 @@ function gpuCopy(src: HTMLCanvasElement): HTMLCanvasElement {
   c.getContext('2d')!.drawImage(src, 0, 0);
   return c;
 }
-/**
- * Hive-Schmuck in Bildschirmgröße (Standard 384 px): die Bilder haben 1024 px, erscheinen aber nur 100–150 Punkte groß
- * (bei dreifacher Pixeldichte ≈ 300–400 Bildpunkte). Volle Größe würde nur Grafikspeicher füllen – läuft der über, lädt
- * das Handy jedes Bild Texturen neu (fast stehendes Bild).
- */
-const hiveSmallCache = new Map<string, HTMLCanvasElement>();
-function hiveSmall(name: string, px = 384): HTMLCanvasElement | null {
-  const key = name + ':' + px, c0 = hiveSmallCache.get(key);
-  if (c0) return c0;
-  const im = projectileSprite(name);
-  if (!im || !im.complete || !im.naturalWidth) return null;
-  const c = document.createElement('canvas'); c.width = c.height = px;
-  const g = c.getContext('2d')!;
-  g.imageSmoothingQuality = 'high';
-  // in zwei Schritten verkleinern (1024 → 512 → 384): schärfer als ein großer Sprung
-  const mid = document.createElement('canvas'); mid.width = mid.height = Math.max(px, im.naturalWidth / 2);
-  const mg = mid.getContext('2d')!; mg.imageSmoothingQuality = 'high'; mg.drawImage(im, 0, 0, mid.width, mid.height);
-  g.drawImage(mid, 0, 0, px, px);
-  hiveSmallCache.set(key, c);
-  return c;
-}
 function hiveHeart(v: 'a' | 'b'): HTMLCanvasElement | null {
   const c0 = hiveHeartCache.get(v);
   if (c0) return c0;
@@ -1555,6 +1534,17 @@ export class ShooterGame implements MiniGame {
   private tissueT = 0;
   /** Raumklang: nächster Tropfen, Knarzen oder Atemzug */
   private ambT = 2;
+  /**
+   * Messanzeige im Hive (vorübergehend, zur Fehlersuche): Bildrate und Zeit je Teil (ms, geglättet); Tippen auf die Anzeige
+   * schaltet der Reihe nach einen Teil ab, um zu sehen, welcher die Bildrate kostet
+   */
+  private perf: Record<string, number> = {};
+  private perfOff = 0;
+  private perfLast = 0;
+  private perfRect: [number, number, number, number] = [0, 0, 0, 0];
+  /** alle Zeichenfunktionen gemessen (ms je Bild, geglättet) – die teuersten stehen in der Anzeige */
+  private perfFn: Record<string, number> = {};
+  private perfHooked = false;
   /** Bildvarianten dieses Flugs: Schlund am Einflug, Herz unter dem Kern */
   private hiveLook: { schlund: 'a' | 'b'; herz: 'a' | 'b' } = { schlund: 'a', herz: 'a' };
   /** Aderwellen: laufen als Ringe von zufälligen Punkten durch das Adernetz (wave) bzw. flackern als Fleck auf */
@@ -2910,6 +2900,7 @@ export class ShooterGame implements MiniGame {
     if (id !== MOUSE_ID && this.pc) { this.pc = false; this.keys.clear(); this.mouseFire = false; }
     if (this.choosing) { this.pickCardAt(x, y); return; }
     // Logbuch: nur ein Tipp auf den Kasten schließt ihn – daneben passiert nichts (kein versehentliches Wegklicken)
+    if (this.tube) { const [qx, qy, qw, qh] = this.perfRect; if (x >= qx && x <= qx + qw && y >= qy && y <= qy + qh) { this.perfOff = (this.perfOff + 1) % ShooterGame.PERF_OFF.length; return; } }
     if (this.logShow?.hold) { const [lx, ly, lw, lh] = this.logRect; if (x >= lx && x <= lx + lw && y >= ly && y <= ly + lh) this.closeLog(); return; }
     if (this.tac) { this.tacTap(x, y); return; }
     const [rx, ry, rw, rh] = this.radarRect;
@@ -6335,7 +6326,7 @@ export class ShooterGame implements MiniGame {
     // Wandschmuck: Kristallgruppen und Brutsäcke, halb ins Gewebe eingewachsen
     for (const d of this.hiveDecor) {
       if (d.y < vy0 - 80 || d.y > vy1 + 80 || d.x < vx0 - 80 || d.x > vx1 + 80) continue;
-      const spr = hiveSmall(d.img);
+      const spr = projectileSprite(d.img);
       if (!spr) continue;
       ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
       ctx.drawImage(spr, -d.size / 2, -d.size / 2, d.size, d.size);
@@ -6345,7 +6336,7 @@ export class ShooterGame implements MiniGame {
     for (const rl of this.relics) {
       if (rl.got || rl.y < vy0 - 80 || rl.y > vy1 + 80) continue;
       // Bilder: Wrackteile der „Kreuzotter“ (je Fragment ein anderes) bzw. Kristallgruppen
-      const spr = hiveSmall(rl.kind === 'kristall' ? `hive-kristall-${'abcd'[Math.floor(hash(rl.y) * 4)]}` : `hive-wrack-${'abcd'[(rl.log ?? 0) % 4]}`);
+      const spr = projectileSprite(rl.kind === 'kristall' ? `hive-kristall-${'abcd'[Math.floor(hash(rl.y) * 4)]}` : `hive-wrack-${'abcd'[(rl.log ?? 0) % 4]}`);
       if (spr) {
         const sz = rl.kind === 'kristall' ? 95 : 140;
         ctx.save(); ctx.translate(rl.x, rl.y); ctx.rotate(hash(rl.y * 1.7) * Math.PI * 2);
@@ -6835,6 +6826,47 @@ export class ShooterGame implements MiniGame {
   }
 
   /** Logbuch eines Fundes: Fenster unten über den Sticks, blendet ein und aus */
+  /** Messanzeige: Zeit seit t0 geglättet unter key ablegen */
+  private perfAdd(key: string, t0: number): void {
+    const v = performance.now() - t0;
+    this.perf[key] = (this.perf[key] ?? v) * 0.9 + v * 0.1;
+  }
+  private static readonly PERF_OFF = ['nichts', 'Umgebung', 'Dunkelheit', 'Lichter', 'Gegner', 'Radar', 'Szene', 'Effekte'];
+  private drawPerf(ctx: CanvasRenderingContext2D, now: number): void {
+    // einmal: jede draw…-Funktion dieses Spiels mit Zeitmessung umhüllen
+    if (!this.perfHooked) {
+      this.perfHooked = true;
+      const proto = Object.getPrototypeOf(this) as Record<string, unknown>, self = this as unknown as Record<string, unknown>;
+      for (const name of Object.getOwnPropertyNames(proto)) {
+        if (!name.startsWith('draw') || name === 'drawPerf' || typeof proto[name] !== 'function') continue;
+        const orig = proto[name] as (...a: unknown[]) => unknown;
+        self[name] = (...a: unknown[]) => { const t0 = performance.now(); const r = orig.apply(this, a); this.perfFn[name] = (this.perfFn[name] ?? 0) + performance.now() - t0; return r; };
+      }
+    }
+    for (const k of Object.keys(this.perfFn)) { this.perf['fn:' + k] = (this.perf['fn:' + k] ?? this.perfFn[k]) * 0.9 + this.perfFn[k] * 0.1; this.perfFn[k] = 0; }
+    const top = Object.keys(this.perf).filter((k) => k.startsWith('fn:')).sort((a, b) => this.perf[b] - this.perf[a]).filter((k) => k !== 'fn:draw').slice(0, 4).map((k) => `${k.slice(3).replace(/^draw/, '')} ${this.perf[k].toFixed(1)}`);
+    const dt = now - this.perfLast; this.perfLast = now;
+    if (dt > 0 && dt < 2000) this.perf.frame = (this.perf.frame ?? dt) * 0.9 + dt * 0.1;
+    const p = this.perf, f = (k: string) => (p[k] ?? 0).toFixed(1);
+    const lines = [
+      `${(1000 / (p.frame || 16)).toFixed(0)} fps · Bild ${f('frame')} ms`,
+      `Logik ${f('upd')} · Hive ${f('hive')} · Gegner-KI ${f('enemyAi')}`,
+      `Umgebung ${f('tube')} · Dunkel ${f('dark')} · Licht ${f('lights')}`,
+      `Gegner ${f('enemies')} · Radar ${f('radar')} · ganz ${f('draw')}`,
+      `Gegner: ${this.enemies.length} · Schüsse: ${this.bullets.length}`,
+      `teuer: ${top.slice(0, 2).join(' · ')}`,
+      `       ${top.slice(2, 4).join(' · ')}`,
+      `aus: ${ShooterGame.PERF_OFF[this.perfOff]} (antippen)`,
+    ];
+    const w = 250, h = 12 + lines.length * 13, x = (this.w - w) / 2, y = TOP + 64;
+    this.perfRect = [x, y, w, h];
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#9ff0c8'; ctx.font = '10.5px monospace'; ctx.textAlign = 'left';
+    lines.forEach((l, i) => ctx.fillText(l, x + 6, y + 14 + i * 13));
+    ctx.restore();
+  }
+
   /** Fragment gelesen: weiterfliegen (Finger und Tasten neu ansetzen, nichts „hängt“) */
   private closeLog(): void {
     if (!this.logShow) return;
@@ -7323,6 +7355,12 @@ export class ShooterGame implements MiniGame {
   // ---------- Ablauf ----------
 
   update(dt: number): void {
+    const p0 = performance.now();
+    this.updateInner(dt);
+    if (this.tube) this.perfAdd('upd', p0);
+  }
+
+  private updateInner(dt: number): void {
     if (this.done) return;
     this.foesOn = foesTest() && hegTest();
     // Tasten anordnen: das Spiel steht still
@@ -7414,7 +7452,7 @@ export class ShooterGame implements MiniGame {
     // freie Sicht oder Karte ohne Eingabe: Jäger bremsen ab und halten die Stelle (der Träger behält seinen Kurs)
     if ((this.camMode !== 'schiff' || this.tac) && !this.joy) { const k = Math.max(0, 1 - dt * 1.2); this.pvx *= k; this.pvy *= k; }
     // Hive: alle Gegner langsamer (Bewegung, Wenden, Takt) – lauernd statt hektisch
-    this.updateEnemies(this.tube ? dt * HIVE_SLOW : dt);
+    { const p0 = performance.now(); this.updateEnemies(this.tube ? dt * HIVE_SLOW : dt); if (this.tube) this.perfAdd('enemyAi', p0); }
     // Schläfer bleiben reglos an der Wand
     if (this.tube) for (const e of this.enemies) if (e.sleep) { e.x = e.sleep.x; e.y = e.sleep.y; e.vx = e.vy = 0; e.ang = e.sleep.ang; e.cd = 1e9; }
     this.updateDying(dt);
@@ -7612,7 +7650,7 @@ export class ShooterGame implements MiniGame {
     // Überleben: Bezugspunkt (Anflug der Wellen, Kamera am Ende) ist der eigene Jäger
     if (this.mission === 'ueberleben') { this.fX = this.px; this.fY = this.py; }
     if (this.wave < 0) return;
-    if (this.tube) { this.updateTube(dt); return; }
+    if (this.tube) { const p0 = performance.now(); this.updateTube(dt); this.perfAdd('hive', p0); return; }
     if (this.mission === 'flucht') {
       this.charge = Math.min(1, this.charge + dt / this.fluchtT);
       // gegen Ende ein Großkampfschiff, das den Sprung verhindern soll
@@ -10647,7 +10685,7 @@ export class ShooterGame implements MiniGame {
     const screenXf = ctx.getTransform();
     // Kampf aus der Spielwelt: die Szene des Sektors dahinter, abgedunkelt; die Kamera verschiebt sie leicht
     const cx = (this.camX + this.w / 2 / this.zoom) / Math.max(1, this.WW), cy = (this.camY + this.h / 2 / this.zoom) / Math.max(1, this.WH);
-    const scene = !!this.place?.draw?.(ctx, this.w, this.h, clamp(cx * 2 - 1, -1, 1) * 0.7, clamp(cy * 2 - 1, -1, 1) * 0.7, t);
+    const scene = !(this.tube && this.perfOff === 6) && !!this.place?.draw?.(ctx, this.w, this.h, clamp(cx * 2 - 1, -1, 1) * 0.7, clamp(cy * 2 - 1, -1, 1) * 0.7, t);
     if (scene) {
       ctx.fillStyle = 'rgba(2,4,8,0.42)';
       ctx.fillRect(0, 0, this.w, this.h);
@@ -10668,7 +10706,8 @@ export class ShooterGame implements MiniGame {
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
     // Rand des Spielfelds (im Hive die Wände des Schlauchs)
-    if (this.tube) this.drawTube(ctx, t);
+    const pd0 = performance.now();
+    if (this.tube && this.perfOff !== 1) { const p0 = performance.now(); this.drawTube(ctx, t); this.perfAdd('tube', p0); }
     else {
       ctx.strokeStyle = 'rgba(110,220,205,0.12)';
       ctx.setLineDash([6, 10]);
@@ -10701,7 +10740,7 @@ export class ShooterGame implements MiniGame {
     // Staffel im Flug über dem eigenen Schiff (ohne Träger auch beim Start, den es dann nicht gibt)
     for (const w of this.wings) if (w.state === 'fly' || w.state === 'home' || (!this.ship.hullLayer && (w.state === 'in' || w.state === 'out'))) this.drawWing(ctx, w, t);
     this.drawClusterMass(ctx, t);
-    for (const e of this.enemies) if (!this.inBack(e)) this.drawEnemy(ctx, e, t);
+    { const p0 = performance.now(); if (!this.tube || this.perfOff !== 4) for (const e of this.enemies) if (!this.inBack(e)) this.drawEnemy(ctx, e, t); if (this.tube) this.perfAdd('enemies', p0); }
     this.drawEngineGlows(ctx, 1);
     this.drawTargetMarks(ctx, t);
     this.drawRocketLocks(ctx, t);
@@ -10710,17 +10749,23 @@ export class ShooterGame implements MiniGame {
     this.drawIons(ctx);
     this.drawZaps(ctx);
     // Hive: Dunkelheit über Wänden und Schiffen, Lichtkegel des Jägers; darüber leuchten Adern, Schläferaugen und Funde
-    if (this.tube) { this.drawHiveDark(ctx, screenXf); this.drawHiveLights(ctx, t); }
+    if (this.tube) {
+      let p0 = performance.now();
+      if (this.perfOff !== 2) this.drawHiveDark(ctx, screenXf);
+      this.perfAdd('dark', p0); p0 = performance.now();
+      if (this.perfOff !== 3) this.drawHiveLights(ctx, t);
+      this.perfAdd('lights', p0);
+    }
     // Geschosse über den Schiffen: die Türme liegen oben auf dem Rumpf, ihre Schüsse fliegen darüber hinweg
     this.drawShots(ctx);
     if (this.outcome !== 'player') { this.drawLock(ctx); this.drawMissileWarn(ctx, t); }
-    this.fx.draw(ctx);
+    if (!(this.tube && this.perfOff === 7)) this.fx.draw(ctx);
     this.floats.draw(ctx);
     ctx.restore();
     this.drawFog(ctx, t);
     this.drawShotsInFog(ctx);
     this.drawIndicators(ctx);
-    this.drawRadar(ctx);
+    { const p0 = performance.now(); if (!this.tube || this.perfOff !== 5) this.drawRadar(ctx); if (this.tube) this.perfAdd('radar', p0); }
     this.drawHullBars(ctx);
     this.drawControls(ctx, t);
     if (this.school) this.school.drawHud(ctx); else this.drawProgress(ctx);
@@ -10745,6 +10790,7 @@ export class ShooterGame implements MiniGame {
     }
     if (this.choosing) this.drawCards(ctx);
     if (this.layEdit) this.drawLayout(ctx, t);
+    if (this.tube) { this.perfAdd('draw', pd0); this.drawPerf(ctx, now); }
   }
 
   /**
@@ -11162,7 +11208,7 @@ export class ShooterGame implements MiniGame {
     ctx.translate(k.x, k.y);
     ctx.rotate(k.rot);
     // Gestein; bei den Kha'ak wachsen lila Kristalle darauf (nur dort)
-    const kh = this.side === 'khaak', hiveImg = this.tube ? hiveSmall(`hive-kristall-${'abcd'[Math.floor(k.rot * 7) % 4]}`) : null;
+    const kh = this.side === 'khaak', hiveImg = this.tube ? projectileSprite(`hive-kristall-${'abcd'[Math.floor(k.rot * 7) % 4]}`) : null;
     // im Hive: Kristallsperren aus Hive-Kristallen statt Gestein
     if (hiveImg) {
       const size = k.r * 2.5;
@@ -11824,7 +11870,7 @@ export class ShooterGame implements MiniGame {
     if (e.boje) { this.drawBuoy(ctx, e, t); return; }
     // Hive: Schläfer liegen eingesponnen im Kokon (Bug zur Gangmitte); beim Aufwachen reißt er auf
     if (this.tube && e.sleep) {
-      const v = Math.floor(Math.abs(e.sleep.x * 0.37 + e.sleep.y * 0.11)) % 2, coc = hiveSmall(v ? 'hive-kokon-b' : 'hive-kokon-a');
+      const v = Math.floor(Math.abs(e.sleep.x * 0.37 + e.sleep.y * 0.11)) % 2, coc = projectileSprite(v ? 'hive-kokon-b' : 'hive-kokon-a');
       if (coc) {
         const sz = e.r * 6.5 * (1 + 0.02 * Math.sin(t * 1.3 + e.sleep.y));
         ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.sleep.ang + (v ? Math.PI / 2 : 0));
