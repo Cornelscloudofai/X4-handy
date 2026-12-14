@@ -409,10 +409,9 @@ const hiveBaked: Partial<Record<'wand' | 'boden' | 'saum' | 'verwachsung' | 'ade
 function bakeHiveTex(): void {
   const wand = hiveTex[hiveSel.wand], boden = hiveTex[hiveSel.boden], { adern, adernBoden } = hiveTex;
   if (!wand || !boden || !adern || !adernBoden || hiveBaked.wand) return;
-  // in 2048 px angelegt: beim Zeichnen wird dann nur verkleinert (Mipmaps, günstig) – vergrößerte Muster rechnet der
-  // Browser bei hoher Glättung bikubisch (16 Zugriffe je Bildpunkt), das schafft die Grafikkarte über den ganzen Schirm nicht
+  // in Originalgröße (Grafikspeicher sparen); gezeichnet wird bilinear (Glättung „mittel“ im Hive), nie bikubisch
   const bake = (base: HTMLImageElement, add: [HTMLImageElement, number, number][]) => {
-    const c = document.createElement('canvas'); c.width = HIVE_BAKE; c.height = HIVE_BAKE;
+    const c = document.createElement('canvas'); c.width = base.width; c.height = base.height;
     const g = c.getContext('2d')!;
     g.imageSmoothingQuality = 'high';
     g.drawImage(base, 0, 0, c.width, c.height);
@@ -447,7 +446,7 @@ function bakeHiveTex(): void {
     px[i] = 235; px[i + 1] = 215; px[i + 2] = 255; px[i + 3] = Math.round(255 * a * a);
   }
   gg.putImageData(id, 0, 0);
-  hiveBaked.glanz = gc;
+  hiveBaked.glanz = gpuCopy(gc);
 }
 /** Verwachsung: Plattengewebe als runde Scheibe, die nach außen weich ausläuft (über der Stelle, an der der Schlauch zu ist) */
 function bakeHiveSeal(): void {
@@ -498,7 +497,7 @@ function loadHiveTex(): void {
   }
 }
 /** Weltgröße einer Kachel (Spielpunkte) und Höhe des Saums */
-const HIVE_TILE = { wand: 620, boden: 760, adern: 620, adernRot: 620, glanz: 620, kernboden: 760 }, HIVE_SAUM_H = 120, HIVE_BAKE = 2048;
+const HIVE_TILE = { wand: 620, boden: 760, adern: 620, adernRot: 620, glanz: 620, kernboden: 760 }, HIVE_SAUM_H = 120;
 type HivePatKey = 'wand' | 'boden' | 'adern' | 'adernRot' | 'glanz' | 'kernboden';
 let hivePat = new WeakMap<CanvasRenderingContext2D, Partial<Record<HivePatKey, CanvasPattern | null>>>();
 /** Kachelmuster in Weltkoordinaten (fest im Raum, unabhängig von Bewegung und Atmen der Wände) */
@@ -519,12 +518,42 @@ function hivePattern(ctx: CanvasRenderingContext2D, k: HivePatKey): CanvasPatter
  * zusammengesetzt, sobald beide Bilder geladen sind
  */
 const hiveHeartCache = new Map<string, HTMLCanvasElement>();
+/**
+ * Kopie in eine gewöhnliche Zeichenfläche: Flächen, aus denen Pixel gelesen wurden, liegen im Hauptspeicher und würden
+ * beim Zeichnen womöglich jedes Bild neu zur Grafikkarte geladen
+ */
+function gpuCopy(src: HTMLCanvasElement): HTMLCanvasElement {
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  c.getContext('2d')!.drawImage(src, 0, 0);
+  return c;
+}
+/**
+ * Hive-Schmuck in Bildschirmgröße (Standard 384 px): die Bilder haben 1024 px, erscheinen aber nur 100–150 Punkte groß
+ * (bei dreifacher Pixeldichte ≈ 300–400 Bildpunkte). Volle Größe würde nur Grafikspeicher füllen – läuft der über, lädt
+ * das Handy jedes Bild Texturen neu (fast stehendes Bild).
+ */
+const hiveSmallCache = new Map<string, HTMLCanvasElement>();
+function hiveSmall(name: string, px = 384): HTMLCanvasElement | null {
+  const key = name + ':' + px, c0 = hiveSmallCache.get(key);
+  if (c0) return c0;
+  const im = projectileSprite(name);
+  if (!im || !im.complete || !im.naturalWidth) return null;
+  const c = document.createElement('canvas'); c.width = c.height = px;
+  const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  // in zwei Schritten verkleinern (1024 → 512 → 384): schärfer als ein großer Sprung
+  const mid = document.createElement('canvas'); mid.width = mid.height = Math.max(px, im.naturalWidth / 2);
+  const mg = mid.getContext('2d')!; mg.imageSmoothingQuality = 'high'; mg.drawImage(im, 0, 0, mid.width, mid.height);
+  g.drawImage(mid, 0, 0, px, px);
+  hiveSmallCache.set(key, c);
+  return c;
+}
 function hiveHeart(v: 'a' | 'b'): HTMLCanvasElement | null {
   const c0 = hiveHeartCache.get(v);
   if (c0) return c0;
   const heart = projectileSprite(`hive-herz-${v}`), crown = projectileSprite('hive-adernkranz');
   if (!heart || !crown || !heart.complete || !crown.complete) return null;
-  const n = 1536, c = document.createElement('canvas'); c.width = c.height = n;
+  const n = 1024, c = document.createElement('canvas'); c.width = c.height = n;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.imageSmoothingQuality = 'high';
   g.translate(n / 2, n / 2);
@@ -538,7 +567,7 @@ function hiveHeart(v: 'a' | 'b'): HTMLCanvasElement | null {
     if (l < 34) px[i + 3] = Math.round(px[i + 3] * Math.max(0, (l - 10) / 24));
   }
   g.putImageData(id, 0, 0);
-  hiveHeartCache.set(v, c);
+  hiveHeartCache.set(v, gpuCopy(c));
   return c;
 }
 
@@ -6306,7 +6335,7 @@ export class ShooterGame implements MiniGame {
     // Wandschmuck: Kristallgruppen und Brutsäcke, halb ins Gewebe eingewachsen
     for (const d of this.hiveDecor) {
       if (d.y < vy0 - 80 || d.y > vy1 + 80 || d.x < vx0 - 80 || d.x > vx1 + 80) continue;
-      const spr = projectileSprite(d.img);
+      const spr = hiveSmall(d.img);
       if (!spr) continue;
       ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
       ctx.drawImage(spr, -d.size / 2, -d.size / 2, d.size, d.size);
@@ -6316,7 +6345,7 @@ export class ShooterGame implements MiniGame {
     for (const rl of this.relics) {
       if (rl.got || rl.y < vy0 - 80 || rl.y > vy1 + 80) continue;
       // Bilder: Wrackteile der „Kreuzotter“ (je Fragment ein anderes) bzw. Kristallgruppen
-      const spr = projectileSprite(rl.kind === 'kristall' ? `hive-kristall-${'abcd'[Math.floor(hash(rl.y) * 4)]}` : `hive-wrack-${'abcd'[(rl.log ?? 0) % 4]}`);
+      const spr = hiveSmall(rl.kind === 'kristall' ? `hive-kristall-${'abcd'[Math.floor(hash(rl.y) * 4)]}` : `hive-wrack-${'abcd'[(rl.log ?? 0) % 4]}`);
       if (spr) {
         const sz = rl.kind === 'kristall' ? 95 : 140;
         ctx.save(); ctx.translate(rl.x, rl.y); ctx.rotate(hash(rl.y * 1.7) * Math.PI * 2);
@@ -11133,7 +11162,7 @@ export class ShooterGame implements MiniGame {
     ctx.translate(k.x, k.y);
     ctx.rotate(k.rot);
     // Gestein; bei den Kha'ak wachsen lila Kristalle darauf (nur dort)
-    const kh = this.side === 'khaak', hiveImg = this.tube ? projectileSprite(`hive-kristall-${'abcd'[Math.floor(k.rot * 7) % 4]}`) : null;
+    const kh = this.side === 'khaak', hiveImg = this.tube ? hiveSmall(`hive-kristall-${'abcd'[Math.floor(k.rot * 7) % 4]}`) : null;
     // im Hive: Kristallsperren aus Hive-Kristallen statt Gestein
     if (hiveImg) {
       const size = k.r * 2.5;
@@ -11795,7 +11824,7 @@ export class ShooterGame implements MiniGame {
     if (e.boje) { this.drawBuoy(ctx, e, t); return; }
     // Hive: Schläfer liegen eingesponnen im Kokon (Bug zur Gangmitte); beim Aufwachen reißt er auf
     if (this.tube && e.sleep) {
-      const v = Math.floor(Math.abs(e.sleep.x * 0.37 + e.sleep.y * 0.11)) % 2, coc = projectileSprite(v ? 'hive-kokon-b' : 'hive-kokon-a');
+      const v = Math.floor(Math.abs(e.sleep.x * 0.37 + e.sleep.y * 0.11)) % 2, coc = hiveSmall(v ? 'hive-kokon-b' : 'hive-kokon-a');
       if (coc) {
         const sz = e.r * 6.5 * (1 + 0.02 * Math.sin(t * 1.3 + e.sleep.y));
         ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.sleep.ang + (v ? Math.PI / 2 : 0));
