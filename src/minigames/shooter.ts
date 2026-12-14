@@ -6,6 +6,7 @@
 // Gegner: Jäger, Kanonenboote, Raketenboote (Raketen abschießbar), Schildträger; Xenon N, M und
 // Schirmdrohnen; zum Schluss ein Boss mit Geschütztürmen. Abschnitte mit Asteroiden (Deckung) oder Minen.
 // Endlos-Modus: Wellen ohne Ende, alle fünf Wellen ein Boss.
+import { hiveGL, TriBuf, HIVE_GL_WAVES } from './hiveGL';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
 import { playGameTrack, playOneOf, type GameTrack, type LoopPoints } from '../audio/music';
@@ -580,6 +581,28 @@ function hiveConeSprite(tint: string | null): HTMLCanvasElement {
   return c;
 }
 /** Bodenmuster mit Tiefenversatz: läuft beim Fliegen um 15 % langsamer mit als die Wände – der Boden liegt tiefer */
+/**
+ * Saum entlang einer Kante: ruft emit je Stück mit Anfang, Richtung, Normale ins Innere, Länge, Musterlage und Deckkraft.
+ * byY: Musterlage nach der Höhe (Hauptwände – fest im Raum), sonst nach der Weglänge ab dem Anfang
+ */
+function saumWalk(pts: [number, number][], tw: number, cx: (x: number, y: number) => [number, number], skip: (x: number, y: number) => boolean, byY: boolean, fade: ((y: number) => number) | undefined,
+  emit: (x0: number, y0: number, tx: number, ty: number, nx: number, ny: number, len: number, seg: number, al: number) => void): void {
+  let u = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+    if (len < 0.5) continue;
+    const seg = byY ? ((y0 % tw) + tw) % tw : u; u += len;
+    if (skip((x0 + x1) / 2, (y0 + y1) / 2)) continue;
+    const al = fade ? fade((y0 + y1) / 2) : 1;
+    if (al <= 0.02) continue;
+    const tx = dx / len, ty = dy / len;
+    // Normale ins Innere (zur Gangmitte)
+    let nx = -ty, ny = tx;
+    const [mx, my] = cx((x0 + x1) / 2, (y0 + y1) / 2);
+    if ((mx - x0) * nx + (my - y0) * ny < 0) { nx = -nx; ny = -ny; }
+    emit(x0, y0, tx, ty, nx, ny, len, seg, al);
+  }
+}
 function hiveFloorPattern(ctx: CanvasRenderingContext2D, camX: number, camY: number): CanvasPattern | null {
   const pt = hivePattern(ctx, 'boden'), im = hiveBaked.boden;
   if (pt && im) pt.setTransform(new DOMMatrix().translate(camX * 0.15, camY * 0.15).scale(HIVE_TILE.boden / im.width));
@@ -6014,6 +6037,9 @@ export class ShooterGame implements MiniGame {
     // Kacheln und Saum: bilinear mit Mipmaps (bei „hoch“ rechnet der Browser vergrößerte Muster bikubisch – über den ganzen
     // Bildschirm zu teuer); die Kacheln sind so groß angelegt, dass sie fast immer nur verkleinert werden
     ctx.imageSmoothingQuality = 'medium';
+    // Hive-Inneres auf der Grafikkarte (WebGL-Ebene unter dieser Fläche): Boden, Kern, Herz, Wände, Saum, Gänge
+    if (this.glOn) this.drawTubeGL(ctx, vx0, vy0, vx1, vy1);
+    else {
     // Innenraum: dunkel, oberhalb der Öffnung (darunter bleibt der freie Raum mit Sternen)
     const yIn = Math.min(vy1, T.entryY + 40);
     if (yIn > vy0) {
@@ -6074,6 +6100,7 @@ export class ShooterGame implements MiniGame {
         }
       }
     }
+    }
     // Wände: links und rechts der Mittellinie bis an den Bildrand, die Kuppel oben
     const ys: number[] = [], step = 14, yA = Math.floor(vy0 / 14) * 14, yB = Math.min(vy1, T.entryY + 160);
     for (let y = yA; y <= yB; y += step) ys.push(y);
@@ -6088,6 +6115,7 @@ export class ShooterGame implements MiniGame {
       // Wand: festes, organisches Gewebe – dunkel in der Tiefe, zum Saum hin violett, mit Zellen und Glutpunkten.
       // Sparsam gezeichnet: die Tiefe als breite, weiche Striche entlang des Saums (statt je Streifen einen Verlauf), alle
       // Zellen in einem Pfad, die glimmenden als fertiges Glutbild
+      if (!this.glOn) {
       const wallPat = hivePattern(ctx, 'wand');
       const wallFill = (pts: [number, number][], edgeX: number) => {
         ctx.save();
@@ -6185,20 +6213,8 @@ export class ShooterGame implements MiniGame {
         const H = HIVE_SAUM_H, tw = (saum.width / saum.height) * H, k = saum.width / tw;
         // byY: Musterlage nach der Höhe (Hauptwände – fest im Raum, rutscht nicht mit, wenn das Bild weiterwandert),
         // sonst nach der Weglänge ab dem festen Anfang (Nebengänge, Endkammern)
-        const strip = (pts: [number, number][], cx: (x: number, y: number) => [number, number], skip: (x: number, y: number) => boolean, byY = false, fade?: (y: number) => number) => {
-          let u = 0;
-          for (let i = 0; i < pts.length - 1; i++) {
-            const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
-            if (len < 0.5) continue;
-            const seg = byY ? ((y0 % tw) + tw) % tw : u; u += len;
-            if (skip((x0 + x1) / 2, (y0 + y1) / 2)) continue;
-            const al = fade ? fade((y0 + y1) / 2) : 1;
-            if (al <= 0.02) continue;
-            const tx = dx / len, ty = dy / len;
-            // Normale ins Innere (zur Gangmitte)
-            let nx = -ty, ny = tx;
-            const [mx, my] = cx((x0 + x1) / 2, (y0 + y1) / 2);
-            if ((mx - x0) * nx + (my - y0) * ny < 0) { nx = -nx; ny = -ny; }
+        const strip = (pts: [number, number][], cx: (x: number, y: number) => [number, number], skip: (x: number, y: number) => boolean, byY = false, fade?: (y: number) => number) =>
+          saumWalk(pts, tw, cx, skip, byY, fade, (x0, y0, tx, ty, nx, ny, len, seg, al) => {
             let sx = (seg % tw) * k, rest = len + 1.5, off = 0;
             ctx.save();
             ctx.globalAlpha = al;
@@ -6209,8 +6225,7 @@ export class ShooterGame implements MiniGame {
               rest -= w; off += w; sx = 0;
             }
             ctx.restore();
-          }
-        };
+          });
         const mid = (_x: number, y: number): [number, number] => [tubeCx(T, Math.min(y, T.entryY)), y];
         // an Verwachsungen kein Saum: dort stoßen die Wände massiv zusammen (sonst sähe es aus wie ein weicher Durchgang)
         const sealed = (y: number) => !this.hiveEsc && T.seals.some((z) => Math.abs(y - z) < 90);
@@ -6252,6 +6267,7 @@ export class ShooterGame implements MiniGame {
       // Kuppel oberhalb der Kammer
       // (über der Kuppel ist alles Wand: die Wandflächen reichen bis an den Bildrand)
       if (vy0 < T.capY && !hiveBaked.wand) { ctx.fillStyle = '#0c0517'; ctx.fillRect(vx0, vy0, vx1 - vx0, T.capY - vy0 + 2); }
+      }
       // verschlossene Kammern: schimmernde Membran über der Öffnung (dahinter dunkel die Kammer)
       for (const [i, p] of T.pockets.entries()) {
         if (this.pocketOpen[i] || p.y + p.r < vy0 || p.y - p.r > vy1) continue;
@@ -6465,10 +6481,130 @@ export class ShooterGame implements MiniGame {
    * Stufen), ein Schein rund ums Schiff und das Licht des Kerns. Bei der Flucht glüht der Hive – dann weniger dunkel.
    */
   private darkCv: HTMLCanvasElement | null = null;
+  /** Umgebung dieses Bild auf der WebGL-Ebene */
+  private glOn = false;
   /**
    * Fläche hinter einem Schließmuskel (Seite sd: 1 = darüber, -1 = darunter): ferner Bogen des Muskelrings, dann den
    * Wänden entlang (um grow nach außen erweitert) bis 1 400 Punkte weit; to: Welt → Zielkoordinaten
    */
+  /** Hive-Inneres auf der WebGL-Ebene (nur, wenn glOn): Geometrie und Werte je Bild zusammenstellen und zeichnen */
+  private glTris = { floor: new TriBuf(), saum: new TriBuf(), saumOut: new TriBuf() };
+  private glEdges = new Float32Array(1024);
+  private glWaves = new Float32Array(HIVE_GL_WAVES * 4);
+  private glWaveA = new Float32Array(HIVE_GL_WAVES * 2);
+  private drawTubeGL(ctx: CanvasRenderingContext2D, vx0: number, vy0: number, vx1: number, vy1: number): void {
+    const T = this.tube!, gl = hiveGL(), time = this.time;
+    const { wand, boden, glanz, adern, adernRot, saum } = hiveBaked;
+    if (!gl || !wand || !boden || !glanz || !adern || !adernRot || !saum) return;
+    const m = ctx.getTransform(), bo = (i: number) => this.branchOpen[i] ?? 0;
+    // Wandkanten (wie in 2D: Stützstellen alle 14 Punkte, unter der Öffnung weicht die Außenhülle zurück)
+    const step = 14, yA = Math.floor(vy0 / step) * step, yB = Math.min(vy1, T.entryY + 160);
+    const n = yB > yA ? Math.floor((yB - yA) / step) + 1 : 0;
+    if (this.glEdges.length < n * 4) this.glEdges = new Float32Array(n * 8);
+    const E = this.glEdges, L: [number, number][] = [], R: [number, number][] = [];
+    for (let k = 0; k < n; k++) {
+      const y = yA + k * step, out = y > T.entryY ? (y - T.entryY) * 2.2 : 0, yy = Math.min(y, T.entryY), cx = tubeCx(T, yy);
+      const xl = cx - this.sideAt(yy, -1, true) - out, xr = cx + this.sideAt(yy, 1, true) + out;
+      // Schatten am Wandfuß nur im Hauptschlauch, nicht über Gangmündungen
+      const foot = (x: number) => (y >= T.capY && y <= T.entryY && inBranch(T, x, y, -30, bo) < 0 ? 1 : 0);
+      E[k * 4] = xl; E[k * 4 + 1] = xr; E[k * 4 + 2] = foot(xl); E[k * 4 + 3] = foot(xr);
+      L.push([xl, y]); R.push([xr, y]);
+    }
+    // Aderwellen: Ringe (oder Flecken) mit Deckkraft lila/rot je nach Unruhe
+    const u = clamp(this.unrest / 100, 0, 1), W = this.glWaves, WA = this.glWaveA;
+    let wn = 0;
+    for (const w of this.veinWaves) {
+      if (w.t <= 0 || wn >= HIVE_GL_WAVES) continue;
+      const f = w.t / w.life, a = w.wave ? 0.7 * (1 - f) * Math.min(1, f * 6) : 0.5 * Math.sin(Math.PI * f);
+      let outer = w.size, inner = -1;
+      if (w.wave) { const r = 30 + f * w.size, bw = 40 + f * 50; outer = r + bw / 2; inner = Math.max(0, r - bw / 2); }
+      W[wn * 4] = w.x; W[wn * 4 + 1] = w.y; W[wn * 4 + 2] = outer; W[wn * 4 + 3] = inner;
+      WA[wn * 2] = a * (1 - u); WA[wn * 2 + 1] = u > 0.05 ? a * u * 1.2 : 0;
+      wn++;
+    }
+    // Kernschein und Herz
+    const beat = 0.5 + 0.5 * Math.sin(time * (this.hiveEsc ? 7 : 2.4)), KR = 700;
+    const glowOn = Math.abs(this.fY - (vy0 + vy1) / 2) < KR + (vy1 - vy0);
+    const core = this.enemies.find((q) => q.nest);
+    const heartImg = core && Math.abs(core.y - (vy0 + vy1) / 2) < 1400 ? hiveHeart(this.hiveLook.herz) : null;
+    // Saum: Stücke entlang der Kanten als Vierecke mit Bildausschnitt
+    const tr = this.glTris;
+    tr.floor.reset(); tr.saum.reset(); tr.saumOut.reset();
+    const H = HIVE_SAUM_H, tw = (saum.width / saum.height) * H, k = saum.width / tw;
+    const pieces = (buf: TriBuf) => (x0: number, y0: number, tx: number, ty: number, nx: number, ny: number, len: number, seg: number, al: number) => {
+      let sx = (seg % tw) * k, rest = len + 1.5, off = 0;
+      const P = (lx: number, ly: number): [number, number] => [x0 + tx * lx - nx * ly, y0 + ty * lx - ny * ly];
+      while (rest > 0.01) {
+        const w = Math.min(rest, (saum.width - sx) / k), u0 = sx / saum.width, u1 = (sx + w * k) / saum.width;
+        const a = P(off, -H * 0.55), b = P(off + w + 0.6, -H * 0.55), c = P(off + w + 0.6, H * 0.45), d = P(off, H * 0.45);
+        buf.quad(a[0], a[1], u0, 0, b[0], b[1], u1, 0, c[0], c[1], u1, 1, d[0], d[1], u0, 1, al);
+        rest -= w; off += w; sx = 0;
+      }
+    };
+    const mid = (_x: number, y: number): [number, number] => [tubeCx(T, Math.min(y, T.entryY)), y];
+    const sealed = (y: number) => !this.hiveEsc && T.seals.some((z) => Math.abs(y - z) < 90);
+    const sealFade = (y: number) => (this.hiveEsc ? 1 : T.seals.reduce((mm, z) => Math.min(mm, clamp((Math.abs(y - z) - 90) / 220, 0, 1)), 1));
+    const inB = (x: number, y: number) => inBranch(T, x, y, -14, bo) >= 0 || y > T.entryY || sealed(y);
+    saumWalk(L.filter((q) => q[1] >= T.capY), tw, mid, inB, true, sealFade, pieces(tr.saum));
+    saumWalk(R.filter((q) => q[1] >= T.capY), tw, mid, inB, true, sealFade, pieces(tr.saum));
+    // Nebengänge: Boden als Band mit runden Gelenken, Saum nur außerhalb des Hauptschlauchs
+    const hwIn = (y: number, sd: -1 | 1) => this.sideAt(y, sd, true);
+    for (const [i, b] of T.branches.entries()) {
+      const o = bo(i);
+      if (o <= 0.02 || b.box[2] < vx0 || b.box[0] > vx1 || b.box[3] < vy0 || b.box[1] > vy1) continue;
+      const hw = b.hw * o, seg = Math.max(12, Math.min(40, Math.ceil(hw / 4)));
+      for (let kk = 0; kk < b.pts.length; kk++) {
+        const [x0, y0] = b.pts[kk];
+        tr.floor.disc(x0, y0, hw, seg);
+        const nx = b.pts[kk + 1];
+        if (!nx) continue;
+        const dx = nx[0] - x0, dy = nx[1] - y0, l = Math.hypot(dx, dy) || 1, ox = (-dy / l) * hw, oy = (dx / l) * hw;
+        tr.floor.quad(x0 + ox, y0 + oy, 0, 0, nx[0] + ox, nx[1] + oy, 0, 0, nx[0] - ox, nx[1] - oy, 0, 0, x0 - ox, y0 - oy, 0, 0, 1);
+      }
+      const end = b.pts[b.pts.length - 1];
+      if (b.endR) tr.floor.disc(end[0], end[1], b.endR * o, 48);
+      for (const sd of [-1, 1]) {
+        const off: [number, number][] = b.pts.map(([px, py], kk) => {
+          const [ax, ay] = b.pts[Math.max(0, kk - 1)], [bx, by] = b.pts[Math.min(b.pts.length - 1, kk + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
+          return [px - ((by - ay) / l) * sd * hw, py + ((bx - ax) / l) * sd * hw];
+        });
+        const pts: [number, number][] = [];
+        off.forEach((q, kk) => { pts.push(q); const nx = off[kk + 1]; if (nx) pts.push([(q[0] + nx[0]) / 2, (q[1] + nx[1]) / 2]); });
+        const near = (x: number, y: number): [number, number] => { let best = b.pts[0], bd = Infinity; for (const q of b.pts) { const d = (q[0] - x) ** 2 + (q[1] - y) ** 2; if (d < bd) { bd = d; best = q; } } return [best[0], best[1]]; };
+        saumWalk(pts, tw, near, (x, y) => inTubeAt(T, x, y, hwIn), false, undefined, pieces(tr.saumOut));
+      }
+      if (b.endR) {
+        const [ex, ey] = end, R0 = b.endR * o, nn = Math.max(12, Math.ceil(R0 / 14)), ring: [number, number][] = [];
+        for (let kk = 0; kk <= nn * 2; kk++) { const a = (kk / (nn * 2)) * Math.PI * 2; ring.push([ex + Math.cos(a) * R0, ey + Math.sin(a) * R0]); }
+        saumWalk(ring, tw, () => [ex, ey], (x, y) => nearBranchCorridor(b, x, y, hw), false, undefined, pieces(tr.saumOut));
+      }
+    }
+    const kern = hiveTex.kernboden;
+    gl.render({
+      W: ctx.canvas.width, H: ctx.canvas.height, s: m.a, ox: m.e, oy: m.f,
+      box: [vx0, vy0, vx1, vy1], camX: this.camX, camY: this.camY,
+      entryY: T.entryY, coreY: T.coreY, capY: T.capY,
+      edgeY0: yA, edgeStep: step, edgeN: n, edges: E,
+      light: [this.px, this.py, this.aimA, HIVE_LIGHT_R],
+      waveN: wn, waves: W, waveA: WA,
+      glow: [this.fX, this.fY, KR, glowOn ? 0.16 + 0.07 * beat : 0],
+      heart: heartImg && core ? [core.x, core.y, 1300 * (1 + 0.03 * this.beatPulse)] : null,
+      floor: tr.floor.data, floorN: tr.floor.n, saum: tr.saum.data, saumN: tr.saum.n, saumOut: tr.saumOut.data, saumOutN: tr.saumOut.n,
+    }, { wand, boden, glanz, adern, adernRot, saum, kernboden: kern?.complete ? kern : null, heart: heartImg });
+    // Sporen: schweben und glimmen – nur im Schlauch (über der WebGL-Ebene würden sie sonst auf den Wänden liegen)
+    const hash = (q: number) => { const v = Math.sin(q * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    const yIn = Math.min(vy1, T.entryY + 40), cell = 150;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let gy = Math.floor(vy0 / cell); gy <= Math.ceil(Math.min(yIn, vy1) / cell); gy++) for (let gx = Math.floor(vx0 / cell); gx <= Math.ceil(vx1 / cell); gx++) {
+      const h = hash(gx * 73 + gy * 151), x = (gx + hash(gx * 11 + gy)) * cell + Math.sin(time * 0.4 + h * 9) * 18, y = (gy + hash(gy * 7 + gx * 3)) * cell + Math.cos(time * 0.3 + h * 5) * 14;
+      if (y < T.coreY + 320 || !inTubeAt(T, x, y, hwIn)) continue;
+      ctx.fillStyle = rgba(h < 0.5 ? '#c79bff' : '#7fd8ff', 0.15 + 0.2 * (0.5 + 0.5 * Math.sin(time * 1.5 + h * 20)));
+      ctx.beginPath(); ctx.arc(x, y, 1.2 + h * 1.8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   private gateShadow(gt: { y: number }, sd: -1 | 1, grow: number, to: (x: number, y: number) => [number, number]): Path2D {
     const T = this.tube!, cx = tubeCx(T, gt.y), rx = tubeHw0(T, gt.y) + HIVE_GATE_RIM + grow, ry = (tubeHw0(T, gt.y) + HIVE_GATE_RIM) * 0.5, p = new Path2D();
     const L: [number, number][] = [], R: [number, number][] = [];
@@ -10695,7 +10831,18 @@ export class ShooterGame implements MiniGame {
     const screenXf = ctx.getTransform();
     // Kampf aus der Spielwelt: die Szene des Sektors dahinter, abgedunkelt; die Kamera verschiebt sie leicht
     const cx = (this.camX + this.w / 2 / this.zoom) / Math.max(1, this.WW), cy = (this.camY + this.h / 2 / this.zoom) / Math.max(1, this.WH);
-    const scene = !(this.tube && this.perfOff === 6) && !!this.place?.draw?.(ctx, this.w, this.h, clamp(cx * 2 - 1, -1, 1) * 0.7, clamp(cy * 2 - 1, -1, 1) * 0.7, t);
+    // Hive-Inneres auf der WebGL-Ebene: diese Fläche wird durchsichtig gelöscht (die Ebene liegt darunter); an der Öffnung
+    // (Kulisse draußen sichtbar), ohne WebGL 2 oder ohne Texturen zeichnet alles wie bisher in 2D
+    const T0 = this.tube;
+    const glr = T0 && this.perfOff !== 1 && hiveBaked.wand && hiveBaked.saum && this.camY + this.h / this.zoom < T0.entryY - 60 ? hiveGL() : null;
+    this.glOn = !!glr;
+    if (glr) {
+      const c2 = ctx.canvas, gc = glr.canvas;
+      if (gc.nextSibling !== c2) { gc.className = 'mg-canvas'; gc.style.pointerEvents = 'none'; c2.parentElement?.insertBefore(gc, c2); }
+      gc.style.visibility = '';
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c2.width, c2.height); ctx.restore();
+    } else if (T0) { const gc = hiveGL.peek()?.canvas; if (gc) gc.style.visibility = 'hidden'; }
+    const scene = !this.glOn && !(this.tube && this.perfOff === 6) && !!this.place?.draw?.(ctx, this.w, this.h, clamp(cx * 2 - 1, -1, 1) * 0.7, clamp(cy * 2 - 1, -1, 1) * 0.7, t);
     if (scene) {
       ctx.fillStyle = 'rgba(2,4,8,0.42)';
       ctx.fillRect(0, 0, this.w, this.h);
@@ -10705,7 +10852,8 @@ export class ShooterGame implements MiniGame {
     } else {
       // eigener Schauplatz je Gegner: Himmel, fernes Objekt, Tiefenebenen und Staub
       // im Hive verdeckt der dunkle Innenraum alles – die Kulisse nur, wenn die Öffnung nach draußen im Bild ist
-      if (this.tube && this.camY + this.h / this.zoom < this.tube.entryY - 60) { ctx.fillStyle = '#040109'; ctx.fillRect(0, 0, this.w, this.h); }
+      if (this.glOn) { /* Hintergrund zeichnet die WebGL-Ebene */ }
+      else if (this.tube && this.camY + this.h / this.zoom < this.tube.entryY - 60) { ctx.fillStyle = '#040109'; ctx.fillRect(0, 0, this.w, this.h); }
       else {
         this.backdrop ??= new BattleBackdrop(this.side, this.bgSeed, this.mission);
         this.backdrop.draw(ctx, this.w, this.h, this.camX + this.w / 2 / this.zoom, this.camY + this.h / 2 / this.zoom, this.zoom, t);
