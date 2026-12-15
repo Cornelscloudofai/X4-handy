@@ -37,6 +37,22 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-15 – Nebel, Dunkelheit und Licht im Hive auf WebGL
+**Was:** Der Nebel (Dunst, Schwaden, Licht von Gewittern, Explosionen und Kyon-Strahlen auf den Schwaden) und die
+Dunkelheit im Hive (Lichtkegel, Dunst im Kegel, Schein ums Schiff und vom Kern, Torschatten mit Blick durch die Öffnung,
+Unruhe-Rand) rechnet jetzt die Effekt-Ebene. Die Dunkelheit in voller Auflösung statt halber, der Lichtkegel als Formel
+im Shader statt als Lichtbild – stufenlos bei jeder Größe.
+**Warum:** Wunsch des Nutzers nach den Teilchen. Der Nebel brauchte bis zu vier bildschirmgroße Zwischenflächen je Bild
+mit drei Mischmodi; die Dunkelheit lief zum Sparen in halber Auflösung (gegen den Grundsatz in CLAUDE.md).
+**Weg:** Effekt-Ebene zeichnet nacheinander Dunkelheit → Teilchen → Nebel (`src/minigames/fxGL.ts`). Die Schwaden werden
+in eine eigene Fläche gemischt (Bildschirm-Mischung, Reihenfolge egal), danach Dunst und Schwaden in einem Durchgang
+zusammengesetzt; der Abstand zur Schiffshülle kommt wie bisher als grobes Raster, jetzt als Textur. Was über der
+Dunkelheit bzw. dem Nebel liegen muss (Lichter und Schüsse im Hive, Schüsse im Nebel), zeichnet die Anzeigen-Fläche.
+Teilchen liegen wieder unter dem Nebel. Vergleich im Testbrowser je mit gleichem Zufallsstart (Nebel, Tor im Hive):
+gleiches Bild.
+**Grenzen:** Die Bildschirm-Mischung der Schwaden ist über die Ebenen hinweg angenähert (der Browser kann Ebenen nur
+überblenden); Lichter und Schüsse auf der Anzeigen-Fläche werden über der Welt überblendet statt aufaddiert.
+
 ## 2026-12-15 – Ebenen aufgeteilt, Teilchen auf WebGL, Messanzeige als Entwicklerschalter
 **Was:** Explosionen, Feuerbälle, Rauch, Druckringe, Funken und Bröckchen aller Kampfeinsätze zeichnet jetzt die
 Grafikkarte; bis zu 4 000 Teilchen gleichzeitig statt 1 500. Fünfmal schnell auf den Titel oben links tippen schaltet

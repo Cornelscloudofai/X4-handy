@@ -78,6 +78,225 @@ void main() {
   o = vec4(col * a, vD > 0.5 ? a : 0.0);
 }`;
 
+/** Dunkelheit im Hive (Weltkoordinaten), je Bild */
+export interface DarkFrame {
+  /** Grundfarbe und Deckkraft der Dunkelheit */
+  base: [number, number, number, number];
+  /** Scheinwerfer: x, y, Richtung; Reichweite des Lichtkegels und des Dunsts darin */
+  light: [number, number, number];
+  coneR: number;
+  hazeR: number;
+  /** halber Öffnungswinkel des Kegels */
+  coneHalf: number;
+  /** Schein ums Schiff und Licht des Kerns: x, y, Radius, Stärke */
+  glow: [number, number, number, number][];
+  /** Schließmuskeln in der Nähe: Mitte x, Höhe, Seite (1/−1), Halbbreite des Rings, Höhe des Rings, Öffnung 0–1, halbe Weite */
+  gates: { cx: number; y: number; sd: number; rx: number; ry: number; open: number; hw: number }[];
+  /** Wandkanten (wie die Hive-Ebene): xL, xR je Stützstelle; n = 0: unbekannt */
+  edgeY0: number;
+  edgeStep: number;
+  edgeN: number;
+  edges: Float32Array;
+  /** Unruhe-Rand (Gerätepixel): Mitte, Innen- und Außenradius, Deckkraft außen */
+  vig: [number, number, number, number, number];
+}
+
+/** Nebel (Gerätepixel, ohne Wackeln wie bisher), je Bild */
+export interface FogFrame {
+  /** Gerät → Welt: w = cam + d / s */
+  s: number;
+  camX: number;
+  camY: number;
+  /** Dunst: Farbe (0–1) und Deckkraft, Sichtweite um die Hülle (Welt) */
+  haze: [number, number, number, number];
+  hazeR: number;
+  /** Schwaden dünner nahe der Hülle (Welt) */
+  veilR: number;
+  /** Abstand zur Außenhülle je Rasterzelle (Welt), Zellgröße in Gerätepixeln */
+  dist: Float32Array;
+  gw: number;
+  gh: number;
+  cell: number;
+  /** Schutzziele mit Sichtkreis (Welt) */
+  wards: [number, number][];
+  wardR: number;
+  /** Schwaden: Bild, Mitte, Breite, Höhe, Drehung, Deckkraft (Gerätepixel) */
+  veils: { img: HTMLCanvasElement; x: number; y: number; w: number; h: number; rot: number; a: number }[];
+  /** Licht auf den Schwaden (Gerätepixel): x, y, Radius, Farbe 0–1, Stärke */
+  lights: [number, number, number, number, number, number, number][];
+}
+
+const VS_FULL = `#version 300 es
+in vec2 aCorner;
+void main() { gl_Position = vec4(aCorner, 0.0, 1.0); }`;
+
+const MAX_GATES = 4, MAX_LIGHTS = 64, MAX_WARDS = 8;
+
+const FS_DARK = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uS;
+uniform vec2 uO;
+uniform vec4 uBase;
+uniform vec3 uLight;
+uniform vec3 uCone; // Reichweite Kegel, Reichweite Dunst, halber Winkel
+uniform vec4 uGlow[2];
+uniform int uGateN;
+uniform vec4 uGateA[${MAX_GATES}]; // cx, y, sd, rx
+uniform vec4 uGateB[${MAX_GATES}]; // ry, open, hw, 0
+uniform highp sampler2D uEdge;
+uniform float uEdgeY0;
+uniform float uEdgeStep;
+uniform int uEdgeN;
+uniform vec4 uVig;
+uniform float uVigA;
+out vec4 o;
+const vec3 GATE = vec3(2.0, 0.0, 5.0) / 255.0;
+vec2 edgeAt(float y, out bool ok) {
+  ok = uEdgeN > 1 && y >= uEdgeY0 && y <= uEdgeY0 + uEdgeStep * float(uEdgeN - 1);
+  if (!ok) return vec2(0.0);
+  float f = (y - uEdgeY0) / uEdgeStep, n = float(uEdgeN - 1);
+  float i0 = clamp(floor(f), 0.0, n), i1 = min(i0 + 1.0, n);
+  return mix(texelFetch(uEdge, ivec2(int(i0), 0), 0).xy, texelFetch(uEdge, ivec2(int(i1), 0), 0).xy, clamp(f - i0, 0.0, 1.0));
+}
+// Lichtkegel (wie das frühere Lichtbild): x = Stärke, y = Entfernung 0–1
+vec2 cone(vec2 w, float L) {
+  vec2 d = w - uLight.xy;
+  float r = length(d) / L;
+  float q = atan(d.y, d.x) - uLight.z, ang = abs(atan(sin(q), cos(q)));
+  if (r >= 1.0 || ang >= uCone.z) return vec2(0.0, r);
+  float fa = pow(1.0 - pow(ang / uCone.z, 2.0), 1.3), fr = pow(1.0 - r, 0.75) * min(1.0, (1.0 - r) * 4.0);
+  return vec2(fa * fr, r);
+}
+float glow(vec2 w, vec4 g) {
+  float t = distance(w, g.xy) / g.z;
+  if (t >= 1.0 || g.w <= 0.0) return 0.0;
+  return t < 0.45 ? g.w * mix(1.0, 0.7, t / 0.45) : g.w * 0.7 * (1.0 - (t - 0.45) / 0.55);
+}
+// hinter dem Tor: 1 innerhalb der Schattenfläche (um grow verbreitert, um shift weiter weg), s = Abstand hinter dem Tor
+float behind(vec2 w, int i, float grow, float shift, out float s) {
+  vec4 a = uGateA[i], b = uGateB[i];
+  s = (a.y - w.y) * a.z - shift;
+  float rx = a.w + grow, dx = w.x - a.x;
+  float arc = abs(dx) < rx ? b.x * 0.6 * sqrt(1.0 - (dx / rx) * (dx / rx)) : 0.0;
+  if (s <= arc || s > 1400.0) return 0.0;
+  bool ok;
+  vec2 e = edgeAt(w.y, ok);
+  if (ok && (w.x < e.x - 60.0 - grow || w.x > e.y + 60.0 + grow)) return 0.0;
+  return 1.0;
+}
+void main() {
+  vec2 dev = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y), w = (dev - uO) / uS;
+  float A = uBase.a;
+  vec3 C = uBase.rgb * A;
+  // Licht nimmt Dunkelheit weg
+  float k = 1.0 - min(1.0, cone(w, uCone.x).x * 1.25);
+  k *= 1.0 - glow(w, uGlow[0]);
+  k *= 1.0 - glow(w, uGlow[1]);
+  A *= k; C *= k;
+  float hazeCut = 1.0;
+  for (int i = 0; i < ${MAX_GATES}; i++) {
+    if (i >= uGateN) break;
+    vec4 b = uGateB[i];
+    float s;
+    // Dunkelheit folgt dem Gang hinter dem Tor, drei Lagen nach außen breiter und blasser
+    float ry = b.x, r0 = ry * 0.6, r1 = ry + 160.0;
+    for (int l = 0; l < 3; l++) {
+      float grow = l == 0 ? 220.0 : l == 1 ? 110.0 : 0.0, al = l == 0 ? 0.35 : l == 1 ? 0.5 : 1.0;
+      float inside = behind(w, i, grow, 0.0, s);
+      float g = inside * al * clamp((s - r0) / (r1 - r0), 0.0, 1.0);
+      C = GATE * g + C * (1.0 - g); A = g + A * (1.0 - g);
+    }
+    // Blick durch die Öffnung
+    if (b.y > 0.15) {
+      vec4 a = uGateA[i];
+      float t = distance(w, vec2(a.x, a.y - a.z * 160.0)) / (b.z * 1.1);
+      float h = t < 1.0 ? 0.55 * b.y * (1.0 - t) : 0.0;
+      A *= 1.0 - h; C *= 1.0 - h;
+    }
+    hazeCut *= 1.0 - behind(w, i, 0.0, 110.0, s);
+  }
+  // Unruhe: Ränder dunkelrot
+  if (uVigA > 0.0) {
+    float t = clamp((distance(dev, uVig.xy) - uVig.z) / (uVig.w - uVig.z), 0.0, 1.0), v = uVigA * t;
+    C = vec3(70.0, 0.0, 14.0) / 255.0 * v + C * (1.0 - v); A = v + A * (1.0 - v);
+  }
+  // Streulicht im Kegel: der Dunst wird vom Scheinwerfer angestrahlt (aufaddiert)
+  vec2 hz = cone(w, uCone.y);
+  vec3 haze = vec3(0.769, 0.749, 0.941) * hz.x * (0.5 + 0.5 * (1.0 - hz.y)) * 0.32 * hazeCut;
+  o = vec4(C + haze, A);
+}`;
+
+/** Schwaden in eine eigene Fläche mischen (Bildschirm-Mischung, Reihenfolge egal) */
+const VS_VEIL = `#version 300 es
+in vec2 aCorner;
+in vec4 aA; // x, y, w, h
+in vec2 aB; // Drehung, Deckkraft
+uniform vec2 uRes;
+out vec2 vUv;
+out float vA;
+void main() {
+  vec2 l = aCorner * aA.zw * 0.5;
+  float c = cos(aB.x), s = sin(aB.x);
+  vec2 d = aA.xy + vec2(l.x * c - l.y * s, l.x * s + l.y * c);
+  gl_Position = vec4(d.x / uRes.x * 2.0 - 1.0, 1.0 - d.y / uRes.y * 2.0, 0.0, 1.0);
+  vUv = aCorner * 0.5 + 0.5; vA = aB.y;
+}`;
+const FS_VEIL = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+in vec2 vUv;
+in float vA;
+out vec4 o;
+void main() { o = texture(uTex, vUv) * vA; }`;
+
+const FS_FOG = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform float uS;
+uniform vec2 uCam;
+uniform vec4 uHaze;
+uniform vec2 uR; // Dunst, Schwaden
+uniform sampler2D uDist;
+uniform vec2 uGrid; // Rastergröße in Gerätepixeln (gw · Zelle, gh · Zelle)
+uniform sampler2D uVeil;
+uniform int uWardN;
+uniform vec2 uWard[${MAX_WARDS}];
+uniform float uWardR;
+uniform int uLightN;
+uniform vec4 uLightA[${MAX_LIGHTS}]; // x, y, r, Stärke
+uniform vec3 uLightC[${MAX_LIGHTS}];
+out vec4 o;
+float hazeCut(float q) {
+  if (q >= 1.0) return 0.0;
+  return q < 0.4 ? mix(0.9, 0.85, q / 0.4) : q < 0.75 ? mix(0.85, 0.3, (q - 0.4) / 0.35) : mix(0.3, 0.0, (q - 0.75) / 0.25);
+}
+float veilCut(float q) { return q >= 1.0 ? 0.0 : q < 0.5 ? mix(0.55, 0.4, q / 0.5) : mix(0.4, 0.0, (q - 0.5) / 0.5); }
+void main() {
+  vec2 dev = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y), w = uCam + dev / uS;
+  float d = texture(uDist, dev / uGrid).r;
+  // Dunst: schluckt Licht mit der Entfernung von dir und von den Schutzzielen
+  float Ah = uHaze.a * (1.0 - hazeCut(d / uR.x));
+  for (int i = 0; i < ${MAX_WARDS}; i++) { if (i >= uWardN) break; Ah *= 1.0 - hazeCut(distance(w, uWard[i]) / uWardR); }
+  vec3 H = uHaze.rgb * Ah;
+  // Schwaden mit Licht von Gewittern, Explosionen und Strahlen (nur wo Gas ist)
+  vec4 v = texelFetch(uVeil, ivec2(gl_FragCoord.xy), 0);
+  vec3 V = v.rgb;
+  for (int i = 0; i < ${MAX_LIGHTS}; i++) {
+    if (i >= uLightN) break;
+    vec4 L = uLightA[i];
+    float t = distance(dev, L.xy) / L.z;
+    if (t >= 1.0) continue;
+    float al = L.w * (t < 0.45 ? mix(1.0, 0.45, t / 0.45) : mix(0.45, 0.0, (t - 0.45) / 0.55));
+    V = uLightC[i] * al * v.a + V * (1.0 - al);
+  }
+  V *= 1.0 - veilCut(d / uR.y);
+  // Dunst deckt ab, Schwaden hellen auf (Bildschirm-Mischung)
+  vec3 P = H * (1.0 - V) + V;
+  float A = 1.0 - (1.0 - Ah) * (1.0 - (V.r + V.g + V.b) / 3.0);
+  o = vec4(P, A);
+}`;
+
 const rgbCache = new Map<string, [number, number, number]>();
 function rgbOf(c: string): [number, number, number] {
   let v = rgbCache.get(c);
@@ -105,6 +324,19 @@ export class FxGL {
   private inst: WebGLBuffer;
   private data = new Float32Array(4000 * STRIDE);
   private lost = false;
+  private darkP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+  private veilP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+  private fogP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+  private fullVao: WebGLVertexArrayObject;
+  private veilVao: WebGLVertexArrayObject;
+  private veilBuf: WebGLBuffer;
+  private veilFb: WebGLFramebuffer;
+  private veilTex: WebGLTexture;
+  private veilSize = [0, 0];
+  private edgeTex: WebGLTexture;
+  private distTex: WebGLTexture;
+  private distBuf = new Float32Array(0);
+  private imgTex = new Map<HTMLCanvasElement, WebGLTexture>();
   /** im letzten Bild etwas gezeichnet (sonst bleibt die Fläche leer stehen, ohne neu zu zeichnen) */
   private dirty = true;
 
@@ -129,7 +361,7 @@ export class FxGL {
     this.u = { res: gl.getUniformLocation(p, 'uRes'), m: gl.getUniformLocation(p, 'uM'), px: gl.getUniformLocation(p, 'uPx') };
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
-    const corners = gl.createBuffer()!;
+    const corners = gl.createBuffer()!; // auch für die Schwaden
     gl.bindBuffer(gl.ARRAY_BUFFER, corners);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
@@ -143,6 +375,184 @@ export class FxGL {
       gl.vertexAttribDivisor(loc, 1);
     }
     gl.bindVertexArray(null);
+    this.darkP = this.program(VS_FULL, FS_DARK, ['aCorner']);
+    this.veilP = this.program(VS_VEIL, FS_VEIL, ['aCorner', 'aA', 'aB']);
+    this.fogP = this.program(VS_FULL, FS_FOG, ['aCorner']);
+    // Vollbild-Dreieck
+    this.fullVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.fullVao);
+    const fb = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, fb);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    // Schwaden: Ecken + je Schwade x, y, w, h, Drehung, Deckkraft
+    this.veilVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.veilVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this.veilBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.veilBuf);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 24, 16);
+    gl.vertexAttribDivisor(2, 1);
+    gl.bindVertexArray(null);
+    const tex = (filter: number) => {
+      const t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return t;
+    };
+    this.edgeTex = tex(gl.NEAREST);
+    this.distTex = tex(gl.LINEAR);
+    this.veilTex = tex(gl.NEAREST);
+    this.veilFb = gl.createFramebuffer()!;
+  }
+
+  private program(vs: string, fs: string, attrs: string[]): { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> } {
+    const gl = this.gl;
+    const sh = (type: number, src: string) => {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'Shader');
+      return s;
+    };
+    const p = gl.createProgram()!;
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+    attrs.forEach((n, i) => gl.bindAttribLocation(p, i, n));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'Programm');
+    const u: Record<string, WebGLUniformLocation | null> = {};
+    const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
+    for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i)!.name.replace(/\[0\]$/, ''); u[name] = gl.getUniformLocation(p, name); }
+    return { p, u };
+  }
+
+  /** Bild (Zeichenfläche) als Textur, einmal hochgeladen, mit Mipmaps */
+  private image(c: HTMLCanvasElement): WebGLTexture {
+    let t = this.imgTex.get(c);
+    if (t) return t;
+    const gl = this.gl;
+    t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.imgTex.set(c, t);
+    return t;
+  }
+
+  /** Dunkelheit im Hive (vor den Teilchen) */
+  private drawDark(f: DarkFrame, m: DOMMatrix, W: number, H: number): void {
+    const gl = this.gl, { p, u } = this.darkP;
+    gl.useProgram(p);
+    gl.uniform2f(u.uRes ?? null, W, H);
+    gl.uniform1f(u.uS ?? null, Math.hypot(m.a, m.b));
+    gl.uniform2f(u.uO ?? null, m.e, m.f);
+    gl.uniform4f(u.uBase ?? null, ...f.base);
+    gl.uniform3f(u.uLight ?? null, ...f.light);
+    gl.uniform3f(u.uCone ?? null, f.coneR, f.hazeR, f.coneHalf);
+    const g = new Float32Array(8);
+    f.glow.slice(0, 2).forEach((q, i) => g.set(q, i * 4));
+    gl.uniform4fv(u.uGlow ?? null, g);
+    const ga = new Float32Array(MAX_GATES * 4), gb = new Float32Array(MAX_GATES * 4), gates = f.gates.slice(0, MAX_GATES);
+    gates.forEach((q, i) => { ga.set([q.cx, q.y, q.sd, q.rx], i * 4); gb.set([q.ry, q.open, q.hw, 0], i * 4); });
+    gl.uniform1i(u.uGateN ?? null, gates.length);
+    gl.uniform4fv(u.uGateA ?? null, ga);
+    gl.uniform4fv(u.uGateB ?? null, gb);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.edgeTex);
+    const n = Math.max(1, f.edgeN);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, n, 1, 0, gl.RGBA, gl.FLOAT, f.edgeN ? f.edges.subarray(0, n * 4) : new Float32Array(4));
+    gl.uniform1i(u.uEdge ?? null, 0);
+    gl.uniform1f(u.uEdgeY0 ?? null, f.edgeY0);
+    gl.uniform1f(u.uEdgeStep ?? null, f.edgeStep);
+    gl.uniform1i(u.uEdgeN ?? null, f.edgeN);
+    gl.uniform4f(u.uVig ?? null, f.vig[0], f.vig[1], f.vig[2], f.vig[3]);
+    gl.uniform1f(u.uVigA ?? null, f.vig[4]);
+    gl.bindVertexArray(this.fullVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /** Nebel (nach den Teilchen): Schwaden in eigene Fläche mischen, dann Dunst und Schwaden über alles legen */
+  private drawFog(f: FogFrame, W: number, H: number): void {
+    const gl = this.gl;
+    // 1. Schwaden
+    gl.bindTexture(gl.TEXTURE_2D, this.veilTex);
+    if (this.veilSize[0] !== W || this.veilSize[1] !== H) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.veilFb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.veilTex, 0);
+      this.veilSize = [W, H];
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.veilFb);
+    gl.viewport(0, 0, W, H);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_COLOR, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const { p: vp, u: vu } = this.veilP;
+    gl.useProgram(vp);
+    gl.uniform2f(vu.uRes ?? null, W, H);
+    gl.uniform1i(vu.uTex ?? null, 0);
+    gl.bindVertexArray(this.veilVao);
+    const groups = new Map<HTMLCanvasElement, number[]>();
+    for (const v of f.veils) { if (v.a <= 0.003) continue; const g = groups.get(v.img) ?? []; g.push(v.x, v.y, v.w, v.h, v.rot, v.a); groups.set(v.img, g); }
+    gl.activeTexture(gl.TEXTURE0);
+    for (const [img, data] of groups) {
+      gl.bindTexture(gl.TEXTURE_2D, this.image(img));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.veilBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STREAM_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, data.length / 6);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    // 2. Abstand zur Hülle als Textur (Halbgenauigkeit, linear gefiltert)
+    if (this.distBuf.length !== f.dist.length) this.distBuf = new Float32Array(f.dist.length);
+    for (let i = 0; i < f.dist.length; i++) this.distBuf[i] = Math.min(60000, f.dist[i]);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.distTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.gw, f.gh, 0, gl.RED, gl.FLOAT, this.distBuf);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.veilTex);
+    // 3. Zusammensetzen
+    const { p, u } = this.fogP;
+    gl.useProgram(p);
+    gl.uniform2f(u.uRes ?? null, W, H);
+    gl.uniform1f(u.uS ?? null, f.s);
+    gl.uniform2f(u.uCam ?? null, f.camX, f.camY);
+    gl.uniform4f(u.uHaze ?? null, ...f.haze);
+    gl.uniform2f(u.uR ?? null, f.hazeR, f.veilR);
+    gl.uniform1i(u.uVeil ?? null, 0);
+    gl.uniform1i(u.uDist ?? null, 1);
+    gl.uniform2f(u.uGrid ?? null, f.gw * f.cell, f.gh * f.cell);
+    const wards = f.wards.slice(0, MAX_WARDS), wd = new Float32Array(MAX_WARDS * 2);
+    wards.forEach((q, i) => wd.set(q, i * 2));
+    gl.uniform1i(u.uWardN ?? null, wards.length);
+    gl.uniform2fv(u.uWard ?? null, wd);
+    gl.uniform1f(u.uWardR ?? null, f.wardR);
+    const lights = f.lights.slice(0, MAX_LIGHTS), la = new Float32Array(MAX_LIGHTS * 4), lc = new Float32Array(MAX_LIGHTS * 3);
+    lights.forEach((q, i) => { la.set([q[0], q[1], q[2], q[6]], i * 4); lc.set([q[3], q[4], q[5]], i * 3); });
+    gl.uniform1i(u.uLightN ?? null, lights.length);
+    gl.uniform4fv(u.uLightA ?? null, la);
+    gl.uniform3fv(u.uLightC ?? null, lc);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.fullVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   static create(): FxGL | null {
@@ -164,11 +574,12 @@ export class FxGL {
   /**
    * Alle Teilchen zeichnen. m: Welt → Gerät (Transformation der 2D-Fläche beim Zeichnen der Welt); W, H: Gerätepixel
    */
-  render(list: readonly Particle[], m: DOMMatrix, W: number, H: number): void {
+  render(list: readonly Particle[], m: DOMMatrix, W: number, H: number, extra: { dark?: DarkFrame | null; fog?: FogFrame | null } = {}): void {
     if (!this.ok) return;
     const gl = this.gl, c = this.canvas;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; this.dirty = true; }
-    if (!list.length && !this.dirty) return;
+    const { dark, fog } = extra;
+    if (!list.length && !this.dirty && !dark && !fog) return;
     if (this.data.length < list.length * STRIDE) this.data = new Float32Array(list.length * STRIDE * 2);
     const d = this.data, px = 1 / Math.max(1e-6, Math.hypot(m.a, m.b));
     let n = 0;
@@ -202,8 +613,17 @@ export class FxGL {
     gl.viewport(0, 0, W, H);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    this.dirty = n > 0;
-    if (!n) return;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (dark) this.drawDark(dark, m, W, H);
+    this.dirty = n > 0 || !!dark || !!fog;
+    if (n) this.drawParticles(m, W, H, px, n);
+    if (fog) this.drawFog(fog, W, H);
+    gl.bindVertexArray(null);
+  }
+
+  private drawParticles(m: DOMMatrix, W: number, H: number, px: number, n: number): void {
+    const gl = this.gl, d = this.data;
     gl.useProgram(this.prog);
     gl.uniform2f(this.u.res, W, H);
     gl.uniformMatrix3fv(this.u.m, false, [m.a, m.b, 0, m.c, m.d, 0, m.e, m.f, 1]);
@@ -214,7 +634,6 @@ export class FxGL {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
     gl.bufferData(gl.ARRAY_BUFFER, d.subarray(0, n * STRIDE), gl.STREAM_DRAW);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
-    gl.bindVertexArray(null);
   }
 
   /** Fläche leeren (z. B. wenn der Einsatz wieder in 2D zeichnet) */

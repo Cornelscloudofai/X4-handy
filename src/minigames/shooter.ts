@@ -7,7 +7,7 @@
 // Schirmdrohnen; zum Schluss ein Boss mit Geschütztürmen. Abschnitte mit Asteroiden (Deckung) oder Minen.
 // Endlos-Modus: Wellen ohne Ende, alle fünf Wellen ein Boss.
 import { hiveGL, TriBuf, HIVE_GL_WAVES } from './hiveGL';
-import { fxGL, type FxGL } from './fxGL';
+import { fxGL, type FxGL, type DarkFrame, type FogFrame } from './fxGL';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
 import { playGameTrack, playOneOf, type GameTrack, type LoopPoints } from '../audio/music';
@@ -6508,6 +6508,9 @@ export class ShooterGame implements MiniGame {
   /** Hive-Inneres auf der WebGL-Ebene (nur, wenn glOn): Geometrie und Werte je Bild zusammenstellen und zeichnen */
   private glTris = { floor: new TriBuf(), saum: new TriBuf(), saumOut: new TriBuf() };
   private glEdges = new Float32Array(1024);
+  /** Wandkanten des letzten Bilds (auch für Dunkelheit und Torschatten auf der Effekt-Ebene); n = 0: keine */
+  private glEdgeY0 = 0;
+  private glEdgeN = 0;
   private glWaves = new Float32Array(HIVE_GL_WAVES * 4);
   private glWaveA = new Float32Array(HIVE_GL_WAVES * 2);
   private drawTubeGL(ctx: CanvasRenderingContext2D, vx0: number, vy0: number, vx1: number, vy1: number): void {
@@ -6520,6 +6523,7 @@ export class ShooterGame implements MiniGame {
     const n = yB > yA ? Math.floor((yB - yA) / step) + 1 : 0;
     if (this.glEdges.length < n * 4) this.glEdges = new Float32Array(n * 8);
     const E = this.glEdges, L: [number, number][] = [], R: [number, number][] = [];
+    this.glEdgeY0 = yA; this.glEdgeN = n;
     for (let k = 0; k < n; k++) {
       const y = yA + k * step, out = y > T.entryY ? (y - T.entryY) * 2.2 : 0, yy = Math.min(y, T.entryY), cx = tubeCx(T, yy);
       const xl = cx - this.sideAt(yy, -1, true) - out, xr = cx + this.sideAt(yy, 1, true) + out;
@@ -6633,6 +6637,27 @@ export class ShooterGame implements MiniGame {
     return p;
   }
 
+  /** Dunkelheit im Hive für die Effekt-Ebene (wie drawHiveDark, in Weltkoordinaten; sc: HUD-Punkt → Gerätepixel) */
+  private darkFrame(sc: number): DarkFrame {
+    const T = this.tube!, coreK = clamp(1 - Math.hypot(this.fX - this.px, this.fY - this.py) / 1500, 0, 1);
+    const gates: DarkFrame['gates'] = [];
+    for (const gt of T.gates) {
+      const d = this.py - gt.y;
+      if (Math.abs(d) < 70 || Math.abs(d) > 1400) continue;
+      const hw0 = tubeHw0(T, gt.y), hw = this.tubeHwAt(gt.y);
+      gates.push({ cx: tubeCx(T, gt.y), y: gt.y, sd: Math.sign(d), rx: hw0 + HIVE_GATE_RIM, ry: (hw0 + HIVE_GATE_RIM) * 0.5, open: clamp(hw / hw0, 0, 1), hw });
+    }
+    const uq = clamp(this.unrest / 100, 0, 1);
+    return {
+      base: this.hiveEsc ? [6 / 255, 1 / 255, 8 / 255, 0.97] : [2 / 255, 0, 5 / 255, 1],
+      light: [this.px, this.py, this.aimA], coneR: HIVE_LIGHT_R, hazeR: 560, coneHalf: HIVE_CONE_HALF,
+      glow: [[this.px, this.py, 300 * (1 + 0.05 * this.beatPulse), 0.62], [this.fX, this.fY, 760, 0.75 * coreK]],
+      gates,
+      edgeY0: this.glEdgeY0, edgeStep: 14, edgeN: this.glOn ? this.glEdgeN : 0, edges: this.glEdges,
+      vig: [(this.w / 2) * sc, (this.h / 2) * sc, Math.min(this.w, this.h) * 0.3 * sc, Math.hypot(this.w, this.h) * 0.6 * sc, uq > 0.05 ? (0.35 + 0.15 * this.beatPulse) * uq : 0],
+    };
+  }
+
   private drawHiveDark(ctx: CanvasRenderingContext2D, xf: DOMMatrix): void {
     // weiche Maske ohne Einzelheiten: halbe CSS-Auflösung genügt (beim Hochskalieren geglättet) – spart auf dem Handy
     // bei dreifacher Pixeldichte über 97 % der Bildpunkte je Bild
@@ -6713,13 +6738,14 @@ export class ShooterGame implements MiniGame {
    * Lichter über der Dunkelheit (Weltebene): Wandsaum und Adern leuchten auf, wo du vorbeifliegst, und verglimmen mit der
    * Entfernung; Schläfer verraten sich durch schwach pulsierende Augen; Funde glimmen als Leuchtpunkte
    */
-  private drawHiveLights(ctx: CanvasRenderingContext2D, t: number): void {
+  private drawHiveLights(ctx: CanvasRenderingContext2D, t: number, hazeInGL = false): void {
     const T = this.tube!, time = this.time, R = 620;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     // Streulicht im Lichtkegel: Dunst wird vom Scheinwerfer angestrahlt – nicht durch einen Schließmuskel hindurch
-    {
+    // (auf der Effekt-Ebene rechnet das der Dunkelheits-Durchgang)
+    if (!hazeInGL) {
       ctx.save();
       for (const gt of T.gates) {
         const d = this.py - gt.y;
@@ -10876,27 +10902,36 @@ export class ShooterGame implements MiniGame {
     this.drawBeams(ctx, t);
     this.drawIons(ctx);
     this.drawZaps(ctx);
+    // Effekt-Ebene (WebGL) über der Spielwelt: Dunkelheit im Hive, Teilchen, Nebel. Was darüber liegen muss (Lichter
+    // und Schüsse im Hive, Schüsse im Nebel, schwebende Texte, Anzeigen, Tasten), kommt auf die Anzeigen-Fläche.
+    // Ohne WebGL 2 wie bisher alles auf dieser Fläche
+    const lay = this.layers(ctx), worldXf = ctx.getTransform();
+    const glDark = !!lay && !!this.tube, glFog = !!lay && this.fog > 0.01;
     // Hive: Dunkelheit über Wänden und Schiffen, Lichtkegel des Jägers; darüber leuchten Adern, Schläferaugen und Funde
-    if (this.tube) {
+    if (this.tube && !glDark) {
       this.drawHiveDark(ctx, screenXf);
       this.drawHiveLights(ctx, t);
     }
     // Geschosse über den Schiffen: die Türme liegen oben auf dem Rumpf, ihre Schüsse fliegen darüber hinweg
-    this.drawShots(ctx);
-    if (this.outcome !== 'player') { this.drawLock(ctx); this.drawMissileWarn(ctx, t); }
-    // Teilchen auf der WebGL-Ebene über der Spielwelt; alles Weitere (schwebende Texte, Anzeigen, Tasten) auf der
-    // Anzeigen-Fläche darüber. Ohne WebGL 2 wie bisher alles auf dieser Fläche
-    const lay = this.layers(ctx), worldXf = ctx.getTransform();
+    const shots = (c: CanvasRenderingContext2D) => {
+      this.drawShots(c);
+      if (this.outcome !== 'player') { this.drawLock(c); this.drawMissileWarn(c, t); }
+    };
+    if (!glDark) shots(ctx);
     if (!lay) { this.fx.draw(ctx); this.floats.draw(ctx); }
     ctx.restore();
-    this.drawFog(ctx, t);
-    this.drawShotsInFog(ctx);
+    if (!glFog) { this.drawFog(ctx, t); this.drawShotsInFog(ctx); }
     if (lay) {
-      lay.fx.render(this.fx.list, worldXf, ctx.canvas.width, ctx.canvas.height);
+      lay.fx.render(this.fx.list, worldXf, ctx.canvas.width, ctx.canvas.height, {
+        dark: glDark ? this.darkFrame(screenXf.a) : null,
+        fog: glFog ? this.fogFrame(ctx.canvas.width, ctx.canvas.height, t) : null,
+      });
       ctx = lay.hud;
       ctx.setTransform(worldXf);
+      if (glDark) { this.drawHiveLights(ctx, t, true); shots(ctx); }
       this.floats.draw(ctx);
       ctx.setTransform(screenXf);
+      if (glFog) this.drawShotsInFog(ctx);
     }
     this.drawIndicators(ctx);
     this.drawRadar(ctx);
@@ -12947,6 +12982,46 @@ export class ShooterGame implements MiniGame {
   }
   private fogDist: Float32Array | null = null;
   private fogDistKey = '';
+
+  /** Nebel für die Effekt-Ebene (wie drawFog: Dunst, Schwaden, Licht darauf; Gerätepixel cw × ch) */
+  private fogFrame(cw: number, ch: number, t: number): FogFrame {
+    const k = cw / this.w, see = this.seeR, CELL = 12, gw = Math.ceil(cw / CELL), gh = Math.ceil(ch / CELL), s = this.zoom * k;
+    const dist = this.fogDistGrid(gw, gh, CELL, k, see * 1.25);
+    const tint = this.side === 'pirate' ? [52, 43, 38] : this.side === 'xenon' ? [56, 32, 36] : this.side === 'heg' ? [32, 40, 52] : [40, 32, 56];
+    const tl = 0.75 + this.fogTone * 0.35;
+    const veils: FogFrame['veils'] = [], veilRgb = this.veilRgb, side = this.side, vw = this.w / this.zoom, vh = this.h / this.zoom;
+    for (const [lay, par, CELL2, a0, sz] of [[0, 0.85, 1500, 0.85, 1], [1, 1, 1150, 0.9, 0.8], [2, 1.08, 650, 0.65, 0.42]] as const) {
+      const ox = this.camX * par + t * (lay === 2 ? 16 : lay ? 7 : -4), oy = this.camY * par + t * (lay === 2 ? -5 : lay ? 3 : 2);
+      const i0 = Math.floor((ox - 1800) / CELL2), i1 = Math.floor((ox + vw + 1800) / CELL2);
+      const j0 = Math.floor((oy - 1800) / CELL2), j1 = Math.floor((oy + vh + 1800) / CELL2);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const h1 = cellHash(i, j, lay, 11), h2 = cellHash(i, j, lay, 12), h3 = cellHash(i, j, lay, 13);
+        const img = fogVeil(side, Math.floor(h1 * FOG_VEILS), veilRgb);
+        if (!img) continue;
+        const size = (1700 + h2 * 1800) * sz, wx = (i + 0.2 + h2 * 0.6) * CELL2, wy = (j + 0.2 + h3 * 0.6) * CELL2;
+        const W = size * s;
+        veils.push({ img, x: (wx - ox) * s, y: (wy - oy) * s, w: W, h: W * (img.height / img.width), rot: h3 * Math.PI * 2, a: Math.min(1, (a0 - h1 * 0.45) * this.fogTone * this.fog) });
+      }
+    }
+    const lights: FogFrame['lights'] = [];
+    const light = (wx: number, wy: number, r: number, rgb: [number, number, number], a: number) => {
+      if (a > 0.01) lights.push([(wx - this.camX) * s, (wy - this.camY) * s, r * s, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, Math.min(1, a)]);
+    };
+    for (const st of this.storms) light(st.x, st.y, st.r, [214, 226, 255], this.stormGlow(st) * 0.95);
+    for (const f of this.flares) light(f.x, f.y, f.r, [255, 170, 90], (1 - f.t / f.max) ** 1.5 * 0.8);
+    for (const e of this.enemies) {
+      if (!e.beamDur || !e.beamT || e.beamT > e.beamDur) continue;
+      const c = Math.cos(e.beamA!), sn = Math.sin(e.beamA!), env = Math.min(1, e.beamT / 0.15, (e.beamDur - e.beamT) / 0.1);
+      for (let d = 60; d < (e.beamCut ?? beamLen(e)); d += 160) light(e.x + c * d, e.y + sn * d, 260, [176, 110, 255], 0.55 * env);
+    }
+    return {
+      s, camX: this.camX, camY: this.camY,
+      haze: [(tint[0] * tl) / 255, (tint[1] * tl) / 255, (tint[2] * tl) / 255, 0.86 * this.fog], hazeR: see * 1.25, veilR: see * 1.1,
+      dist, gw, gh, cell: CELL,
+      wards: this.liveWards.map((w) => [this.wx(w), this.wy(w)] as [number, number]), wardR: FOG_WARD * 1.25,
+      veils, lights,
+    };
+  }
 
   private drawFog(ctx: CanvasRenderingContext2D, t: number): void {
     if (this.fog <= 0.01 || typeof document === 'undefined') return;
