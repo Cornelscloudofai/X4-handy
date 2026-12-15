@@ -5,7 +5,7 @@
 // Ebenen aus demselben 16:9-Rahmen (z. B. Station und ihre Verkehrslichter) bekommen denselben Anker und dieselbe Breite
 // und liegen so deckungsgleich.
 
-import { markDynamic } from '../minigames/bgGL';
+import { markDynamic, type BandSpec } from '../minigames/bgGL';
 import { stormNow, xenonNow } from '../engine/phenomena';
 import { drawBlurred, drawGraded } from './canvasFx';
 
@@ -453,6 +453,14 @@ function dustBand(ctx: CanvasRenderingContext2D, sky: HTMLCanvasElement | null, 
   x0: number, x1: number, W: number, H: number): void {
   if (!sky) return;
   const bw = Math.ceil(W), bh = Math.ceil(half * 2);
+  // Aufzeichnung für WebGL: der Streifen wird ganz auf der Grafikkarte gerechnet (keine Zwischenfläche je Bild)
+  const rec = ctx as unknown as { isRecorder?: boolean; band?: (s: BandSpec) => void };
+  if (rec.isRecorder && rec.band) {
+    const iw0 = sky.width, ih0 = sky.height;
+    const k0 = Math.max(W / (portrait ? ih0 : iw0), H / (portrait ? iw0 : ih0)) * 1.15;
+    rec.band({ sky, x: 0, y: y - half, w: bw, h: bh, tx: W / 2 + px, ty: H / 2 + py - (y - half), turn: portrait, k: k0, a: Math.max(0, Math.min(1, x0 / W)), b: Math.max(0, Math.min(1, x1 / W)), soft: 0.18 });
+    return;
+  }
   if (bandCanvas.width !== bw || bandCanvas.height !== bh) { bandCanvas.width = bw; bandCanvas.height = bh; }
   const g = bandCanvas.getContext('2d')!;
   g.globalCompositeOperation = 'copy';

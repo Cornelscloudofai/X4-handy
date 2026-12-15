@@ -16,7 +16,15 @@ type Blend = 0 | 1 | 2; // 0 überblenden, 1 Bildschirm (aufhellen), 2 aufaddier
 /** Dreiecke in Zeichenkoordinaten (x, y je Ecke), dazu Transformation, Füllung, Deckkraft, Mischung */
 type Cmd =
   | { k: 'img'; img: Img; m: M; x: number; y: number; w: number; h: number; a: number; blend: Blend; bright: number }
-  | { k: 'tris'; m: M; pts: number[]; fill: Fill; a: number; blend: Blend };
+  | { k: 'tris'; m: M; pts: number[]; fill: Fill; a: number; blend: Blend }
+  | { k: 'band'; m: M; a: number; sky: Img; x: number; y: number; w: number; h: number; u: [number, number, number]; v: [number, number, number]; ab: [number, number, number] };
+
+/**
+ * Staubstreifen der Sektor-Szene (weicher Übergang an Bildkanten großer Objekte): Himmel hinter dem Streifen, leicht
+ * abgedunkelt, nach oben und unten weich ausgeblendet, seitlich auf die Breite des Objekts begrenzt. Lage des Himmels im
+ * Streifen: Verschiebung (tx, ty), Drehung im Hochformat, Maßstab k – wie es die 2D-Fassung auf ihre Zwischenfläche zeichnet
+ */
+export interface BandSpec { sky: Img; x: number; y: number; w: number; h: number; tx: number; ty: number; turn: boolean; k: number; a: number; b: number; soft: number }
 
 /** Zeichenflächen, deren Inhalt sich innerhalb eines Bilds ändert (werden beim Aufzeichnen abfotografiert) */
 const DYNAMIC = new WeakSet<HTMLCanvasElement>();
@@ -120,6 +128,14 @@ export class RecCtx {
     }
     if (pts.length) this.cmds.push({ k: 'tris', m: [...this.m] as M, pts, fill: this.fillOf(this.strokeStyle), a: this.globalAlpha, blend: this.blend() });
   }
+  /** Staubstreifen ganz auf der Grafikkarte (keine Zwischenfläche, kein Hochladen je Bild) */
+  band(s: BandSpec): void {
+    const iw = s.sky.width * s.k, ih = s.sky.height * s.k;
+    // Ort im Streifen (bx, by) → Texturkoordinate des Himmels
+    const u: [number, number, number] = s.turn ? [0, -1 / iw, (s.ty + iw / 2) / iw] : [1 / iw, 0, (-s.tx + iw / 2) / iw];
+    const v: [number, number, number] = s.turn ? [1 / ih, 0, (-s.tx + ih / 2) / ih] : [0, 1 / ih, (-s.ty + ih / 2) / ih];
+    this.cmds.push({ k: 'band', m: [...this.m] as M, a: 1, sky: s.sky, x: s.x, y: s.y, w: s.w, h: s.h, u, v, ab: [s.a, s.b, s.soft] });
+  }
   drawImage(img: Img, x: number, y: number, w?: number, h?: number): void {
     let src = img;
     // Zwischenflächen, die sich im selben Bild noch ändern: Momentaufnahme
@@ -156,7 +172,10 @@ const FS = `#version 300 es
 precision highp float;
 in vec2 vUv;
 in vec4 vCol;
-uniform int uKind;       // 0 Fläche, 1 Bild, 2 radialer, 3 linearer Verlauf
+uniform int uKind;       // 0 Fläche, 1 Bild, 2 radialer, 3 linearer Verlauf, 4 Staubstreifen
+uniform vec3 uBU;        // Staubstreifen: Ort im Streifen → Himmelstextur (u = x·a + y·b + c, ebenso v)
+uniform vec3 uBV;
+uniform vec4 uBA;        // Staubstreifen: Objektkante links (a), rechts (b), Weichheit, Höhe
 uniform sampler2D uTex;
 uniform vec4 uG;         // radial: Mitte x, y, r0, r1; linear: x0, y0, x1, y1
 uniform vec4 uStopC[8];
@@ -165,6 +184,23 @@ uniform int uStopN;
 out vec4 o;
 void main() {
   if (uKind == 0) { o = vCol; return; }
+  if (uKind == 4) {
+    vec2 tc = vec2(dot(uBU, vec3(vUv, 1.0)), dot(uBV, vec3(vUv, 1.0)));
+    vec4 sk = (tc.x < 0.0 || tc.x > 1.0 || tc.y < 0.0 || tc.y > 1.0) ? vec4(0.0) : texture(uTex, tc);
+    // leicht abgedunkelt (schwarz zu 15 % darüber)
+    vec4 c = vec4(sk.rgb * 0.85, sk.a * 0.85 + 0.15);
+    // senkrecht: zur Kante hin dicht, nach oben und unten auslaufend
+    float ty = vUv.y / uBA.w, vm;
+    if (ty < 0.38) vm = mix(0.0, 0.85, ty / 0.38);
+    else if (ty < 0.5) vm = mix(0.85, 0.97, (ty - 0.38) / 0.12);
+    else if (ty < 0.62) vm = mix(0.97, 0.85, (ty - 0.5) / 0.12);
+    else vm = mix(0.85, 0.0, (ty - 0.62) / 0.38);
+    // waagrecht: über dem Objekt voll, daneben rasch dünner
+    float tx = vUv.x / max(1.0, uBA.z), a = uBA.x, b = uBA.y, s = 0.18, hm;
+    if (tx < a) hm = clamp((tx - (a - s)) / s, 0.0, 1.0); else if (tx <= b) hm = 1.0; else hm = clamp(1.0 - (tx - b) / s, 0.0, 1.0);
+    o = c * vm * hm;
+    return;
+  }
   if (uKind == 1) { vec4 t = texture(uTex, vUv); o = vec4(t.rgb * vCol.g, t.a) * vCol.r; return; }
   float t;
   if (uKind == 2) t = (distance(vUv, uG.xy) - uG.z) / max(1e-4, uG.w - uG.z);
@@ -302,6 +338,18 @@ export class BgGL {
         state(1, t, cmd.blend);
         const { m, x, y, w, h, a, bright } = cmd;
         for (const [px, py, uu, vv] of [[x, y, 0, 0], [x + w, y, 1, 0], [x + w, y + h, 1, 1], [x, y, 0, 0], [x + w, y + h, 1, 1], [x, y + h, 0, 1]]) vert(m, px, py, uu, vv, a, bright, 0, 0);
+        continue;
+      }
+      if (cmd.k === 'band') {
+        const t = this.texture(cmd.sky);
+        if (!t) continue;
+        state(4, t, 0, true);
+        gl.uniform3f(u.uBU ?? null, ...cmd.u);
+        gl.uniform3f(u.uBV ?? null, ...cmd.v);
+        gl.uniform4f(u.uBA ?? null, cmd.ab[0], cmd.ab[1], cmd.w, cmd.h);
+        const { m, x, y, w, h } = cmd;
+        for (const [px, py, uu, vv] of [[x, y, 0, 0], [x + w, y, w, 0], [x + w, y + h, w, h], [x, y, 0, 0], [x + w, y + h, w, h], [x, y + h, 0, h]]) vert(m, px, py, uu, vv, 1, 0, 0, 0);
+        flush();
         continue;
       }
       const f = cmd.fill;

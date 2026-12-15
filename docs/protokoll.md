@@ -37,6 +37,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Staubstreifen der Sektor-Szene im Shader
+**Was:** Der weiche Übergang an abgeschnittenen Bildkanten großer Objekte (z. B. Station oben auf der Sektorkarte) wird
+ganz auf der Grafikkarte gerechnet.
+**Warum:** Wunsch des Nutzers; bisher je Bild auf dem Prozessor zusammengesetzt (Zwischenfläche, zwei Verläufe) und
+hochgeladen.
+**Weg:** Eigener Befehl der Aufzeichnung (`band`): Der Shader liest die Himmelstextur an der richtigen Stelle
+(Verschiebung, Drehung im Hochformat, Maßstab als Abbildung Streifen → Textur), dunkelt um 15 % ab und rechnet die
+senkrechte und waagrechte Ausblendung selbst. Ohne WebGL bleibt die 2D-Fassung. Vergleich auf der Sektorkarte: gleich.
+
 ## 2026-12-16 – Sektor-Szene auf WebGL (Kampf aus der Spielwelt und Sektorkarte)
 **Was:** Die mehrschichtige Sektor-Szene (Himmelston, Nebel- und Sternebenen, Stationen, Wracks, Planeten,
 Lichteffekte, Staubstreifen) zeichnet jetzt die Grafikkarte – im Kampf aus der Spielwelt und auf der Sektorkarte des
@@ -49,8 +58,7 @@ Bild neuen Staubstreifen-Textur band sie an Texturstelle 0, bevor die wartenden 
 über Stelle 1 hochgeladen. WebGL-Ebenen tragen `data-gl`; `battle-bg-shot` misst am Bildschirmbild.
 **Gelernt:** Beim Zusammenfassen von Zeichenaufrufen darf nichts den gebundenen Zustand ändern, bevor die wartenden
 Aufrufe gezeichnet sind. Vergleich WebGL gegen 2D mit gleichem Stand findet solche Fehler sofort.
-**Offen:** Der Staubstreifen wird weiter jedes Bild auf dem Prozessor zusammengesetzt (Zwischenfläche mit Verläufen) und
-hochgeladen – könnte als Shader noch schneller werden.
+**Offen (erledigt, siehe oben):** Staubstreifen als Shader.
 
 ## 2026-12-16 – Kampfhintergründe auf WebGL
 **Was:** Himmel, Sterne, fernes Objekt (Mond, Tor, Gasriese …), Himmelsnebel, Tiefenebenen (Wracks, Asteroiden,
