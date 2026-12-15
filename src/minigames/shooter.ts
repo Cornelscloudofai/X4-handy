@@ -5463,7 +5463,7 @@ export class ShooterGame implements MiniGame {
    * Rumpf zerbricht im Moment der Schlussexplosion: das Schiffsbild wird entlang gezackter Bruchlinien (strahlenförmig
    * von einem Bruchpunkt aus) in Stücke zerteilt, die auseinandertreiben
    */
-  private wreckBits: { img: HTMLImageElement; x: number; y: number; vx: number; vy: number; ang: number; vr: number; poly: [number, number][]; ox: number; oy: number; sz: number; top: number; t: number; max: number }[] = [];
+  private wreckBits: { body: HTMLCanvasElement; char: HTMLCanvasElement | null; glow: HTMLCanvasElement; bx: number; by: number; bw: number; bh: number; x: number; y: number; vx: number; vy: number; ang: number; vr: number; sz: number; t: number; max: number; seed: number }[] = [];
   private shatter(d: { e: Enemy; vis: number; key: string }): void {
     const spr = enemySprite(d.key, this.side === 'pirate' ? 'pirat' : this.side);
     if (!spr || !spr.img.complete) return;
@@ -5498,31 +5498,54 @@ export class ShooterGame implements MiniGame {
       const ox = poly.reduce((s2, q) => s2 + q[0], 0) / poly.length, oy = poly.reduce((s2, q) => s2 + q[1], 0) / poly.length;
       const wx = e.x + ox * c - oy * sn, wy = e.y + ox * sn + oy * c;
       const dl = Math.hypot(wx - e.x, wy - e.y) || 1, v = d.vis * (0.25 + R() * 0.35);
+      // einmal vorberechnet (volle Bildauflösung): Teilbild, verkohlte Fassung, Glut entlang der Bruchlinie
+      const ps = spr.img.naturalWidth / size, pad = size * 0.03;
+      const bx = Math.min(...poly.map((q) => q[0])) - pad, by = Math.min(...poly.map((q) => q[1])) - pad;
+      const bw = Math.max(...poly.map((q) => q[0])) + pad - bx, bh = Math.max(...poly.map((q) => q[1])) + pad - by;
+      const canvas = () => { const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(bw * ps)); cv.height = Math.max(1, Math.ceil(bh * ps)); const g = cv.getContext('2d')!; g.scale(ps, ps); g.translate(-bx, -by); return [cv, g] as const; };
+      const piece = (src: HTMLImageElement | HTMLCanvasElement) => {
+        const [cv, g] = canvas();
+        g.beginPath(); poly.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.clip();
+        g.drawImage(src, -size / 2, top, size, size);
+        return cv;
+      };
+      const body = piece(spr.img), chImg = charred(spr.img), char = chImg ? piece(chImg) : null;
+      const [glow, gg] = canvas();
+      gg.lineCap = 'round'; gg.lineJoin = 'round';
+      const cut: [number, number][] = [P[i], J[i], [cx0, cy0], J[(i + 1) % n], P[(i + 1) % n]];
+      for (const [wdt, col] of [[0.06, 'rgba(255,110,30,0.45)'], [0.028, 'rgba(255,170,70,0.85)'], [0.01, 'rgba(255,240,200,1)']] as const) {
+        gg.strokeStyle = col; gg.lineWidth = size * wdt;
+        gg.beginPath(); cut.forEach(([x, y], k) => (k ? gg.lineTo(x, y) : gg.moveTo(x, y))); gg.stroke();
+      }
+      // nur wo Rumpf ist (nicht ins Leere hinaus)
+      gg.setTransform(1, 0, 0, 1, 0, 0);
+      gg.globalCompositeOperation = 'destination-in';
+      gg.drawImage(body, 0, 0);
       this.wreckBits.push({
-        img: spr.img, x: wx, y: wy, vx: e.vx + ((wx - e.x) / dl) * v, vy: e.vy + ((wy - e.y) / dl) * v, ang: A, vr: (R() - 0.5) * 1.4,
-        poly: poly.map(([x, y]) => [x - ox, y - oy]), ox, oy, sz: size, top, t: 0, max: 1.8 + R() * 1.1,
+        body, char, glow, bx: bx - ox, by: by - oy, bw, bh, x: wx, y: wy, vx: e.vx + ((wx - e.x) / dl) * v, vy: e.vy + ((wy - e.y) / dl) * v, ang: A, vr: (R() - 0.5) * 1.4,
+        sz: size, t: 0, max: 1.8 + R() * 1.1, seed: R(),
       });
     }
   }
 
   private drawWreckBits(ctx: CanvasRenderingContext2D): void {
     for (const b of this.wreckBits) {
-      const k = b.t / b.max, ch = charred(b.img);
+      const k = b.t / b.max;
       ctx.save();
       ctx.translate(b.x, b.y);
       ctx.rotate(b.ang);
-      ctx.beginPath();
-      b.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      ctx.closePath();
-      ctx.clip();
       // erst im Feuer und Rauch vergehen, nicht vorher
       const a = k < 0.6 ? 1 : Math.max(0, 1 - (k - 0.6) / 0.4);
       ctx.globalAlpha = a;
-      ctx.drawImage(b.img, -b.sz / 2 - b.ox, b.top - b.oy, b.sz, b.sz);
-      if (ch) { ctx.globalAlpha = a * Math.min(0.9, 0.3 + k * 0.6); ctx.drawImage(ch, -b.sz / 2 - b.ox, b.top - b.oy, b.sz, b.sz); }
+      ctx.drawImage(b.body, b.bx, b.by, b.bw, b.bh);
+      if (b.char) { ctx.globalAlpha = a * Math.min(0.9, 0.3 + k * 0.6); ctx.drawImage(b.char, b.bx, b.by, b.bw, b.bh); }
+      // glühende Bruchkanten: kühlen ab, flackern leicht
+      const heat = Math.max(0, 1 - k * 1.5) ** 1.4 * (0.8 + 0.2 * Math.sin(b.t * 17 + b.seed * 40));
+      if (heat > 0.02) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * heat; ctx.drawImage(b.glow, b.bx, b.by, b.bw, b.bh); }
       ctx.restore();
     }
   }
+
 
   private drawDying(ctx: CanvasRenderingContext2D): void {
     for (const d of this.dying) {
@@ -6611,6 +6634,8 @@ export class ShooterGame implements MiniGame {
     h.imageSmoothingQuality = 'high';
     // auf der Grafikkarte kosten Teilchen fast nichts: deutlich mehr gleichzeitig (dichtere Explosionen, Rauch, Funken)
     this.fx.max = 4000;
+    // Kristallsplitter der Kha'ak aus den Hive-Kristallbildern
+    if (this.side === 'khaak') fx.setCrystals([projectileSprite('hive-kristall-c'), projectileSprite('hive-kristall-d')]);
     return { fx, hud: h };
   }
   /**

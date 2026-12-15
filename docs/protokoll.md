@@ -37,6 +37,21 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Tiefe im Hintergrund, Mond in Trümmerwolke, glühende Bruchkanten, Kristallsplitter als Bild
+**Was:** Hintergrundebenen mit Luftperspektive (je ferner, desto mehr Dunst in Himmelsfarbe); feste Körper werden nie
+mehr durchsichtig. Der zerbrochene Mond der Piraten liegt in einer Trümmer- und Staubwolke (dahinter deckend, davor
+ein Hauch) und ist am dunstigsten. Bruchstücke sterbender Schiffe haben glühende Bruchkanten, die abkühlen. Die
+Kristallsplitter der Kha'ak sind die Hive-Kristallbilder statt gezeichneter Nadeln.
+**Warum:** Rückmeldung des Nutzers: naher Asteroid blass, ferner Mond kräftig – verkehrte Tiefe; Mond wirkte
+hineingesetzt (Brocken ins Leere); Kristalle minderwertig gezeichnet; Bruchkanten sollten glühen.
+**Weg:** Ursache der verkehrten Tiefe war der Testschalter „Kulisse blasser“: er machte nahe Ebenen durchsichtig und
+weich (je näher, desto stärker). Jetzt Dunst je Tiefe in der einmal berechneten, eingefärbten Fassung. Erster Versuch,
+die Himmelsnebel vor den Mond zu legen, verschluckte ihn fast ganz → zurück hinter den Mond, Dunst im Mondbild
+selbst. Bruchstücke werden beim Zerbrechen einmal vorberechnet (Teilbild, verkohlte Fassung, Glutkante auf die
+Rumpfform zugeschnitten) – je Bild nur drei fertige Bilder. Kristalle als Textur im Teilchen-Shader.
+**Gelernt:** Tiefe entsteht durch Dunst und Kontrast, nie durch Durchsichtigkeit fester Körper. Gezeichnete Formen
+neben KI-Bildern fallen sofort als minderwertig auf – vorhandene Bilder nutzen.
+
 ## 2026-12-15 – Explosionen je Fraktion, Schiffe zerbrechen
 **Was:** Eigene Explosion je Fraktion: Piraten schmutziges Feuer, schwerer schwarzer Rauch, viel Schrott; Xenon roter
 Glutstil mit dunklem Metall, rotglühenden Kanten und rotem Funkenschauer, kaum Rauch; Kha'ak violettes Plasmafeuer,

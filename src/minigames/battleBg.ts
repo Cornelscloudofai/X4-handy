@@ -46,7 +46,6 @@ import wasserstoff from '../assets/szenen/cascade/wasserstoff.webp';
 import nebelGlut from '../assets/szenen/f-glut1/nebel.webp';
 import { rgba } from './common';
 import { paleBackdrop } from './loadout';
-import { drawBlurred } from '../render/canvasFx';
 import type { Mission } from './missions';
 
 export type BattleSide = 'pirate' | 'xenon' | 'khaak' | 'heg';
@@ -70,7 +69,12 @@ interface Theme {
   sky: [string, string]; star: string;
   haze: { src: string; a: number; rot: number; x: number; y: number; s: number }[];
   /** fernes Objekt am Bildschirm: Lage (Anteile), Breite relativ zur kürzeren Seite, Helligkeit */
-  far?: { src: string; x: number; y: number; w: number; light: number; tint: string; glow?: { rgb: string; r: number; a: number } };
+  far?: { src: string; x: number; y: number; w: number; light: number; tint: string; glow?: { rgb: string; r: number; a: number };
+    /**
+     * Trümmer- und Staubwolke (z. B. die zerbrochene Seite eines Monds): Bild, Größe und Mitte relativ zum Objekt,
+     * Deckkraft der Wolke dahinter (deckt Sterne ab) und des Hauchs davor (bettet das Objekt ein)
+     */
+    cloud?: { src: string; s: number; ox: number; oy: number; rot: number; back: number; front: number; tint: string } };
   layers: Layer[];
   /** Staub nah an der Spielebene (gezeichnet): Farbe, Dichte */
   motes: { rgb: string; n: number };
@@ -81,7 +85,7 @@ const THEMES: Record<BattleSide, Theme> = {
   pirate: {
     sky: ['#1a120d', '#050304'], star: '#ffe2c4',
     haze: [{ src: staubAsche, a: 0.5, rot: -0.35, x: 0.5, y: 0.35, s: 1.5 }, { src: nebelRhak, a: 0.22, rot: 2.6, x: 0.35, y: 0.85, s: 1.4 }],
-    far: { src: mondAsche, x: 0.2, y: 0.17, w: 0.62, light: 0.55, tint: '#2a1408' },
+    far: { src: mondAsche, x: 0.2, y: 0.17, w: 0.62, light: 0.55, tint: '#2a1408', cloud: { src: staubAsche, s: 1.25, ox: -0.06, oy: 0.1, rot: 0.7, back: 0.8, front: 0.13, tint: '#6a4a34' } },
     layers: [
       { E: 24, cell: 9000, fill: 0.5, light: 0.32, tint: '#1a0d06', pieces: [{ src: astErz1, size: 3800, spin: true }, { src: ast3, size: 3200, spin: true }, { src: container, size: 4200 }] },
       { E: 10, cell: 5200, fill: 0.55, light: 0.45, tint: '#1a0d06', pieces: [{ src: wrackBruecke, size: 3000 }, { src: wrackHeck, size: 3200 }, { src: wrackMitte, size: 3000 }, { src: ast2, size: 1800, spin: true }, { src: astErz3, size: 1700, spin: true }] },
@@ -164,9 +168,12 @@ function img(src: string): HTMLImageElement | null {
   if (!i) { i = new Image(); i.decoding = 'async'; i.src = src; IMGS.set(src, i); }
   return i.complete && i.naturalWidth ? i : null;
 }
-/** abgedunkelt und zur Färbung hin gezogen (Anteil 1 − light), Transparenz bleibt */
-function tinted(src: string, light: number, tint: string): HTMLCanvasElement | null {
-  const key = `${src}|${light}|${tint}`;
+/**
+ * abgedunkelt und zur Färbung hin gezogen (Anteil 1 − light), Transparenz bleibt. aer: Luftperspektive – je ferner, desto
+ * mehr Dunst in der Farbe des Himmels (weniger Kontrast); feste Körper bleiben deckend
+ */
+function tinted(src: string, light: number, tint: string, aer = 0, haze = '#000000'): HTMLCanvasElement | null {
+  const key = `${src}|${light}|${tint}|${aer.toFixed(2)}|${haze}`;
   if (TINTED.has(key)) return TINTED.get(key)!;
   const i = img(src);
   if (!i || typeof document === 'undefined') return null;
@@ -177,6 +184,7 @@ function tinted(src: string, light: number, tint: string): HTMLCanvasElement | n
   g.globalCompositeOperation = 'source-atop';
   g.fillStyle = rgba(tint, 1 - light);
   g.fillRect(0, 0, c.width, c.height);
+  if (aer > 0) { g.fillStyle = rgba(haze, aer); g.fillRect(0, 0, c.width, c.height); }
   TINTED.set(key, c);
   return c;
 }
@@ -204,6 +212,24 @@ function soft(src: string): HTMLCanvasElement | null {
   g.fillRect(-1, -1, 2, 2);
   g.restore();
   SOFT.set(src, c);
+  return c;
+}
+
+/** weiche Wolke (wie soft), dazu zur Farbe hin getönt und abgedunkelt – deckt als Staub ab, statt nur zu leuchten */
+const TSOFT = new Map<string, HTMLCanvasElement | null>();
+function tintedSoft(src: string, tint: string): HTMLCanvasElement | null {
+  const key = `${src}|${tint}`;
+  if (TSOFT.has(key)) return TSOFT.get(key)!;
+  const s0 = soft(src);
+  if (!s0 || typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = s0.width; c.height = s0.height;
+  const g = c.getContext('2d')!;
+  g.drawImage(s0, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = rgba(tint, 0.55);
+  g.fillRect(0, 0, c.width, c.height);
+  TSOFT.set(key, c);
   return c;
 }
 
@@ -348,9 +374,11 @@ export class BattleBackdrop {
       ctx.fillStyle = rgba(th.star, s.b * (0.3 + s.z * 0.55));
       ctx.fillRect(x - r / 2, y - r / 2, r, r);
     }
+    const pale = paleBackdrop();
     // fernes Objekt am Bildschirm
     if (th.far) {
-      const f = th.far, c = tinted(f.src, f.light, f.tint);
+      // am weitesten entfernt: am meisten Dunst
+      const f = th.far, c = tinted(f.src, f.light, f.tint, pale ? 0.34 : 0.22, th.sky[0]);
       if (c) {
         const fw = m * f.w * (1 + (zoom - 0.3) * 0.04), fh = (fw * c.height) / c.width;
         const fx = w * f.x - cx * 0.004, fy = h * f.y - cy * 0.004;
@@ -365,7 +393,29 @@ export class BattleBackdrop {
           ctx.fillRect(fx - R, fy - R, R * 2, R * 2);
           ctx.restore();
         }
+        const cl = f.cloud, cs = cl ? soft(cl.src) : null;
+        const cloud = (a: number, op: GlobalCompositeOperation) => {
+          if (!cl || !cs || a <= 0) return;
+          const cw = fw * cl.s, ch = (cw * cs.height) / cs.width;
+          ctx.save();
+          ctx.globalCompositeOperation = op;
+          ctx.globalAlpha = a;
+          ctx.translate(fx + cl.ox * fw, fy + cl.oy * fw);
+          ctx.rotate(cl.rot);
+          ctx.drawImage(cs, -cw / 2, -ch / 2, cw, ch);
+          ctx.restore();
+        };
+        // Trümmerwolke hinter dem Objekt (deckt die Sterne ab, Brocken ragen heraus), etwas angestrahlt
+        const ct = cl ? tintedSoft(cl.src, cl.tint) : null;
+        if (cl && ct) {
+          const cw = fw * cl.s, ch = (cw * ct.height) / ct.width;
+          ctx.save(); ctx.globalAlpha = cl.back; ctx.translate(fx + cl.ox * fw, fy + cl.oy * fw); ctx.rotate(cl.rot);
+          ctx.drawImage(ct, -cw / 2, -ch / 2, cw, ch); ctx.restore();
+        }
+        cloud(cl ? cl.back * 0.35 : 0, 'screen');
         ctx.drawImage(c, fx - fw / 2, fy - fh / 2, fw, fh);
+        // Hauch davor: bettet das Objekt in die Wolke ein
+        cloud(cl ? cl.front : 0, 'screen');
       }
     }
     // Tiefenebenen, von fern nach nah
@@ -387,9 +437,10 @@ export class BattleBackdrop {
       const k = this.seed * 31 + li;
       if (hash(i, j, k, 0) > L.fill) continue;
       const piece = L.pieces[Math.floor(hash(i, j, k, 1) * L.pieces.length)];
-      // Test „Kulisse blasser“: feste Körper dunkler, weich gezeichnet und dunstig – je näher die Ebene, desto mehr
-      const pale = !L.blend && paleBackdrop(), pk = pale ? Math.min(1, 6 / Math.max(1, L.E)) : 0;
-      const c = L.blend ? soft(piece.src) : tinted(piece.src, pale ? L.light * (1 - 0.4 * pk) : L.light, L.tint);
+      // Luftperspektive: je ferner die Ebene, desto mehr Dunst in Himmelsfarbe (weniger Kontrast); feste Körper bleiben
+      // immer deckend und scharf. Test „Kulisse blasser“: insgesamt dunstiger und dunkler – nie durchsichtig
+      const pale = !L.blend && paleBackdrop(), aer = Math.min(0.75, Math.max(0, (L.E - 3) / 30) + (pale ? 0.12 : 0));
+      const c = L.blend ? soft(piece.src) : tinted(piece.src, pale ? L.light * 0.85 : L.light, L.tint, aer, this.theme.sky[0]);
       if (!c) continue;
       const wx = (i + 0.1 + hash(i, j, k, 2) * 0.8) * L.cell, wy = (j + 0.1 + hash(i, j, k, 3) * 0.8) * L.cell;
       const size = piece.size * (0.7 + hash(i, j, k, 4) * 0.6) * s;
@@ -401,9 +452,8 @@ export class BattleBackdrop {
       ctx.translate(sx, sy);
       ctx.rotate(rot);
       // Nebel und Staub leuchten nur schwach hinein, feste Körper decken
-      ctx.globalAlpha = L.blend ? L.light : pale ? 1 - 0.35 * pk : 1;
-      if (pale && size > 40) drawBlurred(ctx, c, -size / 2, -ih / 2, size, ih, Math.max(1, size * 0.006 * pk));
-      else ctx.drawImage(c, -size / 2, -ih / 2, size, ih);
+      ctx.globalAlpha = L.blend ? L.light : 1;
+      ctx.drawImage(c, -size / 2, -ih / 2, size, ih);
       ctx.restore();
     }
     ctx.restore();

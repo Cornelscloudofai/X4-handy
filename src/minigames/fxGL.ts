@@ -44,6 +44,8 @@ flat in vec4 vB;
 flat in vec4 vC;
 flat in vec3 vD;
 uniform float uPx; // Weltpunkte je Gerätepixel
+uniform sampler2D uCrystal; // Kristallbilder nebeneinander (Hive-Kristalle)
+uniform float uCrystalN;    // Anzahl (0: noch nicht geladen)
 out vec4 o;
 float cover(float d) { return clamp(d / uPx + 0.5, 0.0, 1.0); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -108,6 +110,20 @@ void main() {
     float core = cover(w * 0.5 - r), halo = exp(-r / max(w * 1.3, uPx)) * 0.45;
     c = (mix(col, vec3(1.0), 0.6) * core + col * halo) / max(core + halo, 1e-3);
     a = 0.9 * f * (core + halo);
+  }
+  else if (k == 5 && int(vB.z + 0.5) == 1 && uCrystalN > 0.5) {
+    // Kristallsplitter (Kha'ak): echtes Kristallbild, zufällig gewählt und gedreht, glüht nach und kühlt ab
+    vec2 uv = vL / (vB.y * 1.5) * 0.5 + 0.5;
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
+    float idx = floor(seed * uCrystalN * 0.999);
+    vec4 tx = texture(uCrystal, vec2((idx + uv.x) / uCrystalN, uv.y));
+    if (tx.a <= 0.01) discard;
+    float heat = pow(max(0.0, 1.0 - q * 1.3), 1.5);
+    vec3 base = tx.rgb / max(tx.a, 1e-3);
+    float lum = dot(base, vec3(0.299, 0.587, 0.114));
+    c = mix(base, base * col / max(1e-3, max(col.r, max(col.g, col.b))), 0.3) * (0.85 + 0.9 * heat) + mix(col, vec3(1.0), 0.5) * pow(lum, 2.0) * heat * 1.2;
+    a = tx.a * min(1.0, f * 3.0);
+    solid = true;
   }
   else if (k == 5) {
     // Splitter: kantiges Metall (Dreieck je Zufall), Licht- und Schattenseite, Glanzkante, glühende Ränder, die abkühlen
@@ -467,11 +483,13 @@ export class FxGL {
   readonly canvas: HTMLCanvasElement;
   private gl: WebGL2RenderingContext;
   private prog: WebGLProgram;
-  private u: { res: WebGLUniformLocation | null; m: WebGLUniformLocation | null; px: WebGLUniformLocation | null };
+  private u: { res: WebGLUniformLocation | null; m: WebGLUniformLocation | null; px: WebGLUniformLocation | null; cry: WebGLUniformLocation | null; cryN: WebGLUniformLocation | null };
   private vao: WebGLVertexArrayObject;
   private inst: WebGLBuffer;
   private data = new Float32Array(4000 * STRIDE);
   private lost = false;
+  private crystalTex: WebGLTexture | null = null;
+  private crystalN = 0;
   private darkP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
   private veilP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
   private fogP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
@@ -515,7 +533,7 @@ export class FxGL {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'Programm');
     this.prog = p;
-    this.u = { res: gl.getUniformLocation(p, 'uRes'), m: gl.getUniformLocation(p, 'uM'), px: gl.getUniformLocation(p, 'uPx') };
+    this.u = { res: gl.getUniformLocation(p, 'uRes'), m: gl.getUniformLocation(p, 'uM'), px: gl.getUniformLocation(p, 'uPx'), cry: gl.getUniformLocation(p, 'uCrystal'), cryN: gl.getUniformLocation(p, 'uCrystalN') };
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
     const corners = gl.createBuffer()!; // auch für die Schwaden
@@ -611,6 +629,28 @@ export class FxGL {
     const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
     for (let i = 0; i < n; i++) { const name = gl.getActiveUniform(p, i)!.name.replace(/\[0\]$/, ''); u[name] = gl.getUniformLocation(p, name); }
     return { p, u };
+  }
+
+  /** Kristallbilder für die Splitter der Kha'ak (einmal, sobald geladen; nebeneinander in voller Auflösung) */
+  setCrystals(imgs: (HTMLImageElement | null)[]): void {
+    if (this.crystalN || !this.ok || imgs.some((i) => !i || !i.complete || !i.naturalWidth) || typeof document === 'undefined') return;
+    const list = imgs as HTMLImageElement[], S = Math.max(...list.map((i) => i.naturalWidth));
+    const c = document.createElement('canvas');
+    c.width = S * list.length; c.height = S;
+    const g = c.getContext('2d')!;
+    list.forEach((im, i) => g.drawImage(im, i * S, 0, S, S));
+    const gl = this.gl, t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.crystalTex = t;
+    this.crystalN = list.length;
   }
 
   /** Bild (Zeichenfläche) als Textur, einmal hochgeladen, mit Mipmaps */
@@ -843,6 +883,10 @@ export class FxGL {
     gl.uniform2f(this.u.res, W, H);
     gl.uniformMatrix3fv(this.u.m, false, [m.a, m.b, 0, m.c, m.d, 0, m.e, m.f, 1]);
     gl.uniform1f(this.u.px, px);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, this.crystalTex);
+    gl.uniform1i(this.u.cry, 4);
+    gl.uniform1f(this.u.cryN, this.crystalN);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(this.vao);
