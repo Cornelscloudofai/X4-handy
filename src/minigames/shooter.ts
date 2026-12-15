@@ -8,7 +8,7 @@
 // Endlos-Modus: Wellen ohne Ende, alle fünf Wellen ein Boss.
 import { hiveGL, TriBuf, HIVE_GL_WAVES } from './hiveGL';
 import { drawBelow, hideBelow } from './bgGL';
-import { fxGL, rgbOf, type FxGL, type DarkFrame, type FogFrame } from './fxGL';
+import { fxGL, rgbOf, BOLT_STRIDE, type FxGL, type DarkFrame, type FogFrame } from './fxGL';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
 import { playGameTrack, playOneOf, type GameTrack, type LoopPoints } from '../audio/music';
@@ -9471,7 +9471,7 @@ export class ShooterGame implements MiniGame {
       forks.push(jagged([x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l], l * 0.4, 2));
     }
     this.zaps.push({ paths, fil, forks, hits, t: 0.22, max: 0.22, emp });
-    if (this.fog > 0.05) this.flares.push({ x: ox, y: oy, r: 120, color: '#9fc8ff', t: 0, max: 0.2 });
+    this.flares.push({ x: ox, y: oy, r: 120, color: '#9fc8ff', t: 0, max: 0.2 });
     sfx.zap(emp ? 0.2 : 1, this.panAt(ox));
   }
 
@@ -9642,7 +9642,7 @@ export class ShooterGame implements MiniGame {
     this.fx.burst(x, y, '#ff9a4a', 5, 160, 1.6, 'chunk', 0.5);
     this.fx.add({ x, y, color: '#5a3520', size: PFLAK_R * 0.55, kind: 'smoke', solid: true, max: 0.6, drag: 1.2 });
     this.fx.add({ x, y, color: '#2a2420', size: PFLAK_R * 0.85, kind: 'smoke', solid: true, max: 1.3, drag: 0.7 });
-    if (this.fog > 0.05) this.flares.push({ x, y, r: 120, color: '#ffa04a', t: 0, max: 0.3 });
+    this.flares.push({ x, y, r: 120, color: '#ffa04a', t: 0, max: 0.3 });
     const fall = (d: number) => Math.max(0, 1 - 0.6 * (d / PFLAK_R));
     // Flak: dieselbe Grundlage wie der Kettenblitz, aber mit dem Turmschaden (Ausrüstung, Turm-Mods und -Karten)
     const s = this.swarmDmg * 0.7 * (this.tDmg / this.baseDmg);
@@ -9679,7 +9679,7 @@ export class ShooterGame implements MiniGame {
     this.fx.burst(x, y, '#ffcf80', 10, 320, 1.2, 'spark', 0.35);
     // dunkle Sprengwolke, die noch einen Moment stehen bleibt
     this.fx.add({ x, y, color: '#2e2925', size: FLAK_FX * 1.0, kind: 'smoke', solid: true, max: 1.5, drag: 0.7 });
-    if (this.fog > 0.05) this.flares.push({ x, y, r: 150, color: '#ffa04a', t: 0, max: 0.35 });
+    this.flares.push({ x, y, r: 150, color: '#ffa04a', t: 0, max: 0.35 });
     const sx = (x - this.camX) * this.zoom, sy = (y - this.camY) * this.zoom;
     if (sx > -40 && sx < this.w + 40 && sy > -40 && sy < this.h + 40) sfx.hit(this.panAt(x));
     const fall = (d: number) => Math.max(0, 1 - 0.75 * (d / FLAK_R));
@@ -9753,7 +9753,7 @@ export class ShooterGame implements MiniGame {
     this.fx.add({ x: b.x + c * 14, y: b.y + sn * 14, color: '#2c3a4e', size: 26, kind: 'smoke', max: 1.6, drag: 0.7, vx: c * 40, vy: sn * 40 });
     if (this.smokeRings.length < 60) this.smokeRings.push({ x: b.x + c * 8, y: b.y + sn * 8, vx: c * 70, vy: sn * 70, a, t: 0, max: RING_LIFE * 1.5, R: size * 0.09, seed: this.r() * 100, blue: true });
     for (let q = 0; q < 4; q++) this.muzzleZaps.push({ x: b.x, y: b.y, a: a + (this.r() - 0.5) * 2.6, r: size * (0.12 + this.r() * 0.12), t: -q * 0.04, max: 0.35 + this.r() * 0.15 });
-    if (this.fog > 0.05) this.flares.push({ x: b.x, y: b.y, r: 170, color: '#9fd0ff', t: 0, max: 0.25 });
+    this.flares.push({ x: b.x, y: b.y, r: 170, color: '#9fd0ff', t: 0, max: 0.25 });
     if (this.onScreen(b.x, b.y, 120)) sfx.heavyShot('massdriver', this.panAt(b.x));
   }
 
@@ -9790,7 +9790,7 @@ export class ShooterGame implements MiniGame {
     this.fx.add({ x: b.x + c * 5, y: b.y + sn * 5, color: '#9fd4ff', size: 8, kind: 'ring', max: 0.12 });
     this.fx.burst(b.x, b.y, '#ffd9a0', 5, 220, 1, 'spark', 0.18);
     this.fx.add({ x: b.x + c * 10, y: b.y + sn * 10, color: '#2d3038', size: 14, kind: 'smoke', max: 0.9, drag: 0.7, vx: c * 30, vy: sn * 30 });
-    if (this.fog > 0.05) this.flares.push({ x: b.x, y: b.y, r: 110, color: '#ffc880', t: 0, max: 0.16 });
+    this.flares.push({ x: b.x, y: b.y, r: 110, color: '#ffc880', t: 0, max: 0.16 });
     if (this.onScreen(b.x, b.y, 120)) sfx.heavyShot('massdriver', this.panAt(b.x));
   }
 
@@ -9816,7 +9816,7 @@ export class ShooterGame implements MiniGame {
       this.fx.add({ x, y, color: q % 3 ? '#ffb45a' : '#ffe6b0', size: 1.6, kind: 'spark', vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, max: 0.4 + Math.random() * 0.4 });
     }
     this.fx.add({ x, y, color: '#2e2a26', size: 18, kind: 'smoke', solid: true, max: 1.4, drag: 0.6 });
-    if (this.fog > 0.05) this.flares.push({ x, y, r: 200, color: '#ffa04a', t: 0, max: 0.35 });
+    this.flares.push({ x, y, r: 200, color: '#ffa04a', t: 0, max: 0.35 });
     if (this.onScreen(x, y)) sfx.explosion(1.2, this.panAt(x));
   }
 
@@ -10041,7 +10041,7 @@ export class ShooterGame implements MiniGame {
     // Rauchringwolke quer zur Flugbahn (statt eines flachen Kreises)
     if (this.smokeRings.length < 60) this.smokeRings.push({ x: b.x, y: b.y, vx: b.vx * 0.12, vy: b.vy * 0.12, a: a0, t: 0, max: RING_LIFE * (0.9 + this.r() * 0.2), R: 22 + this.r() * 5, seed: this.r() * 100 });
     this.fx.burst(b.x, b.y, '#ffcf80', 5, 180, 1.2, 'spark', 0.2);
-    if (this.fog > 0.05) this.flares.push({ x: b.x, y: b.y, r: 100, color: '#ffa04a', t: 0, max: 0.22 });
+    this.flares.push({ x: b.x, y: b.y, r: 100, color: '#ffa04a', t: 0, max: 0.22 });
     if (this.onScreen(b.x, b.y)) sfx.splitterBurst(this.panAt(b.x));
     for (let q = 0; q < SPLIT_N; q++) {
       const a = a0 + ((q + 0.5) / SPLIT_N - 0.5) * 2 * SPLIT_CONE + (this.r() - 0.5) * 0.04, vv = v * (0.92 + this.r() * 0.16);
@@ -10805,7 +10805,7 @@ export class ShooterGame implements MiniGame {
     if (sound) sfx.explosion(size, this.panAt(x));
     else sfx.hit(this.panAt(x));
     // im Nebel: der Feuerball erhellt den Dunst ringsum (größer und heller als die Explosion selbst)
-    if (this.fog > 0.05) this.flares.push({ x, y, r: Math.max(160, rad * 6), color: style === 'std' ? '#ffa04a' : st.fire, t: 0, max: 0.55 + Math.min(1, rad / 250) });
+    this.flares.push({ x, y, r: Math.max(160, rad * 6), color: style === 'std' ? '#ffa04a' : st.fire, t: 0, max: 0.55 + Math.min(1, rad / 250) });
   }
 
   /** Explosion eines Gegners: Machart seiner Fraktion (Testverbände der Hegemonie auch in anderen Einsätzen) */
@@ -11041,6 +11041,8 @@ export class ShooterGame implements MiniGame {
     }
     if (this.gateT >= 0) this.drawGate(ctx, t);
     if (this.anomaly) drawAnomaly(ctx, this.anomaly, t);
+    // Rumpfmaske für das Anstrahlen (nur mit Effekt-Ebene): alle Körper ab hier werden verkleinert mitgezeichnet
+    const hullEnd = this.beginHull(ctx);
     for (const k of this.rocks) this.drawRock(ctx, k, t);
     for (const m of this.mines) this.drawMine(ctx, m, t);
     for (const p of this.pickups) this.drawPickup(ctx, p, t);
@@ -11066,6 +11068,7 @@ export class ShooterGame implements MiniGame {
     for (const w of this.wings) if (w.state === 'fly' || w.state === 'home' || (!this.ship.hullLayer && (w.state === 'in' || w.state === 'out'))) this.drawWing(ctx, w, t);
     this.drawClusterMass(ctx, t);
     for (const e of this.enemies) if (!this.inBack(e)) this.drawEnemy(ctx, e, t);
+    hullEnd?.();
     this.drawEngineGlows(ctx, 1);
     this.drawTargetMarks(ctx, t);
     this.drawRocketLocks(ctx, t);
@@ -11078,6 +11081,7 @@ export class ShooterGame implements MiniGame {
     // Ohne WebGL 2 wie bisher alles auf dieser Fläche
     const lay = this.layers(ctx), worldXf = ctx.getTransform();
     const glDark = !!lay && !!this.tube, glFog = !!lay && this.fog > 0.01;
+    this.glShots = !!lay;
     // Hive: Dunkelheit über Wänden und Schiffen, Lichtkegel des Jägers; darüber leuchten Adern, Schläferaugen und Funde
     if (this.tube && !glDark) {
       this.drawHiveDark(ctx, screenXf);
@@ -11095,7 +11099,11 @@ export class ShooterGame implements MiniGame {
     if (lay) {
       lay.fx.render(this.fx.list, worldXf, ctx.canvas.width, ctx.canvas.height, {
         dark: glDark ? this.darkFrame(screenXf.a) : null,
+        lights: { emit: this.emitBuf, n: this.collectLights(ctx.canvas.width, ctx.canvas.height) },
         fog: glFog ? this.fogFrame(ctx.canvas.width, ctx.canvas.height, t) : null,
+        hull: hullEnd ? this.hullCv : null,
+        bolts: this.boltFrame(),
+        time: this.time,
       });
       ctx = lay.hud;
       ctx.setTransform(worldXf);
@@ -11281,8 +11289,8 @@ export class ShooterGame implements MiniGame {
     this.drawXlAim(ctx);
     if (this.xlTrails.length) this.drawXlTrails(ctx);
     if (this.muzzleZaps.length) for (const z of this.muzzleZaps) if (z.t >= 0) this.drawZap(ctx, z);
-    // Bosonenlanze: kurz aufblitzender Strahl (über den Schiffen, wie die Geschosse)
-    if (this.rails.length) {
+    // Bosonenlanze: kurz aufblitzender Strahl (über den Schiffen, wie die Geschosse); mit Effekt-Ebene dort (boltFrame)
+    if (this.rails.length && !this.glShots) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
@@ -11318,7 +11326,7 @@ export class ShooterGame implements MiniGame {
       ctx.restore();
     }
     // Strahlentürme: dünner, flackernder Dauerstrahl
-    if (this.tBeams.length) {
+    if (this.tBeams.length && !this.glShots) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
@@ -11356,11 +11364,11 @@ export class ShooterGame implements MiniGame {
     this.drawFireControl(ctx);
     this.drawHeld(ctx);
     // Lichtschein um jedes Geschoss: je dicker, desto größer und heller
-    this.drawShotGlow(ctx, 1);
+    if (!this.glShots) this.drawShotGlow(ctx, 1);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
-    for (const b of this.bullets) {
+    for (const b of this.glShots ? [] : this.bullets) {
       if (b.slug) {
         // Mass Driver: lange, dünne Leuchtspur hinter einem gleißenden Kern (Länge nach Tempo)
         const v = Math.hypot(b.vx, b.vy) || 1, L = Math.min(190, v * 0.11), ux = b.vx / v, uy = b.vy / v;
@@ -13187,7 +13195,23 @@ export class ShooterGame implements MiniGame {
       const c = Math.cos(e.beamA!), sn = Math.sin(e.beamA!), env = Math.min(1, e.beamT / 0.15, (e.beamDur - e.beamT) / 0.1);
       for (let d = 60; d < (e.beamCut ?? beamLen(e)); d += 160) light(e.x + c * d, e.y + sn * d, 260, [176, 110, 255], 0.55 * env);
     }
-    // Lichtquellen, deren Licht der Nebel streut (Welt → Gerätepixel)
+    return {
+      emit: this.emitBuf, emitN: this.emitN,
+      s, camX: this.camX, camY: this.camY,
+      haze: [(tint[0] * tl) / 255, (tint[1] * tl) / 255, (tint[2] * tl) / 255, 0.86 * this.fog], hazeR: see * 1.25, veilR: see * 1.1,
+      dist, gw, gh, cell: CELL,
+      wards: this.liveWards.map((w) => [this.wx(w), this.wy(w)] as [number, number]), wardR: FOG_WARD * 1.25,
+      veils, lights,
+    };
+  }
+
+  private emitN = 0;
+  /**
+   * Lichtquellen dieses Bilds (Welt → Gerätepixel, je 7 Zahlen in emitBuf): Geschosse, Raketen, Explosionen, Triebwerke,
+   * Strahlen. Ihr Licht fällt auf die Rümpfe und wird im Nebel gestreut
+   */
+  private collectLights(cw: number, ch: number): number {
+    const s = this.zoom * (cw / this.w);
     let en = 0;
     const emit = (wx: number, wy: number, r: number, color: string | [number, number, number], I: number) => {
       if (I <= 0.01) return;
@@ -13216,14 +13240,111 @@ export class ShooterGame implements MiniGame {
     }
     for (const io of this.ions) emit(io.x, io.y, 160, '#8fb4ff', 0.22);
     for (const z of this.zaps) for (const [hx, hy] of z.hits) emit(hx, hy, 170, z.emp ? '#9ffff0' : '#bcd4ff', 0.4 * (1 - z.t / z.max));
-    return {
-      emit: this.emitBuf, emitN: en,
-      s, camX: this.camX, camY: this.camY,
-      haze: [(tint[0] * tl) / 255, (tint[1] * tl) / 255, (tint[2] * tl) / 255, 0.86 * this.fog], hazeR: see * 1.25, veilR: see * 1.1,
-      dist, gw, gh, cell: CELL,
-      wards: this.liveWards.map((w) => [this.wx(w), this.wy(w)] as [number, number]), wardR: FOG_WARD * 1.25,
-      veils, lights,
+    // Lanzen: gleißender Schuss, dann Nachglühen; Strahlentürme: Licht entlang des Strahls und am Ziel
+    for (const r of this.rails) {
+      const k2 = r.t / (r.max ?? 0.22), len = Math.hypot(r.x2 - r.x1, r.y2 - r.y1), I = r.heavy ? 0.55 * k2 ** 1.2 : 0.3 * k2;
+      for (let d = 0; d <= len; d += 110) emit(r.x1 + ((r.x2 - r.x1) * d) / len, r.y1 + ((r.y2 - r.y1) * d) / len, r.heavy ? 260 : 170, r.color, I);
+    }
+    for (const [x1, y1, x2, y2, col, bw] of this.tBeams) {
+      const len = Math.hypot(x2 - x1, y2 - y1) || 1, c = col ?? this.tw.color;
+      for (let d = 0; d <= len; d += 120) emit(x1 + ((x2 - x1) * d) / len, y1 + ((y2 - y1) * d) / len, 150 + 60 * (bw ?? 0), c, 0.12 + 0.08 * (bw ?? 0));
+      emit(x2, y2, 180 + 60 * (bw ?? 0), c, 0.3 + 0.1 * (bw ?? 0));
+    }
+    this.emitN = en;
+    return en;
+  }
+
+  /** mit Effekt-Ebene: Geschosse, Lanzen und Strahlen dort (boltFrame) statt in 2D */
+  private glShots = false;
+  private boltBuf = new Float32Array(BOLT_STRIDE * 512);
+  /** Geschosse, Lanzen, Strahlen und Raketenschweife für die Effekt-Ebene (Welt) */
+  private boltFrame(): { data: Float32Array; n: number } {
+    let n = 0;
+    const vx0 = this.camX - 300, vy0 = this.camY - 300, vx1 = this.camX + this.w / this.zoom + 300, vy1 = this.camY + this.h / this.zoom + 300;
+    const put = (x: number, y: number, ang: number, L: number, core: number, halo: number, kind: number, seed: number, color: string | [number, number, number], a: number) => {
+      if (a <= 0.01) return;
+      if (this.boltBuf.length < (n + 1) * BOLT_STRIDE) { const b = new Float32Array(this.boltBuf.length * 2); b.set(this.boltBuf); this.boltBuf = b; }
+      const [r, g, bl] = typeof color === 'string' ? rgbOf(color) : color, i = n * BOLT_STRIDE, B = this.boltBuf;
+      B[i] = x; B[i + 1] = y; B[i + 2] = ang; B[i + 3] = L;
+      B[i + 4] = core; B[i + 5] = halo; B[i + 6] = kind; B[i + 7] = seed;
+      B[i + 8] = r; B[i + 9] = g; B[i + 10] = bl; B[i + 11] = a;
+      n++;
     };
+    const seg = (x1: number, y1: number, x2: number, y2: number, core: number, halo: number, seed: number, color: string, a: number) => {
+      if (Math.max(x1, x2) < vx0 || Math.min(x1, x2) > vx1 || Math.max(y1, y2) < vy0 || Math.min(y1, y2) > vy1) return;
+      put(x2, y2, Math.atan2(y2 - y1, x2 - x1), Math.hypot(x2 - x1, y2 - y1), core, halo, 3, seed, color, a);
+    };
+    for (const r of this.rails) {
+      const k = r.t / (r.max ?? 0.22), sd = r.seed ?? 0;
+      if (r.heavy) {
+        // schwere Lanze: gleißender Schuss, dann flackerndes Nachglühen, das schmaler wird
+        const q = 1 - k, env = Math.pow(k, 1.6), core = Math.max(0, 1 - q / 0.18) ** 2;
+        const flick = 0.82 + 0.18 * Math.sin(sd + q * 38) * Math.sin(sd * 1.7 + q * 21);
+        seg(r.x1, r.y1, r.x2, r.y2, 1.2 + 3.5 * core + 1.6 * env, 4 + 9 * core + 4 * env, sd, r.color, Math.min(1.4, (0.9 * env + 0.9 * core) * flick));
+        if (core > 0.02) put(r.x2, r.y2, 0, 0, 5 + 10 * core, 18 + 26 * core, 2, sd, r.color, core);
+      } else seg(r.x1, r.y1, r.x2, r.y2, 0.5 + 0.7 * k, 2 + 3 * k, sd, r.color, k);
+    }
+    for (const [x1, y1, x2, y2, col, bw] of this.tBeams) {
+      const c = col ?? this.tw.color, w = bw ?? 0;
+      seg(x1, y1, x2, y2, w ? 0.9 * Math.sqrt(w) : 0.7, w ? 4.5 * w : 2.4, x1 * 0.013, c, 0.9);
+      if (w) {
+        put(x1, y1, 0, 0, 2.2 * w, 5 * w, 2, 0.3, c, 0.9);
+        put(x2, y2, 0, 0, (3 + Math.random() * 1.2) * w, 8 * w, 2, 0.7, c, 1);
+      }
+    }
+    for (const b of this.bullets) {
+      if (b.x < vx0 || b.x > vx1 || b.y < vy0 || b.y > vy1) continue;
+      const v = Math.hypot(b.vx, b.vy) || 1, ang = Math.atan2(b.vy, b.vx), sd = (b.x * 0.37 + b.y * 0.11) % 1;
+      if (b.slug) { put(b.x, b.y, ang, Math.min(190, v * 0.11), b.w * 0.45, b.w * 1.7, 0, sd, b.color, 1); continue; }
+      if (b.glow) { put(b.x, b.y, ang, 38, b.w * 0.5, b.w * 1.4 + 1.5, 0, sd, b.color, 1); continue; }
+      if (b.burn) put(b.x, b.y, ang, 85 + 20 * Math.sin(this.time * 23 + b.x), b.w * 1.25, b.w * 2.2, 1, sd, b.color, 1);
+      if (b.w >= 5) { put(b.x, b.y, ang, 0, b.w * 0.75, b.w * 1.5, 2, sd, b.color, 1); continue; }
+      if (b.burn) continue;
+      if (b.split != null) { put(b.x, b.y, ang, 30, b.w * 0.55, b.w * 1.8, 0, sd, '#ffc070', 1); continue; }
+      if (b.shard) {
+        const age = clamp(1 - b.life / SHARD_LIFE, 0, 1);
+        put(b.x, b.y, ang, 10 + 12 * (1 - age), 0.6, 1.5, 0, sd, shardColor(age), 1 - age * age);
+        continue;
+      }
+      // Standard: Spur nach Tempo, Kern und Hof nach Kaliber; Flakgranate mit langer, warmer Spur
+      const L = b.pflak ? 30 : Math.max(b.from === 'p' ? 16 : 11, Math.min(36, v * 0.016));
+      put(b.x, b.y, ang, L, b.w * 0.5, b.w * (b.pflak ? 2.2 : 1.6) + 1, 0, sd, b.color, 1);
+    }
+    // Raketen: kurzer, heißer Abgasschweif hinter dem Rumpf
+    for (const m of this.missiles) {
+      if (m.x < vx0 || m.x > vx1 || m.y < vy0 || m.y > vy1 || (m.rise != null && m.rise > 0)) continue;
+      const v = Math.hypot(m.vx, m.vy) || 1, ux = m.vx / v, uy = m.vy / v, sz = m.mini ? 11 : m.def.size;
+      put(m.x - ux * sz * 0.45, m.y - uy * sz * 0.45, Math.atan2(uy, ux), 26 + sz * 0.6, 1.3, 4.5, 0, 0, '#ffb070', 0.9);
+    }
+    for (const m of this.eMissiles) {
+      if (m.x < vx0 || m.x > vx1 || m.y < vy0 || m.y > vy1) continue;
+      const v = Math.hypot(m.vx, m.vy) || 1, ux = m.vx / v, uy = m.vy / v, sz = m.small ? 10 : 16;
+      put(m.x - ux * sz * 0.45, m.y - uy * sz * 0.45, Math.atan2(uy, ux), m.small ? 20 : 30, m.small ? 1 : 1.4, m.small ? 3.5 : 5, 0, 0, '#ff8a5c', 0.9);
+    }
+    return { data: this.boltBuf, n };
+  }
+
+  /** Rumpfmaske: Körper in geringer Auflösung (für das Anstrahlen auf der Effekt-Ebene) */
+  private hullCv: HTMLCanvasElement | null = null;
+  private beginHull(ctx: CanvasRenderingContext2D): (() => void) | null {
+    if (typeof document === 'undefined' || !fxGL()) return null;
+    const cv = (this.hullCv ??= document.createElement('canvas'));
+    const f = Math.min(1, this.w / ctx.canvas.width), W = Math.ceil(ctx.canvas.width * f), H = Math.ceil(ctx.canvas.height * f);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const m = cv.getContext('2d')!;
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.globalAlpha = 1;
+    m.clearRect(0, 0, W, H);
+    const orig = ctx.drawImage, self = ctx as unknown as { drawImage: (...a: unknown[]) => void };
+    self.drawImage = (...a: unknown[]) => {
+      (orig as (...a: unknown[]) => void).apply(ctx, a);
+      if (ctx.globalCompositeOperation !== 'source-over' || ctx.globalAlpha < 0.25) return;
+      const t = ctx.getTransform();
+      m.setTransform(t.a * f, t.b * f, t.c * f, t.d * f, t.e * f, t.f * f);
+      m.globalAlpha = ctx.globalAlpha;
+      (m.drawImage as (...a: unknown[]) => void).apply(m, a);
+    };
+    return () => { delete (self as { drawImage?: unknown }).drawImage; };
   }
 
   private drawFog(ctx: CanvasRenderingContext2D, t: number): void {

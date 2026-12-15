@@ -37,6 +37,21 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Leuchteffekte im Kampf auf WebGL, Rümpfe werden angestrahlt
+**Was:** Geschosse, Lanzen, Strahlentürme und Raketenschweife zeichnet jetzt die Grafikkarte: weißglühender Kern,
+farbiger Hof, Spur, die nach hinten verblasst und mit dem Tempo länger wird; Reißzahn als flackernde Flammenzunge
+(weiß → Waffenfarbe → Rot), Plasma als wabernde Kugel, Lanzen und Schneidstrahlen flackern über die ganze Länge.
+Neu: Explosionen, Geschosse, Lanzen und Strahlen **strahlen die Rümpfe in der Nähe an** – auch ohne Nebel. Raketen
+ziehen einen kurzen, heißen Abgasschweif.
+**Warum:** Wunsch „Leuchteffekte und Anstrahlen auf die Grafikkarte, Projektile aufs nächste Level“.
+**Weg:** Lichtspeicher (nah/weit) aus dem Nebel gelöst und jedes Bild gefüllt (`collectLights`); Lichtblitze der
+Explosionen entstehen jetzt immer, nicht nur im Nebel. Für das Anstrahlen zeichnet `beginHull` alle Körper (Asteroiden,
+Wracks, Schiffe) während des normalen Zeichnens verkleinert (CSS-Auflösung) in eine Rumpfmaske mit, indem `drawImage`
+dieser Fläche kurz gespiegelt wird – kein zweiter Zeichendurchlauf. Der Rumpflicht-Shader rechnet Maske × Licht auf.
+Geschosse als ein instanziertes Programm mit vier Arten (Spur, Flamme, Kugel, Strahl). Ohne WebGL 2 bleibt alles in 2D.
+Verworfen: Schiffe in eine eigene, volle Fläche zeichnen und hochladen (jedes Bild mehrere MB Übertragung).
+**Gelernt:** Licht als eigener Durchgang vor allen Verbrauchern (Rumpf, Nebel) – dann nutzen beide dasselbe Licht.
+
 ## 2026-12-16 – Staubstreifen der Sektor-Szene im Shader
 **Was:** Der weiche Übergang an abgeschnittenen Bildkanten großer Objekte (z. B. Station oben auf der Sektorkarte) wird
 ganz auf der Grafikkarte gerechnet.

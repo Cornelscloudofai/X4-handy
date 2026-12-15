@@ -461,6 +461,102 @@ void main() {
   o = vec4(P, A);
 }`;
 
+/**
+ * Geschosse und Strahlen: je Instanz Kopf (x, y), Richtung, Spurlänge, Kern- und Hofbreite, Art, Zufall, Farbe, Stärke.
+ * Arten: 0 Leuchtspur (weißglühender Kern, farbiger Hof, Spur verblasst nach hinten), 1 Flammenzunge, 2 Plasmakugel,
+ * 3 Strahl (gleichmäßig über die Länge, flackert)
+ */
+export const BOLT_STRIDE = 12;
+const VS_BOLT = `#version 300 es
+in vec2 aCorner;
+in vec4 aA; // x, y, Richtung, Länge
+in vec4 aB; // Kern, Hof, Art, Zufall
+in vec4 aC; // Farbe, Stärke
+uniform vec2 uRes;
+uniform mat3 uM;
+out vec2 vL;
+flat out vec4 vA;
+flat out vec4 vB;
+flat out vec4 vC;
+void main() {
+  float ext = aB.y * 3.5 + aB.x * 2.5;
+  vec2 l = vec2(mix(-aA.w - ext, ext, aCorner.x * 0.5 + 0.5), aCorner.y * ext);
+  float c = cos(aA.z), s = sin(aA.z);
+  vec2 w = aA.xy + vec2(l.x * c - l.y * s, l.x * s + l.y * c);
+  vec2 d = (uM * vec3(w, 1.0)).xy;
+  gl_Position = vec4(d.x / uRes.x * 2.0 - 1.0, 1.0 - d.y / uRes.y * 2.0, 0.0, 1.0);
+  vL = l; vA = aA; vB = aB; vC = aC;
+}`;
+const FS_BOLT = `#version 300 es
+precision highp float;
+in vec2 vL;
+flat in vec4 vA;
+flat in vec4 vB;
+flat in vec4 vC;
+uniform float uTime;
+out vec4 o;
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + 1.0), u.x), u.y);
+}
+float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return s; }
+void main() {
+  float L = vA.w, cw = max(vB.x, 1e-3), hw = max(vB.y, 1e-3), seed = vB.w, al = vC.a;
+  int k = int(vB.z + 0.5);
+  vec3 col = vC.rgb, hot = vec3(1.0, 0.97, 0.9);
+  float x = vL.x, y = vL.y;
+  if (k == 2) {
+    // Plasmakugel: heißer Kern, wabernder Hof
+    float r = length(vL), ang = atan(y, x);
+    float n = fbm(vec2(ang * 1.6 + uTime * 2.2 + seed * 10.0, r / hw * 3.0 - uTime * 1.7));
+    float core = exp(-pow(r / (cw * (0.85 + 0.35 * n)), 2.0) * 1.4);
+    float halo = exp(-r / (hw * 0.55)) * (0.55 + 0.55 * n);
+    o = vec4((mix(col, hot, core * 0.9) * core * 1.3 + col * halo * 0.6) * al, 0.0);
+    return;
+  }
+  float t = x >= 0.0 ? 0.0 : clamp(-x / max(L, 1e-3), 0.0, 1.0);
+  float d = x > 0.0 ? length(vec2(x, y)) : (x < -L ? length(vec2(x + L, y)) : abs(y));
+  if (k == 1) {
+    // Flammenzunge: weißglühend am Kern, nach hinten über die Farbe zu Rot, flackernd und gewellt
+    float n = fbm(vec2(x / cw * 0.35 - uTime * 9.0, y / cw * 0.6 + seed * 13.0));
+    float w = cw * (1.0 - t * 0.7) * (0.75 + 0.6 * n);
+    float body = x < -L ? 0.0 : exp(-pow(abs(y) / max(w, 1e-3), 2.0) * 1.2) * pow(1.0 - t, 0.8);
+    vec3 ramp = t < 0.25 ? mix(hot, col, t / 0.25) : t < 0.65 ? mix(col, vec3(1.0, 0.29, 0.11), (t - 0.25) / 0.4) : mix(vec3(1.0, 0.29, 0.11), vec3(0.4, 0.05, 0.02), (t - 0.65) / 0.35);
+    vec3 c = ramp * body * 1.3 + col * exp(-d / hw) * pow(1.0 - t, 1.5) * 0.45 + hot * exp(-pow(length(vL) / (cw * 0.9), 2.0) * 1.5);
+    o = vec4(c * al, 0.0);
+    return;
+  }
+  float fade = k == 3 ? 1.0 : pow(1.0 - t, 1.5);
+  float flick = k == 3 ? 0.88 + 0.12 * sin(uTime * 37.0 + seed * 20.0 + x * 0.05) : 1.0;
+  float core = exp(-pow(d / cw, 2.0) * 1.5) * pow(fade, 0.6);
+  float halo = exp(-d / hw) * fade;
+  float head = k == 3 ? 0.0 : exp(-pow(length(vL) / (cw * 2.2), 2.0));
+  vec3 c = mix(col, hot, clamp(core * 0.85 + head * 0.6, 0.0, 1.0)) * (core * 1.25 + head * 0.8) + col * halo * 0.55;
+  o = vec4(c * al * flick, 0.0);
+}`;
+
+/** Rumpflicht: Licht der Quellen auf den Schiffsrümpfen (Rumpfmaske × Licht, aufaddiert) */
+const FS_HULL = `#version 300 es
+precision highp float;
+uniform vec2 uRes;
+uniform sampler2D uHull;
+uniform sampler2D uEmit;
+uniform sampler2D uEmitFar;
+uniform float uGain;
+out vec4 o;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes;
+  vec4 h = texture(uHull, vec2(uv.x, 1.0 - uv.y));
+  if (h.a < 0.01) discard;
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec3 L = texelFetch(uEmit, ip, 0).rgb + texelFetch(uEmitFar, ip, 0).rgb * 0.45;
+  // Albedo des Rumpfs (aus der Maske) mal Licht; helle Stellen glänzen etwas mehr
+  vec3 alb = h.rgb / h.a;
+  vec3 c = alb * L * uGain * h.a + L * pow(max(alb.r, max(alb.g, alb.b)), 3.0) * 0.35 * h.a;
+  o = vec4(c, 0.0);
+}`;
+
 const rgbCache = new Map<string, [number, number, number]>();
 export function rgbOf(c: string): [number, number, number] {
   let v = rgbCache.get(c);
@@ -504,6 +600,12 @@ export class FxGL {
   private emitTex: WebGLTexture;
   private emitFarTex: WebGLTexture;
   private emitSize = [0, 0];
+  private lightN = 0;
+  private boltP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+  private boltVao: WebGLVertexArrayObject;
+  private boltBuf: WebGLBuffer;
+  private hullP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+  private hullTex: WebGLTexture;
   /** Lichtspeicher mit Gleitkomma (überlagerte Lichter laufen nicht bei 1 an), sonst 8 Bit */
   private hdr: boolean;
   private veilTex: WebGLTexture;
@@ -608,6 +710,57 @@ export class FxGL {
     this.emitFarTex = tex(gl.NEAREST);
     this.emitFb = gl.createFramebuffer()!;
     this.hdr = !!gl.getExtension('EXT_color_buffer_float');
+    this.boltP = this.program(VS_BOLT, FS_BOLT, ['aCorner', 'aA', 'aB', 'aC']);
+    this.boltVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.boltVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this.boltBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.boltBuf);
+    for (const [loc, off] of [[1, 0], [2, 16], [3, 32]] as const) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, BOLT_STRIDE * 4, off);
+      gl.vertexAttribDivisor(loc, 1);
+    }
+    gl.bindVertexArray(null);
+    this.hullP = this.program(VS_FULL, FS_HULL, ['aCorner']);
+    this.hullTex = tex(gl.LINEAR);
+  }
+
+  /** Geschosse und Strahlen zeichnen (aufaddiert) */
+  private drawBolts(data: Float32Array, n: number, m: DOMMatrix, W: number, H: number, time: number): void {
+    const gl = this.gl, { p, u } = this.boltP;
+    gl.useProgram(p);
+    gl.uniform2f(u.uRes ?? null, W, H);
+    gl.uniformMatrix3fv(u.uM ?? null, false, [m.a, m.b, 0, m.c, m.d, 0, m.e, m.f, 1]);
+    gl.uniform1f(u.uTime ?? null, time);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.boltVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.boltBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, n * BOLT_STRIDE), gl.STREAM_DRAW);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
+  }
+
+  /** Rumpflicht: Maske der Schiffe (dieses Bild, geringe Auflösung) mal Licht */
+  private drawHull(hull: HTMLCanvasElement, W: number, H: number, gain: number): void {
+    const gl = this.gl, { p, u } = this.hullP;
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, this.hullTex);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, hull);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.emitTex);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.emitFarTex);
+    gl.useProgram(p);
+    gl.uniform2f(u.uRes ?? null, W, H);
+    gl.uniform1i(u.uHull ?? null, 5);
+    gl.uniform1i(u.uEmit ?? null, 2);
+    gl.uniform1i(u.uEmitFar ?? null, 3);
+    gl.uniform1f(u.uGain ?? null, gain);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.fullVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   private program(vs: string, fs: string, attrs: string[]): { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> } {
@@ -705,6 +858,39 @@ export class FxGL {
   }
 
   /** Nebel (nach den Teilchen): Schwaden in eigene Fläche mischen, dann Dunst und Schwaden über alles legen */
+  /** Lichtspeicher füllen (nah und weit), für Rumpflicht und Nebel */
+  private drawLights(emit: Float32Array, n: number, W: number, H: number): void {
+    const gl = this.gl;
+    this.lightN = n;
+    if (n > 0) {
+      if (this.emitSize[0] !== W || this.emitSize[1] !== H) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
+        for (const [i, t] of [this.emitTex, this.emitFarTex].entries()) {
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+          else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+        }
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+        this.emitSize = [W, H];
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
+      gl.viewport(0, 0, W, H);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      const { p: ep, u: eu } = this.emitP;
+      gl.useProgram(ep);
+      gl.uniform2f(eu.uRes ?? null, W, H);
+      gl.bindVertexArray(this.emitVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.emitBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, emit.subarray(0, n * 7), gl.STREAM_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, W, H);
+    }
+  }
+
   private drawFog(f: FogFrame, W: number, H: number): void {
     const gl = this.gl;
     // 1. Schwaden
@@ -737,35 +923,8 @@ export class FxGL {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
-    // 2. Lichtspeicher: alle Lichtquellen aufaddiert
-    const emitOn = f.emitN > 0;
-    if (emitOn) {
-      if (this.emitSize[0] !== W || this.emitSize[1] !== H) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
-        for (const [i, t] of [this.emitTex, this.emitFarTex].entries()) {
-          gl.bindTexture(gl.TEXTURE_2D, t);
-          if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
-          else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
-        }
-        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
-        this.emitSize = [W, H];
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
-      gl.viewport(0, 0, W, H);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.blendFunc(gl.ONE, gl.ONE);
-      const { p: ep, u: eu } = this.emitP;
-      gl.useProgram(ep);
-      gl.uniform2f(eu.uRes ?? null, W, H);
-      gl.bindVertexArray(this.emitVao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.emitBuf);
-      gl.bufferData(gl.ARRAY_BUFFER, f.emit.subarray(0, f.emitN * 7), gl.STREAM_DRAW);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, f.emitN);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, W, H);
-    }
+    // 2. Lichtspeicher: im selben Bild schon gefüllt (render → drawLights)
+    const emitOn = this.lightN > 0;
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.emitTex);
     gl.activeTexture(gl.TEXTURE3);
@@ -826,12 +985,12 @@ export class FxGL {
   /**
    * Alle Teilchen zeichnen. m: Welt → Gerät (Transformation der 2D-Fläche beim Zeichnen der Welt); W, H: Gerätepixel
    */
-  render(list: readonly Particle[], m: DOMMatrix, W: number, H: number, extra: { dark?: DarkFrame | null; fog?: FogFrame | null } = {}): void {
+  render(list: readonly Particle[], m: DOMMatrix, W: number, H: number, extra: { dark?: DarkFrame | null; fog?: FogFrame | null; lights?: { emit: Float32Array; n: number } | null; hull?: HTMLCanvasElement | null; hullGain?: number; bolts?: { data: Float32Array; n: number } | null; time?: number } = {}): void {
     if (!this.ok) return;
     const gl = this.gl, c = this.canvas;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; this.dirty = true; }
-    const { dark, fog } = extra;
-    if (!list.length && !this.dirty && !dark && !fog) return;
+    const { dark, fog, lights, hull, bolts } = extra;
+    if (!list.length && !this.dirty && !dark && !fog && !bolts?.n && !lights?.n) return;
     if (this.data.length < list.length * STRIDE) this.data = new Float32Array(list.length * STRIDE * 2);
     const d = this.data, px = 1 / Math.max(1e-6, Math.hypot(m.a, m.b));
     let n = 0;
@@ -870,9 +1029,16 @@ export class FxGL {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    // Licht sammeln (Rumpflicht und Nebel), dann Dunkelheit, Rumpflicht, Teilchen, Geschosse, Nebel
+    this.drawLights(lights?.emit ?? new Float32Array(0), lights?.n ?? 0, W, H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (dark) this.drawDark(dark, m, W, H);
-    this.dirty = n > 0 || !!dark || !!fog;
+    if (hull && this.lightN > 0) this.drawHull(hull, W, H, extra.hullGain ?? 1.3);
+    this.dirty = n > 0 || !!dark || !!fog || !!bolts?.n || this.lightN > 0;
     if (n) this.drawParticles(m, W, H, px, n);
+    if (bolts?.n) this.drawBolts(bolts.data, bolts.n, m, W, H, extra.time ?? 0);
     if (fog) this.drawFog(fog, W, H);
     gl.bindVertexArray(null);
   }
