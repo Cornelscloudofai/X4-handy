@@ -37,6 +37,19 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-15 – Ebenen aufgeteilt, Teilchen auf WebGL, Messanzeige als Entwicklerschalter
+**Was:** Explosionen, Feuerbälle, Rauch, Druckringe, Funken und Bröckchen aller Kampfeinsätze zeichnet jetzt die
+Grafikkarte; bis zu 4 000 Teilchen gleichzeitig statt 1 500. Fünfmal schnell auf den Titel oben links tippen schaltet
+eine Messanzeige ein (Bildrate, Logik, Zeichnen, Teilchen, welche Ebenen in WebGL laufen) – in jedem Einsatz.
+**Warum:** Ruckeln bei Flak-Salven. Jeder Feuerball und jede Rauchwolke legte je Bild einen eigenen Farbverlauf an und
+wechselte den Mischmodus (siehe Erkenntnis 2). Messen sollte künftig auf dem Gerät möglich sein, ohne Umbau.
+**Weg:** Ebenen von unten nach oben: [Hive-Umgebung WebGL] → Spielwelt 2D → Teilchen WebGL (`src/minigames/fxGL.ts`,
+ein instanzierter Zeichenaufruf, Form je Art im Shader) → Anzeigen und Tasten 2D (eigene durchsichtige Fläche).
+Leuchtende Teilchen werden aufaddiert (vormultipliziertes Licht mit Deckkraft 0), deckende überdecken. Ohne WebGL 2 wie
+bisher alles auf einer 2D-Fläche. Im Testbrowser mit gleichem Zufallsstart gegen den 2D-Weg verglichen: gleiches Bild.
+**Offen:** Teilchen liegen jetzt über dem Nebel statt darunter (Explosionen leuchten durch). Der Nebel kommt als
+nächstes selbst in die WebGL-Ebene, dann wieder in richtiger Reihenfolge.
+
 ## 2026-12-15 – Protokoll angelegt
 **Was:** dieses Protokoll mit Rückblick und gesammelten Erkenntnissen.
 **Warum:** Wunsch des Nutzers – nachvollziehbar machen, was wann warum geändert wurde, und Fehler nicht doppelt machen.

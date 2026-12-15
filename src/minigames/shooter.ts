@@ -7,6 +7,7 @@
 // Schirmdrohnen; zum Schluss ein Boss mit Geschütztürmen. Abschnitte mit Asteroiden (Deckung) oder Minen.
 // Endlos-Modus: Wellen ohne Ende, alle fünf Wellen ein Boss.
 import { hiveGL, TriBuf, HIVE_GL_WAVES } from './hiveGL';
+import { fxGL, type FxGL } from './fxGL';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
 import { playGameTrack, playOneOf, type GameTrack, type LoopPoints } from '../audio/music';
@@ -6471,6 +6472,35 @@ export class ShooterGame implements MiniGame {
   private darkCv: HTMLCanvasElement | null = null;
   /** Umgebung dieses Bild auf der WebGL-Ebene */
   private glOn = false;
+  /** Messanzeige: Teilchen, Gegner und welche Ebenen auf der Grafikkarte laufen */
+  perfInfo(): string {
+    const gl = !!this.hudCv && this.hudCv.style.visibility !== 'hidden';
+    return `Teilchen ${this.fx.list.length}/${this.fx.max} (${gl ? 'WebGL' : '2D'}) · Gegner ${this.enemies.length}${this.tube ? ` · Hive ${this.glOn ? 'WebGL' : '2D'}` : ''}`;
+  }
+  /** Anzeigen-Fläche über der Teilchen-Ebene */
+  private hudCv: HTMLCanvasElement | null = null;
+  /**
+   * Ebenen über der Spielwelt: Teilchen (WebGL) und darüber Anzeigen und Tasten (2D, durchsichtig gelöscht). Liegen als
+   * Geschwister direkt hinter der Spielfläche und lassen Berührungen durch. null: kein WebGL 2 – alles wie bisher in 2D
+   */
+  private layers(ctx: CanvasRenderingContext2D): { fx: FxGL; hud: CanvasRenderingContext2D } | null {
+    const fx = typeof document === 'undefined' ? null : fxGL(), c2 = ctx.canvas, parent = c2.parentElement;
+    if (!fx || !parent) { if (this.hudCv) this.hudCv.style.visibility = 'hidden'; return null; }
+    const hud = (this.hudCv ??= document.createElement('canvas'));
+    for (const [el, after] of [[fx.canvas, c2], [hud, fx.canvas]] as const) {
+      if (after.nextSibling !== el) { el.className = 'mg-canvas'; el.style.pointerEvents = 'none'; parent.insertBefore(el, after.nextSibling); }
+      el.style.visibility = '';
+    }
+    if (hud.width !== c2.width || hud.height !== c2.height) { hud.width = c2.width; hud.height = c2.height; }
+    const h = hud.getContext('2d')!;
+    h.setTransform(1, 0, 0, 1, 0, 0);
+    h.clearRect(0, 0, hud.width, hud.height);
+    h.imageSmoothingEnabled = true;
+    h.imageSmoothingQuality = 'high';
+    // auf der Grafikkarte kosten Teilchen fast nichts: deutlich mehr gleichzeitig (dichtere Explosionen, Rauch, Funken)
+    this.fx.max = 4000;
+    return { fx, hud: h };
+  }
   /**
    * Fläche hinter einem Schließmuskel (Seite sd: 1 = darüber, -1 = darunter): ferner Bogen des Muskelrings, dann den
    * Wänden entlang (um grow nach außen erweitert) bis 1 400 Punkte weit; to: Welt → Zielkoordinaten
@@ -10854,11 +10884,20 @@ export class ShooterGame implements MiniGame {
     // Geschosse über den Schiffen: die Türme liegen oben auf dem Rumpf, ihre Schüsse fliegen darüber hinweg
     this.drawShots(ctx);
     if (this.outcome !== 'player') { this.drawLock(ctx); this.drawMissileWarn(ctx, t); }
-    this.fx.draw(ctx);
-    this.floats.draw(ctx);
+    // Teilchen auf der WebGL-Ebene über der Spielwelt; alles Weitere (schwebende Texte, Anzeigen, Tasten) auf der
+    // Anzeigen-Fläche darüber. Ohne WebGL 2 wie bisher alles auf dieser Fläche
+    const lay = this.layers(ctx), worldXf = ctx.getTransform();
+    if (!lay) { this.fx.draw(ctx); this.floats.draw(ctx); }
     ctx.restore();
     this.drawFog(ctx, t);
     this.drawShotsInFog(ctx);
+    if (lay) {
+      lay.fx.render(this.fx.list, worldXf, ctx.canvas.width, ctx.canvas.height);
+      ctx = lay.hud;
+      ctx.setTransform(worldXf);
+      this.floats.draw(ctx);
+      ctx.setTransform(screenXf);
+    }
     this.drawIndicators(ctx);
     this.drawRadar(ctx);
     this.drawHullBars(ctx);

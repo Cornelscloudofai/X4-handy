@@ -674,6 +674,7 @@ html.calm #banner.show.still .banner-in { animation-duration: 3.2s !important; }
 .mg-title small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .mg-title b { font-family: var(--font-display); font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mg-hud { display: flex; gap: 4px; flex: none; }
+.mg-perf { position: absolute; left: 50%; top: calc(var(--safe-top, 0px) + 96px); transform: translateX(-50%); z-index: 5; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,0.65); color: #9ff0c8; font: 11px/1.4 ui-monospace, monospace; white-space: pre; pointer-events: none; }
 /* Anzeigen und Tasten oben im selben Material wie die Kampftasten: Metallfassung mit Lichtkante, dunkles Glas */
 .mg-hud > div, .mg-pause {
   background:

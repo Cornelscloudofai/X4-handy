@@ -145,6 +145,8 @@ export interface MiniGame {
   /** angehalten (Pause-Taste): frei umsehen – Finger verschieben die Kamera, zwei Finger zoomen; lookStep führt die Kamera nach */
   look?(on: boolean): void;
   lookStep?(dt: number): void;
+  /** Messanzeige (Entwicklerschalter): zusätzliche Angaben des Spiels, z. B. Teilchen und Ebenen */
+  perfInfo?(): string;
 }
 
 /** Zufallszahlen mit Startwert (mulberry32) */

@@ -204,6 +204,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
       ${combat(kind) ? `<button class="mg-pause mg-rot" data-mg="rot" aria-label="Querformat: Spielfeld drehen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="17" rx="2"/><path d="M3.5 13.5a8.5 8.5 0 0 0 7 7.5M8.5 21l2 0 .1-2.3"/></svg></button>` : ''}
       <button class="mg-pause" data-mg="pause" aria-label="Pause"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="5" y="4" width="3.2" height="12" rx="1"/><rect x="11.8" y="4" width="3.2" height="12" rx="1"/></svg></button></div>
     <div class="mg-sub"></div>
+    <div class="mg-perf" hidden></div>
     <div class="mg-layer" hidden></div>`;
   (document.getElementById('app') ?? document.body).appendChild(root);
   const canvas = root.querySelector('canvas')!;
@@ -212,6 +213,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   // gemerkte Drehung nur, solange die Seite selbst hochkant steht (dreht sie mit, braucht es keine)
   if (combat(kind)) applyRot(root, window.innerWidth < window.innerHeight ? readRot() : 0);
   cur = { kind, opts, cfg, game, phase: 'intro', root, canvas, ctx: canvas.getContext('2d')!, dpr: 1, k: 1, w: 1, h: 1, last: 0, raf: 0, hudKey: '', subKey: '', result: null, outcome: null, onDone, replay };
+  root.querySelector('.mg-title')?.addEventListener('pointerdown', perfTap);
   (root.querySelector('.mg-title') as HTMLElement).innerHTML = `<small>${esc(game.eyebrow)}</small><b>${esc(game.title)}</b>`;
   resize();
   bindInput(cur);
@@ -656,14 +658,43 @@ function setPhase(p: Phase): void {
   }
 }
 
+/**
+ * Messanzeige (versteckter Entwicklerschalter, fünfmal schnell auf den Titel tippen): Bildrate, Zeit für Logik und
+ * Zeichnen je Bild (geglättet) und Angaben des Spiels. Gemessen wird nur die Zeit im Skript – wartet der Browser auf die
+ * Grafik, landet das in der Bildzeit, nicht in „Zeichnen“.
+ */
+const PERF_KEY = 'x4-sektorbau-messen';
+const perf = { on: false, frame: 16, upd: 0, draw: 0, shown: 0, taps: [] as number[] };
+try { perf.on = localStorage.getItem(PERF_KEY) === '1'; } catch { /* ohne Speicher aus */ }
+function perfTap(): void {
+  const now = performance.now();
+  perf.taps = [...perf.taps.filter((t) => now - t < 2000), now];
+  if (perf.taps.length < 5) return;
+  perf.taps = [];
+  perf.on = !perf.on;
+  try { localStorage.setItem(PERF_KEY, perf.on ? '1' : '0'); } catch { /* nur für diese Sitzung */ }
+}
+function perfShow(s: NonNullable<typeof cur>, now: number): void {
+  const el = s.root.querySelector('.mg-perf') as HTMLElement | null;
+  if (!el) return;
+  el.hidden = !perf.on;
+  if (!perf.on || now - perf.shown < 250) return;
+  perf.shown = now;
+  const extra = s.game.perfInfo?.() ?? '';
+  el.textContent = `${Math.round(1000 / perf.frame)} fps · Bild ${perf.frame.toFixed(1)} ms · Logik ${perf.upd.toFixed(1)} · Zeichnen ${perf.draw.toFixed(1)}${extra ? `\n${extra}` : ''}`;
+}
+
 function loop(now: number): void {
   const s = cur;
   if (!s) return;
+  if (s.last && now > s.last) perf.frame = perf.frame * 0.9 + (now - s.last) * 0.1;
+  const p0 = performance.now();
   const dt = s.last ? Math.min(0.05, (now - s.last) / 1000) : 0;
   s.last = now;
   if (s.phase === 'hold') s.game.lookStep?.(dt);
   if (s.phase === 'play') {
     s.game.update(dt);
+    perf.upd = perf.upd * 0.9 + (performance.now() - p0) * 0.1;
     const r = s.game.result();
     if (r) finish(s, r);
   }
@@ -672,7 +703,10 @@ function loop(now: number): void {
   // Bilder beim Verkleinern sauber glätten (sonst flimmern und verschwimmen die Schiffsbilder)
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+  const d0 = performance.now();
   s.game.draw(ctx, now);
+  perf.draw = perf.draw * 0.9 + (performance.now() - d0) * 0.1;
+  perfShow(s, now);
   // Statusleiste und Punktezeile nur bei Änderung neu schreiben
   const items = s.game.hud();
   const key = items.map((i) => i.label + i.value + (i.warn ? '!' : '')).join('|');
