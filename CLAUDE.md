@@ -36,6 +36,12 @@
   werden muss (dann eines, keine Variantenreihen); gezielt suchen und nur nötige Zeilen lesen; Artifact einmal am Ende einer
   Aufgabe aktualisieren; Antworten knapp (Ergebnis und Wichtiges), keine Zwischenmeldungen zu kleinen Schritten.
 - Bild-Prompts immer als Codeblock (```text … ```) ausgeben, damit sie per Kopieren-Knopf übernommen werden können – nicht als Zitat.
+- **Entwicklungsprotokoll `docs/protokoll.md` pflegen:** nach jeder abgeschlossenen Aufgabe einen kurzen Eintrag (was,
+  warum, Weg samt verworfener Versuche, gelernt) oben anfügen; neue Grundsätze unter „Erkenntnisse“ ergänzen. Vor
+  größeren Änderungen die Erkenntnisse lesen.
+- **Grafiktechnik:** Bildschirmfüllende Flächen, Muster, Überblendungen und viele Leuchtteilchen gehören in WebGL
+  (Safari rechnet Canvas 2D auf dem Prozessor); Anzeigen, Text, Knöpfe und einzelne Bilder bleiben in 2D. Neue Effekte
+  früh auf dem Gerät des Nutzers messen (Messanzeige), nicht im Testbrowser vermuten.
 - **Texte glaubwürdig, nicht generisch.** Story, Beschreibungen, Kapitel, Fundstücke: konkret und aus der Spielwelt heraus
   (Logbucheinträge, Funksprüche, Notizen, Namen, Zahlen, kleine Details). Keine Werbe- und KI-Floskeln wie „am Rand des
   Bekannten“, „voller Geheimnisse“, „ein Abenteuer erwartet dich“. Lieber nüchtern und genau als pathetisch.

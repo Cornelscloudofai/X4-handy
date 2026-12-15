@@ -1,0 +1,92 @@
+# Entwicklungsprotokoll
+
+Was wann geändert wurde, **warum**, und was wir daraus gelernt haben. Die Commit-Meldungen sagen *was*; hier steht
+der Grund, verworfene Wege und Fehler, damit sie nicht zweimal passieren. Neueste Einträge oben.
+
+Eintrag je abgeschlossener Aufgabe (nicht je Commit):
+
+```text
+## JJJJ-MM-TT – Thema
+**Was:** kurz, was sich für den Spieler ändert
+**Warum:** Anlass (Wunsch, Fehler, Messung)
+**Weg:** wie gelöst; verworfene Versuche und weshalb
+**Gelernt:** was wir beim nächsten Mal anders oder gleich machen (nur wenn es etwas gibt)
+```
+
+---
+
+## Erkenntnisse (gesammelt)
+
+Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
+
+1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
+   andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
+   drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
+2. **Safari rechnet Canvas 2D weitgehend auf dem Prozessor (CoreGraphics).** Bildschirmfüllende Musterflächen,
+   Zuschnitte, Überblendungen und viele aufaddierte Leuchtteilchen werden bei dreifacher Pixeldichte schnell zu teuer.
+   Solche Flächen gehören in **WebGL**; Anzeigen, Text, Knöpfe und einzelne Bilder bleiben in 2D.
+3. **Blockaden landen in harmlosen Funktionen.** Wenn eine billige Zeichenfunktion (ein paar Linien) hunderte
+   Millisekunden kostet, wartet dort der Browser auf aufgestaute Zeichenarbeit. Die Ursache liegt woanders –
+   Teile gezielt abschalten und vergleichen.
+4. **Qualität nicht senken, um Bildrate zu gewinnen,** sondern die Technik wechseln. Verkleinerte Bilder, halbe
+   Auflösung oder weniger Teilchen haben im Hive nichts gebracht und die Grafik verschlechtert.
+5. **Je Bild keine Grafikobjekte neu anlegen,** wenn es sich vermeiden lässt (Farbverläufe, Path2D, Zeichenflächen):
+   Leuchtpunkte und Ringformen einmal vorzeichnen und nur noch skalieren und überblenden (Rauchringe: 6,2 → 0,09 ms).
+6. **Fertig vorgezeichnete Bilder sind schnell, aufwendige Zeichenbefehle je Bild nicht.** Gilt besonders für Rauch,
+   Glut und Lichtbilder.
+
+---
+
+## 2026-12-15 – Protokoll angelegt
+**Was:** dieses Protokoll mit Rückblick und gesammelten Erkenntnissen.
+**Warum:** Wunsch des Nutzers – nachvollziehbar machen, was wann warum geändert wurde, und Fehler nicht doppelt machen.
+Der Chatverlauf ist begrenzt; die Commit-Meldungen sagen nur *was*, nicht *warum*.
+
+## 2026-12-14/15 – Hive-Kernraum ruckelte bis zum Stillstand → Umgebung auf WebGL
+**Was:** Im Kernraum fiel die Bildrate nach kurzer Zeit auf 0–1 fps. Jetzt 82 fps (12 ms je Bild) auf dem iPhone.
+**Warum:** Spielbarkeit; der Nutzer schlug selbst WebGL vor.
+**Weg:**
+- Versuch 1: Herz und Adernkranz zu einem Bild zusammengesetzt, kleinerer Kernschein, kein doppelter Boden – keine
+  Wirkung.
+- Versuch 2: Schmuckbilder verkleinert (Grafikspeicher) – keine Wirkung, zurückgenommen (Qualität).
+- Versuch 3: Messanzeige im Spiel (Zeit je Teil, Teile per Antippen abschaltbar). Ergebnis auf dem Gerät: Zeit landet
+  in harmlosen Funktionen (Blitze am Kern), abgeschaltete Umgebung hilft am deutlichsten.
+- Versuch 4: Leuchtpunkte als fertige Bilder statt je Bild ~100 neuer Farbverläufe – sinnvoll, aber nicht die Ursache.
+- Lösung: Boden, Kernboden, Kernschein, Herz, Wände (Gewebe, Glanz, Aderwellen, Unruhe), Fußschatten, Saum und
+  Nebengänge als eigene WebGL-2-Ebene unter der 2D-Fläche (`src/minigames/hiveGL.ts`). Texturen in Originalgröße mit
+  Mipmaps und anisotroper Filterung. Ohne WebGL 2 und am Eingang zeichnet weiter der 2D-Weg.
+**Gelernt:** Erkenntnisse 1–4. Die Ursache war von Anfang an die Technik (große Musterflächen in Safari), nicht die
+Menge der Bilder. Früher messen hätte zwei Tage gespart.
+
+## 2026-12-09/10 – Einsatz „Ins Innere des Hives“
+**Was:** neuer Kha'ak-Einsatz nur für S-Jäger: Labyrinth mit Verwachsungen, Scheingängen und versteckten Nischen,
+Dunkelheit mit Scheinwerferkegel, Schläfer, Logbuch-Fragmente der „Kreuzotter“, Rätsel, Schließmuskeln, Flucht nach
+Zerstörung des Kerns; eigene generative Musik und Raumklang; echte Texturen und Bilder (Bildvorrat `grafik-vorrat/hive/`).
+**Warum:** Idee des Nutzers; erst als Code-Grafik, dann mit eigenen Motiven.
+**Weg:** Erst zu schwer und zu hektisch → „Der schlafende Hive“ (halbes Tempo, Unruhe statt Dauerangriff, mysteriöser).
+Saum zuerst als Quader mit schwarzen Resten → Freistellen per Flutfüllung, weiches Ausblenden, Muster fest im Raum.
+Frühes Ruckeln mit Texturen → Kacheln fertig zusammengesetzt, bilinear gezeichnet.
+**Gelernt:** Neue Grafik früh auf dem Gerät prüfen (siehe Eintrag oben).
+
+## 2026-12-01/04 – Split-Sturmfregatte „Waran“, Cobra, Sticks
+**Was:** Waran mit Werftwaffen (Reißzahn, Hetzer, Schlächter) und Spezialfähigkeit Durchbrand; Glutring mit Restzeit an
+der Spezialtaste; Cobra mit Feuerleitung statt Begleitjägern; S-Jäger seitwärts flinker, Taste „Ziel halten“; Sticks
+einstellbar (Editor „Tasten und Sticks“).
+**Warum:** Wünsche des Nutzers; Begleitjäger waren schwer nachvollziehbar, S-Jäger zu schwach.
+
+## 2026-11-26/30 – Neue Fraktion Hegemonie
+**Was:** Zerstörer mit Zwillingsgeschützen und XL-Drillingstürmen, Korvette, Fregatte, Jägerstaffeln, Träger, Bomber,
+Torpedos; Splittergranate (Flak) mit Detonation, Rauchring und Splittern; Torpedo-Zielen der Dragon, Pause zum Umsehen.
+**Warum:** neue Gegnerfraktion als Abwechslung.
+**Weg:** L-Kanone mehrfach abgeschwächt (200 → 100 → 50 Schaden), XL-Turm später schwächer und versetzt.
+Rauchringe der Splittergranate kosteten 6,2 ms je Bild → Ringformen einmal vorgezeichnet, im Kampf nur gedreht und
+überblendet (0,09 ms).
+**Gelernt:** Erkenntnis 5. Werte großer Geschütze erst messen (`scripts/balance.mjs`), dann veröffentlichen.
+
+## 2026-11-25 – Waffenausgleich, Kampftasten, Radar
+**Was:** Bordwaffen mit eigenem Merkmal (Schildbrecher, Hüllenbrecher, Nahkampf), Feuerart gebündelt/versetzt,
+Raketen nach Rollen; Kampftasten, Joysticks, Radar und Anzeigen im gemeinsamen Glas-und-Metall-Stil, frei anordnen und
+vergrößern.
+**Warum:** Waffen fühlten sich gleich an; Bedienung sollte hochwertiger und anpassbar sein.
+
+Ältere Geschichte vor dem 2026-11-25 liegt nur in den Commit-Meldungen (`git log`).
