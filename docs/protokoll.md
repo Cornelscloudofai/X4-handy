@@ -37,6 +37,22 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-15 – Echte Lichtstreuung im Nebel
+**Was:** Alle Lichtquellen erhellen den Nebel: Geschosse, Raketen, Explosionen und Mündungsblitze, Gewitter, Triebwerke
+der Jäger, Laser- und Kyon-Strahlen, Ionenwolken, Blitzeinschläge. Wie stark, hängt von der Dichte am Ort ab – im
+dünnen Nebel ein schwacher, kleiner Hof, im dichten ein heller, weiter Schein; nah am eigenen Schiff (dort ist der Nebel
+ausgedünnt) kaum etwas.
+**Warum:** Der Nutzer vermisste die Wechselwirkung von Licht und Nebel. Vorher wurde ein fester Schein über den Nebel
+gemalt (nach Dichte stärker oder schwächer) – das Licht hat den Nebel selbst nicht beleuchtet; Mündungsblitze waren auf
+40 gleichzeitig begrenzt.
+**Weg:** Jede Quelle wird als weicher Lichtfleck (Abfall ~ 1/Abstand²) in einen Lichtspeicher auf der Grafikkarte
+addiert (Gleitkomma, wenn das Gerät es kann); beim Zusammensetzen des Nebels mal Dichte (Dunst + Gas der Schwaden).
+Erster Versuch zu hell: Dauerfeuer überlagerte sich zu weißen Flecken → Stärken gesenkt und weiche Sättigung (wie
+Belichtung, Farbton bleibt). Die aufgemalten Scheine entfallen auf der Effekt-Ebene; die Leuchtspuren selbst bleiben
+über dem Nebel sichtbar. Obergrenze der Mündungsblitze entfernt.
+**Gelernt:** Lichter in einer festen Testlage prüfen (angehalten, Geschosse in verschiedenen Abständen), nicht in einer
+zufälligen Kampfszene – dort lässt sich die Stärke nicht beurteilen.
+
 ## 2026-12-15 – Nebel, Dunkelheit und Licht im Hive auf WebGL
 **Was:** Der Nebel (Dunst, Schwaden, Licht von Gewittern, Explosionen und Kyon-Strahlen auf den Schwaden) und die
 Dunkelheit im Hive (Lichtkegel, Dunst im Kegel, Schein ums Schiff und vom Kern, Torschatten mit Blick durch die Öffnung,

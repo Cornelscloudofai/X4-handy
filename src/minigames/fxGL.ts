@@ -124,6 +124,12 @@ export interface FogFrame {
   veils: { img: HTMLCanvasElement; x: number; y: number; w: number; h: number; rot: number; a: number }[];
   /** Licht auf den Schwaden (Gerätepixel): x, y, Radius, Farbe 0–1, Stärke */
   lights: [number, number, number, number, number, number, number][];
+  /**
+   * Lichtquellen, deren Licht der Nebel streut (Geschosse, Raketen, Explosionen, Triebwerke, Strahlen), je 7 Zahlen:
+   * x, y, Reichweite (Gerätepixel), Farbe 0–1, Stärke. Sichtbar wird es nur so weit, wie am Ort Nebel ist
+   */
+  emit: Float32Array;
+  emitN: number;
 }
 
 const VS_FULL = `#version 300 es
@@ -250,6 +256,31 @@ in float vA;
 out vec4 o;
 void main() { o = texture(uTex, vUv) * vA; }`;
 
+/** Lichtquellen in den Lichtspeicher addieren: heller Kern, weiter, weicher Abfall (Streuung ~ 1 / Abstand²) */
+const VS_EMIT = `#version 300 es
+in vec2 aCorner;
+in vec3 aA; // x, y, Reichweite
+in vec4 aB; // Farbe, Stärke
+uniform vec2 uRes;
+out vec2 vL;
+flat out vec4 vB;
+void main() {
+  vec2 d = aA.xy + aCorner * aA.z;
+  gl_Position = vec4(d.x / uRes.x * 2.0 - 1.0, 1.0 - d.y / uRes.y * 2.0, 0.0, 1.0);
+  vL = aCorner; vB = aB;
+}`;
+const FS_EMIT = `#version 300 es
+precision highp float;
+in vec2 vL;
+flat in vec4 vB;
+out vec4 o;
+void main() {
+  float q = dot(vL, vL);
+  if (q >= 1.0) discard;
+  float w = (1.0 - q) * (1.0 - q) / (1.0 + 24.0 * q);
+  o = vec4(vB.rgb * vB.a * w, 0.0);
+}`;
+
 const FS_FOG = `#version 300 es
 precision highp float;
 uniform vec2 uRes;
@@ -266,6 +297,8 @@ uniform float uWardR;
 uniform int uLightN;
 uniform vec4 uLightA[${MAX_LIGHTS}]; // x, y, r, Stärke
 uniform vec3 uLightC[${MAX_LIGHTS}];
+uniform sampler2D uEmit;
+uniform float uEmitOn;
 out vec4 o;
 float hazeCut(float q) {
   if (q >= 1.0) return 0.0;
@@ -294,11 +327,21 @@ void main() {
   // Dunst deckt ab, Schwaden hellen auf (Bildschirm-Mischung)
   vec3 P = H * (1.0 - V) + V;
   float A = 1.0 - (1.0 - Ah) * (1.0 - (V.r + V.g + V.b) / 3.0);
+  // Streulicht: Licht der Quellen, so stark wie der Nebel am Ort dicht ist (Dunst und Gas der Schwaden); im dünnen
+  // Nebel ein schwacher Hof, im dichten ein heller, weiter Schein
+  if (uEmitOn > 0.5) {
+    vec3 L = texelFetch(uEmit, ivec2(gl_FragCoord.xy), 0).rgb;
+    vec3 Ld = L * (Ah * 1.3 + dot(v.rgb, vec3(0.299, 0.587, 0.114)) * 2.6);
+    // weiche Sättigung wie bei einer Belichtung: viele Lichter übereinander werden heller, brennen aber nicht weiß aus,
+    // der Farbton bleibt
+    float lum = dot(Ld, vec3(0.299, 0.587, 0.114));
+    P += Ld * (lum > 1e-4 ? 0.85 * (1.0 - exp(-lum * 1.6)) / lum : 1.36);
+  }
   o = vec4(P, A);
 }`;
 
 const rgbCache = new Map<string, [number, number, number]>();
-function rgbOf(c: string): [number, number, number] {
+export function rgbOf(c: string): [number, number, number] {
   let v = rgbCache.get(c);
   if (v) return v;
   let r = 1, g = 1, b = 1;
@@ -331,6 +374,14 @@ export class FxGL {
   private veilVao: WebGLVertexArrayObject;
   private veilBuf: WebGLBuffer;
   private veilFb: WebGLFramebuffer;
+  private emitP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+  private emitVao: WebGLVertexArrayObject;
+  private emitBuf: WebGLBuffer;
+  private emitFb: WebGLFramebuffer;
+  private emitTex: WebGLTexture;
+  private emitSize = [0, 0];
+  /** Lichtspeicher mit Gleitkomma (überlagerte Lichter laufen nicht bei 1 an), sonst 8 Bit */
+  private hdr: boolean;
   private veilTex: WebGLTexture;
   private veilSize = [0, 0];
   private edgeTex: WebGLTexture;
@@ -414,6 +465,24 @@ export class FxGL {
     this.distTex = tex(gl.LINEAR);
     this.veilTex = tex(gl.NEAREST);
     this.veilFb = gl.createFramebuffer()!;
+    this.emitP = this.program(VS_EMIT, FS_EMIT, ['aCorner', 'aA', 'aB']);
+    this.emitVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.emitVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this.emitBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.emitBuf);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribDivisor(1, 1);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 28, 12);
+    gl.vertexAttribDivisor(2, 1);
+    gl.bindVertexArray(null);
+    this.emitTex = tex(gl.NEAREST);
+    this.emitFb = gl.createFramebuffer()!;
+    this.hdr = !!gl.getExtension('EXT_color_buffer_float');
   }
 
   private program(vs: string, fs: string, attrs: string[]): { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> } {
@@ -521,7 +590,35 @@ export class FxGL {
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
-    // 2. Abstand zur Hülle als Textur (Halbgenauigkeit, linear gefiltert)
+    // 2. Lichtspeicher: alle Lichtquellen aufaddiert
+    const emitOn = f.emitN > 0;
+    if (emitOn) {
+      gl.bindTexture(gl.TEXTURE_2D, this.emitTex);
+      if (this.emitSize[0] !== W || this.emitSize[1] !== H) {
+        if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.emitTex, 0);
+        this.emitSize = [W, H];
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
+      gl.viewport(0, 0, W, H);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      const { p: ep, u: eu } = this.emitP;
+      gl.useProgram(ep);
+      gl.uniform2f(eu.uRes ?? null, W, H);
+      gl.bindVertexArray(this.emitVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.emitBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, f.emit.subarray(0, f.emitN * 7), gl.STREAM_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, f.emitN);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, W, H);
+    }
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, this.emitTex);
+    // 3. Abstand zur Hülle als Textur (Halbgenauigkeit, linear gefiltert)
     if (this.distBuf.length !== f.dist.length) this.distBuf = new Float32Array(f.dist.length);
     for (let i = 0; i < f.dist.length; i++) this.distBuf[i] = Math.min(60000, f.dist[i]);
     gl.activeTexture(gl.TEXTURE1);
@@ -529,7 +626,7 @@ export class FxGL {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, f.gw, f.gh, 0, gl.RED, gl.FLOAT, this.distBuf);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.veilTex);
-    // 3. Zusammensetzen
+    // 4. Zusammensetzen
     const { p, u } = this.fogP;
     gl.useProgram(p);
     gl.uniform2f(u.uRes ?? null, W, H);
@@ -539,6 +636,8 @@ export class FxGL {
     gl.uniform2f(u.uR ?? null, f.hazeR, f.veilR);
     gl.uniform1i(u.uVeil ?? null, 0);
     gl.uniform1i(u.uDist ?? null, 1);
+    gl.uniform1i(u.uEmit ?? null, 2);
+    gl.uniform1f(u.uEmitOn ?? null, emitOn ? 1 : 0);
     gl.uniform2f(u.uGrid ?? null, f.gw * f.cell, f.gh * f.cell);
     const wards = f.wards.slice(0, MAX_WARDS), wd = new Float32Array(MAX_WARDS * 2);
     wards.forEach((q, i) => wd.set(q, i * 2));
