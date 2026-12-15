@@ -90,10 +90,10 @@ interface Theme {
  * nur ein fernes Objekt). Der erste bekommt eine Trümmerwolke dazu, die anderen bringen ihren Staub selbst mit
  */
 const MONDE: NonNullable<Theme['far']>[] = [
-  { src: mondAsche, x: 0.2, y: 0.17, w: 0.62, light: 0.55, tint: '#2a1408', cloud: { src: staubAsche, s: 1.25, ox: -0.06, oy: 0.1, rot: 0.7, back: 0.8, front: 0.13, tint: '#6a4a34' }, backing: { dust: staubAsche, tint: '#22170f' } },
-  { src: mondAsche2, x: 0.34, y: 0.21, w: 0.74, light: 0.6, tint: '#2a1408', backing: { dust: staubAsche, tint: '#1e140d' } },
-  { src: mondAsche3, x: 0.3, y: 0.27, w: 0.66, light: 0.6, tint: '#2a1408', backing: { dust: staubAsche, tint: '#1e140d' } },
-  { src: mondAsche4, x: 0.33, y: 0.21, w: 0.72, light: 0.6, tint: '#2a1408', backing: { dust: staubAsche, tint: '#1e140d' } },
+  { src: mondAsche, x: 0.33, y: 0.25, w: 0.56, light: 0.72, tint: '#2a1408', cloud: { src: staubAsche, s: 1.05, ox: -0.08, oy: 0.08, rot: 0.7, back: 0.45, front: 0.08, tint: '#7a5a42' }, backing: { dust: staubAsche, tint: '#1a120d' } },
+  { src: mondAsche2, x: 0.36, y: 0.25, w: 0.6, light: 0.74, tint: '#2a1408', backing: { dust: staubAsche, tint: '#1a120d' } },
+  { src: mondAsche3, x: 0.33, y: 0.27, w: 0.56, light: 0.74, tint: '#2a1408', backing: { dust: staubAsche, tint: '#1a120d' } },
+  { src: mondAsche4, x: 0.35, y: 0.25, w: 0.6, light: 0.74, tint: '#2a1408', backing: { dust: staubAsche, tint: '#1a120d' } },
 ];
 
 const THEMES: Record<BattleSide, Theme> = {
@@ -232,12 +232,12 @@ function soft(src: string): HTMLCanvasElement | null {
 }
 
 /**
- * Hinterlegung eines zerbrochenen Objekts (einmal berechnet): seine eigene Form samt aller Brocken, ausgedehnt und weich,
- * mit Staub in dunkler Farbe gefüllt (Struktur aus dem Staubbild). Liegt deckend dahinter – zwischen den Brocken und an
- * den Bruchkanten schaut man so nicht in den Himmel, erst weiter außen läuft sie weich aus. Rand: PAD je Seite
+ * Hinterlegung eines zerbrochenen Objekts (einmal berechnet): seine eigene Form samt aller Brocken, knapp ausgedehnt und
+ * weich, in der Farbe des Himmels dort – deckt nur die Sterne zwischen den Brocken und an den Bruchkanten ab, ohne selbst
+ * als dunkler Hof sichtbar zu sein. Rand: PAD je Seite
  */
 const BACKING = new Map<string, HTMLCanvasElement | null>();
-const BACKING_PAD = 0.12;
+const BACKING_PAD = 0.06;
 function backing(src: string, dust: string, tint: string): HTMLCanvasElement | null {
   const key = `${src}|${dust}|${tint}`;
   if (BACKING.has(key)) return BACKING.get(key)!;
@@ -249,7 +249,7 @@ function backing(src: string, dust: string, tint: string): HTMLCanvasElement | n
   const sm = document.createElement('canvas'); sm.width = sw; sm.height = sh;
   const g = sm.getContext('2d')!;
   g.imageSmoothingQuality = 'high';
-  const r = (W * 0.035) / k;
+  const r = (W * 0.018) / k;
   for (const [rr, a] of [[r, 1], [r * 0.5, 1], [0, 1], [r * 1.8, 0.5]] as const) {
     g.globalAlpha = a;
     for (let q = 0; q < 16; q++) { const t = (q / 16) * Math.PI * 2; g.drawImage(i, pw / k + Math.cos(t) * rr, ph / k + Math.sin(t) * rr, W / k, H / k); }
@@ -263,9 +263,6 @@ function backing(src: string, dust: string, tint: string): HTMLCanvasElement | n
   const cg = c.getContext('2d')!;
   cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high';
   cg.drawImage(sm, 0, 0, c.width, c.height);
-  cg.globalCompositeOperation = 'source-atop';
-  cg.globalAlpha = 0.5;
-  cg.drawImage(d, -c.width * 0.1, -c.height * 0.1, c.width * 1.2, c.height * 1.2);
   BACKING.set(key, c);
   return c;
 }
@@ -408,6 +405,25 @@ export class BattleBackdrop {
     g.addColorStop(1, th.sky[1]);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
+    // Sterne: gezeichnet, also in jeder Größe scharf; ferne gleiten weniger
+    for (const s of this.stars) {
+      const x = (((s.x * w - cx * zoom * 0.02 * s.z) % w) + w) % w;
+      const y = (((s.y * h - cy * zoom * 0.02 * s.z) % h) + h) % h;
+      const r = 0.5 + s.z * 1.1;
+      ctx.fillStyle = rgba(th.star, s.b * (0.3 + s.z * 0.55));
+      ctx.fillRect(x - r / 2, y - r / 2, r, r);
+    }
+    const pale = paleBackdrop();
+    // Hinterlegung des fernen Objekts aus seiner eigenen Form: deckt die Sterne zwischen den Brocken und an den
+    // Bruchkanten ab – vor den Himmelsnebeln, die darüber weiterleuchten (sonst wäre sie als dunkler Fleck zu sehen)
+    if (th.far?.backing) {
+      const f = th.far, bk = backing(f.src, f.backing!.dust, f.backing!.tint), im = img(f.src);
+      if (bk && im) {
+        const fw = m * f.w * (1 + (zoom - 0.3) * 0.04), fh = (fw * im.naturalHeight) / im.naturalWidth;
+        const fx = w * f.x - cx * 0.004, fy = h * f.y - cy * 0.004, bw = fw * (1 + 2 * BACKING_PAD), bh = fh * (1 + 2 * BACKING_PAD);
+        ctx.drawImage(bk, fx - bw / 2, fy - bh / 2, bw, bh);
+      }
+    }
     // weiche Nebel am Bildschirm, gleiten kaum
     const px = cx * 0.002, py = cy * 0.002;
     ctx.save();
@@ -423,19 +439,10 @@ export class BattleBackdrop {
       ctx.restore();
     }
     ctx.restore();
-    // Sterne: gezeichnet, also in jeder Größe scharf; ferne gleiten weniger
-    for (const s of this.stars) {
-      const x = (((s.x * w - cx * zoom * 0.02 * s.z) % w) + w) % w;
-      const y = (((s.y * h - cy * zoom * 0.02 * s.z) % h) + h) % h;
-      const r = 0.5 + s.z * 1.1;
-      ctx.fillStyle = rgba(th.star, s.b * (0.3 + s.z * 0.55));
-      ctx.fillRect(x - r / 2, y - r / 2, r, r);
-    }
-    const pale = paleBackdrop();
     // fernes Objekt am Bildschirm
     if (th.far) {
       // am weitesten entfernt: am meisten Dunst
-      const f = th.far, c = tinted(f.src, f.light, f.tint, pale ? 0.34 : 0.22, th.sky[0]);
+      const f = th.far, c = tinted(f.src, f.light, f.tint, pale ? 0.24 : 0.12, th.sky[0]);
       if (c) {
         const fw = m * f.w * (1 + (zoom - 0.3) * 0.04), fh = (fw * c.height) / c.width;
         const fx = w * f.x - cx * 0.004, fy = h * f.y - cy * 0.004;
@@ -462,17 +469,11 @@ export class BattleBackdrop {
           ctx.drawImage(cs, -cw / 2, -ch / 2, cw, ch);
           ctx.restore();
         };
-        // Hinterlegung aus der eigenen Form: keine Durchsicht zwischen den Brocken und an den Bruchkanten
-        const bk = f.backing ? backing(f.src, f.backing.dust, f.backing.tint) : null;
-        if (bk) {
-          const bw = fw * (1 + 2 * BACKING_PAD), bh = fh * (1 + 2 * BACKING_PAD);
-          ctx.drawImage(bk, fx - bw / 2, fy - bh / 2, bw, bh);
-        }
         // Trümmerwolke hinter dem Objekt (deckt die Sterne ab, Brocken ragen heraus), etwas angestrahlt
         const ct = cl ? tintedSoft(cl.src, cl.tint) : null;
         if (cl && ct) {
           const cw = fw * cl.s, ch = (cw * ct.height) / ct.width;
-          ctx.save(); ctx.globalAlpha = cl.back; ctx.translate(fx + cl.ox * fw, fy + cl.oy * fw); ctx.rotate(cl.rot);
+          ctx.save(); ctx.globalAlpha = cl.back * 0.5; ctx.translate(fx + cl.ox * fw, fy + cl.oy * fw); ctx.rotate(cl.rot);
           ctx.drawImage(ct, -cw / 2, -ch / 2, cw, ch); ctx.restore();
         }
         cloud(cl ? cl.back * 0.35 : 0, 'screen');

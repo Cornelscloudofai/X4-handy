@@ -37,6 +37,19 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Monde überarbeitet: ganz im Bild, angestrahlt, ohne dunklen Hof
+**Was:** Die Monde sind kleiner und ganz im Bild (die Trümmerseite wird nicht mehr von Bildrand und Anzeigen
+abgeschnitten), heller angestrahlt, nur leicht dunstig. Die Hinterlegung hat die Farbe des Himmels und liegt vor den
+Himmelsnebeln: sie deckt nur die Sterne zwischen den Brocken ab und ist selbst nicht zu sehen.
+**Warum:** Der Nutzer war mit den Aufnahmen nicht zufrieden und bat, selbst zu prüfen, was eigentlich erwartet wird.
+**Weg:** Eigene Durchsicht der Aufnahmen: (1) die dunkle Hinterlegung war als brauner Schmutzhof um den Mond sichtbar,
+(2) Monde ragten aus dem Bild, (3) zu stark abgedunkelt („Ferne“ durch Dunkelheit statt durch Größe, langsame
+Bewegung und leichten Dunst – im All gibt es keine Luft). Reihenfolge jetzt: Himmel → Sterne → Hinterlegung →
+Himmelsnebel → Mond.
+**Gelernt:** Nicht den Wortlaut einer Rückmeldung abarbeiten, sondern das Ziel dahinter („glaubwürdig“) selbst an den
+Aufnahmen prüfen – und Zwischenlösungen (Wolke, Hinterlegung) daraufhin ansehen, ob sie selbst neue Fehler sichtbar
+machen.
+
 ## 2026-12-16 – Vier zerbrochene Monde zur Auswahl
 **Was:** Bei den Piraten erscheint je Karte zufällig einer von vier zerbrochenen Monden (der bisherige und drei neue
 Bilder des Nutzers) – nie zwei zugleich, es gibt nur ein fernes Objekt.
