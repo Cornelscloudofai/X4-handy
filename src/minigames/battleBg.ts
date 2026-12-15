@@ -215,6 +215,45 @@ function soft(src: string): HTMLCanvasElement | null {
   return c;
 }
 
+/**
+ * Hinterlegung eines zerbrochenen Objekts (einmal berechnet): seine eigene Form samt aller Brocken, ausgedehnt und weich,
+ * mit Staub in dunkler Farbe gefüllt (Struktur aus dem Staubbild). Liegt deckend dahinter – zwischen den Brocken und an
+ * den Bruchkanten schaut man so nicht in den Himmel, erst weiter außen läuft sie weich aus. Rand: PAD je Seite
+ */
+const BACKING = new Map<string, HTMLCanvasElement | null>();
+const BACKING_PAD = 0.12;
+function backing(src: string, dust: string, tint: string): HTMLCanvasElement | null {
+  const key = `${src}|${dust}|${tint}`;
+  if (BACKING.has(key)) return BACKING.get(key)!;
+  const i = img(src), d = soft(dust);
+  if (!i || !d || typeof document === 'undefined') return null;
+  const W = i.naturalWidth, H = i.naturalHeight, pw = Math.round(W * BACKING_PAD), ph = Math.round(H * BACKING_PAD);
+  // klein rechnen (glättet), Form durch ringförmig versetztes Aufeinanderzeichnen ausdehnen
+  const k = 8, sw = Math.ceil((W + 2 * pw) / k), sh = Math.ceil((H + 2 * ph) / k);
+  const sm = document.createElement('canvas'); sm.width = sw; sm.height = sh;
+  const g = sm.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  const r = (W * 0.035) / k;
+  for (const [rr, a] of [[r, 1], [r * 0.5, 1], [0, 1], [r * 1.8, 0.5]] as const) {
+    g.globalAlpha = a;
+    for (let q = 0; q < 16; q++) { const t = (q / 16) * Math.PI * 2; g.drawImage(i, pw / k + Math.cos(t) * rr, ph / k + Math.sin(t) * rr, W / k, H / k); }
+  }
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = tint;
+  g.fillRect(0, 0, sw, sh);
+  // groß rechnen (weich), Staubstruktur darüber
+  const c = document.createElement('canvas'); c.width = W + 2 * pw; c.height = H + 2 * ph;
+  const cg = c.getContext('2d')!;
+  cg.imageSmoothingEnabled = true; cg.imageSmoothingQuality = 'high';
+  cg.drawImage(sm, 0, 0, c.width, c.height);
+  cg.globalCompositeOperation = 'source-atop';
+  cg.globalAlpha = 0.5;
+  cg.drawImage(d, -c.width * 0.1, -c.height * 0.1, c.width * 1.2, c.height * 1.2);
+  BACKING.set(key, c);
+  return c;
+}
+
 /** weiche Wolke (wie soft), dazu zur Farbe hin getönt und abgedunkelt – deckt als Staub ab, statt nur zu leuchten */
 const TSOFT = new Map<string, HTMLCanvasElement | null>();
 function tintedSoft(src: string, tint: string): HTMLCanvasElement | null {
@@ -405,6 +444,12 @@ export class BattleBackdrop {
           ctx.drawImage(cs, -cw / 2, -ch / 2, cw, ch);
           ctx.restore();
         };
+        // Hinterlegung aus der eigenen Form: keine Durchsicht zwischen den Brocken und an den Bruchkanten
+        const bk = cl ? backing(f.src, cl.src, '#22170f') : null;
+        if (bk) {
+          const bw = fw * (1 + 2 * BACKING_PAD), bh = fh * (1 + 2 * BACKING_PAD);
+          ctx.drawImage(bk, fx - bw / 2, fy - bh / 2, bw, bh);
+        }
         // Trümmerwolke hinter dem Objekt (deckt die Sterne ab, Brocken ragen heraus), etwas angestrahlt
         const ct = cl ? tintedSoft(cl.src, cl.tint) : null;
         if (cl && ct) {

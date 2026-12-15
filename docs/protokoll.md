@@ -37,6 +37,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Mond ohne Durchsicht an den Bruchkanten
+**Was:** Zwischen den Brocken und an den Kanten des zerbrochenen Monds schaut man nicht mehr in den Himmel: dahinter
+liegt eine deckende Staubmasse in seiner eigenen Form.
+**Warum:** Rückmeldung des Nutzers: die Trümmerwolke deckte die Lücken nicht verlässlich ab.
+**Weg:** Die Wolke war ein fremdes Staubbild mit eigener Form. Jetzt wird aus dem Mondbild selbst einmal eine
+Hinterlegung berechnet: Form klein gerechnet, durch ringförmig versetztes Zeichnen ausgedehnt, dunkel gefüllt, weich
+groß gerechnet, Staubstruktur darüber.
+**Gelernt:** Abdeckungen aus der Form des Objekts ableiten, nicht aus einem beliebigen Wolkenbild.
+
 ## 2026-12-16 – Tiefe im Hintergrund, Mond in Trümmerwolke, glühende Bruchkanten, Kristallsplitter als Bild
 **Was:** Hintergrundebenen mit Luftperspektive (je ferner, desto mehr Dunst in Himmelsfarbe); feste Körper werden nie
 mehr durchsichtig. Der zerbrochene Mond der Piraten liegt in einer Trümmer- und Staubwolke (dahinter deckend, davor
