@@ -37,6 +37,18 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Kampfhintergründe auf WebGL
+**Was:** Himmel, Sterne, fernes Objekt (Mond, Tor, Gasriese …), Himmelsnebel, Tiefenebenen (Wracks, Asteroiden,
+Staub) und Schwebestaub aller Kampfhintergründe zeichnet jetzt die Grafikkarte auf einer eigenen Ebene unter der
+Spielwelt. Ohne WebGL 2 wie bisher in 2D.
+**Warum:** Nächster Schritt der Umstellung (Erkenntnis 2): bildschirmfüllende Nebelbilder und große Ebenen-Bilder.
+**Weg:** Keine zweite Fassung der Hintergrund-Logik: `battleBg.ts` zeichnet unverändert in eine Aufzeichnungs-Fläche
+(`RecCtx` in `src/minigames/bgGL.ts`), die nur die zehn benutzten Befehle mitschreibt (Verschieben, Drehen, Deckkraft,
+Mischung, Flächen, radiale Verläufe, Bilder); `BgGL` spielt sie ab – Verläufe im Shader, Bilder als Texturen mit
+Mipmaps und anisotroper Filterung, Bildschirm-Mischung exakt als Mischfunktion (Quelle + Ziel · (1 − Quelle)),
+aufeinanderfolgende gleiche Bilder in einem Aufruf. Vergleich mit gleichem Zufallsstart: gleiches Bild.
+**Gelernt:** Bestehende 2D-Logik lässt sich über eine Aufzeichnungs-Fläche auf WebGL bringen, ohne sie neu zu schreiben.
+
 ## 2026-12-16 – Monde überarbeitet: ganz im Bild, angestrahlt, ohne dunklen Hof
 **Was:** Die Monde sind kleiner und ganz im Bild (die Trümmerseite wird nicht mehr von Bildrand und Anzeigen
 abgeschnitten), heller angestrahlt, nur leicht dunstig. Die Hinterlegung hat die Farbe des Himmels und liegt vor den
