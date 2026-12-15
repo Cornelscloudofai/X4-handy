@@ -37,6 +37,21 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Sektor-Szene auf WebGL (Kampf aus der Spielwelt und Sektorkarte)
+**Was:** Die mehrschichtige Sektor-Szene (Himmelston, Nebel- und Sternebenen, Stationen, Wracks, Planeten,
+Lichteffekte, Staubstreifen) zeichnet jetzt die Grafikkarte – im Kampf aus der Spielwelt und auf der Sektorkarte des
+Hauptspiels, die sie jedes Bild neu zeichnet.
+**Warum:** Wunsch des Nutzers; die Szene besteht aus mehreren bildschirmfüllenden Bildern und Verläufen.
+**Weg:** Aufzeichnung erweitert (Kreise, Vielecke, Linien, lineare Verläufe, aufaddiertes Licht, Helligkeitsfilter,
+Momentaufnahmen von Zwischenflächen, die sich im selben Bild ändern) und `drawBelow(ctx, draw)`: legt unter eine
+beliebige 2D-Fläche eine WebGL-Ebene. Fehler beim ersten Vergleich: Stationskörper fehlte – das Hochladen der jedes
+Bild neuen Staubstreifen-Textur band sie an Texturstelle 0, bevor die wartenden Vierecke gezeichnet waren; jetzt wird
+über Stelle 1 hochgeladen. WebGL-Ebenen tragen `data-gl`; `battle-bg-shot` misst am Bildschirmbild.
+**Gelernt:** Beim Zusammenfassen von Zeichenaufrufen darf nichts den gebundenen Zustand ändern, bevor die wartenden
+Aufrufe gezeichnet sind. Vergleich WebGL gegen 2D mit gleichem Stand findet solche Fehler sofort.
+**Offen:** Der Staubstreifen wird weiter jedes Bild auf dem Prozessor zusammengesetzt (Zwischenfläche mit Verläufen) und
+hochgeladen – könnte als Shader noch schneller werden.
+
 ## 2026-12-16 – Kampfhintergründe auf WebGL
 **Was:** Himmel, Sterne, fernes Objekt (Mond, Tor, Gasriese …), Himmelsnebel, Tiefenebenen (Wracks, Asteroiden,
 Staub) und Schwebestaub aller Kampfhintergründe zeichnet jetzt die Grafikkarte auf einer eigenen Ebene unter der

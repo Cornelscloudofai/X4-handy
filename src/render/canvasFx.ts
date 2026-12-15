@@ -99,7 +99,8 @@ export function drawBlurred(g: Ctx, img: Img, dx: number, dy: number, dw: number
  * sepia(...) an); ohne Filter dunkelt eine Zwischenfläche nur die Bildpunkte des Bilds ab und tönt sie in `tint`.
  */
 export function drawGraded(g: Ctx, img: Img, dx: number, dy: number, dw: number, dh: number, brightness: number, extra = '', tint?: [string, number]): void {
-  if (filterSupported()) {
+  // Aufzeichnung für WebGL: Filter wird dort gerechnet
+  if (filterSupported() || (g as { isRecorder?: boolean }).isRecorder) {
     const f = g.filter;
     g.filter = `brightness(${brightness.toFixed(3)})${extra ? ' ' + extra : ''}`;
     g.drawImage(img, dx, dy, dw, dh);

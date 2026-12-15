@@ -5,6 +5,7 @@
 // Ebenen aus demselben 16:9-Rahmen (z. B. Station und ihre Verkehrslichter) bekommen denselben Anker und dieselbe Breite
 // und liegen so deckungsgleich.
 
+import { markDynamic } from '../minigames/bgGL';
 import { stormNow, xenonNow } from '../engine/phenomena';
 import { drawBlurred, drawGraded } from './canvasFx';
 
@@ -446,6 +447,8 @@ function veiled(img: HTMLImageElement, v: { soft: number; rgb: string; a: number
  * Dunst, ohne dass der Nebel durch den Bau scheint und ohne dunklen Balken
  */
 const bandCanvas = document.createElement('canvas');
+// ändert sich mehrmals je Bild: beim Aufzeichnen für WebGL abfotografieren
+markDynamic(bandCanvas);
 function dustBand(ctx: CanvasRenderingContext2D, sky: HTMLCanvasElement | null, portrait: boolean, [px, py]: Pt, y: number, half: number,
   x0: number, x1: number, W: number, H: number): void {
   if (!sky) return;

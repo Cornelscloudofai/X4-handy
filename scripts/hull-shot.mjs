@@ -34,7 +34,7 @@ for (const ship of ships) {
   });
   await page.waitForTimeout(400);
   const stats = await page.evaluate(() => {
-    const g = window.__mg.game, cv = document.querySelector('#minigame canvas');
+    const g = window.__mg.game, cv = document.querySelector('#minigame canvas:not([data-gl])');
     const r = cv.getBoundingClientRect();
     const ov = document.createElement('canvas');
     ov.width = r.width * 2; ov.height = r.height * 2;

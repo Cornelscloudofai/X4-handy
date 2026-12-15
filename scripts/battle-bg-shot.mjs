@@ -14,14 +14,21 @@ await page.goto(await distUrl());
 await page.waitForTimeout(600);
 await page.click('text=Loslegen');
 await page.evaluate(() => { window.__game.state.help = { coachOff: true }; });
-/** Helligkeitsstreuung eines Bildausschnitts (leerer Verlauf ≈ 0, Schauplatz mit Ebenen deutlich mehr) */
-const spread = () => page.evaluate(() => {
-  const c = document.querySelector('#minigame canvas'), g = document.createElement('canvas');
-  g.width = 120; g.height = 260; const x = g.getContext('2d'); x.drawImage(c, 0, 0, 120, 260);
-  const d = x.getImageData(0, 0, 120, 260).data; let s = 0, s2 = 0, n = 0;
-  for (let i = 0; i < d.length; i += 4) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; s += v; s2 += v * v; n++; }
-  const m = s / n; return Math.sqrt(s2 / n - m * m);
-});
+/**
+ * Helligkeitsstreuung eines Bildausschnitts (leerer Verlauf ≈ 0, Schauplatz mit Ebenen deutlich mehr) – gemessen am
+ * fertigen Bildschirmbild (der Hintergrund liegt auf einer eigenen WebGL-Ebene unter der Spielfläche)
+ */
+const spread = async () => {
+  const png = await page.screenshot({ type: 'png' });
+  return page.evaluate(async (b64) => {
+    const im = new Image(); im.src = `data:image/png;base64,${b64}`; await im.decode();
+    const g = document.createElement('canvas');
+    g.width = 120; g.height = 260; const x = g.getContext('2d'); x.drawImage(im, 0, 0, 120, 260);
+    const d = x.getImageData(0, 0, 120, 260).data; let s = 0, s2 = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; s += v; s2 += v * v; n++; }
+    const m = s / n; return Math.sqrt(s2 / n - m * m);
+  }, png.toString('base64'));
+};
 const res = {};
 // Grund-Schauplätze je Gegner, dazu die Einsätze mit eigenem Motiv in der Ferne
 const runs = [['pirates'], ['xenon'], ['khaak'], ['pirates', 'station'], ['xenon', 'konvoi'], ['khaak', 'flucht'], ['pirates', 'bergung'], ['pirates', 'ueberfall'], ['xenon', 'nest']];

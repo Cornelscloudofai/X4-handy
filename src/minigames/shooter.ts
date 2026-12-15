@@ -7,7 +7,7 @@
 // Schirmdrohnen; zum Schluss ein Boss mit Geschütztürmen. Abschnitte mit Asteroiden (Deckung) oder Minen.
 // Endlos-Modus: Wellen ohne Ende, alle fünf Wellen ein Boss.
 import { hiveGL, TriBuf, HIVE_GL_WAVES } from './hiveGL';
-import { bgGL } from './bgGL';
+import { drawBelow, hideBelow } from './bgGL';
 import { fxGL, rgbOf, type FxGL, type DarkFrame, type FogFrame } from './fxGL';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
@@ -6606,6 +6606,25 @@ export class ShooterGame implements MiniGame {
    * Stufen), ein Schein rund ums Schiff und das Licht des Kerns. Bei der Flucht glüht der Hive – dann weniger dunkel.
    */
   private darkCv: HTMLCanvasElement | null = null;
+  /**
+   * Hintergrund: Kampf aus der Spielwelt – die Szene des Sektors, abgedunkelt, mit Sternen (die Kamera verschiebt sie
+   * leicht); sonst der eigene Schauplatz je Gegner (Himmel, fernes Objekt, Tiefenebenen, Staub). Im Hive verdeckt der
+   * dunkle Innenraum alles – die Kulisse nur, wenn die Öffnung nach draußen im Bild ist
+   */
+  private paintBackground(ctx: CanvasRenderingContext2D, t: number, cx: number, cy: number): void {
+    if (this.place?.draw?.(ctx, this.w, this.h, clamp(cx * 2 - 1, -1, 1) * 0.7, clamp(cy * 2 - 1, -1, 1) * 0.7, t)) {
+      ctx.fillStyle = 'rgba(2,4,8,0.42)';
+      ctx.fillRect(0, 0, this.w, this.h);
+      ctx.globalAlpha = 0.55;
+      this.stars.draw(ctx, -this.camY * 0.3, this.side === 'xenon' ? '#ffd0d0' : this.side === 'khaak' ? '#e6d4ff' : '#cfe4ff', -this.camX * 0.3);
+      ctx.globalAlpha = 1;
+      return;
+    }
+    if (this.tube && this.camY + this.h / this.zoom < this.tube.entryY - 60) { ctx.fillStyle = '#040109'; ctx.fillRect(0, 0, this.w, this.h); return; }
+    this.backdrop ??= new BattleBackdrop(this.side, this.bgSeed, this.mission);
+    this.backdrop.draw(ctx, this.w, this.h, this.camX + this.w / 2 / this.zoom, this.camY + this.h / 2 / this.zoom, this.zoom, t);
+  }
+
   /** Umgebung dieses Bild auf der WebGL-Ebene */
   private glOn = false;
   /** Messanzeige: Teilchen, Gegner und welche Ebenen auf der Grafikkarte laufen */
@@ -6624,7 +6643,7 @@ export class ShooterGame implements MiniGame {
     if (!fx || !parent) { if (this.hudCv) this.hudCv.style.visibility = 'hidden'; return null; }
     const hud = (this.hudCv ??= document.createElement('canvas'));
     for (const [el, after] of [[fx.canvas, c2], [hud, fx.canvas]] as const) {
-      if (after.nextSibling !== el) { el.className = 'mg-canvas'; el.style.pointerEvents = 'none'; parent.insertBefore(el, after.nextSibling); }
+      if (after.nextSibling !== el) { el.className = 'mg-canvas'; el.style.pointerEvents = 'none'; el.dataset.gl = 'oben'; parent.insertBefore(el, after.nextSibling); }
       el.style.visibility = '';
     }
     if (hud.width !== c2.width || hud.height !== c2.height) { hud.width = c2.width; hud.height = c2.height; }
@@ -10999,40 +11018,14 @@ export class ShooterGame implements MiniGame {
     this.glOn = !!glr;
     if (glr) {
       const c2 = ctx.canvas, gc = glr.canvas;
-      if (gc.nextSibling !== c2) { gc.className = 'mg-canvas'; gc.style.pointerEvents = 'none'; c2.parentElement?.insertBefore(gc, c2); }
+      if (gc.nextSibling !== c2) { gc.className = 'mg-canvas'; gc.style.pointerEvents = 'none'; gc.dataset.gl = 'hive'; c2.parentElement?.insertBefore(gc, c2); }
       gc.style.visibility = '';
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c2.width, c2.height); ctx.restore();
     } else if (T0) { const gc = hiveGL.peek()?.canvas; if (gc) gc.style.visibility = 'hidden'; }
-    let bgOn = false;
-    const scene = !this.glOn && !!this.place?.draw?.(ctx, this.w, this.h, clamp(cx * 2 - 1, -1, 1) * 0.7, clamp(cy * 2 - 1, -1, 1) * 0.7, t);
-    if (scene) {
-      ctx.fillStyle = 'rgba(2,4,8,0.42)';
-      ctx.fillRect(0, 0, this.w, this.h);
-      ctx.globalAlpha = 0.55;
-      this.stars.draw(ctx, -this.camY * 0.3, this.side === 'xenon' ? '#ffd0d0' : this.side === 'khaak' ? '#e6d4ff' : '#cfe4ff', -this.camX * 0.3);
-      ctx.globalAlpha = 1;
-    } else {
-      // eigener Schauplatz je Gegner: Himmel, fernes Objekt, Tiefenebenen und Staub
-      // im Hive verdeckt der dunkle Innenraum alles – die Kulisse nur, wenn die Öffnung nach draußen im Bild ist
-      if (this.glOn) { /* Hintergrund zeichnet die WebGL-Ebene */ }
-      else if (this.tube && this.camY + this.h / this.zoom < this.tube.entryY - 60) { ctx.fillStyle = '#040109'; ctx.fillRect(0, 0, this.w, this.h); }
-      else {
-        this.backdrop ??= new BattleBackdrop(this.side, this.bgSeed, this.mission);
-        // auf der Hintergrund-Ebene (WebGL) unter der Spielwelt: die Kulisse zeichnet in eine Aufzeichnung, die Ebene spielt
-        // sie ab; diese Fläche wird durchsichtig gelöscht. Ohne WebGL 2 wie bisher hier
-        const bg = bgGL(), c2 = ctx.canvas;
-        if (bg && c2.parentElement) {
-          if (bg.canvas.nextSibling !== c2) { bg.canvas.className = 'mg-canvas'; bg.canvas.style.pointerEvents = 'none'; c2.parentElement.insertBefore(bg.canvas, c2); }
-          bg.canvas.style.visibility = '';
-          bgOn = true;
-          bg.rec.reset(screenXf);
-          this.backdrop.draw(bg.rec as unknown as CanvasRenderingContext2D, this.w, this.h, this.camX + this.w / 2 / this.zoom, this.camY + this.h / 2 / this.zoom, this.zoom, t);
-          bg.render(c2.width, c2.height);
-          ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c2.width, c2.height); ctx.restore();
-        } else this.backdrop.draw(ctx, this.w, this.h, this.camX + this.w / 2 / this.zoom, this.camY + this.h / 2 / this.zoom, this.zoom, t);
-      }
-    }
-    if (!bgOn) { const bc = bgGL.peek()?.canvas; if (bc) bc.style.visibility = 'hidden'; }
+    // Hintergrund (Sektor-Szene bzw. eigener Schauplatz) auf einer WebGL-Ebene unter der Spielwelt: die Zeichen-Logik
+    // zeichnet in eine Aufzeichnung, die Ebene spielt sie ab; diese Fläche wird durchsichtig gelöscht. Ohne WebGL 2 hier
+    if (this.glOn) hideBelow(ctx.canvas);
+    else if (!drawBelow(ctx, (rec) => this.paintBackground(rec, t, cx, cy))) this.paintBackground(ctx, t, cx, cy);
     ctx.save();
     if (this.shake > 0 && !document.documentElement.classList.contains('calm')) ctx.translate((Math.random() - 0.5) * 12 * this.shake, (Math.random() - 0.5) * 12 * this.shake);
     ctx.scale(this.zoom, this.zoom);

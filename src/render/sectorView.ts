@@ -1,4 +1,5 @@
 // Zeichnet einen Sektor: Sechseck, Felder, Tore, Stationen, Schiffe, Routen.
+import { drawBelow, hideBelow } from '../minigames/bgGL';
 import { hudScale } from '../ui/hudScale';
 import { MODULE_MAP } from '../data/modules';
 import { FACTIONS, SECTOR_MAP, SECTOR_RADIUS, gatesOf, hexCorners } from '../data/sectors';
@@ -130,9 +131,12 @@ export class SectorRenderer {
     // Mehrschichtige Szene (eigene Ebenen und Effekte), wenn der Sektor eine hat und sein eigenes Bild gewählt ist
     if (mode === 'image' && hasScene(sectorId) && sectorImageId(sectorId) === sectorId) {
       const limit = SECTOR_RADIUS * 1.1;
-      drawScene(ctx, sectorId, W, H, Math.max(-1, Math.min(1, cam.x / limit)), Math.max(-1, Math.min(1, cam.z / limit)), now / 1000);
+      const fx = Math.max(-1, Math.min(1, cam.x / limit)), fz = Math.max(-1, Math.min(1, cam.z / limit));
+      // auf einer WebGL-Ebene unter der Karte (bildschirmfüllende Bilder und Verläufe auf der Grafikkarte); ohne WebGL 2 hier
+      if (!drawBelow(ctx, (rec) => drawScene(rec, sectorId, W, H, fx, fz, now / 1000))) drawScene(ctx, sectorId, W, H, fx, fz, now / 1000);
       return;
     }
+    hideBelow(ctx.canvas);
     const lay = mode === 'image' ? sectorLayers(sectorId) : undefined;
     if (lay === null) {
       // Bild lädt noch: dunkler Grund statt kurz aufblitzendem erzeugtem Himmel
