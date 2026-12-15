@@ -41,7 +41,6 @@ import {
 import { MISSION_GOALS, SHOOTER_ENDLESS_GOALS as ENDLESS_GOALS, SHOOTER_GOALS, SHOOTER_MUTATORS, SHOOTER_NORMAL_GOALS as NORMAL_GOALS } from './menuInfo';
 import { SPEC, enemyScale, enemyStats, drawFighterVector, type EKind } from './shooterData';
 import { BattleBackdrop, FOG_VEILS, cellHash, fogVeil } from './battleBg';
-import { drawGraded } from '../render/canvasFx';
 import { drawJet, Smoke } from '../render/engineFx';
 import { anomalyPull, clearHeading, coverHit, drawAnomaly, drawWreck, drawWreckIntro, crystalGlow, makeWreck, spriteFill, markHit, preloadCover, pushOut, steerAround, updateWrecks, wreckAt, type Anomaly, type Wreck as CoverWreck } from './cover';
 import { drawHudIcon, drawSpecialIcon } from './specialIcons';
@@ -53,6 +52,21 @@ export { SHOOTER_MUTATORS, SHOOTER_GOALS };
 export type { Gear } from './common';
 
 type Side = 'pirate' | 'xenon' | 'khaak' | 'heg';
+/** Machart einer Explosion: std (eigene Schiffe, Raketen, Frachter) oder je Fraktion des zerstörten Schiffs */
+type ExplStyle = 'std' | 'pirate' | 'xenon' | 'khaak' | 'heg';
+/**
+ * Explosionen je Fraktion. Piraten: schmutziges Feuer, schwerer schwarzer Rauch, viel rostiger Schrott. Xenon: kühler
+ * Blitz, dunkles Metall mit rotglühenden Kanten, roter Funkenschauer, kaum Rauch. Kha'ak: violettes Plasmafeuer,
+ * leuchtende Kristallnadeln, Leuchtstaub statt Rauch. Hegemonie: blauweißer Blitz, bläuliches Plasmafeuer mit einzelnen orangen Bällen, Stahl mit weißblau glühenden Kanten.
+ * fireN/smokeN/chunkN: Menge im Verhältnis zur Grundform; tone: Machart der Splitter (siehe Particle.tone)
+ */
+const EXPL: Record<ExplStyle, { flash: string; fire: string; fire2: [string, string]; smoke: [string, string] | null; dust?: string; shard: string | null; tone: number; spark: string; extraSpark?: string; ember: [string, string]; ring: string | null; fireN: number; smokeN: number; chunkN: number }> = {
+  std: { flash: '#ffd9a0', fire: '#ff8a3a', fire2: ['#ffb24a', '#ff6a2a'], smoke: ['#5e554c', '#4a4440'], shard: null, tone: 0, spark: '#fff2c8', ember: ['#ffb050', '#ff7a30'], ring: null, fireN: 1, smokeN: 1, chunkN: 1 },
+  pirate: { flash: '#ffc890', fire: '#ff7020', fire2: ['#ff9a30', '#e0501a'], smoke: ['#2e2824', '#3a322c'], shard: '#8a6a52', tone: 0, spark: '#ffd8a0', ember: ['#ff9a40', '#ff6020'], ring: '#ff9a5a', fireN: 1.6, smokeN: 1.6, chunkN: 1.4 },
+  xenon: { flash: '#ffe0e0', fire: '#ff4a30', fire2: ['#ff7a5a', '#d0201a'], smoke: ['#3a3a3e', '#2c2c30'], shard: '#5a5c62', tone: 2, spark: '#ffb0a8', extraSpark: '#ff3a3a', ember: ['#ff5a4a', '#ff2a2a'], ring: '#ff6a6a', fireN: 0.8, smokeN: 0.5, chunkN: 1.2 },
+  khaak: { flash: '#f0dcff', fire: '#b45cff', fire2: ['#d9a6ff', '#8a3ae0'], smoke: null, dust: '#6a3aa0', shard: '#c77dff', tone: 1, spark: '#f0d8ff', ember: ['#e0b0ff', '#b45cff'], ring: '#c98cff', fireN: 1, smokeN: 1, chunkN: 1.2 },
+  heg: { flash: '#dceaff', fire: '#7fb0ff', fire2: ['#a8d0ff', '#ff9a4a'], smoke: ['#4c5058', '#3c4048'], shard: '#7088a8', tone: 3, spark: '#cfe6ff', ember: ['#bfe0ff', '#ffb070'], ring: '#9fc8ff', fireN: 1, smokeN: 1, chunkN: 1.1 },
+};
 /**
  * Elite-Gegner (leuchtende farbige Umrandung): Gepanzert (doppelter Schild, langsam), Flink (schnell, weicht Raketen aus), Splitter
  * (zerfällt beim Abschuss in zwei kleine), Kommandant (lädt Schilde naher Verbündeter; fällt er, löst sich die Gruppe
@@ -721,6 +735,27 @@ function glowSprite(color: string): HTMLCanvasElement | null {
   g.fillStyle = gr;
   g.fillRect(0, 0, 128, 128);
   GLOW.set(color, c);
+  return c;
+}
+/**
+ * Verkohlte Fassung eines Schiffsbilds (einmal je Bild berechnet): dunkel, rötlich-braun – wird beim Sterben und auf den
+ * Bruchstücken darübergeblendet, statt jedes Bild einen Bildfilter zu rechnen (auf dem Handy teuer)
+ */
+const CHARRED = new Map<HTMLImageElement, HTMLCanvasElement>();
+function charred(img: HTMLImageElement): HTMLCanvasElement | null {
+  let c = CHARRED.get(img);
+  if (c) return c;
+  if (!img.complete || !img.naturalWidth || typeof document === 'undefined') return null;
+  c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext('2d')!;
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(24,11,6,0.84)';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = 'rgba(150,42,8,0.16)';
+  g.fillRect(0, 0, c.width, c.height);
+  CHARRED.set(img, c);
   return c;
 }
 /**
@@ -5387,7 +5422,7 @@ export class ShooterGame implements MiniGame {
   /** großes Schiff zerbricht: Bild bleibt kurz stehen, Explosionen laufen über den Rumpf, am Ende ein großer Feuerball */
   private startDying(e: Enemy, vis: number): void {
     this.dying.push({ e, vis, t: 0, max: 0.9 + Math.min(2.4, vis / 400), next: 0, key: this.spriteKey(e) });
-    this.explode(e.x, e.y, SPEC[e.kind].color, 1, true, vis * 0.35);
+    this.explode(e.x, e.y, SPEC[e.kind].color, 1, true, vis * 0.35, this.foeStyle(e));
   }
 
   private updateDying(dt: number): void {
@@ -5401,16 +5436,92 @@ export class ShooterGame implements MiniGame {
         d.next = 0.06 + Math.random() * (d.vis > 400 ? 0.12 : 0.2);
         // Punkt auf dem Rumpf (längs gestreckt), in Flugrichtung gedreht
         const u = (Math.random() - 0.5) * 1.6 * d.vis, v = (Math.random() - 0.5) * 0.7 * d.vis, c = Math.cos(e.ang), sn = Math.sin(e.ang);
-        this.explode(e.x + u * c - v * sn, e.y + u * sn + v * c, Math.random() < 0.5 ? '#ffb070' : SPEC[e.kind].color, 0.8, Math.random() < 0.35, d.vis * (0.12 + Math.random() * 0.18));
+        this.explode(e.x + u * c - v * sn, e.y + u * sn + v * c, Math.random() < 0.5 ? '#ffb070' : SPEC[e.kind].color, 0.8, Math.random() < 0.35, d.vis * (0.12 + Math.random() * 0.18), this.foeStyle(e));
       }
       if (d.t >= d.max) {
         // Schlussexplosion
-        this.explode(e.x, e.y, SPEC[e.kind].color, 4, true, d.vis * 1.15);
+        this.explode(e.x, e.y, SPEC[e.kind].color, 4, true, d.vis * 1.15, this.foeStyle(e));
         this.fx.add({ x: e.x, y: e.y, color: '#fff2c8', size: d.vis * 0.7, kind: 'ring', max: 0.9 });
+        this.shatter(d);
         this.shake = Math.max(this.shake, Math.min(0.6, 0.2 + d.vis / 1500));
       }
     }
     this.dying = this.dying.filter((d) => d.t < d.max);
+    // Bruchstücke treiben auseinander, drehen sich, verkohlen und ziehen Rauch und Glut hinter sich her
+    for (const b of this.wreckBits) {
+      b.t += dt;
+      b.vx *= 1 - Math.min(1, dt * 0.5); b.vy *= 1 - Math.min(1, dt * 0.5);
+      b.x += b.vx * dt; b.y += b.vy * dt; b.ang += b.vr * dt;
+      const k = b.t / b.max;
+      if (k < 0.7 && Math.random() < dt * 14) this.fx.add({ x: b.x, y: b.y, vx: b.vx * 0.1, vy: b.vy * 0.1, color: k < 0.3 ? '#5a4a3e' : '#3c3632', size: b.sz * (0.18 + Math.random() * 0.12), kind: 'smoke', solid: true, alpha: 0.7, max: 0.9 + Math.random() * 0.8, drag: 1 });
+      if (k < 0.5 && Math.random() < dt * 10) this.fx.add({ x: b.x + (Math.random() - 0.5) * b.sz * 0.3, y: b.y + (Math.random() - 0.5) * b.sz * 0.3, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 60, color: Math.random() < 0.5 ? '#ffb050' : '#ff7a30', size: 1.4 + Math.random(), kind: 'ember', max: 0.6 + Math.random() * 0.7, drag: 1.5 });
+    }
+    this.wreckBits = this.wreckBits.filter((b) => b.t < b.max);
+  }
+
+  /**
+   * Rumpf zerbricht im Moment der Schlussexplosion: das Schiffsbild wird entlang gezackter Bruchlinien (strahlenförmig
+   * von einem Bruchpunkt aus) in Stücke zerteilt, die auseinandertreiben
+   */
+  private wreckBits: { img: HTMLImageElement; x: number; y: number; vx: number; vy: number; ang: number; vr: number; poly: [number, number][]; ox: number; oy: number; sz: number; top: number; t: number; max: number }[] = [];
+  private shatter(d: { e: Enemy; vis: number; key: string }): void {
+    const spr = enemySprite(d.key, this.side === 'pirate' ? 'pirat' : this.side);
+    if (!spr || !spr.img.complete) return;
+    const e = d.e, size = e.r * spr.scale, h = size / 2, top = -h - spr.oy * size, bot = h - spr.oy * size, R = Math.random;
+    const cx0 = (R() - 0.5) * size * 0.15, cy0 = (top + bot) / 2 + (R() - 0.5) * size * 0.15;
+    const n = d.vis > 400 ? 10 : 7, step = (Math.PI * 2) / n, a0 = R() * step;
+    const angs = Array.from({ length: n }, (_, i) => a0 + i * step + (R() - 0.5) * step * 0.6);
+    // Strahl vom Bruchpunkt bis an den Bildrand
+    const edge = (a: number): [number, number] => {
+      const dx = Math.cos(a), dy = Math.sin(a);
+      const tx = dx > 1e-6 ? (h - cx0) / dx : dx < -1e-6 ? (-h - cx0) / dx : Infinity;
+      const ty = dy > 1e-6 ? (bot - cy0) / dy : dy < -1e-6 ? (top - cy0) / dy : Infinity;
+      const t = Math.min(tx, ty);
+      return [cx0 + dx * t, cy0 + dy * t];
+    };
+    const P = angs.map(edge);
+    // gezackte Bruchlinie: ein versetzter Zwischenpunkt je Schnitt (von beiden Nachbarn geteilt, also lückenlos)
+    const J = angs.map((a, i) => {
+      const [px, py] = P[i], f = 0.35 + R() * 0.3, nx = -Math.sin(a), ny = Math.cos(a), o = (R() - 0.5) * size * 0.12;
+      return [cx0 + (px - cx0) * f + nx * o, cy0 + (py - cy0) * f + ny * o] as [number, number];
+    });
+    const corners: [number, number][] = [[h, top], [h, bot], [-h, bot], [-h, top]];
+    const angOf = ([x, y]: [number, number]) => Math.atan2(y - cy0, x - cx0);
+    const A = e.ang + Math.PI / 2, c = Math.cos(A), sn = Math.sin(A);
+    for (let i = 0; i < n; i++) {
+      const lo = angs[i], hi = i + 1 < n ? angs[i + 1] : angs[0] + Math.PI * 2;
+      // Ecken des Bilds zwischen den beiden Schnitten (Winkel in den Bereich lo … lo + 2π gebracht)
+      const mid = corners
+        .map((q) => { let a = angOf(q); while (a < lo) a += Math.PI * 2; while (a >= lo + Math.PI * 2) a -= Math.PI * 2; return [q, a] as const; })
+        .filter(([, a]) => a < hi).sort((x, y) => x[1] - y[1]).map(([q]) => q);
+      const poly: [number, number][] = [[cx0, cy0], J[i], P[i], ...mid, P[(i + 1) % n], J[(i + 1) % n]];
+      const ox = poly.reduce((s2, q) => s2 + q[0], 0) / poly.length, oy = poly.reduce((s2, q) => s2 + q[1], 0) / poly.length;
+      const wx = e.x + ox * c - oy * sn, wy = e.y + ox * sn + oy * c;
+      const dl = Math.hypot(wx - e.x, wy - e.y) || 1, v = d.vis * (0.25 + R() * 0.35);
+      this.wreckBits.push({
+        img: spr.img, x: wx, y: wy, vx: e.vx + ((wx - e.x) / dl) * v, vy: e.vy + ((wy - e.y) / dl) * v, ang: A, vr: (R() - 0.5) * 1.4,
+        poly: poly.map(([x, y]) => [x - ox, y - oy]), ox, oy, sz: size, top, t: 0, max: 1.8 + R() * 1.1,
+      });
+    }
+  }
+
+  private drawWreckBits(ctx: CanvasRenderingContext2D): void {
+    for (const b of this.wreckBits) {
+      const k = b.t / b.max, ch = charred(b.img);
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.ang);
+      ctx.beginPath();
+      b.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.clip();
+      // erst im Feuer und Rauch vergehen, nicht vorher
+      const a = k < 0.6 ? 1 : Math.max(0, 1 - (k - 0.6) / 0.4);
+      ctx.globalAlpha = a;
+      ctx.drawImage(b.img, -b.sz / 2 - b.ox, b.top - b.oy, b.sz, b.sz);
+      if (ch) { ctx.globalAlpha = a * Math.min(0.95, 0.6 + k * 0.5); ctx.drawImage(ch, -b.sz / 2 - b.ox, b.top - b.oy, b.sz, b.sz); }
+      ctx.restore();
+    }
   }
 
   private drawDying(ctx: CanvasRenderingContext2D): void {
@@ -5421,9 +5532,10 @@ export class ShooterGame implements MiniGame {
       ctx.save();
       ctx.translate(e.x, e.y);
       ctx.rotate(e.ang + Math.PI / 2);
-      // dunkelt nach, glüht rötlich und verschwindet im letzten Drittel hinter dem Feuer
-      ctx.globalAlpha = q < 0.65 ? 1 : Math.max(0, 1 - (q - 0.65) / 0.35);
-      drawGraded(ctx, spr.img, -size / 2, -size / 2 - spr.oy * size, size, size, 1 - 0.55 * q, `sepia(${(0.5 * q).toFixed(2)})`, ['rgb(150,80,40)', 0.35 * q]);
+      // bleibt bis zur Schlussexplosion ganz sichtbar und verkohlt nach und nach; dann zerbricht er (Bruchstücke)
+      ctx.drawImage(spr.img, -size / 2, -size / 2 - spr.oy * size, size, size);
+      const ch = charred(spr.img);
+      if (ch) { ctx.globalAlpha = Math.min(0.8, q * 0.9); ctx.drawImage(ch, -size / 2, -size / 2 - spr.oy * size, size, size); }
       ctx.restore();
     }
   }
@@ -7272,7 +7384,7 @@ export class ShooterGame implements MiniGame {
 
   /** Gegner ohne Punkte und Beute entfernen (Einsturz) – mit Explosion */
   private killEnemyQuiet(e: Enemy): void {
-    this.explode(e.x, e.y, '#c77dff', 0.6, false);
+    this.explode(e.x, e.y, '#c77dff', 0.6, false, 5.4, this.foeStyle(e));
     this.enemies = this.enemies.filter((q) => q !== e && q.parent !== e);
   }
 
@@ -10390,19 +10502,19 @@ export class ShooterGame implements MiniGame {
     if (!this.enemies.includes(e)) return;
     if (e.boje) {
       this.enemies = this.enemies.filter((q) => q !== e);
-      this.explode(e.x, e.y, '#ff8a5c', 1, true, e.r * 2.2);
+      this.explode(e.x, e.y, '#ff8a5c', 1, true, e.r * 2.2, this.foeStyle(e));
       this.floats.add(e.x, e.y - 30, 'Boje getroffen', '#ffb547', 13);
       return;
     }
     // Türme gehen mit dem Schiff unter
-    for (const q of this.enemies) if (q.parent === e) this.explode(q.x, q.y, '#ffb070', 0.6, false, this.visualR(q) * 0.9);
+    for (const q of this.enemies) if (q.parent === e) this.explode(q.x, q.y, '#ffb070', 0.6, false, this.visualR(q) * 0.9, this.foeStyle(q));
     this.enemies = this.enemies.filter((q) => q !== e && q.parent !== e);
     if (e.kind === 'boss' && !e.nest && !e.hive && !e.model) this.bigCd = 15;
     // Explosion in der Größe des Schiffsbilds; große Schiffe (Korvetten aufwärts) brechen in einer Folge von Explosionen
     // auseinander, bevor sie verglühen – statt sich einfach in Luft aufzulösen
     const vis = this.visualR(e);
     if (vis >= 60 && !e.parent && !e.nest && !e.hive && !e.plat) this.startDying(e, vis);
-    else this.explode(e.x, e.y, SPEC[e.kind].color, e.kind === 'boss' ? 4 : Math.max(0.6, e.r / 10), true, vis * 1.1);
+    else this.explode(e.x, e.y, SPEC[e.kind].color, e.kind === 'boss' ? 4 : Math.max(0.6, e.r / 10), true, vis * 1.1, this.foeStyle(e));
     if (e.elite) this.eliteDeath(e);
     if (!byPlayer) return;
     this.kills++;
@@ -10611,39 +10723,49 @@ export class ShooterGame implements MiniGame {
    * Explosion: Trümmer, Funken, Feuerball, Rauch und Druckwelle. rad = Größe in Spielpunkten (etwa halbe Schiffslänge);
    * ohne Angabe aus size abgeleitet
    */
-  private explode(x: number, y: number, color: string, size: number, sound = true, rad = 9 * size): void {
-    const sp = Math.max(220 * Math.sqrt(size), rad * 2.2), R = Math.random;
+  private explode(x: number, y: number, color: string, size: number, sound = true, rad = 9 * size, style: ExplStyle = 'std'): void {
+    const sp = Math.max(220 * Math.sqrt(size), rad * 2.2), R = Math.random, st = EXPL[style], pick = (c: [string, string]) => (R() < 0.5 ? c[0] : c[1]);
     // Lichtblitz beim Zünden
-    this.fx.add({ x, y, color: '#ffd9a0', size: rad * 2.2, kind: 'flash', max: 0.16 + Math.min(0.12, rad / 1500) });
-    // Rauch zuerst (liegt hinter dem Feuer): mehrere wogende Wolken, die langsam auseinandertreiben
-    if (rad > 14) for (let k = 0, n = 3 + Math.min(6, Math.floor(rad / 40)); k < n; k++) {
+    this.fx.add({ x, y, color: st.flash, size: rad * 2.2, kind: 'flash', max: 0.16 + Math.min(0.12, rad / 1500) });
+    // Rauch zuerst (liegt hinter dem Feuer): mehrere wogende Wolken, die langsam auseinandertreiben; Kha'ak: Leuchtstaub
+    if (rad > 14) for (let k = 0, n = Math.round((3 + Math.min(6, Math.floor(rad / 40))) * st.smokeN); k < n; k++) {
       const a = R() * Math.PI * 2, d = rad * (0.1 + R() * 0.5), v = rad * (0.25 + R() * 0.35);
-      this.fx.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: R() < 0.5 ? '#5e554c' : '#4a4440', size: rad * (0.9 + R() * 0.8), kind: 'smoke', solid: true, max: 1.6 + R() * 1.2 + Math.min(2, rad / 200), drag: 0.9 });
+      const base = { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v, size: rad * (0.9 + R() * 0.8), kind: 'smoke' as const, drag: 0.9 };
+      if (st.smoke) this.fx.add({ ...base, color: pick(st.smoke), solid: true, max: 1.6 + R() * 1.2 + Math.min(2, rad / 200) });
+      else if (st.dust) this.fx.add({ ...base, color: st.dust, alpha: 0.55, tone: 1, max: 1.2 + R() * 0.9 + Math.min(1.5, rad / 250) });
     }
-    // Splitter, dazu ein paar große, glühende Brocken mit Rauchspur
-    this.fx.burst(x, y, color, Math.round(Math.min(40, 14 * size)), sp, Math.max(2.4, rad * 0.06), 'chunk', 0.8 + Math.min(0.8, rad / 400));
+    // Splitter, dazu ein paar große, glühende Brocken mit Rauchspur (Kristalle ohne Rauch)
+    const shard = st.shard ?? color, nc = Math.round(Math.min(40, 14 * size) * st.chunkN);
+    this.fx.burst(x, y, shard, nc, sp, Math.max(2.4, rad * 0.06), 'chunk', 0.8 + Math.min(0.8, rad / 400));
+    for (const p of this.fx.list.slice(-nc)) p.tone = st.tone;
     for (let k = 0, n = Math.min(6, 1 + Math.floor(rad / 30)); k < n; k++) {
       const a = R() * Math.PI * 2, v = sp * 0.5 * (0.4 + R() * 0.6);
-      this.fx.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color, size: Math.max(4, rad * (0.12 + R() * 0.08)), kind: 'chunk', max: 1.4 + R() * 0.8 + Math.min(0.8, rad / 400), rot: R() * 6, vr: (R() - 0.5) * 6, drag: 0.8, trail: true });
+      this.fx.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: shard, size: Math.max(4, rad * (0.12 + R() * 0.08)), kind: 'chunk', max: 1.4 + R() * 0.8 + Math.min(0.8, rad / 400), rot: R() * 6, vr: (R() - 0.5) * 6, drag: 0.8, trail: st.tone !== 1, tone: st.tone });
     }
-    this.fx.burst(x, y, '#fff2c8', Math.round(Math.min(36, 12 * size)), sp * 1.3, Math.max(1.4, rad * 0.025), 'spark', 0.35 + Math.min(0.4, rad / 600));
+    this.fx.burst(x, y, st.spark, Math.round(Math.min(36, 12 * size)), sp * 1.3, Math.max(1.4, rad * 0.025), 'spark', 0.35 + Math.min(0.4, rad / 600));
+    if (st.extraSpark) this.fx.burst(x, y, st.extraSpark, Math.round(Math.min(30, 10 * size)), sp * 1.6, Math.max(1.2, rad * 0.02), 'spark', 0.5 + Math.min(0.4, rad / 500));
     // treibende Glut
     for (let k = 0, n = Math.min(30, 6 + Math.floor(rad / 8)); k < n; k++) {
       const a = R() * Math.PI * 2, v = sp * 0.25 * R();
-      this.fx.add({ x: x + Math.cos(a) * rad * 0.3 * R(), y: y + Math.sin(a) * rad * 0.3 * R(), vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: R() < 0.5 ? '#ffb050' : '#ff7a30', size: Math.max(1.2, rad * 0.012) * (0.7 + R() * 0.6), kind: 'ember', max: 0.9 + R() * 1.1, drag: 1.8 });
+      this.fx.add({ x: x + Math.cos(a) * rad * 0.3 * R(), y: y + Math.sin(a) * rad * 0.3 * R(), vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: pick(st.ember), size: Math.max(1.2, rad * 0.012) * (0.7 + R() * 0.6), kind: 'ember', max: 0.9 + R() * 1.1, drag: 1.8 });
     }
     // Feuerball (ein Hauptball, bei größeren Schiffen dazu kleinere versetzte)
-    this.fx.add({ x, y, color: '#ff8a3a', size: rad * 1.25, kind: 'fire', max: 0.5 + Math.min(1, rad / 300) });
-    for (let k = 0, n = Math.min(5, Math.floor(rad / 35)); k < n; k++) {
-      const a = Math.random() * Math.PI * 2, d = rad * (0.25 + Math.random() * 0.5);
-      this.fx.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * rad * 0.3, vy: Math.sin(a) * rad * 0.3, color: Math.random() < 0.5 ? '#ffb24a' : '#ff6a2a', size: rad * (0.45 + Math.random() * 0.35), kind: 'fire', max: 0.45 + Math.random() * 0.5 + Math.min(0.6, rad / 400) });
+    this.fx.add({ x, y, color: st.fire, size: rad * 1.25, kind: 'fire', max: 0.5 + Math.min(1, rad / 300) });
+    for (let k = 0, n = Math.round(Math.min(5, Math.floor(rad / 35)) * st.fireN); k < n; k++) {
+      const a = R() * Math.PI * 2, d = rad * (0.25 + R() * 0.5);
+      this.fx.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * rad * 0.3, vy: Math.sin(a) * rad * 0.3, color: pick(st.fire2), size: rad * (0.45 + R() * 0.35), kind: 'fire', max: 0.45 + R() * 0.5 + Math.min(0.6, rad / 400) });
     }
-    this.fx.add({ x, y, color, size: Math.max(6 * size, rad * 0.45), kind: 'ring', max: 0.45 + Math.min(0.5, rad / 600) });
+    this.fx.add({ x, y, color: st.ring ?? color, size: Math.max(6 * size, rad * 0.45), kind: 'ring', max: 0.45 + Math.min(0.5, rad / 600) });
     this.shake = Math.max(this.shake, Math.min(0.5, 0.12 * size, 0.12 + rad / 1500));
     if (sound) sfx.explosion(size, this.panAt(x));
     else sfx.hit(this.panAt(x));
     // im Nebel: der Feuerball erhellt den Dunst ringsum (größer und heller als die Explosion selbst)
-    if (this.fog > 0.05) this.flares.push({ x, y, r: Math.max(160, rad * 6), color: '#ffa04a', t: 0, max: 0.55 + Math.min(1, rad / 250) });
+    if (this.fog > 0.05) this.flares.push({ x, y, r: Math.max(160, rad * 6), color: style === 'std' ? '#ffa04a' : st.fire, t: 0, max: 0.55 + Math.min(1, rad / 250) });
+  }
+
+  /** Explosion eines Gegners: Machart seiner Fraktion (Testverbände der Hegemonie auch in anderen Einsätzen) */
+  private foeStyle(e: Enemy): ExplStyle {
+    return e.model?.startsWith('heg') ? 'heg' : this.side;
   }
 
   /** Stereo-Position (−1 links … 1 rechts) eines Weltpunkts auf dem Bildschirm */
@@ -10906,6 +11028,7 @@ export class ShooterGame implements MiniGame {
     const bigMe = this.bigPlayer;
     if (bigMe && this.outcome !== 'player') this.drawPlayer(ctx, t);
     this.drawDying(ctx);
+    this.drawWreckBits(ctx);
     if (!bigMe && this.outcome !== 'player') this.drawPlayer(ctx, t);
     // Staffel im Flug über dem eigenen Schiff (ohne Träger auch beim Start, den es dann nicht gibt)
     for (const w of this.wings) if (w.state === 'fly' || w.state === 'home' || (!this.ship.hullLayer && (w.state === 'in' || w.state === 'out'))) this.drawWing(ctx, w, t);

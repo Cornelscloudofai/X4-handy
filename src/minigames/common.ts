@@ -212,6 +212,8 @@ export interface Particle {
   seed?: number;
   /** zieht eine Rauchspur hinter sich her (große Trümmer) */
   trail?: boolean;
+  /** Machart (Splitter und Rauch): 0 Metall, glühend orange; 1 Kristall (Kha'ak), violett; 2 Metall, rotglühend (Xenon); 3 Stahl, weißblau glühend (Hegemonie) */
+  tone?: number;
 }
 
 export class Particles {

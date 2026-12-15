@@ -56,11 +56,12 @@ float fbm(vec2 p) {
   for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
   return s;
 }
-// Glut: von dunklem Rot über die Farbe des Feuers und Gelb zu Weiß
+// Glut: von der dunklen Farbe des Feuers über seine Farbe und eine helle Stufe zu Weiß (je Fraktion eigene Farbe)
 vec3 heatRamp(float h, vec3 col) {
-  if (h > 0.75) return mix(vec3(1.0, 0.8, 0.45), vec3(1.0, 0.97, 0.9), (h - 0.75) / 0.25);
-  if (h > 0.45) return mix(col, vec3(1.0, 0.8, 0.45), (h - 0.45) / 0.3);
-  return mix(vec3(0.3, 0.05, 0.02), col, h / 0.45);
+  vec3 hi = mix(col, vec3(1.0, 0.95, 0.85), 0.55);
+  if (h > 0.75) return mix(hi, vec3(1.0, 0.97, 0.92), (h - 0.75) / 0.25);
+  if (h > 0.45) return mix(col, hi, (h - 0.45) / 0.3);
+  return mix(col * vec3(0.32, 0.18, 0.2), col, h / 0.45);
 }
 void main() {
   int k = int(vB.w + 0.5);
@@ -91,7 +92,8 @@ void main() {
     float edge = t + (n - 0.5) * 0.75 + (n2 - 0.5) * 0.25;
     float dens = (1.0 - smoothstep(0.3, 1.0, edge)) * (0.55 + 0.45 * n2);
     if (dens <= 0.0) discard;
-    c = col * (0.7 + 0.6 * n) + vec3(1.0, 0.45, 0.15) * max(0.0, 0.35 - q) * 1.4 * (1.0 - t);
+    vec3 lit = vB.z > 0.5 ? vec3(0.7, 0.35, 1.0) : vec3(1.0, 0.45, 0.15);
+    c = col * (0.7 + 0.6 * n) + lit * max(0.0, 0.35 - q) * 1.4 * (1.0 - t);
     a = 0.55 * f * dens;
   }
   else if (k == 3) {
@@ -110,9 +112,15 @@ void main() {
   else if (k == 5) {
     // Splitter: kantiges Metall (Dreieck je Zufall), Licht- und Schattenseite, Glanzkante, glühende Ränder, die abkühlen
     float s = vB.y, a0 = seed * 6.283, h1 = fract(seed * 7.13), h2 = fract(seed * 3.71);
+    int tone = int(vB.z + 0.5);
     vec2 v0 = vec2(cos(a0), sin(a0)) * (0.8 + 0.4 * h1);
     vec2 v1 = vec2(cos(a0 + 2.1 + h1 * 0.7), sin(a0 + 2.1 + h1 * 0.7)) * (0.55 + 0.35 * h2);
     vec2 v2 = vec2(cos(a0 + 4.1 + h2 * 0.6), sin(a0 + 4.1 + h2 * 0.6)) * (0.5 + 0.4 * h1);
+    if (tone == 1) {
+      // Kristall: lange, schmale Nadel
+      vec2 ax = vec2(cos(a0), sin(a0)), nx = vec2(-ax.y, ax.x);
+      v0 = ax * (1.15 + 0.3 * h1); v1 = -ax * (0.75 + 0.2 * h2) + nx * (0.22 + 0.12 * h2); v2 = -ax * (0.7 + 0.2 * h1) - nx * (0.2 + 0.1 * h1);
+    }
     vec2 p = vL / s;
     vec2 V[3] = vec2[3](v0, v1, v2);
     float m = 1e9;
@@ -130,9 +138,16 @@ void main() {
     float rim = 1.0 - smoothstep(0.0, 0.16, m);
     vec3 metal = mix(vec3(0.45, 0.43, 0.41), col, 0.45) * shade + vec3(0.9, 0.9, 1.0) * rim * 0.25 * max(0.0, cos(vB.x * 1.3 + seed * 9.0));
     float heat = pow(max(0.0, 1.0 - q * 1.5), 2.0);
-    vec3 emis = vec3(1.0, 0.45, 0.12) * heat * (0.3 + rim * 1.3);
+    vec3 glowC = tone == 2 ? vec3(1.0, 0.16, 0.1) : tone == 3 ? vec3(0.75, 0.88, 1.0) : vec3(1.0, 0.45, 0.12);
+    vec3 emis = glowC * heat * (0.3 + rim * 1.3);
     c = metal + emis;
     a = inside * min(1.0, f * 3.0);
+    if (tone == 1) {
+      // Kristall: durchscheinend, leuchtet von innen (Mittellinie) und an den Kanten, glimmt lange nach
+      float core = exp(-abs(dot(p - (v1 + v2) * 0.5, normalize(vec2(-(v0 - (v1 + v2) * 0.5).y, (v0 - (v1 + v2) * 0.5).x)))) * 7.0);
+      c = col * (0.45 + 0.35 * shade) + mix(col, vec3(1.0), 0.5) * (core * 0.8 + rim * 0.9) * (0.5 + 0.5 * pow(max(0.0, 1.0 - q), 1.5));
+      a *= 0.78;
+    }
     solid = true;
   }
   else if (k == 6) {
@@ -787,7 +802,7 @@ export class FxGL {
       let ex = 0, ey = 0, rot = 0, p1 = 0, p2 = 0;
       switch (p.kind) {
         case 'fire':
-        case 'smoke': p1 = Math.max(0.1, p.size * (0.35 + 0.9 * Math.sqrt(Math.max(0, q)))); ex = ey = p1 * 1.05; break;
+        case 'smoke': p1 = Math.max(0.1, p.size * (0.35 + 0.9 * Math.sqrt(Math.max(0, q)))); p2 = p.kind === 'smoke' ? (p.tone ?? 0) : 0; ex = ey = p1 * 1.05; break;
         case 'flash': p1 = Math.max(0.1, p.size * (0.5 + 0.8 * Math.sqrt(Math.max(0, q)))); ex = ey = p1; break;
         case 'ember': p1 = p.size; ex = ey = p.size * 4 + px; break;
         case 'ring': { p1 = p.size * (1 + q * 3); p2 = Math.max(2, p.size * 0.12); ex = ey = p1 + p2 * 2 + px; break; }
@@ -798,7 +813,7 @@ export class FxGL {
           rot = Math.atan2(p.vy, p.vx);
           break;
         }
-        case 'chunk': p1 = p.size; ex = ey = p.size * 1.25 + px; rot = p.rot; break;
+        case 'chunk': p1 = p.size; p2 = p.tone ?? 0; ex = ey = p.size * 1.5 + px; rot = p.rot; break;
         default: p1 = p.size * (0.6 + 0.4 * f); ex = ey = p1 + px;
       }
       // Funke: Mitte zwischen Kopf und Schweif
