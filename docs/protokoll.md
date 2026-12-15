@@ -37,6 +37,22 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-15 – Explosionen je Fraktion, Schiffe zerbrechen
+**Was:** Eigene Explosion je Fraktion: Piraten schmutziges Feuer, schwerer schwarzer Rauch, viel Schrott; Xenon roter
+Glutstil mit dunklem Metall, rotglühenden Kanten und rotem Funkenschauer, kaum Rauch; Kha'ak violettes Plasmafeuer,
+leuchtende Kristallnadeln, Leuchtstaub statt Rauch; Hegemonie bläuliches Plasmafeuer, Stahl mit weißblauen Glutkanten.
+Große Schiffe bleiben bis zur Schlussexplosion ganz sichtbar und verkohlen nach und nach; im Moment der Schlussexplosion
+zerbricht der Rumpf entlang gezackter Bruchlinien in 7–10 Stücke, die auseinandertreiben, sich drehen und Rauch und
+Glut hinter sich herziehen.
+**Warum:** Wunsch des Nutzers (Fraktionen); Rückmeldung: Schiffe wurden während der Sterbeanimation durchsichtig,
+statt erst beim Explodieren zu vergehen.
+**Weg:** Stiltabelle `EXPL` in `shooter.ts`; Machart der Splitter (`tone`) im Shader. Die Sterbeanimation nutzte
+einen Bildfilter (brightness/sepia) je Bild auf dem großen Schiffsbild – in Safari teuer; ersetzt durch eine einmal
+berechnete verkohlte Fassung, die darübergeblendet wird. Bruchstücke: das Bild wird je Stück mit einem Polygon
+zugeschnitten (Strahlen vom Bruchpunkt, je Schnitt ein geteilter Knickpunkt – lückenlos).
+**Gelernt:** Der Nutzer wünscht ausdrücklich, dass ich mitdenke und eigene Ideen einbringe (z. B. Blau für die Hegemonie
+von selbst gewählt). Verkohlte Teile vor dunklem All nicht zu dunkel machen, sonst sieht man sie nicht.
+
 ## 2026-12-15 – Explosionen aufgewertet
 **Was:** Explosionen bestehen jetzt aus Lichtblitz, mehreren wogenden Rauchwolken (hinter dem Feuer, anfangs vom
 Feuer angeleuchtet), brodelndem Feuerball mit weißglühendem Kern und sich auflösendem Rand, kantigen Metallsplittern mit

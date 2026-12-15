@@ -751,7 +751,7 @@ function charred(img: HTMLImageElement): HTMLCanvasElement | null {
   const g = c.getContext('2d')!;
   g.drawImage(img, 0, 0);
   g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = 'rgba(24,11,6,0.84)';
+  g.fillStyle = 'rgba(24,11,6,0.66)';
   g.fillRect(0, 0, c.width, c.height);
   g.fillStyle = 'rgba(150,42,8,0.16)';
   g.fillRect(0, 0, c.width, c.height);
@@ -5519,7 +5519,7 @@ export class ShooterGame implements MiniGame {
       const a = k < 0.6 ? 1 : Math.max(0, 1 - (k - 0.6) / 0.4);
       ctx.globalAlpha = a;
       ctx.drawImage(b.img, -b.sz / 2 - b.ox, b.top - b.oy, b.sz, b.sz);
-      if (ch) { ctx.globalAlpha = a * Math.min(0.95, 0.6 + k * 0.5); ctx.drawImage(ch, -b.sz / 2 - b.ox, b.top - b.oy, b.sz, b.sz); }
+      if (ch) { ctx.globalAlpha = a * Math.min(0.9, 0.3 + k * 0.6); ctx.drawImage(ch, -b.sz / 2 - b.ox, b.top - b.oy, b.sz, b.sz); }
       ctx.restore();
     }
   }

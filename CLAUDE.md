@@ -36,6 +36,9 @@
   werden muss (dann eines, keine Variantenreihen); gezielt suchen und nur nötige Zeilen lesen; Artifact einmal am Ende einer
   Aufgabe aktualisieren; Antworten knapp (Ergebnis und Wichtiges), keine Zwischenmeldungen zu kleinen Schritten.
 - Bild-Prompts immer als Codeblock (```text … ```) ausgeben, damit sie per Kopieren-Knopf übernommen werden können – nicht als Zitat.
+- **Mitdenken und vorausdenken:** eigene, passende Ideen einbringen und naheliegende Verbesserungen gleich mit umsetzen
+  (z. B. Farben passend zur Fraktion, nebenbei entdeckte Bremsen beheben) – und im Ergebnis kurz sagen, was davon eigene
+  Idee war.
 - **Entwicklungsprotokoll `docs/protokoll.md` pflegen:** nach jeder abgeschlossenen Aufgabe einen kurzen Eintrag (was,
   warum, Weg samt verworfener Versuche, gelernt) oben anfügen; neue Grundsätze unter „Erkenntnisse“ ergänzen. Vor
   größeren Änderungen die Erkenntnisse lesen.
