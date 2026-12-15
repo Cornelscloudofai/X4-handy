@@ -37,6 +37,16 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-15 – Licht im Nebel: Streuung und Auslöschung
+**Was:** Das Streulicht wirkte wie ein Bloom-Effekt. Jetzt reicht Licht im dichten Nebel nicht mehr weit (enger,
+dichter Lichtball, rundherum dunkel), im dünnen weit, aber schwach; das Streulicht nimmt die Farbe des Nebels an;
+Leuchtspuren werden im dichten Nebel teils verschluckt statt heller.
+**Warum:** Rückmeldung des Nutzers: zu sehr Bloom, im dichten Nebel sollte es auch abdunkeln.
+**Weg:** Physik des Nebels: er streut (hellt auf) und schluckt (Auslöschung, exp(−Dichte · Weg)). Zwei Lichtspeicher
+(enger und weiter Abfall, in einem Durchgang über zwei Ausgänge), je Ort nach Dichte gemischt: der weite Anteil fällt im
+dichten Nebel exponentiell ab. Sättigung niedriger angesetzt.
+**Gelernt:** Licht in einem Medium braucht immer beides – nur Streuung sieht aus wie Bloom.
+
 ## 2026-12-15 – Echte Lichtstreuung im Nebel
 **Was:** Alle Lichtquellen erhellen den Nebel: Geschosse, Raketen, Explosionen und Mündungsblitze, Gewitter, Triebwerke
 der Jäger, Laser- und Kyon-Strahlen, Ionenwolken, Blitzeinschläge. Wie stark, hängt von der Dichte am Ort ab – im

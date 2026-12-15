@@ -256,7 +256,11 @@ in float vA;
 out vec4 o;
 void main() { o = texture(uTex, vUv) * vA; }`;
 
-/** Lichtquellen in den Lichtspeicher addieren: heller Kern, weiter, weicher Abfall (Streuung ~ 1 / Abstand²) */
+/**
+ * Lichtquellen in zwei Lichtspeicher addieren: nah (enger Abfall um die Quelle) und weit (breiter Abfall). Der Nebel
+ * mischt sie je nach Dichte – im dichten Nebel kommt das Licht nicht weit (Auslöschung), im dünnen reicht es weit, wird
+ * aber kaum gestreut
+ */
 const VS_EMIT = `#version 300 es
 in vec2 aCorner;
 in vec3 aA; // x, y, Reichweite
@@ -273,12 +277,17 @@ const FS_EMIT = `#version 300 es
 precision highp float;
 in vec2 vL;
 flat in vec4 vB;
-out vec4 o;
+layout(location = 0) out vec4 oNear;
+layout(location = 1) out vec4 oFar;
 void main() {
   float q = dot(vL, vL);
   if (q >= 1.0) discard;
-  float w = (1.0 - q) * (1.0 - q) / (1.0 + 24.0 * q);
-  o = vec4(vB.rgb * vB.a * w, 0.0);
+  float qn = q / 0.12;
+  float wn = qn < 1.0 ? (1.0 - qn) * (1.0 - qn) / (1.0 + 10.0 * qn) : 0.0;
+  float wf = (1.0 - q) * (1.0 - q) / (1.0 + 8.0 * q);
+  vec3 c = vB.rgb * vB.a;
+  oNear = vec4(c * wn, 0.0);
+  oFar = vec4(c * wf, 0.0);
 }`;
 
 const FS_FOG = `#version 300 es
@@ -298,6 +307,7 @@ uniform int uLightN;
 uniform vec4 uLightA[${MAX_LIGHTS}]; // x, y, r, Stärke
 uniform vec3 uLightC[${MAX_LIGHTS}];
 uniform sampler2D uEmit;
+uniform sampler2D uEmitFar;
 uniform float uEmitOn;
 out vec4 o;
 float hazeCut(float q) {
@@ -330,12 +340,17 @@ void main() {
   // Streulicht: Licht der Quellen, so stark wie der Nebel am Ort dicht ist (Dunst und Gas der Schwaden); im dünnen
   // Nebel ein schwacher Hof, im dichten ein heller, weiter Schein
   if (uEmitOn > 0.5) {
-    vec3 L = texelFetch(uEmit, ivec2(gl_FragCoord.xy), 0).rgb;
-    vec3 Ld = L * (Ah * 1.3 + dot(v.rgb, vec3(0.299, 0.587, 0.114)) * 2.6);
-    // weiche Sättigung wie bei einer Belichtung: viele Lichter übereinander werden heller, brennen aber nicht weiß aus,
-    // der Farbton bleibt
-    float lum = dot(Ld, vec3(0.299, 0.587, 0.114));
-    P += Ld * (lum > 1e-4 ? 0.85 * (1.0 - exp(-lum * 1.6)) / lum : 1.36);
+    ivec2 ip = ivec2(gl_FragCoord.xy);
+    vec3 Ln = texelFetch(uEmit, ip, 0).rgb, Lf = texelFetch(uEmitFar, ip, 0).rgb;
+    // Dichte am Ort: streut (hellt auf) und schluckt (das Licht kommt nicht weit)
+    float sig = min(2.0, Ah * 1.3 + dot(v.rgb, vec3(0.299, 0.587, 0.114)) * 2.6);
+    vec3 S = sig * (Ln + Lf * 0.9 * exp(-sig * 2.4));
+    // beleuchtetes Gas: das Streulicht nimmt zum Teil die Farbe des Nebels an
+    vec3 tint = uHaze.rgb / max(1e-3, max(uHaze.r, max(uHaze.g, uHaze.b)));
+    S *= mix(vec3(1.0), tint, 0.45);
+    // weiche Sättigung wie bei einer Belichtung (Farbton bleibt, nichts brennt weiß aus)
+    float lum = dot(S, vec3(0.299, 0.587, 0.114));
+    P += S * (lum > 1e-4 ? 0.6 * (1.0 - exp(-lum * 1.8)) / lum : 1.08);
   }
   o = vec4(P, A);
 }`;
@@ -379,6 +394,7 @@ export class FxGL {
   private emitBuf: WebGLBuffer;
   private emitFb: WebGLFramebuffer;
   private emitTex: WebGLTexture;
+  private emitFarTex: WebGLTexture;
   private emitSize = [0, 0];
   /** Lichtspeicher mit Gleitkomma (überlagerte Lichter laufen nicht bei 1 an), sonst 8 Bit */
   private hdr: boolean;
@@ -481,6 +497,7 @@ export class FxGL {
     gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
     this.emitTex = tex(gl.NEAREST);
+    this.emitFarTex = tex(gl.NEAREST);
     this.emitFb = gl.createFramebuffer()!;
     this.hdr = !!gl.getExtension('EXT_color_buffer_float');
   }
@@ -593,12 +610,15 @@ export class FxGL {
     // 2. Lichtspeicher: alle Lichtquellen aufaddiert
     const emitOn = f.emitN > 0;
     if (emitOn) {
-      gl.bindTexture(gl.TEXTURE_2D, this.emitTex);
       if (this.emitSize[0] !== W || this.emitSize[1] !== H) {
-        if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
-        else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.emitTex, 0);
+        for (const [i, t] of [this.emitTex, this.emitFarTex].entries()) {
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+          else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+        }
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
         this.emitSize = [W, H];
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
@@ -618,6 +638,8 @@ export class FxGL {
     }
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.emitTex);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.emitFarTex);
     // 3. Abstand zur Hülle als Textur (Halbgenauigkeit, linear gefiltert)
     if (this.distBuf.length !== f.dist.length) this.distBuf = new Float32Array(f.dist.length);
     for (let i = 0; i < f.dist.length; i++) this.distBuf[i] = Math.min(60000, f.dist[i]);
@@ -637,6 +659,7 @@ export class FxGL {
     gl.uniform1i(u.uVeil ?? null, 0);
     gl.uniform1i(u.uDist ?? null, 1);
     gl.uniform1i(u.uEmit ?? null, 2);
+    gl.uniform1i(u.uEmitFar ?? null, 3);
     gl.uniform1f(u.uEmitOn ?? null, emitOn ? 1 : 0);
     gl.uniform2f(u.uGrid ?? null, f.gw * f.cell, f.gh * f.cell);
     const wards = f.wards.slice(0, MAX_WARDS), wd = new Float32Array(MAX_WARDS * 2);

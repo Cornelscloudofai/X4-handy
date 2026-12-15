@@ -12877,7 +12877,8 @@ export class ShooterGame implements MiniGame {
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     for (const b of this.bullets) {
-      const a = this.fogAt(b.x, b.y);
+      // lit (Streulicht auf der Effekt-Ebene): im dichten Nebel wird die Leuchtspur selbst teils verschluckt
+      const fa = this.fogAt(b.x, b.y), a = lit ? fa * (1 - 0.5 * fa) : fa;
       if (a <= 0.02) continue;
       const v = Math.hypot(b.vx, b.vy) || 1, L = b.from === 'p' ? 12 : 8;
       ctx.globalAlpha = a;
@@ -13019,7 +13020,7 @@ export class ShooterGame implements MiniGame {
     let en = 0;
     const emit = (wx: number, wy: number, r: number, color: string | [number, number, number], I: number) => {
       if (I <= 0.01) return;
-      const x = (wx - this.camX) * s, y = (wy - this.camY) * s, R = r * s;
+      const x = (wx - this.camX) * s, y = (wy - this.camY) * s, R = r * s * 1.6;
       if (x < -R || y < -R || x > cw + R || y > ch + R) return;
       if (this.emitBuf.length < (en + 1) * 7) { const b = new Float32Array(this.emitBuf.length * 2 + 70); b.set(this.emitBuf); this.emitBuf = b; }
       const [cr, cg, cb] = typeof color === 'string' ? rgbOf(color) : color, i = en * 7;
