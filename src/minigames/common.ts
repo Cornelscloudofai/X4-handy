@@ -193,8 +193,11 @@ export function neonStroke(ctx: CanvasRenderingContext2D, color: string, lw: num
 export interface Particle {
   x: number; y: number; vx: number; vy: number;
   life: number; max: number; size: number; color: string;
-  /** fire: Feuerball (weißer Kern, farbiger Rand, wächst und verglimmt); smoke: dunkle, sich ausbreitende Rauchwolke */
-  kind: 'dot' | 'chunk' | 'spark' | 'ring' | 'fire' | 'smoke';
+  /**
+   * fire: Feuerball (weißer Kern, farbiger Rand, wächst und verglimmt); smoke: dunkle, sich ausbreitende Rauchwolke;
+   * flash: kurzer Lichtblitz beim Zünden; ember: treibende, flackernde Glut
+   */
+  kind: 'dot' | 'chunk' | 'spark' | 'ring' | 'fire' | 'smoke' | 'flash' | 'ember';
   rot: number; vr: number;
   /** Ziel, zu dem der Partikel gezogen wird (z. B. Sammler) */
   tx?: number; ty?: number;
@@ -205,6 +208,10 @@ export interface Particle {
   solid?: boolean;
   /** Deckkraft-Faktor */
   alpha?: number;
+  /** Zufallswert 0–1 je Teilchen (Form der Splitter, Muster von Feuer und Rauch) */
+  seed?: number;
+  /** zieht eine Rauchspur hinter sich her (große Trümmer) */
+  trail?: boolean;
 }
 
 export class Particles {
@@ -212,7 +219,7 @@ export class Particles {
   max = 500;
 
   add(p: Partial<Particle> & { x: number; y: number }): Particle {
-    const q: Particle = { vx: 0, vy: 0, life: 0, max: 0.6, size: 2, color: '#ffffff', kind: 'dot', rot: 0, vr: 0, drag: 1.5, ...p };
+    const q: Particle = { vx: 0, vy: 0, life: 0, max: 0.6, size: 2, color: '#ffffff', kind: 'dot', rot: 0, vr: 0, drag: 1.5, seed: Math.random(), ...p };
     if (this.list.length >= this.max) this.list.shift();
     this.list.push(q);
     return q;
@@ -226,7 +233,7 @@ export class Particles {
   }
 
   update(dt: number): void {
-    const out: Particle[] = [];
+    const out: Particle[] = [], trails: Particle[] = [];
     for (const p of this.list) {
       p.life += dt;
       if (p.tx != null && p.ty != null) {
@@ -247,7 +254,13 @@ export class Particles {
       p.y += p.vy * dt;
       p.rot += p.vr * dt;
       out.push(p);
+      // Rauchspur: kleine Rauchballen hinter dem Brocken, solange er noch heiß ist
+      if (p.trail && p.life < p.max * 0.75 && Math.random() < dt * 40) {
+        const k = 1 - p.life / p.max;
+        trails.push({ x: p.x, y: p.y, vx: p.vx * 0.05, vy: p.vy * 0.05, life: 0, max: 0.7 + Math.random() * 0.6, size: p.size * (1.6 + Math.random()) * (0.6 + 0.4 * k), color: k > 0.6 ? '#5a4a3e' : '#3c3632', kind: 'smoke', rot: 0, vr: 0, drag: 1.2, solid: true, alpha: 0.75, seed: Math.random() });
+      }
     }
+    for (const q of trails) { if (out.length >= this.max) out.shift(); out.push(q); }
     this.list = out;
   }
 
@@ -257,11 +270,11 @@ export class Particles {
     for (const p of this.list) {
       const f = (p.tx != null ? 1 : 1 - p.life / p.max) * (p.alpha ?? 1);
       ctx.globalCompositeOperation = p.solid ? 'source-over' : 'lighter';
-      if (p.kind === 'fire' || p.kind === 'smoke') {
+      if (p.kind === 'fire' || p.kind === 'smoke' || p.kind === 'flash') {
         // Feuerball bzw. Rauch: weicher Verlauf, wächst schnell und verglimmt sanft
         const q = p.life / p.max, R = p.size * (0.35 + 0.9 * Math.sqrt(q));
         const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, Math.max(0.1, R));
-        if (p.kind === 'fire') {
+        if (p.kind !== 'smoke') {
           const e = f * f;
           g.addColorStop(0, rgba('#fff4d6', 0.95 * e));
           g.addColorStop(0.3, rgba(p.color, 0.75 * f));

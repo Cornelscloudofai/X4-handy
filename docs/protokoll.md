@@ -37,6 +37,17 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-15 – Explosionen aufgewertet
+**Was:** Explosionen bestehen jetzt aus Lichtblitz, mehreren wogenden Rauchwolken (hinter dem Feuer, anfangs vom
+Feuer angeleuchtet), brodelndem Feuerball mit weißglühendem Kern und sich auflösendem Rand, kantigen Metallsplittern mit
+Licht- und Schattenseite, Glanzkante und abkühlenden Glutkanten, großen glühenden Brocken mit Rauchspur, Funken mit
+weißem Kern und Schein, treibender, flackernder Glut und einer weichen, flimmernden Druckwelle.
+**Warum:** Rückmeldung des Nutzers: wirkte wie Platzhalter, besonders die einfarbigen Splitter.
+**Weg:** Alles im Teilchen-Shader (`src/minigames/fxGL.ts`): Rauschen (fbm) für Feuer und Rauch, Splitterform je
+Zufallswert, Alter und Zufall je Teilchen an die Grafikkarte. Vorher lag eine einzige Rauchscheibe über dem Feuerball.
+Prüfung in fester Testlage (angehalten, Explosion in drei Altersstufen nebeneinander); erste Aufnahme taugte nicht
+(hinter den Anzeigen, heller Hintergrund).
+
 ## 2026-12-15 – Licht im Nebel: Streuung und Auslöschung
 **Was:** Das Streulicht wirkte wie ein Bloom-Effekt. Jetzt reicht Licht im dichten Nebel nicht mehr weit (enger,
 dichter Lichtball, rundherum dunkel), im dünnen weit, aber schwach; das Streulicht nimmt die Farbe des Nebels an;

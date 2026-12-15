@@ -12,22 +12,22 @@
  */
 import type { Particle } from './common';
 
-const KIND: Record<Particle['kind'], number> = { dot: 0, fire: 1, smoke: 2, ring: 3, spark: 4, chunk: 5 };
-/** Gleitkommazahlen je Teilchen: x, y, Halbmaße (ex, ey), Drehung, p1, p2, Art, Farbe (r, g, b), f, deckend */
-const STRIDE = 13;
+const KIND: Record<Particle['kind'], number> = { dot: 0, fire: 1, smoke: 2, ring: 3, spark: 4, chunk: 5, flash: 6, ember: 7 };
+/** Gleitkommazahlen je Teilchen: x, y, Halbmaße (ex, ey), Drehung, p1, p2, Art, Farbe (r, g, b), f, deckend, Zufall, Alter 0–1 */
+const STRIDE = 15;
 
 const VS = `#version 300 es
 in vec2 aCorner;
 in vec4 aA;   // x, y, ex, ey
 in vec4 aB;   // Drehung, p1, p2, Art
 in vec4 aC;   // r, g, b, f
-in float aD;  // deckend
+in vec3 aD;   // deckend, Zufall, Alter
 uniform vec2 uRes;
 uniform mat3 uM; // Welt → Gerät
 out vec2 vL;
 flat out vec4 vB;
 flat out vec4 vC;
-flat out float vD;
+flat out vec3 vD;
 void main() {
   vec2 l = aCorner * aA.zw;
   float c = cos(aB.x), s = sin(aB.x);
@@ -42,40 +42,115 @@ precision highp float;
 in vec2 vL;
 flat in vec4 vB;
 flat in vec4 vC;
-flat in float vD;
+flat in vec3 vD;
 uniform float uPx; // Weltpunkte je Gerätepixel
 out vec4 o;
 float cover(float d) { return clamp(d / uPx + 0.5, 0.0, 1.0); }
-// Bröckchen: unförmiges Fünfeck (wie in 2D), Kanten als Halbebenen
-float chunk(vec2 p, float s) {
-  vec2 v[5] = vec2[5](vec2(1.0, 0.0), vec2(0.2, 0.8), vec2(-0.9, 0.3), vec2(-0.5, -0.7), vec2(0.4, -0.8));
-  float m = 1e9;
-  for (int i = 0; i < 5; i++) {
-    vec2 a = v[i] * s, b = v[(i + 1) % 5] * s, e = normalize(b - a);
-    m = min(m, (p - a).x * e.y - (p - a).y * e.x);
-  }
-  return cover(-m);
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + 1.0), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; }
+  return s;
+}
+// Glut: von dunklem Rot über die Farbe des Feuers und Gelb zu Weiß
+vec3 heatRamp(float h, vec3 col) {
+  if (h > 0.75) return mix(vec3(1.0, 0.8, 0.45), vec3(1.0, 0.97, 0.9), (h - 0.75) / 0.25);
+  if (h > 0.45) return mix(col, vec3(1.0, 0.8, 0.45), (h - 0.45) / 0.3);
+  return mix(vec3(0.3, 0.05, 0.02), col, h / 0.45);
 }
 void main() {
   int k = int(vB.w + 0.5);
   vec3 col = vC.rgb;
-  float f = vC.a, a = 0.0;
+  float f = vC.a, seed = vD.y, q = vD.z;
   float d = length(vL);
+  bool solid = vD.x > 0.5;
+  vec3 c = col;
+  float a = 0.0;
   if (k == 0) { a = 0.9 * f * cover(vB.y - d); }
   else if (k == 1) {
-    // Feuerball: weißer Kern, farbiger Rand, außen durchsichtig
+    // Feuerball: brodelnde Flammen (Rauschen), heißer Kern, Rand löst sich mit der Zeit auf
+    vec2 uv = vL / vB.y;
+    float t = d / vB.y;
+    float n = fbm(uv * 2.2 + seed * 31.0 + vec2(0.0, -q * 1.4)), n2 = fbm(uv * 5.0 + seed * 17.0 - q * 2.2);
+    float edge = t + (n - 0.5) * 0.6 + (n2 - 0.5) * 0.22 + q * 0.3;
+    float mask = 1.0 - smoothstep(0.6, 1.0, edge);
+    if (mask <= 0.0) discard;
+    float heat = clamp((1.0 - edge) * 1.6 * (1.0 - q * 0.85) + 0.08, 0.0, 1.0);
+    c = heatRamp(heat, col);
+    a = mask * f * (0.5 + 0.65 * heat);
+  }
+  else if (k == 2) {
+    // Rauch: wogende Wolke mit Struktur, anfangs vom Feuer angeleuchtet
+    vec2 uv = vL / vB.y;
+    float t = d / vB.y;
+    float n = fbm(uv * 1.8 + seed * 13.0 + q * 0.7), n2 = fbm(uv * 4.2 + seed * 7.0 - q * 0.4);
+    float edge = t + (n - 0.5) * 0.75 + (n2 - 0.5) * 0.25;
+    float dens = (1.0 - smoothstep(0.3, 1.0, edge)) * (0.55 + 0.45 * n2);
+    if (dens <= 0.0) discard;
+    c = col * (0.7 + 0.6 * n) + vec3(1.0, 0.45, 0.15) * max(0.0, 0.35 - q) * 1.4 * (1.0 - t);
+    a = 0.55 * f * dens;
+  }
+  else if (k == 3) {
+    // Druckwelle: weicher, flimmernder Ring mit schwachem Schein nach innen
+    float dd = (d - vB.y) / max(vB.z, uPx), ang = atan(vL.y, vL.x);
+    float ripple = 0.8 + 0.2 * sin(ang * 11.0 + seed * 40.0) * sin(ang * 5.0 - seed * 13.0);
+    a = 0.6 * f * (exp(-dd * dd * 2.5) * ripple + 0.12 * (1.0 - smoothstep(0.0, vB.y, d)));
+  }
+  else if (k == 4) {
+    // Funke: weißglühender Kern, farbiger Schein
+    float dx = max(abs(vL.x) - vB.y, 0.0), r = length(vec2(dx, vL.y)), w = vB.z;
+    float core = cover(w * 0.5 - r), halo = exp(-r / max(w * 1.3, uPx)) * 0.45;
+    c = (mix(col, vec3(1.0), 0.6) * core + col * halo) / max(core + halo, 1e-3);
+    a = 0.9 * f * (core + halo);
+  }
+  else if (k == 5) {
+    // Splitter: kantiges Metall (Dreieck je Zufall), Licht- und Schattenseite, Glanzkante, glühende Ränder, die abkühlen
+    float s = vB.y, a0 = seed * 6.283, h1 = fract(seed * 7.13), h2 = fract(seed * 3.71);
+    vec2 v0 = vec2(cos(a0), sin(a0)) * (0.8 + 0.4 * h1);
+    vec2 v1 = vec2(cos(a0 + 2.1 + h1 * 0.7), sin(a0 + 2.1 + h1 * 0.7)) * (0.55 + 0.35 * h2);
+    vec2 v2 = vec2(cos(a0 + 4.1 + h2 * 0.6), sin(a0 + 4.1 + h2 * 0.6)) * (0.5 + 0.4 * h1);
+    vec2 p = vL / s;
+    vec2 V[3] = vec2[3](v0, v1, v2);
+    float m = 1e9;
+    float cr = (v1.x - v0.x) * (v2.y - v0.y) - (v1.y - v0.y) * (v2.x - v0.x);
+    for (int i = 0; i < 3; i++) {
+      vec2 A = V[i], B = V[(i + 1) % 3], e = normalize(B - A);
+      float dist = ((p - A).x * e.y - (p - A).y * e.x) * (cr > 0.0 ? -1.0 : 1.0);
+      m = min(m, dist);
+    }
+    float inside = cover(m * s);
+    if (inside <= 0.0) discard;
+    vec2 ctr = (v0 + v1 + v2) / 3.0, rd = ctr - v0;
+    float side = sign(rd.x * (p - v0).y - rd.y * (p - v0).x);
+    float shade = side > 0.0 ? 0.62 + 0.33 * cos(vB.x + seed * 5.0) : 0.5 + 0.3 * cos(vB.x + seed * 5.0 + 2.4);
+    float rim = 1.0 - smoothstep(0.0, 0.16, m);
+    vec3 metal = mix(vec3(0.45, 0.43, 0.41), col, 0.45) * shade + vec3(0.9, 0.9, 1.0) * rim * 0.25 * max(0.0, cos(vB.x * 1.3 + seed * 9.0));
+    float heat = pow(max(0.0, 1.0 - q * 1.5), 2.0);
+    vec3 emis = vec3(1.0, 0.45, 0.12) * heat * (0.3 + rim * 1.3);
+    c = metal + emis;
+    a = inside * min(1.0, f * 3.0);
+    solid = true;
+  }
+  else if (k == 6) {
+    // Lichtblitz beim Zünden
     float t = d / vB.y;
     if (t >= 1.0) discard;
-    vec4 c0 = vec4(1.0, 0.957, 0.839, 0.95 * f * f), c1 = vec4(col, 0.75 * f), c2 = vec4(col, 0.0);
-    vec4 c = t < 0.3 ? mix(c0, c1, t / 0.3) : mix(c1, c2, (t - 0.3) / 0.7);
-    col = c.rgb; a = c.a;
+    c = mix(vec3(1.0, 0.98, 0.92), col, t);
+    a = f * f * pow(1.0 - t, 2.2);
   }
-  else if (k == 2) { float t = d / vB.y; if (t >= 1.0) discard; a = 0.38 * f * (1.0 - t); }
-  else if (k == 3) { a = 0.6 * f * cover(vB.z * 0.5 - abs(d - vB.y)); }
-  else if (k == 4) { float dx = max(abs(vL.x) - vB.y, 0.0); a = 0.9 * f * cover(vB.z * 0.5 - length(vec2(dx, vL.y))); }
-  else { a = 0.85 * f * chunk(vL, vB.y); }
+  else {
+    // Glut: kleiner heller Kern mit Schein, flackert
+    float core = cover(vB.y - d), halo = exp(-d / max(vB.y * 1.2, uPx)) * 0.4;
+    float fl = 0.6 + 0.4 * sin(q * 70.0 + seed * 40.0) * sin(q * 23.0 + seed * 11.0);
+    c = mix(vec3(1.0, 0.88, 0.55), col, 0.45);
+    a = f * fl * (0.95 * core + halo);
+  }
   if (a <= 0.002) discard;
-  o = vec4(col * a, vD > 0.5 ? a : 0.0);
+  o = vec4(c * a, solid ? a : 0.0);
 }`;
 
 /** Dunkelheit im Hive (Weltkoordinaten), je Bild */
@@ -436,7 +511,7 @@ export class FxGL {
     this.inst = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.inst);
     const B = STRIDE * 4;
-    for (const [loc, n, off] of [[1, 4, 0], [2, 4, 16], [3, 4, 32], [4, 1, 48]] as const) {
+    for (const [loc, n, off] of [[1, 4, 0], [2, 4, 16], [3, 4, 32], [4, 3, 48]] as const) {
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, n, gl.FLOAT, false, B, off);
       gl.vertexAttribDivisor(loc, 1);
@@ -712,16 +787,18 @@ export class FxGL {
       let ex = 0, ey = 0, rot = 0, p1 = 0, p2 = 0;
       switch (p.kind) {
         case 'fire':
-        case 'smoke': p1 = Math.max(0.1, p.size * (0.35 + 0.9 * Math.sqrt(Math.max(0, q)))); ex = ey = p1; break;
-        case 'ring': { p1 = p.size * (1 + q * 3); p2 = Math.max(2, p.size * 0.12); ex = ey = p1 + p2 / 2 + px; break; }
+        case 'smoke': p1 = Math.max(0.1, p.size * (0.35 + 0.9 * Math.sqrt(Math.max(0, q)))); ex = ey = p1 * 1.05; break;
+        case 'flash': p1 = Math.max(0.1, p.size * (0.5 + 0.8 * Math.sqrt(Math.max(0, q)))); ex = ey = p1; break;
+        case 'ember': p1 = p.size; ex = ey = p.size * 4 + px; break;
+        case 'ring': { p1 = p.size * (1 + q * 3); p2 = Math.max(2, p.size * 0.12); ex = ey = p1 + p2 * 2 + px; break; }
         case 'spark': {
           const L = Math.hypot(p.vx, p.vy) * 0.03;
           p1 = L / 2; p2 = Math.max(0.8, p.size * 0.5);
-          ex = p1 + p2 / 2 + px; ey = p2 / 2 + px;
+          ex = p1 + p2 * 2.5 + px; ey = p2 * 2.5 + px;
           rot = Math.atan2(p.vy, p.vx);
           break;
         }
-        case 'chunk': p1 = p.size; ex = ey = p.size * 1.05 + px; rot = p.rot; break;
+        case 'chunk': p1 = p.size; ex = ey = p.size * 1.25 + px; rot = p.rot; break;
         default: p1 = p.size * (0.6 + 0.4 * f); ex = ey = p1 + px;
       }
       // Funke: Mitte zwischen Kopf und Schweif
@@ -730,6 +807,7 @@ export class FxGL {
       d[i] = cx; d[i + 1] = cy; d[i + 2] = ex; d[i + 3] = ey;
       d[i + 4] = rot; d[i + 5] = p1; d[i + 6] = p2; d[i + 7] = KIND[p.kind];
       d[i + 8] = r; d[i + 9] = g; d[i + 10] = b; d[i + 11] = f; d[i + 12] = p.solid ? 1 : 0;
+      d[i + 13] = p.seed ?? 0.5; d[i + 14] = Math.min(1, Math.max(0, q));
       n++;
     }
     gl.viewport(0, 0, W, H);

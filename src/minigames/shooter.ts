@@ -10612,16 +10612,32 @@ export class ShooterGame implements MiniGame {
    * ohne Angabe aus size abgeleitet
    */
   private explode(x: number, y: number, color: string, size: number, sound = true, rad = 9 * size): void {
-    const sp = Math.max(220 * Math.sqrt(size), rad * 2.2);
+    const sp = Math.max(220 * Math.sqrt(size), rad * 2.2), R = Math.random;
+    // Lichtblitz beim Zünden
+    this.fx.add({ x, y, color: '#ffd9a0', size: rad * 2.2, kind: 'flash', max: 0.16 + Math.min(0.12, rad / 1500) });
+    // Rauch zuerst (liegt hinter dem Feuer): mehrere wogende Wolken, die langsam auseinandertreiben
+    if (rad > 14) for (let k = 0, n = 3 + Math.min(6, Math.floor(rad / 40)); k < n; k++) {
+      const a = R() * Math.PI * 2, d = rad * (0.1 + R() * 0.5), v = rad * (0.25 + R() * 0.35);
+      this.fx.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: R() < 0.5 ? '#5e554c' : '#4a4440', size: rad * (0.9 + R() * 0.8), kind: 'smoke', solid: true, max: 1.6 + R() * 1.2 + Math.min(2, rad / 200), drag: 0.9 });
+    }
+    // Splitter, dazu ein paar große, glühende Brocken mit Rauchspur
     this.fx.burst(x, y, color, Math.round(Math.min(40, 14 * size)), sp, Math.max(2.4, rad * 0.06), 'chunk', 0.8 + Math.min(0.8, rad / 400));
+    for (let k = 0, n = Math.min(6, 1 + Math.floor(rad / 30)); k < n; k++) {
+      const a = R() * Math.PI * 2, v = sp * 0.5 * (0.4 + R() * 0.6);
+      this.fx.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color, size: Math.max(4, rad * (0.12 + R() * 0.08)), kind: 'chunk', max: 1.4 + R() * 0.8 + Math.min(0.8, rad / 400), rot: R() * 6, vr: (R() - 0.5) * 6, drag: 0.8, trail: true });
+    }
     this.fx.burst(x, y, '#fff2c8', Math.round(Math.min(36, 12 * size)), sp * 1.3, Math.max(1.4, rad * 0.025), 'spark', 0.35 + Math.min(0.4, rad / 600));
-    // Feuerball (ein Hauptball, bei größeren Schiffen dazu kleinere versetzte) und Rauch, der langsam vergeht
+    // treibende Glut
+    for (let k = 0, n = Math.min(30, 6 + Math.floor(rad / 8)); k < n; k++) {
+      const a = R() * Math.PI * 2, v = sp * 0.25 * R();
+      this.fx.add({ x: x + Math.cos(a) * rad * 0.3 * R(), y: y + Math.sin(a) * rad * 0.3 * R(), vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: R() < 0.5 ? '#ffb050' : '#ff7a30', size: Math.max(1.2, rad * 0.012) * (0.7 + R() * 0.6), kind: 'ember', max: 0.9 + R() * 1.1, drag: 1.8 });
+    }
+    // Feuerball (ein Hauptball, bei größeren Schiffen dazu kleinere versetzte)
     this.fx.add({ x, y, color: '#ff8a3a', size: rad * 1.25, kind: 'fire', max: 0.5 + Math.min(1, rad / 300) });
     for (let k = 0, n = Math.min(5, Math.floor(rad / 35)); k < n; k++) {
       const a = Math.random() * Math.PI * 2, d = rad * (0.25 + Math.random() * 0.5);
       this.fx.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * rad * 0.3, vy: Math.sin(a) * rad * 0.3, color: Math.random() < 0.5 ? '#ffb24a' : '#ff6a2a', size: rad * (0.45 + Math.random() * 0.35), kind: 'fire', max: 0.45 + Math.random() * 0.5 + Math.min(0.6, rad / 400) });
     }
-    if (rad > 14) this.fx.add({ x, y, color: '#4a4038', size: rad * 1.7, kind: 'smoke', solid: true, max: 1.2 + Math.min(1.6, rad / 250), drag: 0.6 });
     this.fx.add({ x, y, color, size: Math.max(6 * size, rad * 0.45), kind: 'ring', max: 0.45 + Math.min(0.5, rad / 600) });
     this.shake = Math.max(this.shake, Math.min(0.5, 0.12 * size, 0.12 + rad / 1500));
     if (sound) sfx.explosion(size, this.panAt(x));
