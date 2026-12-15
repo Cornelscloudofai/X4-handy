@@ -37,6 +37,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Vier zerbrochene Monde zur Auswahl
+**Was:** Bei den Piraten erscheint je Karte zufällig einer von vier zerbrochenen Monden (der bisherige und drei neue
+Bilder des Nutzers) – nie zwei zugleich, es gibt nur ein fernes Objekt.
+**Warum:** Wunsch des Nutzers nach mehr Abwechslung, glaubwürdig eingebunden.
+**Weg:** Neues Skript `scripts/import-mond.mjs`: Hintergrund wird von den Bildrändern aus flächig erfasst und dort weich
+nach Helligkeit freigestellt (Staub bleibt halbdurchsichtig in seiner Farbe); was der Hintergrund nicht erreicht, bleibt
+deckend. Alle Monde mit deckender Hinterlegung aus der eigenen Form. Originale in `grafik-vorrat/monde/`. Neue Monde
+weiter ins Bild gerückt, damit die Trümmerseite nicht abgeschnitten wird.
+
 ## 2026-12-16 – Mond ohne Durchsicht an den Bruchkanten
 **Was:** Zwischen den Brocken und an den Kanten des zerbrochenen Monds schaut man nicht mehr in den Himmel: dahinter
 liegt eine deckende Staubmasse in seiner eigenen Form.

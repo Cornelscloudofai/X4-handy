@@ -20,6 +20,9 @@ import nebelRhy from '../assets/szenen/rhy/nebel.webp';
 import nebelAusblick from '../assets/szenen/f-ausblick/nebel.webp';
 import nebelZhin from '../assets/szenen/zhin/nebel.webp';
 import mondAsche from '../assets/szenen/f-asche/mond.webp';
+import mondAsche2 from '../assets/szenen/f-asche/mond-2.webp';
+import mondAsche3 from '../assets/szenen/f-asche/mond-3.webp';
+import mondAsche4 from '../assets/szenen/f-asche/mond-4.webp';
 import torRhy from '../assets/szenen/rhy/tor.webp';
 import eisGross from '../assets/szenen/hoa/eis-gross.webp';
 import eisMittel from '../assets/szenen/hoa/eis-mittel.webp';
@@ -74,18 +77,31 @@ interface Theme {
      * Trümmer- und Staubwolke (z. B. die zerbrochene Seite eines Monds): Bild, Größe und Mitte relativ zum Objekt,
      * Deckkraft der Wolke dahinter (deckt Sterne ab) und des Hauchs davor (bettet das Objekt ein)
      */
-    cloud?: { src: string; s: number; ox: number; oy: number; rot: number; back: number; front: number; tint: string } };
+    cloud?: { src: string; s: number; ox: number; oy: number; rot: number; back: number; front: number; tint: string };
+    /** deckende Hinterlegung aus der eigenen Form (Staubbild für die Struktur, Farbe) – keine Durchsicht an Bruchkanten */
+    backing?: { dust: string; tint: string } };
   layers: Layer[];
   /** Staub nah an der Spielebene (gezeichnet): Farbe, Dichte */
   motes: { rgb: string; n: number };
 }
+
+/**
+ * Zerbrochene Monde der Piraten: je Karte genau einer (aus dem Zufallswert der Karte gewählt – nie zwei zugleich, es gibt
+ * nur ein fernes Objekt). Der erste bekommt eine Trümmerwolke dazu, die anderen bringen ihren Staub selbst mit
+ */
+const MONDE: NonNullable<Theme['far']>[] = [
+  { src: mondAsche, x: 0.2, y: 0.17, w: 0.62, light: 0.55, tint: '#2a1408', cloud: { src: staubAsche, s: 1.25, ox: -0.06, oy: 0.1, rot: 0.7, back: 0.8, front: 0.13, tint: '#6a4a34' }, backing: { dust: staubAsche, tint: '#22170f' } },
+  { src: mondAsche2, x: 0.34, y: 0.21, w: 0.74, light: 0.6, tint: '#2a1408', backing: { dust: staubAsche, tint: '#1e140d' } },
+  { src: mondAsche3, x: 0.3, y: 0.27, w: 0.66, light: 0.6, tint: '#2a1408', backing: { dust: staubAsche, tint: '#1e140d' } },
+  { src: mondAsche4, x: 0.33, y: 0.21, w: 0.72, light: 0.6, tint: '#2a1408', backing: { dust: staubAsche, tint: '#1e140d' } },
+];
 
 const THEMES: Record<BattleSide, Theme> = {
   // Piraten: Ausschlachtfeld – rostiger Staub, Wrackteile und Container, ein ferner Mond
   pirate: {
     sky: ['#1a120d', '#050304'], star: '#ffe2c4',
     haze: [{ src: staubAsche, a: 0.5, rot: -0.35, x: 0.5, y: 0.35, s: 1.5 }, { src: nebelRhak, a: 0.22, rot: 2.6, x: 0.35, y: 0.85, s: 1.4 }],
-    far: { src: mondAsche, x: 0.2, y: 0.17, w: 0.62, light: 0.55, tint: '#2a1408', cloud: { src: staubAsche, s: 1.25, ox: -0.06, oy: 0.1, rot: 0.7, back: 0.8, front: 0.13, tint: '#6a4a34' } },
+    far: MONDE[0],
     layers: [
       { E: 24, cell: 9000, fill: 0.5, light: 0.32, tint: '#1a0d06', pieces: [{ src: astErz1, size: 3800, spin: true }, { src: ast3, size: 3200, spin: true }, { src: container, size: 4200 }] },
       { E: 10, cell: 5200, fill: 0.55, light: 0.45, tint: '#1a0d06', pieces: [{ src: wrackBruecke, size: 3000 }, { src: wrackHeck, size: 3200 }, { src: wrackMitte, size: 3000 }, { src: ast2, size: 1800, spin: true }, { src: astErz3, size: 1700, spin: true }] },
@@ -370,6 +386,8 @@ export class BattleBackdrop {
 
   constructor(side: BattleSide, private seed: number, mission?: Mission) {
     this.theme = themeFor(side, mission);
+    // zerbrochener Mond: je Karte einer der vier
+    if (this.theme.far?.src === mondAsche) this.theme = { ...this.theme, far: MONDE[Math.floor(hash(seed, 3, 11, 2) * MONDE.length) % MONDE.length] };
     const r = (k: number) => hash(seed, k, 7, 1);
     for (let i = 0; i < 260; i++) this.stars.push({ x: r(i * 4), y: r(i * 4 + 1), z: 0.15 + r(i * 4 + 2) * 0.85, b: 0.3 + r(i * 4 + 3) * 0.7 });
     // Bilder schon jetzt anfordern
@@ -445,7 +463,7 @@ export class BattleBackdrop {
           ctx.restore();
         };
         // Hinterlegung aus der eigenen Form: keine Durchsicht zwischen den Brocken und an den Bruchkanten
-        const bk = cl ? backing(f.src, cl.src, '#22170f') : null;
+        const bk = f.backing ? backing(f.src, f.backing.dust, f.backing.tint) : null;
         if (bk) {
           const bw = fw * (1 + 2 * BACKING_PAD), bh = fh * (1 + 2 * BACKING_PAD);
           ctx.drawImage(bk, fx - bw / 2, fy - bh / 2, bw, bh);
