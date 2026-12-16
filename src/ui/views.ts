@@ -5,6 +5,7 @@ import { drawFighterVector } from '../minigames/shooterData';
 import { installState } from './install';
 import { introAvailable, introEnabled } from './intro';
 import { fullscreenSupported, isFullscreen, isStandalone } from './fullscreen';
+import { litEnabled } from '../render/litBake';
 import { tunePanel } from '../minigames/tunePanel';
 import { lageBody, zentraleHtml } from './zentrale';
 import { simGameHtml, simGear, simHomeHtml } from './simView';
@@ -1874,6 +1875,7 @@ function morePanel(state: GameState, ui: UIState): string {
           <div class="stepper"><button class="btn" ${act('bg-prev')} aria-label="Vorheriges Bild">‹</button><button class="btn" ${act('bg-next')} aria-label="Nächstes Bild">›</button></div></div>` : ''}
           <div class="row"><div class="grow"><div class="title" style="font-weight:500">Warensymbole</div><div class="sub">${ui.iconStyle === 'glow' ? 'Leuchtend – gefüllt mit Glühen' : 'Linie – nur Umrisse'} · <a class="link" ${act('ware-icons')}>alle ansehen</a></div></div>
           <div class="toggle"><button class="plain on" ${act('icon-style', { style: ui.iconStyle === 'glow' ? 'line' : 'glow' })}>${ui.iconStyle === 'glow' ? 'Leuchtend' : 'Linie'}</button></div></div>
+          ${toggleRow('Sonnenlicht auf Stationen', 'Module und Schiffe auf der Karte werden von der Sonne des Sektors beleuchtet', litEnabled(), litEnabled() ? 'An' : 'Aus', 'lit-toggle')}
           ${toggleRow('Animationen und Effekte', 'Funken, Triebwerke, driftende Nebel', !ui.reducedMotion, ui.reducedMotion ? 'Reduziert' : 'Voll', 'motion-toggle')}
           ${introAvailable() ? `${toggleRow('Trailer beim Start', 'Läuft nach dem Startbildschirm höchstens einmal am Tag und lässt sich überspringen', introEnabled(), introEnabled() ? 'An' : 'Aus', 'intro-toggle')}
           ${linkRow('play', 'Trailer jetzt ansehen', 'Den Trailer noch einmal abspielen', 'intro-play')}` : ''}

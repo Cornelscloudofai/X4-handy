@@ -42,6 +42,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Sonnenlicht: Vorberechnen ohne Ruckeln, Schalter zum Vergleichen
+**Was:** Das Vorberechnen des Stationslichts stört die Bildrate nicht mehr; neuer Schalter „Sonnenlicht auf
+Stationen“ (Einstellungen → Darstellung) zum Vergleichen auf dem Gerät.
+**Warum:** Nutzer: „besser, aber ruckelt immer noch“.
+**Weg:** Jede neue Fassung hatte das Quellbild neu hochgeladen (samt Mipmaps) und das Ergebnis synchron von der
+Grafikkarte zurückgelesen – beim Zoomen und bei drehenden Schiffen laufend. Jetzt: Quellbilder einmal hochgeladen
+(höchstens 24 gehalten), Rücklesen asynchron (`createImageBitmap`), höchstens eine Fassung je Bild und nur, wenn der
+Zoom eine Viertelsekunde stillsteht; bis dahin eine vorhandene Fassung anderer Größe.
+
 ## 2026-12-16 – Sonnenlicht vorberechnet (Bildrate brach bei Stationen ein)
 **Was:** Das Sonnenlicht auf Stationen und Schiffen kostet beim Zeichnen nichts mehr; die Bildrate bleibt mit
 Stationen im Bild wie ohne Licht.

@@ -25,7 +25,7 @@ import { sectorImageId, sectorLayers } from './bgImages';
 import { drawScene, hasScene } from './sceneBg';
 import { paintSun, nebulaLayer, sectorTheme, starParams } from './sectorTheme';
 import { backgroundSprite, fieldSprite, hexToRgb, isGas, rgba } from './sprites';
-import { litFrame, litSprite, type SunLight } from './litBake';
+import { litEnabled, litFrame, litSprite, type SunLight } from './litBake';
 import { mapShipSprite, moduleSprite, stationCoreSprite } from './shipArt';
 
 const C = {
@@ -284,8 +284,14 @@ export class SectorRenderer {
    * Sonnenlicht: Bilder von Stationen und Schiffen werden ab hier gegen ihre vorberechnete, beleuchtete Fassung getauscht
    * (Lichtrichtung aus Lage der Sonne und Drehung des Bilds). Kein Zusatzaufwand je Bild außer dem Nachschlagen
    */
+  private litZoom = 0;
+  private litZoomAt = 0;
   private beginLit(ctx: CanvasRenderingContext2D, cam: Camera, sectorId: string): () => void {
-    litFrame();
+    if (!litEnabled()) return () => {};
+    // neu gerechnet wird erst, wenn der Zoom eine Viertelsekunde stillsteht
+    const tNow = performance.now();
+    if (Math.abs(cam.zoom - this.litZoom) > cam.zoom * 0.002) { this.litZoom = cam.zoom; this.litZoomAt = tNow; }
+    litFrame(tNow - this.litZoomAt > 250);
     const theme = SECTOR_MAP[sectorId] ? sectorTheme(sectorId) : null;
     const ang = theme?.sunAngle ?? -2.4;
     const [r, g, b] = hexToRgb(theme?.sunColor ?? '#e8f0ff');

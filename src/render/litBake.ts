@@ -50,8 +50,6 @@ void main() { gl_Position = vec4(aP, 0.0, 1.0); }`;
 const MAX_SIDE = 1024;
 /** Obergrenze des Zwischenspeichers (Bildpunkte gesamt, ≈ 4 Byte je Punkt) */
 const BUDGET = 48e6;
-/** Höchstens so viele neue Berechnungen je Bild (der Rest kommt in den nächsten Bildern; bis dahin unbeleuchtet) */
-const PER_FRAME = 3;
 export const LIT_STEPS = 16;
 
 type Src = HTMLCanvasElement | HTMLImageElement;
@@ -93,25 +91,38 @@ function getBaker(): Baker | null {
   return baker;
 }
 
-const cache = new Map<Src, Map<string, HTMLCanvasElement>>();
+type Out = HTMLCanvasElement | ImageBitmap;
+const cache = new Map<Src, Map<string, Out>>();
 /** Reihenfolge der Nutzung (für das Verdrängen) */
 const order: { src: Src; key: string; px: number }[] = [];
 let used = 0;
-let frameBudget = PER_FRAME;
+let frameBudget = 0;
+/** laufende Berechnungen (Rücklesen von der Grafikkarte ist asynchron) */
+const pending = new Set<string>();
+/** Quellbilder auf der Grafikkarte (je einmal hochgeladen samt Mipmaps), begrenzt */
+const srcTex = new Map<Src, { tex: WebGLTexture; w: number; h: number }>();
+const SRC_MAX = 24;
 
-/** Zu Beginn jedes Kartenbilds aufrufen (verteilt die Berechnungen über mehrere Bilder) */
-export function litFrame(): void { frameBudget = PER_FRAME; }
+const KEY = 'x4-sektorbau-stationslicht';
+let enabled = (() => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } })();
+export function litEnabled(): boolean { return enabled; }
+export function setLitEnabled(on: boolean): void {
+  enabled = on;
+  try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* egal */ }
+}
 
-function bake(src: Src, dir: number, sun: SunLight, side: number): HTMLCanvasElement | null {
-  const b = getBaker();
-  if (!b) return null;
-  const w0 = src instanceof HTMLImageElement ? src.naturalWidth : src.width, h0 = src instanceof HTMLImageElement ? src.naturalHeight : src.height;
-  if (!w0 || !h0) return null;
-  const k = Math.min(1, side / Math.max(w0, h0)), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
-  const { gl, canvas, tex, u } = b;
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-  gl.viewport(0, 0, w, h);
-  gl.activeTexture(gl.TEXTURE0);
+/**
+ * Zu Beginn jedes Kartenbilds aufrufen. stable: Zoom steht still – nur dann wird neu gerechnet (höchstens eine Fassung
+ * je Bild), beim Zoomen wird eine vorhandene Fassung anderer Größe weiterverwendet
+ */
+export function litFrame(stable: boolean): void { frameBudget = stable ? 1 : 0; }
+
+function texOf(b: Baker, src: Src, w0: number, h0: number): WebGLTexture {
+  const { gl } = b;
+  const hit = srcTex.get(src);
+  if (hit) { srcTex.delete(src); srcTex.set(src, hit); return hit.tex; }
+  if (srcTex.size >= SRC_MAX) { const [k, v] = srcTex.entries().next().value!; gl.deleteTexture(v.tex); srcTex.delete(k); }
+  const tex = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
@@ -120,6 +131,37 @@ function bake(src: Src, dir: number, sun: SunLight, side: number): HTMLCanvasEle
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  srcTex.set(src, { tex, w: w0, h: h0 });
+  return tex;
+}
+
+function store(src: Src, key: string, c: Out): void {
+  let m = cache.get(src);
+  if (!m) { m = new Map(); cache.set(src, m); }
+  m.set(key, c);
+  const area = c.width * c.height;
+  order.push({ src, key, px: area });
+  used += area;
+  while (used > BUDGET && order.length > 1) {
+    const o = order.shift()!;
+    const old = cache.get(o.src)?.get(o.key);
+    if (old && 'close' in old) old.close();
+    cache.get(o.src)?.delete(o.key);
+    used -= o.px;
+  }
+}
+
+function bake(src: Src, dir: number, sun: SunLight, side: number, key: string): void {
+  const b = getBaker();
+  if (!b) return;
+  const w0 = src instanceof HTMLImageElement ? src.naturalWidth : src.width, h0 = src instanceof HTMLImageElement ? src.naturalHeight : src.height;
+  if (!w0 || !h0) return;
+  const k = Math.min(1, side / Math.max(w0, h0)), w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+  const { gl, canvas, u } = b;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  gl.viewport(0, 0, w, h);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texOf(b, src, w0, h0));
   const a = (dir / LIT_STEPS) * Math.PI * 2;
   gl.uniform1i(u.uImg ?? null, 0);
   gl.uniform2f(u.uSize ?? null, w, h);
@@ -132,41 +174,39 @@ function bake(src: Src, dir: number, sun: SunLight, side: number): HTMLCanvasEle
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (typeof createImageBitmap === 'function') {
+    // asynchron zurücklesen: blockiert das Bild nicht
+    pending.add(key);
+    createImageBitmap(canvas).then((bm) => { pending.delete(key); store(src, key, bm); }, () => pending.delete(key));
+    return;
+  }
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
   out.getContext('2d')!.drawImage(canvas, 0, 0);
-  return out;
+  store(src, key, out);
 }
 
 export interface SunLight { color: [number, number, number]; k: number; key: string }
 
 /**
  * Beleuchtete Fassung eines Bilds; angle: Richtung zur Sonne im Bild (Bogenmaß, y nach unten), px: angezeigte Größe
- * (Gerätepixel). Gibt das Original zurück,
- * solange die Fassung noch nicht berechnet ist (oder ohne WebGL 2)
+ * (Gerätepixel). Solange die passende Fassung fehlt: eine vorhandene anderer Größe, sonst das Original
  */
-export function litSprite(src: Src, angle: number, sun: SunLight, px: number): Src {
+export function litSprite(src: Src, angle: number, sun: SunLight, px: number): Src | ImageBitmap {
   const dir = ((Math.round((angle / (Math.PI * 2)) * LIT_STEPS) % LIT_STEPS) + LIT_STEPS) % LIT_STEPS;
   // Größe passend zur Anzeige (Stufen 64 … 1024 Bildpunkte): das Bild wird beim Zeichnen kaum noch verkleinert
   const side = Math.min(MAX_SIDE, Math.max(64, 2 ** Math.ceil(Math.log2(Math.max(1, px) * 1.25))));
-  const key = `${sun.key}|${dir}|${side}`;
-  let m = cache.get(src);
+  const pre = `${sun.key}|${dir}|`, key = pre + side;
+  const m = cache.get(src);
   const hit = m?.get(key);
   if (hit) return hit;
-  if (frameBudget <= 0) return src;
-  frameBudget--;
-  const c = bake(src, dir, sun, side);
-  if (!c) return src;
-  if (!m) { m = new Map(); cache.set(src, m); }
-  m.set(key, c);
-  const area = c.width * c.height;
-  order.push({ src, key, px: area });
-  used += area;
-  while (used > BUDGET && order.length > 1) {
-    const o = order.shift()!;
-    cache.get(o.src)?.delete(o.key);
-    used -= o.px;
+  if (frameBudget > 0 && !pending.has(key)) { frameBudget--; bake(src, dir, sun, side, `${key}`); }
+  if (m) {
+    // vorhandene Fassung derselben Richtung, möglichst nah an der gesuchten Größe
+    let best: Out | null = null, bd = Infinity;
+    for (const [k2, v] of m) if (k2.startsWith(pre)) { const d = Math.abs(Math.log2(+k2.slice(pre.length) / side)); if (d < bd) { bd = d; best = v; } }
+    if (best) return best;
   }
-  return c;
+  return src;
 }

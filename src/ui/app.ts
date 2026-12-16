@@ -39,6 +39,7 @@ import { openFeedback } from './feedback';
 import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstStep } from './intro';
 import { initFullscreen, toggleFullscreen } from './fullscreen';
 import { hideMapFx } from '../render/effects';
+import { litEnabled, setLitEnabled } from '../render/litBake';
 import { applyBackup, autoBackup, collect, getBackup, listBackups, parseBackup, saveBackup } from './backup';
 import { dailyOpts, minigameBack, minigameOpen, openMinigame, preloadMinigames, setMinigameFeedback, type MiniKind, type MiniOpts } from '../minigames/host';
 import { unlocked } from '../minigames/records';
@@ -1853,6 +1854,7 @@ function onClick(e: MouseEvent): void {
         break;
       case 'intro-toggle': setIntroEnabled(!introEnabled()); refresh(); break;
       case 'fullscreen-toggle': toggleFullscreen(); break;
+      case 'lit-toggle': setLitEnabled(!litEnabled()); refresh(); break;
       case 'intro-play':
         document.body.classList.add('intro-on');
         runIntro(() => document.body.classList.remove('intro-on'), true);
