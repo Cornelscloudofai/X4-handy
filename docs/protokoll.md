@@ -40,6 +40,18 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Sonnenlicht auf Stationen und Schiffen (Sektorkarte)
+**Was:** Stationsmodule und Schiffe auf der Sektorkarte werden von der Sonne des Sektors beleuchtet: Lichtkante und
+Glanz auf der Sonnenseite, leicht abgedunkelte Schattenseite, Lampen und Fenster leuchten dort weiter. Farbe und
+Stärke nach dem Sonnenlicht des Sektors.
+**Warum:** Brainstorming-Punkt 4 („Licht auf den Stationen“), vom Nutzer gewählt.
+**Weg:** Wie das Rumpflicht im Kampf: Während des normalen Zeichnens wird `drawImage` gespiegelt und alle
+Stations- und Schiffsbilder landen verkleinert (1,5 Bildpunkte je CSS-Pixel) in einer Maske. Ein Shader auf der
+Teilchen-Ebene errechnet aus der Helligkeit die Oberflächenform (fein aus Nachbarpunkten, grob aus einer kleineren
+Mip-Stufe der Deckkraft für die Wölbung des ganzen Moduls) und beleuchtet sie von der Sonne her. Lichtpunkte erkennt
+er als „deutlich heller als die Umgebung“ und nimmt sie vom Schatten aus. Erste Fassung war zu dunkel (Schatten bis
+50 %) – auf 32 % zurückgenommen, Licht verstärkt.
+
 ## 2026-12-16 – Kartenteilchen auf WebGL
 **Was:** Funkenregen (Modul fertig, Schiff vom Stapel), Sprungblitze an Toren, Schweißfunken, Gesteinsbröckchen und
 Gasfäden der Sektorkarte zeichnet jetzt die Teilchen-Ebene der Grafikkarte (dieselbe wie im Kampf): Funken als
