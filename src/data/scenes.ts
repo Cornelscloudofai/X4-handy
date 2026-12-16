@@ -49,9 +49,9 @@ export const SCENES: Record<string, Scene> = {
       {
         kind: 'page', title: 'Vor elf Wochen',
         panels: [
-          { at: [0, 0, 1, 0.42], img: storyImg('zhin-angriff-1', wrackHeck)!, focus: [0.5, 0.45], text: 'Tag 214, 03:12 Bordzeit. Die Xenon kommen ohne Vorwarnung durch das Tor nach Tharka. Elf Schiffe, keine Kennung.' },
-          { at: [0, 0.44, 0.56, 0.56], img: storyImg('zhin-angriff-2', wrackBruecke)!, focus: [0.4, 0.5], text: 'Dock 2 brennt vier Stunden lang.' },
-          { at: [0.58, 0.44, 0.42, 0.56], img: storyImg('zhin-angriff-3', wrackMitte)!, focus: [0.6, 0.5], say: { who: 'sae', text: 'Druckschotten zu! Wer noch in Halle 3 ist – raus!' } },
+          { at: [0, 0, 1, 0.42], img: storyImg('zhin-angriff-1', wrackHeck)!, focus: [0.35, 0.5], text: 'Tag 214, 03:12 Bordzeit. Die Xenon kommen ohne Vorwarnung durch das Tor nach Tharka. Elf Schiffe, keine Kennung.' },
+          { at: [0, 0.44, 0.4, 0.56], img: storyImg('zhin-angriff-2', wrackBruecke)!, focus: [0.42, 0.5], text: 'Dock 2 brennt vier Stunden lang.' },
+          { at: [0.42, 0.44, 0.58, 0.56], img: storyImg('zhin-angriff-3', wrackMitte)!, focus: [0.3, 0.3], say: { who: 'sae', text: 'Druckschotten zu! Wer noch in Halle 3 ist – raus!' } },
         ],
       },
       { kind: 'image', img: storyImg('zhin-werft-heute', werft)!, title: 'Zhin-Werft, heute', text: 'Zwei von drei Docks stehen leer. Die Hütte läuft im Notbetrieb.', move: [[0.45, 0.5, 1.25], [0.55, 0.45, 1.05]] },

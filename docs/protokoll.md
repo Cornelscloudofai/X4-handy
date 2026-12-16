@@ -42,6 +42,12 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Comic-Bilder für Kapitel 1
+**Was:** Die vier Bilder für „Vor elf Wochen“ und „Zhin-Werft, heute“ (vom Nutzer) ersetzen die Platzhalter: Xenon
+brechen durchs Tor, Dock 2 brennt, Sae im Leitstand, die Werft im Notbetrieb. Saes Feld breiter, damit ihr Gesicht im
+Hochformat nicht angeschnitten wird. Eigene Idee: das Torbild mit den dunklen, rot beleuchteten Schiffen passt zur
+Hegemonie und liegt als `hegemonie-tor` für deren ersten Auftritt bereit.
+
 ## 2026-12-16 – Porträts Kerra Zhin
 **Was:** Acht Bilder von Patriarchin Kerra Zhin (vom Nutzer) eingebunden: ernst, ruhig, zufrieden, kühl, wütend
 (zeigt auf die Werft), nachdenklich (am Hologramm), zornig, stolz (Stapellauf im Hintergrund). In den Szenen
