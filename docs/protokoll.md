@@ -42,6 +42,12 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Porträts Kerra Zhin
+**Was:** Acht Bilder von Patriarchin Kerra Zhin (vom Nutzer) eingebunden: ernst, ruhig, zufrieden, kühl, wütend
+(zeigt auf die Werft), nachdenklich (am Hologramm), zornig, stolz (Stapellauf im Hintergrund). In den Szenen
+verteilt: wütend zum Einstieg „Elf Wochen …“, nachdenklich bei den Antwortwahlen, zornig beim Ultimatum der
+Hegemonie; „stolz“ ist für den ersten Stapellauf vorgesehen. Import-Skript nimmt jetzt auch JPEG.
+
 ## 2026-12-16 – Hegemonie-Commander „Die Stimme“ und Szene
 **Was:** Neun Bilder des Hegemonie-Commanders (vom Nutzer) als Figur „Die Stimme“ (Kennung HG-1) eingebunden; neue
 Szene „Die Stimme“ (Akt III, Entwurf): abgefangene Sendung an die Familien, Ultimatum von sieben Tagen, Kerras

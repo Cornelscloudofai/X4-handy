@@ -19,7 +19,7 @@ export type Mood = string;
 /** Bildausschnitt für Bilder im Querformat auf hochkant gehaltenem Gerät (Gesicht im Bild halten), Anteile x, y */
 export const FOCUS: Record<string, [number, number]> = {
   'stimme-befehl': [0.4, 0.3], 'stimme-befehl-hell': [0.4, 0.3], 'stimme-wuetend': [0.3, 0.3], 'stimme-ruhig': [0.33, 0.35],
-  'stimme-zufrieden': [0.56, 0.3], 'stimme-lage': [0.6, 0.3], 'stimme-ernst': [0.5, 0.28], 'stimme-frueher': [0.5, 0.25], 'stimme-pilot': [0.45, 0.25],
+  'stimme-zufrieden': [0.56, 0.3], 'kerra-nachdenklich': [0.55, 0.3], 'kerra-wuetend': [0.45, 0.3], 'stimme-lage': [0.6, 0.3], 'stimme-ernst': [0.5, 0.28], 'stimme-frueher': [0.5, 0.25], 'stimme-pilot': [0.45, 0.25],
 };
 
 export interface Figure { name: string; title: string; color: string; /** Volk – für den Platzhalter */ kind: 'split' | 'mensch' }
@@ -55,11 +55,11 @@ export const SCENES: Record<string, Scene> = {
         ],
       },
       { kind: 'image', img: storyImg('zhin-werft-heute', werft)!, title: 'Zhin-Werft, heute', text: 'Zwei von drei Docks stehen leer. Die Hütte läuft im Notbetrieb.', move: [[0.45, 0.5, 1.25], [0.55, 0.45, 1.05]] },
-      { kind: 'say', who: 'kerra', mood: 'ernst', text: 'Elf Wochen. Zwei von drei Docks sind Schrott, und das Patriarchat schickt Beileidsschreiben statt Hüllenteile.' },
+      { kind: 'say', who: 'kerra', mood: 'wuetend', text: 'Elf Wochen. Zwei von drei Docks sind Schrott, und das Patriarchat schickt Beileidsschreiben statt Hüllenteile.' },
       { kind: 'say', who: 'kerra', mood: 'ruhig', text: 'Ich biete dir Baurecht in Zhin. Kein Geschenk – eine Wette. Du baust, wir kaufen.' },
       { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Veredelte Metalle. Zweitausend Einheiten für die Streben am Tor nach Tharka. Dann reden wir über Rümpfe.' },
       {
-        kind: 'choice', who: 'kerra', mood: 'ruhig',
+        kind: 'choice', who: 'kerra', mood: 'nachdenklich',
         options: [
           { text: 'Ich fange mit einer Raffinerie an.', then: [{ kind: 'say', who: 'kerra', mood: 'zufrieden', text: 'Gut. Wer zuerst liefert, baut zuerst. Sae gibt dir die Werftliste.' }] },
           { text: 'Was springt für mich dabei heraus?', then: [{ kind: 'say', who: 'kerra', mood: 'kuehl', text: 'Vorrang bei jedem Werftauftrag, solange ich Patriarchin bin. Wenn dir das nicht reicht, ist Tkr zwei Tore weiter.' }, { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Die Streben verbiegen sich nicht von allein zurück.' }] },
@@ -77,9 +77,9 @@ export const SCENES: Record<string, Scene> = {
       { kind: 'say', who: 'stimme', mood: 'lage', text: 'Die Xenon kommen wieder. Wir wissen, wann. Sie wissen es nicht.' },
       { kind: 'say', who: 'stimme', mood: 'ernst', text: 'Die Hegemonie bietet Schutz: Geleit für jeden Frachter, Wachschiffe an jedem Tor. Im Gegenzug fertigen Ihre Werften nach unseren Plänen.' },
       { kind: 'say', who: 'stimme', mood: 'zufrieden', text: 'Ordnung ist kein Angebot. Sie ist das, was übrig bleibt, wenn alles andere versagt hat. Sie haben sieben Tage.' },
-      { kind: 'say', who: 'kerra', mood: 'kuehl', text: 'Sieben Tage. Die Zahl ist nicht zufällig. So lange hat das Patriarchat gebraucht, um nach dem Angriff überhaupt zu antworten.' },
+      { kind: 'say', who: 'kerra', mood: 'zornig', text: 'Sieben Tage. Die Zahl ist nicht zufällig. So lange hat das Patriarchat gebraucht, um nach dem Angriff überhaupt zu antworten.' },
       {
-        kind: 'choice', who: 'kerra', mood: 'ernst',
+        kind: 'choice', who: 'kerra', mood: 'nachdenklich',
         options: [
           { text: 'Wir antworten nicht.', then: [{ kind: 'say', who: 'kerra', mood: 'ruhig', text: 'Schweigen ist auch eine Antwort. Er wird sie hören – und Tkr wird ihn anrufen. Wart es ab.' }] },
           { text: 'Ich will wissen, wer er ist.', then: [{ kind: 'say', who: 'kerra', mood: 'ernst', text: 'Dann frag Tevka. Sie hört seit Wochen Echos auf Kanal 9. Vielleicht kommen die nicht nur von alten Toren.' }] },
