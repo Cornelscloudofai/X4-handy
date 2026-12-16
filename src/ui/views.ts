@@ -4,6 +4,7 @@ import { wareIcon, wareMark } from './wareIcons';
 import { drawFighterVector } from '../minigames/shooterData';
 import { installState } from './install';
 import { introAvailable, introEnabled } from './intro';
+import { fullscreenSupported, isFullscreen, isStandalone } from './fullscreen';
 import { tunePanel } from '../minigames/tunePanel';
 import { lageBody, zentraleHtml } from './zentrale';
 import { simGameHtml, simGear, simHomeHtml } from './simView';
@@ -1855,6 +1856,9 @@ function morePanel(state: GameState, ui: UIState): string {
             <div class="range-row"><span class="small muted">wenig</span><input type="range" min="0" max="100" step="5" value="${ui.labelDensity}" data-change="label-density" aria-label="Beschriftungsdichte"><span class="small muted">viel</span></div></div></div>
         </div></div>
         <div class="section"><h3>Darstellung</h3><div class="box rows">
+          ${fullscreenSupported()
+            ? toggleRow('Vollbild', 'Blendet Browserleiste und Taskleiste aus. Eingeschaltet startet das Spiel beim nächsten Mal mit dem ersten Tippen wieder im Vollbild.', isFullscreen(), isFullscreen() ? 'An' : 'Aus', 'fullscreen-toggle')
+            : isStandalone() ? '' : `<div class="row"><div class="grow"><div class="title" style="font-weight:500">Vollbild</div><div class="sub wrap">Auf dem iPhone geht Vollbild nur als Web-App: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Von dort gestartet läuft das Spiel randlos ohne Browserleiste.</div></div></div>`}
           <div class="row"><div class="grow"><div class="title" style="font-weight:500">HUD-Größe <span class="hud-val num muted">${Math.round(hudSetting() * 100)} %</span></div>
             <div class="sub">Leisten, Knöpfe, Fenster und Anzeigen in den Minispielen – kleiner zeigt dort mehr vom Spielfeld${hudScale() < hudSetting() - 0.001 ? ` · auf diesem Bildschirm höchstens ${Math.round(hudScale() * 100)} %` : ''}</div>
             <div class="range-row"><span class="small muted">klein</span><input type="range" min="${HUD_MIN * 100}" max="${HUD_MAX * 100}" step="5" value="${Math.round(hudSetting() * 100)}" data-change="hud-scale" aria-label="HUD-Größe"><span class="small muted">groß</span></div></div>

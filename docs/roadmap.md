@@ -1,33 +1,14 @@
-# Roadmap (Vorschlag, Stand 16.12.2026)
+# Roadmap (Vorschlag, Stand 16.12.2026, gegen den Code geprüft)
 
-Kurz und in Reihenfolge. Einzelheiten zu den Punkten stehen in `ideen.md`, `hegemonie.md` und im Protokoll.
+Nur, was im Code noch nicht steckt. Die erste Fassung war aus `ideen.md` abgeschrieben, deren „vorgemerkt“-Vermerke
+veraltet sind (Konvoi, Station verteidigen, Wracks als Deckung, Hive-Fundstücke und -Abzweige, Flugschule, Lenkachse,
+Takt-Effekte sind längst umgesetzt).
 
-## 1. Auf dem Gerät nachmessen und feinschleifen (klein)
-- Bildrate im Kampf (Nebel, Hive, viele Gegner), auf Sektor- und Galaxiekarte mit der Messanzeige prüfen.
-- Stärke des Rumpflichts, Triebwerke der Gegner im Nebel, Kettenblitze, Sternenstaub der Galaxiekarte abstimmen.
-
-## 2. Restliche Grafik auf die Grafikkarte (mittel)
-- Sektorkarte: Explosionen, Funken und Jet-Schweife der Schiffe als Teilchen auf WebGL; Stationen und Schiffe
-  werden von nahen Sonnen und Explosionen angestrahlt (wie im Kampf).
-- Andere Minispiele (Erz, Gas, Fracht, Rohre, Umlaufbahn, Schnellstraße): nur wo es ruckelt oder viele Leuchtteilchen
-  hat; dieselben Bausteine (Teilchen-, Hintergrund-Ebene) wiederverwenden.
-
-## 3. Hive ausbauen (groß, vorgemerkt)
-- Seitenkammern, Logbuch-Fragmente, lebender Hive, Ereignisse, Rätsel, Zufallsschläuche.
-
-## 4. Kampf abwechslungsreicher (groß, vorgemerkt)
-- Wracks als Deckung, Schwerkraftquellen.
-- Gegnerstärke an X4 angleichen (je Gegnertyp ein X4-Vorbild), danach Wellen und Rundendauer.
-- Rollen Abfangjäger/Bomber, Raketenabwehr der Gegner; Missionen „Station verteidigen“ und „Konvoi“.
-- Balance der Türme und der Mods (Testwerte zurücknehmen).
-
-## 5. Bedienung (mittel)
-- Hangar und Minispiel-Menü übersichtlicher gliedern.
-- Steuerungstutorial je Steuerungsart; Lenkrad mit Achse statt Kreis.
-
-## 6. Klang und Atmosphäre (klein bis mittel)
-- Radio auf der Sektorkarte (Lieder liefert der Spieler).
-- Takt-Effekte zur Kampfmusik „Invasion“.
-
-## 7. Hegemonie weiter (mittel)
-- Namen, Geschichte, Personen; eigenes Menübild und Klänge; Balance der Wellen.
+1. **Auf dem Gerät nachmessen** – Bildrate und Wirkung der neuen Grafikkarten-Teile (Kampf, Sektor-, Sektorenkarte);
+   danach Stärken abstimmen.
+2. **Sektorkarte: Effekte auf die Grafikkarte** – Funken, Explosionen und Triebwerksschweife als Teilchen; nahe Sonne
+   und Explosionen strahlen Stationen und Schiffe an.
+3. **Andere Minispiele** nur, wo es ruckelt (dieselben Bausteine).
+4. **Mods: Testwerte zurücknehmen** (`MOD_TEST` in `src/minigames/mods.ts` ist noch an).
+5. **Schwerkraftquellen im Kampf** (alles driftet, Raketen werden abgelenkt) – noch nicht gebaut.
+6. **Radio auf der Sektorkarte** – noch nicht gebaut; Lieder liefert der Spieler.

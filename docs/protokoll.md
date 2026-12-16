@@ -19,6 +19,9 @@ Eintrag je abgeschlossener Aufgabe (nicht je Commit):
 
 Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
+0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
+   kann längst umgesetzt sein (Roadmap Dezember 2026).
+
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -36,6 +39,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-16 – Vollbild
+**Was:** Schalter „Vollbild“ in Einstellungen → Darstellung: blendet Browserleiste, Tabs und am PC die Taskleiste aus.
+Eingeschaltet (Standard) schaltet das erste Tippen nach dem Laden das Vollbild ein. Auf dem iPhone (kennt kein
+Vollbild für Webseiten) steht stattdessen der Hinweis auf „Zum Home-Bildschirm“; als Web-App installiert startet das
+Spiel randlos (Manifest jetzt `display: fullscreen`).
+**Warum:** Wunsch des Nutzers (beim Sonnensimulator entdeckt).
+**Weg:** `src/ui/fullscreen.ts` (Fullscreen-API mit webkit-Varianten). Browser erlauben das Einschalten nur nach einer
+Berührung, daher „erstes Tippen“. In automatisierten Prüfungen (`navigator.webdriver`) bleibt es aus, sonst ändert
+sich die feste Fenstergröße.
+
+## 2026-12-16 – Roadmap korrigiert
+**Was:** Die erste Roadmap nannte längst Umgesetztes (Konvoi, Station verteidigen, Wracks als Deckung, Hive-Fundstücke…).
+**Gelernt:** `ideen.md` ist kein Stand – Vorhaben immer gegen den Code prüfen, bevor sie als offen gelten.
 
 ## 2026-12-16 – Sektorenkarte (Galaxie) auf WebGL und aufgewertet
 **Was:** Die Sektorenkarte zeichnet Hintergrund, Glas-Sechsecke, Ränder und Sprungtor-Verbindungen auf der

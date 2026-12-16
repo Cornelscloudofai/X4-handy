@@ -37,6 +37,7 @@ import { initTween } from './tween';
 import { initInstall, installApp } from './install';
 import { openFeedback } from './feedback';
 import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstStep } from './intro';
+import { initFullscreen, toggleFullscreen } from './fullscreen';
 import { applyBackup, autoBackup, collect, getBackup, listBackups, parseBackup, saveBackup } from './backup';
 import { dailyOpts, minigameBack, minigameOpen, openMinigame, preloadMinigames, setMinigameFeedback, type MiniKind, type MiniOpts } from '../minigames/host';
 import { unlocked } from '../minigames/records';
@@ -141,6 +142,8 @@ export function start(): void {
   screenFx.onArrive = () => document.querySelector('#hud .chip.credits')?.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.08)', boxShadow: '0 0 22px rgba(255,211,107,0.55)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
   resize();
   window.addEventListener('resize', resize);
+  // Vollbild: erstes Tippen schaltet es ein (wenn gewünscht); bei jedem Wechsel Größe und Einstellungen auffrischen
+  initFullscreen(() => { resize(); refresh(); });
   new ResizeObserver(resize).observe(canvas);
   attachInput(canvas, () => (ui.view === 'galaxy' ? galaxyCam : cam), { onTap, onHoldStart, onHoldReady, onHoldCancel, onPress, onDrag, onDragEnd });
   const cmdLayer = document.createElement('div');
@@ -1847,6 +1850,7 @@ function onClick(e: MouseEvent): void {
         openFeedback({ context: feedbackContext(), canvas, summary: backupLabel(state), save: () => JSON.stringify(collect(localStorage, backupLabel(state))) });
         break;
       case 'intro-toggle': setIntroEnabled(!introEnabled()); refresh(); break;
+      case 'fullscreen-toggle': toggleFullscreen(); break;
       case 'intro-play':
         document.body.classList.add('intro-on');
         runIntro(() => document.body.classList.remove('intro-on'), true);
