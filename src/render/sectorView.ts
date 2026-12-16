@@ -124,7 +124,16 @@ export class SectorRenderer {
    * liegen in farbigen Gasschleiern, Gesteins-Sektoren hinter Staubbändern, die Sonne leuchtet nach Sonnenlicht.
    * Nebel und Sterne verschieben sich beim Bewegen leicht gegeneinander (ferne Ebenen).
    */
-  drawBackdrop(ctx: CanvasRenderingContext2D, cam: Camera, sectorId: string, now: number, mode: 'image' | 'procedural' = 'procedural'): void {
+  drawBackdrop(ctx: CanvasRenderingContext2D, cam: Camera, sectorId: string, now: number, mode: 'image' | 'procedural' = 'procedural', extra?: (g: CanvasRenderingContext2D) => void): void {
+    // auf einer WebGL-Ebene unter der Karte (bildschirmfüllende Bilder, Verläufe, Gasschleier auf der Grafikkarte);
+    // ohne WebGL 2 hier in 2D
+    if (drawBelow(ctx, (rec) => { this.paintBackdrop(rec, cam, sectorId, now, mode, true); extra?.(rec); })) return;
+    hideBelow(ctx.canvas);
+    this.paintBackdrop(ctx, cam, sectorId, now, mode, false);
+    extra?.(ctx);
+  }
+
+  private paintBackdrop(ctx: CanvasRenderingContext2D, cam: Camera, sectorId: string, now: number, mode: 'image' | 'procedural', gl: boolean): void {
     const W = cam.w, H = cam.h;
     // Bild-Hintergrund in zwei Ebenen: das Bild füllt den Bildschirm (ohne Verzerrung); beim Verschieben gleitet
     // es leicht mit, eine eigene Ebene feiner Sterne etwa doppelt so weit – so entsteht Tiefe (das Bild liegt nur einmal).
@@ -132,16 +141,29 @@ export class SectorRenderer {
     if (mode === 'image' && hasScene(sectorId) && sectorImageId(sectorId) === sectorId) {
       const limit = SECTOR_RADIUS * 1.1;
       const fx = Math.max(-1, Math.min(1, cam.x / limit)), fz = Math.max(-1, Math.min(1, cam.z / limit));
-      // auf einer WebGL-Ebene unter der Karte (bildschirmfüllende Bilder und Verläufe auf der Grafikkarte); ohne WebGL 2 hier
-      if (!drawBelow(ctx, (rec) => drawScene(rec, sectorId, W, H, fx, fz, now / 1000))) drawScene(ctx, sectorId, W, H, fx, fz, now / 1000);
+      drawScene(ctx, sectorId, W, H, fx, fz, now / 1000);
       return;
     }
-    hideBelow(ctx.canvas);
     const lay = mode === 'image' ? sectorLayers(sectorId) : undefined;
     if (lay === null) {
       // Bild lädt noch: dunkler Grund statt kurz aufblitzendem erzeugtem Himmel
       ctx.fillStyle = '#03060c';
       ctx.fillRect(0, 0, W, H);
+      return;
+    }
+    if (lay && gl) {
+      // Grafikkarte: Originalbilder direkt (Mipmaps sorgen für saubere Verkleinerung), kein Vorrechnen
+      const k = Math.max(W / lay.w, H / lay.h) * 1.14, iw = lay.w * k, ih = lay.h * k;
+      const limit = SECTOR_RADIUS * 1.1;
+      const fx = Math.max(-1, Math.min(1, cam.x / limit)), fz = Math.max(-1, Math.min(1, cam.z / limit));
+      const layer = (c: HTMLCanvasElement, depth: number) => ctx.drawImage(c, (W - iw) / 2 - fx * (iw - W) * 0.5 * depth, (H - ih) / 2 - fz * (ih - H) * 0.5 * depth, iw, ih);
+      ctx.fillStyle = '#03060c';
+      ctx.fillRect(0, 0, W, H);
+      layer(lay.base, 0.55);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      layer(lay.stars, 1.15);
+      ctx.restore();
       return;
     }
     if (lay) {
@@ -198,7 +220,13 @@ export class SectorRenderer {
       this.comp = null;
     }
     const limit = SECTOR_RADIUS * 1.1;
-    if (this.nebula && theme) {
+    if (this.nebula && theme && gl) {
+      // Grafikkarte: Hintergrund und Nebel getrennt übereinander, stufenlos verschoben (kein Zusammensetzen nötig)
+      const px = Math.max(-1, Math.min(1, cam.x / limit)) * W * 0.12, py = Math.max(-1, Math.min(1, cam.z / limit)) * H * 0.08;
+      ctx.drawImage(this.bg!, 0, 0, W, H);
+      const nw = this.nebula.width / res, nh = this.nebula.height / res;
+      ctx.drawImage(this.nebula, (W - nw) / 2 - px, (H - nh) / 2 - py, nw, nh);
+    } else if (this.nebula && theme) {
       // Ferne Ebene: verschiebt sich um bis zu 12 % der Bildbreite. Hintergrund und Nebel werden zu einem Bild
       // zusammengesetzt – neu nur, wenn sich die Verschiebung um ein Pixel ändert (im Stillstand ein einziges Bild).
       const px = Math.round(Math.max(-1, Math.min(1, cam.x / limit)) * W * 0.12 * res), py = Math.round(Math.max(-1, Math.min(1, cam.z / limit)) * H * 0.08 * res);
@@ -226,6 +254,31 @@ export class SectorRenderer {
     ctx.globalAlpha = 1;
   }
 
+  /** Gasfelder als driftende, atmende Schleier in zwei Ebenen (mit dem Hintergrund, unter Sechseck und Aufklärung) */
+  private paintGas(ctx: CanvasRenderingContext2D, cam: Camera, ui: UIState, now: number, motion: boolean, rel: number): void {
+    const W = cam.w, H = cam.h, t = motion ? now : 0, parallax = Math.min(0.45, 0.15 + 0.08 * rel);
+    for (const f of SECTOR_MAP[ui.sector].fields) {
+      if (!isGas(f.ware)) continue;
+      const [sx, sy] = cam.toScreen(f.x, f.z);
+      const rad = f.r * cam.zoom;
+      if (sx + rad * 1.4 < 0 || sx - rad * 1.4 > W || sy + rad * 1.4 < 0 || sy - rad * 1.4 > H) continue;
+      const size = rad * 2 * 1.3, sel = ui.selection?.kind === 'field' && ui.selection.id === f.id;
+      for (const layer of [0, 1]) {
+        const spr = fieldSprite(f.id, f.ware, hashStr(f.id), layer);
+        const depth = layer ? 1.1 : 0.9;
+        const ox = (sx - W / 2) * (depth - 1) * parallax, oy = (sy - H / 2) * (depth - 1) * parallax;
+        const breathe = 1 + (layer ? 0.05 : 0.03) * Math.sin(t / (layer ? 9000 : 13000) + layer * 2);
+        ctx.save();
+        ctx.translate(sx + ox, sy + oy);
+        ctx.rotate((layer ? -1 : 1) * t / (layer ? 160000 : 240000));
+        ctx.scale(breathe * depth, depth / breathe);
+        ctx.globalAlpha = (sel ? 1 : 0.9) * (layer ? 0.8 : 1);
+        ctx.drawImage(spr, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      }
+    }
+  }
+
   draw(ctx: CanvasRenderingContext2D, state: GameState, ui: UIState, cam: Camera, now: number, dt: number): void {
     const sec = SECTOR_MAP[ui.sector];
     const W = cam.w, H = cam.h;
@@ -235,7 +288,7 @@ export class SectorRenderer {
     const s = cam.iconScale();
     const rel = cam.zoom / (cam.fitZoom || 1);
     this.lastZoom = cam.zoom;
-    this.drawBackdrop(ctx, cam, ui.sector, now, ui.bgMode);
+    this.drawBackdrop(ctx, cam, ui.sector, now, ui.bgMode, (g) => this.paintGas(g, cam, ui, now, motion, rel));
     this.labels = [];
     this.obstacles = [];
     this.markers = [];
@@ -249,7 +302,6 @@ export class SectorRenderer {
       const [sx, sy] = cam.toScreen(f.x, f.z);
       const rad = f.r * cam.zoom;
       if (sx + rad * 1.4 < 0 || sx - rad * 1.4 > W || sy + rad * 1.4 < 0 || sy - rad * 1.4 > H) continue;
-      const size = rad * 2 * 1.3;
       const color = WARES[f.ware].color;
       const sel = ui.selection?.kind === 'field' && ui.selection.id === f.id;
       if (sel) {
@@ -261,24 +313,10 @@ export class SectorRenderer {
         ctx.arc(sx, sy, rad * 1.25, 0, Math.PI * 2);
         ctx.fill();
       }
-      const t = motion ? now : 0;
       // Parallaxe: beim Heranzoomen stärker – die Ebenen gleiten beim Verschieben gegeneinander
       const parallax = Math.min(0.45, 0.15 + 0.08 * rel);
-      if (isGas(f.ware)) {
-        for (const layer of [0, 1]) {
-          const spr = fieldSprite(f.id, f.ware, hashStr(f.id), layer);
-          const depth = layer ? 1.1 : 0.9;
-          const ox = (sx - W / 2) * (depth - 1) * parallax, oy = (sy - H / 2) * (depth - 1) * parallax;
-          const breathe = 1 + (layer ? 0.05 : 0.03) * Math.sin(t / (layer ? 9000 : 13000) + layer * 2);
-          ctx.save();
-          ctx.translate(sx + ox, sy + oy);
-          ctx.rotate((layer ? -1 : 1) * t / (layer ? 160000 : 240000));
-          ctx.scale(breathe * depth, depth / breathe);
-          ctx.globalAlpha = (sel ? 1 : 0.9) * (layer ? 0.8 : 1);
-          ctx.drawImage(spr, -size / 2, -size / 2, size, size);
-          ctx.restore();
-        }
-      } else {
+      // Gasschleier zeichnet paintGas zusammen mit dem Hintergrund (auf der Grafikkarte)
+      if (!isGas(f.ware)) {
         drawRockField(ctx, cam, f, hashStr(f.id), 0, sel, parallax);
         // Nah herangezoomt: kleinere Brocken bis hinunter zu Geröll (erscheinen stufenweise)
         drawRockDetail(ctx, cam, f, hashStr(f.id));

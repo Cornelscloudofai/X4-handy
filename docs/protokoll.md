@@ -37,6 +37,19 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Sektorkarte: Hintergrund und Gasschleier auf WebGL
+**Was:** Auf der Sektorkarte liegen jetzt alle Hintergründe (Szene, Bild-Hintergrund, erzeugter Sternenhimmel mit
+Nebel) und die großen Gasschleier der Felder auf der Grafikkarte. Der erzeugte Nebel gleitet beim Verschieben
+stufenlos statt in ganzen Pixeln; Bild-Hintergründe kommen in Originalauflösung auf die Grafikkarte (Mipmaps) statt
+vorab verkleinert.
+**Warum:** Wunsch „Sektorkarte auf WebGL“. Beim Verschieben im erzeugten Modus wurde je Pixel Verschiebung ein
+bildschirmgroßes Bild neu zusammengesetzt; herangezoomte Gasfelder sind mehrere Bildschirme große, gedrehte Bilder
+mit Deckkraft – beides teuer für Safaris 2D.
+**Weg:** `drawBackdrop` zeichnet über `drawBelow` (Aufzeichnung → BgGL) und nimmt die Gasschleier im selben
+Durchgang mit (`paintGas`). Sie liegen dadurch unter Sechseck und Aufklärungsschatten – stimmiger als vorher.
+Gesteinsfelder, Stationen, Schiffe und Beschriftung bleiben 2D (einzelne Bilder, Text). Verglichen gegen 2D in
+beiden Hintergrundmodi: gleich.
+
 ## 2026-12-16 – Strahlen, Triebwerke, Ionenschleier und Kettenblitze auf WebGL
 **Was:** Laser- und Kyon-Strahlen (mit fließenden Energiekugeln und gleißendem Austritt), Triebwerksglühen der Jäger,
 Ionenschleier (jetzt wabernde Wolke mit feinen Entladungsadern) und Kettenblitze zeichnet die Grafikkarte. Damit läuft
