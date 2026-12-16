@@ -6,6 +6,7 @@ import { installState } from './install';
 import { introAvailable, introEnabled } from './intro';
 import { fullscreenSupported, isFullscreen, isStandalone } from './fullscreen';
 import { litEnabled } from '../render/litBake';
+import { hasScene as hasStoryScene } from './scene';
 import { tunePanel } from '../minigames/tunePanel';
 import { lageBody, zentraleHtml } from './zentrale';
 import { simGameHtml, simGear, simHomeHtml } from './simView';
@@ -1589,6 +1590,12 @@ function chapterTrack(idx: number, total: number): string {
   return `<div class="ch-track" aria-label="Kapitel ${idx} von ${total}">${from > 1 ? '<span>…</span>' : ''}${dots.join('')}${to < total ? '<span>…</span>' : ''}</div>`;
 }
 
+/** Szene zum aktuellen Kapitel: die Eröffnung gehört zum ersten Kapitel jedes Spielstarts */
+function sceneOf(state: GameState, id: string): string | null {
+  if (state.story.index === 0) return 'refinery';
+  return id !== 'refinery' && hasStoryScene(id) ? id : null;
+}
+
 function missionsPanel(state: GameState): string {
   const m = currentMission(state);
   let story = '';
@@ -1601,6 +1608,7 @@ function missionsPanel(state: GameState): string {
       <div class="story-top"><div class="story-ring">${utilRing(frac, 22)}<b>${idx}</b></div>
         <div style="min-width:0;flex:1"><div class="eyebrow">Kampagne · Kapitel ${idx} von ${total}</div><h2>${esc(m.title)}</h2>${chapterTrack(idx, total)}</div></div>
       <p>${esc(m.story)}</p>
+      ${sceneOf(state, m.id) ? `<button class="btn outline-teal block" style="margin:6px 0 10px" ${act('scene', { id: sceneOf(state, m.id)! })}>${icon('play', 18)}Szene ansehen</button>` : ''}
       ${m.about ? `<p class="about"><b>Wofür?</b> ${esc(m.about)}</p>` : ''}
       <div class="goal">${icon(done ? 'check' : 'target', 20)}<div style="flex:1;min-width:0"><b>${esc(m.goal)}</b>
         <div class="goal-num"><span>${fmtAmount(Math.min(p.cur, p.target))} / ${fmtAmount(p.target)}</span><span>${Math.floor(frac * 100)} %</span></div>${bar(frac, done ? '' : 'amber')}</div></div>

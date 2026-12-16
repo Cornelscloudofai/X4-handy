@@ -38,6 +38,7 @@ import { initInstall, installApp } from './install';
 import { openFeedback } from './feedback';
 import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstStep } from './intro';
 import { initFullscreen, toggleFullscreen } from './fullscreen';
+import { playScene } from './scene';
 import { cineActive, cineAfterDraw, cineInit, cineStart, cineStop, cineTick } from './cine';
 import { hideMapFx } from '../render/effects';
 import { litEnabled, setLitEnabled } from '../render/litBake';
@@ -1405,6 +1406,7 @@ function onClick(e: MouseEvent): void {
       case 'follow-stop': ui.follow = undefined; cam.followPos = null; refresh(); break;
       case 'follow': ui.follow = d.id; if (ui.panel) ui.panel = null; refresh(); break;
       case 'cine': if (d.id) cineStart(d.id); break;
+      case 'scene': if (d.id) playScene(d.id); break;
       case 'focus': {
         const kind = d.kind, id = d.id!;
         if (kind === 'station') { const st = stationById(state, id); if (st) { focusOn(st.x, st.z, st.sector); ui.selection = { kind: 'station', id }; } }

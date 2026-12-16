@@ -42,6 +42,16 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Szenen-Engine und Probeszene „Neuanfang in Zhin“
+**Was:** Szenen erzählen die Kampagne mit Comic-Seiten (Felder erscheinen nacheinander, Erzählkästen, Sprechblasen),
+Bildern mit langsamer Kamerafahrt und Dialogen mit großem Porträt, Namen in Figurenfarbe, Text Zeile für Zeile und
+Antwortwahl mit eigenem Zweig. Probeszene zu Kapitel 1 (Rückblick auf den Xenon-Angriff, die Werft heute, Gespräch
+mit Kerra und Sae Zhin). Knopf „Szene ansehen“ in der Kampagnenkarte.
+**Warum:** Grundsatz des Nutzers: Geschichten groß erzählen (Bilder, Animation, Comic, Dialoge). Stil: gemalt-realistisch.
+**Weg:** `src/data/scenes.ts` (Figuren, Szenen als Schritte), `src/ui/scene.ts` (Abspieler). Bilder kommen nach
+`src/assets/story/` (`<figur>-<stimmung>`, Comic-Felder frei benannt); fehlt eines, zeigt die Szene das passende
+Zhin-Szenenbild bzw. eine Silhouette (Split länglich, Mensch rund). Die Familien sind Split, die Hegemonie Menschen.
+
 ## 2026-12-16 – Kinoansicht
 **Was:** Neuer Knopf (Abspielen-Symbol) in der Infozeile eines Schiffs startet die Kinoansicht: Die Kamera folgt dem
 Schiff weich mit Vorhalt in Flugrichtung, der Zoom atmet langsam, alle Anzeigen und Kartenhilfen (Sechseck, Namen,
