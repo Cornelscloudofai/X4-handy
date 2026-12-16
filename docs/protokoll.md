@@ -42,6 +42,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Hegemonie-Commander „Die Stimme“ und Szene
+**Was:** Neun Bilder des Hegemonie-Commanders (vom Nutzer) als Figur „Die Stimme“ (Kennung HG-1) eingebunden; neue
+Szene „Die Stimme“ (Akt III, Entwurf): abgefangene Sendung an die Familien, Ultimatum von sieben Tagen, Kerras
+Antwort mit Wahl. Bilder mit eigenem Hintergrund laufen im Dialog bildfüllend mit leichter Bewegung, Ausschnitt je
+Bild so gewählt, dass das Gesicht im Hochformat bleibt. Liste „Szenen“ in der Kampagne zum Ansehen aller Szenen.
+**Weg:** `scripts/import-story.mjs` (volle Auflösung, WebP 0,95; Original in `grafik-vorrat/story/`).
+Eigene Idee: das Bild in heller Marineuniform als `stimme-frueher` für einen späteren Rückblick vorgesehen (seine
+Zeit vor der Hegemonie, passt zur Herkunft „Abgeschnittene“).
+
 ## 2026-12-16 – Szenen-Engine und Probeszene „Neuanfang in Zhin“
 **Was:** Szenen erzählen die Kampagne mit Comic-Seiten (Felder erscheinen nacheinander, Erzählkästen, Sprechblasen),
 Bildern mit langsamer Kamerafahrt und Dialogen mit großem Porträt, Namen in Figurenfarbe, Text Zeile für Zeile und

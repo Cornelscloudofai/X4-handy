@@ -13,12 +13,20 @@ export function storyImg(name: string, fallback?: string): string | undefined {
   return fallback;
 }
 
-export type Mood = 'ruhig' | 'ernst' | 'zufrieden' | 'kuehl' | 'ungeduldig' | 'besorgt';
+/** Stimmung bzw. Bild einer Figur: Datei <figur>-<stimmung> in src/assets/story/ */
+export type Mood = string;
+
+/** Bildausschnitt für Bilder im Querformat auf hochkant gehaltenem Gerät (Gesicht im Bild halten), Anteile x, y */
+export const FOCUS: Record<string, [number, number]> = {
+  'stimme-befehl': [0.4, 0.3], 'stimme-befehl-hell': [0.4, 0.3], 'stimme-wuetend': [0.3, 0.3], 'stimme-ruhig': [0.33, 0.35],
+  'stimme-zufrieden': [0.56, 0.3], 'stimme-lage': [0.6, 0.3], 'stimme-ernst': [0.5, 0.28], 'stimme-frueher': [0.5, 0.25], 'stimme-pilot': [0.45, 0.25],
+};
 
 export interface Figure { name: string; title: string; color: string; /** Volk – für den Platzhalter */ kind: 'split' | 'mensch' }
 export const FIGURES: Record<string, Figure> = {
   kerra: { name: 'Kerra Zhin', title: 'Patriarchin der Familie Zhin', color: '#e0a25a', kind: 'split' },
   sae: { name: 'Sae Zhin', title: 'Werftmeisterin', color: '#ff8a5c', kind: 'split' },
+  stimme: { name: 'Die Stimme', title: 'Hegemonie · Kennung HG-1', color: '#d8444c', kind: 'mensch' },
 };
 
 /** Ein Feld einer Comic-Seite: Lage in Anteilen der Seite (x, y, Breite, Höhe), Bild, Erzähltext und Sprechblase */
@@ -55,6 +63,26 @@ export const SCENES: Record<string, Scene> = {
         options: [
           { text: 'Ich fange mit einer Raffinerie an.', then: [{ kind: 'say', who: 'kerra', mood: 'zufrieden', text: 'Gut. Wer zuerst liefert, baut zuerst. Sae gibt dir die Werftliste.' }] },
           { text: 'Was springt für mich dabei heraus?', then: [{ kind: 'say', who: 'kerra', mood: 'kuehl', text: 'Vorrang bei jedem Werftauftrag, solange ich Patriarchin bin. Wenn dir das nicht reicht, ist Tkr zwei Tore weiter.' }, { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Die Streben verbiegen sich nicht von allein zurück.' }] },
+        ],
+      },
+    ],
+  },
+  /** Akt III, Kapitel „Die Stimme“ (Entwurf): die Hegemonie meldet sich zum ersten Mal selbst */
+  stimme: {
+    id: 'stimme',
+    title: 'Die Stimme',
+    steps: [
+      { kind: 'image', img: storyImg('stimme-ruhig')!, title: 'Abgefangen · alle Kanäle · Tag 402', text: 'Die Sendung läuft gleichzeitig auf jeder Frequenz der Familien. Absenderkennung HG-1. Kein Schiffsname, kein Heimathafen.', move: [[0.35, 0.4, 1.2], [0.32, 0.35, 1.05]] },
+      { kind: 'say', who: 'stimme', mood: 'befehl', text: 'An die Familien von Zhin, Tkr und Rhy. Ihre Tore stehen offen, Ihre Werften brennen, und Ihre Verteidigung besteht aus Frachtern mit Lasertürmen.' },
+      { kind: 'say', who: 'stimme', mood: 'lage', text: 'Die Xenon kommen wieder. Wir wissen, wann. Sie wissen es nicht.' },
+      { kind: 'say', who: 'stimme', mood: 'ernst', text: 'Die Hegemonie bietet Schutz: Geleit für jeden Frachter, Wachschiffe an jedem Tor. Im Gegenzug fertigen Ihre Werften nach unseren Plänen.' },
+      { kind: 'say', who: 'stimme', mood: 'zufrieden', text: 'Ordnung ist kein Angebot. Sie ist das, was übrig bleibt, wenn alles andere versagt hat. Sie haben sieben Tage.' },
+      { kind: 'say', who: 'kerra', mood: 'kuehl', text: 'Sieben Tage. Die Zahl ist nicht zufällig. So lange hat das Patriarchat gebraucht, um nach dem Angriff überhaupt zu antworten.' },
+      {
+        kind: 'choice', who: 'kerra', mood: 'ernst',
+        options: [
+          { text: 'Wir antworten nicht.', then: [{ kind: 'say', who: 'kerra', mood: 'ruhig', text: 'Schweigen ist auch eine Antwort. Er wird sie hören – und Tkr wird ihn anrufen. Wart es ab.' }] },
+          { text: 'Ich will wissen, wer er ist.', then: [{ kind: 'say', who: 'kerra', mood: 'ernst', text: 'Dann frag Tevka. Sie hört seit Wochen Echos auf Kanal 9. Vielleicht kommen die nicht nur von alten Toren.' }] },
         ],
       },
     ],

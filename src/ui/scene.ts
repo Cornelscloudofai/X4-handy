@@ -1,6 +1,6 @@
 // Szenen abspielen: Comic-Seiten (Feld für Feld), Bilder mit langsamer Kamerafahrt, Dialoge mit Porträt und Antwortwahl.
 // Antippen führt weiter (laufender Text erscheint zuerst ganz), „Überspringen“ beendet die Szene.
-import { FIGURES, SCENES, storyImg, type Step } from '../data/scenes';
+import { FIGURES, FOCUS, SCENES, storyImg, type Step } from '../data/scenes';
 
 let root: HTMLElement | null = null;
 let queue: Step[] = [];
@@ -90,10 +90,16 @@ function show(s: Step): void {
   }
   // Dialog (auch mit Auswahl): Porträt groß, Name in der Farbe der Figur, Text Zeile für Zeile
   const f = FIGURES[s.who];
-  const por = storyImg(`${s.who}-${s.mood}`) ?? storyImg(s.who);
-  st.innerHTML = `${backdrop ? `<div class="sc-img dim"><img src="${backdrop}" alt=""></div>` : ''}
+  const name = storyImg(`${s.who}-${s.mood}`) ? `${s.who}-${s.mood}` : s.who;
+  const por = storyImg(name);
+  // Bild der Figur mit eigenem Hintergrund: bildfüllend mit leichter Bewegung; ohne Bild Silhouette vor dem letzten Bild
+  const [fx, fy] = FOCUS[name] ?? [0.5, 0.3];
+  st.innerHTML = por
+    ? `<div class="sc-img sc-full"><img src="${por}" alt="" style="object-position:${fx * 100}% ${fy * 100}%;--x0:${fx * 100}%;--y0:${fy * 100}%;--x1:${fx * 100}%;--y1:${fy * 100}%;--z0:1.08;--z1:1.0"></div>`
+    : `${backdrop ? `<div class="sc-img dim"><img src="${backdrop}" alt=""></div>` : ''}`;
+  st.innerHTML += `
     <div class="sc-talk">
-      <div class="sc-por">${por ? `<img src="${por}" alt="">` : silhouette(f?.kind ?? 'mensch', f?.color ?? '#9fd')}</div>
+      ${por ? '' : `<div class="sc-por">${silhouette(f?.kind ?? 'mensch', f?.color ?? '#9fd')}</div>`}
       <div class="sc-box2"><div class="sc-name" style="color:${f?.color ?? '#fff'}">${esc(f?.name ?? '')}<small>${esc(f?.title ?? '')}</small></div>
         ${s.kind === 'say' ? '<p></p>' : `<div class="sc-opts">${s.options.map((o, i) => `<button class="sc-opt" data-o="${i}">${esc(o.text)}</button>`).join('')}</div>`}
       </div>
@@ -119,6 +125,7 @@ function close(): void {
 }
 
 export function hasScene(id: string): boolean { return !!SCENES[id]; }
+export function sceneList(): { id: string; title: string }[] { return Object.values(SCENES).map((x) => ({ id: x.id, title: x.title })); }
 
 /** Szene abspielen (onEnd: nach dem Ende oder Überspringen) */
 export function playScene(id: string, onEnd?: () => void): void {

@@ -6,7 +6,7 @@ import { installState } from './install';
 import { introAvailable, introEnabled } from './intro';
 import { fullscreenSupported, isFullscreen, isStandalone } from './fullscreen';
 import { litEnabled } from '../render/litBake';
-import { hasScene as hasStoryScene } from './scene';
+import { hasScene as hasStoryScene, sceneList as storySceneList } from './scene';
 import { tunePanel } from '../minigames/tunePanel';
 import { lageBody, zentraleHtml } from './zentrale';
 import { simGameHtml, simGear, simHomeHtml } from './simView';
@@ -1620,6 +1620,8 @@ function missionsPanel(state: GameState): string {
   } else {
     story = `<div class="story-card done"><div class="eyebrow">Kampagne abgeschlossen</div><h2>Freies Spiel</h2><p>Die Familien stehen in deiner Schuld. Erweitere dein Imperium und erfülle weiter Aufträge.</p></div>`;
   }
+  // Erzählte Szenen zum Ansehen (Entwurf: auch Szenen späterer Kapitel)
+  story += `<div class="section"><h3>Szenen</h3><div class="sc-preview">${storySceneList().map((x) => `<button class="btn outline-teal" ${act('scene', { id: x.id })}>${icon('play', 16)}${esc(x.title)}</button>`).join('')}</div></div>`;
   const active = state.contracts.filter((c) => c.status === 'active' && !c.story);
   const offers = state.contracts.filter((c) => c.status === 'offer');
   const contractRow = (c: typeof active[number], offer: boolean) => {
