@@ -2,7 +2,7 @@
 // Gesteinssplitter und Gas-Sog beim Abbau. Alle Teilchen leben in Weltkoordinaten und bleiben so an ihrem Ort.
 import type { Camera } from './camera';
 import { rgba } from './sprites';
-import { FxGL, type SunFrame } from '../minigames/fxGL';
+import { FxGL } from '../minigames/fxGL';
 import type { Particle as GLParticle } from '../minigames/common';
 
 /** Teilchen-Ebene der Grafikkarte über der Karte (je 2D-Fläche eine); null: kein WebGL 2 */
@@ -125,10 +125,6 @@ export class Effects {
   }
 
   private glList: GLParticle[] = [];
-  /** Sonnenlicht dieses Bilds (von der Karte gesetzt) */
-  sun: SunFrame | null = null;
-  /** Gibt es die Teilchen-Ebene der Grafikkarte für diese Fläche? */
-  glReady(c2: HTMLCanvasElement): boolean { return !!layerOf(c2); }
 
   draw(ctx: CanvasRenderingContext2D, cam: Camera, sector: string, scale: number): void {
     this.zoom = cam.zoom;
@@ -250,6 +246,6 @@ export class Effects {
     }
     list.length = n;
     const k = ctx.getTransform().a || 1;
-    gl.render(list, new DOMMatrix([k, 0, 0, k, 0, 0]), ctx.canvas.width, ctx.canvas.height, { sun: this.sun });
+    gl.render(list, new DOMMatrix([k, 0, 0, k, 0, 0]), ctx.canvas.width, ctx.canvas.height);
   }
 }

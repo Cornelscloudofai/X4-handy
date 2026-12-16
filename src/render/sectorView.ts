@@ -25,7 +25,7 @@ import { sectorImageId, sectorLayers } from './bgImages';
 import { drawScene, hasScene } from './sceneBg';
 import { paintSun, nebulaLayer, sectorTheme, starParams } from './sectorTheme';
 import { backgroundSprite, fieldSprite, hexToRgb, isGas, rgba } from './sprites';
-import type { SunFrame } from '../minigames/fxGL';
+import { litFrame, litSprite, type SunLight } from './litBake';
 import { mapShipSprite, moduleSprite, stationCoreSprite } from './shipArt';
 
 const C = {
@@ -280,39 +280,35 @@ export class SectorRenderer {
     }
   }
 
-  /** Maske der Körper für das Sonnenlicht (Grafikkarte); null ohne WebGL 2 */
-  private litCv: HTMLCanvasElement | null = null;
-  private beginLit(ctx: CanvasRenderingContext2D): (() => void) | null {
-    if (typeof document === 'undefined' || !this.fx.glReady(ctx.canvas)) return null;
-    const cv = (this.litCv ??= document.createElement('canvas'));
-    const dpr = ctx.getTransform().a || 1, f = Math.min(1, 1.5 / dpr);
-    const W = Math.ceil(ctx.canvas.width * f), H = Math.ceil(ctx.canvas.height * f);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const m = cv.getContext('2d')!;
-    m.setTransform(1, 0, 0, 1, 0, 0);
-    m.globalAlpha = 1;
-    m.clearRect(0, 0, W, H);
-    m.imageSmoothingQuality = 'high';
-    const orig = ctx.drawImage, self = ctx as unknown as { drawImage: (...a: unknown[]) => void };
-    self.drawImage = (...a: unknown[]) => {
-      (orig as (...a: unknown[]) => void).apply(ctx, a);
-      if (ctx.globalCompositeOperation !== 'source-over' || ctx.globalAlpha < 0.25) return;
-      const t = ctx.getTransform();
-      m.setTransform(t.a * f, t.b * f, t.c * f, t.d * f, t.e * f, t.f * f);
-      m.globalAlpha = ctx.globalAlpha;
-      (m.drawImage as (...a: unknown[]) => void).apply(m, a);
-    };
-    return () => { delete (self as { drawImage?: unknown }).drawImage; };
-  }
-
-  /** Sonne des Sektors (Lage wie im erzeugten Hintergrund, Farbe, Stärke nach Sonnenlicht) */
-  private sunFrame(ctx: CanvasRenderingContext2D, cam: Camera, sectorId: string): SunFrame | null {
-    if (!this.litCv) return null;
+  /**
+   * Sonnenlicht: Bilder von Stationen und Schiffen werden ab hier gegen ihre vorberechnete, beleuchtete Fassung getauscht
+   * (Lichtrichtung aus Lage der Sonne und Drehung des Bilds). Kein Zusatzaufwand je Bild außer dem Nachschlagen
+   */
+  private beginLit(ctx: CanvasRenderingContext2D, cam: Camera, sectorId: string): () => void {
+    litFrame();
     const theme = SECTOR_MAP[sectorId] ? sectorTheme(sectorId) : null;
-    const a = theme?.sunAngle ?? -2.4, dpr = ctx.getTransform().a || 1;
+    const ang = theme?.sunAngle ?? -2.4;
     const [r, g, b] = hexToRgb(theme?.sunColor ?? '#e8f0ff');
     const k = Math.max(0.55, Math.min(1.35, 0.55 + 0.45 * (theme?.sun ?? 1)));
-    return { mask: this.litCv, x: (cam.w / 2 + Math.cos(a) * cam.w * 0.6) * dpr, y: (cam.h / 2 + Math.sin(a) * cam.h * 0.5) * dpr, color: [r / 255, g / 255, b / 255], k };
+    const sun: SunLight = { color: [r / 255, g / 255, b / 255], k, key: `${theme?.sunColor ?? 'w'}:${k.toFixed(2)}` };
+    const dpr = ctx.getTransform().a || 1;
+    const sx0 = (cam.w / 2 + Math.cos(ang) * cam.w * 0.6) * dpr, sy0 = (cam.h / 2 + Math.sin(ang) * cam.h * 0.5) * dpr;
+    const orig = ctx.drawImage, self = ctx as unknown as { drawImage: (...a: unknown[]) => void };
+    self.drawImage = (...a: unknown[]) => {
+      const img = a[0];
+      if (a.length === 5 && ctx.globalCompositeOperation === 'source-over' && (img instanceof HTMLCanvasElement || img instanceof HTMLImageElement)) {
+        const w0 = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
+        if (w0 >= 96) {
+          const t = ctx.getTransform(), x = (a[1] as number) + (a[3] as number) / 2, y = (a[2] as number) + (a[4] as number) / 2;
+          const dx = sx0 - (t.a * x + t.c * y + t.e), dy = sy0 - (t.b * x + t.d * y + t.f);
+          const det = t.a * t.d - t.b * t.c || 1;
+          const px = Math.max(Math.abs(a[3] as number), Math.abs(a[4] as number)) * Math.sqrt(Math.abs(det));
+          a[0] = litSprite(img, Math.atan2((-t.b * dx + t.a * dy) / det, (t.d * dx - t.c * dy) / det), sun, px);
+        }
+      }
+      (orig as (...a: unknown[]) => void).apply(ctx, a);
+    };
+    return () => { delete (self as { drawImage?: unknown }).drawImage; };
   }
 
   draw(ctx: CanvasRenderingContext2D, state: GameState, ui: UIState, cam: Camera, now: number, dt: number): void {
@@ -389,7 +385,7 @@ export class SectorRenderer {
     }
 
     // Sonnenlicht: Stationen und Schiffe werden ab hier verkleinert in eine Maske mitgezeichnet (nur Bilder)
-    const litEnd = this.beginLit(ctx);
+    const litEnd = this.beginLit(ctx, cam, ui.sector);
     // NPC-Käuferstationen
     for (const n of sec.npcStations) {
       const [sx, sy] = cam.toScreen(n.x, n.z);
@@ -508,8 +504,7 @@ export class SectorRenderer {
       }
     }
 
-    litEnd?.();
-    this.fx.sun = litEnd ? this.sunFrame(ctx, cam, ui.sector) : null;
+    litEnd();
     // Wracks: graue Trümmer, die langsam treiben
     for (const w of wrecksOf(state)) {
       if (w.sector !== sec.id) continue;

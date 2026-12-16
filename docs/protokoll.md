@@ -19,6 +19,8 @@ Eintrag je abgeschlossener Aufgabe (nicht je Commit):
 
 Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
+0a. **Neue Effekte vor dem Abgeben messen** (Bildzeit mit/ohne, auch im Testbrowser): je Bild erzeugte und hochgeladene
+   bildschirmgroße Flächen vermeiden, lieber vorberechnen (Sonnenlicht, Dezember 2026).
 0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
    kann längst umgesetzt sein (Roadmap Dezember 2026).
 
@@ -39,6 +41,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-16 – Sonnenlicht vorberechnet (Bildrate brach bei Stationen ein)
+**Was:** Das Sonnenlicht auf Stationen und Schiffen kostet beim Zeichnen nichts mehr; die Bildrate bleibt mit
+Stationen im Bild wie ohne Licht.
+**Warum:** Nutzer meldete: sobald eine Station im Bild ist, bricht die Bildrate extrem ein.
+**Weg:** Ursache: Jedes Stationsbild wurde ein zweites Mal in eine Maske gezeichnet und diese bildschirmgroße Maske
+in jedem Bild an die Grafikkarte übertragen (samt Mipmaps) – in Safari teuer, weil 2D auf dem Prozessor läuft.
+Neu (`src/render/litBake.ts`): Je Bild, Lichtrichtung (16 Stufen) und Größenstufe (64–1024 px, passend zur
+Anzeige) wird die beleuchtete Fassung einmal auf der Grafikkarte gerechnet und zwischengespeichert (höchstens drei
+neue je Bild, Speicher begrenzt); beim Zeichnen wird nur das Bild getauscht. Die erste vorberechnete Fassung in voller
+Größe flimmerte beim Verkleinern körnig – daher die Größenstufen und eine gröbere Oberflächenform.
+**Gelernt:** Effekte, die jedes Bild eine bildschirmgroße 2D-Fläche erzeugen und hochladen, sind in Safari keine
+Option – Ergebnisse vorberechnen und zwischenspeichern. Und: vor dem Abgeben im Testbrowser die Bildzeit mit und
+ohne den neuen Effekt vergleichen (hier hätte die Messung den Einbruch gezeigt).
 
 ## 2026-12-16 – Sonnenlicht auf Stationen und Schiffen (Sektorkarte)
 **Was:** Stationsmodule und Schiffe auf der Sektorkarte werden von der Sonne des Sektors beleuchtet: Lichtkante und

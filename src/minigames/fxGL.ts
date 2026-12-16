@@ -468,8 +468,6 @@ void main() {
  */
 export const BOLT_STRIDE = 12;
 
-/** Sonnenlicht für die Sektorkarte: Maske der Körper, Sonne (Gerätepixel), Farbe 0–1, Stärke */
-export interface SunFrame { mask: HTMLCanvasElement; x: number; y: number; color: [number, number, number]; k: number }
 const VS_BOLT = `#version 300 es
 in vec2 aCorner;
 in vec4 aA; // x, y, Richtung, Länge
@@ -573,48 +571,6 @@ void main() {
   o = vec4(c, 0.0);
 }`;
 
-/**
- * Sonnenlicht auf Stationen und Schiffen (Sektorkarte): Form aus der Helligkeit der Maske (fein und grob), Licht von der
- * Sonne her mit Glanz, Schattenseite abgedunkelt; helle kleine Punkte (Fenster, Lampen) leuchten im Schatten weiter
- */
-const FS_SUN = `#version 300 es
-precision highp float;
-uniform vec2 uRes;
-uniform sampler2D uMask;
-uniform vec2 uSun;   // Sonne (Gerätepixel)
-uniform vec3 uCol;   // Sonnenfarbe
-uniform float uK;    // Stärke (Sonnenlicht)
-out vec4 o;
-float lum(vec4 c) { return c.a > 0.0 ? dot(c.rgb / c.a, vec3(0.3, 0.55, 0.15)) * c.a : 0.0; }
-void main() {
-  vec2 uv = gl_FragCoord.xy / uRes;
-  uv.y = 1.0 - uv.y;
-  vec4 c = texture(uMask, uv);
-  if (c.a < 0.03) discard;
-  vec2 tx = 1.0 / vec2(textureSize(uMask, 0));
-  // feine Form (Platten, Kanten) und grobe Form (Wölbung des ganzen Moduls, aus kleinerer Mip-Stufe)
-  float hx = lum(texture(uMask, uv + vec2(tx.x, 0.0))) - lum(texture(uMask, uv - vec2(tx.x, 0.0)));
-  float hy = lum(texture(uMask, uv - vec2(0.0, tx.y))) - lum(texture(uMask, uv + vec2(0.0, tx.y)));
-  float gx = textureLod(uMask, uv + vec2(tx.x * 4.0, 0.0), 2.5).a - textureLod(uMask, uv - vec2(tx.x * 4.0, 0.0), 2.5).a;
-  float gy = textureLod(uMask, uv - vec2(0.0, tx.y * 4.0), 2.5).a - textureLod(uMask, uv + vec2(0.0, tx.y * 4.0), 2.5).a;
-  vec3 N = normalize(vec3(-(hx * 2.2 + gx * 1.4), -(hy * 2.2 + gy * 1.4), 1.0));
-  vec2 p = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
-  vec2 d = uSun - p;
-  vec3 L = normalize(vec3(normalize(d).x, -normalize(d).y, 0.55));
-  float diff = dot(N, L);
-  vec3 alb = c.rgb / c.a;
-  float l0 = dot(alb, vec3(0.3, 0.55, 0.15));
-  // Lichtpunkte: deutlich heller als ihre Umgebung
-  float blur = dot(textureLod(uMask, uv, 2.0).rgb, vec3(0.3, 0.55, 0.15)) / max(0.05, textureLod(uMask, uv, 2.0).a);
-  float emis = smoothstep(0.12, 0.35, l0 - blur) * smoothstep(0.45, 0.8, l0);
-  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
-  float spec = pow(max(0.0, dot(N, H)), 28.0) * 0.55;
-  vec3 lit = (alb * max(0.0, diff - 0.45) * 1.3 + vec3(spec) * smoothstep(0.2, 0.6, l0)) * uCol * uK;
-  float shade = clamp((0.55 - diff) * 0.6, 0.0, 0.32) * uK * (1.0 - emis);
-  vec3 glow = alb * emis * 0.5 * clamp(0.62 - diff, 0.0, 1.0) * 1.6;
-  o = vec4((lit + glow) * c.a, shade * c.a);
-}`;
-
 const rgbCache = new Map<string, [number, number, number]>();
 export function rgbOf(c: string): [number, number, number] {
   let v = rgbCache.get(c);
@@ -664,8 +620,6 @@ export class FxGL {
   private boltBuf: WebGLBuffer;
   private hullP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
   private hullTex: WebGLTexture;
-  private sunP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
-  private sunTex: WebGLTexture;
   /** Lichtspeicher mit Gleitkomma (überlagerte Lichter laufen nicht bei 1 an), sonst 8 Bit */
   private hdr: boolean;
   private veilTex: WebGLTexture;
@@ -786,32 +740,6 @@ export class FxGL {
     gl.bindVertexArray(null);
     this.hullP = this.program(VS_FULL, FS_HULL, ['aCorner']);
     this.hullTex = tex(gl.LINEAR);
-    this.sunP = this.program(VS_FULL, FS_SUN, ['aCorner']);
-    this.sunTex = gl.createTexture()!;
-  }
-
-  /** Sonnenlicht auf der Maske (Stationen, Schiffe): Glanz auf der Sonnenseite, Schatten gegenüber */
-  private drawSun(sun: SunFrame, W: number, H: number): void {
-    const gl = this.gl, { p, u } = this.sunP;
-    gl.activeTexture(gl.TEXTURE6);
-    gl.bindTexture(gl.TEXTURE_2D, this.sunTex);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sun.mask);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.useProgram(p);
-    gl.uniform2f(u.uRes ?? null, W, H);
-    gl.uniform1i(u.uMask ?? null, 6);
-    gl.uniform2f(u.uSun ?? null, sun.x, sun.y);
-    gl.uniform3f(u.uCol ?? null, sun.color[0], sun.color[1], sun.color[2]);
-    gl.uniform1f(u.uK ?? null, sun.k);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.bindVertexArray(this.fullVao);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
   /** Geschosse und Strahlen zeichnen (aufaddiert) */
@@ -1071,12 +999,12 @@ export class FxGL {
   /**
    * Alle Teilchen zeichnen. m: Welt → Gerät (Transformation der 2D-Fläche beim Zeichnen der Welt); W, H: Gerätepixel
    */
-  render(list: readonly Particle[], m: DOMMatrix, W: number, H: number, extra: { dark?: DarkFrame | null; fog?: FogFrame | null; lights?: { emit: Float32Array; n: number } | null; hull?: HTMLCanvasElement | null; hullGain?: number; bolts?: { data: Float32Array; n: number } | null; time?: number; sun?: SunFrame | null } = {}): void {
+  render(list: readonly Particle[], m: DOMMatrix, W: number, H: number, extra: { dark?: DarkFrame | null; fog?: FogFrame | null; lights?: { emit: Float32Array; n: number } | null; hull?: HTMLCanvasElement | null; hullGain?: number; bolts?: { data: Float32Array; n: number } | null; time?: number } = {}): void {
     if (!this.ok) return;
     const gl = this.gl, c = this.canvas;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; this.dirty = true; }
-    const { dark, fog, lights, hull, bolts, sun } = extra;
-    if (!list.length && !this.dirty && !dark && !fog && !bolts?.n && !lights?.n && !sun) return;
+    const { dark, fog, lights, hull, bolts } = extra;
+    if (!list.length && !this.dirty && !dark && !fog && !bolts?.n && !lights?.n) return;
     if (this.data.length < list.length * STRIDE) this.data = new Float32Array(list.length * STRIDE * 2);
     const d = this.data, px = 1 / Math.max(1e-6, Math.hypot(m.a, m.b));
     let n = 0;
@@ -1122,8 +1050,7 @@ export class FxGL {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (dark) this.drawDark(dark, m, W, H);
     if (hull && this.lightN > 0) this.drawHull(hull, W, H, extra.hullGain ?? 1.3);
-    if (sun) this.drawSun(sun, W, H);
-    this.dirty = n > 0 || !!dark || !!fog || !!bolts?.n || this.lightN > 0 || !!sun;
+    this.dirty = n > 0 || !!dark || !!fog || !!bolts?.n || this.lightN > 0;
     if (n) this.drawParticles(m, W, H, px, n);
     if (bolts?.n) this.drawBolts(bolts.data, bolts.n, m, W, H, extra.time ?? 0);
     if (fog) this.drawFog(fog, W, H);
