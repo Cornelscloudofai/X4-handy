@@ -42,6 +42,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Kinoansicht
+**Was:** Neuer Knopf (Abspielen-Symbol) in der Infozeile eines Schiffs startet die Kinoansicht: Die Kamera folgt dem
+Schiff weich mit Vorhalt in Flugrichtung, der Zoom atmet langsam, alle Anzeigen und Kartenhilfen (Sechseck, Namen,
+Routen, Spuren, Markierungen) sind aus, oben und unten schmale Kinobalken, Randabdunkelung. Das verfolgte Schiff
+wird als Hauptdarsteller groß gezeigt. Bildunterschrift mit Sektor, Schiff und Tätigkeit blendet ein und aus;
+beim Sprung durch ein Tor ein heller Übergang, dann der neue Sektorname. Steht das Schiff 12 s still, wechselt die
+Regie zu einem Schiff, das unterwegs ist. Antippen zeigt „Foto“, „Nächstes Schiff“, „Beenden“; Zurück/Escape beendet.
+Das Foto setzt alle Ebenen (Hintergrund, Karte, Effekte) zusammen und öffnet am Handy das Teilen-Menü (sonst
+Herunterladen).
+**Warum:** Brainstorming-Punkt 5, vom Nutzer gewählt.
+**Weg:** `src/ui/cine.ts` setzt auf das vorhandene Folgen auf (Sektorwechsel über Tore inklusive). Erste Fassung war zu
+weit weg und das Schiff winzig (auf der Karte maßstabsgetreu zu Stationen) – deshalb Zoom ×24 der Gesamtansicht und
+Mindestgröße für das verfolgte Schiff.
+
 ## 2026-12-16 – Sonnenlicht: Vorberechnen ohne Ruckeln, Schalter zum Vergleichen
 **Was:** Das Vorberechnen des Stationslichts stört die Bildrate nicht mehr; neuer Schalter „Sonnenlicht auf
 Stationen“ (Einstellungen → Darstellung) zum Vergleichen auf dem Gerät.

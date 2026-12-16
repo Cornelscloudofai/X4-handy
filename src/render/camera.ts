@@ -13,6 +13,8 @@ export class Camera {
   fitZoom = 1;
   /** Mitverfolgen: Punkt, auf dem die Kamera zentriert bleibt (jedes Bild neu gesetzt) */
   followPos: { x: number; z: number } | null = null;
+  /** Nachführen beim Folgen (größer = straffer; Kinoansicht weich) */
+  followK = 8;
   /** Zählt, wie oft der Spieler die Karte selbst verschoben hat (beendet das Mitverfolgen) */
   panned = 0;
   /** Zielwerte für sanfte Kamerafahrten */
@@ -67,7 +69,7 @@ export class Camera {
       // Zoomfahrt läuft weiter, die Position folgt dem Ziel
       if (this.target) { this.target.x = this.followPos.x; this.target.z = this.followPos.z; }
       else {
-        const k = 1 - Math.exp(-dt * 8);
+        const k = 1 - Math.exp(-dt * this.followK);
         this.x += (this.followPos.x - this.x) * k;
         this.z += (this.followPos.z - this.z) * k;
         this.vx = this.vz = 0;

@@ -38,6 +38,7 @@ import { initInstall, installApp } from './install';
 import { openFeedback } from './feedback';
 import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstStep } from './intro';
 import { initFullscreen, toggleFullscreen } from './fullscreen';
+import { cineActive, cineAfterDraw, cineInit, cineStart, cineStop, cineTick } from './cine';
 import { hideMapFx } from '../render/effects';
 import { litEnabled, setLitEnabled } from '../render/litBake';
 import { applyBackup, autoBackup, collect, getBackup, listBackups, parseBackup, saveBackup } from './backup';
@@ -146,6 +147,7 @@ export function start(): void {
   window.addEventListener('resize', resize);
   // Vollbild: erstes Tippen schaltet es ein (wenn gewünscht); bei jedem Wechsel Größe und Einstellungen auffrischen
   initFullscreen(() => { resize(); refresh(); });
+  cineInit({ state: () => state, ui, cam, canvas, refresh, toast });
   new ResizeObserver(resize).observe(canvas);
   attachInput(canvas, () => (ui.view === 'galaxy' ? galaxyCam : cam), { onTap, onHoldStart, onHoldReady, onHoldCancel, onPress, onDrag, onDragEnd });
   const cmdLayer = document.createElement('div');
@@ -322,6 +324,7 @@ function frame(now: number): void {
   const nearV = ui.view === 'sector' ? Math.max(0, Math.min(1, (cam.zoom / (cam.fitZoom || 1) - 3) / 10)) : 0;
   if (Math.abs(nearV - lastNear) > 0.03) { lastNear = nearV; setNear(nearV); }
   if (!ui.paused && !(ui.modal && (ui.modal.type === 'welcome' || ui.modal.type === 'offline'))) step(state, dt * state.speed);
+  cinePos = cineTick(dt);
   followShip();
   zoomTick(dt);
   const c = ui.view === 'galaxy' ? galaxyCam : cam;
@@ -341,6 +344,7 @@ function frame(now: number): void {
   } else {
     finishGalaxy(ctx, false);
     renderer.draw(ctx, state, ui, cam, now, dt);
+    cineAfterDraw();
   }
   placeOrb();
   screenFx.enabled = !ui.reducedMotion;
@@ -363,6 +367,7 @@ function frame(now: number): void {
 
 /** Kamera bleibt auf dem verfolgten Schiff – auch über Sprungtore; Verschieben der Karte beendet das Folgen */
 let pannedSeen = 0;
+let cinePos: { x: number; z: number } | null = null;
 function followShip(): void {
   if (cam.panned !== pannedSeen) { pannedSeen = cam.panned; if (ui.follow) { ui.follow = undefined; dirtyUI = true; } }
   const s = ui.follow ? state.ships.find((x) => x.id === ui.follow) : undefined;
@@ -372,7 +377,8 @@ function followShip(): void {
     return;
   }
   if (s.sector !== ui.sector) { ui.sector = s.sector; dirtyUI = true; }
-  cam.followPos = { x: s.x, z: s.z + (bottomHeight() + 120) / 2 / cam.zoom };
+  // Kinoansicht: Schiff mittig mit Vorhalt in Flugrichtung (keine Leisten zu umgehen)
+  cam.followPos = cinePos ?? { x: s.x, z: s.z + (bottomHeight() + 120) / 2 / cam.zoom };
 }
 
 /** Ab diesem Verkaufswert fliegen Credits zur Anzeige */
@@ -953,6 +959,7 @@ function simHome(): typeof ui.modal {
 /** Schließt die oberste Ebene. false = nichts mehr offen */
 function goBack(): boolean {
   if (minigameBack()) return true;
+  if (cineActive()) { cineStop(); return true; }
   if (ui.modal) {
     if (ui.modal.type === 'welcome') return true;
     if (ui.modal.type === 'planPick' && ui.modal.back) { ui.modal = { type: 'planDiagram' }; needFit = true; }
@@ -1397,6 +1404,7 @@ function onClick(e: MouseEvent): void {
       case 'select-clear': ui.selection = null; ui.galaxySel = null; ui.follow = undefined; refresh(); break;
       case 'follow-stop': ui.follow = undefined; cam.followPos = null; refresh(); break;
       case 'follow': ui.follow = d.id; if (ui.panel) ui.panel = null; refresh(); break;
+      case 'cine': if (d.id) cineStart(d.id); break;
       case 'focus': {
         const kind = d.kind, id = d.id!;
         if (kind === 'station') { const st = stationById(state, id); if (st) { focusOn(st.x, st.z, st.sector); ui.selection = { kind: 'station', id }; } }

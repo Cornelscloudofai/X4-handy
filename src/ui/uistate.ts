@@ -66,6 +66,8 @@ export interface UIState {
   ledgerFilter?: LedgerFilter;
   /** Schiff, dem die Kamera folgt */
   follow?: string;
+  /** Kinoansicht läuft: Karte ohne Hilfslinien, Namen und Markierungen */
+  cine?: boolean;
   placing: { x: number; z: number; valid: boolean; msg: string; set: boolean } | null;
   /** Kampfschiff: Zielpunkt auf der Karte wählen (Flieg zu, Patrouille) */
   /** Befehlsebene für Kampfschiffe: ausgewählte Gruppe (Lasso oder Antippen), offene Befehlskugel, Befehl, der auf sein

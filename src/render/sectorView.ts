@@ -317,7 +317,11 @@ export class SectorRenderer {
     return () => { delete (self as { drawImage?: unknown }).drawImage; };
   }
 
+  private cine = false;
+  /** Mindestlänge des Schiffsbilds (Kinoansicht, verfolgtes Schiff) */
+  private heroL = 0;
   draw(ctx: CanvasRenderingContext2D, state: GameState, ui: UIState, cam: Camera, now: number, dt: number): void {
+    this.cine = !!ui.cine;
     const sec = SECTOR_MAP[ui.sector];
     const W = cam.w, H = cam.h;
     const motion = !ui.reducedMotion;
@@ -332,8 +336,10 @@ export class SectorRenderer {
     this.markers = [];
     this.density = ui.labelDensity;
 
-    this.drawHex(ctx, cam, sec.faction === 'zya' ? '#ff8a5c' : C.amber, state.sectors.includes(ui.sector), s);
-    if (state.start) this.drawIntel(ctx, cam, state, ui.sector);
+    if (!ui.cine) {
+      this.drawHex(ctx, cam, sec.faction === 'zya' ? '#ff8a5c' : C.amber, state.sectors.includes(ui.sector), s);
+      if (state.start) this.drawIntel(ctx, cam, state, ui.sector);
+    }
 
     // Felder: Gas als driftender Schleier, Gestein als Brockenwolke
     for (const f of sec.fields) {
@@ -451,8 +457,8 @@ export class SectorRenderer {
 
     // Versorgungslinien und Flugrouten
     // Kartenebenen: Warenflüsse und Handelsrouten einzeln schaltbar
-    if (ui.flows) this.drawFlows(ctx, state, ui, cam, now, motion);
-    if (ui.routes) this.drawTradeRoutes(ctx, state, ui, cam, now);
+    if (ui.flows && !ui.cine) this.drawFlows(ctx, state, ui, cam, now, motion);
+    if (ui.routes && !ui.cine) this.drawTradeRoutes(ctx, state, ui, cam, now);
 
     // Stationen
     for (const st of state.stations) {
@@ -485,14 +491,17 @@ export class SectorRenderer {
       const color = cls.role === 'fighter' ? C.fighter : cls.role === 'tug' ? C.tug : cls.role === 'miner' ? C.miner : C.trader;
       const moving = !docked && sh.phase !== 'mining' && sh.path.length > 0;
       // Angedockte Schiffe liegen im Dock – nicht über dem Stationssymbol zeichnen (ausgewählte bleiben sichtbar)
-      if (docked && sh.id !== selShip && state.stations.some((x) => x.sector === sec.id && Math.hypot(x.x - sh.x, x.z - sh.z) < 8)) continue;
+      if (docked && sh.id !== selShip && sh.id !== ui.follow && state.stations.some((x) => x.sector === sec.id && Math.hypot(x.x - sh.x, x.z - sh.z) < 8)) continue;
       if (!docked) {
         this.trail(sh.id, sec.id, sh.x, sh.z, dt);
-        this.drawTrail(ctx, cam, sh.id, color, 0.55, shipS);
+        if (!ui.cine) this.drawTrail(ctx, cam, sh.id, color, 0.55, shipS);
       }
       if (sh.phase === 'mining') this.drawMining(ctx, sh, sx, sy, cam, motion ? now : 0, shipS, dt);
       const size = (cls.size === 'XL' ? 8 : cls.size === 'L' ? 6.5 : cls.size === 'M' ? 5 : 4) * shipS;
+      // Kinoansicht: das verfolgte Schiff ist Hauptdarsteller und groß im Bild (sonst maßstabsgetreu zu den Stationen)
+      this.heroL = ui.cine && sh.id === ui.follow ? Math.min(cam.w, cam.h) * 0.22 : 0;
       const drawn = this.drawShip(ctx, sh.cls, sx, sy, sh.heading, size, color, docked ? 0.55 : 1, moving, motion ? now : 0, hashStr(sh.id));
+      this.heroL = 0;
       if (sh.id === selShip) this.selectionRing(ctx, sx, sy, 10 + drawn, now, color);
       // Kampfschiff beschädigt: kleiner Hüllenbalken
       if (sh.hp != null && sh.hp < 1) {
@@ -702,7 +711,7 @@ export class SectorRenderer {
     // Effekte (Funken, Splitter, Gas)
     this.fx.draw(ctx, cam, sec.id, s);
 
-    this.flushLabels(ctx, rel, ui.labelDensity);
+    if (!ui.cine) this.flushLabels(ctx, rel, ui.labelDensity);
 
     // Schwebende Texte (Verkäufe)
     // Ein- und Ausgaben folgen dem Regler „Beschriftung“ – herausgezoomt standardmäßig ausgeblendet
@@ -1126,7 +1135,7 @@ export class SectorRenderer {
     const issues = stationIssues(st);
     if (issues.length) {
       const o = detail ? Math.min(reach * 0.75, 70) : 12 * s + 4;
-      this.problemMarkers(ctx, st, issues, sx, sy, o, now, rel, detail ? reach : 14 * s + 3);
+      if (!this.cine) this.problemMarkers(ctx, st, issues, sx, sy, o, now, rel, detail ? reach : 14 * s + 3);
     }
   }
 
@@ -2181,7 +2190,7 @@ export class SectorRenderer {
     // KI-Bild im selben Maßstab wie die Stationsmodule: ein S-Schiff passt auf einen S-Landeplatz des Andockmoduls,
     // ein M-Schiff auf einen M-Platz; L rund 3,5-mal so lang wie M. Ist es dafür noch zu klein, zeigt die Karte das
     // Symbol und blendet beim Heranzoomen weich zum Bild über.
-    const L = sprite ? shipLength(SHIP_MAP[cls]?.size ?? 'M', this.lastZoom) : 0;
+    const L = sprite ? Math.max(this.heroL, shipLength(SHIP_MAP[cls]?.size ?? 'M', this.lastZoom)) : 0;
     const t = sprite ? Math.max(0, Math.min(1, (L - SPRITE_MIN) / SPRITE_FADE)) : 0;
     if (sprite && t < 1) {
       // noch zu klein fürs Bild: kleiner Marker (je Klasse etwas größer), damit nichts größer wirkt als es ist

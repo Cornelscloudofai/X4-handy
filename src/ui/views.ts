@@ -324,6 +324,7 @@ function shipLine(state: GameState, s: Ship, following: boolean): string {
     <div class="il-txt"><b>${esc(s.name)}</b><small>${esc(c.combat ? combatOrderText(state, s.combat) : s.status)}</small></div>
     ${meter ? `<div class="il-meter">${meter}</div>` : ''}
     <button class="il-btn ${following ? 'on' : ''}" ${act(following ? 'follow-stop' : 'follow', { id: s.id })} aria-label="${following ? 'Nicht mehr folgen' : 'Folgen'}">${icon('target', 18)}</button>
+    <button class="il-btn" ${act('cine', { id: s.id })} aria-label="Kinoansicht">${icon('play', 18)}</button>
     <button class="il-btn" ${act('open-ship', { id: s.id })} aria-label="Infoblatt">${icon('info', 18)}</button>
     <button class="il-btn" ${act('select-clear')} aria-label="Schließen">${icon('close', 18)}</button></div>`;
 }
