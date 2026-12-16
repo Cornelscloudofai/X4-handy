@@ -6,8 +6,7 @@ Takt-Effekte sind längst umgesetzt).
 
 1. **Auf dem Gerät nachmessen** – Bildrate und Wirkung der neuen Grafikkarten-Teile (Kampf, Sektor-, Sektorenkarte);
    danach Stärken abstimmen.
-2. **Sektorkarte: Effekte auf die Grafikkarte** – Funken, Explosionen und Triebwerksschweife als Teilchen; nahe Sonne
-   und Explosionen strahlen Stationen und Schiffe an.
+2. ~~**Sektorkarte: Effekte auf die Grafikkarte**~~ – erledigt (Teilchen); Anstrahlen zurückgestellt.
 3. **Andere Minispiele** nur, wo es ruckelt (dieselben Bausteine).
 4. **Mods: Testwerte zurücknehmen** (`MOD_TEST` in `src/minigames/mods.ts` ist noch an).
 5. **Schwerkraftquellen im Kampf** (alles driftet, Raketen werden abgelenkt) – noch nicht gebaut.

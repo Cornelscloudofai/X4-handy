@@ -40,6 +40,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Kartenteilchen auf WebGL
+**Was:** Funkenregen (Modul fertig, Schiff vom Stapel), Sprungblitze an Toren, Schweißfunken, Gesteinsbröckchen und
+Gasfäden der Sektorkarte zeichnet jetzt die Teilchen-Ebene der Grafikkarte (dieselbe wie im Kampf): Funken als
+glühende Schweife, weiche Lichtblitze und Ringe.
+**Warum:** Roadmap Punkt 2. Viele aufaddierte Leuchtteilchen sind in Safaris 2D teuer.
+**Weg:** Eigene FxGL-Instanz je Kartenfläche über der 2D-Fläche; Teilchen in Bildschirmkoordinaten umgerechnet
+(Lebensdauer läuft dort aufwärts). In der Sektorenkarte ausgeblendet. Das „Anstrahlen“ von Stationen auf der Karte
+zurückgestellt: dort gibt es kaum Lichtquellen, die das rechtfertigen.
+
 ## 2026-12-16 – Vollbild
 **Was:** Schalter „Vollbild“ in Einstellungen → Darstellung: blendet Browserleiste, Tabs und am PC die Taskleiste aus.
 Eingeschaltet (Standard) schaltet das erste Tippen nach dem Laden das Vollbild ein. Auf dem iPhone (kennt kein

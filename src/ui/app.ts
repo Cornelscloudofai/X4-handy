@@ -38,6 +38,7 @@ import { initInstall, installApp } from './install';
 import { openFeedback } from './feedback';
 import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstStep } from './intro';
 import { initFullscreen, toggleFullscreen } from './fullscreen';
+import { hideMapFx } from '../render/effects';
 import { applyBackup, autoBackup, collect, getBackup, listBackups, parseBackup, saveBackup } from './backup';
 import { dailyOpts, minigameBack, minigameOpen, openMinigame, preloadMinigames, setMinigameFeedback, type MiniKind, type MiniOpts } from '../minigames/host';
 import { unlocked } from '../minigames/records';
@@ -335,6 +336,7 @@ function frame(now: number): void {
     drawGalaxy(ctx, state, galaxyCam, ui.galaxySel, ui.sector, now);
     drawScouts(ctx, state, galaxyCam, now);
     finishGalaxy(ctx, true);
+    hideMapFx(canvas);
   } else {
     finishGalaxy(ctx, false);
     renderer.draw(ctx, state, ui, cam, now, dt);

@@ -2,6 +2,30 @@
 // Gesteinssplitter und Gas-Sog beim Abbau. Alle Teilchen leben in Weltkoordinaten und bleiben so an ihrem Ort.
 import type { Camera } from './camera';
 import { rgba } from './sprites';
+import { FxGL } from '../minigames/fxGL';
+import type { Particle as GLParticle } from '../minigames/common';
+
+/** Teilchen-Ebene der Grafikkarte über der Karte (je 2D-Fläche eine); null: kein WebGL 2 */
+const LAYERS = new WeakMap<HTMLCanvasElement, FxGL | null>();
+function layerOf(c2: HTMLCanvasElement): FxGL | null {
+  const parent = c2.parentElement;
+  if (!parent || typeof document === 'undefined') return null;
+  let g = LAYERS.get(c2);
+  if (g === undefined || (g && !g.ok)) { g = FxGL.create(); LAYERS.set(c2, g); }
+  if (!g) return null;
+  if (c2.nextSibling !== g.canvas) {
+    g.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none';
+    g.canvas.dataset.gl = 'oben';
+    parent.insertBefore(g.canvas, c2.nextSibling);
+  }
+  g.canvas.style.visibility = '';
+  return g;
+}
+/** Teilchen-Ebene der Karte ausblenden (andere Ansichten) */
+export function hideMapFx(c2: HTMLCanvasElement): void {
+  const g = LAYERS.get(c2);
+  if (g) g.canvas.style.visibility = 'hidden';
+}
 
 interface Particle {
   sector: string;
@@ -100,12 +124,16 @@ export class Effects {
     else if (this.ps.some((p) => p.life <= 0)) this.ps = this.ps.filter((p) => p.life > 0);
   }
 
+  private glList: GLParticle[] = [];
+
   draw(ctx: CanvasRenderingContext2D, cam: Camera, sector: string, scale: number): void {
     this.zoom = cam.zoom;
     this.scale = scale;
-    if (!this.ps.length) return;
     // Herausgezoomt dezent: kleiner und blasser
     const dim = Math.max(0.45, Math.min(1, scale));
+    const gl = layerOf(ctx.canvas);
+    if (gl) { this.drawGL(gl, ctx, cam, sector, scale, dim); return; }
+    if (!this.ps.length) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const p of this.ps) {
@@ -183,5 +211,41 @@ export class Effects {
       }
     }
     ctx.restore();
+  }
+
+  /**
+   * Auf der Grafikkarte: dieselben Teilchen als leuchtende Funken mit Schweif, weiche Lichtblitze, Ringe, Bröckchen;
+   * Bildschirmkoordinaten (CSS-Pixel), die Ebene rechnet in Gerätepixel um
+   */
+  private drawGL(gl: FxGL, ctx: CanvasRenderingContext2D, cam: Camera, sector: string, scale: number, dim: number): void {
+    const list = this.glList;
+    let n = 0;
+    const z = cam.zoom;
+    for (const p of this.ps) {
+      if (p.sector !== sector || p.life <= 0) continue;
+      const [sx, sy] = cam.toScreen(p.x, p.z);
+      if (sx < -40 || sy < -40 || sx > cam.w + 40 || sy > cam.h + 40) continue;
+      const t = p.life / p.max;
+      let kind: GLParticle['kind'] = 'dot', size = Math.max(0.5, p.size * scale), vx = 0, vy = 0, alpha = dim, solid = false;
+      if (p.kind === 'flash') { kind = 'flash'; size = p.size * Math.max(0.6, scale) * 0.75; }
+      else if (p.kind === 'ring') { kind = 'ring'; size = p.size * scale * 1.3; alpha = dim * 0.9; }
+      else if (p.kind === 'spark') { kind = 'spark'; size = Math.max(0.7, p.size * scale) * 1.8; vx = p.vx * z * 2; vy = p.vz * z * 2; }
+      else if (p.kind === 'chunk') { kind = 'chunk'; size = Math.max(0.6, p.size * Math.min(1.2, scale) * 1.6); solid = true; alpha = 1; }
+      else if (p.kind === 'wisp' && p.tx !== undefined && p.tz !== undefined) {
+        // Gasfaden: zum Sammler hin gestreckt, weich ein- und ausgeblendet
+        const [ex, ey] = cam.toScreen(p.tx, p.tz);
+        const dx = ex - sx, dy = ey - sy, d = Math.hypot(dx, dy) || 1, len = Math.min(d, 10 * Math.min(1.2, scale) + 4);
+        kind = 'spark'; size = p.size * Math.min(1.2, scale) * 1.6; vx = (dx / d) * len / 0.03; vy = (dy / d) * len / 0.03;
+        alpha = Math.sin(Math.min(1, 1 - t) * Math.PI) * 0.7 * dim;
+      }
+      const q = (list[n] ??= { x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, size: 1, color: '#fff', kind: 'dot', rot: 0, vr: 0, drag: 0 });
+      // Lebensdauer läuft auf der Ebene aufwärts (0 … max)
+      q.x = sx; q.y = sy; q.vx = vx; q.vy = vy; q.life = p.max - p.life; q.max = p.max; q.size = size; q.color = p.color;
+      q.kind = kind; q.rot = p.rot ?? 0; q.solid = solid; q.alpha = alpha; q.seed = (p.size * 7.31) % 1; q.tone = 0;
+      n++;
+    }
+    list.length = n;
+    const k = ctx.getTransform().a || 1;
+    gl.render(list, new DOMMatrix([k, 0, 0, k, 0, 0]), ctx.canvas.width, ctx.canvas.height);
   }
 }
