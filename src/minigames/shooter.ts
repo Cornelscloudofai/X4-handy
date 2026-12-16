@@ -9531,7 +9531,7 @@ export class ShooterGame implements MiniGame {
 
   /** Ionenwolken zeichnen: türkiser, wabernder Schleier mit feinen Funken (k: Stärke, im Nebel schwächer) */
   private drawIons(ctx: CanvasRenderingContext2D, k = 1): void {
-    if (!this.ions.length) return;
+    if (!this.ions.length || this.glShots) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const c of this.ions) {
@@ -9560,7 +9560,7 @@ export class ShooterGame implements MiniGame {
 
   /** Kettenblitze zeichnen: weiter blauer Schein, heller Kern, weißer Faden (k: Stärke, im Nebel schwächer) */
   private drawZaps(ctx: CanvasRenderingContext2D, k = 1): void {
-    if (!this.zaps.length) return;
+    if (!this.zaps.length || this.glShots) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineJoin = 'round';
@@ -11217,6 +11217,8 @@ export class ShooterGame implements MiniGame {
     }
     for (const e of this.enemies) {
       if (!e.beamT || e.beamT <= 0) continue;
+      // feuernde Strahlen mit Effekt-Ebene dort (boltFrame); die Ladelinie bleibt hier
+      if (this.glShots && e.beamT <= (e.beamDur ?? LASER_FIRE)) continue;
       const c = Math.cos(e.beamA!), sn = Math.sin(e.beamA!);
       const ex = e.x + c * (e.beamCut ?? beamLen(e)), ey = e.y + sn * (e.beamCut ?? beamLen(e));
       ctx.beginPath();
@@ -12976,7 +12978,7 @@ export class ShooterGame implements MiniGame {
    * klein gezoomt bleibt er knapp sichtbar
    */
   private drawEngineGlows(ctx: CanvasRenderingContext2D, k: number): void {
-    if (k <= 0.01) return;
+    if (k <= 0.01 || this.glShots) return;
     const kh = this.side === 'khaak', z = this.zoom;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -13027,7 +13029,7 @@ export class ShooterGame implements MiniGame {
       ctx.drawImage(img, f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
     }
     // Kyon-Strahlen leuchten durch den Dunst
-    for (const e of this.enemies) if (e.beamDur && e.beamT && e.beamT <= e.beamDur) this.drawKyonBeam(ctx, e, this.time, 0.35 + this.fog, true);
+    if (!this.glShots) for (const e of this.enemies) if (e.beamDur && e.beamT && e.beamT <= e.beamDur) this.drawKyonBeam(ctx, e, this.time, 0.35 + this.fog, true);
     // Triebwerke der Jäger und Späher: als leuchtende Punkte auch im Nebel zu sehen
     this.drawEngineGlows(ctx, this.fog);
     this.drawIons(ctx, 0.5 * this.fog);
@@ -13309,6 +13311,52 @@ export class ShooterGame implements MiniGame {
       // Standard: Spur nach Tempo, Kern und Hof nach Kaliber; Flakgranate mit langer, warmer Spur
       const L = b.pflak ? 30 : Math.max(b.from === 'p' ? 16 : 11, Math.min(36, v * 0.016));
       put(b.x, b.y, ang, L, b.w * 0.5, b.w * (b.pflak ? 2.2 : 1.6) + 1, 0, sd, b.color, 1);
+    }
+    // Laser (Xenon) und Kyon-Strahlen (Kha'ak): breiter Schein, flackernder Kern; Kyon mit Energiekugeln, die zum Ziel
+    // fließen, und gleißendem Austritt am Turm
+    const kh = this.side === 'khaak', t = this.time;
+    for (const e of this.enemies) {
+      if (!e.beamT || e.beamT <= 0 || e.beamT > (e.beamDur ?? LASER_FIRE)) continue;
+      const a = e.beamA!, c = Math.cos(a), sn = Math.sin(a), x0 = e.x + c * 26, y0 = e.y + sn * 26;
+      const L = Math.max(0, (e.beamCut ?? beamLen(e)) - 26), x1 = x0 + c * L, y1 = y0 + sn * L;
+      if (e.beamDur) {
+        const env = Math.min(1, e.beamT / 0.15, (e.beamDur - e.beamT) / 0.1), fl = (e.beamK ?? 1) > 1 ? 1.3 : 1;
+        if (env <= 0) continue;
+        seg(x0, y0, x1, y1, 1.2 + 2.2 * fl, 18 * fl, e.x * 0.01, '#a855f7', env * 1.1);
+        seg(x0, y0, x1, y1, 1.6 * fl, 5 * fl, e.y * 0.01, '#c98cff', env);
+        const gap = 170, off = (t * 1250 + e.x * 3) % gap;
+        for (let d = off; d < L; d += gap) {
+          const px = x0 + c * d, py = y0 + sn * d;
+          if (px > vx0 && px < vx1 && py > vy0 && py < vy1) put(px, py, a, 0, 2.6, 9, 2, d * 0.001, '#d7a8ff', env * (0.7 + 0.3 * Math.sin(d * 0.05 + t * 9)));
+        }
+        put(x0, y0, a, 0, 6 * fl, 16 * fl, 2, 0.5, '#d7a8ff', env);
+      } else {
+        const k = Math.min(1, e.beamT / 0.12, (LASER_FIRE - e.beamT) / 0.06);
+        seg(x0, y0, x1, y1, 1.6, 6, e.x * 0.01, kh ? '#c98cff' : '#ff7a84', k * 1.1);
+        put(x0, y0, a, 0, 4, 10, 2, 0.2, kh ? '#c98cff' : '#ff7a84', k);
+      }
+    }
+    // Triebwerke der Jäger und Späher: heller Kern, Leuchtspur gegen die Flugrichtung (Länge nach Tempo)
+    const engCol = kh ? '#b45cff' : this.side === 'xenon' ? '#ff4a5a' : '#ff9a4a';
+    for (const e of this.enemies) {
+      if (!FIGHTERS.has(e.kind) || e.kind === 'm' || e.parent || e.x < vx0 || e.x > vx1 || e.y < vy0 || e.y > vy1) continue;
+      const c = Math.cos(e.ang), s2 = Math.sin(e.ang), tx = e.x - c * e.r * 0.8, ty = e.y - s2 * e.r * 0.8;
+      const v = Math.hypot(e.vx, e.vy), a = (kh ? 0.95 : 0.7) * (0.6 + 0.4 * Math.min(1, v / 150));
+      const w = Math.max(e.r * 0.16, 0.8 / this.zoom);
+      put(tx, ty, v > 20 ? Math.atan2(e.vy, e.vx) : e.ang, v > 20 ? Math.min(v * 0.14, 44) : 0, w, Math.max(e.r * 0.55, 2 / this.zoom), 0, 0, engCol, a);
+    }
+    // Ionenschleier
+    for (const io of this.ions) {
+      const life = Math.min(1, io.t / 0.5) * Math.min(1, (ION_T - io.t) / 0.15 + 0.3);
+      put(io.x, io.y, 0, 0, 0, ION_R * 1.05, 4, io.seed % 1, [0.47, 1, 0.94], life * 0.8);
+    }
+    // Kettenblitze: gezackte Pfade als Strahlstücke, Verästelungen schwächer; Einschläge als Lichtpunkt
+    for (const z of this.zaps) {
+      const u = z.t / z.max, a = u ** 0.6 * (0.7 + 0.3 * Math.abs(Math.sin(u * 19)));
+      const col = z.emp ? '#5ae6f0' : '#7aa8ff', lw = Math.max(1, 0.6 / this.zoom);
+      for (const [list, cw, hw, al] of [[z.paths, 0.9, 3.2, 1], [z.fil, 0.5, 1.8, a * 0.55], [z.forks, 0.45, 1.6, a * 0.7]] as const)
+        for (const p of list) for (let i = 1; i < p.length; i++) seg(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], cw * lw, hw * lw, i * 0.37, col, a * al);
+      for (const [x, y] of z.hits) put(x, y, 0, 0, 3 + 2 * u, 9 + 5 * u, 2, 0.4, col, a);
     }
     // Raketen: kurzer, heißer Abgasschweif hinter dem Rumpf
     for (const m of this.missiles) {

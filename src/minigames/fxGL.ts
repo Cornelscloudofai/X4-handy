@@ -464,7 +464,7 @@ void main() {
 /**
  * Geschosse und Strahlen: je Instanz Kopf (x, y), Richtung, Spurlänge, Kern- und Hofbreite, Art, Zufall, Farbe, Stärke.
  * Arten: 0 Leuchtspur (weißglühender Kern, farbiger Hof, Spur verblasst nach hinten), 1 Flammenzunge, 2 Plasmakugel,
- * 3 Strahl (gleichmäßig über die Länge, flackert)
+ * 3 Strahl (gleichmäßig über die Länge, flackert), 4 Ionenschleier (wabernde Wolke mit feinen Entladungen, Radius = Hof)
  */
 export const BOLT_STRIDE = 12;
 const VS_BOLT = `#version 300 es
@@ -479,7 +479,7 @@ flat out vec4 vA;
 flat out vec4 vB;
 flat out vec4 vC;
 void main() {
-  float ext = aB.y * 3.5 + aB.x * 2.5;
+  float ext = aB.z > 3.5 ? aB.y : aB.y * 3.5 + aB.x * 2.5;
   vec2 l = vec2(mix(-aA.w - ext, ext, aCorner.x * 0.5 + 0.5), aCorner.y * ext);
   float c = cos(aA.z), s = sin(aA.z);
   vec2 w = aA.xy + vec2(l.x * c - l.y * s, l.x * s + l.y * c);
@@ -506,6 +506,19 @@ void main() {
   int k = int(vB.z + 0.5);
   vec3 col = vC.rgb, hot = vec3(1.0, 0.97, 0.9);
   float x = vL.x, y = vL.y;
+  if (k == 4) {
+    // Ionenschleier: langsam wabernde, türkise Wolke; feine helle Adern ziehen hindurch
+    float r = length(vL) / hw;
+    if (r > 1.0) { o = vec4(0.0); return; }
+    vec2 q = vL / hw * 2.2;
+    float n = fbm(q + vec2(uTime * 0.35 + seed * 7.0, -uTime * 0.28));
+    float n2 = fbm(q * 1.7 - vec2(uTime * 0.5, seed * 3.0));
+    float body = smoothstep(1.0, 0.25, r) * (0.35 + 0.9 * n);
+    float vein = pow(1.0 - abs(n2 - 0.5) * 2.0, 18.0) * smoothstep(1.0, 0.4, r);
+    vec3 c = col * body * 0.6 + mix(col, hot, 0.5) * vein * 0.6;
+    o = vec4(c * al, 0.0);
+    return;
+  }
   if (k == 2) {
     // Plasmakugel: heißer Kern, wabernder Hof
     float r = length(vL), ang = atan(y, x);

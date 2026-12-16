@@ -37,6 +37,16 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Strahlen, Triebwerke, Ionenschleier und Kettenblitze auf WebGL
+**Was:** Laser- und Kyon-Strahlen (mit fließenden Energiekugeln und gleißendem Austritt), Triebwerksglühen der Jäger,
+Ionenschleier (jetzt wabernde Wolke mit feinen Entladungsadern) und Kettenblitze zeichnet die Grafikkarte. Damit läuft
+der Kampf bis auf Schiffsbilder, Ladelinien und Anzeigen ganz auf der Grafikkarte.
+**Warum:** Nächster Schritt nach den Geschossen; im Nebel wurden diese Effekte zusätzlich ein zweites Mal in 2D über
+den Dunst gemalt.
+**Weg:** Alles als weitere Einträge im Geschoss-Programm (`boltFrame`), neue Art 4 „Ionenschleier“ (fbm-Wolke). Der
+zweite 2D-Durchgang über dem Nebel entfällt mit Effekt-Ebene: der Nebel streut ihr Licht selbst (Lichtquellen waren
+schon gesammelt). Ladelinien (gestrichelt) bleiben 2D – das ist Anzeige, kein Licht.
+
 ## 2026-12-16 – Leuchteffekte im Kampf auf WebGL, Rümpfe werden angestrahlt
 **Was:** Geschosse, Lanzen, Strahlentürme und Raketenschweife zeichnet jetzt die Grafikkarte: weißglühender Kern,
 farbiger Hof, Spur, die nach hinten verblasst und mit dem Tempo länger wird; Reißzahn als flackernde Flammenzunge
