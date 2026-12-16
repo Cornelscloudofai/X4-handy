@@ -7,6 +7,18 @@ import { BG_IMAGES } from './bgImages';
 import { stationAlerts } from '../engine/analysis';
 import { SCOUT_HOP, scouts } from '../engine/explore';
 import { drawBlurred } from './canvasFx';
+import { hideBelow } from '../minigames/bgGL';
+import { galaxyLayer, hideGalaxyLayer, type GalaxyGL } from './galaxyGL';
+
+/** Bild dieser Karte auf der Grafikkarte (null: 2D wie bisher) */
+let glFrame: { g: GalaxyGL; a: HTMLCanvasElement | null; b: HTMLCanvasElement | null; mix: number; k: number; cam: Camera; now: number } | null = null;
+const rgbCache = new Map<string, [number, number, number]>();
+/** „63,200,190“ → 0–1 */
+function rgb01(t: string): [number, number, number] {
+  let v = rgbCache.get(t);
+  if (!v) { const [r, g, b] = t.split(',').map(Number); v = [r / 255, g / 255, b / 255]; rgbCache.set(t, v); }
+  return v;
+}
 
 const FONT = '"Chakra Petch", "Barlow", system-ui, sans-serif';
 export const GALAXY_HEX = 100;
@@ -138,6 +150,19 @@ export function drawGalaxyBackdrop(ctx: CanvasRenderingContext2D, cam: Camera, n
   const cur = Math.floor(now / period) % n;
   const t = (now % period) - BG_HOLD;
   const a = backdrop(cur, cam.w, cam.h);
+  // Grafikkarte: Hintergrund, Sechsecke und Verbindungen auf eigener Ebene unter der 2D-Fläche (die bleibt durchsichtig)
+  const g = galaxyLayer(ctx.canvas);
+  if (g) {
+    hideBelow(ctx.canvas);
+    g.begin();
+    let b: HTMLCanvasElement | null = null, mix = 0;
+    if (n > 1 && t > 0) { b = backdrop((cur + 1) % n, cam.w, cam.h); const f = t / BG_FADE; mix = f * f * (3 - 2 * f); }
+    if (n > 1) backdrop((cur + 1) % n, cam.w, cam.h);
+    glFrame = { g, a, b, mix, k: ctx.getTransform().a || 1, cam, now };
+    ctx.clearRect(0, 0, cam.w, cam.h);
+    return;
+  }
+  glFrame = null;
   ctx.fillStyle = '#01040a';
   ctx.fillRect(0, 0, cam.w, cam.h);
   if (a) ctx.drawImage(a, 0, 0, cam.w, cam.h);
@@ -160,6 +185,7 @@ export function drawGalaxyBackdrop(ctx: CanvasRenderingContext2D, cam: Camera, n
  * Verbindungslinien von Rand zu Rand: eigene türkis mit Verkehr, fremde zart, ins Unerforschte gestrichelt.
  */
 export function drawGalaxy(ctx: CanvasRenderingContext2D, state: GameState, cam: Camera, selected: string | null, current: string, now: number): void {
+  if (glFrame) { drawGalaxyGL(ctx, glFrame, state, cam, selected, current, now); return; }
   const known = new Set<string>(state.sectors);
   for (const id of state.sectors) for (const l of SECTOR_MAP[id].links) known.add(l);
   for (const st of state.stations) known.add(st.sector);
@@ -386,8 +412,14 @@ export function drawScouts(ctx: CanvasRenderingContext2D, state: GameState, cam:
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(ang + Math.PI / 2);
-    ctx.shadowColor = 'rgba(63,224,197,0.95)';
-    ctx.shadowBlur = 8;
+    if (glFrame) {
+      // Leuchten auf der Grafikkarte statt shadowBlur
+      const k = glFrame.k;
+      glFrame.g.line([(x) * k, (y) * k, 2.5 * k, 0, 0, 5 * k, 2, 0, 63 / 255, 224 / 255, 197 / 255, 0.9, 0, 0, 1, 0], true);
+    } else {
+      ctx.shadowColor = 'rgba(63,224,197,0.95)';
+      ctx.shadowBlur = 8;
+    }
     ctx.fillStyle = '#bff7ec';
     ctx.beginPath();
     ctx.moveTo(0, -6);
@@ -398,6 +430,117 @@ export function drawScouts(ctx: CanvasRenderingContext2D, state: GameState, cam:
     ctx.fill();
     ctx.restore();
   });
+}
+
+/** Karte des Grafikkarten-Bilds übergeben (nach drawGalaxy und drawScouts) bzw. die Ebene in anderen Ansichten ausblenden */
+export function finishGalaxy(ctx: CanvasRenderingContext2D, show: boolean): void {
+  if (!show) { glFrame = null; hideGalaxyLayer(ctx.canvas); return; }
+  if (!glFrame) return;
+  const { g, a, b, mix, k, cam, now } = glFrame;
+  g.render(ctx.canvas.width, ctx.canvas.height, k, a, b, mix, cam.x * cam.zoom * k, cam.z * cam.zoom * k, now / 1000);
+}
+
+/** Wie drawGalaxy, aber Flächen, Ränder, Leuchten und Verbindungen als Instanzen für die Grafikkarte; Schrift in 2D */
+function drawGalaxyGL(ctx: CanvasRenderingContext2D, F: NonNullable<typeof glFrame>, state: GameState, cam: Camera, selected: string | null, current: string, now: number): void {
+  const { g, k } = F;
+  const known = new Set<string>(state.sectors);
+  for (const id of state.sectors) for (const l of SECTOR_MAP[id].links) known.add(l);
+  for (const st of state.stations) known.add(st.sector);
+  const rr = GALAXY_HEX * cam.zoom * 0.8;
+  const warnAt = new Set(state.stations.filter((st) => stationAlerts(state, st).length).map((st) => st.sector));
+  const nodes = mapNodes(state);
+  const onMap = new Set(nodes.map((n) => n.id));
+  for (const n of nodes) if (n.frontier || revealAll) known.add(n.id);
+  const ring = (x: number, y: number, r: number, w: number, c: [number, number, number], a: number) => g.line([x * k, y * k, r * k, 0, w * k, 1.5 * k, 1, 0, c[0], c[1], c[2], a, 0, 0, 1, 0]);
+  // Verbindungen: Kurve in Stücke zerlegt (lückenlos), Weg entlang der Kurve für Striche und Verkehr
+  const drawn = new Set<string>();
+  const SEG = 18;
+  for (const s of nodes) {
+    for (const l of s.links) {
+      const pair = s.id < l ? `${s.id}|${l}` : `${l}|${s.id}`;
+      if (!onMap.has(l) || drawn.has(pair)) continue;
+      drawn.add(pair);
+      const a = sectorCenter(s.id), b = sectorCenter(l);
+      const [ax, ay] = cam.toScreen(a.x, a.z), [bx, by] = cam.toScreen(b.x, b.z);
+      const d = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / d, uy = (by - ay) / d;
+      const off = rr * 0.87;
+      const x1 = ax + ux * off, y1 = ay + uy * off, x2 = bx - ux * off, y2 = by - uy * off;
+      const far = Math.hypot(b.x - a.x, b.z - a.z) > GALAXY_HEX * 2.1;
+      const bend = far ? d * 0.08 * (s.id < l ? 1 : -1) : 0;
+      const mx = (x1 + x2) / 2 - uy * bend, my = (y1 + y2) / 2 + ux * bend;
+      const along = (t: number): [number, number] => [(1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * mx + t * t * x2, (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * my + t * t * y2];
+      const mine = state.sectors.includes(s.id) || state.sectors.includes(l);
+      const hidden = !known.has(s.id) || !known.has(l);
+      const [w, glow, style, col, al]: [number, number, number, [number, number, number], number] = mine && !hidden
+        ? [2, 4, 2, [120 / 255, 240 / 255, 220 / 255], 0.9]
+        : hidden ? [1.2, 0.01, 1, [170 / 255, 190 / 255, 210 / 255], 0.35] : [1.4, 1.5, 0, [1, 215 / 255, 160 / 255], 0.55];
+      const pts: [number, number][] = [];
+      for (let i = 0; i <= SEG; i++) pts.push(along(i / SEG));
+      let L = 0;
+      for (let i = 1; i <= SEG; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      let acc = 0;
+      const seed = ((s.q + s.r) * 0.37) % 1;
+      for (let i = 1; i <= SEG; i++) {
+        const [p0x, p0y] = pts[i - 1], [p1x, p1y] = pts[i];
+        g.line([p0x * k, p0y * k, p1x * k, p1y * k, w * k, glow * k, 0, style, col[0], col[1], col[2], al, acc * k, L * k, 1, seed]);
+        acc += Math.hypot(p1x - p0x, p1y - p0y);
+      }
+      const ec: [number, number, number] = mine && !hidden ? [160 / 255, 250 / 255, 235 / 255] : hidden ? [170 / 255, 190 / 255, 210 / 255] : [1, 220 / 255, 170 / 255];
+      for (const [x, y] of [[x1, y1], [x2, y2]]) ring(x, y, 2.4, 1, ec, mine && !hidden ? 0.9 : hidden ? 0.35 : 0.65);
+    }
+  }
+  // Gefundene Torsignaturen: wandernde Striche ins Unbekannte, am Ende ein pulsierendes Signal
+  for (const sig of state.frontier?.signatures ?? []) {
+    const [from, to] = sig.split('>');
+    if (!onMap.has(from) || onMap.has(to) || !FRONTIER_MAP[to]) continue;
+    const a = sectorCenter(from), b = sectorCenter(to);
+    const [ax, ay] = cam.toScreen(a.x, a.z), [bx, by] = cam.toScreen(b.x, b.z);
+    const d = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / d, uy = (by - ay) / d;
+    const x1 = ax + ux * rr * 0.87, y1 = ay + uy * rr * 0.87, x2 = bx - ux * rr * 0.5, y2 = by - uy * rr * 0.5;
+    const L = Math.hypot(x2 - x1, y2 - y1);
+    g.line([x1 * k, y1 * k, x2 * k, y2 * k, 1.3 * k, 0.01, 0, 3, 160 / 255, 210 / 255, 1, 0.6, 0, L * k, 0.08, 0]);
+    const p = (now % 2400) / 2400;
+    ring(x2, y2, 3 + p * 14, 1.2, [170 / 255, 215 / 255, 1], 0.6 * (1 - p));
+    g.line([x2 * k, y2 * k, 1.6 * k, 0, 0, 4 * k, 2, 0, 200 / 255, 230 / 255, 1, 0.85, 0, 0, 1, 0]);
+  }
+  // Sechsecke (Fläche, Rand, Leuchten, Auswahl in einem Shader), darüber die Namen
+  for (const s of nodes) {
+    const c = sectorCenter(s.id);
+    const [cx, cy] = cam.toScreen(c.x, c.z);
+    if (cx < -rr * 1.5 || cy < -rr * 1.5 || cx > cam.w + rr * 1.5 || cy > cam.h + rr * 1.5) continue;
+    const owned = state.sectors.includes(s.id);
+    const visible = known.has(s.id);
+    const [tr, tg, tb] = rgb01(tintOf(s.id));
+    const ox = Math.cos(s.q * 2.1 + s.r) * rr * 0.45, oy = Math.sin(s.q * 1.3 - s.r) * rr * 0.4;
+    const warn = warnAt.has(s.id);
+    const st = (visible ? 1 : 0) | (owned ? 2 : 0) | (warn ? 4 : 0) | (s.id === selected ? 8 : 0) | (s.id === current ? 16 : 0);
+    const bc = warn ? [1, 154 / 255, 90 / 255] : [63 / 255, 224 / 255, 197 / 255];
+    g.hex([cx * k, cy * k, rr * k, 30 * k, ox * k, oy * k, owned ? 0.42 : 0.28, ((s.q * 0.618 + s.r * 0.414) % 1 + 1) % 1, tr, tg, tb, st, bc[0], bc[1], bc[2], 0]);
+    if (!visible) continue;
+    // Name, klein und gesperrt; weicher Schatten darunter auf der Grafikkarte statt shadowBlur
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const fs = Math.max(8, Math.min(12, rr / 7));
+    ctx.font = `600 ${fs}px ${FONT}`;
+    ctx.letterSpacing = `${(fs * 0.16).toFixed(1)}px`;
+    const text = s.name.toUpperCase(), tw = Math.min(rr * 1.5, ctx.measureText(text).width);
+    g.line([cx * k, (cy + rr * 0.12) * k, (tw / 2 + fs * 0.6) * k, fs * 0.95 * k, 0, 0, 3, 0, 0, 0, 0, 0.6, 0, 0, 1, 0], true);
+    ctx.fillStyle = owned ? 'rgba(225,255,248,0.98)' : 'rgba(225,232,240,0.78)';
+    fitText(ctx, text, cx, cy + rr * 0.12, rr * 1.5);
+    ctx.restore();
+    // Hier bist du: kleiner Winkel
+    if (s.id === current) {
+      const ty = cy - rr * 0.42 + Math.sin(now / 600) * 1.5;
+      ctx.strokeStyle = 'rgba(225,255,248,0.95)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, ty - 3);
+      ctx.lineTo(cx, ty + 2);
+      ctx.lineTo(cx + 5, ty - 3);
+      ctx.stroke();
+    }
+  }
 }
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number): void {

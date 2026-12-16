@@ -28,7 +28,7 @@ import { drawScene, hasScene, preloadScene } from '../render/sceneBg';
 import { buyGateRest, buyOutpostRest, buyScout, deliverGate, deliverOutpost, discover, peilDepth, regionOf, repairGate, sectorLabel, sendScout, sendThrough } from '../engine/explore';
 import { showReveal } from './reveal';
 import { runPeilung } from './peilung';
-import { GALAXY_HEX, devRevealAll, drawGalaxy, drawGalaxyBackdrop, drawScouts, setDevRevealAll, galaxyHit, mapBounds, sectorCenter } from '../render/galaxyView';
+import { GALAXY_HEX, devRevealAll, drawGalaxy, drawGalaxyBackdrop, drawScouts, finishGalaxy, setDevRevealAll, galaxyHit, mapBounds, sectorCenter } from '../render/galaxyView';
 import { SectorRenderer, shipLength } from '../render/sectorView';
 import { ScreenFx } from '../render/screenFx';
 import { stepSectorImage } from '../render/bgImages';
@@ -331,7 +331,9 @@ function frame(now: number): void {
     drawGalaxyBackdrop(ctx, galaxyCam, now);
     drawGalaxy(ctx, state, galaxyCam, ui.galaxySel, ui.sector, now);
     drawScouts(ctx, state, galaxyCam, now);
+    finishGalaxy(ctx, true);
   } else {
+    finishGalaxy(ctx, false);
     renderer.draw(ctx, state, ui, cam, now, dt);
   }
   placeOrb();

@@ -37,6 +37,21 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-16 – Sektorenkarte (Galaxie) auf WebGL und aufgewertet
+**Was:** Die Sektorenkarte zeichnet Hintergrund, Glas-Sechsecke, Ränder und Sprungtor-Verbindungen auf der
+Grafikkarte; Namen und Symbole bleiben 2D. Aufgewertet: echte Leuchtränder an eigenen Sektoren (Warnung pulsiert
+sanft orange), ziehende Nebelschleier und funkelnder Sternenstaub im Farbton jedes Sektors, heller Glassaum an der
+Kante, ruhiges Licht im eigenen Aufenthaltssektor, Auswahlwelle mit Leuchten. Auf eigenen Verbindungen laufen
+Lichtpulse in beide Richtungen (statt eines pendelnden Lichts). Hinter der Karte liegt eine Sternenebene, die
+beim Verschieben langsamer mitgleitet (Tiefe). Namen haben einen weichen Schatten statt shadowBlur.
+**Warum:** Wunsch „Galaxiekarte auf WebGL, insgesamt aufwerten“. shadowBlur an jedem eigenen Rand, jeder Verbindung
+und jedem Namen ist in Safari eine der teuersten 2D-Funktionen.
+**Weg:** Eigene WebGL-2-Ebene (`galaxyGL.ts`) unter der 2D-Fläche, drei Programme: Hintergrund (zwei Texturen mit
+Überblendung plus Sterne), Sechsecke (Abstandsfunktion, alles in einem Shader), Linien/Ringe/Punkte/Schatten
+(Kurven in Stücke mit Weglänge zerlegt, flache Enden, damit nichts doppelt aufleuchtet). Bildaufbau: Hintergrund →
+Verbindungen → Sechsecke → Lichtpunkte und Namensschatten. Ohne WebGL 2 der alte 2D-Weg.
+**Gelernt:** Bei Linien aus Stücken flache Enden verwenden – runde Enden addieren sich an den Fugen zu Perlen.
+
 ## 2026-12-16 – Sektorkarte: Hintergrund und Gasschleier auf WebGL
 **Was:** Auf der Sektorkarte liegen jetzt alle Hintergründe (Szene, Bild-Hintergrund, erzeugter Sternenhimmel mit
 Nebel) und die großen Gasschleier der Felder auf der Grafikkarte. Der erzeugte Nebel gleitet beim Verschieben
