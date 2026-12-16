@@ -45,6 +45,9 @@
 - **Grafiktechnik:** Bildschirmfüllende Flächen, Muster, Überblendungen und viele Leuchtteilchen gehören in WebGL
   (Safari rechnet Canvas 2D auf dem Prozessor); Anzeigen, Text, Knöpfe und einzelne Bilder bleiben in 2D. Neue Effekte
   früh auf dem Gerät des Nutzers messen (Messanzeige), nicht im Testbrowser vermuten.
+- **Geschichten groß erzählen.** Bruchstücke (Funksprüche, Logbücher, Fundstücke) nur als Einstieg. Wenn eine Geschichte
+  sich aufbaut, wird sie gezeigt: echte Bilder, Animationen (Ebenen-Szenen, Kamerafahrten im Spiel), Comic-Tafeln und
+  Dialoge mit Figuren (Porträt, Stimme/Ton, Antwortwahl). Gilt für die Kampagne und künftig für alle Fraktionen.
 - **Texte glaubwürdig, nicht generisch.** Story, Beschreibungen, Kapitel, Fundstücke: konkret und aus der Spielwelt heraus
   (Logbucheinträge, Funksprüche, Notizen, Namen, Zahlen, kleine Details). Keine Werbe- und KI-Floskeln wie „am Rand des
   Bekannten“, „voller Geheimnisse“, „ein Abenteuer erwartet dich“. Lieber nüchtern und genau als pathetisch.

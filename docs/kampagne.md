@@ -7,6 +7,11 @@ Gegenspieler, die sich über Spuren ankündigt, bevor sie auftritt.
 
 Alles hier ist Vorschlag. Markiert mit **[Entscheidung]**, wo ich deine Wahl brauche.
 
+## Grundsatz Erzählen (Nutzer, 16.12.2026)
+
+Bruchstücke und Hinweise nur am Anfang. Wenn sich die Geschichte aufbaut: echte Bilder, Animationen, Comic-Tafeln,
+Dialoge mit Figuren. Das gilt auch für spätere Geschichten anderer Fraktionen.
+
 ## Grundgedanke
 
 Die Aufbau-Missionen bleiben (sie erklären das Spiel), bekommen aber einen Grund in der Geschichte: Jede große
