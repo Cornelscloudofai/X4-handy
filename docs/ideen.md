@@ -2,6 +2,15 @@
 
 Gesammelte Wünsche, die noch umgesetzt werden sollen (neueste oben).
 
+## Subagents gezielt einsetzen (vorgemerkt, 18.12.2026)
+
+- **Bestandsaufnahme:** ein Helfer gleicht `docs/ideen.md` Punkt für Punkt mit dem Code ab und liefert eine bereinigte
+  Liste, was wirklich offen ist (vermeidet Roadmaps mit längst Umgesetztem).
+- **Prüfung vor jedem `[live]`-Release:** unabhängiger Durchgang über alle Änderungen seit dem letzten Release (Fehler,
+  Regeln aus `CLAUDE.md`).
+- **Parallel arbeiten** nur bei wirklich getrennten großen Brocken (eigene Arbeitskopie je Helfer, danach zusammenführen).
+- Nicht für Grafik-Feinabstimmung, Kampagnentexte (aus einer Hand) oder kleine Änderungen.
+
 ## Gedankennotiz: Verbesserungen (vorgemerkt)
 
 - Speicherfunktion: Spielstand zuverlässig sichern, wenn die App geschlossen wird (auch beim Wegwischen/Beenden ohne Menü).
