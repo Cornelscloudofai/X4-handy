@@ -42,6 +42,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-20 – Kamera und Lenkung im Pause-Menü, Ruhezone und Feinfühligkeit einstellbar
+**Was:** Gemeinsames Bedienfeld „Kamera und Lenkung“ (`src/minigames/camPanel.ts`) in den Einstellungen und ganz oben
+im Pause-Menü des Einsatzes – Werte wirken sofort, ohne den Einsatz zu beenden. Neu einstellbar: Ruhezone in der Mitte
+der Lenkachse (3–35 %) und Feinfühligkeit der Mitte (Lenkkurve 1–3), dazu wie bisher Kamera dreht mit, Nachlauf,
+Komfort-Abdunkelung, Blick nach vorn. Ohne Lenkrad zeigt das Feld nur „Blick nach vorn“.
+**Warum:** Nutzer will im Spiel direkt ausprobieren statt jedes Mal den Einsatz zu beenden.
+**Weg:** Ein HTML-Baustein plus ein Dokument-Lauscher für alle Regler und Schalter (`data-cam`, `data-cam-toggle`);
+das Spiel liest die Werte in jedem Bild aus `camSettings()`.
+
 ## 2026-12-20 – Mitdrehende Kamera verträglicher (gegen Übelkeit)
 **Was:** Lenkachse 1,6-mal so lang wie der Stick-Radius, Ruhezone etwas größer, Lenkkurve nicht mehr linear
 (Exponent 1,9: in der Mitte sanft, außen voller Ausschlag) – weniger Herumzuppeln. Kameradrehung als kritisch

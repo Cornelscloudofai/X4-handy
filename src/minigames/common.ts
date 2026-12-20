@@ -147,6 +147,8 @@ export interface MiniGame {
   lookStep?(dt: number): void;
   /** Messanzeige (Entwicklerschalter): zusätzliche Angaben des Spiels, z. B. Teilchen und Ebenen */
   perfInfo?(): string;
+  /** Kampf: gewählte Steuerung (Kamera-Bedienfeld im Pause-Menü) */
+  camCtrl?(): 'eins' | 'zwei' | 'lenk';
 }
 
 /** Zufallszahlen mit Startwert (mulberry32) */

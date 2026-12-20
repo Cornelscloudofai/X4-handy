@@ -2225,3 +2225,7 @@ body.cine-on .cine-bar { transform: none; }
 .sc-full::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(2, 5, 10, 0.88) 82%); }
 .sc-full img { animation-duration: 9s; }
 .sc-preview { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* Kamera und Lenkung im Pause-Menü */
+.mg-cam { margin: 10px 0 12px; text-align: left; }
+.mg-cam .eyebrow { display: block; margin-bottom: 6px; }
+.mg-cam .cam-panel .row { padding: 9px 10px; }

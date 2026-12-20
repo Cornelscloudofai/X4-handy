@@ -1251,9 +1251,9 @@ const AIM_DEAD = 0.1;
  * Lenkachse: Ruhezone in der Mitte (Anteil des Achsenwegs), ab der das Schiff dreht; Feuerlinie quer zur Achse
  * (Anteil von AIM_R), ab der gefeuert wird
  */
-const LENK_DEAD = 0.12, LENK_FIRE = 0.42;
-/** Lenkachse länger als der Stick-Radius (feinere Lenkung); Kurve: in der Mitte sanft, außen voller Ausschlag */
-const LENK_W = 1.6, LENK_CURVE = 1.9;
+const LENK_FIRE = 0.42;
+/** Lenkachse länger als der Stick-Radius (feinere Lenkung); Ruhezone und Kurve einstellbar (camSettings) */
+const LENK_W = 1.6;
 /** Lenkstärke 0 … 1 aus dem Ausschlag des rechten Sticks */
 const aimStrength = (ad: number, full = AIM_FULL): number => clamp((ad - AIM_DEAD) / (full - AIM_DEAD), 0, 1);
 /**
@@ -6697,6 +6697,8 @@ export class ShooterGame implements MiniGame {
   /** Umgebung dieses Bild auf der WebGL-Ebene */
   private glOn = false;
   /** Messanzeige: Teilchen, Gegner und welche Ebenen auf der Grafikkarte laufen */
+  /** Steuerung dieses Einsatzes (für das Kamera-Bedienfeld im Pause-Menü) */
+  camCtrl(): 'eins' | 'zwei' | 'lenk' { return this.ctrl as 'eins' | 'zwei' | 'lenk'; }
   perfInfo(): string {
     const gl = !!this.hudCv && this.hudCv.style.visibility !== 'hidden';
     return `Teilchen ${this.fx.list.length}/${this.fx.max} (${gl ? 'WebGL' : '2D'}) · Gegner ${this.enemies.length}${this.tube ? ` · Hive ${this.glOn ? 'WebGL' : '2D'}` : ''}`;
@@ -8170,7 +8172,8 @@ export class ShooterGame implements MiniGame {
       if (this.ctrl === 'lenk') {
         // Lenkachse: entlang der Achse drehen (je weiter aus der Mitte, desto schneller; in der Ruhezone geradeaus)
         const { s } = this.lenkAxes(a);
-        if (Math.abs(s) > LENK_DEAD) this.yawWant = Math.sign(s) * ((Math.abs(s) - LENK_DEAD) / (1 - LENK_DEAD)) ** LENK_CURVE * this.turnRate;
+        const { lenkDead: dz, lenkCurve: cv } = camSettings();
+        if (Math.abs(s) > dz) this.yawWant = Math.sign(s) * ((Math.abs(s) - dz) / (1 - dz)) ** cv * this.turnRate;
       } else if (a && ad > AIM_DEAD) this.steerTo(Math.atan2(a.ky, a.kx), aimStrength(ad, this.stick.full));
       // Zielhaltung: Bug mit Vorhalt auf das gehaltene Ziel (volle Drehrate), Feuern über die Fadenkreuz-Taste
       if (this.hold) {
@@ -14007,7 +14010,8 @@ export class ShooterGame implements MiniGame {
     ctx.beginPath(); ctx.moveTo(a.ox - ux * L, a.oy - uy * L); ctx.lineTo(a.ox + ux * L, a.oy + uy * L); ctx.stroke();
     // Ruhezone und Endmarken
     ctx.lineWidth = 2;
-    for (const k of [-LENK_DEAD, LENK_DEAD, -1, 1]) {
+    const dz = camSettings().lenkDead;
+    for (const k of [-dz, dz, -1, 1]) {
       const m = Math.abs(k) === 1 ? 10 : 6;
       ctx.beginPath(); ctx.moveTo(a.ox + ux * L * k - fx * m, a.oy + uy * L * k - fy * m); ctx.lineTo(a.ox + ux * L * k + fx * m, a.oy + uy * L * k + fy * m); ctx.stroke();
     }

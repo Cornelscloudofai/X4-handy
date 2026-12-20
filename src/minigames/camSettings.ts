@@ -13,9 +13,13 @@ export interface CamSettings {
   aheadFixed: number;
   /** Komfort: Rand bei schneller Drehung abdunkeln */
   vignette: boolean;
+  /** Lenkrad: Ruhezone in der Mitte (Anteil des Achsenwegs) */
+  lenkDead: number;
+  /** Lenkrad: Kurve der Drehrate (1 = gleichmäßig, höher = sanfte Mitte) */
+  lenkCurve: number;
 }
 
-export const CAM_DEFAULT: CamSettings = { rotate: true, lag: 0.75, ahead: 0.22, aheadFixed: 0, vignette: true };
+export const CAM_DEFAULT: CamSettings = { rotate: true, lag: 0.75, ahead: 0.22, aheadFixed: 0, vignette: true, lenkDead: 0.12, lenkCurve: 1.9 };
 
 let cur: CamSettings | null = null;
 export function camSettings(): CamSettings {

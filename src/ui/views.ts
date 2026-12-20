@@ -6,7 +6,7 @@ import { installState } from './install';
 import { introAvailable, introEnabled } from './intro';
 import { fullscreenSupported, isFullscreen, isStandalone } from './fullscreen';
 import { litEnabled } from '../render/litBake';
-import { camSettings } from '../minigames/camSettings';
+import { camPanelHtml } from '../minigames/camPanel';
 import { hasScene as hasStoryScene, sceneList as storySceneList } from './scene';
 import { tunePanel } from '../minigames/tunePanel';
 import { lageBody, zentraleHtml } from './zentrale';
@@ -1895,16 +1895,7 @@ function morePanel(state: GameState, ui: UIState): string {
         <div class="section"><h3>Kampf · Steuerung</h3><div class="segment">${(['eins', 'zwei', 'lenk'] as const).map((c) => `<button class="${controlMode() === c ? 'on' : ''}" ${act('mg-controls', { mode: c })}>${c === 'eins' ? 'Ein Stick' : c === 'zwei' ? 'Zwei Sticks' : 'Lenkrad'}</button>`).join('')}</div>
         <p class="small muted" style="margin:8px 0 0">${controlMode() === 'eins' ? 'Links ein Stick: Richtung und Schub (im inneren Ring nur drehen), rechts Feuertaste.' : controlMode() === 'zwei' ? 'Links fliegen aus Sicht des Jägers: oben = geradeaus Schub, seitwärts und rückwärts schwächer – Jäger gleiten fast mit vollem Tempo seitwärts, große Schiffe nur träge. Rechts zeigen, wohin der Jäger blickt; über den Ring hinaus wird gefeuert.' : (lenkSetup().axis === 'h' ? 'Links fliegen wie bei zwei Sticks. Rechts eine waagerechte Lenkachse: Daumen nach links/rechts dreht (je weiter aus der Mitte, desto schneller); quer über die Feuerlinie geschoben wird gefeuert.' : 'Links fliegen wie bei zwei Sticks. Rechts eine senkrechte Lenkachse: Daumen nach oben dreht nach links, nach unten nach rechts; quer über die Feuerlinie geschoben wird gefeuert. Der Daumen verdeckt so weniger vom Bild.')} Beim Überschreiten der Feuerschwelle leuchtet sie auf, klickt leise und vibriert, wo das Gerät es zulässt.</p>
         <button class="btn ghost" style="margin-top:10px" ${act('mg-school', { ctrl: controlMode() })}>${icon('play', 16)} In der Flugschule üben</button>
-        <div class="box rows" style="margin-top:12px">
-          ${controlMode() === 'lenk' ? toggleRow('Kamera dreht mit', 'Dein Schiff zeigt immer nach oben, die Welt dreht sich beim Lenken um dich (Radar ebenso). Nur mit Lenkrad, nicht im Hive.', camSettings().rotate, camSettings().rotate ? 'An' : 'Aus', 'cam-rotate') : ''}
-          ${controlMode() === 'lenk' && camSettings().rotate ? `<div class="row"><div class="grow"><div class="title" style="font-weight:500">Nachlauf der Drehung</div>
-            <div class="sub">Straff folgt jeder Lenkbewegung sofort, weich dreht die Welt ruhiger hinterher</div>
-            <div class="range-row"><span class="small muted">straff</span><input type="range" min="0" max="100" step="5" value="${Math.round(camSettings().lag * 100)}" data-change="cam-lag" aria-label="Nachlauf der Kameradrehung"><span class="small muted">weich</span></div></div></div>` : ''}
-          ${controlMode() === 'lenk' && camSettings().rotate ? toggleRow('Komfort-Abdunkelung', 'Bei schnellen Drehungen wird der Bildrand kurz dunkler – weniger Bewegung im Augenwinkel, hilft gegen Übelkeit', camSettings().vignette, camSettings().vignette ? 'An' : 'Aus', 'cam-vignette') : ''}
-          <div class="row"><div class="grow"><div class="title" style="font-weight:500">Blick nach vorn <span class="num muted">${Math.round((controlMode() === 'lenk' && camSettings().rotate ? camSettings().ahead : camSettings().aheadFixed) * 100)} %</span></div>
-            <div class="sub">${controlMode() === 'lenk' && camSettings().rotate ? 'Dein Schiff sitzt tiefer im Bild – vor dir ist mehr zu sehen als hinter dir' : 'Die Kamera schaut in Flugrichtung voraus (0 % = Schiff in der Mitte)'}</div>
-            <div class="range-row"><span class="small muted">Mitte</span><input type="range" min="0" max="35" step="1" value="${Math.round((controlMode() === 'lenk' && camSettings().rotate ? camSettings().ahead : camSettings().aheadFixed) * 100)}" data-change="cam-ahead" aria-label="Blick nach vorn"><span class="small muted">weit voraus</span></div></div></div>
-        </div>
+        <div style="margin-top:12px">${camPanelHtml(controlMode())}</div>
         ${controlMode() === 'lenk' ? `<div class="small muted" style="margin:10px 0 4px">Lenkachse</div>
         <div class="segment">${(['h', 'v'] as const).map((ax) => `<button class="${lenkSetup().axis === ax ? 'on' : ''}" ${act('mg-lenk', { axis: ax })}>${ax === 'h' ? 'Waagerecht' : 'Senkrecht'}</button>`).join('')}</div>
         <div class="small muted" style="margin:10px 0 4px">Feuerlinie</div>
