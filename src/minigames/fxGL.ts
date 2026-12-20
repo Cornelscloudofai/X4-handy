@@ -212,6 +212,9 @@ export interface FogFrame {
   /** Gerät → Welt: w = cam + d / s */
   s: number;
   camX: number;
+  /** Kameradrehung (Winkel) und Drehpunkt in Gerätepixeln */
+  rot?: number;
+  piv?: [number, number];
   camY: number;
   /** Dunst: Farbe (0–1) und Deckkraft, Sichtweite um die Hülle (Welt) */
   haze: [number, number, number, number];
@@ -401,6 +404,7 @@ precision highp float;
 uniform vec2 uRes;
 uniform float uS;
 uniform vec2 uCam;
+uniform vec3 uRot; // Kameradrehung: Winkel, Drehpunkt (Gerätepixel)
 uniform vec4 uHaze;
 uniform vec2 uR; // Dunst, Schwaden
 uniform sampler2D uDist;
@@ -422,7 +426,9 @@ float hazeCut(float q) {
 }
 float veilCut(float q) { return q >= 1.0 ? 0.0 : q < 0.5 ? mix(0.55, 0.4, q / 0.5) : mix(0.4, 0.0, (q - 0.5) / 0.5); }
 void main() {
-  vec2 dev = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y), w = uCam + dev / uS;
+  vec2 dev = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
+  if (uRot.x != 0.0) { float c = cos(-uRot.x), s = sin(-uRot.x); vec2 q = dev - uRot.yz; dev = uRot.yz + vec2(q.x * c - q.y * s, q.x * s + q.y * c); }
+  vec2 w = uCam + dev / uS;
   float d = texture(uDist, dev / uGrid).r;
   // Dunst: schluckt Licht mit der Entfernung von dir und von den Schutzzielen
   float Ah = uHaze.a * (1.0 - hazeCut(d / uR.x));
@@ -957,6 +963,7 @@ export class FxGL {
     gl.uniform2f(u.uRes ?? null, W, H);
     gl.uniform1f(u.uS ?? null, f.s);
     gl.uniform2f(u.uCam ?? null, f.camX, f.camY);
+    gl.uniform3f(u.uRot ?? null, f.rot ?? 0, f.piv?.[0] ?? 0, f.piv?.[1] ?? 0);
     gl.uniform4f(u.uHaze ?? null, ...f.haze);
     gl.uniform2f(u.uR ?? null, f.hazeR, f.veilR);
     gl.uniform1i(u.uVeil ?? null, 0);

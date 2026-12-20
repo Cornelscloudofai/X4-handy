@@ -32,6 +32,7 @@ import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, sh
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
 import { HIVE_CHAMBER_RAMP, HIVE_FRAGMENTS, HIVE_LOGS, HIVE_SLOW, pocketExtra, tubeSide, UNREST_ALARM, UNREST_STIR, HIVE_COLLAPSE_SPAN, gateClose, inBranch, inMaze, makeTube, mazeClamp, tubeCx, tubeHw, tubeHw0, type HiveTube } from './hive';
+import { camSettings } from './camSettings';
 import { STICK_DEFAULT, STICK_LIMITS, resetStickSettings, setStickSettings, stickSettings, type StickSettings } from './stickSettings';
 import { nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
 import {
@@ -2597,6 +2598,41 @@ export class ShooterGame implements MiniGame {
    * (fährt von selbst zum dichtesten Gefecht). camFX/camFY: Weltpunkt in der Mitte des Spielbereichs
    */
   private camMode: 'schiff' | 'frei' | 'auto' = 'schiff';
+  /** Kameradrehung (Lenkrad, „Kamera dreht mit“): angewandter Bildschirmwinkel, geglättete Blickrichtung, Anteil 0–1 */
+  private camRot = 0;
+  private camHead = -Math.PI / 2;
+  private rotMix = 0;
+  private rotWant(): boolean { return this.ctrl === 'lenk' && camSettings().rotate && !this.tube && this.camMode === 'schiff' && this.outcome !== 'player'; }
+  /** Drehpunkt (CSS-Pixel): Mitte des Spielfelds unter der Kopfleiste */
+  private get pivX(): number { return this.w / 2; }
+  private get pivY(): number { return TOP + (this.h - TOP) * 0.5; }
+  /** Welt → Bildschirm (CSS-Pixel), mit Kameradrehung */
+  private ws(x: number, y: number): [number, number] {
+    const sx = (x - this.camX) * this.zoom, sy = (y - this.camY) * this.zoom;
+    if (!this.camRot) return [sx, sy];
+    const c = Math.cos(this.camRot), sn = Math.sin(this.camRot), dx = sx - this.pivX, dy = sy - this.pivY;
+    return [this.pivX + dx * c - dy * sn, this.pivY + dx * sn + dy * c];
+  }
+  /** Bildschirm (CSS-Pixel) → Welt */
+  private sw(sx: number, sy: number): [number, number] {
+    if (this.camRot) {
+      const c = Math.cos(-this.camRot), sn = Math.sin(-this.camRot), dx = sx - this.pivX, dy = sy - this.pivY;
+      sx = this.pivX + dx * c - dy * sn; sy = this.pivY + dx * sn + dy * c;
+    }
+    return [this.camX + sx / this.zoom, this.camY + sy / this.zoom];
+  }
+  /** Kameradrehung auf eine Zeichenfläche im Bildschirmmaßstab anwenden (vor Zoom und Verschiebung) */
+  private applyRot(ctx: CanvasRenderingContext2D): void {
+    if (!this.camRot) return;
+    ctx.translate(this.pivX, this.pivY); ctx.rotate(this.camRot); ctx.translate(-this.pivX, -this.pivY);
+  }
+  /** Sichtbarer Weltausschnitt (bei Drehung der umschließende Kreis als Rechteck) */
+  private viewBox(m: number): [number, number, number, number] {
+    if (!this.camRot) return [this.camX - m, this.camY - m, this.camX + this.w / this.zoom + m, this.camY + this.h / this.zoom + m];
+    const [cx, cy] = this.sw(this.pivX, this.pivY);
+    const R = Math.max(Math.hypot(this.pivX, this.pivY), Math.hypot(this.w - this.pivX, this.h - this.pivY), Math.hypot(this.pivX, this.h - this.pivY)) / this.zoom + m;
+    return [cx - R, cy - R, cx + R, cy + R];
+  }
   private camFX = 0;
   private camFY = 0;
   private camFollow: Enemy | Wing | null = null;
@@ -3198,7 +3234,8 @@ export class ShooterGame implements MiniGame {
 
   /** Freie Sicht: angetippt – folgen (eigenes Schiff: zurück zur normalen Kamera) */
   private followAt(sx: number, sy: number): void {
-    const o = this.objectAt(this.camX + sx / this.zoom, this.camY + sy / this.zoom, 36, this.zoom);
+    const [twx, twy] = this.sw(sx, sy);
+    const o = this.objectAt(twx, twy, 36, this.zoom);
     if (!o) return;
     if (o === 'p') { this.setCamMode('schiff'); return; }
     this.camFollow = o;
@@ -6611,10 +6648,10 @@ export class ShooterGame implements MiniGame {
    * leicht); sonst der eigene Schauplatz je Gegner (Himmel, fernes Objekt, Tiefenebenen, Staub). Im Hive verdeckt der
    * dunkle Innenraum alles – die Kulisse nur, wenn die Öffnung nach draußen im Bild ist
    */
-  private paintBackground(ctx: CanvasRenderingContext2D, t: number, cx: number, cy: number): void {
-    if (this.place?.draw?.(ctx, this.w, this.h, clamp(cx * 2 - 1, -1, 1) * 0.7, clamp(cy * 2 - 1, -1, 1) * 0.7, t)) {
+  private paintBackground(ctx: CanvasRenderingContext2D, t: number, cx: number, cy: number, W = this.w, H = this.h): void {
+    if (this.place?.draw?.(ctx, W, H, clamp(cx * 2 - 1, -1, 1) * 0.7, clamp(cy * 2 - 1, -1, 1) * 0.7, t)) {
       ctx.fillStyle = 'rgba(2,4,8,0.42)';
-      ctx.fillRect(0, 0, this.w, this.h);
+      ctx.fillRect(0, 0, W, H);
       ctx.globalAlpha = 0.55;
       this.stars.draw(ctx, -this.camY * 0.3, this.side === 'xenon' ? '#ffd0d0' : this.side === 'khaak' ? '#e6d4ff' : '#cfe4ff', -this.camX * 0.3);
       ctx.globalAlpha = 1;
@@ -6622,7 +6659,7 @@ export class ShooterGame implements MiniGame {
     }
     if (this.tube && this.camY + this.h / this.zoom < this.tube.entryY - 60) { ctx.fillStyle = '#040109'; ctx.fillRect(0, 0, this.w, this.h); return; }
     this.backdrop ??= new BattleBackdrop(this.side, this.bgSeed, this.mission);
-    this.backdrop.draw(ctx, this.w, this.h, this.camX + this.w / 2 / this.zoom, this.camY + this.h / 2 / this.zoom, this.zoom, t);
+    this.backdrop.draw(ctx, W, H, this.camX + this.w / 2 / this.zoom, this.camY + this.h / 2 / this.zoom, this.zoom, t);
   }
 
   /** Umgebung dieses Bild auf der WebGL-Ebene */
@@ -7531,8 +7568,7 @@ export class ShooterGame implements MiniGame {
         const a = e.ang + (this.r() - 0.5) * 0.06;
         this.bullets.push({ x: mx, y: my, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dmg: d.dmg * this.enemyDmg * TURRET_DMG, from: 'e', life: d.len / v, color: d.color ?? '#ff5c6c', w: d.w ?? 2, pierce: 0 });
         e.burst--;
-        const sx = (e.x - this.camX) * this.zoom, sy = (e.y - this.camY) * this.zoom;
-        if (sx > -40 && sx < this.w + 40 && sy > -40 && sy < this.h + 40) sfx.enemyShot(this.panAt(e.x));
+        if (this.onScreen(e.x, e.y)) sfx.enemyShot(this.panAt(e.x));
       }
       return;
     }
@@ -8017,10 +8053,18 @@ export class ShooterGame implements MiniGame {
       this.camY = this.camFY - (TOP + (this.h - TOP) * 0.5) / Z;
       return;
     }
+    // Lenkrad „Kamera dreht mit“: die Blickrichtung folgt dem Schiff mit einstellbarem Nachlauf, die Welt dreht sich
+    // darum (Ein- und Ausblenden weich); „Blick nach vorn“ rückt das Schiff im Bild nach hinten
+    const cs = camSettings(), rot = !toFreighter && this.rotWant();
+    this.camHead += wrapA(this.aimA - this.camHead) * Math.min(1, dt * (1.4 + (1 - cs.lag) * 7));
+    this.rotMix += ((rot ? 1 : 0) - this.rotMix) * Math.min(1, dt * 3);
+    if (!rot && this.rotMix < 0.002) this.rotMix = 0;
+    this.camRot = this.rotMix ? wrapA(-Math.PI / 2 - this.camHead) * this.rotMix : 0;
+    const ahead = toFreighter ? 0 : (cs.ahead * this.rotMix + cs.aheadFixed * (1 - this.rotMix)) * ((this.h - TOP) / Z);
     // Träger: Kamera längs des Rumpfs verschoben (Schieber rechts) – so lässt sich das ganze Schiff aus der Nähe ansehen
     const pan = !toFreighter && this.ship.aspect ? -this.camPan * this.ship.size * 0.46 : 0;
-    const tx = (toFreighter ? this.fx1 : this.px + Math.cos(this.aimA) * pan) - vw / 2;
-    const ty = (toFreighter ? this.fy1 : this.py + Math.sin(this.aimA) * pan) - (TOP + (this.h - TOP) * 0.5) / Z;
+    const tx = (toFreighter ? this.fx1 : this.px + Math.cos(this.aimA) * pan + Math.cos(this.camHead) * ahead) - vw / 2;
+    const ty = (toFreighter ? this.fy1 : this.py + Math.sin(this.aimA) * pan + Math.sin(this.camHead) * ahead) - (TOP + (this.h - TOP) * 0.5) / Z;
     const k = Math.min(1, dt * 4);
     // lange Schiffe (Träger) ragen über den Kartenrand: die Kamera darf entsprechend weiter hinaus
     const mg = 40 + (this.ship.aspect ? this.ship.size / 2 : 0);
@@ -8065,7 +8109,7 @@ export class ShooterGame implements MiniGame {
       // PC: Schiff dreht sich (mit seiner Wendigkeit) zur Maus; W/A/S/D geben Schub aus Sicht des Schiffs
       this.pcT += dt;
       if (this.mouseX >= 0 && this.camMode === 'schiff' && !this.tac) {
-        const wx = this.camX + this.mouseX / this.zoom, wy = this.camY + this.mouseY / this.zoom;
+        const [wx, wy] = this.sw(this.mouseX, this.mouseY);
         if (Math.hypot(wx - this.px, wy - this.py) > 8) this.steerTo(Math.atan2(wy - this.py, wx - this.px));
       }
       if (this.fireId !== 99) this.fireId = this.mouseFire ? MOUSE_ID : null;
@@ -9383,8 +9427,7 @@ export class ShooterGame implements MiniGame {
     }
     // Puls (Späher): kurz und dünn, nur jeder dritte hörbar – sonst überdeckt der Schwarm alles
     this.rails.push({ x1: x0, y1: y0, x2: x0 + cx * end, y2: y0 + cy * end, t: pulse ? 0.12 : 0.22, max: pulse ? 0.12 : undefined, color });
-    const sx = (e.x - this.camX) * this.zoom, sy = (e.y - this.camY) * this.zoom;
-    if (sx > -40 && sx < this.w + 40 && sy > -40 && sy < this.h + 40 && (!pulse || this.r() < 0.33)) sfx.kyon(this.panAt(e.x));
+    if (this.onScreen(e.x, e.y) && (!pulse || this.r() < 0.33)) sfx.kyon(this.panAt(e.x));
   }
 
   /** Phasensprung des Abfangjägers: 90–140 px quer zur Schusslinie des Jägers versetzen */
@@ -9680,8 +9723,7 @@ export class ShooterGame implements MiniGame {
     // dunkle Sprengwolke, die noch einen Moment stehen bleibt
     this.fx.add({ x, y, color: '#2e2925', size: FLAK_FX * 1.0, kind: 'smoke', solid: true, max: 1.5, drag: 0.7 });
     this.flares.push({ x, y, r: 150, color: '#ffa04a', t: 0, max: 0.35 });
-    const sx = (x - this.camX) * this.zoom, sy = (y - this.camY) * this.zoom;
-    if (sx > -40 && sx < this.w + 40 && sy > -40 && sy < this.h + 40) sfx.hit(this.panAt(x));
+    if (this.onScreen(x, y)) sfx.hit(this.panAt(x));
     const fall = (d: number) => Math.max(0, 1 - 0.75 * (d / FLAK_R));
     if (this.outcome !== 'player') {
       const g = this.gapOr(x, y, this.ship.r);
@@ -9994,7 +10036,7 @@ export class ShooterGame implements MiniGame {
 
   /** auf dem Bildschirm (für Klänge) */
   private onScreen(x: number, y: number, m = 40): boolean {
-    const sx = (x - this.camX) * this.zoom, sy = (y - this.camY) * this.zoom;
+    const [sx, sy] = this.ws(x, y);
     return sx > -m && sx < this.w + m && sy > -m && sy < this.h + m;
   }
 
@@ -10052,8 +10094,7 @@ export class ShooterGame implements MiniGame {
   private enemyShot(e: Enemy, a: number, v: number, dmg: number, color: string, w = 2, life = 1.8): void {
     this.bullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dmg: dmg * this.enemyDmg, from: 'e', life, color, w, pierce: 0, fac: isHeg(e) ? 'heg' : undefined });
     // nur hörbar, wenn der Schütze im Bild ist
-    const sx = (e.x - this.camX) * this.zoom, sy = (e.y - this.camY) * this.zoom;
-    if (sx > -40 && sx < this.w + 40 && sy > -40 && sy < this.h + 40) sfx.enemyShot(this.panAt(e.x));
+    if (this.onScreen(e.x, e.y)) sfx.enemyShot(this.panAt(e.x));
   }
 
   /**
@@ -10815,7 +10856,7 @@ export class ShooterGame implements MiniGame {
 
   /** Stereo-Position (−1 links … 1 rechts) eines Weltpunkts auf dem Bildschirm */
   private panAt(x: number): number {
-    return Math.max(-1, Math.min(1, (((x - this.camX) * this.zoom) / Math.max(1, this.w)) * 2 - 1));
+    return Math.max(-1, Math.min(1, (this.ws(x, this.py)[0] / Math.max(1, this.w)) * 2 - 1));
   }
 
   private finish(): GameResult {
@@ -11025,9 +11066,20 @@ export class ShooterGame implements MiniGame {
     // Hintergrund (Sektor-Szene bzw. eigener Schauplatz) auf einer WebGL-Ebene unter der Spielwelt: die Zeichen-Logik
     // zeichnet in eine Aufzeichnung, die Ebene spielt sie ab; diese Fläche wird durchsichtig gelöscht. Ohne WebGL 2 hier
     if (this.glOn) hideBelow(ctx.canvas);
-    else if (!drawBelow(ctx, (rec) => this.paintBackground(rec, t, cx, cy))) this.paintBackground(ctx, t, cx, cy);
+    else {
+      // dreht die Kamera mit, wird der Hintergrund als Quadrat um den Drehpunkt gezeichnet (deckt in jeder Lage alles ab)
+      const bg = (c: CanvasRenderingContext2D) => {
+        if (!this.camRot) { this.paintBackground(c, t, cx, cy); return; }
+        const D = 2 * Math.max(Math.hypot(this.pivX, this.pivY), Math.hypot(this.w - this.pivX, this.h - this.pivY), Math.hypot(this.pivX, this.h - this.pivY), Math.hypot(this.w - this.pivX, this.pivY));
+        c.save(); c.translate(this.pivX, this.pivY); c.rotate(this.camRot); c.translate(-D / 2, -D / 2);
+        this.paintBackground(c, t, cx, cy, D, D);
+        c.restore();
+      };
+      if (!drawBelow(ctx, bg)) bg(ctx);
+    }
     ctx.save();
     if (this.shake > 0 && !document.documentElement.classList.contains('calm')) ctx.translate((Math.random() - 0.5) * 12 * this.shake, (Math.random() - 0.5) * 12 * this.shake);
+    this.applyRot(ctx);
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
     // Rand des Spielfelds (im Hive die Wände des Schlauchs)
@@ -11050,7 +11102,7 @@ export class ShooterGame implements MiniGame {
     this.smoke.draw(ctx);
     // Wracks auf der Spielebene: belichtet, mit Schlagschatten; frisch erschienen leuchten sie kurz auf
     // nur was im Bild liegt (mit Platz für den Schattenkeil)
-    const vx0 = this.camX, vy0 = this.camY, vx1 = vx0 + this.w / this.zoom, vy1 = vy0 + this.h / this.zoom;
+    const [vx0, vy0, vx1, vy1] = this.viewBox(0);
     for (const w of this.cover) { const m = w.size * 2.6; if (w.x + m > vx0 && w.x - m < vx1 && w.y + m > vy0 && w.y - m < vy1) drawWreck(ctx, w, this.lightA, this.zoom); }
     if (this.coverIntro > 0) for (const w of this.cover) drawWreckIntro(ctx, w, Math.min(1, this.coverIntro) * (0.6 + 0.4 * Math.sin(t * 6)));
     this.school?.drawWorld(ctx);
@@ -11093,7 +11145,7 @@ export class ShooterGame implements MiniGame {
       if (this.outcome !== 'player') { this.drawLock(c); this.drawMissileWarn(c, t); }
     };
     if (!glDark) shots(ctx);
-    if (!lay) { this.fx.draw(ctx); this.floats.draw(ctx); }
+    if (!lay) { this.fx.draw(ctx); this.floats.draw(ctx, this.camRot); }
     ctx.restore();
     if (!glFog) { this.drawFog(ctx, t); this.drawShotsInFog(ctx); }
     if (lay) {
@@ -11108,7 +11160,7 @@ export class ShooterGame implements MiniGame {
       ctx = lay.hud;
       ctx.setTransform(worldXf);
       if (glDark) { this.drawHiveLights(ctx, t, true); shots(ctx); }
-      this.floats.draw(ctx);
+      this.floats.draw(ctx, this.camRot);
       ctx.setTransform(screenXf);
       if (glFog) this.drawShotsInFog(ctx, true);
     }
@@ -12755,7 +12807,7 @@ export class ShooterGame implements MiniGame {
 
   private drawIndicators(ctx: CanvasRenderingContext2D): void {
     const arrow = (wx: number, wy: number, color: string, size = 6): [number, number] | null => {
-      const sx = (wx - this.camX) * this.zoom, sy = (wy - this.camY) * this.zoom;
+      const [sx, sy] = this.ws(wx, wy);
       if (sx > 0 && sx < this.w && sy > TOP && sy < this.h) return null;
       const [x, y] = this.indicatorPos(sx, sy);
       ctx.save();
@@ -13012,6 +13064,7 @@ export class ShooterGame implements MiniGame {
   private drawShotsInFog(ctx: CanvasRenderingContext2D, lit = false): void {
     if (this.fog <= 0.01) return;
     ctx.save();
+    this.applyRot(ctx);
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-this.camX, -this.camY);
     // Schein auf den Schwaden: größer als ohne Nebel (lit: echtes Streulicht auf der Effekt-Ebene statt aufgemaltem Schein)
@@ -13142,7 +13195,7 @@ export class ShooterGame implements MiniGame {
   /** Abstand jeder Rasterzelle zur Außenhülle (Welteinheiten), einmal je Takt für beide Nebellagen */
   private fogDistGrid(gw: number, gh: number, CELL: number, k: number, R: number): Float32Array {
     const key = `${this.time}|${gw}x${gh}|${this.camX}|${this.camY}|${this.zoom}`;
-    if (this.fogDistKey === key && this.fogDist) return this.fogDist;
+    if ((this.fogDistKey === key || this.fogDistKey === key + `|${this.camRot}`) && this.fogDist) return this.fogDist;
     const d = this.fogDist && this.fogDist.length === gw * gh ? this.fogDist : new Float32Array(gw * gh);
     d.fill(1e9);
     const s = this.zoom * k, geo = this.hullGeo();
@@ -13151,6 +13204,18 @@ export class ShooterGame implements MiniGame {
     const x0 = Math.max(0, Math.floor(((this.px - reach - this.camX) * s) / CELL)), x1 = Math.min(gw - 1, Math.ceil(((this.px + reach - this.camX) * s) / CELL));
     const y0 = Math.max(0, Math.floor(((this.py - reach - this.camY) * s) / CELL)), y1 = Math.min(gh - 1, Math.ceil(((this.py + reach - this.camY) * s) / CELL));
     const th = this.aimA + Math.PI / 2, c = Math.cos(th), sn = Math.sin(th);
+    if (this.camRot) {
+      // Kamera dreht mit: Weltlage jeder Zelle über die Rückdrehung, nur Zellen nahe am Schiff
+      for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+        const [wx, wy] = this.sw(((gx + 0.5) * CELL) / k, ((gy + 0.5) * CELL) / k);
+        const dx = wx - this.px, dy = wy - this.py;
+        if (Math.abs(dx) > reach || Math.abs(dy) > reach) continue;
+        d[gy * gw + gx] = geo ? hullGap(geo.m, dx * c + dy * sn, -dx * sn + dy * c, geo.sw, geo.sh) : this.selfDist(wx, wy);
+      }
+      this.fogDist = d;
+      this.fogDistKey = key + `|${this.camRot}`;
+      return d;
+    }
     for (let gy = y0; gy <= y1; gy++) {
       const dy = this.camY + ((gy + 0.5) * CELL) / s - this.py;
       for (let gx = x0; gx <= x1; gx++) {
@@ -13184,12 +13249,18 @@ export class ShooterGame implements MiniGame {
         if (!img) continue;
         const size = (1700 + h2 * 1800) * sz, wx = (i + 0.2 + h2 * 0.6) * CELL2, wy = (j + 0.2 + h3 * 0.6) * CELL2;
         const W = size * s;
-        veils.push({ img, x: (wx - ox) * s, y: (wy - oy) * s, w: W, h: W * (img.height / img.width), rot: h3 * Math.PI * 2, a: Math.min(1, (a0 - h1 * 0.45) * this.fogTone * this.fog) });
+        // Kamera dreht mit: Schwaden um den Drehpunkt mitdrehen
+        let vx = (wx - ox) * s, vy = (wy - oy) * s;
+        if (this.camRot) {
+          const c = Math.cos(this.camRot), sn = Math.sin(this.camRot), px = this.pivX * k, py = this.pivY * k, dx = vx - px, dy = vy - py;
+          vx = px + dx * c - dy * sn; vy = py + dx * sn + dy * c;
+        }
+        veils.push({ img, x: vx, y: vy, w: W, h: W * (img.height / img.width), rot: h3 * Math.PI * 2 + this.camRot, a: Math.min(1, (a0 - h1 * 0.45) * this.fogTone * this.fog) });
       }
     }
     const lights: FogFrame['lights'] = [];
     const light = (wx: number, wy: number, r: number, rgb: [number, number, number], a: number) => {
-      if (a > 0.01) lights.push([(wx - this.camX) * s, (wy - this.camY) * s, r * s, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, Math.min(1, a)]);
+      if (a > 0.01) lights.push([this.ws(wx, wy)[0] * k, this.ws(wx, wy)[1] * k, r * s, rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, Math.min(1, a)]);
     };
     for (const st of this.storms) light(st.x, st.y, st.r, [214, 226, 255], this.stormGlow(st) * 0.95);
     for (const e of this.enemies) {
@@ -13199,7 +13270,7 @@ export class ShooterGame implements MiniGame {
     }
     return {
       emit: this.emitBuf, emitN: this.emitN,
-      s, camX: this.camX, camY: this.camY,
+      s, camX: this.camX, camY: this.camY, rot: this.camRot, piv: [this.pivX * k, this.pivY * k],
       haze: [(tint[0] * tl) / 255, (tint[1] * tl) / 255, (tint[2] * tl) / 255, 0.86 * this.fog], hazeR: see * 1.25, veilR: see * 1.1,
       dist, gw, gh, cell: CELL,
       wards: this.liveWards.map((w) => [this.wx(w), this.wy(w)] as [number, number]), wardR: FOG_WARD * 1.25,
@@ -13217,7 +13288,7 @@ export class ShooterGame implements MiniGame {
     let en = 0;
     const emit = (wx: number, wy: number, r: number, color: string | [number, number, number], I: number) => {
       if (I <= 0.01) return;
-      const x = (wx - this.camX) * s, y = (wy - this.camY) * s, R = r * s * 1.6;
+      const [qx, qy] = this.ws(wx, wy), x = qx * (s / this.zoom), y = qy * (s / this.zoom), R = r * s * 1.6;
       if (x < -R || y < -R || x > cw + R || y > ch + R) return;
       if (this.emitBuf.length < (en + 1) * 7) { const b = new Float32Array(this.emitBuf.length * 2 + 70); b.set(this.emitBuf); this.emitBuf = b; }
       const [cr, cg, cb] = typeof color === 'string' ? rgbOf(color) : color, i = en * 7;
@@ -13262,7 +13333,7 @@ export class ShooterGame implements MiniGame {
   /** Geschosse, Lanzen, Strahlen und Raketenschweife für die Effekt-Ebene (Welt) */
   private boltFrame(): { data: Float32Array; n: number } {
     let n = 0;
-    const vx0 = this.camX - 300, vy0 = this.camY - 300, vx1 = this.camX + this.w / this.zoom + 300, vy1 = this.camY + this.h / this.zoom + 300;
+    const [vx0, vy0, vx1, vy1] = this.viewBox(300);
     const put = (x: number, y: number, ang: number, L: number, core: number, halo: number, kind: number, seed: number, color: string | [number, number, number], a: number) => {
       if (a <= 0.01) return;
       if (this.boltBuf.length < (n + 1) * BOLT_STRIDE) { const b = new Float32Array(this.boltBuf.length * 2); b.set(this.boltBuf); this.boltBuf = b; }
@@ -13411,7 +13482,7 @@ export class ShooterGame implements MiniGame {
     // Sichtkreis (beim Aufziehen weit offen): stops = [Anteil des Radius, wie viel Nebel weggenommen wird]
     const see = this.seeR;
     const hole = (f: CanvasRenderingContext2D, wx: number, wy: number, r: number, stops: [number, number][]) => {
-      const sx = (wx - this.camX) * this.zoom * k, sy = (wy - this.camY) * this.zoom * k, R = r * this.zoom * k;
+      const sx = this.ws(wx, wy)[0] * k, sy = this.ws(wx, wy)[1] * k, R = r * this.zoom * k;
       const g = f.createRadialGradient(sx, sy, 0, sx, sy, R);
       for (const [o, a] of stops) g.addColorStop(o, `rgba(0,0,0,${a})`);
       f.fillStyle = g;
@@ -13460,7 +13531,7 @@ export class ShooterGame implements MiniGame {
     v.globalCompositeOperation = 'source-atop';
     const light = (wx: number, wy: number, r: number, rgb: string, a: number) => {
       if (a <= 0.01) return;
-      const sx = (wx - this.camX) * this.zoom * k, sy = (wy - this.camY) * this.zoom * k, R = r * this.zoom * k;
+      const sx = this.ws(wx, wy)[0] * k, sy = this.ws(wx, wy)[1] * k, R = r * this.zoom * k;
       const g = v.createRadialGradient(sx, sy, 0, sx, sy, R);
       g.addColorStop(0, `rgba(${rgb},${Math.min(1, a)})`);
       g.addColorStop(0.45, `rgba(${rgb},${Math.min(1, a) * 0.45})`);
@@ -13527,6 +13598,8 @@ export class ShooterGame implements MiniGame {
       sw.addColorStop(0, 'rgba(95,240,216,0)'); sw.addColorStop(0.17, 'rgba(95,240,216,0.13)'); sw.addColorStop(0.175, 'rgba(95,240,216,0)'); sw.addColorStop(1, 'rgba(95,240,216,0)');
       ctx.fillStyle = sw; ctx.fillRect(x0, y0, rw, rh);
     }
+    // Kamera dreht mit: auch das Radar zeigt in Flugrichtung nach oben
+    if (this.camRot) { ctx.translate(cx, cy); ctx.rotate(this.camRot); ctx.translate(-cx, -cy); }
     const pos = (x: number, y: number, edge = false): [number, number] | null => {
       let rx = (x - this.px) * sc, ry = (y - this.py) * sc;
       const m = Math.max(Math.abs(rx) / (rw / 2 - 3), Math.abs(ry) / (rh / 2 - 3));
@@ -13550,7 +13623,7 @@ export class ShooterGame implements MiniGame {
     // Kartenrand und Bildausschnitt
     ctx.strokeStyle = 'rgba(110,220,205,0.18)';
     ctx.strokeRect(cx + (0 - this.px) * sc, cy + (0 - this.py) * sc, this.WW * sc, this.WH * sc);
-    ctx.strokeStyle = 'rgba(228,243,240,0.3)';
+    ctx.strokeStyle = this.camRot ? 'rgba(0,0,0,0)' : 'rgba(228,243,240,0.3)';
     ctx.strokeRect(cx + (this.camX - this.px) * sc, cy + (this.camY + TOP / this.zoom - this.py) * sc, (this.w / this.zoom) * sc, ((this.h - TOP) / this.zoom) * sc);
     // Kreis um jedes Schutzziel: ab hier wird es für es gefährlich
     const wps = this.liveWards.map((w) => pos(this.wx(w), this.wy(w), true)!);
@@ -14110,7 +14183,7 @@ export class ShooterGame implements MiniGame {
       ctx.beginPath(); ctx.arc(bx, by, br + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - this.torpSlow / TORP_SLOW)); ctx.stroke();
     }
     if (a.on) {
-      const S = (wx: number, wy: number): [number, number] => [(wx - this.camX) * this.zoom, (wy - this.camY) * this.zoom];
+      const S = (wx: number, wy: number): [number, number] => this.ws(wx, wy);
       const [px, py] = S(this.px, this.py), [rx, ry] = S(a.rx, a.ry);
       ctx.setLineDash([6, 6]);
       ctx.strokeStyle = 'rgba(255,210,122,0.45)';

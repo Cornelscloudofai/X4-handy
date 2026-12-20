@@ -42,6 +42,7 @@ import { playScene } from './scene';
 import { cineActive, cineAfterDraw, cineInit, cineStart, cineStop, cineTick } from './cine';
 import { hideMapFx } from '../render/effects';
 import { litEnabled, setLitEnabled } from '../render/litBake';
+import { camSettings, setCamSettings } from '../minigames/camSettings';
 import { applyBackup, autoBackup, collect, getBackup, listBackups, parseBackup, saveBackup } from './backup';
 import { dailyOpts, minigameBack, minigameOpen, openMinigame, preloadMinigames, setMinigameFeedback, type MiniKind, type MiniOpts } from '../minigames/host';
 import { unlocked } from '../minigames/records';
@@ -55,7 +56,7 @@ import { tuneFromSlider } from '../minigames/tunePanel';
 import { setFrameStyle, setMenuStyle } from './hudStyle';
 import { earnParts } from '../minigames/mods';
 import { boardFor, finishTask, incidentById, incidentGame, resolveIncident } from '../engine/incidents';
-import { SHIPS, setEnvTest, modsOff, setModsOff, paleBackdrop, setPaleBackdrop, type EnvTest, applyLoadout, deleteLoadout, editLoadout, savedLoadouts, storeLoadout, takeTurretNote, type LoTag, broodTest, setHegTestMode, type HegTestMode, foesTest, setFoesTest, fogTest, setBroodTest, setFogTest, loadout, setControlMode, setLenkSetup, setEnemyBars, setEnemyTune, setLoadout, setSizeScale, type SizeScale, type ControlMode, type Loadout, type ShipId } from '../minigames/loadout';
+import { SHIPS, setEnvTest, modsOff, setModsOff, paleBackdrop, setPaleBackdrop, type EnvTest, applyLoadout, deleteLoadout, editLoadout, savedLoadouts, storeLoadout, takeTurretNote, type LoTag, broodTest, setHegTestMode, type HegTestMode, foesTest, setFoesTest, fogTest, setBroodTest, setFogTest, loadout, controlMode, setControlMode, setLenkSetup, setEnemyBars, setEnemyTune, setLoadout, setSizeScale, type SizeScale, type ControlMode, type Loadout, type ShipId } from '../minigames/loadout';
 import type { Level, Mode, Place } from '../minigames/common';
 import { stormNow } from '../engine/phenomena';
 import { FACTIONS } from '../data/sectors';
@@ -172,7 +173,7 @@ export function start(): void {
   initLifecycle();
   initEditor();
   // Schieberegler live nachführen
-  document.addEventListener('input', (e) => { const f = (e.target as HTMLElement).dataset?.change ?? ''; if (['sell-amount', 'buy-amount', 'trade-amount', 'trade-margin', 'storage-share', 'storage-reserve', 'buy-price', 'buy-order-price', 'buy-order-fill', 'sell-order-price', 'sell-order-keep', 'sell-reserve', 'search', 'build-move-in', 'build-move-out', 'label-density', 'enemy-tune', 'hud-scale'].includes(f)) onChange(e); });
+  document.addEventListener('input', (e) => { const f = (e.target as HTMLElement).dataset?.change ?? ''; if (['sell-amount', 'buy-amount', 'trade-amount', 'trade-margin', 'storage-share', 'storage-reserve', 'buy-price', 'buy-order-price', 'buy-order-fill', 'sell-order-price', 'sell-order-keep', 'sell-reserve', 'search', 'build-move-in', 'build-move-out', 'label-density', 'enemy-tune', 'hud-scale', 'cam-lag', 'cam-ahead'].includes(f)) onChange(e); });
   initDragLists((list, uid, to) => {
     const st = list.dataset.st;
     if (st) { withUndo(state, () => ui.plan, 'Verschieben', () => A.moveQueued(state, st, Number(uid), to)); sfx.tap(); }
@@ -1865,6 +1866,7 @@ function onClick(e: MouseEvent): void {
       case 'intro-toggle': setIntroEnabled(!introEnabled()); refresh(); break;
       case 'fullscreen-toggle': toggleFullscreen(); break;
       case 'lit-toggle': setLitEnabled(!litEnabled()); refresh(); break;
+      case 'cam-rotate': setCamSettings({ rotate: !camSettings().rotate }); refresh(); break;
       case 'intro-play':
         document.body.classList.add('intro-on');
         runIntro(() => document.body.classList.remove('intro-on'), true);
@@ -2197,6 +2199,15 @@ function onChange(e: Event): void {
     const v = Number(el.value) / 100;
     if (e.type === 'change') { setHudScale(v); refresh(); }
     else { const out = el.closest('.row')?.querySelector('.hud-val'); if (out) out.textContent = `${Math.round(v * 100)} %`; }
+    return;
+  }
+  if (field === 'cam-lag' || field === 'cam-ahead') {
+    const v = Math.max(0, Number(el.value) || 0) / 100;
+    if (field === 'cam-lag') setCamSettings({ lag: Math.min(1, v) });
+    else if (controlMode() === 'lenk' && camSettings().rotate) setCamSettings({ ahead: Math.min(0.35, v) });
+    else setCamSettings({ aheadFixed: Math.min(0.35, v) });
+    const lab = el.closest('.row')?.querySelector('.title .num');
+    if (lab && field === 'cam-ahead') lab.textContent = `${Math.round(v * 100)} %`;
     return;
   }
   if (field === 'label-density') {

@@ -42,6 +42,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-20 – Lenkrad: Kamera dreht mit, Blick nach vorn
+**Was:** Bei Lenkrad-Steuerung dreht sich auf Wunsch die Welt um das eigene Schiff, das immer nach oben zeigt
+(Einstellungen → Kampf · Steuerung: „Kamera dreht mit“, Standard an). Die Drehung folgt mit einstellbarem Nachlauf
+(straff … weich), Ein- und Ausschalten blendet weich über. „Blick nach vorn“ (0–35 %) rückt das Schiff im Bild nach
+hinten, damit vor ihm mehr zu sehen ist (mit Drehung Standard 22 %; ohne Drehung eigener Wert, Standard 0 – dann schaut
+die Kamera in Flugrichtung voraus). Radar zeigt in Flugrichtung nach oben, Schadenszahlen bleiben aufrecht.
+Im Hive und bei freier/automatischer Kamera dreht nichts.
+**Warum:** Wunsch des Nutzers; Lenkrad lenkt links/rechts – eine mitdrehende Welt passt dazu.
+**Weg:** Drehung als Bildschirm-Nachtransformation um die Mitte des Spielfelds (`applyRot`), dazu zentrale Umrechnung
+Welt↔Bildschirm (`ws`, `sw`) für Antippen, Maus, Randpfeile, Klangpanorama, Lichtquellen, Schwaden und das
+Nebelraster; der Nebel-Shader dreht seine Weltlage zurück. Hintergrund wird als Quadrat um den Drehpunkt gezeichnet
+(deckt in jeder Lage ab, ohne Hochskalieren), Sichtprüfung über den umschließenden Kreis.
+Der Nachlauf liegt in der Blickrichtung, nicht im Winkel – so passen Drehung und Vorausblick immer zusammen.
+
 ## 2026-12-16 – Comic-Bilder für Kapitel 1
 **Was:** Die vier Bilder für „Vor elf Wochen“ und „Zhin-Werft, heute“ (vom Nutzer) ersetzen die Platzhalter: Xenon
 brechen durchs Tor, Dock 2 brennt, Sae im Leitstand, die Werft im Notbetrieb. Saes Feld breiter, damit ihr Gesicht im

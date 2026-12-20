@@ -497,16 +497,21 @@ export class Floaters {
     this.list = this.list.filter((f) => f.t < 1.1);
   }
 
-  draw(ctx: CanvasRenderingContext2D): void {
+  /** rot: Drehung der Welt (Kamera dreht mit) – die Schrift bleibt aufrecht und steigt bildschirmaufwärts */
+  draw(ctx: CanvasRenderingContext2D, rot = 0): void {
     ctx.save();
     ctx.textAlign = 'center';
     for (const f of this.list) {
       ctx.globalAlpha = Math.min(1, (1.1 - f.t) * 2.5);
       ctx.font = `700 ${f.size}px "Chakra Petch", Barlow, sans-serif`;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      if (rot) ctx.rotate(-rot);
       ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      ctx.fillText(f.text, f.x + 1, f.y - f.t * 34 + 1);
+      ctx.fillText(f.text, 1, -f.t * 34 + 1);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y - f.t * 34);
+      ctx.fillText(f.text, 0, -f.t * 34);
+      ctx.restore();
     }
     ctx.restore();
   }
