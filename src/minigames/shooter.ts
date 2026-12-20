@@ -1251,7 +1251,9 @@ const AIM_DEAD = 0.1;
  * Lenkachse: Ruhezone in der Mitte (Anteil des Achsenwegs), ab der das Schiff dreht; Feuerlinie quer zur Achse
  * (Anteil von AIM_R), ab der gefeuert wird
  */
-const LENK_DEAD = 0.1, LENK_FIRE = 0.42;
+const LENK_DEAD = 0.12, LENK_FIRE = 0.42;
+/** Lenkachse länger als der Stick-Radius (feinere Lenkung); Kurve: in der Mitte sanft, außen voller Ausschlag */
+const LENK_W = 1.6, LENK_CURVE = 1.9;
 /** Lenkstärke 0 … 1 aus dem Ausschlag des rechten Sticks */
 const aimStrength = (ad: number, full = AIM_FULL): number => clamp((ad - AIM_DEAD) / (full - AIM_DEAD), 0, 1);
 /**
@@ -2601,6 +2603,27 @@ export class ShooterGame implements MiniGame {
   /** Kameradrehung (Lenkrad, „Kamera dreht mit“): angewandter Bildschirmwinkel, geglättete Blickrichtung, Anteil 0–1 */
   private camRot = 0;
   private camHead = -Math.PI / 2;
+  private camHeadV = 0;
+  private vigEl: HTMLElement | null = null;
+  private vigA = 0;
+  /** Komfort-Abdunkelung am Rand (CSS-Ebene über dem Spiel, kostet praktisch nichts) */
+  private comfort(target: number, dt: number): void {
+    this.vigA += (target - this.vigA) * Math.min(1, dt * (target > this.vigA ? 6 : 2.5));
+    if (typeof document === 'undefined') return;
+    if (!this.vigEl) {
+      if (this.vigA < 0.01) return;
+      const host = this.cvParent;
+      if (!host) return;
+      const old = document.getElementById('mg-vignette');
+      if (old) { this.vigEl = old; this.vigEl.style.opacity = '0'; return; }
+      this.vigEl = document.createElement('div');
+      this.vigEl.id = 'mg-vignette';
+      this.vigEl.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 62% 52% at 50% 56%, transparent 55%, rgba(0,0,0,0.92) 100%);opacity:0';
+      // unter die Anzeigen-Fläche (Tasten bleiben hell), über Spielwelt und Effekte
+      host.insertBefore(this.vigEl, this.hudCv && this.hudCv.parentElement === host ? this.hudCv : null);
+    }
+    this.vigEl.style.opacity = (this.vigA * 0.85).toFixed(3);
+  }
   private rotMix = 0;
   private rotWant(): boolean { return this.ctrl === 'lenk' && camSettings().rotate && !this.tube && this.camMode === 'schiff' && this.outcome !== 'player'; }
   /** Drehpunkt (CSS-Pixel): Mitte des Spielfelds unter der Kopfleiste */
@@ -3066,7 +3089,9 @@ export class ShooterGame implements MiniGame {
       if (!this.aim || this.aim.id !== id) {
         if (this.aim && this.fireId === this.aim.id) this.fireId = null;
         // Mitte so weit vom Rand, dass der ganze Kreis samt Feuerring erreichbar bleibt
-        const R = this.aimR, ox = clamp(x, this.w / 2 + R * 0.5, this.w - R - 8), oy = clamp(y, TOP + R, this.h - R - 8);
+        // Lenkachse ist länger: die Mitte so weit vom Rand, dass beide Enden erreichbar bleiben
+        const R = this.aimR, lh = this.ctrl === 'lenk' && this.lenk.axis === 'h' ? R * LENK_W : R, lv = this.ctrl === 'lenk' && this.lenk.axis === 'v' ? R * LENK_W : R;
+        const ox = clamp(x, Math.min(this.w / 2 + R * 0.5, this.w - lh - 8), this.w - lh - 8), oy = clamp(y, TOP + lv, this.h - lv - 8);
         this.aim = { id, ox, oy, kx: 0, ky: 0 };
         this.pointerMove(id, x, y);
       }
@@ -3120,6 +3145,13 @@ export class ShooterGame implements MiniGame {
     const j = this.joy?.id === id ? this.joy : this.aim?.id === id ? this.aim : null;
     if (!j) return;
     let dx = x - j.ox, dy = y - j.oy;
+    if (j === this.aim && this.ctrl === 'lenk') {
+      // Lenkachse: längs der Achse weiter (LENK_W), quer wie der Stick
+      const R = this.aimR, h = this.lenk.axis === 'h';
+      j.kx = clamp(dx / R, h ? -LENK_W : -1, h ? LENK_W : 1);
+      j.ky = clamp(dy / R, h ? -1 : -LENK_W, h ? 1 : LENK_W);
+      return;
+    }
     const d = Math.hypot(dx, dy), max = j === this.aim ? this.aimR : this.joyR;
     if (d > max) {
       // beide Sticks bleiben fest, wo der Daumen aufgesetzt hat (man schiebt sie nicht versehentlich über den Bildschirm);
@@ -8056,7 +8088,14 @@ export class ShooterGame implements MiniGame {
     // Lenkrad „Kamera dreht mit“: die Blickrichtung folgt dem Schiff mit einstellbarem Nachlauf, die Welt dreht sich
     // darum (Ein- und Ausblenden weich); „Blick nach vorn“ rückt das Schiff im Bild nach hinten
     const cs = camSettings(), rot = !toFreighter && this.rotWant();
-    this.camHead += wrapA(this.aimA - this.camHead) * Math.min(1, dt * (1.4 + (1 - cs.lag) * 7));
+    // gedämpfte Feder (kritisch gedämpft): weicher Anlauf und Auslauf ohne Ruck, Drehgeschwindigkeit begrenzt
+    const w0 = 1.2 + (1 - cs.lag) * 6, err = wrapA(this.aimA - this.camHead);
+    this.camHeadV += (w0 * w0 * err - 2 * w0 * this.camHeadV) * Math.min(dt, 0.05);
+    this.camHeadV = clamp(this.camHeadV, -2.6, 2.6);
+    this.camHead = wrapA(this.camHead + this.camHeadV * dt);
+    if (!rot) this.camHeadV *= 0.9;
+    // Komfort: bei schneller Drehung den Rand abdunkeln (wie in VR-Spielen) – weniger Bewegung im Augenwinkel
+    this.comfort(rot && cs.vignette ? Math.min(1, Math.abs(this.camHeadV) / 1.8) * this.rotMix : 0, dt);
     this.rotMix += ((rot ? 1 : 0) - this.rotMix) * Math.min(1, dt * 3);
     if (!rot && this.rotMix < 0.002) this.rotMix = 0;
     this.camRot = this.rotMix ? wrapA(-Math.PI / 2 - this.camHead) * this.rotMix : 0;
@@ -8131,7 +8170,7 @@ export class ShooterGame implements MiniGame {
       if (this.ctrl === 'lenk') {
         // Lenkachse: entlang der Achse drehen (je weiter aus der Mitte, desto schneller; in der Ruhezone geradeaus)
         const { s } = this.lenkAxes(a);
-        if (Math.abs(s) > LENK_DEAD) this.yawWant = Math.sign(s) * ((Math.abs(s) - LENK_DEAD) / (1 - LENK_DEAD)) * this.turnRate;
+        if (Math.abs(s) > LENK_DEAD) this.yawWant = Math.sign(s) * ((Math.abs(s) - LENK_DEAD) / (1 - LENK_DEAD)) ** LENK_CURVE * this.turnRate;
       } else if (a && ad > AIM_DEAD) this.steerTo(Math.atan2(a.ky, a.kx), aimStrength(ad, this.stick.full));
       // Zielhaltung: Bug mit Vorhalt auf das gehaltene Ziel (volle Drehrate), Feuern über die Fadenkreuz-Taste
       if (this.hold) {
@@ -11046,8 +11085,10 @@ export class ShooterGame implements MiniGame {
 
   // ---------- Darstellung ----------
 
+  private cvParent: HTMLElement | null = null;
   draw(ctx: CanvasRenderingContext2D, now: number): void {
     const t = now / 1000;
+    this.cvParent = ctx.canvas.parentElement;
     // Grundtransformation (Bildschirm, mit Pixeldichte) – für die Dunkelheit im Hive
     const screenXf = ctx.getTransform();
     // Kampf aus der Spielwelt: die Szene des Sektors dahinter, abgedunkelt; die Kamera verschiebt sie leicht
@@ -13947,13 +13988,13 @@ export class ShooterGame implements MiniGame {
   private lenkAxes(a: { kx: number; ky: number } | null): { s: number; f: number } {
     if (!a) return { s: 0, f: 0 };
     const { axis, flip } = this.lenk;
-    if (axis === 'h') return { s: clamp(a.kx, -1, 1), f: flip ? a.ky : -a.ky };
-    return { s: clamp(a.ky, -1, 1), f: flip ? -a.kx : a.kx };
+    if (axis === 'h') return { s: clamp(a.kx / LENK_W, -1, 1), f: flip ? a.ky : -a.ky };
+    return { s: clamp(a.ky / LENK_W, -1, 1), f: flip ? -a.kx : a.kx };
   }
 
   /** Lenkachse zeichnen: Achse mit Ruhezone, Feuerlinie auf der gewählten Seite, Griff am Daumen */
   private drawLenk(ctx: CanvasRenderingContext2D, a: { ox: number; oy: number; kx: number; ky: number }): void {
-    const { axis, flip } = this.lenk, R = this.aimR, firing = this.fireId !== null;
+    const { axis, flip } = this.lenk, R = this.aimR, L = R * LENK_W, firing = this.fireId !== null;
     // Achsenrichtung (ux, uy) und Richtung zur Feuerseite (fx, fy)
     const [ux, uy] = axis === 'h' ? [1, 0] : [0, 1];
     const [fx, fy] = axis === 'h' ? [0, flip ? 1 : -1] : [flip ? -1 : 1, 0];
@@ -13963,28 +14004,28 @@ export class ShooterGame implements MiniGame {
     // Achse
     ctx.strokeStyle = rgba(col, 0.4);
     ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(a.ox - ux * R, a.oy - uy * R); ctx.lineTo(a.ox + ux * R, a.oy + uy * R); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(a.ox - ux * L, a.oy - uy * L); ctx.lineTo(a.ox + ux * L, a.oy + uy * L); ctx.stroke();
     // Ruhezone und Endmarken
     ctx.lineWidth = 2;
     for (const k of [-LENK_DEAD, LENK_DEAD, -1, 1]) {
       const m = Math.abs(k) === 1 ? 10 : 6;
-      ctx.beginPath(); ctx.moveTo(a.ox + ux * R * k - fx * m, a.oy + uy * R * k - fy * m); ctx.lineTo(a.ox + ux * R * k + fx * m, a.oy + uy * R * k + fy * m); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(a.ox + ux * L * k - fx * m, a.oy + uy * L * k - fy * m); ctx.lineTo(a.ox + ux * L * k + fx * m, a.oy + uy * L * k + fy * m); ctx.stroke();
     }
     // Pfeile: Drehrichtung an den Enden (links/rechts drehen)
     ctx.fillStyle = rgba(col, 0.45);
     for (const k of [-1, 1]) {
-      const cx = a.ox + ux * R * (k * 1.18), cy = a.oy + uy * R * (k * 1.18);
+      const cx = a.ox + ux * (L + R * 0.18) * k, cy = a.oy + uy * (L + R * 0.18) * k;
       ctx.beginPath(); ctx.moveTo(cx + ux * k * 8, cy + uy * k * 8); ctx.lineTo(cx - fx * 6 - ux * k * 2, cy - fy * 6 - uy * k * 2); ctx.lineTo(cx + fx * 6 - ux * k * 2, cy + fy * 6 - uy * k * 2); ctx.closePath(); ctx.fill();
     }
     // Feuerlinie quer zur Achse auf der Feuerseite, darüber hinaus ein Band
     const fl = R * LENK_FIRE;
     ctx.strokeStyle = rgba('#ffb547', firing ? 0.22 : 0.1);
     ctx.lineWidth = R * 0.2;
-    ctx.beginPath(); ctx.moveTo(a.ox - ux * R + fx * (fl + R * 0.1), a.oy - uy * R + fy * (fl + R * 0.1)); ctx.lineTo(a.ox + ux * R + fx * (fl + R * 0.1), a.oy + uy * R + fy * (fl + R * 0.1)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(a.ox - ux * L + fx * (fl + R * 0.1), a.oy - uy * L + fy * (fl + R * 0.1)); ctx.lineTo(a.ox + ux * L + fx * (fl + R * 0.1), a.oy + uy * L + fy * (fl + R * 0.1)); ctx.stroke();
     ctx.setLineDash([6, 6]);
     ctx.strokeStyle = rgba('#ffd27a', this.ringFlash > 0 ? Math.min(1, this.ringFlash * 3) : 0.55);
     ctx.lineWidth = this.ringFlash > 0 ? 4 : 2;
-    ctx.beginPath(); ctx.moveTo(a.ox - ux * R + fx * fl, a.oy - uy * R + fy * fl); ctx.lineTo(a.ox + ux * R + fx * fl, a.oy + uy * R + fy * fl); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(a.ox - ux * L + fx * fl, a.oy - uy * L + fy * fl); ctx.lineTo(a.ox + ux * L + fx * fl, a.oy + uy * L + fy * fl); ctx.stroke();
     ctx.setLineDash([]);
     // Griff
     ctx.fillStyle = rgba(col, 0.4);

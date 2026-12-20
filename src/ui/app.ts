@@ -1867,6 +1867,7 @@ function onClick(e: MouseEvent): void {
       case 'fullscreen-toggle': toggleFullscreen(); break;
       case 'lit-toggle': setLitEnabled(!litEnabled()); refresh(); break;
       case 'cam-rotate': setCamSettings({ rotate: !camSettings().rotate }); refresh(); break;
+      case 'cam-vignette': setCamSettings({ vignette: !camSettings().vignette }); refresh(); break;
       case 'intro-play':
         document.body.classList.add('intro-on');
         runIntro(() => document.body.classList.remove('intro-on'), true);

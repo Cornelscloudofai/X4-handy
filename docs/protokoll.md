@@ -42,6 +42,16 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-20 – Mitdrehende Kamera verträglicher (gegen Übelkeit)
+**Was:** Lenkachse 1,6-mal so lang wie der Stick-Radius, Ruhezone etwas größer, Lenkkurve nicht mehr linear
+(Exponent 1,9: in der Mitte sanft, außen voller Ausschlag) – weniger Herumzuppeln. Kameradrehung als kritisch
+gedämpfte Feder (weicher Anlauf und Auslauf, kein Ruck) mit begrenzter Drehgeschwindigkeit, Standard-Nachlauf
+„weich“ (0,75). Neu „Komfort-Abdunkelung“ (Standard an): bei schnellen Drehungen wird der Bildrand kurz dunkler,
+wie in VR-Spielen gegen Bewegungsübelkeit; als CSS-Ebene unter den Tasten (kostet nichts).
+**Warum:** Nutzer: „mir wird ein bisschen schlecht“, „weich ist angenehmer“, Lenklinie breiter, Mitte weniger empfindlich.
+**Gelernt:** Übelkeit entsteht vor allem durch ruckartige Winkeländerungen und viel Bewegung im Augenwinkel – nicht
+durch die Drehung selbst. Glatte Beschleunigung und weniger Randbewegung helfen mehr als langsamere Drehung.
+
 ## 2026-12-20 – Lenkrad: Kamera dreht mit, Blick nach vorn
 **Was:** Bei Lenkrad-Steuerung dreht sich auf Wunsch die Welt um das eigene Schiff, das immer nach oben zeigt
 (Einstellungen → Kampf · Steuerung: „Kamera dreht mit“, Standard an). Die Drehung folgt mit einstellbarem Nachlauf

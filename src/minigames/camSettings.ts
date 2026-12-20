@@ -11,9 +11,11 @@ export interface CamSettings {
   ahead: number;
   /** Blick nach vorn auch ohne mitdrehende Kamera (in Blickrichtung des Schiffs) */
   aheadFixed: number;
+  /** Komfort: Rand bei schneller Drehung abdunkeln */
+  vignette: boolean;
 }
 
-export const CAM_DEFAULT: CamSettings = { rotate: true, lag: 0.5, ahead: 0.22, aheadFixed: 0 };
+export const CAM_DEFAULT: CamSettings = { rotate: true, lag: 0.75, ahead: 0.22, aheadFixed: 0, vignette: true };
 
 let cur: CamSettings | null = null;
 export function camSettings(): CamSettings {
