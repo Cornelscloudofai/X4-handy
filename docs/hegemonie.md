@@ -97,6 +97,22 @@ in Ordnung und **kein Grund, ihn abzuschwächen**. Balance, genaue Rolle und Geg
   Staffel (10), Korvette, Fregatte, Zerstörer, Träger (verborgen) oder Verband (Zerstörer, Fregatte, zwei Korvetten, eine Staffel aus 6); fliegen in jeder Kampfrunde von Anfang an heran. Vorschau:
   `node scripts/kampf-vorschau.mjs bild.png --heg 900 --heg-typ f --zoom 0.4`.
 
+## Schiffssysteme (umgesetzt, gilt für alle Großkampfschiffe)
+
+Baupläne in `src/minigames/capital.ts` (Lagen als Bildanteile, am Schiffsbild abgemessen). Zerstörer: zwei
+Schildgeneratoren (beleuchtete Seitenmodule), Brücke, zwei Triebwerke, Reaktor am Heck. Träger: dazu vier Hangarbuchten;
+zerstörte starten nichts mehr. Fregatte: ohne Generatoren, von Anfang an verwundbar. Korvette: zu klein, ohne Systeme.
+
+- **Schild:** Der Rumpf ist geschützt, bis der letzte Generator fällt (nicht mehr: bis alle Türme weg sind).
+- **Brücke weg:** Geschütze 40 % langsamer und mit Streuung. **Triebwerke weg:** langsamer, zuletzt treibt das Schiff.
+- **Reaktor:** liegt unter 35 % Hülle offen, Treffer zählen doppelt.
+- **Gegenwehr** beim Schildfall und beim offenen Reaktor: Hegemonie und Xenon laden alle Geschütze zur Breitseite,
+  Piraten starten Jäger oder werfen Minen, Kha’ak rufen den Schwarm. Xenon: Der Rechenkern startet einen Schildknoten nach
+  32 s einmal neu.
+- **Zähigkeit:** gemessen am früheren Gesamtaufwand (Türme und Rumpf) Rumpf ×1,25, Generatoren zusammen ×0,5; ein
+  gesprengtes Teil reißt den Rumpf mit auf. Stufe 1 ×0,5, Stufe 2 ×0,6, Stufe 3 ×0,9. Wer zuerst die Geschütze
+  ausschaltet, kämpft sicherer, aber länger; wer gleich auf die Generatoren geht, ist schneller, steht aber im vollen Feuer.
+
 ## Vorschlag Spielweise (noch nicht umgesetzt)
 
 - Jäger in festen Formationen (Keil, Linie), die sich erst auflösen, wenn das Führungsschiff fällt.
@@ -119,7 +135,7 @@ in Ordnung und **kein Grund, ihn abzuschwächen**. Balance, genaue Rolle und Geg
 „Test: Fraktionen gegeneinander“ im Kampf-Reiter (gilt sofort, nur zusammen mit dem Zerstörer): Die Türme der Hegemonie
 nehmen auch die übrigen Gegner ins Ziel (M-Turm das nächste Ziel, L nach Vorrang, XL ab Klasse M), ihre Geschosse und
 Splitter treffen sie. Die übrigen Gegner greifen die Hegemonie an, wenn sie ihnen näher ist als du (Schiffe fliegen sie an,
-Türme schießen); ihre Geschosse treffen die Türme, den Rumpf erst ohne Türme. Abschüsse durch die andere Seite bringen dir
+Türme schießen); ihre Geschosse treffen Türme und Systeme, den Rumpf erst ohne Schildgeneratoren. Abschüsse durch die andere Seite bringen dir
 nichts. Noch nicht: Strahlen (Laser, Kyon), Raketen und Flak der übrigen Gegner wirken nur gegen dich.
 
 ## Offen

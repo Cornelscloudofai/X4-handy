@@ -44,7 +44,7 @@ describe('Zusagen im Spiel nachgeprüft', () => {
     a.enemies.length = 0;
     a.spawnBoss(true);
     const f = a.enemies.find((e) => e.kind === 'boss')!;
-    expect(a.enemies.filter((e) => e.parent === f).length).toBe(3);
+    expect(a.enemies.filter((e) => e.parent === f && !(e as { sys?: string }).sys).length).toBe(3);
   });
 
   it('Großkampfschiffe zugleich: Stufe 1–3 eines, Stufe 4 und 5 zwei', () => {
@@ -125,7 +125,8 @@ describe('Zusagen im Spiel nachgeprüft', () => {
     const max = G.dying[0].max;
     expect(max).toBeGreaterThan(2.5);
     let biggestFire = 0, booms = 0;
-    for (let t = 0; t < max + 0.2; t += DT) {
+    // (nach dem letzten Treffer läuft die Zeit einen Augenblick langsamer)
+    for (let t = 0; t < max + 0.7; t += DT) {
       const n = G.fx.list.filter((p) => p.kind === 'fire').length;
       g.update(DT);
       booms += Math.max(0, G.fx.list.filter((p) => p.kind === 'fire').length - n);

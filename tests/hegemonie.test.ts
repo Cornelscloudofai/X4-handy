@@ -252,7 +252,7 @@ describe('Splittergranate: Annäherungszünder', () => {
 describe('Fraktionen gegeneinander (Test)', () => {
   it('ohne Schalter treffen Hegemonie-Geschosse keine anderen Gegner', () => {
     const { g, b } = game();
-    const other = { ...b, model: undefined, parent: undefined, kind: 'm', x: b.x + 3000, y: b.y, r: 20, hp: 50, max: 50, sh: 0 } as unknown as E;
+    const other = { ...b, cap: undefined, model: undefined, parent: undefined, kind: 'm', x: b.x + 3000, y: b.y, r: 20, hp: 50, max: 50, sh: 0 } as unknown as E;
     g.enemies.push(other);
     g.bullets.push({ x: other.x - 30, y: other.y, vx: 900, vy: 0, dmg: 10, from: 'e', life: 1, color: '#fff', w: 1, pierce: 0, fac: 'heg' } as unknown as B);
     g.update(DT);
@@ -262,7 +262,7 @@ describe('Fraktionen gegeneinander (Test)', () => {
     store.set('x4-sektorbau-fraktionen-feinde', '1');
     const { g, b } = game();
     for (const q of g.enemies) if (q.parent === b) { q.cd = 1e9; (q as unknown as { xlCharge: number }).xlCharge = -1e9; }
-    const other = { ...b, model: undefined, parent: undefined, kind: 'm', x: b.x + 3000, y: b.y, r: 20, hp: 50, max: 50, sh: 0, shMax: 0, vx: 0, vy: 0 } as unknown as E;
+    const other = { ...b, cap: undefined, model: undefined, parent: undefined, kind: 'm', x: b.x + 3000, y: b.y, r: 20, hp: 50, max: 50, sh: 0, shMax: 0, vx: 0, vy: 0 } as unknown as E;
     g.enemies.push(other);
     g.bullets.push({ x: other.x - 30, y: other.y, vx: 900, vy: 0, dmg: 10, from: 'e', life: 1, color: '#fff', w: 1, pierce: 0, fac: 'heg' } as unknown as B);
     g.update(DT);
@@ -278,7 +278,7 @@ describe('Fraktionen gegeneinander (Test)', () => {
     const { g, b } = game('dragon');
     const t = g.enemies.find((e) => e.parent === b && e.weapon === 'lgun')!;
     g.px = b.x + 20000; g.py = b.y;
-    const other = { ...b, model: undefined, parent: undefined, kind: 'm', x: t.x + 400, y: t.y, r: 20, hp: 50, max: 50, sh: 0, shMax: 0, vx: 0, vy: 0 } as unknown as E;
+    const other = { ...b, cap: undefined, model: undefined, parent: undefined, kind: 'm', x: t.x + 400, y: t.y, r: 20, hp: 50, max: 50, sh: 0, shMax: 0, vx: 0, vy: 0 } as unknown as E;
     g.enemies.push(other);
     g.update(DT);
     const G = g as unknown as { lgTarget(e: E, r: number): { foe?: E } | null };

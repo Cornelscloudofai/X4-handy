@@ -14,9 +14,10 @@ const game = (axis: 'h' | 'v', flip: boolean): G => {
 };
 /** Daumen rechts aufsetzen und um (dx, dy) Bildpunkte schieben, kurz halten; liefert Drehung und ob gefeuert wird */
 const push = (g: G, dx: number, dy: number) => {
-  const x0 = 265, y0 = 560;
-  g.pointerDown(7, x0, y0);
-  g.pointerMove(7, x0 + dx, y0 + dy);
+  // das Spiel rückt die Mitte der langen Achse vom Rand weg – darum von der tatsächlichen Mitte aus schieben
+  g.pointerDown(7, 265, 560);
+  const { ox, oy } = (g as unknown as { aim: { ox: number; oy: number } }).aim;
+  g.pointerMove(7, ox + dx, oy + dy);
   const a0 = g.aimA;
   for (let i = 0; i < 12; i++) g.update(DT);
   const turn = g.aimA - a0, fire = g.fireId !== null;

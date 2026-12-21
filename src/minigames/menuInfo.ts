@@ -121,7 +121,7 @@ export const SHOOTER_MUTATORS: Mutator[] = [
 ];
 export const SHOOTER_NORMAL_GOALS: GoalDef[] = [
   { id: 'hull80', text: 'Frachter mit über 80 % Hülle ans Tor' },
-  { id: 'boss30', text: 'Den Boss in unter 30 s zerstören' },
+  { id: 'boss30', text: 'Den Boss in unter 60 s zerstören' },
   { id: 'combo3', text: 'Kombo ×3 erreichen' },
   { id: 'nomissile', text: 'Ohne Raketensalve gewinnen' },
   { id: 'tough', text: 'Jäger-Hülle nie unter 50 %' },

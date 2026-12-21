@@ -21,6 +21,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 0a. **Neue Effekte vor dem Abgeben messen** (Bildzeit mit/ohne, auch im Testbrowser): je Bild erzeugte und hochgeladene
    bildschirmgroße Flächen vermeiden, lieber vorberechnen (Sonnenlicht, Dezember 2026).
+0b. **Bleibende Schäden ins Bild malen, nicht darüberlegen.** Eine eigene Kopie des Schiffsbilds, in die jeder Treffer einmal
+   gemalt wird, kostet je Bild nichts; Leuchten (Schildkontur, Glut) gehört auf die Effekt-Ebene (Großkampfschiffe,
+   Dezember 2026: Schildkontur in 2D 7 ms je Bild, als Linienzug auf der Grafikkarte nicht messbar).
 0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
    kann längst umgesetzt sein (Roadmap Dezember 2026).
 
@@ -41,6 +44,27 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-21 – Großkampfschiffe zerlegbar: Schiffssysteme, Phasen, bleibende Schäden, Untergang
+**Was:** Acht Großkampfschiffe (Zerstörer, Fregatte und Träger der Hegemonie, Xenon K, Piratenträger und -fregatte,
+Kha’ak-Brutschiff und -Zerstörer) haben Schildgeneratoren, Brücke, Triebwerke, teils Hangar und einen Reaktor an echten
+Stellen ihres Bilds (`src/minigames/capital.ts`). Der Rumpf ist offen, sobald die Generatoren fallen; unter 35 % Hülle liegt
+der Reaktor frei (doppelter Schaden). Jede Fraktion wehrt sich anders (Breitseite, Minen und Alarmstart, Schwarm,
+Neustart der Schildknoten). Schiffsriss mit Zustand der Systeme, antippen setzt den Schwerpunkt für Türme, Raketen und
+Staffel. Einschläge und Ruß bleiben auf dem Rumpf, zerstörte Teile brennen, der Schild ist eine Energielinie um den Umriss.
+Untergang: Explosionskette vom Heck zum Bug, Bruch am Reaktor, Druckwelle (reißt Jäger mit, kostet dich höchstens Schild).
+**Warum:** Nutzer: „Es soll wirklich richtig gut werden.“ Vorher: alle Türme abschießen, dann ein Lebensbalken.
+**Weg:** Systeme sind Teile wie die Türme (`parent`), daher treffen alle Waffen sie ohne Sonderfälle. Rumpftreffer zählen am
+Rückgrat statt in einem Kreis, sonst verdeckt der offene Rumpf die Teile. Verworfen: Schaden als zwei zusätzliche Ebenen je
+Bild (zu teuer), Schildkontur als hochskaliertes Leuchtbild (7 ms), Lochbilder mit gleichmäßigem Zackenrand (sahen aus wie
+Zahnräder), große Feuerbälle in der Explosionskette (alles weiß). Verbesserungskarten warten, bis das Wrack zerborsten ist.
+**Gemessen:** Zeit bis zur Zerstörung (Stufe 3, feste Lage, 4 Starts, vorher → nachher): Xenon K 18 → 29 s (Cobra),
+11 → 19 s (Dragon); Piratenfregatte 7 → 14 s und 5 → 7 s; Kha’ak-Zerstörer 7 → 14 s und 5 → 8 s. Autopilot gegen Piraten,
+24 Runden: Stufe 1 gewinnt er wie zuvor 21, Stufe 2 noch 13 statt 16. Boss-Ziel „unter 30 s“ auf 60 s angehoben.
+**Gelernt:** Flog der Autopilot stur zuerst auf die Generatoren, gewann er auf Stufe 2 nur 5 von 24 – der schnelle Weg ist
+der gefährliche. Das ist gewollt (Wahl zwischen sicher und schnell), beim Messen aber leicht mit „zu stark“ zu verwechseln.
+**Nebenbei:** `tests/lenk.test.ts` schlug schon vorher fehl (die Mitte der langen Lenkachse wird am Rand verschoben, der Test
+rechnete mit der Fingerstelle) – Test berichtigt.
 
 ## 2026-12-20 – Kamera und Lenkung im Pause-Menü, Ruhezone und Feinfühligkeit einstellbar
 **Was:** Gemeinsames Bedienfeld „Kamera und Lenkung“ (`src/minigames/camPanel.ts`) in den Einstellungen und ganz oben

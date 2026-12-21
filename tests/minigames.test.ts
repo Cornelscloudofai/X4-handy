@@ -842,8 +842,10 @@ describe('Kampf', () => {
   it('bessere Ausrüstung schont den Frachter', () => {
     let weak = 0, strong = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      weak += play('pirate', 2, 1, true, seed).g.state.fHull;
-      strong += play('pirate', 2, 3, true, seed).g.state.fHull;
+      // verlorene Runden zählen als verlorener Frachter (fällt der eigene Jäger früh, steht der Frachter noch heil da)
+      const w = play('pirate', 2, 1, true, seed), s = play('pirate', 2, 3, true, seed);
+      weak += w.r.success ? w.g.state.fHull : 0;
+      strong += s.r.success ? s.g.state.fHull : 0;
     }
     expect(strong).toBeGreaterThanOrEqual(weak);
   });
@@ -1680,7 +1682,7 @@ describe('Kampf: Kha’ak', () => {
   it('Brutschiff: Kyon-Türme und Brutkammern, die laufend Späher ausbrüten (mit Obergrenze)', () => {
     const g = make();
     g.spawnBoss();
-    const turrets = g.enemies.filter((e) => e.parent);
+    const turrets = g.enemies.filter((e) => e.parent && !(e as { sys?: string }).sys);
     expect(turrets.map((t) => t.weapon).sort()).toEqual(['brut', 'brut', 'laser', 'laser']);
     const scouts = () => g.enemies.filter((e) => e.kind === 'ks').length;
     const s0 = scouts();
@@ -1700,7 +1702,7 @@ describe('Kampf: Kha’ak', () => {
   it('Zerstörer als Großziel: vier Kyon-Türme auf den Sockellöchern an Bug und Heck', () => {
     const g = make();
     g.spawnBoss(true);
-    const t = g.enemies.filter((e) => e.parent) as unknown as { weapon: string; ox: number; oy: number }[];
+    const t = g.enemies.filter((e) => e.parent && !(e as { sys?: string }).sys) as unknown as { weapon: string; ox: number; oy: number }[];
     expect(t.map((q) => q.weapon)).toEqual(['laser', 'laser', 'laser', 'laser']);
     // je zwei links und rechts der Mittellinie, zwei vorn und zwei hinten
     expect(t.filter((q) => q.ox < 0).length).toBe(2);
