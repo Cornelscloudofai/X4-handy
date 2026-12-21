@@ -1,6 +1,7 @@
 // Großkampfschiffe als zerlegbare Ziele: Schildgeneratoren, Brücke, Antrieb, Hangar, Reaktor, Untergang
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ShooterGame } from '../src/minigames/shooter';
+import { coverHit, type Wreck } from '../src/minigames/cover';
 import { CAPITALS, CORE_AT, CORE_K, REBOOT, segSeg, type CapState, type SysKind } from '../src/minigames/capital';
 
 type E = { kind: string; x: number; y: number; r: number; ang: number; vx: number; vy: number; hp: number; max: number; sh: number; shMax: number; shielded?: boolean; parent?: E; sys?: SysKind; weapon?: string; cap?: CapState; cd: number; target?: string; launchT?: number };
@@ -172,6 +173,40 @@ describe('Großkampfschiffe: Schiffssysteme', () => {
     expect(g.enemies.includes(far)).toBe(true);
     expect(low).toBe(100);
     expect(g.shield).toBeLessThan(g.shieldMax);
+  });
+
+  it('Bruchstücke bleiben als echte Wracks: halten Schüsse auf, treiben langsam und verschwinden nicht', () => {
+    const { g, b, sys, run } = game('xenon');
+    const G = g as unknown as { cover: Wreck[] };
+    g.wave = 0; g.reinforce.push({ t: 1e9, kinds: ['n'], from: 0 });
+    const n0 = G.cover.length;
+    for (const s of sys('schild')) g.killEnemy(s, true);
+    g.killEnemy(b, true);
+    run(7);
+    const parts = G.cover.slice(n0);
+    expect(parts.length).toBeGreaterThanOrEqual(4);
+    for (const w of parts) {
+      expect(w.piece).toBeTruthy();
+      expect(w.ghost).toBe(false);
+      expect(coverHit([w], w.x - 2000, w.y, w.x + 2000, w.y)).not.toBeNull();
+    }
+    run(60);
+    expect(G.cover.length).toBe(n0 + parts.length);
+    for (const w of parts) expect(Math.hypot(w.piece!.vx, w.piece!.vy)).toBeLessThan(12);
+  });
+
+  it('ein Bruchstück wird erst fest, wenn dein Schiff nicht mehr darin steckt', () => {
+    const { g, b, sys } = game('xenon');
+    const G = g as unknown as { cover: Wreck[] };
+    g.wave = 0; g.reinforce.push({ t: 1e9, kinds: ['n'], from: 0 });
+    for (const s of sys('schild')) g.killEnemy(s, true);
+    g.killEnemy(b, true);
+    while (g.dying.length) { g.px = b.x + 2600; g.py = b.y; g.hull = 100; g.update(DT); }
+    const w = G.cover.at(-1)!;
+    for (let i = 0; i < 120; i++) { g.px = w.x; g.py = w.y; g.hull = 100; g.update(DT); }
+    expect(w.ghost).toBe(true);
+    for (let i = 0; i < 5; i++) { g.px = w.x + w.size * 2; g.py = w.y; g.hull = 100; g.update(DT); }
+    expect(w.ghost).toBe(false);
   });
 
   it('Streckenabstand: Kreuzung 0, sonst kürzester Weg', () => {

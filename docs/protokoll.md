@@ -24,6 +24,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0b. **Bleibende Schäden ins Bild malen, nicht darüberlegen.** Eine eigene Kopie des Schiffsbilds, in die jeder Treffer einmal
    gemalt wird, kostet je Bild nichts; Leuchten (Schildkontur, Glut) gehört auf die Effekt-Ebene (Großkampfschiffe,
    Dezember 2026: Schildkontur in 2D 7 ms je Bild, als Linienzug auf der Grafikkarte nicht messbar).
+0c. **Licht nie ungebremst addieren.** Viele schwache Lichter ergeben zusammen eine weiße Fläche. Kerne und Höfe getrennt
+   sammeln und am Ende belichten (weiche Obergrenze, Farbton bleibt); dasselbe für Licht auf Rümpfen und im Nebel.
+   Immer auch mit Schnellfeuer, im Nebel und auf kleinen Schiffen prüfen, nicht nur am Einzelschuss.
 0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
    kann längst umgesetzt sein (Roadmap Dezember 2026).
 
@@ -44,6 +47,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-21 – Leuchten gebändigt, Bruchstücke werden echte Wracks
+**Was:** (1) Teilchen und Geschosse laufen über Sammelflächen mit Gleitkomma und werden am Ende belichtet: Kerne weich bis
+voll hell, alle Höfe zusammen höchstens 38 %. Licht auf den Rümpfen und Streulicht im Nebel ebenso begrenzt. Schildlinie bei
+kleinen Schiffen aus weniger, längeren Stücken; Systemzeichen auf klein dargestellten Schiffen nur für Ziel und Schwerpunkt.
+Regler „Leuchtkraft“ (0–150 %) in den Einstellungen und im Pause-Menü. (2) Großkampfschiffe zerbrechen in vier bis neun große
+Rumpfteile (quer an Spanten, breite Schiffe auch längs). Sie behalten ihre Schäden, glühen an den Kanten aus, qualmen etwa
+eine Minute und bleiben die ganze Runde als Deckung liegen.
+**Warum:** Nutzer: Schiff hinter dem Schildleuchten nicht mehr zu sehen, eigenes Schiff überstrahlt bei Schnellfeuer; Wunsch
+nach „echten generierten Wracks“.
+**Weg:** Ursache war reines Aufaddieren (Lichtspeicher ohne Grenze, 96 überlappende Schildstücke). Bruchstücke nutzen den
+vorhandenen Wrack-Baustein (`cover.ts`), daher gelten Deckung, Abprallen und Umsteuern für alle Seiten sofort. Sie werden in
+den letzten Bildern des Untergangs einzeln vorbereitet und sind erst fest, wenn kein Schiff mehr darin steckt. Verworfen:
+Schlagschatten für Bruchstücke (Bildzeit 76 statt 7 ms im Testbrowser).
 
 ## 2026-12-21 – Großkampfschiffe zerlegbar: Schiffssysteme, Phasen, bleibende Schäden, Untergang
 **Was:** Acht Großkampfschiffe (Zerstörer, Fregatte und Träger der Hegemonie, Xenon K, Piratenträger und -fregatte,

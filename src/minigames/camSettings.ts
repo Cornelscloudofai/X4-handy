@@ -17,9 +17,11 @@ export interface CamSettings {
   lenkDead: number;
   /** Lenkrad: Kurve der Drehrate (1 = gleichmäßig, höher = sanfte Mitte) */
   lenkCurve: number;
+  /** Leuchtkraft: Höfe der Geschosse, Licht auf den Rümpfen und im Nebel (1 = Standard) */
+  glow: number;
 }
 
-export const CAM_DEFAULT: CamSettings = { rotate: true, lag: 0.75, ahead: 0.22, aheadFixed: 0, vignette: true, lenkDead: 0.12, lenkCurve: 1.9 };
+export const CAM_DEFAULT: CamSettings = { rotate: true, lag: 0.75, ahead: 0.22, aheadFixed: 0, vignette: true, lenkDead: 0.12, lenkCurve: 1.9, glow: 1 };
 
 let cur: CamSettings | null = null;
 export function camSettings(): CamSettings {

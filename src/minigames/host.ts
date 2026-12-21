@@ -631,7 +631,7 @@ function setPhase(p: Phase): void {
     layer.innerHTML = `<div class="mg-hold"><b>Pause</b><small>${s.game.look ? 'Ziehen zum Umsehen · zwei Finger zoomen · ' : ''}Pause-Taste setzt fort</small><button class="btn ghost" data-mg="menu">Menü</button></div>`;
   } else if (p === 'pause') {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
-      ${g.camCtrl ? `<div class="mg-cam"><small class="eyebrow">Kamera und Lenkung · wirkt sofort</small>${camPanelHtml(g.camCtrl())}</div>` : ''}
+      ${g.camCtrl ? `<div class="mg-cam"><small class="eyebrow">Kamera, Lenkung und Licht · wirkt sofort</small>${camPanelHtml(g.camCtrl())}</div>` : ''}
       ${retunable(g) ? tunePanel(s.cfg.level, { reset: 'data-mg="tune-reset"', fog: 'data-mg="fog-test"', mods: 'data-mg="mods-test"', note: 'Wirkt sofort auf alle Gegner im Feld (angeschlagene bleiben anteilig angeschlagen) und auf alle, die noch kommen. Wird gemerkt.' }) : ''}
       ${g.goals.length ? `<div class="mg-goals">${g.goals.map((q) => `<div class="${q.done ? 'done' : ''}"><i></i>${esc(q.text)}</div>`).join('')}</div>` : ''}
       ${rulesBox(g.rules, s.kind, mode, true, !!s.cfg.mission && s.cfg.mission !== 'geleit')}

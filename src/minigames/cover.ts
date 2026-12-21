@@ -67,6 +67,36 @@ export interface Wreck {
   hits: { x: number; y: number; t: number }[];
   /** Lichtspiel animierter Wracks (Glut, Funken, Blitze) */
   fx?: WreckFx;
+  /** Bruchstück eines zerstörten Großkampfschiffs (sonst eines der fertigen Wracks) */
+  piece?: WreckPiece;
+  /** noch nicht fest: gerade weggesprengt und über einem Schiff – hält nichts auf, bis dort frei ist */
+  ghost?: boolean;
+}
+
+/** Bruchstück: Rumpfteil mit Schäden (cv), glühende Bruchkanten (glow, kühlen ab), Fahrt und Brandherde */
+export interface WreckPiece {
+  cv: HTMLCanvasElement | null; glow: HTMLCanvasElement | null;
+  /** Größe in Spielpunkten */
+  w: number; h: number;
+  vx: number; vy: number;
+  /** Alter (s), zuletzt gezeichnet (Alter) */
+  t: number; drawn: number;
+  /** Brandherde relativ zur Mitte (ungedreht) */
+  fires: { x: number; y: number; s: number }[];
+}
+/** so lange glühen die Bruchkanten (s) */
+const GLOW_T = 9;
+
+/** Bild eines Wracks: fertiges Bild oder Bruchstück */
+type Src = HTMLImageElement | HTMLCanvasElement;
+function source(w: Wreck): { im: Src; nw: number; nh: number } | null {
+  if (w.piece) return w.piece.cv ? { im: w.piece.cv, nw: w.piece.cv.width, nh: w.piece.cv.height } : null;
+  const i = img(WRECK_ART[w.art].frames[0]);
+  return i ? { im: i, nw: i.naturalWidth, nh: i.naturalHeight } : null;
+}
+
+export function makePiece(x: number, y: number, rot: number, vr: number, piece: WreckPiece): Wreck {
+  return { x, y, rot, vr, size: Math.max(piece.w, piece.h), art: -1, hits: [], piece, ghost: true };
 }
 
 interface WreckFx {
@@ -82,14 +112,15 @@ interface WreckFx {
 
 /** Bildgröße eines Wracks in Spielpunkten (Breite, Höhe) */
 function dims(w: Wreck): [number, number] {
-  const i = img(WRECK_ART[w.art].frames[0]);
+  if (w.piece) return [w.piece.w, w.piece.h];
+  const i = source(w);
   if (!i) return [w.size, w.size];
-  const k = w.size / Math.max(i.naturalWidth, i.naturalHeight);
-  return [i.naturalWidth * k, i.naturalHeight * k];
+  const k = w.size / Math.max(i.nw, i.nh);
+  return [i.nw * k, i.nh * k];
 }
 function mask(w: Wreck): HullMask | null {
-  const i = img(WRECK_ART[w.art].frames[0]);
-  return i ? hullMaskOf(i) : null;
+  const i = source(w);
+  return i ? hullMaskOf(i.im) : null;
 }
 
 export function makeWreck(x: number, y: number, r: () => number): Wreck {
@@ -118,6 +149,7 @@ export function coverHit(wrecks: Wreck[], x0: number, y0: number, x1: number, y1
   if (L < 0.01 || !wrecks.length) return null;
   let best: number | null = null;
   for (const w of wrecks) {
+    if (w.ghost) continue;
     const R = w.size * 0.75 + pad;
     // nächster Punkt der Strecke zum Mittelpunkt: liegt sie überhaupt nah genug?
     const t0 = Math.max(0, Math.min(1, ((w.x - x0) * dx + (w.y - y0) * dy) / (L * L)));
@@ -135,7 +167,7 @@ export function coverHit(wrecks: Wreck[], x0: number, y0: number, x1: number, y1
 
 /** Wrack, in dem der Punkt liegt (mit Spielraum pad) */
 export function wreckAt(wrecks: Wreck[], x: number, y: number, pad = 0): Wreck | undefined {
-  return wrecks.find((w) => Math.hypot(x - w.x, y - w.y) < w.size * 0.75 + pad && wreckGap(w, x, y) <= pad);
+  return wrecks.find((w) => !w.ghost && Math.hypot(x - w.x, y - w.y) < w.size * 0.75 + pad && wreckGap(w, x, y) <= pad);
 }
 
 /**
@@ -144,7 +176,7 @@ export function wreckAt(wrecks: Wreck[], x: number, y: number, pad = 0): Wreck |
  */
 export function pushOut(wrecks: Wreck[], x: number, y: number, vx: number, vy: number, r: number): { x: number; y: number; vx: number; vy: number } | null {
   for (const w of wrecks) {
-    if (Math.hypot(x - w.x, y - w.y) > w.size * 0.75 + r) continue;
+    if (w.ghost || Math.hypot(x - w.x, y - w.y) > w.size * 0.75 + r) continue;
     const g = wreckGap(w, x, y);
     if (g >= r) continue;
     // Richtung nach außen aus dem Abstandsgefälle (nahe der Mitte: vom Mittelpunkt weg)
@@ -153,6 +185,12 @@ export function pushOut(wrecks: Wreck[], x: number, y: number, vx: number, vy: n
     if (l < 1e-3) { nx = x - w.x; ny = y - w.y; l = Math.hypot(nx, ny) || 1; }
     nx /= l; ny /= l;
     const push = r - g + 0.5, into = vx * nx + vy * ny;
+    if (w.piece) {
+      // Bruchstücke sind nicht festgenagelt: sie geben dem Stoß nach, je kleiner im Verhältnis zum Schiff, desto mehr
+      const k = Math.min(0.9, r / Math.max(1, w.size));
+      if (into < 0) { w.piece.vx += nx * into * k; w.piece.vy += ny * into * k; }
+      if (r > w.size * 0.6) { w.x -= nx * push; w.y -= ny * push; continue; }
+    }
     return { x: x + nx * push, y: y + ny * push, vx: into < 0 ? vx - nx * into * 1.3 : vx, vy: into < 0 ? vy - ny * into * 1.3 : vy };
   }
   return null;
@@ -194,13 +232,13 @@ export function steerAround(wrecks: Wreck[], x: number, y: number, a: number, lo
 // ---------- Zeichnen mit Licht und Schatten ----------
 
 /** Schattenriss eines Bilds (schwarz, weich), einmal erzeugt; Lichtsaum (warm getönt), einmal erzeugt */
-const SIL = new Map<string, HTMLCanvasElement>();
-function silhouette(src: string, color: string, blurPx: number): HTMLCanvasElement | null {
-  const key = `${src}|${color}|${blurPx}`;
-  if (SIL.has(key)) return SIL.get(key)!;
-  const i = img(src);
-  if (!i || typeof document === 'undefined') return null;
-  const S = 512, k = S / Math.max(i.naturalWidth, i.naturalHeight), w = Math.round(i.naturalWidth * k), h = Math.round(i.naturalHeight * k);
+const SIL = new WeakMap<object, Map<string, HTMLCanvasElement>>();
+function silhouette(src: { im: Src; nw: number; nh: number }, color: string, blurPx: number): HTMLCanvasElement | null {
+  const key = `${color}|${blurPx}`, own = SIL.get(src.im) ?? new Map<string, HTMLCanvasElement>(), i = src.im;
+  SIL.set(i, own);
+  if (own.has(key)) return own.get(key)!;
+  if (typeof document === 'undefined') return null;
+  const S = 512, k = S / Math.max(src.nw, src.nh), w = Math.round(src.nw * k), h = Math.round(src.nh * k);
   const pad = blurPx * 3;
   const flat = document.createElement('canvas');
   flat.width = w + pad * 2; flat.height = h + pad * 2;
@@ -215,7 +253,7 @@ function silhouette(src: string, color: string, blurPx: number): HTMLCanvasEleme
     out.width = flat.width; out.height = flat.height;
     drawBlurred(out.getContext('2d')!, flat, 0, 0, flat.width, flat.height, blurPx);
   }
-  SIL.set(key, out);
+  own.set(key, out);
   return out;
 }
 
@@ -233,17 +271,20 @@ const SHADE_LEN = 2.2, SHADE_OPEN = 0.45;
  * Belichtung).
  */
 export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number, z: number): void {
-  const src = WRECK_ART[w.art].frames[0], i = img(src);
+  const src = source(w);
   const rot = w.rot;
   const lx = Math.cos(light), ly = Math.sin(light);
-  if (!i) return;
+  if (!src) return;
+  const i = src.im, pc = w.piece;
+  if (pc) pc.drawn = pc.t;
   const [sw, sh] = dims(w);
   const S = Math.max(sw, sh);
   let c = CACHE.get(w);
   if (!c) { c = { lit: document.createElement('canvas'), litRot: NaN, litPx: 0, shade: null, shadeRot: NaN, shadeK: 0 }; CACHE.set(w, c); }
   // 1. Schattenkeil im Raum: das Wrack verdeckt das Licht, dahinter läuft ein dunkler Streifen vom Licht weg, leicht
   //    auseinander (Trichter), nach hinten weicher und schwächer – in derselben Ebene wie das Wrack, nicht darunter
-  const sil = silhouette(src, '#000', 6);
+  //    (Bruchstücke ohne: ein zerstörtes Schiff hinterlässt bis zu acht davon, so viele große Schattenflächen bremsen)
+  const sil = pc ? null : silhouette(src, '#000', 6);
   if (sil) {
     const K = 128 / S; // Schatten ist weich: geringe Auflösung genügt
     if (!c.shade || Math.abs(c.shadeRot - rot) > 0.03 || c.shadeK !== K) {
@@ -272,7 +313,7 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
   //    gedämpft, damit es zwischen Staub und Nebel liegt und nicht aufgeklebt wirkt
   const want = Math.min(1400, Math.max(64, Math.ceil(S * z * 2)));
   const px = Math.pow(2, Math.ceil(Math.log2(want) * 2) / 2) | 0; // Stufen (Faktor √2), damit Zoomen nicht ständig neu rechnet
-  if (c.litPx !== px || Math.abs(c.litRot - rot) > 0.01) {
+  if (c.litPx !== px || Math.abs(c.litRot - rot) > (pc ? 0.04 : 0.01)) {
     const cv = c.lit;
     cv.width = px; cv.height = px;
     const g = cv.getContext('2d')!;
@@ -286,12 +327,12 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
     gr.addColorStop(0, 'rgba(255,232,205,0.1)');
     gr.addColorStop(0.45, 'rgba(255,232,205,0)');
     gr.addColorStop(0.55, 'rgba(4,6,16,0.05)');
-    gr.addColorStop(1, 'rgba(4,6,16,0.55)');
+    gr.addColorStop(1, pc ? 'rgba(4,6,16,0.4)' : 'rgba(4,6,16,0.55)');
     g.globalCompositeOperation = 'source-atop';
     g.fillStyle = gr;
     g.fillRect(-px / 2, -px / 2, px, px);
     // Dämpfung: etwas dunkler und kühler, wie aus der Entfernung im Restlicht
-    g.fillStyle = 'rgba(14,18,34,0.3)';
+    g.fillStyle = pc ? 'rgba(14,18,34,0.12)' : 'rgba(14,18,34,0.3)';
     g.fillRect(-px / 2, -px / 2, px, px);
     c.litPx = px; c.litRot = rot;
   }
@@ -315,6 +356,13 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
   ctx.restore();
   const s = S;
   if (w.fx) drawWreckLights(ctx, w, s);
+  // glühende Bruchkanten: kühlen ab, flackern leicht
+  if (pc?.glow && pc.t < GLOW_T) {
+    const k = 1 - pc.t / GLOW_T;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = k * k * (0.7 + 0.12 * Math.sin(pc.t * 13 + w.size));
+    ctx.drawImage(pc.glow, -sw / 2, -sh / 2, sw, sh);
+  }
   ctx.restore();
   // Einschläge: kurzes Glühen und Funken an der Stelle
   if (w.hits.length) {
@@ -331,6 +379,16 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
     ctx.restore();
   }
 }
+
+/** Zwischenflächen eines Wracks freigeben (lange nicht im Bild); beim nächsten Zeichnen entstehen sie neu */
+export function dropWreckCache(w: Wreck): void {
+  const c = CACHE.get(w);
+  if (!c) return;
+  c.lit.width = 0; if (c.shade) c.shade.width = 0;
+  CACHE.delete(w);
+}
+/** Trefferform und Schattenriss vorab berechnen (eines je Bild, bevor das Stück auftaucht) */
+export function warmWreck(w: Wreck): void { const s = source(w); if (s) { mask(w); silhouette(s, '#ffe2bc', 1.5); } }
 
 /** Einschlag am Wrack merken (Glühen) */
 export function markHit(w: Wreck, x: number, y: number): void {
@@ -494,7 +552,7 @@ function drawWreckLights(ctx: CanvasRenderingContext2D, w: Wreck, S: number): vo
 /** Einmaliges Aufleuchten des Umrisses beim Erscheinen (zeigt: das gehört zur Spielebene) – weicher Lichtschein, kein Strich */
 export function drawWreckIntro(ctx: CanvasRenderingContext2D, w: Wreck, k: number): void {
   if (k <= 0.01) return;
-  const src = WRECK_ART[w.art].frames[0], glow = silhouette(src, '#ffd9a8', 8);
+  const src = w.piece ? null : source(w), glow = src && silhouette(src, '#ffd9a8', 8);
   if (!glow) return;
   const [sw, sh] = dims(w), q = Math.max(sw, sh) / 512;
   ctx.save();

@@ -419,6 +419,7 @@ uniform vec3 uLightC[${MAX_LIGHTS}];
 uniform sampler2D uEmit;
 uniform sampler2D uEmitFar;
 uniform float uEmitOn;
+uniform float uK;
 out vec4 o;
 float hazeCut(float q) {
   if (q >= 1.0) return 0.0;
@@ -462,7 +463,7 @@ void main() {
     S *= mix(vec3(1.0), tint, 0.45);
     // weiche Sättigung wie bei einer Belichtung (Farbton bleibt, nichts brennt weiß aus)
     float lum = dot(S, vec3(0.299, 0.587, 0.114));
-    P += S * (lum > 1e-4 ? 0.6 * (1.0 - exp(-lum * 1.8)) / lum : 1.08);
+    P += S * uK * (lum > 1e-4 ? 0.3 * (1.0 - exp(-lum * 1.9)) / lum : 0.57);
   }
   o = vec4(P, A);
 }`;
@@ -501,7 +502,8 @@ flat in vec4 vA;
 flat in vec4 vB;
 flat in vec4 vC;
 uniform float uTime;
-out vec4 o;
+layout(location = 0) out vec4 o;    // Kern
+layout(location = 1) out vec4 oGlow; // Hof (wird eigens begrenzt, siehe FS_EXPO)
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
@@ -516,14 +518,14 @@ void main() {
   if (k == 4) {
     // Ionenschleier: langsam wabernde, türkise Wolke; feine helle Adern ziehen hindurch
     float r = length(vL) / hw;
-    if (r > 1.0) { o = vec4(0.0); return; }
+    if (r > 1.0) { o = vec4(0.0); oGlow = vec4(0.0); return; }
     vec2 q = vL / hw * 2.2;
     float n = fbm(q + vec2(uTime * 0.35 + seed * 7.0, -uTime * 0.28));
     float n2 = fbm(q * 1.7 - vec2(uTime * 0.5, seed * 3.0));
     float body = smoothstep(1.0, 0.25, r) * (0.35 + 0.9 * n);
     float vein = pow(1.0 - abs(n2 - 0.5) * 2.0, 18.0) * smoothstep(1.0, 0.4, r);
-    vec3 c = col * body * 0.6 + mix(col, hot, 0.5) * vein * 0.6;
-    o = vec4(c * al, 0.0);
+    o = vec4(mix(col, hot, 0.5) * vein * 0.6 * al, 0.0);
+    oGlow = vec4(col * body * 0.6 * al, 0.0);
     return;
   }
   if (k == 2) {
@@ -532,7 +534,8 @@ void main() {
     float n = fbm(vec2(ang * 1.6 + uTime * 2.2 + seed * 10.0, r / hw * 3.0 - uTime * 1.7));
     float core = exp(-pow(r / (cw * (0.85 + 0.35 * n)), 2.0) * 1.4);
     float halo = exp(-r / (hw * 0.55)) * (0.55 + 0.55 * n);
-    o = vec4((mix(col, hot, core * 0.9) * core * 1.3 + col * halo * 0.6) * al, 0.0);
+    o = vec4(mix(col, hot, core * 0.9) * core * 1.2 * al, 0.0);
+    oGlow = vec4(col * halo * 0.45 * al, 0.0);
     return;
   }
   float t = x >= 0.0 ? 0.0 : clamp(-x / max(L, 1e-3), 0.0, 1.0);
@@ -543,8 +546,9 @@ void main() {
     float w = cw * (1.0 - t * 0.7) * (0.75 + 0.6 * n);
     float body = x < -L ? 0.0 : exp(-pow(abs(y) / max(w, 1e-3), 2.0) * 1.2) * pow(1.0 - t, 0.8);
     vec3 ramp = t < 0.25 ? mix(hot, col, t / 0.25) : t < 0.65 ? mix(col, vec3(1.0, 0.29, 0.11), (t - 0.25) / 0.4) : mix(vec3(1.0, 0.29, 0.11), vec3(0.4, 0.05, 0.02), (t - 0.65) / 0.35);
-    vec3 c = ramp * body * 1.3 + col * exp(-d / hw) * pow(1.0 - t, 1.5) * 0.45 + hot * exp(-pow(length(vL) / (cw * 0.9), 2.0) * 1.5);
+    vec3 c = ramp * body * 1.2 + hot * exp(-pow(length(vL) / (cw * 0.9), 2.0) * 1.5);
     o = vec4(c * al, 0.0);
+    oGlow = vec4(col * exp(-d / hw) * pow(1.0 - t, 1.5) * 0.36 * al, 0.0);
     return;
   }
   float fade = k == 3 ? 1.0 : pow(1.0 - t, 1.5);
@@ -552,8 +556,33 @@ void main() {
   float core = exp(-pow(d / cw, 2.0) * 1.5) * pow(fade, 0.6);
   float halo = exp(-d / hw) * fade;
   float head = k == 3 ? 0.0 : exp(-pow(length(vL) / (cw * 2.2), 2.0));
-  vec3 c = mix(col, hot, clamp(core * 0.85 + head * 0.6, 0.0, 1.0)) * (core * 1.25 + head * 0.8) + col * halo * 0.55;
+  vec3 c = mix(col, hot, clamp(core * 0.85 + head * 0.6, 0.0, 1.0)) * (core * 1.2 + head * 0.7);
   o = vec4(c * al * flick, 0.0);
+  oGlow = vec4(col * halo * 0.42 * al * flick, 0.0);
+}`;
+
+/**
+ * Belichtung: Teilchen und Geschosse werden erst mit voller Genauigkeit gesammelt und dann wie auf einem Film begrenzt.
+ * Kerne laufen weich auf volle Helligkeit zu, die Höfe zusammen nie über GLOW_MAX – auch hundert Geschosse nebeneinander
+ * verdecken also kein Schiff. Der Farbton bleibt dabei erhalten (nichts brennt durch bloßes Aufaddieren weiß aus)
+ */
+const GLOW_MAX = 0.38;
+const FS_EXPO = `#version 300 es
+precision highp float;
+uniform sampler2D uCore;
+uniform sampler2D uGlow;
+uniform float uK; // Leuchtkraft (Einstellung)
+out vec4 o;
+void main() {
+  ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec4 c = texelFetch(uCore, ip, 0);
+  vec3 g = texelFetch(uGlow, ip, 0).rgb;
+  float m = max(c.r, max(c.g, c.b));
+  if (m > 0.6) c.rgb *= (0.6 + 0.4 * (1.0 - exp(-(m - 0.6) / 0.7))) / m;
+  float h = max(g.r, max(g.g, g.b));
+  if (h > 1e-4) g *= uK * ${GLOW_MAX} * (1.0 - exp(-h / ${GLOW_MAX})) / h;
+  // wo schon ein heller Kern sitzt, braucht es keinen Hof mehr
+  o = vec4(c.rgb + g * (1.0 - min(1.0, max(c.r, max(c.g, c.b)))), min(1.0, c.a));
 }`;
 
 /** Rumpflicht: Licht der Quellen auf den Schiffsrümpfen (Rumpfmaske × Licht, aufaddiert) */
@@ -564,6 +593,7 @@ uniform sampler2D uHull;
 uniform sampler2D uEmit;
 uniform sampler2D uEmitFar;
 uniform float uGain;
+uniform float uK;
 out vec4 o;
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
@@ -571,6 +601,9 @@ void main() {
   if (h.a < 0.01) discard;
   ivec2 ip = ivec2(gl_FragCoord.xy);
   vec3 L = texelFetch(uEmit, ip, 0).rgb + texelFetch(uEmitFar, ip, 0).rgb * 0.45;
+  // Belichtung: viele Schüsse zugleich schaukeln sich nicht hoch, der Rumpf wird höchstens gut halb so hell dazu
+  float m = max(L.r, max(L.g, L.b));
+  if (m > 1e-4) L *= uK * 0.42 * (1.0 - exp(-m / 0.42)) / m;
   // Albedo des Rumpfs (aus der Maske) mal Licht; helle Stellen glänzen etwas mehr
   vec3 alb = h.rgb / h.a;
   vec3 c = alb * L * uGain * h.a + L * pow(max(alb.r, max(alb.g, alb.b)), 3.0) * 0.35 * h.a;
@@ -626,6 +659,12 @@ export class FxGL {
   private boltBuf: WebGLBuffer;
   private hullP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
   private hullTex: WebGLTexture;
+  /** Sammelflächen für Teilchen und Geschosse (Kerne, Höfe), danach Belichtung */
+  private expoP: { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> };
+  private expoFb: WebGLFramebuffer;
+  private expoTex: [WebGLTexture, WebGLTexture];
+  private expoSize = [0, 0];
+  private glowK = 1;
   /** Lichtspeicher mit Gleitkomma (überlagerte Lichter laufen nicht bei 1 an), sonst 8 Bit */
   private hdr: boolean;
   private veilTex: WebGLTexture;
@@ -746,6 +785,44 @@ export class FxGL {
     gl.bindVertexArray(null);
     this.hullP = this.program(VS_FULL, FS_HULL, ['aCorner']);
     this.hullTex = tex(gl.LINEAR);
+    this.expoP = this.program(VS_FULL, FS_EXPO, ['aCorner']);
+    this.expoTex = [tex(gl.NEAREST), tex(gl.NEAREST)];
+    this.expoFb = gl.createFramebuffer()!;
+  }
+
+  /** ab hier in die Sammelflächen zeichnen */
+  private beginExpo(W: number, H: number): void {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.expoFb);
+    if (this.expoSize[0] !== W || this.expoSize[1] !== H) {
+      gl.activeTexture(gl.TEXTURE0);
+      for (const [i, t] of this.expoTex.entries()) {
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
+      }
+      this.expoSize = [W, H];
+    }
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  /** gesammeltes Licht belichtet auf den Bildschirm */
+  private endExpo(W: number, H: number): void {
+    const gl = this.gl, { p, u } = this.expoP;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.useProgram(p);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.expoTex[0]);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.expoTex[1]);
+    gl.uniform1i(u.uCore ?? null, 0);
+    gl.uniform1i(u.uGlow ?? null, 1);
+    gl.uniform1f(u.uK ?? null, this.glowK);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindVertexArray(this.fullVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   /** Geschosse und Strahlen zeichnen (aufaddiert) */
@@ -778,6 +855,7 @@ export class FxGL {
     gl.uniform1i(u.uEmit ?? null, 2);
     gl.uniform1i(u.uEmitFar ?? null, 3);
     gl.uniform1f(u.uGain ?? null, gain);
+    gl.uniform1f(u.uK ?? null, this.glowK);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(this.fullVao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -971,6 +1049,7 @@ export class FxGL {
     gl.uniform1i(u.uEmit ?? null, 2);
     gl.uniform1i(u.uEmitFar ?? null, 3);
     gl.uniform1f(u.uEmitOn ?? null, emitOn ? 1 : 0);
+    gl.uniform1f(u.uK ?? null, this.glowK);
     gl.uniform2f(u.uGrid ?? null, f.gw * f.cell, f.gh * f.cell);
     const wards = f.wards.slice(0, MAX_WARDS), wd = new Float32Array(MAX_WARDS * 2);
     wards.forEach((q, i) => wd.set(q, i * 2));
@@ -1006,8 +1085,9 @@ export class FxGL {
   /**
    * Alle Teilchen zeichnen. m: Welt → Gerät (Transformation der 2D-Fläche beim Zeichnen der Welt); W, H: Gerätepixel
    */
-  render(list: readonly Particle[], m: DOMMatrix, W: number, H: number, extra: { dark?: DarkFrame | null; fog?: FogFrame | null; lights?: { emit: Float32Array; n: number } | null; hull?: HTMLCanvasElement | null; hullGain?: number; bolts?: { data: Float32Array; n: number } | null; time?: number } = {}): void {
+  render(list: readonly Particle[], m: DOMMatrix, W: number, H: number, extra: { dark?: DarkFrame | null; fog?: FogFrame | null; lights?: { emit: Float32Array; n: number } | null; hull?: HTMLCanvasElement | null; hullGain?: number; bolts?: { data: Float32Array; n: number } | null; time?: number; /** Leuchtkraft (1 = Standard) */ glow?: number } = {}): void {
     if (!this.ok) return;
+    this.glowK = extra.glow ?? 1;
     const gl = this.gl, c = this.canvas;
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; this.dirty = true; }
     const { dark, fog, lights, hull, bolts } = extra;
@@ -1058,8 +1138,12 @@ export class FxGL {
     if (dark) this.drawDark(dark, m, W, H);
     if (hull && this.lightN > 0) this.drawHull(hull, W, H, extra.hullGain ?? 1.3);
     this.dirty = n > 0 || !!dark || !!fog || !!bolts?.n || this.lightN > 0;
-    if (n) this.drawParticles(m, W, H, px, n);
-    if (bolts?.n) this.drawBolts(bolts.data, bolts.n, m, W, H, extra.time ?? 0);
+    if (n || bolts?.n) {
+      this.beginExpo(W, H);
+      if (n) { gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]); this.drawParticles(m, W, H, px, n); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); }
+      if (bolts?.n) this.drawBolts(bolts.data, bolts.n, m, W, H, extra.time ?? 0);
+      this.endExpo(W, H);
+    }
     if (fog) this.drawFog(fog, W, H);
     gl.bindVertexArray(null);
   }

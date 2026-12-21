@@ -33,6 +33,7 @@ export function camPanelHtml(ctrl: Ctrl): string {
     rows.push(slider('lenkCurve', 'Feinfühligkeit in der Mitte', 'Hoch: kleine Ausschläge drehen nur sanft, voll erst ganz außen. Niedrig: gleichmäßig', 1, 3, 'gleichmäßig', 'sanfte Mitte', (v) => v.toFixed(1)));
   }
   rows.push(slider(rot ? 'ahead' : 'aheadFixed', 'Blick nach vorn', rot ? 'Dein Schiff sitzt tiefer im Bild – vor dir ist mehr zu sehen als hinter dir' : 'Die Kamera schaut in Flugrichtung voraus (0 % = Schiff in der Mitte)', 0, 0.35, 'Mitte', 'weit voraus', pct));
+  rows.push(slider('glow', 'Leuchtkraft', 'Schein um Geschosse und Schilde, Licht auf den Schiffen und im Nebel', 0, 1.5, 'nüchtern', 'kräftig', pct));
   return `<div class="cam-panel box rows" data-ctrl="${ctrl}">${rows.join('')}</div>`;
 }
 
