@@ -873,9 +873,10 @@ describe('Kampf', () => {
     expect(r.lines[0][0]).toBe('Wellen');
   });
 
-  it('alle Schiffe, Waffen, Türme und Schilde sind spielbar', () => {
-    let wins = 0, rounds = 0;
-    for (const ship of SHIP_IDS) for (const [i, weapon] of WEAPON_IDS.entries()) {
+  // je Schiff ein Test (zusammen gut eine Minute, im Parallellauf mehr), am Ende die Bilanz über alle
+  const tally = { wins: 0, rounds: 0 };
+  it.each(SHIP_IDS)('alle Waffen, Türme und Schilde sind spielbar: %s', (ship) => {
+    for (const [i, weapon] of WEAPON_IDS.entries()) {
       // ohne Bordkanonen (Träger) spielt die Waffe keine Rolle: eine Runde reicht
       if (!SHIPS[ship].x4.weapons && i > 0) continue;
       const lo = { ship, weapon, turret: TURRET_IDS[i % TURRET_IDS.length], shield: i % 2 ? 'schwer' : 'leicht' } as Loadout;
@@ -883,12 +884,13 @@ describe('Kampf', () => {
       g.resize(W, H);
       const r = run(g, () => g.autopilot(), 600);
       expect(r.points).toBeGreaterThan(0);
-      rounds++;
-      if (r.success) wins++;
+      tally.rounds++;
+      if (r.success) tally.wins++;
     }
-    // gut ein Drittel der Zusammenstellungen schafft auch der einfache Autopilot (die Türme sind bewusst stark)
-    expect(wins).toBeGreaterThanOrEqual(rounds * 0.3);
-  }, 120000); // allein rund 50 s; im vollen Parallellauf deutlich mehr
+  }, 120000);
+  it('gut ein Drittel der Zusammenstellungen schafft auch der einfache Autopilot (die Türme sind bewusst stark)', () => {
+    if (tally.rounds) expect(tally.wins).toBeGreaterThanOrEqual(tally.rounds * 0.3);
+  });
 
   it('Zwei Sticks: rechts zielen und feuern, links Schub auch rückwärts', () => {
     const g = new ShooterGame({ ...cfg(1, 3), controls: 'zwei' }, 'xenon');
