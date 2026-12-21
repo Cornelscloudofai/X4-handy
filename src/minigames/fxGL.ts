@@ -453,8 +453,8 @@ void main() {
   // Streulicht: Licht der Quellen, so stark wie der Nebel am Ort dicht ist (Dunst und Gas der Schwaden); im dünnen
   // Nebel ein schwacher Hof, im dichten ein heller, weiter Schein
   if (uEmitOn > 0.5) {
-    ivec2 ip = ivec2(gl_FragCoord.xy);
-    vec3 Ln = texelFetch(uEmit, ip, 0).rgb, Lf = texelFetch(uEmitFar, ip, 0).rgb;
+    vec2 luv = gl_FragCoord.xy / uRes;
+    vec3 Ln = texture(uEmit, luv).rgb, Lf = texture(uEmitFar, luv).rgb;
     // Dichte am Ort: streut (hellt auf) und schluckt (das Licht kommt nicht weit)
     float sig = min(2.0, Ah * 1.3 + dot(v.rgb, vec3(0.299, 0.587, 0.114)) * 2.6);
     vec3 S = sig * (Ln + Lf * 0.9 * exp(-sig * 2.4));
@@ -599,8 +599,8 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   vec4 h = texture(uHull, vec2(uv.x, 1.0 - uv.y));
   if (h.a < 0.01) discard;
-  ivec2 ip = ivec2(gl_FragCoord.xy);
-  vec3 L = texelFetch(uEmit, ip, 0).rgb + texelFetch(uEmitFar, ip, 0).rgb * 0.45;
+  vec2 luv = gl_FragCoord.xy / uRes;
+  vec3 L = texture(uEmit, luv).rgb + texture(uEmitFar, luv).rgb * 0.45;
   // Belichtung: viele Schüsse zugleich schaukeln sich nicht hoch, der Rumpf wird höchstens gut halb so hell dazu
   float m = max(L.r, max(L.g, L.b));
   if (m > 1e-4) L *= uK * 0.42 * (1.0 - exp(-m / 0.42)) / m;
@@ -765,8 +765,9 @@ export class FxGL {
     gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 28, 12);
     gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
-    this.emitTex = tex(gl.NEAREST);
-    this.emitFarTex = tex(gl.NEAREST);
+    // Licht ist weich: halbe Auflösung, beim Lesen geglättet – sieht gleich aus, kostet ein Viertel
+    this.emitTex = tex(gl.LINEAR);
+    this.emitFarTex = tex(gl.LINEAR);
     this.emitFb = gl.createFramebuffer()!;
     this.hdr = !!gl.getExtension('EXT_color_buffer_float');
     this.boltP = this.program(VS_BOLT, FS_BOLT, ['aCorner', 'aA', 'aB', 'aC']);
@@ -790,6 +791,12 @@ export class FxGL {
     this.expoFb = gl.createFramebuffer()!;
   }
 
+  /** gebundene Textur als Lichtspeicher anlegen: Gleitkomma ohne Deckkraft (4 statt 8 Byte je Punkt), sonst 8 Bit */
+  private lightFormat(w: number, h: number): void {
+    const gl = this.gl;
+    if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R11F_G11F_B10F, w, h, 0, gl.RGB, gl.HALF_FLOAT, null);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  }
   /** ab hier in die Sammelflächen zeichnen */
   private beginExpo(W: number, H: number): void {
     const gl = this.gl;
@@ -798,7 +805,9 @@ export class FxGL {
       gl.activeTexture(gl.TEXTURE0);
       for (const [i, t] of this.expoTex.entries()) {
         gl.bindTexture(gl.TEXTURE_2D, t);
-        if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+        // Höfe brauchen keine Deckkraft: schlankes Format
+        if (i === 1) this.lightFormat(W, H);
+        else if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
         else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
       }
@@ -958,22 +967,21 @@ export class FxGL {
   /** Nebel (nach den Teilchen): Schwaden in eigene Fläche mischen, dann Dunst und Schwaden über alles legen */
   /** Lichtspeicher füllen (nah und weit), für Rumpflicht und Nebel */
   private drawLights(emit: Float32Array, n: number, W: number, H: number): void {
-    const gl = this.gl;
+    const gl = this.gl, lw = Math.ceil(W / 2), lh = Math.ceil(H / 2);
     this.lightN = n;
     if (n > 0) {
       if (this.emitSize[0] !== W || this.emitSize[1] !== H) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
         for (const [i, t] of [this.emitTex, this.emitFarTex].entries()) {
           gl.bindTexture(gl.TEXTURE_2D, t);
-          if (this.hdr) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
-          else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          this.lightFormat(lw, lh);
           gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0);
         }
         gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
         this.emitSize = [W, H];
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.emitFb);
-      gl.viewport(0, 0, W, H);
+      gl.viewport(0, 0, lw, lh);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.blendFunc(gl.ONE, gl.ONE);

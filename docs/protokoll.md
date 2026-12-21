@@ -60,7 +60,8 @@ nach „echten generierten Wracks“.
 **Weg:** Ursache war reines Aufaddieren (Lichtspeicher ohne Grenze, 96 überlappende Schildstücke). Bruchstücke nutzen den
 vorhandenen Wrack-Baustein (`cover.ts`), daher gelten Deckung, Abprallen und Umsteuern für alle Seiten sofort. Sie werden in
 den letzten Bildern des Untergangs einzeln vorbereitet und sind erst fest, wenn kein Schiff mehr darin steckt. Verworfen:
-Schlagschatten für Bruchstücke (Bildzeit 76 statt 7 ms im Testbrowser).
+Schlagschatten für Bruchstücke (Bildzeit 76 statt 7 ms im Testbrowser). Der Lichtspeicher liegt jetzt in halber Auflösung und
+schlankem Format (weiches Licht, sieht gleich aus). Bildrate im Testbrowser unverändert (9 Bilder/s vorher wie nachher).
 
 ## 2026-12-21 – Großkampfschiffe zerlegbar: Schiffssysteme, Phasen, bleibende Schäden, Untergang
 **Was:** Acht Großkampfschiffe (Zerstörer, Fregatte und Träger der Hegemonie, Xenon K, Piratenträger und -fregatte,

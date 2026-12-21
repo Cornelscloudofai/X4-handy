@@ -312,7 +312,8 @@ for (const kind of ['pirates', 'xenon', 'khaak']) {
   const shots = await mg(() => window.__mg.game.fired) - fired0;
   await page.mouse.up();
   if (!(shots > 0)) fail(`${kind}: Feuertaste feuert nicht`);
-  // Raketentaste
+  // Raketentaste (die Werfer sind zu Beginn 2 Spielsekunden gesperrt; der Testbrowser läuft langsamer als die Uhr)
+  await page.waitForFunction(() => window.__mg.game.missileCd <= 0, null, { timeout: 15000 }).catch(() => {});
   await page.mouse.click(width - 160, 844 - 54);
   await page.waitForTimeout(500);
   if (!(await mg(() => window.__mg.game.missilesUsed))) fail(`${kind}: Raketentaste reagiert nicht`);
