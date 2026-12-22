@@ -61,7 +61,7 @@ export const DUEL_SHIPS: Record<DuelShipId, DuelShipDef> = {
     body: { size: sizeOf(X4_LENGTH.sturmfregatte, 0.479), hl: 0.479, hw: 0.14, mass: 7, accel: 58, vmax: 88, turn: 0.6, shMax: 290, hull: 2400, sysHp: 520, at: { bug: [0.5, 0.15], turmL: [0.41, 0.43], turmR: [0.59, 0.43], antrieb: [0.5, 0.9], schild: [0.5, 0.6] } },
     slots: [{ name: 'Bugrohr Backbord', us: [-0.03], v: 0.025 }, { name: 'Bugrohr Steuerbord', us: [0.028], v: 0.025 }],
     tur: [{ u: -0.078, v: -0.197, g: 0 }, { u: 0.078, v: -0.197, g: 0 }, { u: -0.097, v: -0.067, g: 1, big: true }, { u: 0.097, v: -0.067, g: 1, big: true }, { u: -0.093, v: 0.108, g: 2 }, { u: 0.093, v: 0.108, g: 2 }],
-    groups: ['Bugtürme', 'Schwere Türme', 'Hecktürme'], turD: 0.046, missiles: false, torps: 0, special: 'durchbrand', dmg: 2.3, tdmg: 1.15, charge: 1.2, reload: 1.15, dodge: { v: 120, cd: 9 }, board: true, fx: 1.45, pace: -1, sight: 1, kits: 8,
+    groups: ['Bugtürme', 'Schwere Türme', 'Hecktürme'], turD: 0.046, missiles: false, torps: 0, special: 'durchbrand', dmg: 1.95, tdmg: 1.05, charge: 1.2, reload: 1.15, dodge: { v: 120, cd: 9 }, board: true, fx: 1.45, pace: -1, sight: 1, kits: 8,
   },
 };
 /** Kräfteverhältnis: wie gut man dasteht, gemessen auf Stufe 3 mit einem geübten Testspieler; k: Punkte für das Wagnis */

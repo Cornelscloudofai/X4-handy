@@ -12,7 +12,7 @@ import { FISH, duelShip } from './duelGear';
 import { DUEL_SHIPS, type DuelShipId } from './duelShip';
 import type { Outcome, SysId } from './duelSim';
 
-export type StopKind = 'wrack' | 'funk' | 'frachter' | 'dock' | 'schleier' | 'rate' | 'xenon' | 'richtmass';
+export type StopKind = 'wrack' | 'funk' | 'frachter' | 'dock' | 'schleier' | 'rate' | 'xenon' | 'khaak' | 'richtmass';
 export interface Stop { kind: StopKind; name: string; /** Fahrzeit (h): davon hängt ab, wie viel Vorsprung sie verliert */ way: number; /** nach dieser Stunde ist es zu spät */ until?: number }
 /** eine Zeile im Fahrtenbuch */
 export interface LogLine { h: number; text: string }
@@ -37,9 +37,9 @@ export const CARGO: Record<Cargo, { name: string; text: string; parts: number }>
 
 const NAMES: Record<StopKind, string[]> = {
   wrack: ['Kettwig 9', 'Halde Süd', 'Erzfrachter Tolm'], funk: ['Relais 14', 'Relais 22', 'Boje Drei'], frachter: ['Frachter Sulka Tann', 'Frachter Graue Elsa'],
-  dock: ['Außendock Zyarth', 'Dock Vier'], schleier: ['Ionenfeld', 'Das Flimmern'], rate: ['Letzte Rate'], xenon: ['Xenon P'], richtmass: ['Richtmaß'],
+  dock: ['Außendock Zyarth', 'Dock Vier'], schleier: ['Ionenfeld', 'Das Flimmern'], rate: ['Letzte Rate'], xenon: ['Xenon P'], khaak: ['Kristallfeld'], richtmass: ['Richtmaß'],
 };
-export const STOP_SUB: Record<StopKind, string> = { wrack: 'Wrack', funk: 'Funkstelle', frachter: 'Notruf', dock: 'Werft', schleier: 'Abkürzung', rate: 'Gefecht oder Zoll', xenon: 'Gefecht', richtmass: 'Ziel' };
+export const STOP_SUB: Record<StopKind, string> = { wrack: 'Wrack', funk: 'Funkstelle', frachter: 'Notruf', dock: 'Werft', schleier: 'Abkürzung', rate: 'Gefecht oder Zoll', xenon: 'Gefecht', khaak: 'Gefecht, Beute', richtmass: 'Ziel' };
 
 export function newHunt(level: Level, seed: number, ship: DuelShipId = duelShip()): Hunt {
   const r = rng(seed ^ 0x7a6d), used = new Set<string>();
@@ -49,7 +49,7 @@ export function newHunt(level: Level, seed: number, ship: DuelShipId = duelShip(
   return {
     v: 1, level, seed, with: ship, phase: 'karte', route: [], lead: HUNT_STYLE[ship].lead, hours: 0, ship: fresh(ship), foe: { hull: 1, scars: [], torps: null, met: 0 }, note: '', gains: [], won: false,
     // auf jeder Etappe stehen ein Gefecht und mindestens ein ruhigerer Halt zur Wahl
-    cols: [mix([stop('rate', 2), stop('funk', 2), stop('wrack', 1)]), mix([stop('xenon', 1), stop('frachter', 2, 6), stop('schleier', 1)]), mix([stop('dock', 3, 11), r() < 0.5 ? stop('wrack', 2, 8) : stop('funk', 1, 8)]), [stop('richtmass', 1)]],
+    cols: [mix([stop('rate', 2), stop('funk', 2), stop('wrack', 1)]), mix([stop('xenon', 1), stop('frachter', 2, 6), stop('schleier', 1)]), mix([stop('dock', 3, 11), r() < 0.5 ? stop('wrack', 2, 8) : stop('funk', 1, 8), stop('khaak', 2)]), [stop('richtmass', 1)]],
     log: [{ h: 0, text: `Abflug. Die Richtmaß ist ${HUNT_STYLE[ship].lead} Stunden voraus und will zum Sprungtor.` }, { h: 0, text: HUNT_STYLE[ship].log }],
   };
 }
@@ -210,6 +210,14 @@ const STOPS: Record<StopKind, Scenes> = {
       { label: 'Durchbrechen', hint: 'keine Zeit verloren · kostet Hülle und ein System', go: (n, r) => { give(n, { hull: -0.22 }); const ids = (['turmL', 'turmR', 'schild', 'antrieb'] as SysId[]).filter((k) => k in n.ship.sys), id = ids[Math.floor(r() * ids.length)]; n.ship.sys[id] = Math.min(n.ship.sys[id], 0.3); n.gains.push('Ein System angeschlagen'); return 'Volle Kraft, ein Fass rollte durch den Gang, dann waren wir vorbei.'; } },
     ],
   },
+  khaak: {
+    text: () => 'Zwischen den Felsen wachsen Kristalle, mannshoch, alle in dieselbe Richtung. Davor steht eine Kha’ak-Korvette und rührt sich nicht. Das Funkgerät knistert im Takt.',
+    steps: () => [
+      { label: 'Kämpfen', hint: 'Beute aus ihrem Rumpf, wenn genug davon übrig bleibt, dazu Raketen', fight: 'khaak' },
+      { label: 'Am Rand schürfen', hint: '1 Stunde · 1 Flicksatz, sie könnte aufwachen', go: (n, r) => { wait(n, 1); give(n, { kits: 1 }); if (r() < 0.35) { give(n, { hull: -0.15 }); return 'Beim dritten Splitter ging ein Strahl quer über die Steuerbordseite. Wir haben den Schlitten zurückgelassen und den Rest behalten.'; } return 'Vierzig Minuten in Socken auf dem Schlitten, damit nichts klappert. Sie hat sich nicht gerührt.'; } },
+      { label: 'Umfliegen', hint: '2 Stunden', go: (n) => { wait(n, 2); return 'Weiter Bogen, Licht aus. Das Knistern hat erst nach zwei Stunden aufgehört.'; } },
+    ],
+  },
   richtmass: {
     text: (h) => (h.guard && !h.foe.met && !h.beyond ? (h.alarm ? 'Keine Antwort. Sie dreht den Bug zu uns.' : 'Hinter der Senkblei liegt die Richtmaß, die Frachtluken offen. Zum Schließen hatte sie keine Zeit.') : h.beyond ? 'Auf der anderen Seite ist es still. Die Ladung ist weg, die Frachtluken stehen offen. Vor ihr liegen Minen, sie hat uns erwartet.' : h.foe.met ? 'Da ist sie wieder. Die Platten sind frisch geflickt, und diesmal fliegt sie nicht weiter.' : h.alarm ? 'Kein Wort. Dann gehen drüben alle Positionslichter aus, und der Tanker reißt sich los.' : readyOf(h).text),
     steps: (h) => {
@@ -287,7 +295,7 @@ export function onward(h: Hunt): Hunt { if (h.phase !== 'folge') return h; const
 
 /** Jäger der Senkblei */
 const GUARD_WING = 2;
-export const foeAt = (h: Hunt): FoeId | null => { const s = stopAt(h); if (h.phase === 'halt' && guarded(h)) return 'senkblei'; return h.phase === 'halt' && s && (s.kind === 'rate' || s.kind === 'xenon' || s.kind === 'richtmass') ? s.kind : null; };
+export const foeAt = (h: Hunt): FoeId | null => { const s = stopAt(h); if (h.phase === 'halt' && guarded(h)) return 'senkblei'; return h.phase === 'halt' && s && (s.kind === 'rate' || s.kind === 'xenon' || s.kind === 'khaak' || s.kind === 'richtmass') ? s.kind : null; };
 export function setupOf(h: Hunt): Setup | null {
   const foe = foeAt(h);
   if (!foe) return null;
@@ -311,7 +319,7 @@ export function afterFight(h: Hunt, e: FightEnd): Hunt {
   const n = structuredCopy(h);
   n.ship = structuredCopy(e.carry); n.gains = []; n.phase = 'folge'; n.hours += 1;
   const line = (text: string) => n.log.push({ h: n.hours, text });
-  if (e.how === 'verloren') { n.phase = 'ende'; n.won = false; n.note = foe === 'richtmass' || foe === 'senkblei' ? 'Die Richtmaß hat die Rettungskapsel eingesammelt und nichts dazu gesagt.' : 'Die Kapsel trieb neun Stunden, bis ein Erzfrachter sie aufnahm. Die Richtmaß war da längst weg.'; line(`${huntShip(n).name} verloren gegen ${foe === 'xenon' ? 'einen Xenon P' : foe === 'rate' ? 'die Letzte Rate' : foe === 'senkblei' ? 'die Senkblei' : 'die Richtmaß'}.`); return n; }
+  if (e.how === 'verloren') { n.phase = 'ende'; n.won = false; n.note = foe === 'richtmass' || foe === 'senkblei' ? 'Die Richtmaß hat die Rettungskapsel eingesammelt und nichts dazu gesagt.' : 'Die Kapsel trieb neun Stunden, bis ein Erzfrachter sie aufnahm. Die Richtmaß war da längst weg.'; line(`${huntShip(n).name} verloren gegen ${foe === 'xenon' ? 'einen Xenon P' : foe === 'khaak' ? 'eine Kha’ak-Korvette' : foe === 'rate' ? 'die Letzte Rate' : foe === 'senkblei' ? 'die Senkblei' : 'die Richtmaß'}.`); return n; }
   if (foe === 'senkblei') {
     // sie steht noch da, jetzt allein
     n.guard = true; n.alarm = false; n.phase = 'halt'; n.note = '';
@@ -324,6 +332,7 @@ export function afterFight(h: Hunt, e: FightEnd): Hunt {
     n.note = e.how === 'aufgebracht' ? 'Neunzehn Mann und ein Hund sitzen im Beiboot. Kantor hat uns das Zollbuch dagelassen, die letzte Eintragung ist die Richtmaß.' : 'Das Beiboot kam rechtzeitig weg. Aus dem Laderaum trieben Kisten, die meisten heil.';
     line(e.how === 'aufgebracht' ? 'Letzte Rate aufgebracht.' : 'Letzte Rate zerstört.'); return n;
   }
+  if (foe === 'khaak') { give(n, { mis: 0.5, torp: 1 }); n.note = 'Als sie zerbrach, wurden alle Kristalle im Feld gleichzeitig dunkel. Einer davon liegt jetzt bei uns im Laderaum und ist noch warm.'; line('Kha’ak-Korvette zerstört.'); return n; }
   if (foe === 'xenon') { gain(n, 3); give(n, { kits: 1 }); n.note = 'Zwischen den Trümmern liegt freie Bahn. Er hatte ihren Kurs gespeichert, auf die Sekunde.'; line('Xenon P zerstört.'); return n; }
   if (e.through) {
     // durchs Tor: die Ladung ist verloren, aber wir können hinterher

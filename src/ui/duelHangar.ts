@@ -5,7 +5,9 @@
 import { DUEL_SHIPS, DUEL_SHIP_IDS, SPECIAL, type DuelShipDef, type DuelShipId } from '../minigames/duelShip';
 import { hunt, huntShip } from '../minigames/duelHunt';
 import { fmtStat, modStats, type ModStat } from '../minigames/mods';
-import { FISH, GUNS, GUN_IDS, MIS_IDS, SHIELD_K, TURS, TUR_IDS, duelGear, duelShip, twin, type DuelGear, type DuelShield, type GearSlot, type Gun, type GunId, type TurId } from '../minigames/duelGear';
+import { FOES } from '../minigames/duelFoe';
+import { GRADE, PARTS, PART_IDS, duelMods, fitted, loot, lootSlots, partFits, partStats } from '../minigames/duelLoot';
+import { FISH, GUNS, MIS_IDS, SHIELD_K, TURS, duelGear, duelShip, gunsFor, homeK, turName, tursFor, twin, type DuelGear, type DuelShield, type GearSlot, type Gun, type GunId, type TurId } from '../minigames/duelGear';
 import { spriteUrl, turretSprite } from '../render/shipArt';
 import hall from '../assets/hangar/hangar-deck-2.jpg';
 import { esc } from './dom';
@@ -16,7 +18,7 @@ export interface DuelHangarModal { level: 1 | 2 | 3 | 4 | 5; slot?: GearSlot; /*
 const act = (a: string, data: Record<string, string | number> = {}) => `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
 
 /** Bild einer Waffe; ohne eigenes Bild das der nächstverwandten */
-const gunImg = (id: GunId): string | undefined => spriteUrl(`waffe-${id === 'stoerblitz' ? 'blitz' : id === 'massdriver' ? 'boson' : id}-ki`);
+const gunImg = (id: GunId): string | undefined => spriteUrl(`waffe-${id === 'stoerblitz' ? 'blitz' : id === 'massdriver' ? 'boson' : id === 'reisszahn' ? 'plasmasalve' : id}-ki`);
 const turImg = (id: TurId, art = 'split-dragon'): string | undefined => turretSprite(id, art)?.img.src;
 const misImg = (): string | undefined => spriteUrl('split-rakete-ki');
 const shieldSvg = (heavy: boolean): string => `<svg class="dh-shieldpic" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M32 5l21 8v17c0 14-9 24-21 29C20 54 11 44 11 30V13z" stroke-width="${heavy ? 4.5 : 2}"/><path d="M32 14l13 5v12c0 9-5.5 15-13 19-7.5-4-13-10-13-19V19z" stroke-width="${heavy ? 2.5 : 1}" opacity=".55"/></svg>`;
@@ -29,16 +31,16 @@ const pace = (g: Gun): number => 3.9 / (1.8 * g.charge + 2.1 * g.reload);
 const turRate = (q: (typeof TURS)[TurId]): number => (q.n * q.dmg) / (q.cd + (q.n - 1) * q.gap);
 export interface DuelStats { schild: number; rumpf: number; system: number; abwehr: number; halten: number }
 export function duelStats(g: DuelGear): DuelStats {
-  const D = DUEL_SHIPS[g.ship ?? 'dragon'], M = modStats(D.id), k = (id: ModStat) => 1 + (M[id] ?? 0);
+  const D = DUEL_SHIPS[g.ship ?? 'dragon'], M = duelMods(D.id), k = (id: ModStat) => 1 + (M[id] ?? 0);
   const speed = (3.9 / (1.8 * D.charge + 2.1 * D.reload)) * k('rate') * D.dmg * k('dmg'), n = D.tur.length;
-  const best = (f: (q: Gun) => number) => Math.max(...g.guns.map((id) => speed * 165 * GUNS[id].tot * twin(g, id) * f(GUNS[id]) * pace(GUNS[id])));
+  const best = (f: (q: Gun) => number) => Math.max(...g.guns.map((id) => speed * 165 * GUNS[id].tot * twin(g, id) * homeK(D.id, id) * f(GUNS[id]) * pace(GUNS[id])));
   return {
     schild: best((q) => q.sh * (1 - q.pierce)), rumpf: best((q) => q.hu), system: best((q) => (q.ion ? 1.7 : q.hu * q.sys)),
     abwehr: n ? Math.min(97, D.tur.reduce((a, t) => a + TURS[g.tur[t.g]].guard / n, 0) * (n > 2 ? 1.1 : 1)) : 0, halten: D.body.shMax * SHIELD_K[g.shield].cap * k('shield'),
   };
 }
 const STAT: [keyof DuelStats, string, number, (v: number) => string][] = [
-  ['schild', 'Gegen Schild', 330, (v) => `${Math.round(v)}`], ['rumpf', 'Gegen Rumpf', 400, (v) => `${Math.round(v)}`], ['system', 'Gegen Systeme', 600, (v) => `${Math.round(v)}`],
+  ['schild', 'Gegen Schild', 520, (v) => `${Math.round(v)}`], ['rumpf', 'Gegen Rumpf', 640, (v) => `${Math.round(v)}`], ['system', 'Gegen Systeme', 860, (v) => `${Math.round(v)}`],
   ['abwehr', 'Torpedoabwehr', 100, (v) => `${Math.round(v)} %`], ['halten', 'Eigener Schild', 440, (v) => `4 × ${Math.round(v)}`],
 ];
 function gauges(cur: DuelStats, prev?: DuelStats): string {
@@ -78,8 +80,8 @@ function rig(g: DuelGear, slot?: GearSlot): string {
 
 const ROLE: Record<Gun['icon'], [string, string]> = { schild: ['Schild', '#7ffff0'], huelle: ['Rumpf', '#ffb46b'], system: ['Systeme', '#b98cff'], lanze: ['Präzision', '#d9c8ff'], streu: ['Nahkampf', '#ffc070'] };
 const bar = (label: string, v: number, max: number) => `<span class="dh-bar"><small>${label}</small><u><b style="width:${Math.max(4, Math.min(100, (v / max) * 100)).toFixed(0)}%"></b></u></span>`;
-function card(o: { slot: GearSlot; id: string; on: boolean; name: string; text: string; color: string; img?: string; svg?: string; role?: [string, string]; bars: string; cls?: string }): string {
-  return `<button class="hgr-card dh-card ${o.on ? 'on' : ''}" style="--c:${o.color}" ${act('duel-gear', { slot: o.slot, id: o.id })} aria-pressed="${o.on}">
+function card(o: { slot: GearSlot; id: string; on: boolean; name: string; text: string; color: string; img?: string; svg?: string; role?: [string, string]; bars: string; cls?: string; native?: boolean }): string {
+  return `<button class="hgr-card dh-card ${o.on ? 'on' : ''} ${o.native ? 'native' : ''}" style="--c:${o.color}" ${act('duel-gear', { slot: o.slot, id: o.id })} aria-pressed="${o.on}">
     ${o.role ? `<span class="hgr-role" style="--r:${o.role[1]}">${o.role[0]}</span>` : ''}${o.on ? '<span class="hgr-badge">Eingebaut</span>' : ''}
     <span class="hgr-art ${o.cls ?? ''}">${o.img ? `<img src="${o.img}" alt="" class="item">` : o.svg ?? ''}</span>
     <span class="hgr-nm">${esc(o.name)}</span><span class="dh-text">${esc(o.text)}</span><span class="dh-bars">${o.bars}</span></button>`;
@@ -91,7 +93,7 @@ function drawer(slot: GearSlot, g: DuelGear): { title: string; sub: string; body
     const i = Number(slot[1]), cur = g.guns[i], W = GUNS[cur], sec = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} s`;
     return {
       title: D.slots[i].name, sub: `${D.slots[i].us.length > 1 ? 'Zwei Rohre' : 'Ein Rohr'}, eine geladene Salve. Antippen baut ein und feuert zur Probe`,
-      body: cards(GUN_IDS.map((id) => { const q = GUNS[id], k = 165 * q.tot * pace(q); return card({ slot, id, on: id === cur, name: q.name, text: q.text, color: q.color, img: gunImg(id), role: ROLE[q.icon], bars: bar('Schild', k * q.sh * (1 - q.pierce), 260) + bar('Rumpf', k * q.hu, 260) + bar('System', q.ion ? 320 : k * q.hu * q.sys, 320) }); }))
+      body: cards(gunsFor(D.id).map((id) => { const q = GUNS[id], k = 165 * q.tot * pace(q); return card({ slot, id, on: id === cur, name: q.name, text: `${homeK(D.id, id) > 1 ? 'Werftwaffe, +15 %: ' : ''}${q.text}`, color: q.color, img: gunImg(id), native: homeK(D.id, id) > 1, role: ROLE[q.icon], bars: bar('Schild', k * q.sh * (1 - q.pierce), 260) + bar('Rumpf', k * q.hu, 260) + bar('System', q.ion ? 320 : k * q.hu * q.sys, 320) }); }))
         + note(W.name, `lädt ${sec(1.8 * W.charge * D.charge)}, danach ${sec(2.1 * W.reload * D.reload)} Pause. ${W.pierce ? `${Math.round(W.pierce * 100)} % gehen am Schild vorbei. ` : ''}${W.gimbal != null ? 'Trifft sofort. ' : `Geschosse mit ${Math.round(W.v)} m/s. `}Reichweite ${Math.round(W.range)} m.${new Set(g.guns).size < 3 ? '<small>Gleiche Paare feuern gemeinsam, die Salve wird etwas stärker.</small>' : ''}`),
     };
   }
@@ -99,8 +101,19 @@ function drawer(slot: GearSlot, g: DuelGear): { title: string; sub: string; body
     const i = Number(slot[1]), cur = g.tur[i];
     return {
       title: D.groups[i], sub: 'Schießt von selbst nach deinem Auftrag, auf seiner Seite schneller',
-      body: cards(TUR_IDS.map((id) => { const q = TURS[id]; return card({ slot, id, on: id === cur, name: q.name, text: q.text, color: q.color, img: turImg(id, D.art), cls: 'dh-tall', bars: bar('Abwehr', q.guard, 100) + bar('Schild', turRate(q) * q.sh, 9) + bar('System', turRate(q) * q.hu * q.sys, 13) }); }))
-        + note(TURS[cur].name, 'Aufträge im Gefecht: <b>Abwehr</b> schießt Torpedos ab, <b>Niederhalten</b> lässt ihre Schildseite nicht nachladen, <b>Systeme</b> zerlegt Bauteile durch die offene Seite.'),
+      body: cards(tursFor(D.id, i).map((id) => { const q = TURS[id]; return card({ slot, id, on: id === cur, name: turName(D.id, i, id), text: `${homeK(D.id, id) > 1 ? 'Werftwaffe, +15 %: ' : ''}${q.text}`, color: q.color, img: turImg(id, D.art), cls: 'dh-tall', native: homeK(D.id, id) > 1, bars: bar('Abwehr', q.guard, 100) + bar('Schild', turRate(q) * q.sh, 9) + bar('System', turRate(q) * q.hu * q.sys, 13) }); }))
+        + note(turName(D.id, i, cur), 'Aufträge im Gefecht: <b>Abwehr</b> schießt Torpedos ab, <b>Niederhalten</b> lässt ihre Schildseite nicht nachladen, <b>Systeme</b> zerlegt Bauteile durch die offene Seite.'),
+    };
+  }
+  if (slot === 'beute') {
+    const L = loot(), on = fitted(D.id), n = lootSlots(D.id);
+    return {
+      title: 'Beute', sub: `${n === 1 ? 'Ein Platz' : `${n} Plätze`} auf ${D.name === 'Waran' ? 'dem' : 'der'} ${D.name}. Jedes Teil bringt etwas und kostet etwas`,
+      body: cards([...PART_IDS].sort((a, b) => Number(!!L.have[b]) - Number(!!L.have[a])).map((id) => {
+        const P = PARTS[id], g0 = L.have[id] ?? 0, fits = partFits(id, D.id), is = on.includes(id);
+        if (!g0) return `<div class="hgr-card dh-card dh-part none"><span class="hgr-nm">Noch nicht gefunden</span><span class="dh-text">Steckt in: ${esc(FOES[P.from].name)}</span></div>`;
+        return `<button class="hgr-card dh-card dh-part ${is ? 'on' : ''}" ${fits ? act('duel-part', { id }) : 'disabled'} aria-pressed="${is}"><small>${is ? '<b>Eingebaut</b> · ' : ''}${GRADE[g0 - 1].name}</small><span class="hgr-nm">${esc(P.name)}</span><span class="dh-text">${esc(P.text)}</span><span class="dh-pm">${partStats(id, g0).map(([s, v]) => `<i class="${v > 0 ? 'plus' : 'minus'}">${fmtStat(s, v)}</i>`).join('')}${fits ? '' : `<i class="minus">passt nicht auf ${D.name === 'Waran' ? 'den' : 'die'} ${D.name}</i>`}</span></button>`;
+      })) + note('Woher', 'Ergibt sich ein Gegner, ist ein Teil sicher. Aus einem Wrack lässt sich jedes zweite Mal etwas bergen. Ein doppelter Fund verbessert das vorhandene Stück, höchstens zweimal.'),
     };
   }
   if (slot === 'missile') return {
@@ -130,7 +143,8 @@ export function duelHangarView(m: DuelHangarModal): string {
   const hots: { slot: GearSlot; at: [number, number]; place: string; name: string; color: string; img?: string; svg?: string; cls?: string }[] = [
     ...g.guns.map((id, i) => ({ slot: `g${i}` as GearSlot, at: [0.5 + D.slots[i].us[i === 1 ? D.slots[i].us.length - 1 : 0], D.slots[i].v] as [number, number], place: D.slots[i].name, name: GUNS[id].name, color: GUNS[id].color, img: gunImg(id) })),
     ...(D.missiles ? [{ slot: 'missile' as const, at: [0.5, 0.27] as [number, number], place: D.torps ? 'Werfer · Torpedos' : 'Werfer', name: FISH[g.missile].name, color: FISH[g.missile].color, img: misImg(), cls: 'dh-mis' }] : []),
-    ...g.tur.map((id, i) => ({ slot: `t${i}` as GearSlot, at: turAt(D, i), place: D.groups[i], name: TURS[id].name, color: TURS[id].color, img: turImg(id, D.art), cls: 'dh-tall' })),
+    ...g.tur.map((id, i) => ({ slot: `t${i}` as GearSlot, at: turAt(D, i), place: D.groups[i], name: turName(D.id, i, id), color: TURS[id].color, img: turImg(id, D.art), cls: 'dh-tall' })),
+    { slot: 'beute' as const, at: [0.5, 0.6], place: 'Beute', name: fitted(id).map((q) => PARTS[q].name).join(', ') || (Object.keys(loot().have).length ? 'nichts eingebaut' : 'noch keine'), color: '#ffd27a', svg: '<svg class="dh-shieldpic" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M10 24l22-12 22 12v20L32 56 10 44z"/><path d="M10 24l22 12 22-12M32 36v20"/></svg>' },
     { slot: 'shield', at: [0.5, 0.72], place: 'Schild', name: SHIELD_K[g.shield].name, color: '#6fe0d0', svg: shieldSvg(g.shield === 'schwer'), cls: 'dh-wide' },
   ];
   // füllt der Schild die letzte Lücke, bleibt er so schmal wie die übrigen

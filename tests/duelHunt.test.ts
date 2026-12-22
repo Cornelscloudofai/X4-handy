@@ -41,7 +41,7 @@ describe('Die Jagd', () => {
       }, () => (['zerstoert', 'entkommen', 'aufgebracht', 'loesegeld'] as const)[Math.floor(r() * 4)]);
       expect(h.phase, `Jagd ${seed}`).toBe('ende');
     }
-    expect([...kinds].sort()).toEqual(['dock', 'frachter', 'funk', 'rate', 'richtmass', 'schleier', 'wrack', 'xenon']);
+    expect([...kinds].sort()).toEqual(['dock', 'frachter', 'funk', 'khaak', 'rate', 'richtmass', 'schleier', 'wrack', 'xenon']);
   });
 
   it('Vorsprung entscheidet das Schlussgefecht, alle vier kommen in Jagden wirklich vor', () => {
@@ -50,7 +50,7 @@ describe('Die Jagd', () => {
     const n: Record<string, number> = {};
     for (let seed = 1; seed <= 300; seed++) run(seed, (q) => { if (q.phase === 'halt' && stopAt(q)!.kind === 'richtmass' && !q.alarm) { const k = readyOf(q).scene; n[k] = (n[k] ?? 0) + 1; } }, () => 'zerstoert');
     expect(Object.keys(n).sort(), JSON.stringify(n)).toEqual(['falle', 'offen', 'ruhe', 'tor']);
-    for (const k of Object.keys(n)) expect(n[k], JSON.stringify(n)).toBeGreaterThan(15);
+    for (const k of Object.keys(n)) expect(n[k], JSON.stringify(n)).toBeGreaterThan(12);
   });
 
   const final = (lead: number): Hunt => { const h = newHunt(3, 5); return { ...h, lead, route: [0, 0, 0, 0], phase: 'halt' }; };

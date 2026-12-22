@@ -2,7 +2,7 @@
 // ungültige Zahlen, Tasten außerhalb des Bilds und Tasten, die sich überlappen (hochkant und quer, alle Waffen und Türme)
 import { expect, it } from 'vitest';
 import { bot } from './duelBot';
-import { DEFAULT_GEAR, GUN_IDS, MIS_IDS, TUR_IDS, setDuelGear } from '../src/minigames/duelGear';
+import { DEFAULT_GEAR, GUN_IDS, MIS_IDS, TUR_IDS, gunsFor, setDuelGear, tursFor } from '../src/minigames/duelGear';
 import { afterFight, choices, decide, newHunt, onward, saveHunt, travel } from '../src/minigames/duelHunt';
 const texts = []; let cur = '';
 const mk = () => { const c: any = { width: 390, height: 844, style: {}, dataset: {}, parentElement: null }; const m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
@@ -13,9 +13,9 @@ it('Schweres Gefecht zeichnet jede Lage fehlerfrei', async () => {
   const store: any = {}; Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, configurable: true });
   const { DuelGame } = await import('../src/minigames/duel');
   const [, ctx] = mk(), seen = new Set<string>(), over = new Set(); let bad = 0;
-  for (let n = 0; n < 14; n++) {
+  for (let n = 0; n < 16; n++) {
     store['x4-sektorbau-duell-waffen'] = JSON.stringify({ guns: [GUN_IDS[(2 * n) % 12], GUN_IDS[(2 * n + 1) % 12], GUN_IDS[(2 * n + 4) % 12]], tur: [TUR_IDS[n % 8], TUR_IDS[(n + 4) % 8]], missile: MIS_IDS[n % 4], shield: n % 2 ? 'schwer' : 'leicht' });
-    store['x4-sektorbau-duell-gegner'] = n > 11 ? 'senkblei' : n > 5 ? 'richtmass' : ['richtmass', 'rate', 'xenon'][n % 3]; store['x4-sektorbau-duell-geleit'] = String([0, 2, 9][n % 3]); store['x4-sektorbau-duell-lage'] = ['ruhe', 'falle', 'tor'][n - 6] ?? 'offen'; store['x4-sektorbau-duell-schiff'] = ['mamba', 'cobra', 'sturmfregatte'][n - 9] ?? 'dragon';
+    store['x4-sektorbau-duell-gegner'] = n > 13 ? 'khaak' : n > 11 ? 'senkblei' : n > 5 ? 'richtmass' : ['richtmass', 'rate', 'xenon'][n % 3]; store['x4-sektorbau-duell-geleit'] = String([0, 2, 9][n % 3]); store['x4-sektorbau-duell-lage'] = ['ruhe', 'falle', 'tor'][n - 6] ?? 'offen'; store['x4-sektorbau-duell-schiff'] = ['mamba', 'cobra', 'sturmfregatte'][n - 9] ?? 'dragon';
     const g: any = new DuelGame({ level: (n % 5) + 1, seed: 40 + n } as any); const q = n % 2 === 1; g.resize(q ? 844 : 390, q ? 390 : 844); g.auto = bot(40 + n, 0.5, true);
     for (let i = 0; i < 60 * 420 && !g.result(); i++) { g.update(1 / 60); const a = g.sim.act; const key = [a?.kind, a?.locked, g.sim.ask?.id, g.sim.outcome, g.sim.gun, g.sim.order, g.sim.canBoard, !!g.sim.broken, q, g.rails.length > 0, g.sim.fish.length].join(); cur = key; if (!seen.has(key) || i % 90 === 0) { seen.add(key); g.draw(ctx, i * 16);
       const b = g.bolts(); for (let z = 0; z < b.n * 12; z++) if (!Number.isFinite(b.data[z])) bad++;
@@ -34,14 +34,14 @@ it('Gefechtshangar: jeder Platz öffnet Karten für alles, was dort hineinpasst,
   const { duelHangarView, duelStats, duelTeaser } = await import('../src/ui/duelHangar');
   localStorage.setItem('x4-sektorbau-duell-waffen', JSON.stringify(DEFAULT_GEAR)); localStorage.setItem('x4-sektorbau-duell-schiff', 'dragon');
   const home = duelHangarView({ level: 3 });
-  expect(home.match(/data-act="duel-slot" data-slot=/g)).toHaveLength(7);
-  for (const [slot, n] of [['g0', GUN_IDS.length], ['g2', GUN_IDS.length], ['t1', TUR_IDS.length], ['missile', MIS_IDS.length], ['shield', 2]] as const) {
+  expect(home.match(/data-act="duel-slot" data-slot=/g)).toHaveLength(8);
+  for (const [slot, n] of [['g0', gunsFor('dragon').length], ['g2', gunsFor('dragon').length], ['t1', tursFor('dragon', 1).length], ['beute', 10], ['missile', MIS_IDS.length], ['shield', 2]] as const) {
     const html = duelHangarView({ level: 3, slot });
     expect(html.match(/class="hgr-card[ "]/g), slot).toHaveLength(n);
-    expect(html.match(/hgr-badge/g), slot).toHaveLength(1);
+    if (slot !== 'beute') expect(html.match(/hgr-badge/g), slot).toHaveLength(1);
     expect(html).not.toMatch(/undefined|NaN|\[object/);
   }
-  for (const [ship, hots] of [['mamba', 4], ['cobra', 6], ['sturmfregatte', 6], ['dragon', 7]] as const) {
+  for (const [ship, hots] of [['mamba', 5], ['cobra', 7], ['sturmfregatte', 7], ['dragon', 8]] as const) {
     localStorage.setItem('x4-sektorbau-duell-schiff', ship);
     for (const slot of [undefined, 'g0', 'g1', 'shield'] as const) { const h = duelHangarView({ level: 3, slot }); expect(h, ship).not.toMatch(/undefined|NaN|\[object|src=""/); if (!slot) expect(h.match(/data-act="duel-slot" data-slot=/g), ship).toHaveLength(hots); }
   }

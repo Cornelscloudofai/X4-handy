@@ -16,7 +16,7 @@ import { icon } from './icons';
 
 export interface DuelHuntModal { /** angesehener Halt auf der Karte */ pick?: number; /** Abbrechen einmal angetippt */ stop?: boolean }
 const act = (a: string, data: Record<string, string | number> = {}) => `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
-const ART: Record<StopKind | 'senkblei', string> = { wrack: 'wrack-frachter-2', funk: 'split-verteidigung-ki', frachter: 'frachter-m-ki', dock: 'split-dock-ki', schleier: '', rate: 'pirat-fregatte-ki', xenon: 'xenon-p-ki', richtmass: 'heg-korvette-ki', senkblei: 'heg-fregatte-ki' };
+const ART: Record<StopKind | 'senkblei', string> = { wrack: 'wrack-frachter-2', funk: 'split-verteidigung-ki', frachter: 'frachter-m-ki', dock: 'split-dock-ki', schleier: '', rate: 'pirat-fregatte-ki', xenon: 'xenon-p-ki', richtmass: 'heg-korvette-ki', senkblei: 'heg-fregatte-ki', khaak: 'khaak-korvette-ki' };
 const pic = (k: StopKind, cls: string): string => (k === 'schleier' ? `<i class="${cls} jd-haze" style="background-image:url('${haze}')"></i>` : `<img class="${cls} k-${k}" src="${spriteUrl(ART[k]) ?? ''}" alt="">`);
 
 // ---------- Karte ----------
@@ -81,7 +81,7 @@ function card(h: Hunt, pick?: number): string {
   if (h.phase === 'karte') {
     const next = h.cols[h.route.length], p = pick === undefined ? undefined : next?.[pick];
     if (!p) return `<div class="jd-card">${h.route.length ? '' : shipPick(h)}<p class="jd-ask">${h.route.length ? 'Kurs wählen: Tippe auf einen Halt.' : 'Jede Pause kostet Zeit, kurze Wege holen auf. Tippe auf einen Halt.'}</p></div>`;
-    const foe = p.kind === 'rate' || p.kind === 'xenon' ? FOES[p.kind].sub : p.kind === 'richtmass' ? readyOf({ ...h, lead: Math.max(0, h.lead - gainOf(h, p)) }) : null, late = lateAt(p, h.hours + p.way);
+    const foe = p.kind === 'rate' || p.kind === 'xenon' || p.kind === 'khaak' ? FOES[p.kind].sub : p.kind === 'richtmass' ? readyOf({ ...h, lead: Math.max(0, h.lead - gainOf(h, p)) }) : null, late = lateAt(p, h.hours + p.way);
     return `<div class="jd-card">${pic(p.kind, 'jd-hero')}<small class="eyebrow">${STOP_SUB[p.kind]} · ${p.way} h Fahrt · ${gainText(h, p)}</small><h3>${esc(p.name)}</h3>
       ${foe ? `<p>${esc(typeof foe === 'string' ? foe : h.foe.met ? 'Sie flickt noch.' : `Du triffst sie ${foe.name}: ${foe.rule}.`)}</p>` : ''}${late ? '<p class="jd-warn">Bis wir dort sind, ist es zu spät.</p>' : p.until !== undefined ? `<p class="jd-warn soft">Nur bis Stunde ${p.until}. Jetzt ist Stunde ${h.hours}.</p>` : ''}
       <button class="btn primary jd-go" ${act('jagd-go', { i: pick! })}>${icon('play', 16)}Kurs setzen</button></div>`;

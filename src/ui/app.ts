@@ -16,6 +16,7 @@ import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
 import { GUNS, duelGear, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
+import { togglePart, type PartId } from '../minigames/duelLoot';
 import { setDuelFoe, setDuelWing, setDuelScene, type FoeId, type Scene } from '../minigames/duelFoe';
 import { CARGO, countHunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
 import { duelStats, hangarShip } from './duelHangar';
@@ -1687,6 +1688,7 @@ function onClick(e: MouseEvent): void {
         sfx.build(); if (slot[0] === 'g' && d.id! in GUNS) window.setTimeout(() => sfx.heavyShot(d.id === 'strahl' ? 'puls' : (d.id as Exclude<GunId, 'strahl'>)), 420);
         refresh();
       } break;
+      case 'duel-part': if (ui.modal?.type === 'duelHangar') { const who = hangarShip(ui.modal), before = duelStats(duelGear(who)); togglePart(who, d.id as PartId); ui.modal = { ...ui.modal, prev: before }; sfx.build(); refresh(); } break;
       case 'duel-back': if (ui.modal?.type === 'duelHangar') { ui.modal = ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level }; refresh(); } break;
       case 'duel-launch': if (ui.modal?.type === 'duelHangar') {
         const level = ui.modal.level;

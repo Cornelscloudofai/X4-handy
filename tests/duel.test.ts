@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { alive, BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
 import { NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
-import { DEFAULT_GEAR, FISH, GUNS, GUN_IDS, MIS_IDS, TURS, TUR_IDS, duelGear, type GunId } from '../src/minigames/duelGear';
+import { DEFAULT_GEAR, FISH, GUNS, GUN_IDS, MIS_IDS, TURS, TUR_IDS, duelGear, gunsFor, homeK, tursFor, type GunId } from '../src/minigames/duelGear';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
 import { DUEL_M, DUEL_SHIPS, DUEL_SHIP_IDS } from '../src/minigames/duelShip';
+import { PARTS, PART_IDS, duelMods, fitted, loot, lootSlots, partFits, salvage, togglePart } from '../src/minigames/duelLoot';
 import { FOES, FOE_IDS, GROUP, canScene, groupText, wingSetup } from '../src/minigames/duelFoe';
-import { X4_LENGTH } from '../src/minigames/loadout';
+import { LTURRET_IDS, MISSILE_IDS, TURRET_IDS, WEAPON_IDS, X4_LENGTH } from '../src/minigames/loadout';
 import { ENEMY_X4 } from '../src/minigames/shooterData';
 import type { ModStats } from '../src/minigames/mods';
 import { bot, play } from './duelBot';
@@ -348,7 +349,7 @@ describe('Schweres Gefecht', () => {
     const len = (q: { size: number; hl: number }) => (2 * q.hl * q.size) / DUEL_M;
     for (const id of DUEL_SHIP_IDS) expect(len(DUEL_SHIPS[id].body) / X4_LENGTH[id], id).toBeCloseTo(1, 1);
     for (const id of FOE_IDS) expect(len(FOES[id].ship) / FOES[id].m, id).toBeCloseTo(1, 1);
-    expect([FOES.rate.m, FOES.xenon.m]).toEqual([ENEMY_X4['pirate:boss-mini'].m, ENEMY_X4.p.m]);
+    expect([FOES.rate.m, FOES.xenon.m, FOES.khaak.m]).toEqual([ENEMY_X4['pirate:boss-mini'].m, ENEMY_X4.p.m, ENEMY_X4.kk.m]);
     for (const id of FOE_IDS) { const s = new DuelSim(3, 1, NO_PAST, DEFAULT_GEAR, { foe: id, wing: 2 }), W = FOES[id].wing; expect(s.wings).toHaveLength(2); expect((2 * W.hl * s.wings[0].size) / DUEL_M / W.m, id).toBeCloseTo(1, 1); }
     // der Gegner ist derselbe, gleich womit man kommt
     const e = DUEL_SHIP_IDS.map((id) => { const s = new DuelSim(3, 1, NO_PAST, duelGear(id)); return [s.e.hullMax, s.e.shMax, s.e.size]; });
@@ -395,14 +396,53 @@ describe('Schweres Gefecht', () => {
   it('Kampfgruppe: Bomber werfen Torpedos aus der Ferne, das Boot legt sich in die Flanke und kündigt seine Salven an', () => {
     for (const id of FOE_IDS) {
       const set = wingSetup(GROUP, id), n = FOES[id].group, s = new DuelSim(3, 11, NO_PAST, DEFAULT_GEAR, { foe: id, ...set }); s.cover = []; s.veils = [];
-      expect(s.wings.map((w) => w.W.kind)).toEqual([...Array(n[0]).fill('jaeger'), ...Array(n[1]).fill('bomber'), ...Array(n[2]).fill('boot')]); expect(groupText(id)).not.toMatch(/undefined|0 /);
+      expect(s.wings.map((w) => w.W.kind)).toEqual([...Array(n[0]).fill('jaeger'), ...Array(n[1]).fill(FOES[id].bomber.kind), ...Array(n[2]).fill('boot')]); expect(groupText(id)).not.toMatch(/undefined|0 /);
       (s as unknown as { think: () => void }).think = () => {}; hush(s); s.open = true; s.ask = null; s.mode = 'lauern'; s.p.x = 0; s.p.y = 380; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0; for (const w of s.wings) w.hp = w.max = 1e6;
       let torps = 0, aims = 0, plasma = 0; for (let i = 0; i < 60 * 30; i++) { s.p.hull = s.p.hullMax; s.update(1 / 60, still); s.ask = null; for (const e of s.events) { if (e.t === 'launch' && !e.kind) torps++; if (e.t === 'fortAim') aims++; if (e.t === 'shot' && e.kind === 'plasma') plasma++; } s.events.length = 0; }
-      if (n[1]) expect(torps, id).toBeGreaterThan(0);
+      if (n[1] && FOES[id].bomber.kind === 'bomber') expect(torps, id).toBeGreaterThan(0);
       if (n[2]) { expect(aims, id).toBeGreaterThan(1); expect(plasma, id).toBeGreaterThanOrEqual(4); const w = s.wings.find((k) => k.W.kind === 'boot')!; expect(Math.hypot(w.x - s.p.x, w.y - s.p.y), id).toBeGreaterThan(150); expect(Math.hypot(w.x - s.e.x, w.y - s.e.y), id).toBeGreaterThan(120); }
     }
     // ein Boot fällt durch Salven und zählt mehr als ein Jäger
     const s = new DuelSim(3, 11, NO_PAST, DEFAULT_GEAR, { foe: 'senkblei', boots: 1 }); s.cover = []; s.wings[0].hp = 1; (s as unknown as { strike(w: unknown, d: number): void }).strike(s.wings[0], 5); s.update(1 / 60, still); expect([s.wings.length, s.stats.bounty]).toEqual([0, 700]);
+  });
+
+  it('Arsenal vollständig: alles aus dem Welleneinsatz, was auf diese Schiffe passt, gibt es auch hier', () => {
+    expect([...GUN_IDS].sort()).toEqual([...WEAPON_IDS].sort());
+    // Vierling und Silo tragen nur Klapperschlange und Raptor
+    expect([...TUR_IDS].sort()).toEqual([...new Set([...TURRET_IDS, ...LTURRET_IDS])].filter((id) => id !== 'rakete' && id !== 'silo').sort());
+    expect([...MIS_IDS].sort()).toEqual([...MISSILE_IDS].sort());
+    expect(gunsFor('sturmfregatte')).toContain('reisszahn'); expect(gunsFor('dragon')).not.toContain('reisszahn');
+    expect([...tursFor('sturmfregatte', 1)].sort()).toEqual(LTURRET_IDS.filter((id) => id !== 'silo').sort()); expect(tursFor('sturmfregatte', 0)).not.toContain('schlaechter');
+    expect([homeK('sturmfregatte', 'reisszahn'), homeK('sturmfregatte', 'schlaechter'), homeK('sturmfregatte', 'plasma')]).toEqual([1.15, 1.15, 1]);
+    // Reißzahn: beide Bugrohre, Schuss für Schuss versetzt
+    const s = new DuelSim(3, 5, NO_PAST, duelGear('sturmfregatte')); freeze(s); s.cover = []; s.open = true; s.p.x = 0; s.p.y = 420; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0;
+    run(s, 2.6, { ...still, aim: -Math.PI / 2, charge: true }); const at: number[] = [], xs: number[] = [];
+    for (let i = 0; i < 40; i++) { s.update(1 / 60, { ...still, aim: -Math.PI / 2 }); for (const e of s.events.splice(0)) if (e.t === 'shot' && e.gun === 'reisszahn') { at.push(i); xs.push(e.x); } }
+    expect(at).toHaveLength(2); expect(at[1] - at[0]).toBeGreaterThan(6); expect(Math.sign(xs[0])).not.toBe(Math.sign(xs[1]));
+  });
+
+  it('Kha’ak: Strahl folgt und reißt nach hartem Treffer ab, ein Wrack hält ihn auf, sie springt ins Heck, Kristalle wachsen nach', () => {
+    const mk = () => { const s = new DuelSim(3, 5, NO_PAST, DEFAULT_GEAR, { foe: 'khaak' }); s.cover = []; s.veils = []; s.open = true; s.ask = null; s.mode = 'lauern'; s.p.x = 0; s.p.y = 280; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0; s.e.ang = Math.PI / 2; return s; };
+    type In = { begin(...a: unknown[]): void; hurt(...a: unknown[]): void; blinkCd: number };
+    let s = mk(), q = s as unknown as In; q.blinkCd = 99; q.begin('strahl', Math.PI / 2, 0, 1); let hit = 0; for (let i = 0; i < 60 * 3; i++) { s.update(1 / 60, still); if (s.rays.some((r) => r.hit)) hit++; }
+    expect(hit).toBeGreaterThan(60); expect(s.stats.taken).toBeGreaterThan(40);
+    s = mk(); q = s as unknown as In; q.blinkCd = 99; q.begin('strahl', Math.PI / 2, 0, 1); run(s, 1.8); expect(s.rays.length).toBe(3); q.hurt(s.e, 0, 30, BREAK_DMG + 10, 'salve'); run(s, 0.05); expect([s.rays.length, s.stats.breaks, s.mode]).toEqual([0, 1, 'taumeln']);
+    s = mk(); q = s as unknown as In; q.blinkCd = 0; s.e.shield[1] = 0; s.e.shT[1] = 0; const ev = run(s, 1.3); expect(ev.some((e) => e.t === 'blinkSoon')).toBe(true); expect(ev.some((e) => e.t === 'blink')).toBe(true); expect(s.e.y).toBeGreaterThan(s.p.y + 60);
+    s = mk(); q = s as unknown as In; q.blinkCd = 99; hush(s); sysOf(s.e, 'bug').hp = 0; run(s, 14); expect(sysOf(s.e, 'bug').hp).toBeGreaterThan(0);
+  });
+
+  it('Beute: jedes Teil hat Vor- und Nachteil, Übergabe bringt sicher eines, doppelte Funde verbessern, Plätze sind begrenzt', () => {
+    const store: Record<string, string> = {}, had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'); Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; }, removeItem: (k: string) => { delete store[k]; } }, configurable: true });
+    try {
+      for (const id of PART_IDS) { const P = PARTS[id]; expect(Object.values(P.plus).every((v) => v > 0) && Object.keys(P.plus).length > 0, id).toBe(true); expect(Object.values(P.minus).every((v) => v < 0) && Object.keys(P.minus).length > 0, id).toBe(true); }
+      for (const f of FOE_IDS) expect(PART_IDS.filter((id) => PARTS[id].from === f), f).toHaveLength(2);
+      expect(salvage('khaak', 'verloren', () => 0)).toBeNull(); expect(salvage('khaak', 'entkommen', () => 0)).toBeNull(); expect(salvage('khaak', 'zerstoert', () => 0.6)).toBeNull();
+      let r = 0; const rnd = () => ((r = (r + 0.37) % 1)); let n = 0; for (let i = 0; i < 12; i++) if (salvage('richtmass', 'aufgebracht', rnd)) n++;
+      expect(n).toBe(6); expect([loot().have.kreisel, loot().have.spule]).toEqual([3, 3]);
+      togglePart('mamba', 'kreisel'); togglePart('mamba', 'spule'); expect(fitted('mamba')).toEqual(['spule']); expect(lootSlots('mamba')).toBe(1);
+      expect(duelMods('mamba').regen).toBeCloseTo(0.6); expect(duelMods('mamba').shield).toBeCloseTo(-0.12); togglePart('mamba', 'spule'); expect(duelMods('mamba').regen ?? 0).toBe(0);
+      togglePart('dragon', 'kern'); expect(fitted('dragon')).toEqual([]); expect([partFits('kern', 'mamba'), partFits('lader', 'cobra'), partFits('lader', 'mamba')]).toEqual([false, false, true]);
+    } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete (globalThis as { localStorage?: unknown }).localStorage; }
   });
 
   it('Notlagen: höchstens eine, jede Antwort hat ihren Preis', () => {

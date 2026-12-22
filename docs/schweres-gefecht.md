@@ -116,6 +116,16 @@ Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eig
   Löschtrupp (Platz leer, es brennt weiter, Verletzung möglich) oder brennen lassen (ein System fällt aus). Reaktor: drosseln (10 s halbe
   Ladung), durch die Rohre ablassen (nächste Salve 1,7-fach, aber binnen 7 s) oder nichts tun (13 % Hülle und der Antrieb).
 
+## Kha’ak-Korvette, Beute, schwere Waffen (gebaut 22.12.2026)
+
+- **Kha’ak-Korvette** (`khaak`, `beam`, `blink`): Strahl (2,1 s, folgt mit 0,5 rad/s), Schere (zwei Strahlen schließen sich), Sprung ins Heck,
+  wenn eine Seite offen ist oder der Abstand zu groß wird. Wracks halten Strahlen auf, 150 Schaden reißen sie ab, Stör- und Ionenwaffen
+  verhindern den Sprung. Zerstörte Systeme wachsen nach 13 s nach. Überstanden (Stufe 3, geübt, 16): Mamba 12, Dragon 16, Cobra 16, Waran 16.
+- **Beute** (`duelLoot.ts`): zwei Teile je Gegner, wirken wie Mods (`duelMods`). Übergabe bringt sicher eines, Zerstörung jedes zweite Mal,
+  Lösegeld jedes dritte. Doppelte verbessern die Vorteile (×1,25, ×1,5). Plätze: Mamba 1, sonst 2. Speicher `x4-sektorbau-duell-beute`.
+- **Schwere Waffen** nur für L-Plätze (`heavy`, `gunsFor`, `tursFor`), Werftwaffe +15 % (`homeK`). Schwere Türme reichen 40 % weiter.
+- Waran gegen Senkblei danach: 16 von 16 (Hülle 66 %), Stufe 5: 10, mit Kampfgruppe 12. Dragon und Cobra je 5.
+
 ## Bewaffnung (gebaut 22.12.2026)
 
 - Drei Bugpaare der Dragon tragen je eine vorhandene Waffe (zwölf zur Wahl). Jede Waffe hat eine

@@ -36,6 +36,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    bekommen andere Situationen (Überraschung, Vorsprung, Verstärkung) und andere Punkte (Duell, Dezember 2026).
 0g. **Größe ändert Reichweiten.** Abstände zwischen Schiffen ab der Bordwand rechnen, nie von Mitte zu Mitte; bei neuen Gegnern
    Angriffe je Minute und längste Ruhe messen, nicht nur Siege (Senkblei, Dezember 2026).
+0h. **Doppelte Listen per Test abgleichen.** Was der Welleneinsatz an Waffen, Türmen und Raketen hat, prüft „Arsenal vollständig“ gegen
+   das Schwere Gefecht (Reißzahn, Dezember 2026).
 0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
    kann längst umgesetzt sein (Roadmap Dezember 2026).
 
@@ -56,6 +58,19 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-22 – Arsenal vollständig (Reißzahn, Schlächter), Kha’ak-Korvette, Beute
+**Was:** Der Waran hat seine eigenen Waffen zurück: Reißzahn, Schnellfeuer-Plasma und Plasmasalve in den Bugrohren, Schlächter und die
+übrigen L-Türme auf den schweren Plätzen, Werftwaffen +15 % wie im Welleneinsatz. Neuer Gegner Kha’ak-Korvette (60 m) mit Dauerstrahl,
+Schere und Sprung in den Rücken, auch als Halt der Jagd („Kristallfeld“). Beute: zehn Teile aus besiegten Schiffen mit Vor- und Nachteil.
+**Warum:** Dem Nutzer fiel auf, dass die Reißzahn fehlt („dass wir da wirklich vollständig sind“). Kha’ak und Beute waren vorgemerkt.
+**Weg:** Nicht nur die eine Waffe ergänzt, sondern beide Listen verglichen: Es fehlten drei Bugwaffen und ein Turm. Ein Test vergleicht
+jetzt Waffen, Türme und Raketen mit `loadout.ts`; neue Waffen im Welleneinsatz fallen damit sofort auf. Raketen-Vierling und Silo fehlen
+mit Absicht, sie gibt es nur auf Klapperschlange und Raptor. Die neuen Waffen machten den Waran zu stark, daher sein Grundschaden 2,3 → 1,95
+und die Senkblei zäher. Die Kha’ak-Korvette stand zuerst die halbe Zeit untätig da, weil ihr Kristall schnell ausfiel; jetzt wächst er nach.
+Gefunden mit der Messung „Angriffe je Minute“ aus dem letzten Eintrag.
+**Gelernt:** Listen, die an zwei Stellen gepflegt werden, gehören in einen Vergleichstest. Fehlt eines, fehlen meist mehrere.
+**Offen:** Inszenierung (Kamerafahrt, Porträts), ein eigenes Bild für die Reißzahn (zeigt das der Plasmasalve).
 
 ## 2026-12-22 – Senkblei wehrt sich, Kampfgruppen, Notlagen an Bord
 **Was:** Die Senkblei feuert jetzt durchgehend aus ihren Seitenbatterien und hat einen eigenen Angriff, die Feuerwalze (sechs Reihen
