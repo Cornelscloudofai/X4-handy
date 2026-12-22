@@ -46,17 +46,21 @@ export const GUNS: Record<GunId, Gun> = {
 export const GUN_IDS = Object.keys(GUNS) as GunId[];
 
 export type TurId = 'flak' | 'hetzer' | 'puls' | 'neutron' | 'tau' | 'strahl' | 'plasma' | 'boson';
-export interface Tur extends Mod { name: string; text: string; color: string; /** Takt (s) und Schaden gegen das Schiff */ cd: number; dmg: number; range: number; v: number; beam?: boolean; /** Abwehr: Takt, Trefferquote, Schaden am Torpedo */ def: [number, number, number] }
-const T = (t: Partial<Tur> & Pick<Tur, 'name' | 'text' | 'color' | 'cd' | 'dmg' | 'def'>): Tur => ({ ...PLAIN, sys: 1.7, range: 460, v: 900, ...t });
+/**
+ * Turm: feuert in Stößen (n Schuss, Abstand gap), danach Pause cd, bei der Abwehr dcd. dmg und def gelten je Schuss gegen
+ * Schiff bzw. Torpedo (ein Torpedo hält 100 aus). guard: gemessener Anteil abgewehrter Torpedos, beide Türme (%)
+ */
+export interface Tur extends Mod { name: string; text: string; color: string; n: number; gap: number; cd: number; dcd: number; dmg: number; def: number; guard: number; range: number; v: number; spread: number; /** Schwenktempo (rad/s) */ turn: number; beam?: boolean; /** Sprengradius des Annäherungszünders */ fuse?: number; look: 'spur' | 'granate' | 'ball' }
+const T = (t: Partial<Tur> & Pick<Tur, 'name' | 'text' | 'color' | 'n' | 'cd' | 'dcd' | 'dmg' | 'def' | 'guard'>): Tur => ({ ...PLAIN, sys: 1.5, gap: 0.08, range: 480, v: 860, spread: 0.03, turn: 5, look: 'spur', ...t });
 export const TURS: Record<TurId, Tur> = {
-  flak: T({ name: 'Flakturm', text: 'beste Torpedoabwehr, schwach gegen das Schiff', color: '#ffb070', cd: 1.7, dmg: 4.5, def: [0.4, 0.75, 46] }),
-  hetzer: T({ name: 'Hetzer', text: 'schnelle Abwehr, ordentlich gegen Systeme', color: '#ffd9a0', cd: 1.3, dmg: 4.5, def: [0.3, 0.6, 32] }),
-  puls: T({ name: 'Pulsturm', text: 'hält Schilde nieder', color: '#7ffff0', cd: 1.6, dmg: 6, sh: 1.6, hu: 0.7, def: [0.42, 0.5, 30] }),
-  neutron: T({ name: 'Neutronen-Gatling-Turm', text: 'ausgewogen', color: '#ff8a3d', cd: 1.7, dmg: 6.5, def: [0.36, 0.45, 28] }),
-  tau: T({ name: 'Tau-Beschleuniger-Turm', text: 'stark, aber nur aus der Nähe', color: '#ff5a5a', cd: 2, dmg: 11, range: 310, def: [0.6, 0.35, 32] }),
-  strahl: T({ name: 'Strahlenturm', text: 'trifft immer, zerlegt Systeme', color: '#9ffcff', cd: 1.8, dmg: 5, sys: 2.5, beam: true, def: [0.5, 0.8, 24] }),
-  plasma: T({ name: 'Plasmaturm', text: 'wuchtig, 40 % durch den Schild, schlechte Abwehr', color: '#a6ff6b', cd: 3, dmg: 13, pierce: 0.4, v: 480, def: [1.1, 0.25, 70] }),
-  boson: T({ name: 'Bosonenlanzen-Turm', text: 'seltene, schwere Treffer', color: '#c9d6ff', cd: 3.4, dmg: 14, sh: 0.7, hu: 1.2, beam: true, range: 620, def: [1.4, 0.5, 100] }),
+  flak: T({ name: 'Flakturm', text: 'Granaten platzen zwischen den Torpedos, beste Abwehr. Schwach gegen das Schiff', color: '#ffb070', n: 4, gap: 0.08, cd: 1.5, dcd: 1.05, dmg: 1.4, def: 30, guard: 90, v: 640, spread: 0.05, fuse: 62, look: 'granate' }),
+  hetzer: T({ name: 'Hetzer', text: 'lange, dichte Feuerstöße, schwenkt am schnellsten', color: '#ffc46b', n: 9, gap: 0.05, cd: 1.1, dcd: 0.7, dmg: 0.75, def: 11, guard: 75, v: 960, spread: 0.045, turn: 8 }),
+  puls: T({ name: 'Pulsturm', text: 'hält Schilde nieder', color: '#7ffff0', n: 3, gap: 0.12, cd: 1.4, dcd: 0.7, dmg: 2.9, def: 19, guard: 45, sh: 1.6, hu: 0.7, v: 900, spread: 0.02, turn: 6 }),
+  neutron: T({ name: 'Neutronen-Gatling-Turm', text: 'dichter Strom, ausgewogen', color: '#ff8a3d', n: 11, gap: 0.055, cd: 1.6, dcd: 0.9, dmg: 0.95, def: 9.3, guard: 65, v: 760, spread: 0.06 }),
+  tau: T({ name: 'Tau-Beschleuniger-Turm', text: 'stark, aber nur aus der Nähe', color: '#ff5a5a', n: 5, gap: 0.04, cd: 1.7, dcd: 1, dmg: 3.1, def: 15, guard: 55, range: 330, v: 780, spread: 0.08 }),
+  strahl: T({ name: 'Strahlenturm', text: 'trifft immer, zerlegt Systeme', color: '#9ffcff', n: 7, gap: 0.07, cd: 1.5, dcd: 0.9, dmg: 1, def: 10.8, guard: 35, sys: 2.3, beam: true, spread: 0 }),
+  plasma: T({ name: 'Plasmaturm', text: 'wuchtig, 40 % durch den Schild, schlechte Abwehr', color: '#a6ff6b', n: 1, cd: 2.2, dcd: 2.1, dmg: 13, def: 70, guard: 20, pierce: 0.4, v: 430, spread: 0.05, turn: 3, look: 'ball' }),
+  boson: T({ name: 'Bosonenlanzen-Turm', text: 'seltene, schwere Treffer', color: '#c9d6ff', n: 1, cd: 3, dcd: 2.6, dmg: 16, def: 100, guard: 55, sh: 0.7, hu: 1.2, beam: true, range: 640, spread: 0, turn: 2.4 }),
 };
 export const TUR_IDS = Object.keys(TURS) as TurId[];
 // ---------- Raketen und Torpedos ----------
@@ -78,7 +82,7 @@ export const MIS_IDS: MisId[] = ['lenk', 'schwer', 'schwarm', 'stoer'];
 export type Order = 'abwehr' | 'nieder' | 'system';
 export const ORDERS: Order[] = ['abwehr', 'nieder', 'system'];
 export const ORDER_NAME: Record<Order, string> = { abwehr: 'Abwehr', nieder: 'Niederhalten', system: 'Systeme' };
-export const ORDER_TEXT: Record<Order, string> = { abwehr: 'Türme schießen Torpedos ab', nieder: 'ihre getroffene Schildseite lädt nicht nach', system: 'Türme beschießen Systeme durch die offene Seite' };
+export const ORDER_TEXT: Record<Order, string> = { abwehr: 'Türme fangen Torpedos schon weit draußen ab', nieder: 'ihre getroffene Schildseite lädt nicht nach', system: 'Türme beschießen Systeme durch die offene Seite' };
 
 export type DuelShield = 'leicht' | 'schwer';
 export const SHIELD_K: Record<DuelShield, { name: string; text: string; cap: number; regen: number; wait: number }> = {

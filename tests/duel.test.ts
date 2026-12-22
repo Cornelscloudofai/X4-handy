@@ -323,6 +323,20 @@ describe('Schweres Gefecht', () => {
     expect(R.filter((s) => s.stopAt > 0).length).toBeGreaterThanOrEqual(7);
   });
 
+  it('Torpedoabwehr: die Flak räumt die meisten einer Dreiersalve ab, mehr als andere Türme; ein Einzelner kommt an keinem vorbei', () => {
+    const rate = (tur: (typeof TUR_IDS)[number], n: number): number => {
+      let hits = 0; const N = 24;
+      for (let i = 0; i < N; i++) {
+        const s = new DuelSim(3, i, NO_PAST, { ...DEFAULT_GEAR, tur: [tur, tur] }); freeze(s); s.cover = []; s.veils = []; s.open = true; s.p.x = s.p.y = 0; s.p.ang = 0; s.e.x = s.e.y = 4000; s.p.hull = s.p.hullMax = 1e6; for (const q of s.tur) q.cd = (i % 10) / 10;
+        for (let k = 0; k < n; k++) s.torps.push({ x: 460 + k * 45, y: (k - 1) * 30, ang: Math.PI, v: 120, hp: 100, t: 0 });
+        hits += run(s, 7).filter((e) => e.t === 'impact' && e.who === 'p' && e.kind === 'torpedo').length;
+      }
+      return 1 - Math.min(1, hits / N / n);
+    };
+    for (const id of TUR_IDS) if (id !== 'plasma') expect(rate(id, 1), id).toBeGreaterThan(0.85);
+    expect(rate('flak', 3)).toBeGreaterThan(0.75); expect(rate('flak', 3)).toBeGreaterThan(rate('puls', 3) + 0.2);
+  });
+
   it('Türme: Niederhalten verhindert das Nachladen, Systeme nur durch die offene Seite, Abwehr räumt Torpedos', () => {
     for (const id of TUR_IDS) {
       const mk = (order: 'abwehr' | 'nieder' | 'system') => { const s = new DuelSim(3, 5, NO_PAST, { ...DEFAULT_GEAR, tur: [id, id] }); s.cover = []; s.veils = []; s.p.x = 0; s.p.y = 0; s.e.x = 220; s.e.y = 0; s.p.ang = -Math.PI / 2; s.e.ang = -Math.PI / 2; s.open = true; s.mode = 'erholen'; s.setOrder(order); freeze(s); return s; };
@@ -385,13 +399,13 @@ describe('Schweres Gefecht', () => {
   });
 
   it('Ionenschleier: Schilde laden nicht und bluten aus', () => {
-    const s = setup(); freeze(s); s.veils = [{ x: 0, y: 0, r: 200, seed: 0 }];
+    const s = setup(); freeze(s); s.veils = [{ x: 0, y: 0, r: 200, seed: 0 }];  for (const q of s.tur) q.cd = 1e9;
     run(s, 5); expect(s.p.shield[0]).toBeLessThan(140);
     expect(s.e.shield[0]).toBe(s.e.shMax);
   });
 
   it('Besatzung: Gefallene werden ersetzt, Überlebende lernen; mit dem Schiff gehen Verletzte unter', () => {
-    const s = new DuelSim(3, 5);
+    const s = new DuelSim(3, 5); for (const q of s.tur) q.cd = 1e9;
     s.mates[0].state = 'tot'; s.mates[1].state = 'verletzt';
     const win = crewAfter(CREW, s.mates, false);
     expect(win.mates[0].name).not.toBe(CREW.mates[0].name);

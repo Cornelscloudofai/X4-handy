@@ -22,17 +22,19 @@ const shieldSvg = (heavy: boolean): string => `<svg class="dh-shieldpic" viewBox
 
 /** volle Salve in Spielpunkten je Wirkung, bezogen auf die Zeit aus Laden und Nachladen (Pulslaser = 1) */
 const pace = (g: Gun): number => 3.9 / (1.8 * g.charge + 2.1 * g.reload);
+/** Schaden je Sekunde eines Turms gegen das Schiff */
+const turRate = (q: (typeof TURS)[TurId]): number => (q.n * q.dmg) / (q.cd + (q.n - 1) * q.gap);
 export interface DuelStats { schild: number; rumpf: number; system: number; abwehr: number; halten: number }
 export function duelStats(g: DuelGear): DuelStats {
   const best = (f: (q: Gun) => number) => Math.max(...g.guns.map((id) => 165 * GUNS[id].tot * twin(g, id) * f(GUNS[id]) * pace(GUNS[id])));
   return {
     schild: best((q) => q.sh * (1 - q.pierce)), rumpf: best((q) => q.hu), system: best((q) => (q.ion ? 1.7 : q.hu * q.sys)),
-    abwehr: g.tur.reduce((a, t) => a + (TURS[t].def[1] * TURS[t].def[2]) / TURS[t].def[0], 0), halten: 150 * SHIELD_K[g.shield].cap,
+    abwehr: g.tur.reduce((a, t) => a + TURS[t].guard / 2, 0), halten: 150 * SHIELD_K[g.shield].cap,
   };
 }
 const STAT: [keyof DuelStats, string, number, (v: number) => string][] = [
   ['schild', 'Gegen Schild', 300, (v) => `${Math.round(v)}`], ['rumpf', 'Gegen Rumpf', 300, (v) => `${Math.round(v)}`], ['system', 'Gegen Systeme', 360, (v) => `${Math.round(v)}`],
-  ['abwehr', 'Torpedoabwehr', 190, (v) => `${Math.round(v)}/s`], ['halten', 'Eigener Schild', 260, (v) => `4 × ${Math.round(v)}`],
+  ['abwehr', 'Torpedoabwehr', 100, (v) => `${Math.round(v)} %`], ['halten', 'Eigener Schild', 260, (v) => `4 × ${Math.round(v)}`],
 ];
 function gauges(cur: DuelStats, prev?: DuelStats): string {
   return STAT.map(([k, label, max, fmt]) => {
@@ -91,7 +93,7 @@ function drawer(slot: GearSlot, g: DuelGear): { title: string; sub: string; body
     const i = Number(slot[1]), cur = g.tur[i];
     return {
       title: TUR_PLACE[i], sub: 'Schießt von selbst nach deinem Auftrag, auf seiner Seite schneller',
-      body: cards(TUR_IDS.map((id) => { const q = TURS[id]; return card({ slot, id, on: id === cur, name: q.name, text: q.text, color: q.color, img: turImg(id), cls: 'dh-tall', bars: bar('Abwehr', (q.def[1] * q.def[2]) / q.def[0], 90) + bar('Schild', (q.dmg * q.sh) / q.cd, 6.5) + bar('System', (q.dmg * q.hu * q.sys) / q.cd, 9.5) }); }))
+      body: cards(TUR_IDS.map((id) => { const q = TURS[id]; return card({ slot, id, on: id === cur, name: q.name, text: q.text, color: q.color, img: turImg(id), cls: 'dh-tall', bars: bar('Abwehr', q.guard, 100) + bar('Schild', turRate(q) * q.sh, 9) + bar('System', turRate(q) * q.hu * q.sys, 13) }); }))
         + note(TURS[cur].name, 'Aufträge im Gefecht: <b>Abwehr</b> schießt Torpedos ab, <b>Niederhalten</b> lässt ihre Schildseite nicht nachladen, <b>Systeme</b> zerlegt Bauteile durch die offene Seite.'),
     };
   }

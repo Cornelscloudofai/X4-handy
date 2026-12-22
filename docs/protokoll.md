@@ -30,6 +30,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0d. **Bemalte Fläche zählen, nicht nur Zeit messen.** Der Testbrowser zeigte 6 ms je Bild, auf dem Handy war das Duell
    unspielbar. `node scripts/zeichenlast.mjs <spiel>` zählt die bemalten Bildpunkte je Bild; neue Kämpfe vor der Abgabe
    mit dem Welleneinsatz vergleichen (3 bis 4 Millionen) und über das ganze Gefecht messen, nicht an einer Stelle.
+0e. **Effekte und Waffenverhalten teilen, nicht nachbauen.** Was der Welleneinsatz schon kann (Flakwolke, Geschossformen, Klänge),
+   nutzt jede neue Spielweise aus derselben Datei; eigene Regeln ja, eigenes Aussehen nur mit Grund (Duell, Dezember 2026).
 0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
    kann längst umgesetzt sein (Roadmap Dezember 2026).
 
@@ -50,6 +52,17 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-22 – Duell: Türme mit echten Geschossen, Flak wie im Welleneinsatz
+**Was:** Türme schwenken, feuern Stöße mit Mündungsfeuer und Rückstoß, Geschosse und Einschläge sind zu sehen. Flakgranaten zünden
+neben dem Ziel. Torpedos werden schon weit draußen abgefangen, die Richtmaß schießt dafür größere Salven. Auch ihre Nahabwehr
+gegen eigene Raketen ist jetzt sichtbar.
+**Warum:** Nutzer: Geschosse und Einschläge kaum zu sehen, Flak ohne die gewohnten Effekte, die meisten Torpedos kommen durch.
+**Messung:** Vorher 0 % abgewehrt, bei sieben von acht Türmen (Würfelwurf je Schuss, zu spät und zu schwach). Jetzt Flak 90 %.
+Turmanteil am Schaden 8 bis 19 % (geübt), 15 bis 29 % (ungeübt).
+**Dabei gefunden:** Treffer unter 1 Schaden wurden am offenen Rumpf verworfen, kleine Turmgeschosse wirkten dort nie.
+**Gelernt:** Neue Spielweisen übernehmen Aussehen und Verhalten des Vorhandenen aus gemeinsamem Code, nicht als vereinfachte
+Kopie. Jede versprochene Wirkung („beste Torpedoabwehr“) einmal für sich messen, der Gesamtausgleich verdeckt Totalausfälle.
 
 ## 2026-12-22 – Die Jagd: vier Schlussgefechte, verfallende Halte
 **Was:** Der Vorsprung bestimmt nicht mehr nur Zahlen, sondern das Gefecht: am Tanker, offenes Duell, Hinterhalt, Flucht zum

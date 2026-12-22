@@ -84,6 +84,10 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 
 - Drei Bugpaare der Dragon tragen je eine vorhandene Waffe (zwölf zur Wahl). Jede Waffe hat eine
   schwere Fassung mit ihrer bekannten Eigenart: `src/minigames/duelGear.ts`, Tabelle `GUNS`. Gleiche Paare feuern gemeinsam.
+- **Türme feuern echte Geschosse** in Stößen, schwenken sichtbar und ziehen Torpedos im Nahbereich immer vor, mit „Abwehr“ ab 560 m. Flak
+  mit Annäherungszünder und derselben Sprengwolke wie im Welleneinsatz (`src/render/flakFx.ts`). Abgewehrt aus Salven zu dritt und zu
+  fünft: Flak 90 %, Hetzer 75, Neutron 65, Tau und Lanze 55, Puls 45, Strahl 35, Plasma 20 %. Dafür schießt die Richtmaß 2 bis 5
+  Torpedos je Salve.
 - Türme links und rechts nach Wahl (acht Arten, Tabelle `TURS`), gemeinsamer Auftrag Abwehr, Niederhalten oder Systeme.
 - Raketen (Tabelle `FISH`): Lenk 8 Salven zu zweit, alle 8 s; Schwere 6, 11 s; Schwarm 7 zu sechst, 9 s; Störrakete 4, 20 s,
   sehr schnell, kaum Schaden, legt 3,5 s alle Systeme lahm (Antrieb 5,6 s): Rückzug, Sprung und Angriff brechen ab. Eigene Taste rechts am Rand (R).

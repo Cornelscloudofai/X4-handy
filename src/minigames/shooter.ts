@@ -44,6 +44,7 @@ import { MISSION_GOALS, SHOOTER_ENDLESS_GOALS as ENDLESS_GOALS, SHOOTER_GOALS, S
 import { SPEC, enemyScale, enemyStats, drawFighterVector, type EKind } from './shooterData';
 import { BattleBackdrop, FOG_VEILS, cellHash, fogVeil } from './battleBg';
 import { drawJet, Smoke } from '../render/engineFx';
+import { flakCloud } from '../render/flakFx';
 import { type Wreck, anomalyPull, dropWreckCache, makePiece, warmWreck, wreckGap as gapToWreck, clearHeading, coverHit, drawAnomaly, drawWreck, drawWreckIntro, crystalGlow, makeWreck, spriteFill, markHit, preloadCover, pushOut, steerAround, updateWrecks, wreckAt, type Anomaly, type Wreck as CoverWreck } from './cover';
 import { drawHudIcon, drawSpecialIcon } from './specialIcons';
 import { hullGap, hullMaskOf, type HullMask } from './hullMask';
@@ -10942,19 +10943,7 @@ export class ShooterGame implements MiniGame {
    */
   private pflakBurst(b: Bullet): void {
     const { x, y } = b;
-    // gleißender Blitz, Druckring, Feuerball aus mehreren Glutballen, Splitter mit Leuchtspur, dunkle Wolke mit Glutsaum
-    this.fx.add({ x, y, color: '#fffaf0', size: 12, max: 0.06 });
-    this.fx.add({ x, y, color: '#ffe2a8', size: PFLAK_R * 0.3, max: 0.1 });
-    this.fx.add({ x, y, color: '#ffd28a', size: PFLAK_R * 0.55, kind: 'ring', max: 0.22 });
-    this.fx.add({ x, y, color: '#ff9a3a', size: PFLAK_R * 0.5, kind: 'fire', max: 0.34 });
-    for (let k = 0; k < 3; k++) {
-      const a = Math.random() * Math.PI * 2, d = PFLAK_R * (0.15 + Math.random() * 0.2);
-      this.fx.add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * 40, vy: Math.sin(a) * 40, color: k ? '#ff7a2a' : '#ffb24a', size: PFLAK_R * (0.22 + Math.random() * 0.14), kind: 'fire', max: 0.28 + Math.random() * 0.12, drag: 3 });
-    }
-    this.fx.burst(x, y, '#ffe0a0', 9, 340, 1.3, 'spark', 0.32);
-    this.fx.burst(x, y, '#ff9a4a', 5, 160, 1.6, 'chunk', 0.5);
-    this.fx.add({ x, y, color: '#5a3520', size: PFLAK_R * 0.55, kind: 'smoke', solid: true, max: 0.6, drag: 1.2 });
-    this.fx.add({ x, y, color: '#2a2420', size: PFLAK_R * 0.85, kind: 'smoke', solid: true, max: 1.3, drag: 0.7 });
+    flakCloud(this.fx, x, y, PFLAK_R);
     this.flares.push({ x, y, r: 120, color: '#ffa04a', t: 0, max: 0.3 });
     const fall = (d: number) => Math.max(0, 1 - 0.6 * (d / PFLAK_R));
     // Flak: dieselbe Grundlage wie der Kettenblitz, aber mit dem Turmschaden (Ausrüstung, Turm-Mods und -Karten)
