@@ -62,6 +62,26 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 6. **Weitere Gegner mit eigener Handschrift:** Xenon P (keine Funkantwort, unterbricht nie), Piratenfregatte (feilscht,
    flieht früh), Kha’ak-Korvette (Strahl statt Salven), später zwei gegen einen.
 
+## Nächste Ausbaustufen (Vorschlag 22.12.2026, vorgemerkt, noch nichts gebaut)
+
+1. **Die Jagd:** fünf bis sieben Stationen auf einer kleinen Karte (zum Ausprobieren erst vier), am Ende die Richtmaß.
+   Schäden, Verletzte und Ersatzteile gehen mit. Zwischen den Gefechten Entscheidungen, die Zeit kosten: flicken, Wrack
+   ausschlachten, Funk abhören, einem Frachter helfen; ihr Vorsprung wächst solange.
+2. **Gegner mit eigener Art** als Stationen der Jagd (siehe `ideen.md`): Xenon P, Piratenfregatte, Kha’ak-Korvette.
+3. **Notlagen:** höchstens eine je Gefecht (Feuer, Reaktorleck, zweites Schiff), wenige Sekunden, jede Lösung kostet etwas.
+4. **Inszenierung:** Kamerafahrt beim Anflug, Zeitlupe beim entscheidenden Treffer, Entern als gemalte Szene, Porträts der
+   vier Besatzungsmitglieder (Bilder vom Nutzer, Prompts von uns).
+5. **Beute:** Teile aus gekaperten Schiffen einbauen, jedes mit Vorteil und Nachteil.
+
+## Brücke zu den vorhandenen Waffen und Türmen (Idee 22.12.2026, mit dem Nutzer zu besprechen)
+
+- Heute hat das Duell eigene Munition (Plasma, Panzerbrecher, Ionen) und beachtet die Ausrüstung nicht. Das Duell-Plasma ist
+  ein Schildbrecher, im Welleneinsatz ist das der Pulslaser; dort schlägt Plasma zu 40 % durch den Schild.
+- Die Dragon hat sechs Waffenplätze, also drei Paare. Vorschlag: jedes Paar trägt eine vorhandene Waffe, die Munitionstaste
+  wechselt das Paar. Jede Waffe bekommt eine schwere Fassung mit ihrer bekannten Eigenart.
+- Türme: links und rechts nach Ausrüstung, mit Auftrag (Abwehr, Schild niederhalten, System beschießen) und nur auf ihrer
+  Seite wirksam; einzelne schwere Schüsse statt Dauerfeuer.
+
 ## Offen
 
 - Eigenes Schiff: Korvette als Maßstab (Empfehlung), oder auch Jäger und Zerstörer?
