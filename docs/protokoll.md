@@ -68,7 +68,13 @@ leichtere Schiff wird beim Zusammenstoß weggeschleudert. Mamba verlor zuerst 15
 ein kleines, schnelles Ziel knapp verfehlen, dagegen sehr. Damit sie nicht so viel anrichtet wie eine Dragon, ist ihr
 Grundschaden klein und Treffer von hinten zählen 60 % mehr (11 von 16). Gegen den Waran brachten sechs Jäger statt vier nichts
 (100 % Hülle übrig), erst ein gleich großes Schiff macht die Lage ernst. Kamera, Funken, Geschosse und Raketen richten sich nach der Schiffslänge.
-**Gelernt:** Mehr kleine Gegner gleichen einen Größenunterschied nicht aus, ein großer schon.
+In 400 ausgewürfelten Jagden je Einstellung traf die Mamba die Richtmaß erst in 383 Fällen am Tanker, damit war jede Entscheidung
+unterwegs egal; deshalb startet sie jetzt mit 10 statt 7 h Rückstand und die Schwellen sind enger. Die Schiffswahl drückte im ersten
+Bild die Jagdkarte zusammen, sie ist jetzt eine schmale Reihe mit einem Text darunter.
+**Gelernt:** Mehr kleine Gegner gleichen einen Größenunterschied nicht aus, ein großer schon. Einen Vorteil je Schiff immer über viele
+ausgewürfelte Jagden prüfen: Zwei kleine Vorteile zusammen können alle anderen Ausgänge verdrängen.
+**Offen:** Mamba gegen Senkblei hat der Testspieler nie überstanden (0 von 16). Mamba-Gefechte dauern gut vier Minuten, etwa doppelt
+so lang wie mit der Dragon. Beides braucht das Urteil des Nutzers.
 
 ## 2026-12-22 – Duell: Brücken zum Welleneinsatz (Explosionen, Bordwaffen, Mods, vier Schiffe)
 **Was:** Untergänge und Treffer explodieren in der Machart der Fraktion, Bordwaffen schlagen ein wie im Welleneinsatz (Plasma
