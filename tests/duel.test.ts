@@ -58,13 +58,13 @@ describe('Schweres Gefecht', () => {
 
   it('volle Salve schlägt eine Schildseite ein, der Einschlag schiebt das Schiff; die anderen Seiten stehen noch', () => {
     const s = setup(); freeze(s);
-    s.e.shield = [40, 165, 165, 165]; s.ammo = 'panzer';
+    s.e.shield = [40, 200, 200, 200]; s.ammo = 'panzer';
     (s as unknown as { think: () => void }).think = () => undefined;
     run(s, 2, { ...still, aim: -Math.PI / 2, charge: true });
     const ev = run(s, 1.2, { ...still, aim: -Math.PI / 2 });
     expect(ev.some((e) => e.t === 'sideDown' && e.who === 'e' && e.side === 0)).toBe(true);
     expect(s.e.hull).toBeLessThan(s.e.hullMax);
-    expect(s.e.shield.slice(1)).toEqual([165, 165, 165]);
+    expect(s.e.shield.slice(1)).toEqual([200, 200, 200]);
     expect(s.e.vy).toBeLessThan(-10);
   });
 
