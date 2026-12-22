@@ -88,8 +88,21 @@ Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eig
   `weaponFx.ts`, Flakwolke `flakFx.ts`. Name und Farbe der Bordwaffen kommen aus `loadout.ts`.
 - **Mods** aus der Werkstatt wirken voll (`Setup.mods`, Faktor `k()` in `duelSim.ts`); ohne Wirkung: Staffel und Erfassung.
 - **Schiffe** (`duelShip.ts`): Mamba (klein, schnell, keine Türme, Nachbrenner), Dragon (Torpedos), Cobra (vier Türme, Feuerleitung),
-  Waran (sechs Türme, zwei davon schwer, Durchbrand). Ausrüstung je Schiff gespeichert. Der Gegner ist je Schiff verschieden stark
-  (`foe`), damit jede Stufe für jedes Schiff passt. Entern nur mit Dragon, Cobra und Waran.
+  Waran (sechs Türme, zwei davon schwer, Durchbrand). Ausrüstung je Schiff gespeichert. Der Gegner ist immer
+  derselbe, siehe Maßstab. Entern nur mit Dragon, Cobra und Waran.
+
+## Maßstab und Ausgleich (gebaut 22.12.2026)
+
+- **1,15 Spielpunkte je Meter für jedes Schiff** (`DUEL_M`, `sizeOf` in `duelShip.ts`). Neue Schiffe und Gegner nur mit Länge in Metern
+  und Bildfüllung eintragen; der Test „Maßstab“ prüft das Verhältnis zum Welleneinsatz.
+- **Kräfteverhältnis** (`ODDS` in `duelFoe.ts`), gemessen mit geübtem Testspieler auf Stufe 3, 16 Duelle, überstanden: Mamba gegen
+  Richtmaß 11 (mit zwei Jägern 3), Letzte Rate 12, Xenon P 8, Senkblei 0; Dragon gegen Richtmaß 16, Senkblei 4; Cobra gegen Senkblei 10; Waran gegen
+  Senkblei 16 (Hülle danach 82 %), auf Stufe 5 mit drei Jägern 5. Punkte: gewagt +40 %, tollkühn +120 %, überlegen −30 %.
+- **Kleine, schnelle Ziele** werden von den Rohren knapp verfehlt (Masse unter 0,5, je nach Tempo). Die Mamba richtet von hinten 60 % mehr an (`stern`). Beim Zusammenstoß zählt die Masse.
+- **Geleitjäger** (`Escort`, Feld `wing` je Gegner): Anflug, Feuerstoß, Abdrehen. Türme, Salven, Raketen, Flak und Kettenblitz treffen sie.
+- **Die Jagd je Schiff** (`pace`, `sight`, `kits`; `readyList`, `escortOf`, `guarded` in `duelHunt.ts`): Mamba startet mit 10 h Rückstand,
+  holt je Etappe 1 h mehr auf, 2 Flicksätze; Waran verliert je Etappe 1 h, ab 7 h Vorsprung liegt die Senkblei vor der Richtmaß.
+- „Vor dem Sprungtor“ ist für den Waran gesperrt (zu langsam).
 
 ## Bewaffnung (gebaut 22.12.2026)
 

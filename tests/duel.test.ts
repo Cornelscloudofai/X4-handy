@@ -3,7 +3,10 @@ import { alive, BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, 
 import { NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
 import { DEFAULT_GEAR, FISH, GUNS, GUN_IDS, MIS_IDS, TURS, TUR_IDS, duelGear, type GunId } from '../src/minigames/duelGear';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
-import { DUEL_SHIPS, DUEL_SHIP_IDS } from '../src/minigames/duelShip';
+import { DUEL_M, DUEL_SHIPS, DUEL_SHIP_IDS } from '../src/minigames/duelShip';
+import { FOES, FOE_IDS, canScene } from '../src/minigames/duelFoe';
+import { X4_LENGTH } from '../src/minigames/loadout';
+import { ENEMY_X4 } from '../src/minigames/shooterData';
 import type { ModStats } from '../src/minigames/mods';
 import { play } from './duelBot';
 
@@ -335,8 +338,33 @@ describe('Schweres Gefecht', () => {
       expect(s.launch('missile'), id).toBe(D.missiles);
       expect(s.canBoard).toBe(false); expect(s.broken).toBeNull();
       const won = Array.from({ length: 6 }, (_, i) => play(2, 60 + i, 0.6, 400, false, gear)).filter((q) => q.outcome && q.outcome !== 'verloren').length;
-      expect(won, id).toBeGreaterThanOrEqual(4);
+      expect(won, id).toBeGreaterThanOrEqual(id === 'mamba' ? 2 : 4);
     }
+  });
+
+  it('Maßstab: alle Schiffe stehen im selben Verhältnis zueinander wie im Welleneinsatz', () => {
+    const len = (q: { size: number; hl: number }) => (2 * q.hl * q.size) / DUEL_M;
+    for (const id of DUEL_SHIP_IDS) expect(len(DUEL_SHIPS[id].body) / X4_LENGTH[id], id).toBeCloseTo(1, 1);
+    for (const id of FOE_IDS) expect(len(FOES[id].ship) / FOES[id].m, id).toBeCloseTo(1, 1);
+    expect([FOES.rate.m, FOES.xenon.m]).toEqual([ENEMY_X4['pirate:boss-mini'].m, ENEMY_X4.p.m]);
+    for (const id of FOE_IDS) { const s = new DuelSim(3, 1, NO_PAST, DEFAULT_GEAR, { foe: id, wing: 2 }), W = FOES[id].wing; expect(s.wings).toHaveLength(2); expect((2 * W.hl * s.wings[0].size) / DUEL_M / W.m, id).toBeCloseTo(1, 1); }
+    // der Gegner ist derselbe, gleich womit man kommt
+    const e = DUEL_SHIP_IDS.map((id) => { const s = new DuelSim(3, 1, NO_PAST, duelGear(id)); return [s.e.hullMax, s.e.shMax, s.e.size]; });
+    for (const q of e) expect(q).toEqual(e[0]);
+    expect([canScene('sturmfregatte', 'tor'), canScene('mamba', 'tor'), canScene('sturmfregatte', 'falle')]).toEqual([false, true, true]);
+  });
+
+  it('Geleitjäger: greifen an, treffen, fallen durch Türme und Salven; ist ihr Schiff verloren, drehen sie ab', () => {
+    const s = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { wing: 3 }); s.cover = []; s.veils = [];
+    let shots = 0;
+    for (let i = 0; i < 60 * 60 && s.stats.wings < 2; i++) { if (s.ask) s.answer(0); s.update(1 / 60, still); shots += s.events.filter((e) => e.t === 'shot' && e.kind === 'jaeger').length; s.events.length = 0; }
+    expect(shots).toBeGreaterThan(8); expect(s.stats.wings).toBeGreaterThanOrEqual(2);
+    // ohne Türme: eine Salve genau auf den Jäger
+    const g = new DuelSim(3, 7, NO_PAST, duelGear('mamba'), { wing: 1 }); g.cover = []; g.veils = []; g.open = true; g.ask = null; g.mode = 'lauern'; g.p.x = g.p.y = 0; g.p.vx = g.p.vy = 0; g.p.ang = -Math.PI / 2; g.e.x = 900; g.e.y = 900;
+    const w = g.wings[0]; for (let i = 0; i < 200; i++) { w.x = 0; w.y = -200; w.vx = w.vy = 0; g.update(1 / 60, { ...still, aim: -Math.PI / 2, charge: g.charge < 1 }); if (!g.wings.length) break; }
+    expect(g.stats.wings).toBe(1);
+    const q = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { wing: 2 }); q.cover = []; q.open = true; q.ask = null; q.e.hull = 0; (q as unknown as { kill(e: unknown): void }).kill(q.e);
+    const d = () => Math.min(...q.wings.map((k) => Math.hypot(k.x - q.p.x, k.y - q.p.y))), d0 = d(); run(q, 3); expect(d()).toBeGreaterThan(d0);
   });
 
   it('Fähigkeiten: Nachbrenner beschleunigt und schüttelt Torpedos ab, Durchbrand lädt sofort, Feuerleitung verdoppelt den Takt', () => {

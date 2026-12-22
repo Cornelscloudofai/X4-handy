@@ -16,7 +16,7 @@ import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
 import { GUNS, duelGear, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
-import { setDuelFoe, setDuelScene, type FoeId, type Scene } from '../minigames/duelFoe';
+import { setDuelFoe, setDuelWing, setDuelScene, type FoeId, type Scene } from '../minigames/duelFoe';
 import { CARGO, countHunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
 import { duelStats, hangarShip } from './duelHangar';
 import { acceptContract } from '../engine/contracts';
@@ -1695,9 +1695,12 @@ function onClick(e: MouseEvent): void {
       } break;
       case 'duel-ship': if (ui.modal?.type === 'duelHangar') { setDuelShip(d.id as DuelShipId); ui.modal = { ...ui.modal, slot: undefined, prev: undefined }; sfx.dock(); refresh(); } break;
       case 'duel-scene': setDuelScene(d.id as Scene); sfx.tick(); refresh(); break;
+      case 'duel-wing': setDuelWing(Number(d.n)); sfx.tick(); refresh(); break;
       case 'duel-foe': setDuelFoe(d.id as FoeId); sfx.tick(); refresh(); break;
       // Die Jagd: Karte, Kurs, Entscheidungen, Gefecht
       case 'jagd-open': if (ui.modal?.type === 'mgGame') { if (!hunt() || hunt()!.phase === 'ende') saveHunt(newHunt(ui.modal.level, Math.floor(Math.random() * 1e9))); ui.modal = { type: 'duelHunt' }; sfx.open(); refresh(); } break;
+      // Schiff vor dem ersten Kurs wechseln: dieselbe Karte, andere Jagd
+      case 'jagd-ship': { const h = hunt(); if (h && !h.route.length) { setDuelShip(d.id as DuelShipId); saveHunt(newHunt(h.level, h.seed, d.id as DuelShipId)); ui.modal = { type: 'duelHunt' }; sfx.dock(); refresh(); } break; }
       case 'jagd-pick': if (ui.modal?.type === 'duelHunt') { ui.modal = { type: 'duelHunt', pick: Number(d.i) }; sfx.tick(); refresh(); } break;
       case 'jagd-go': { const h = hunt(); if (h) { saveHunt(travel(h, Number(d.i))); ui.modal = { type: 'duelHunt' }; sfx.boost(); refresh(); } break; }
       case 'jagd-do': { const h = hunt(); if (h) { const n = decide(h, Number(d.i)); saveHunt(n); if (n.phase === 'ende') { countHunt(n); if (n.cargo) earnParts(CARGO[n.cargo].parts); if (n.won) sfx.success(); } else sfx.accept(); refresh(); } break; }

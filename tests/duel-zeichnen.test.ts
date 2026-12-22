@@ -13,9 +13,9 @@ it('Schweres Gefecht zeichnet jede Lage fehlerfrei', async () => {
   const store: any = {}; Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, configurable: true });
   const { DuelGame } = await import('../src/minigames/duel');
   const [, ctx] = mk(), seen = new Set<string>(), over = new Set(); let bad = 0;
-  for (let n = 0; n < 12; n++) {
+  for (let n = 0; n < 14; n++) {
     store['x4-sektorbau-duell-waffen'] = JSON.stringify({ guns: [GUN_IDS[(2 * n) % 12], GUN_IDS[(2 * n + 1) % 12], GUN_IDS[(2 * n + 4) % 12]], tur: [TUR_IDS[n % 8], TUR_IDS[(n + 4) % 8]], missile: MIS_IDS[n % 4], shield: n % 2 ? 'schwer' : 'leicht' });
-    store['x4-sektorbau-duell-gegner'] = n > 5 ? 'richtmass' : ['richtmass', 'rate', 'xenon'][n % 3]; store['x4-sektorbau-duell-lage'] = ['ruhe', 'falle', 'tor'][n - 6] ?? 'offen'; store['x4-sektorbau-duell-schiff'] = ['mamba', 'cobra', 'sturmfregatte'][n - 9] ?? 'dragon';
+    store['x4-sektorbau-duell-gegner'] = n > 11 ? 'senkblei' : n > 5 ? 'richtmass' : ['richtmass', 'rate', 'xenon'][n % 3]; store['x4-sektorbau-duell-geleit'] = String([0, 2, 4][n % 3]); store['x4-sektorbau-duell-lage'] = ['ruhe', 'falle', 'tor'][n - 6] ?? 'offen'; store['x4-sektorbau-duell-schiff'] = ['mamba', 'cobra', 'sturmfregatte'][n - 9] ?? 'dragon';
     const g: any = new DuelGame({ level: (n % 5) + 1, seed: 40 + n } as any); const q = n % 2 === 1; g.resize(q ? 844 : 390, q ? 390 : 844); g.auto = bot(40 + n, 0.5, true);
     for (let i = 0; i < 60 * 420 && !g.result(); i++) { g.update(1 / 60); const a = g.sim.act; const key = [a?.kind, a?.locked, g.sim.ask?.id, g.sim.outcome, g.sim.gun, g.sim.order, g.sim.canBoard, !!g.sim.broken, q, g.rails.length > 0, g.sim.fish.length].join(); cur = key; if (!seen.has(key) || i % 90 === 0) { seen.add(key); g.draw(ctx, i * 16);
       const b = g.bolts(); for (let z = 0; z < b.n * 12; z++) if (!Number.isFinite(b.data[z])) bad++;
@@ -54,8 +54,8 @@ it('Gefechtshangar: jeder Platz öffnet Karten für alles, was dort hineinpasst,
 it('Die Jagd: jede Ansicht einer ganzen Jagd ohne Lücken, Halte liegen im Bild und verdecken sich nicht', async () => {
   const { duelHuntView, huntTeaser, foePicker } = await import('../src/ui/duelHuntView');
   const seen = new Set<string>();
-  for (let seed = 1; seed <= 12; seed++) {
-    let h = newHunt(3, seed);
+  for (let seed = 1; seed <= 16; seed++) {
+    let h = newHunt(3, seed, (['dragon', 'mamba', 'cobra', 'sturmfregatte'] as const)[seed % 4]);
     const look = (pick?: number) => {
       saveHunt(h); const html = duelHuntView({ pick }) + huntTeaser() + foePicker(); seen.add(h.phase);
       expect(html).not.toMatch(/undefined|NaN|\[object|src=""/);

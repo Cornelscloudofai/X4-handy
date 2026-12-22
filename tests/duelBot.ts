@@ -10,17 +10,20 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
   let dir = 1, dirT = 0, holdT = 0, seenAct: unknown = null, will = false, err = 0, errT = 0;
   return (s) => {
     const { p } = s, F = s.forts.find((f) => f.hp > 0 && Math.hypot(f.x - p.x, f.y - p.y) < 640), e = s.e, aimAt = F ?? e, dt = 1 / 60, dx = aimAt.x - p.x, dy = aimAt.y - p.y, d = Math.hypot(dx, dy), brg = Math.atan2(dy, dx);
+    const small0 = p.hl < 40;
     dirT -= dt; errT -= dt;
     if (errT <= 0) { errT = 0.8; err = (r() - 0.5) * 0.36 * (1.3 - skill); }
     if (dirT <= 0) {
-      dirT = 3 + r() * 3;
+      dirT = small0 ? 0.8 : 3 + r() * 3;
       // zur schwächsten Seite des Gegners fliegen
       const f = facing(e, p.x, p.y), l = e.shield[((f + 3) % 4) as 0], q = e.shield[((f + 1) % 4) as 0];
       dir = l === q ? (r() < 0.5 ? 1 : -1) : l < q ? 1 : -1;
+      if (small0) dir = wrap(e.ang + Math.PI - Math.atan2(p.y - e.y, p.x - e.x)) > 0 ? 1 : -1;
     }
     // treibt sie ohne Antrieb, längsseits gehen und entern
     const near = !alive(e, 'antrieb') && s.free.length > 1 && p.hull > p.hullMax * 0.35;
-    const R = near ? 100 + p.hw : 330 + Math.max(0, p.size - 200) * 0.5, k = Math.max(-1, Math.min(1, (d - R) / 140)), a = brg + (dir * Math.PI) / 2;
+    // kleines Schiff: enger und ans Heck, wo keine Rohre hinzeigen
+    const small = p.hl < 40, R = near ? 74 + p.hw + e.hw : small ? 130 + Math.hypot(Math.cos(brg - e.ang) * e.hl, Math.sin(brg - e.ang) * e.hw) : 330 + Math.max(0, p.hl - 86) * 0.9 + Math.max(0, e.hl - 90) * Math.abs(Math.cos(brg - e.ang)), k = Math.max(-1, Math.min(1, (d - R) / 140)), a = brg + (dir * Math.PI) / 2;
     let mx = Math.cos(a) * (1 - Math.abs(k) * 0.6) + Math.cos(brg) * k, my = Math.sin(a) * (1 - Math.abs(k) * 0.6) + Math.sin(brg) * k;
     if (s.act && s.act !== seenAct) { seenAct = s.act; will = r() < skill; }
     if (s.act?.locked && will && s.act.t > s.act.dur - 0.25 + 0.15 * r()) {
@@ -39,7 +42,7 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
     if (s.gear.missile === 'stoer' ? (s.mode === 'loesen' || s.mode === 'flucht') && Math.abs(wrap(brg - p.ang)) < 0.9 && r() < skill * dt * 3 : line && (!up || s.gear.missile === 'lenk')) s.launch('missile');
     const want = s.gear.guns.map((_, i) => i).sort((a, b) => worth(s.gear.guns[b]) - worth(s.gear.guns[a]))[0];
     if (s.charge < 0.1 && s.pair !== want && s.gun !== s.gear.guns[want]) s.nextGun(want);
-    const order = s.torps.length || s.mines.length ? 'abwehr' : up ? 'nieder' : 'system';
+    const order = s.torps.length || s.mines.length || s.wings.length ? 'abwehr' : up ? 'nieder' : 'system';
     if (s.order !== order) s.setOrder(order);
     if (s.broken && !s.act && (s.mode === 'loesen' || s.mode === 'taumeln')) s.repair();
     const on = Math.abs(wrap(brg - p.ang)) < 0.2 && d < 620;

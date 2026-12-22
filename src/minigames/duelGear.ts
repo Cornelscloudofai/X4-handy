@@ -88,7 +88,7 @@ export const SHIELD_K: Record<DuelShield, { name: string; text: string; cap: num
 export interface DuelGear { /** fehlt: Dragon */ ship?: DuelShipId; /** je Waffenplatz */ guns: GunId[]; /** je Turmgruppe */ tur: TurId[]; shield: DuelShield; missile: MisId }
 export const DEFAULT_GEAR: DuelGear = { ship: 'dragon', guns: ['puls', 'bolzen', 'stoerblitz'], tur: ['flak', 'flak'], shield: 'leicht', missile: 'lenk' };
 /** Grundausstattung je Schiff */
-const START: Record<DuelShipId, DuelGear> = {
+export const START: Record<DuelShipId, DuelGear> = {
   dragon: DEFAULT_GEAR,
   mamba: { ship: 'mamba', guns: ['puls', 'bolzen'], tur: [], shield: 'leicht', missile: 'lenk' },
   cobra: { ship: 'cobra', guns: ['puls', 'plasma', 'bolzen'], tur: ['flak', 'puls'], shield: 'schwer', missile: 'lenk' },

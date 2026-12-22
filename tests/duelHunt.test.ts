@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { afterFight, canPatch, choices, decide, foeAt, lateAt, newHunt, onward, patch, prepare, readyOf, saveHunt, setupOf, stopAt, stopText, travel, type Hunt } from '../src/minigames/duelHunt';
+import { afterFight, canPatch, choices, decide, escortOf, foeAt, gainOf, guarded, lateAt, newHunt, onward, patch, prepare, readyOf, saveHunt, setupOf, stopAt, stopText, travel, type Hunt } from '../src/minigames/duelHunt';
 import { FRESH } from '../src/minigames/duelFoe';
 import { DEFAULT_GEAR } from '../src/minigames/duelGear';
 import { NO_PAST } from '../src/minigames/duelMemory';
@@ -123,6 +123,34 @@ describe('Die Jagd', () => {
         expect(h.phase).toBe('ende');
       }
     }
+  });
+
+  it('jedes Schiff jagt anders: die Mamba holt auf und überrascht, den Waran erwarten Geleit und die Senkblei', () => {
+    const at = (id: (typeof DUEL_SHIP_IDS)[number], lead: number): Hunt => ({ ...newHunt(3, 5, id), lead, route: [0, 0, 0, 0], phase: 'halt' }), way = { kind: 'funk', name: '', way: 2 } as const;
+    expect(DUEL_SHIP_IDS.map((id) => gainOf(at(id, 5), way))).toEqual(DUEL_SHIP_IDS.map((id) => ({ mamba: 2, dragon: 1, cobra: 1, sturmfregatte: 0 })[id]));
+    expect([escortOf(at('mamba', 9)), escortOf(at('dragon', 5)), escortOf(at('sturmfregatte', 5))].map((q) => q + 0)).toEqual([0, 0, 4]);
+    expect(setupOf(at('mamba', 5))).toMatchObject({ scene: 'offen', wing: 0 }); expect(setupOf(at('sturmfregatte', 5))).toMatchObject({ scene: 'falle', wing: 4 });
+    for (let l = 0; l <= 12; l++) expect(setupOf(at('sturmfregatte', l))!.scene ?? 'offen').not.toBe('tor');
+    // erst die Fregatte, dann die Richtmaß, allein
+    let h = at('sturmfregatte', 10); expect([guarded(h), foeAt(h)]).toEqual([true, 'senkblei']); expect(setupOf(h)).toMatchObject({ foe: 'senkblei', wing: 3 });
+    h = afterFight(h, { ...WON, how: 'zerstoert' }); expect([h.phase, foeAt(h), h.ship.hull]).toEqual(['halt', 'richtmass', 0.6]); expect(setupOf(h)).toMatchObject({ foe: 'richtmass', wing: 0 });
+    const n = afterFight(h, { ...WON, how: 'zerstoert' }); expect([n.phase, n.won, n.cargo]).toEqual(['ende', true, 'halb']);
+    expect(guarded(at('dragon', 12))).toBe(false);
+  });
+
+  it('Vorsprung verteilt sich je Schiff anders, jede Lage kommt vor', () => {
+    const n: Record<string, Record<string, number>> = {};
+    for (const id of DUEL_SHIP_IDS) for (let seed = 1; seed <= 200; seed++) {
+      const r = rng(seed * 7); let h = newHunt(3, seed, id);
+      for (let i = 0; i < 40 && h.phase !== 'ende' && !(h.phase === 'halt' && stopAt(h)!.kind === 'richtmass'); i++) {
+        if (h.phase === 'karte') h = travel(h, Math.floor(r() * h.cols[h.route.length].length)); else if (h.phase === 'folge') h = onward(h);
+        else { const list = choices(h).map((c, k) => [c, k] as const).filter(([c]) => !c.no), [c, k] = list[Math.floor(r() * list.length)]; h = c.fight ? afterFight(h, { ...WON, how: 'zerstoert', carry: h.ship }) : decide(h, k); }
+        expect(h.ship.kits, id).toBeLessThanOrEqual(DUEL_SHIPS[id].kits);
+      }
+      if (h.phase !== 'ende') { const q = readyOf(h).name; (n[id] ??= {})[q] = (n[id][q] ?? 0) + 1; }
+    }
+    const t = JSON.stringify(n);
+    expect(n.mamba['am Tanker'], t).toBeGreaterThan(80); expect(n.mamba['am Tanker'], t).toBeLessThan(170); expect(n.sturmfregatte['hinter der Senkblei'], t).toBeGreaterThan(60); expect(n.sturmfregatte['am Tanker'] ?? 0, t).toBeLessThan(20);
   });
 
   it('entkommt die Letzte Rate, ist die Richtmaß gewarnt', () => {

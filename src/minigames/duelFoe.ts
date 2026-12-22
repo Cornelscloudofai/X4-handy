@@ -4,8 +4,11 @@
  */
 import type { ActKind, Mood, SysId } from './duelSim';
 import type { ModStats } from './mods';
+import { sizeOf, type DuelShipId, type Odds } from './duelShip';
 
-export type FoeId = 'richtmass' | 'rate' | 'xenon';
+export type FoeId = 'richtmass' | 'rate' | 'xenon' | 'senkblei';
+/** Geleitjäger: Bild (Art und Fraktion aus shipArt), Länge in Metern, Hülle, Tempo, Schaden je Schuss */
+export interface Wing { art: string; name: string; plural: string; m: number; hl: number; hp: number; v: number; dmg: number }
 /** was der Gegner sagt; fehlt ein Eintrag, schweigt er dazu */
 export type FoeSay = 'anruf' | 'respekt' | 'gereizt' | 'offen' | 'ersterTreffer' | 'seite' | 'loesen' | 'unterbrochen' | 'antrieb' | 'bug' | 'rammen' | 'flucht' | 'sprungWeg' | 'ergeben' | 'verrat' | 'liest' | 'gestoert' | 'loesegeld' | 'alarm' | 'warte' | 'tor' | 'liegt' | 'notantrieb';
 
@@ -14,6 +17,7 @@ export interface Foe {
   /** Bilder: Fraktion, Schiff und Türme (shipArt), Turmgröße (Anteil des Schiffsbilds), Farbe von Schild, Geschossen und Trümmern */
   side: 'pirat' | 'xenon' | 'heg'; art: string; turret: string; turR: number; shield: string; shot: string; plasma: string; scrap: string;
   ship: { size: number; hl: number; hw: number; mass: number; accel: number; vmax: number; turn: number; shMax: number; hull: number; sysHp: number; at: Record<SysId, [number, number]> };
+  /** Länge in Metern */ m: number; /** Wucht seiner Waffen (1 = Korvette), Größe seiner Geschosse */ pow: number; wing: Wing;
   /** Bugrohre: quer und nach vorn (Bildanteile, Mitte = 0) */ guns: [number, number][];
   /** Türme (Bildanteile, Mitte = 0) und das System, zu dem sie gehören */ turrets: { u: number; v: number; sys: SysId }[];
   torps: number;
@@ -32,9 +36,10 @@ export interface Foe {
 export const FOES: Record<FoeId, Foe> = {
   richtmass: {
     id: 'richtmass', name: 'Richtmaß', der: 'der Richtmaß', plate: 'RICHTMASS', sub: 'Korvette der Hegemonie. Liest dich, täuscht an, lernt aus jedem Gefecht',
-    intro: 'Deine Dragon gegen eine einzelne Korvette der Hegemonie. Beide Schiffe haben vier Schildseiten und Systeme, die ausfallen. Es gibt keine Wellen und kein Dauerfeuer: Jede Salve wird geladen, jeder Angriff der Richtmaß kündigt sich an.',
+    intro: 'Eine einzelne Korvette der Hegemonie, 150 Meter lang. Beide Schiffe haben vier Schildseiten und Systeme, die ausfallen. Es gibt keine Wellen und kein Dauerfeuer: Jede Salve wird geladen, jeder Angriff der Richtmaß kündigt sich an.',
     side: 'heg', art: 'heg-korvette', turret: 'turret-splitter', turR: 0.0433, shield: '#8fb8ff', shot: '#cfe0ff', plasma: '#7fb0ff', scrap: '#8a909c',
-    ship: { size: 215, hl: 0.47, hw: 0.14, mass: 1.25, accel: 95, vmax: 112, turn: 1.0, shMax: 235, hull: 3300, sysHp: 430, at: { bug: [0.5, 0.17], turmL: [0.43, 0.5], turmR: [0.57, 0.5], antrieb: [0.5, 0.9], schild: [0.5, 0.56] } },
+    m: 150, pow: 1, wing: { art: 'heg-jaeger', name: 'Hegemonie-Jäger', plural: 'Jäger', m: 30, hl: 0.44, hp: 115, v: 190, dmg: 10 },
+    ship: { size: sizeOf(150, 0.477), hl: 0.477, hw: 0.14, mass: 1.25, accel: 95, vmax: 112, turn: 1.0, shMax: 235, hull: 3300, sysHp: 430, at: { bug: [0.5, 0.17], turmL: [0.43, 0.5], turmR: [0.57, 0.5], antrieb: [0.5, 0.9], schild: [0.5, 0.56] } },
     guns: [[-0.054, 0.364], [0.054, 0.364], [-0.037, 0.364], [0.055, 0.364]],
     turrets: [{ u: -0.054, v: -0.15, sys: 'turmL' }, { u: -0.084, v: 0.183, sys: 'turmL' }, { u: 0.054, v: -0.15, sys: 'turmR' }, { u: 0.083, v: 0.183, sys: 'turmR' }],
     torps: 6, dist: [345, 300], pause: 1, likes: {}, steady: false, learns: true, loose: { holes: 2, cd: 30 },
@@ -69,7 +74,8 @@ export const FOES: Record<FoeId, Foe> = {
     id: 'rate', name: 'Letzte Rate', der: 'der Letzten Rate', plate: 'LETZTE RATE', sub: 'Piratenfregatte. Feilscht, setzt sich früh ab und springt, sobald es teuer wird',
     intro: 'Die Letzte Rate gehört Bo Kantor, neunzehn Mann und einem Hund. Sie ist schneller als die Richtmaß und schwächer gepanzert. Steht es schlecht, bietet Kantor Lösegeld an und lädt nebenbei den Sprungantrieb. Wer sie haben will, muss sie festhalten.',
     side: 'pirat', art: 'boss-mini', turret: 'turret', turR: 0.052, shield: '#ffb070', shot: '#ffd0a0', plasma: '#ff9a4a', scrap: '#8a6a48',
-    ship: { size: 205, hl: 0.46, hw: 0.33, mass: 1.15, accel: 118, vmax: 132, turn: 1.15, shMax: 175, hull: 2500, sysHp: 330, at: { bug: [0.5, 0.22], turmL: [0.092, 0.533], turmR: [0.913, 0.533], antrieb: [0.5, 0.88], schild: [0.5, 0.55] } },
+    m: 149.5, pow: 1, wing: { art: 'jaeger', name: 'Piratenjäger', plural: 'Jäger', m: 32.2, hl: 0.48, hp: 95, v: 180, dmg: 11 },
+    ship: { size: sizeOf(149.5, 0.482), hl: 0.482, hw: 0.33, mass: 1.15, accel: 118, vmax: 132, turn: 1.15, shMax: 175, hull: 2500, sysHp: 330, at: { bug: [0.5, 0.22], turmL: [0.092, 0.533], turmR: [0.913, 0.533], antrieb: [0.5, 0.88], schild: [0.5, 0.55] } },
     guns: [[-0.1, 0.33], [0.1, 0.33], [-0.05, 0.4], [0.05, 0.4]],
     turrets: [{ u: -0.408, v: 0.033, sys: 'turmL' }, { u: 0.415, v: 0.033, sys: 'turmR' }, { u: 0, v: 0.25, sys: 'turmR' }],
     torps: 4, dist: [375, 330], pause: 0.95, likes: { breitseite: 1.6, torpedo: 1.2, rammen: 0 }, steady: false, learns: false, loose: { holes: 1, cd: 21 },
@@ -98,13 +104,51 @@ export const FOES: Record<FoeId, Foe> = {
     id: 'xenon', name: 'Xenon P', der: 'des Xenon P', plate: 'XENON P', sub: 'Antwortet nicht, gibt nicht auf. Schaden allein bringt ihn nicht aus dem Tritt',
     intro: 'Ein einzelner Xenon P auf Patrouille. Er beantwortet keinen Funkspruch, setzt sich nicht ab und gibt nicht auf. Eine volle Salve unterbricht seine Angriffe nicht. Das schaffen nur ein zerstörtes System, eine Störrakete, ein Torpedo oder ein Wrack, das ihn rammt.',
     side: 'xenon', art: 'p', turret: 'turret-laser', turR: 0.034, shield: '#ff6a5a', shot: '#ff8a7a', plasma: '#ff5a4a', scrap: '#4c4c54',
-    ship: { size: 225, hl: 0.48, hw: 0.16, mass: 1.35, accel: 88, vmax: 105, turn: 1.0, shMax: 225, hull: 4300, sysHp: 620, at: { bug: [0.5, 0.16], turmL: [0.49, 0.375], turmR: [0.51, 0.51], antrieb: [0.5, 0.92], schild: [0.5, 0.68] } },
+    m: 137.7, pow: 1, wing: { art: 'n', name: 'Xenon N', plural: 'Xenon N', m: 34.7, hl: 0.46, hp: 105, v: 200, dmg: 10 },
+    ship: { size: sizeOf(137.7, 0.494), hl: 0.494, hw: 0.16, mass: 1.35, accel: 88, vmax: 105, turn: 1.0, shMax: 225, hull: 4300, sysHp: 620, at: { bug: [0.5, 0.16], turmL: [0.49, 0.375], turmR: [0.51, 0.51], antrieb: [0.5, 0.92], schild: [0.5, 0.68] } },
     guns: [[0, 0.47], [-0.045, 0.34], [0.04, 0.4], [0, 0.47]],
     turrets: [{ u: 0, v: -0.125, sys: 'turmL' }, { u: 0, v: 0.008, sys: 'turmR' }],
     torps: 0, dist: [320, 320], pause: 0.8, likes: { speer: 1.2, breitseite: 1.1 }, steady: true, learns: false, loose: null,
     end: { at: 0.3, yield: () => 0, flee: () => 0, jump: 15, again: 0, rams: true },
     crew: false, opts: ['', ''], say: {}, loot: { name: '', text: '' },
   },
+  senkblei: {
+    id: 'senkblei', name: 'Senkblei', der: 'der Senkblei', plate: 'SENKBLEI', sub: 'Fregatte der Hegemonie, 420 Meter. Schwere Rohre, dicker Schild, dreht wie ein Berg',
+    intro: 'Die Senkblei ist fast dreimal so lang wie die Richtmaß. Ihre zwei Bugrohre treffen hart, ihre schweren Türme decken beide Seiten. Dafür dreht sie langsam: Wer an ihrem Heck bleibt, sieht von den Bugrohren nichts. Für einen Waran ein ebenbürtiger Gegner, für alles Kleinere ein Wagnis.',
+    side: 'heg', art: 'heg-fregatte', turret: 'turret-splitter', turR: 0.024, shield: '#8fb8ff', shot: '#dfe9ff', plasma: '#7fb0ff', scrap: '#8a909c',
+    m: 420, pow: 2.5, wing: { art: 'heg-jaeger', name: 'Hegemonie-Jäger', plural: 'Jäger', m: 30, hl: 0.44, hp: 115, v: 190, dmg: 10 },
+    ship: { size: sizeOf(420, 0.475), hl: 0.475, hw: 0.17, mass: 7.5, accel: 46, vmax: 68, turn: 0.42, shMax: 520, hull: 9800, sysHp: 1050, at: { bug: [0.5, 0.12], turmL: [0.41, 0.5], turmR: [0.59, 0.5], antrieb: [0.5, 0.86], schild: [0.5, 0.42] } },
+    guns: [[-0.066, 0.49], [0.066, 0.49], [-0.066, 0.49], [0.066, 0.49]],
+    turrets: [{ u: -0.07, v: -0.22, sys: 'turmL' }, { u: -0.095, v: 0.008, sys: 'turmL' }, { u: -0.07, v: 0.162, sys: 'turmL' }, { u: 0.07, v: -0.22, sys: 'turmR' }, { u: 0.095, v: 0.008, sys: 'turmR' }, { u: 0.07, v: 0.162, sys: 'turmR' }],
+    torps: 9, dist: [430, 400], pause: 1.1, likes: { rammen: 0, breitseite: 1.5 }, steady: true, learns: false, loose: { holes: 2, cd: 40 },
+    end: { at: 0.22, yield: (m, w) => (m === 'gereizt' ? 0 : 0.25 + 0.15 * w), flee: () => 0.5, jump: 20, again: 0, rams: false },
+    crew: true, opts: ['Kennung durchgeben', '„Machen Sie Platz.“'],
+    say: {
+      anruf: 'Fregatte Senkblei an unbekanntes Schiff. Dieser Raum ist vermessen und vergeben. Umkehren. Eine zweite Durchsage ist nicht vorgesehen.',
+      respekt: 'Kennung liegt vor. Sie wurden belehrt. Batterien eins bis sechs, klar zum Gefecht.',
+      gereizt: 'Vermerken: Aufforderung abgelehnt, 14 Uhr 6. Feuer frei.',
+      offen: 'Keine Antwort. Auch das wird vermerkt.',
+      ersterTreffer: 'Treffer Deck zwei. Schotten dicht, weiter im Plan.',
+      seite: 'Schildseite ausgefallen. Schiff wenden, neunzig Grad.',
+      loesen: 'Auf Abstand gehen. Generatoren auf Volllast.',
+      unterbrochen: 'Feuerleitung ausgefallen. Von vorn.',
+      antrieb: 'Antrieb steht. Wir sind ab jetzt eine Festung.', bug: 'Bugrohre melden nicht. Türme übernehmen.',
+      flucht: 'Sprung vorbereiten. Das Schiff ist wichtiger als der Vermerk.', sprungWeg: 'Sprungladung verloren. Ursache feststellen.',
+      ergeben: 'Senkblei streicht die Flagge. Hundertachtzig Leute. Ich bitte um geordnete Übergabe.',
+      verrat: 'Das wird vermerkt. Und beantwortet.', gestoert: 'Alle Anzeigen dunkel. Handbetrieb!',
+    },
+    loot: { name: 'Laderaum', text: 'Laderaum: Beute mitnehmen' },
+  },
+};
+/**
+ * Kräfteverhältnis je Schiff und Gegner im offenen Gefecht ohne Geleit. Gemessen (Stufe 3, 16 Duelle, geübter
+ * Testspieler): kaum Schaden überlegen, um die Hälfte Niederlagen gewagt, ab drei Vierteln tollkühn
+ */
+export const ODDS: Record<DuelShipId, Record<FoeId, Odds>> = {
+  mamba: { rate: 'gewagt', richtmass: 'gewagt', xenon: 'gewagt', senkblei: 'tollkühn' },
+  dragon: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'tollkühn' },
+  cobra: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'gewagt' },
+  sturmfregatte: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'ausgeglichen' },
 };
 export const FOE_IDS = Object.keys(FOES) as FoeId[];
 
@@ -117,7 +161,7 @@ export const FRESH: Carry = { hull: 1, sys: { bug: 1, turmL: 1, turmR: 1, antrie
  */
 export type Scene = 'offen' | 'ruhe' | 'falle' | 'tor';
 /** Rahmen eines Gefechts: Gegner und sein Zustand, mitgebrachte Schäden der Dragon */
-export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number; scene?: Scene; /** ruhe: gleich längsseits statt auf Schussweite */ close?: boolean; /** falle: der Weg durch die Minen ist bekannt */ lane?: boolean; /** eingebaute Schiffsmodifikationen aus der Werkstatt */ mods?: ModStats }
+export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number; scene?: Scene; /** ruhe: gleich längsseits statt auf Schussweite */ close?: boolean; /** falle: der Weg durch die Minen ist bekannt */ lane?: boolean; /** eingebaute Schiffsmodifikationen aus der Werkstatt */ mods?: ModStats; /** Geleitjäger */ wing?: number }
 
 const KEY = 'x4-sektorbau-duell-gegner';
 /** gewählter Gegner für das einzelne Gefecht */
@@ -130,6 +174,12 @@ export const SCENES: { id: Scene; name: string; text: string }[] = [
   { id: 'falle', name: 'Hinterhalt', text: 'Minen und ein Geschützturm, sie wartet dahinter' },
   { id: 'tor', name: 'Vor dem Sprungtor', text: 'Sie flieht. Schieß ihr den Antrieb weg, bevor sie durch ist' },
 ];
+/** Zum Sprungtor kommt nur mit, wer schneller ist als sie */
+export const canScene = (ship: DuelShipId, scene: Scene): boolean => scene !== 'tor' || ship !== 'sturmfregatte';
+const KEY3 = 'x4-sektorbau-duell-geleit';
+/** Geleitjäger im einzelnen Gefecht */
+export function duelWing(): number { try { return Math.min(4, Math.max(0, Number(globalThis.localStorage?.getItem(KEY3) ?? 0) || 0)); } catch { return 0; } }
+export function setDuelWing(n: number): void { try { globalThis.localStorage?.setItem(KEY3, String(n)); } catch { /* Speicher nicht verfügbar */ } }
 const KEY2 = 'x4-sektorbau-duell-lage';
 export function duelScene(): Scene { try { const q = globalThis.localStorage?.getItem(KEY2) as Scene | null; return SCENES.some((k) => k.id === q) ? q! : 'offen'; } catch { return 'offen'; } }
 export function setDuelScene(id: Scene): void { try { globalThis.localStorage?.setItem(KEY2, id); } catch { /* Speicher nicht verfügbar */ } }

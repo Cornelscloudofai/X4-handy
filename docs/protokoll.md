@@ -32,6 +32,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    mit dem Welleneinsatz vergleichen (3 bis 4 Millionen) und über das ganze Gefecht messen, nicht an einer Stelle.
 0e. **Effekte und Waffenverhalten teilen, nicht nachbauen.** Was der Welleneinsatz schon kann (Flakwolke, Geschossformen, Klänge),
    nutzt jede neue Spielweise aus derselben Datei; eigene Regeln ja, eigenes Aussehen nur mit Grund (Duell, Dezember 2026).
+0f. **Ausgleich über die Lage, nicht über versteckte Werte.** Größen und Gegner bleiben echt; schwächere und stärkere Schiffe
+   bekommen andere Situationen (Überraschung, Vorsprung, Verstärkung) und andere Punkte (Duell, Dezember 2026).
 0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
    kann längst umgesetzt sein (Roadmap Dezember 2026).
 
@@ -52,6 +54,21 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-22 – Duell im echten Maßstab: Ausgleich über die Lage, Geleitjäger, Senkblei
+**Was:** Alle Schiffe des Schweren Gefechts stehen im selben Verhältnis wie im Welleneinsatz und in X4 (1,15 Spielpunkte je Meter):
+Mamba 32 m, Dragon und Cobra knapp 150 m wie die Richtmaß, Waran 400 m. Der Gegner ist immer derselbe. Neu: Geleitjäger (0, 2 oder 4
+im Einzelgefecht), die Hegemonie-Fregatte Senkblei (420 m), Kräfteverhältnis je Gegner mit Punkten fürs Wagnis, Schiffswahl in der Jagd.
+Jedes Schiff jagt anders: Die Mamba startet später, holt auf und überrascht; den Waran erwarten Jäger und bei zu viel Vorsprung
+erst die Senkblei, dann die Richtmaß.
+**Warum:** Wunsch: Verhältnis der Größen wie im Original, damit später Gruppen und größere Gefechte passen. Bisher war die Mamba
+dreimal zu groß, der Waran zu klein, und versteckte Faktoren je Schiff machten den Gegner stärker oder schwächer.
+**Weg:** Bildgröße aus Metern und Bildfüllung berechnet (`sizeOf`), Test vergleicht mit `X4_LENGTH` und `ENEMY_X4`. Masse echt, das
+leichtere Schiff wird beim Zusammenstoß weggeschleudert. Mamba verlor zuerst 15 von 16 Duellen; mehr Hülle half kaum, dass ihre Rohre
+ein kleines, schnelles Ziel knapp verfehlen, dagegen sehr. Damit sie nicht so viel anrichtet wie eine Dragon, ist ihr
+Grundschaden klein und Treffer von hinten zählen 60 % mehr (11 von 16). Gegen den Waran brachten sechs Jäger statt vier nichts
+(100 % Hülle übrig), erst ein gleich großes Schiff macht die Lage ernst. Kamera, Funken, Geschosse und Raketen richten sich nach der Schiffslänge.
+**Gelernt:** Mehr kleine Gegner gleichen einen Größenunterschied nicht aus, ein großer schon.
 
 ## 2026-12-22 – Duell: Brücken zum Welleneinsatz (Explosionen, Bordwaffen, Mods, vier Schiffe)
 **Was:** Untergänge und Treffer explodieren in der Machart der Fraktion, Bordwaffen schlagen ein wie im Welleneinsatz (Plasma

@@ -38,8 +38,8 @@ export function duelStats(g: DuelGear): DuelStats {
   };
 }
 const STAT: [keyof DuelStats, string, number, (v: number) => string][] = [
-  ['schild', 'Gegen Schild', 300, (v) => `${Math.round(v)}`], ['rumpf', 'Gegen Rumpf', 300, (v) => `${Math.round(v)}`], ['system', 'Gegen Systeme', 360, (v) => `${Math.round(v)}`],
-  ['abwehr', 'Torpedoabwehr', 100, (v) => `${Math.round(v)} %`], ['halten', 'Eigener Schild', 260, (v) => `4 × ${Math.round(v)}`],
+  ['schild', 'Gegen Schild', 330, (v) => `${Math.round(v)}`], ['rumpf', 'Gegen Rumpf', 400, (v) => `${Math.round(v)}`], ['system', 'Gegen Systeme', 600, (v) => `${Math.round(v)}`],
+  ['abwehr', 'Torpedoabwehr', 100, (v) => `${Math.round(v)} %`], ['halten', 'Eigener Schild', 440, (v) => `4 × ${Math.round(v)}`],
 ];
 function gauges(cur: DuelStats, prev?: DuelStats): string {
   return STAT.map(([k, label, max, fmt]) => {
