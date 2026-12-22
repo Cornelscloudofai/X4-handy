@@ -184,7 +184,8 @@ describe('Großkampfschiffe: Schiffssysteme', () => {
     g.killEnemy(b, true);
     run(7);
     const parts = G.cover.slice(n0);
-    expect(parts.length).toBeGreaterThanOrEqual(4);
+    expect(parts.length).toBeGreaterThanOrEqual(2);
+    expect(parts.length).toBeLessThanOrEqual(4);
     for (const w of parts) {
       expect(w.piece).toBeTruthy();
       expect(w.ghost).toBe(false);

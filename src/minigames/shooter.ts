@@ -374,7 +374,7 @@ function gameGun(g: X4Gun, o: { spreadUp?: GameGun['spreadUp']; cutter?: GameGun
   };
 }
 
-interface Bullet { /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** Hetzer: glühende Leuchtspur */ glow?: boolean; /** Durchbrand: durchschlägt S-Schiffe mit voller Wucht (jedes nur einmal) */ pierceS?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
+interface Bullet { /** Muster des Plasmaballs */ seed?: number; /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** Hetzer: glühende Leuchtspur */ glow?: boolean; /** Durchbrand: durchschlägt S-Schiffe mit voller Wucht (jedes nur einmal) */ pierceS?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
 /** Eigene Rakete: Art (Schaden, Tempo, Lenkkraft, Besonderheit), Schwarmrakete zerfällt nach split Sekunden */
 interface Missile { /** Kampfprotokoll: Quelle */ src?: string; x: number; y: number; vx: number; vy: number; target: Enemy | null; life: number; def: MissileDef; dmg: number; split?: number; mini?: boolean;
   /** Silo: Senkrechtstart – rise Sekunden bis zum Abflug (erst auf die Kamera zu, dann im Bogen über), ra = Abflugrichtung */
@@ -5569,7 +5569,7 @@ export class ShooterGame implements MiniGame {
     if (!spr || !spr.img.complete) return;
     const e = d.e, size = e.r * spr.scale, h = size / 2, top = -h - spr.oy * size, bot = h - spr.oy * size, R = Math.random;
     const cx0 = (R() - 0.5) * size * 0.15, cy0 = (top + bot) / 2 + (R() - 0.5) * size * 0.15;
-    const n = d.vis > 400 ? 10 : 7, step = (Math.PI * 2) / n, a0 = R() * step;
+    const n = d.vis > 400 ? 6 : 5, step = (Math.PI * 2) / n, a0 = R() * step;
     const angs = Array.from({ length: n }, (_, i) => a0 + i * step + (R() - 0.5) * step * 0.6);
     // Strahl vom Bruchpunkt bis an den Bildrand
     const edge = (a: number): [number, number] => {
@@ -6015,17 +6015,19 @@ export class ShooterGame implements MiniGame {
    */
   private cutHull(b: Enemy): HullCut[] {
     const { def, key } = b.cap!, R = this.r, size = this.capSize(b), [y0, y1] = def.spine, wide = this.capWide(key) > 0.7;
-    const n = Math.max(1, Math.round((def.core.y - y0) / (size < 420 ? 0.4 : 0.26)));
+    // wenige, große Teile: vor dem Reaktor ein bis zwei Scheiben, dahinter das Heck; insgesamt zwei bis vier Stücke
+    const n = Math.max(1, Math.round((def.core.y - y0) / (size < 420 ? 0.6 : 0.42)));
     const at: [number, number, number][] = [];
     for (let k = 1; k < n; k++) at.push([y0 + ((def.core.y - y0) * k) / n + (R() - 0.5) * 0.06, (R() - 0.5) * 0.16, 1 + Math.floor(R() * 40)]);
     at.push([def.core.y, 0, 0]);
-    if (y1 - def.core.y > 0.3) at.push([(def.core.y + y1) / 2 + 0.04, (R() - 0.5) * 0.16, 41 + Math.floor(R() * 40)]);
     const lines: [number, number][][] = [[[-0.5, -0.5], [0.5, -0.5]], ...at.map(([y, tilt, sd]) => zigzag(y - 0.5, tilt, sd)), [[-0.5, 0.5], [0.5, 0.5]]];
     const out: HullCut[] = [];
+    // breite Schiffe: eine der Scheiben bricht zusätzlich längs
+    const split = wide ? Math.floor(R() * (lines.length - 1)) : -1;
     for (let k = 0; k + 1 < lines.length; k++) {
       const slab = [...lines[k], ...[...lines[k + 1]].reverse()];
       const v0 = Math.max(y0 - 0.06, k ? at[k - 1][0] : 0) - 0.5, v1 = Math.min(y1 + 0.06, k < at.length ? at[k][0] : 1) - 0.5;
-      if (wide ? v1 - v0 > 0.12 : R() < 0.35) {
+      if (k === split && v1 - v0 > 0.2) {
         const mid = zigzag((R() - 0.5) * 0.1, (R() - 0.5) * 0.1, 81 + Math.floor(R() * 40)).map(([a, c]): [number, number] => [c, a]);
         for (const sd of [-1, 1]) out.push({ slab, half: [...mid, [sd * 0.5, 0.5], [sd * 0.5, -0.5]], v0, v1, side: sd });
       } else out.push({ slab, half: null, v0, v1, side: 0 });
@@ -11087,6 +11089,12 @@ export class ShooterGame implements MiniGame {
             this.fx.add({ x: b.x, y: b.y, color: b.color, size: b.splash * 0.5, kind: 'ring', max: 0.3 });
           }
           this.fx.burst(b.x, b.y, '#bffff6', 3, 120, 1.2, 'spark', 0.2);
+          // Plasma: der Ball zerplatzt – Lichtblitz, Feuer in seiner Farbe, spritzende Tropfen
+          if (b.w >= 5 && !b.burn) {
+            this.fx.add({ x: b.x, y: b.y, color: '#f4ffe0', size: 16, kind: 'flash', max: 0.12 });
+            for (let k = 0; k < 3; k++) this.fx.add({ x: b.x + (Math.random() - 0.5) * 10, y: b.y + (Math.random() - 0.5) * 10, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 50, color: b.color, size: 11 + Math.random() * 7, kind: 'fire', max: 0.28 + Math.random() * 0.2 });
+            this.fx.burst(b.x, b.y, b.color, 8, 210, 1.7, 'ember', 0.5);
+          }
           // Mass Driver: heller Einschlag mit Funkenkegel in Flugrichtung; beim Durchschlag weiter mit halber Wucht
           if (b.slug) {
             this.fx.add({ x: b.x, y: b.y, color: '#e8f6ff', size: 8, max: 0.08 });
@@ -14239,9 +14247,10 @@ export class ShooterGame implements MiniGame {
       const v = Math.hypot(b.vx, b.vy) || 1, ang = Math.atan2(b.vy, b.vx), sd = (b.x * 0.37 + b.y * 0.11) % 1;
       if (b.slug) { put(b.x, b.y, ang, Math.min(190, v * 0.11), b.w * 0.45, b.w * 1.7, 0, sd, b.color, 1); continue; }
       if (b.glow) { put(b.x, b.y, ang, 38, b.w * 0.5, b.w * 1.4 + 1.5, 0, sd, b.color, 1); continue; }
-      if (b.burn) put(b.x, b.y, ang, 85 + 20 * Math.sin(this.time * 23 + b.x), b.w * 1.25, b.w * 2.2, 1, sd, b.color, 1);
-      if (b.w >= 5) { put(b.x, b.y, ang, 0, b.w * 0.75, b.w * 1.5, 2, sd, b.color, 1); continue; }
-      if (b.burn) continue;
+      // Reißzahn: Speergeschoss mit Flammenschweif
+      if (b.burn) { put(b.x, b.y, ang, 72 + 12 * Math.sin(this.time * 23 + b.x), b.w * 1.3, b.w * 1.7, 1, sd, b.color, 1); continue; }
+      // Plasma: kochender Ball – eigener deutlich größer als sein Kaliber, gegnerische (Kaliber 11) etwa wie ihr Kaliber
+      if (b.w >= 5) { const R = b.w * (b.from === 'p' ? 1.75 : 1); put(b.x, b.y, ang, R * 4.2, R, R * 0.9, 5, b.seed ??= Math.random(), b.color, 1); continue; }
       if (b.split != null) { put(b.x, b.y, ang, 30, b.w * 0.55, b.w * 1.8, 0, sd, '#ffc070', 1); continue; }
       if (b.shard) {
         const age = clamp(1 - b.life / SHARD_LIFE, 0, 1);

@@ -48,6 +48,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Weniger, größere Bruchstücke; Plasmaball und Reißzahn neu
+**Was:** Großkampfschiffe zerbrechen in zwei bis vier große Teile (Xenon K vorher acht). Plasmakugeln als eigene
+Geschossart: kochender Ball mit weißglühenden Rissen, Fetzen und kurzem Schweif, eigene gut doppelt so groß, dazu ein
+Zerplatzen beim Einschlag. Reißzahn (Waran): tropfenförmiger, gleißender Kopf mit spitz auslaufendem Flammenschweif.
+Große Mündungsblitze sind weiche Lichtkugeln statt flacher Scheiben.
+**Warum:** Nutzer: Plasma zu klein und schwach, Waran-Geschoss „wie ein langes Viereck“, lieber wenige große Wracks.
+**Gelernt:** Die Flammenspur war nach vorn nicht begrenzt und lief bis zum Rand ihrer Zeichenfläche – Formen auf der
+Grafikkarte immer an allen Seiten abschließen. Und wer Höfe begrenzt, muss prüfen, welche Geschosse nur aus Hof bestanden.
+
 ## 2026-12-21 – Leuchten gebändigt, Bruchstücke werden echte Wracks
 **Was:** (1) Teilchen und Geschosse laufen über Sammelflächen mit Gleitkomma und werden am Ende belichtet: Kerne weich bis
 voll hell, alle Höfe zusammen höchstens 38 %. Licht auf den Rümpfen und Streulicht im Nebel ebenso begrenzt. Schildlinie bei

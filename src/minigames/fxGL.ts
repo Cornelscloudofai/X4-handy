@@ -73,7 +73,8 @@ void main() {
   bool solid = vD.x > 0.5;
   vec3 c = col;
   float a = 0.0;
-  if (k == 0) { a = 0.9 * f * cover(vB.y - d); }
+  // Punkt; große Punkte (Mündungsblitze) sind weiche Lichtkugeln statt flacher Scheiben
+  if (k == 0) { float g = d / max(vB.y, 1e-3); a = f * mix(0.9 * cover(vB.y - d), exp(-g * g * 4.5) * cover(vB.y - d), smoothstep(3.0, 7.0, vB.y)); }
   else if (k == 1) {
     // Feuerball: brodelnde Flammen (Rauschen), heißer Kern, Rand löst sich mit der Zeit auf
     vec2 uv = vL / vB.y;
@@ -471,6 +472,7 @@ void main() {
 /**
  * Geschosse und Strahlen: je Instanz Kopf (x, y), Richtung, Spurlänge, Kern- und Hofbreite, Art, Zufall, Farbe, Stärke.
  * Arten: 0 Leuchtspur (weißglühender Kern, farbiger Hof, Spur verblasst nach hinten), 1 Flammenzunge, 2 Plasmakugel,
+ * 5 Plasmaball (kochende Oberfläche, Fetzen, kurzer Schweif; Kern = Radius),
  * 3 Strahl (gleichmäßig über die Länge, flackert), 4 Ionenschleier (wabernde Wolke mit feinen Entladungen, Radius = Hof)
  */
 export const BOLT_STRIDE = 12;
@@ -487,7 +489,7 @@ flat out vec4 vA;
 flat out vec4 vB;
 flat out vec4 vC;
 void main() {
-  float ext = aB.z > 3.5 ? aB.y : aB.y * 3.5 + aB.x * 2.5;
+  float ext = abs(aB.z - 4.0) < 0.5 ? aB.y : aB.y * 3.5 + aB.x * 2.5;
   vec2 l = vec2(mix(-aA.w - ext, ext, aCorner.x * 0.5 + 0.5), aCorner.y * ext);
   float c = cos(aA.z), s = sin(aA.z);
   vec2 w = aA.xy + vec2(l.x * c - l.y * s, l.x * s + l.y * c);
@@ -540,15 +542,41 @@ void main() {
   }
   float t = x >= 0.0 ? 0.0 : clamp(-x / max(L, 1e-3), 0.0, 1.0);
   float d = x > 0.0 ? length(vec2(x, y)) : (x < -L ? length(vec2(x + L, y)) : abs(y));
-  if (k == 1) {
-    // Flammenzunge: weißglühend am Kern, nach hinten über die Farbe zu Rot, flackernd und gewellt
-    float n = fbm(vec2(x / cw * 0.35 - uTime * 9.0, y / cw * 0.6 + seed * 13.0));
-    float w = cw * (1.0 - t * 0.7) * (0.75 + 0.6 * n);
-    float body = x < -L ? 0.0 : exp(-pow(abs(y) / max(w, 1e-3), 2.0) * 1.2) * pow(1.0 - t, 0.8);
-    vec3 ramp = t < 0.25 ? mix(hot, col, t / 0.25) : t < 0.65 ? mix(col, vec3(1.0, 0.29, 0.11), (t - 0.25) / 0.4) : mix(vec3(1.0, 0.29, 0.11), vec3(0.4, 0.05, 0.02), (t - 0.65) / 0.35);
-    vec3 c = ramp * body * 1.2 + hot * exp(-pow(length(vL) / (cw * 0.9), 2.0) * 1.5);
+  if (k == 5) {
+    // Plasmaball: kochende Kugel mit weißglühenden Rissen, lodernden Fetzen am Rand und kurzem, zerrissenem Schweif
+    float r = length(vL), ang = atan(y, x);
+    vec2 q = vL / cw;
+    float boil = fbm(q * 1.5 + vec2(uTime * 2.6 + seed * 17.0, -uTime * 1.9));
+    float lick = fbm(vec2(cos(ang), sin(ang)) * 2.3 + vec2(seed * 9.0 - uTime * 3.4, uTime * 2.7));
+    float R = cw * (0.86 + 0.42 * lick);
+    float ball = smoothstep(R * 1.08, R * 0.72, r);
+    float vein = pow(1.0 - abs(boil - 0.47) * 2.0, 9.0);
+    float heart = exp(-pow(r / (cw * 0.62), 2.0) * 1.3);
+    vec3 body = mix(col * (0.45 + 0.75 * boil), hot, clamp(heart * 0.95 + vein * 0.45, 0.0, 1.0));
+    // heller Saum, damit die Kugel als Körper steht
+    float rim = exp(-pow((r - R * 0.88) / (cw * 0.16), 2.0));
+    // Schweif: hinter der Kugel zerfasernde Glut
+    float tw = cw * (1.0 - t * 0.75), tn = fbm(vec2(x / cw * 0.7 + uTime * 7.0, y / cw * 1.3 + seed * 11.0));
+    float tail = x < 0.0 && x > -L ? exp(-pow(abs(y) / (tw * (0.55 + 0.8 * tn)), 2.0) * 1.6) * pow(1.0 - t, 1.3) * smoothstep(0.25, 0.65, tn + 0.35 * (1.0 - t)) : 0.0;
+    vec3 c = body * ball * 1.15 + col * rim * 0.75 + col * tail * (1.0 - ball) * 0.8;
     o = vec4(c * al, 0.0);
-    oGlow = vec4(col * exp(-d / hw) * pow(1.0 - t, 1.5) * 0.36 * al, 0.0);
+    oGlow = vec4(col * exp(-max(0.0, r - R * 0.8) / hw) * 0.5 * al, 0.0);
+    return;
+  }
+  if (k == 1) {
+    // Speergeschoss: gleißender, tropfenförmiger Kopf, dahinter die Flammenzunge (über die Farbe zu Rot, flackernd, gewellt)
+    float n = fbm(vec2(x / cw * 0.35 - uTime * 9.0, y / cw * 0.6 + seed * 13.0));
+    float w = cw * (0.85 - t * 0.6) * (0.75 + 0.6 * n);
+    // vorn rund abgeschlossen, hinten spitz auslaufend
+    float side = x > 0.0 ? length(vec2(x * 1.5, y)) : abs(y);
+    float body = x < -L ? 0.0 : exp(-pow(side / max(w, 1e-3), 2.0) * 1.5) * pow(1.0 - t, 1.2);
+    vec3 ramp = t < 0.2 ? mix(hot, col, t / 0.2) : t < 0.6 ? mix(col, vec3(1.0, 0.29, 0.11), (t - 0.2) / 0.4) : mix(vec3(1.0, 0.29, 0.11), vec3(0.4, 0.05, 0.02), (t - 0.6) / 0.4);
+    // Kopf: Tropfen mit Spitze nach vorn (Mitte etwas hinter dem Nullpunkt)
+    float hx = (x + cw * 0.9) / (cw * (x > -cw * 0.9 ? 1.5 : 2.6)), hy = y / (cw * 0.62);
+    float hd = hx * hx + hy * hy;
+    vec3 c = ramp * body * 0.95 + mix(col, hot, exp(-hd * 1.1)) * exp(-pow(hd, 1.4) * 0.9) * 1.25;
+    o = vec4(c * al, 0.0);
+    oGlow = vec4(col * exp(-d / hw) * pow(1.0 - t, 1.5) * 0.4 * al, 0.0);
     return;
   }
   float fade = k == 3 ? 1.0 : pow(1.0 - t, 1.5);
