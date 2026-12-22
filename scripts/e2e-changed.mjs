@@ -40,9 +40,9 @@ const S = {
 const RULES = [
   // Kampf und Simulator
   // Kampflogik und -werte: die Kampfprüfung genügt (Kulissen, Querformat, Raptor nur bei eigenen Dateien)
-  [/^src\/minigames\/(shooter|duel|duelSim|duelCrew|duelGear|duelShip|duelFoe|duelHunt|duelLoot|duelFilm|duelMemory|capital|gestures|shooterData|cover|flightSchool|hullMask|specialIcons|missions|records|tunePanel)\.ts$|^src\/render\/(engineFx|portraits|flakFx|explFx|weaponFx)\.ts$/, ['mg390']],
+  [/^src\/minigames\/(shooter|duel|duelSim|duelCrew|duelGear|duelShip|duelFoe|duelHunt|duelLoot|duelFilm|duelMemory|duelFleet|duelAlly|capital|gestures|shooterData|cover|flightSchool|hullMask|specialIcons|missions|records|tunePanel)\.ts$|^src\/render\/(engineFx|portraits|flakFx|explFx|weaponFx)\.ts$/, ['mg390']],
   [/^src\/minigames\/battleBg\.ts$|^src\/render\/(sceneBg|bgImages)\.ts$/, ['battleBg']],
-  [/^src\/minigames\/(host|common|menuInfo)\.ts$|^src\/ui\/(simView|duelHangar|duelHuntView)\.ts$/, ['mg390', 'mg360', 'quer']],
+  [/^src\/minigames\/(host|common|menuInfo)\.ts$|^src\/ui\/(simView|duelHangar|duelHuntView|duelFleetView)\.ts$/, ['mg390', 'mg360', 'quer']],
   [/^src\/ui\/hudScale\.ts$/, ['quer']],
   [/^src\/minigames\/(gas|gasDance|ore|cargo|pipes|pipesLogic|orbit|highway)\.ts$/, ['mg390', 'mg360']],
   // Ausrüstung, Hangar, Mods, Loadouts

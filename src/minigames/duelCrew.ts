@@ -17,7 +17,7 @@ export type MateState = 'ok' | 'verletzt' | 'tot';
 export interface Mate { job: Job; name: string; /** überstandene Gefechte (höchstens 3 zählen) */ xp: number; state: MateState; /** gerade nicht am Platz (flickt oder entert) */ away: boolean }
 
 /** Wer als Nächstes auf den Platz nachrückt */
-const NAMES: Record<Job, string[]> = {
+export const NAMES: Record<Job, string[]> = {
   geschuetz: ['Orrek Zhin', 'Bansa Tkr', 'Murro Zhin', 'Ketta Rhak', 'Dalvo Zhin'],
   maschine: ['Vaska Zhin', 'Dorro Rhy', 'Senna Tkr', 'Hurl Zhin', 'Mavi Rhak'],
   steuer: ['Jorun Tkr', 'Liska Zhin', 'Arrek Rhy', 'Toma Rhak', 'Benno Tkr'],

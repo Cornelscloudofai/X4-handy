@@ -11,9 +11,9 @@ export interface PrizeDef {
   /** Hülle und Schildseite im Maßstab der eigenen Schiffe, Schaden je Sekunde (Türme), je schwerer Salve */ hull: number; sh: number; tur: number; salvo: number; /** Leute, die sie braucht */ crew: number;
 }
 export const PRIZES: Record<PrizeId, PrizeDef> = {
-  rate: { name: 'Bezahlt', was: 'Letzte Rate', text: 'Den alten Namen haben wir überpinselt. Der Geruch nach Hund bleibt.', trait: 'Schießt alle 13 Sekunden einen Raketenschwarm', hull: 620, sh: 105, tur: 7, salvo: 70, crew: 1 },
-  richtmass: { name: 'Augenmaß', was: 'Richtmaß', text: 'Alle Skalen an Bord sind auf den Hundertstel genau. Keiner von uns hat sie nachgestellt.', trait: 'Ihre Feuerleitung liest mit: Angriffe des Gegners kündigen sich früher an', hull: 740, sh: 130, tur: 8, salvo: 95, crew: 1 },
-  senkblei: { name: 'Schwerenot', was: 'Senkblei', text: '420 Meter, gebaut für 180 Leute. Wir sind zu elft.', trait: 'Schwere Seitenbatterien, hält viel aus, braucht aber zwei Leute von dir', hull: 1700, sh: 220, tur: 15, salvo: 150, crew: 2 },
+  rate: { name: 'Bezahlt', was: 'Letzte Rate', text: 'Den alten Namen haben wir überpinselt. Der Geruch nach Hund bleibt.', trait: 'Schießt alle 13 Sekunden einen Raketenschwarm', hull: 620, sh: 105, tur: 5.5, salvo: 58, crew: 1 },
+  richtmass: { name: 'Augenmaß', was: 'Richtmaß', text: 'Alle Skalen an Bord sind auf den Hundertstel genau. Keiner von uns hat sie nachgestellt.', trait: 'Ihre Feuerleitung liest mit: Angriffe des Gegners kündigen sich früher an', hull: 740, sh: 130, tur: 6.5, salvo: 78, crew: 1 },
+  senkblei: { name: 'Schwerenot', was: 'Senkblei', text: '420 Meter, gebaut für 180 Leute. Wir sind zu elft.', trait: 'Schwere Seitenbatterien, hält viel aus, braucht aber zwei Leute von dir', hull: 1700, sh: 220, tur: 12, salvo: 125, crew: 2 },
 };
 export const isPrize = (id: FoeId): id is PrizeId => id in PRIZES;
 /** Eigenart je nach Platz des Prisenkommandanten */
@@ -35,6 +35,8 @@ export const hasRoom = (id: FoeId, f: Fleet = fleet()): boolean => isPrize(id) &
 export function takePrize(id: PrizeId, captain: Job): void { const f = fleet(); if (!hasRoom(id, f)) return; f.ships.push({ id, hull: 0.45, xp: 0 }); f.sail = id; f.captain = captain; saveFleet(f); }
 export function oweUs(id: PrizeId): void { const f = fleet(); if (!f.debts.includes(id)) f.debts.push(id); saveFleet(f); }
 export function setSail(id: PrizeId | null): void { const f = fleet(); f.sail = id && f.ships.some((q) => q.id === id) ? id : null; saveFleet(f); }
+/** unterwegs geflickt oder beschädigt (Jagd) */
+export function mendPrize(k: number): void { const f = fleet(), s = sailing(f); if (s) { s.hull = Math.max(0.12, Math.min(1, s.hull + k)); saveFleet(f); } }
 export function setCaptain(job: Job): void { const f = fleet(); f.captain = job; saveFleet(f); }
 export function scrapPrize(id: PrizeId): boolean { const f = fleet(), n = f.ships.length; f.ships = f.ships.filter((q) => q.id !== id); if (f.sail === id) f.sail = null; saveFleet(f); return f.ships.length < n; }
 /** nach einem Gefecht: Schäden der mitgeflogenen Prise, wer im Dock liegt, wird geflickt; eingelöste Schuld ist erledigt */

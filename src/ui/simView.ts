@@ -9,6 +9,8 @@ import { duelPast } from '../minigames/duelMemory';
 import { DATA, JOB_COLOR, JOB_DOES, JOB_NAME } from '../minigames/duelCrew';
 import { faceHtml, slug } from '../render/portraits';
 import { duelTeaser } from './duelHangar';
+import { fleetHtml } from './duelFleetView';
+import type { PrizeId } from '../minigames/duelFleet';
 import { foePicker, huntTeaser } from './duelHuntView';
 import { modState } from '../minigames/mods';
 import { SCHOOL_CTRLS, SCHOOL_NAME, SCHOOL_SUB, fmtTime, schoolBest, schoolDone } from '../minigames/flightSchool';
@@ -19,9 +21,9 @@ import { icon } from './icons';
 import { artPic, artStyle } from './menuArt';
 
 /** Seite des Duells: Besatzung mit Erfahrung, Gefallene, Funde aus den Datenkernen */
-function duelHtml(): string {
+function duelHtml(scrap?: PrizeId): string {
   const q = duelPast(), xp = (n: number) => (n ? `${n} ${n === 1 ? 'Gefecht' : 'Gefechte'} überstanden${n >= 3 ? ' (eingespielt)' : ''}` : 'neu an Bord');
-  const arms = `<div class="section"><h3>Gegner im Einzelgefecht</h3>${foePicker()}</div><div class="section"><h3>Mehrere Gefechte</h3>${huntTeaser()}</div><div class="section"><h3>Bewaffnung</h3>${duelTeaser()}</div>`;
+  const arms = `<div class="section"><h3>Gegner im Einzelgefecht</h3>${foePicker()}</div><div class="section"><h3>Mehrere Gefechte</h3>${huntTeaser()}</div><div class="section"><h3>Bewaffnung</h3>${duelTeaser()}</div><div class="section"><h3>Verband</h3>${fleetHtml(scrap)}</div>`;
   const crew = arms + `<div class="section"><h3>Besatzung</h3><div class="crew-cards">${q.crew.mates.map((m) => `<div class="crew-card">${faceHtml({ id: slug(m.name), kind: 'split', color: JOB_COLOR[m.job] }, m.name)}<b>${esc(m.name)}</b><em style="color:${JOB_COLOR[m.job]}">${JOB_NAME[m.job]}</em><small>${JOB_DOES[m.job]}</small><small class="muted">${xp(m.xp)}</small></div>`).join('')}</div>
     ${q.crew.fallen.length ? `<p class="small muted" style="margin:8px 0 0">Gefallen: ${q.crew.fallen.map(esc).join(', ')}</p>` : ''}</div>`;
   const n = Math.min(q.data, DATA.length);
@@ -37,7 +39,7 @@ const act = (a: string, data: Record<string, string | number> = {}) =>
 export type SimTab = 'work' | 'combat';
 export type SimMission = Mission;
 export interface SimHome { type: 'minigames'; tab?: SimTab }
-export interface SimGame { type: 'mgGame'; kind: MiniKind; mission?: SimMission; level: Level }
+export interface SimGame { type: 'mgGame'; kind: MiniKind; mission?: SimMission; level: Level; /** Prise zum Zerlegen einmal angetippt */ scrap?: PrizeId }
 
 export const COMBAT_KINDS: MiniKind[] = ['pirates', 'xenon', 'khaak', 'heg'];
 export const WORK_KINDS: MiniKind[] = MINI_KINDS.filter((k) => !COMBAT_KINDS.includes(k));

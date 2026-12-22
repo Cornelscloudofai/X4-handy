@@ -41,6 +41,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
    kann längst umgesetzt sein (Roadmap Dezember 2026).
 
+0i. **Jeder Befehl braucht einen eigenen Nutzen.** Befehle für Begleiter nebeneinander messen; wenn alle gleich ausgehen, ist die Wahl
+   keine (Verband, Dezember 2026). Zwei gleiche Messzeilen sind ein Fehler im Skript, kein Ergebnis.
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -58,6 +60,23 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-22 – Schweres Gefecht: eigener Verband, die Jagd wird lebendig
+**Was:** Ergibt sich eine Letzte Rate, Richtmaß oder Senkblei, kann man das Schiff behalten; jemand aus der Besatzung führt es im
+nächsten Gefecht nebenher (drei Befehle, Zange, Doppeltreffer, Windschatten, Rettungskapsel). Neues Dock auf der Spielseite, Begleitung
+„Geschwader“. Die Jagd hat drei Ziele (Richtmaß, Senkblei, Kha’ak-Nest), das Ziel handelt nach jeder Etappe selbst, und Entscheidungen
+kommen im Schlussgefecht zurück.
+**Warum:** Wunsch nach Tiefe, Spannung und Überraschung (Punkte 1 und 2 der Ausbauliste).
+**Weg:** Der Bundesgenosse ist kein Geleitjäger, sondern ein ganzes Schiff mit Schildseiten in derselben Rechnung (`Who 'a'`). Jeder
+Befehl hat einen eigenen Nutzen statt nur ein anderes Verhalten; nebeneinander gemessen (Zange bis 92 % der Zeit, Doppeltreffer bis 14 je
+Gefecht). Verworfen: Prisen in voller Stärke (Geschwader wurden auf Stufe 3 zum Selbstläufer), Salven und Türme um etwa 20 % gesenkt;
+Kha’ak-Geschwader nur aus Jägern (12 von 12 gewonnen, die Türme räumen ab), jetzt mit zweiter Korvette. In der Jagd zuerst ein halber
+Stundengewinn für die Senkblei, ergab krumme Vorsprünge in der Anzeige, daher ganze Stunden. Texte je Ziel statt einer Fassung mit Platzhaltern: Beim Nest
+flieht niemand, dort zählt Lärm.
+**Gelernt:** Messskripte vorher am Unterschied prüfen: Drei Läufe „mit Prise“ waren Zeile für Zeile gleich, weil die Fassung ohne Prise lief.
+Orts- und Eigennamen nie in Sätze beugen („zu Das Flimmern“), lieber mit Doppelpunkt voranstellen. Namen der Besatzung in Texten immer aus
+der lebenden Besatzung holen.
+**Offen:** Porträts und Reißzahn-Bild (Prompts in `docs/bild-prompts.md`), Anschluss an das große Spiel.
 
 ## 2026-12-22 – Inszenierung: Vorspann, Gesichter im Funk, Zeitlupe
 **Was:** Vor dem Gefecht fährt die Kamera am Gegner entlang (Name, Klasse, Länge, Besatzung, Begleitung), schwenkt zum eigenen Schiff mit

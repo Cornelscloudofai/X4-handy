@@ -140,7 +140,7 @@ export const FOES: Record<FoeId, Foe> = {
     m: 60, pow: 1, beam: true, blink: 15, mute: 'Nur Knistern auf allen Kanälen. Kha’ak. Behaltet das Heck im Auge.',
     wing: { kind: 'jaeger', art: 'kj', name: 'Kha’ak-Jäger', plural: 'Kha’ak-Jäger', m: 25, hl: 0.424, hp: 70, v: 215, dmg: 9 },
     bomber: { kind: 'jaeger', art: 'ka', name: 'Abfangjäger', plural: 'Abfangjäger', m: 35, hl: 0.479, hp: 150, v: 240, dmg: 14 },
-    boot: { kind: 'jaeger', art: 'ka', name: 'Abfangjäger', plural: 'Abfangjäger', m: 35, hl: 0.479, hp: 150, v: 240, dmg: 14 }, group: [4, 2, 0],
+    boot: { kind: 'boot', art: 'kk', name: 'zweite Korvette', plural: 'Korvetten', m: 60, hl: 0.476, hp: 950, v: 130, dmg: 19, tur: [{ u: 0, v: -0.17 }, { u: -0.11, v: -0.29 }, { u: 0.11, v: -0.29 }], turR: 0 }, group: [4, 2, 0],
     ship: { size: sizeOf(60, 0.476), hl: 0.476, hw: 0.4, mass: 0.6, accel: 190, vmax: 172, turn: 1.9, shMax: 190, hull: 2300, sysHp: 300, at: { bug: [0.5, 0.2], antrieb: [0.5, 0.72], schild: [0.5, 0.48] } },
     guns: [[0, 0.33], [-0.11, 0.21], [0.11, 0.21], [0, 0.33]], turrets: [],
     torps: 0, dist: [270, 250], pause: 0.5, likes: { rammen: 0 }, steady: false, learns: false, loose: null,
@@ -195,7 +195,9 @@ const ODDS_GROUP: Record<DuelShipId, Record<FoeId, Odds>> = {
   cobra: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'gewagt' },
   sturmfregatte: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'gewagt', khaak: 'ausgeglichen' },
 };
-export const oddsOf = (ship: DuelShipId, foe: FoeId, wing = 0): Odds => (wing === GROUP ? ODDS_GROUP : ODDS)[ship][foe];
+const LADDER: Odds[] = ['überlegen', 'ausgeglichen', 'gewagt', 'tollkühn'];
+/** ein Geschwader ist eine Stufe härter als die Gruppe, eine Prise an der Seite eine leichter */
+export const oddsOf = (ship: DuelShipId, foe: FoeId, wing = 0, ally = false): Odds => LADDER[Math.max(0, Math.min(3, LADDER.indexOf((wing === GROUP || wing === SQUAD ? ODDS_GROUP : ODDS)[ship][foe]) + (wing === SQUAD ? 1 : 0) - (ally ? 1 : 0)))];
 /** Kantor auf der Gegenseite: die Letzte Rate als zweites Schiff */
 export const TURNCOAT: Wing = { kind: 'boot', side: 'pirat', turncoat: true, art: 'boss-mini', name: 'Letzte Rate', plural: 'Letzte Rate', m: 149.5, hl: 0.482, hp: 1100, v: 92, dmg: 15, tur: FOES.rate.turrets, turR: 0.052 };
 export const FOE_IDS = Object.keys(FOES) as FoeId[];
@@ -231,7 +233,8 @@ const KEY3 = 'x4-sektorbau-duell-geleit';
 export const GROUP = 9;
 /** Geschwader: doppelt so stark, mit zwei großen Schiffen. Gedacht für den eigenen Verband */
 export const SQUAD = 19;
-export const squadOf = (id: FoeId): Group => { const [a, b, c] = FOES[id].group; return id === 'khaak' ? [6, 4, 0] : [Math.max(3, a), b, c + 1]; };
+const SQUADS: Record<FoeId, Group> = { rate: [5, 2, 2], richtmass: [5, 2, 1], xenon: [6, 0, 1], khaak: [8, 4, 1], senkblei: [4, 1, 1] };
+export const squadOf = (id: FoeId): Group => SQUADS[id];
 export function duelWing(): number { try { const n = Number(globalThis.localStorage?.getItem(KEY3) ?? 0) || 0; return n === GROUP || n === SQUAD ? n : Math.min(4, Math.max(0, n)); } catch { return 0; } }
 export const wingSetup = (n: number, foe: FoeId): Pick<Setup, 'wing' | 'bombers' | 'boots'> => { if (n !== GROUP && n !== SQUAD) return { wing: n }; const [wing, bombers, boots] = n === SQUAD ? squadOf(foe) : FOES[foe].group; return { wing, bombers, boots }; };
 /** „2 Jäger, 1 Kanonenboot“ */

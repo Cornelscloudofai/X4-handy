@@ -74,6 +74,7 @@ export function drawFace(c: CanvasRenderingContext2D, f: Face, x: number, y: num
 export function faceHtml(f: Face, alt: string, cls = ''): string {
   const u = faceUrl(f.id);
   if (u) return `<span class="face ${cls}" style="--c:${f.color}"><img src="${u}" alt="${alt}"></span>`;
+  if (f.kind === 'khaak') return `<span class="face crys ${cls}" style="--c:${f.color}" role="img" aria-label="${alt}"><svg viewBox="0 0 100 100" aria-hidden="true">${[...Array(11).keys()].map((i) => { const a = (i / 11) * 360 + 20, r = 17 + 7 * ((i * 7) % 4), l = 15 + 6 * ((i * 5) % 3); return `<path style="animation-delay:${(-0.37 * i).toFixed(2)}s" transform="translate(50 50) rotate(${a.toFixed(0)}) translate(0 ${-r})" d="M0 ${-l}L4.500 0L0 ${(l * 0.55).toFixed(1)}L-4.500 0Z" fill="var(--c)"/>`; }).join('')}</svg></span>`;
   const head = f.kind === 'split' ? 'M2 100C6 84 20 79 37 74L40.500 62C35 56 33 42 34.500 31C36 16 44 13 50 10.500C56 13 64 16 65.500 31C67 42 65 56 59.500 62L63 74C80 79 94 84 98 100Z' : 'M2 100C6 84 20 79 37 74L40.500 62C34 56 31 42 33 31C35 22 43 19 50 19C57 19 65 22 67 31C69 42 66 56 59.500 62L63 74C80 79 94 84 98 100Z';
   return `<span class="face ${cls}" style="--c:${f.color}" role="img" aria-label="${alt}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${head}" fill="#04070b" stroke="var(--c)" stroke-width="1.6"/></svg></span>`;
 }

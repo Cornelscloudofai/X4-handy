@@ -280,7 +280,7 @@ export class DuelSim {
   private looseCd = 12; private finale = false; private eFix = false; private said = new Set<string>(); private sayT = -9; private wasCharged = false; private sureT = -1; private nearT = 0; private blind = 0; private justFeint = false;
 
   constructor(public level: Level, seed: number, readonly past: DuelPast = NO_PAST, readonly gear: DuelGear = DEFAULT_GEAR, setup: Setup = {}) {
-    const F = (this.foe = FOES[setup.foe ?? 'richtmass']); this.scene = F.id === 'richtmass' ? setup.scene ?? 'offen' : 'offen';
+    const F = (this.foe = FOES[setup.foe ?? 'richtmass']); this.scene = F.id === 'richtmass' || (setup.scene === 'ruhe' && (F.id === 'senkblei' || F.id === 'khaak')) ? setup.scene ?? 'offen' : 'offen';
     // was sie vom letzten Mal weiß, gilt noch, aber nicht mehr ganz so sicher
     this.habit.side = past.side * 0.75; this.habit.n = past.n && Math.abs(past.side) > 0.6 ? 1 : 0;
     this.r = rng(seed ^ 0x51ab);
@@ -360,8 +360,8 @@ export class DuelSim {
     if (this.scene === 'ruhe') {
       this.set('kalt'); this.cold = COLD + 8 * (0.5 - this.me.sight);
       e.x = 0; e.y = 0; e.ang = 0; e.shield = [0, 0, 0, 0]; e.down = [0, 0, 0, 0];
-      p.x = -40; p.y = o.close ? e.hw + p.hw + 74 : 360 + p.hl; p.ang = o.close ? 0 : -Math.PI / 2;
-      this.tanker = { x: 10, y: -112, ang: 0, v: 0 };
+      p.x = -40; p.y = o.close ? e.hw + p.hw + 74 : 336 + e.hw + p.hl; p.ang = o.close ? 0 : -Math.PI / 2;
+      if (this.foe.crew) this.tanker = { x: 10, y: -(e.hw + 88), ang: 0, v: 0 };
       clear(0, 0, 230); clear(p.x, p.y, 110); this.veils = this.veils.filter((q) => Math.hypot(q.x - p.x, q.y - p.y) > q.r + 60 && Math.hypot(q.x, q.y) > q.r);
     } else if (this.scene === 'falle') {
       this.set('warte'); this.open = true; this.pause = 8;

@@ -69,12 +69,13 @@ export class DuelGame implements MiniGame {
     'Schlachtfeld: Ein Treffer setzt Wracks in Bewegung. Im Ionenschleier verliert sie dich aus den Augen, dafür laden keine Schilde.',
     'Besatzung: Zum Flicken und Entern schickst du jemanden, der Platz bleibt so lange leer. Verletzte arbeiten langsamer.',
     'Schilde, Waffen, Antrieb: antippen gibt einem System mehr Energie, die anderen bekommen weniger.',
+    'Verband: Ergibt sich der Gegner, kannst du sein Schiff behalten. Es fliegt danach neben dir. Die Karte links oder Taste G wechselt seinen Befehl: Flanke, Mein Ziel, Deckung. Trifft es mit dir dieselbe Schildseite, zählt der Treffer doppelt. Wird es zerstört, treibt sein Kommandant 24 Sekunden in einer Kapsel, fahr hin und hol ihn.',
   ];
   readonly mutator = null;
   readonly goals: Goal[] = DUEL_GOALS.map((g) => ({ ...g, done: false }));
   readonly rules: Rules = {
     stars: ['Den Gegner besiegen oder in die Flucht schlagen', 'Ihn zerstören oder zur Übergabe bringen', 'Dazu mindestens die halbe eigene Hülle behalten'],
-    points: ['Übergabe 3 000, Zerstörung 2 400, Flucht 1 000', 'Bis 1 500 für die eigene Hülle', '100 je unterbrochenem Angriff, 500 je Stufe', '150 je Jäger, 300 je Bomber, 700 je Boot, 300 für eine gemeisterte Notlage', 'Mit dem kleineren Schiff mehr: gewagt +40 %, tollkühn +120 %, überlegen −30 %'],
+    points: ['Übergabe 3 000, Zerstörung 2 400, Flucht 1 000', 'Bis 1 500 für die eigene Hülle', '100 je unterbrochenem Angriff, 500 je Stufe', '150 je Jäger, 300 je Bomber, 700 je Boot, 300 für eine gemeisterte Notlage', '60 je Doppeltreffer, 400 für eine geborgene Kapsel; mit Prise im Verband drei Viertel der Punkte', 'Mit dem kleineren Schiff mehr: gewagt +40 %, tollkühn +120 %, überlegen −30 %'],
   };
   /** keine Punkte- und Kombozeile während des Gefechts */
   readonly quiet = true;
@@ -171,7 +172,7 @@ export class DuelGame implements MiniGame {
   /** Ausgang an die Jagd melden: Schäden, Vorräte und Verletzte gehen mit */
   private report(how: Outcome): void {
     const s = this.sim, H = this.hunt;
-    if (H && foeAt(H)) saveHunt(afterFight(H, { how, carry: s.carry, foe: s.foeState, loot: s.loot, through: s.through }));
+    if (H && foeAt(H)) saveHunt(afterFight(H, { how, carry: s.carry, foe: s.foeState, loot: s.loot, through: s.through, deal: s.deal }));
     this.hunt = null;
   }
   private settle(): void {
@@ -1322,8 +1323,8 @@ export class DuelGame implements MiniGame {
   private allyT = -9;
   private drawFloats(ctx: CanvasRenderingContext2D): void {
     for (const q of this.floats) { const [x, y] = this.toScreen(q.x, q.y), k = q.t / 1.3; ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 2.2); ctx.textAlign = 'center'; ctx.font = `700 ${15 + 5 * Math.max(0, 1 - q.t * 6)}px ${FONT}`; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(4,8,12,0.75)'; const X = clamp(x, 70, this.w - 70), Y = clamp(y - 24 - 26 * k, this.topBar + 90, this.h - 60); ctx.strokeText(q.text, X, Y); ctx.fillStyle = q.col; ctx.fillText(q.text, X, Y); ctx.restore(); }
-    // Kapsel außerhalb des Bilds: Pfeil am Rand mit Restzeit
-    for (const q of this.sim.pods) { const [x, y] = this.toScreen(q.x, q.y); if (x > 16 && x < this.w - 16 && y > this.topBar && y < this.h - 30) continue; const cx = this.w / 2, cy = this.h * 0.45, a = Math.atan2(y - cy, x - cx), k = Math.min((this.w / 2 - 34) / Math.max(0.01, Math.abs(Math.cos(a))), (this.h * 0.28) / Math.max(0.01, Math.abs(Math.sin(a)))), X = cx + Math.cos(a) * k, Y = cy + Math.sin(a) * k, col = q.crate ? AMBER : RED; ctx.save(); ctx.translate(X, Y); ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.font = `700 12px ${TEXT}`; ctx.fillText(`${q.crate ? 'Kiste' : 'Kapsel'} ${Math.ceil(q.t)} s`, 0, 24); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-7, 8); ctx.lineTo(-7, -8); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    // Kapsel: im Bild Name und Restzeit daneben, außerhalb ein Pfeil am Rand
+    for (const q of this.sim.pods) { const [x, y] = this.toScreen(q.x, q.y); if (x > 16 && x < this.w - 16 && y > this.topBar && y < this.h - 30) { ctx.save(); ctx.textAlign = 'center'; ctx.font = `700 13px ${TEXT}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(4,8,12,0.8)'; const n = `${q.crate ? 'Vorräte' : q.mate ? q.mate.name.split(' ')[0] : 'Kapsel'} ${Math.max(0, Math.ceil(q.t))} s`; ctx.strokeText(n, clamp(x, 50, this.w - 50), y + 34); ctx.fillStyle = q.crate ? AMBER : q.t < 8 ? RED : '#dffff8'; ctx.fillText(n, clamp(x, 50, this.w - 50), y + 34); ctx.restore(); continue; } const cx = this.w / 2, cy = this.h * 0.45, a = Math.atan2(y - cy, x - cx), k = Math.min((this.w / 2 - 34) / Math.max(0.01, Math.abs(Math.cos(a))), (this.h * 0.28) / Math.max(0.01, Math.abs(Math.sin(a)))), X = cx + Math.cos(a) * k, Y = cy + Math.sin(a) * k, col = q.crate ? AMBER : RED; ctx.save(); ctx.translate(X, Y); ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.font = `700 12px ${TEXT}`; ctx.fillText(`${q.crate ? 'Kiste' : 'Kapsel'} ${Math.ceil(q.t)} s`, 0, 24); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-7, 8); ctx.lineTo(-7, -8); ctx.closePath(); ctx.fill(); ctx.restore(); }
   }
 
   /** eigenes Schiff: Riss mit vier Schildseiten, Hülle in Prozent, nur ausgefallene Systeme werden bezeichnet */
@@ -1405,7 +1406,7 @@ export class DuelGame implements MiniGame {
     // Waffe: Name des gewählten Bugpaars, Punkte für die drei Paare und den Torpedo
     { const x = rx + (this.quer ? 0 : 14), y = ry - up, W = GUNS[s.gun];
       drawButton(ctx, x, y, 25, 1, W.color, (cx, cy, q, col) => gunIcon(ctx, W.icon, cx, cy, q, col), t);
-      ctx.save(); ctx.textAlign = 'right'; ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = rgba(W.color, 0.95); if (this.quer) ctx.fillText(W.short, x - 32, y + 4); else ctx.fillText(W.short, x + 25, y - 34); ctx.restore();
+      ctx.save(); ctx.textAlign = 'right'; ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = rgba(W.color, 0.95); if (this.quer) ctx.fillText(W.short, x - 32, y + 4); else if (!this.hinting) ctx.fillText(W.short, x + 25, y - 34); ctx.restore();
       const n = s.gear.guns.length; for (let i = 0; i < n; i++) { ctx.fillStyle = i === s.pair ? W.color : 'rgba(150,170,180,0.4)'; ctx.beginPath(); ctx.arc(x + (i - (n - 1) / 2) * 9, y + 32, 2.4, 0, 7); ctx.fill(); }
       // nach dem Wechsel kurz: wofür sie taugt; ebenso, wenn sie gerade fehl am Platz ist
       const f = s.e.shield[facing(s.e, s.p.x, s.p.y)], shut = f > 60 && W.sh < 0.6, wide = f <= 0 && W.hu <= 0.8 && W.icon === 'schild', bad = s.open && (shut || wide);
@@ -1435,7 +1436,7 @@ export class DuelGame implements MiniGame {
         for (const [ok, d] of [[L, -1], [Q, 1]] as const) if (ok) { ctx.beginPath(); ctx.moveTo(cx + d * q * 0.22, cy + q * 0.1); ctx.lineTo(cx + d * q * 0.22, cy - q * 0.95); ctx.stroke(); }
         if (s.order === 'abwehr') { ctx.beginPath(); ctx.arc(cx, cy + q * 0.35, 2.2, 0, 7); ctx.fill(); } else if (s.order === 'nieder') { ctx.beginPath(); ctx.moveTo(cx - q * 0.25, cy + q * 0.35); ctx.lineTo(cx + q * 0.25, cy + q * 0.35); ctx.stroke(); } else { ctx.beginPath(); ctx.moveTo(cx - q * 0.2, cy + q * 0.15); ctx.lineTo(cx + q * 0.2, cy + q * 0.55); ctx.moveTo(cx + q * 0.2, cy + q * 0.15); ctx.lineTo(cx - q * 0.2, cy + q * 0.55); ctx.stroke(); }
       }, t);
-      ctx.save(); ctx.textAlign = 'left'; ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = rgba(col, 0.9); ctx.fillText(`Türme: ${ORDER_NAME[s.order]}`, bx - 25, by - 34 - (this.quer ? 14 : 0)); ctx.restore();
+      ctx.save(); ctx.textAlign = 'left'; ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = rgba(col, 0.9); if (this.quer || !this.hinting) ctx.fillText(`Türme: ${ORDER_NAME[s.order]}`, bx - 25, by - 34 - (this.quer ? 14 : 0)); ctx.restore();
       if (!s.ask && !told && this.t - this.orderT < 2.6) { told = true; this.hint(ctx, ORDER_TEXT[s.order]); }
       this.btns.push({ x: x - 26, y: y - 26, w: 52, h: 52, go: () => this.command() }); }
     // Entern: nur, wenn es gerade geht
@@ -1460,7 +1461,10 @@ export class DuelGame implements MiniGame {
     if (!s.ask && !s.stats.salvos && s.mode !== 'anflug' && !this.radio) this.hint(ctx, this.pc ? 'Linke Maustaste halten lädt die Salve, loslassen feuert' : 'Rechten Stick bis in den Ring: lädt. Loslassen: feuert');
     else if (!s.ask && s.act && !s.act.run && s.stats.salvos < 6 && !this.radio) this.hint(ctx, s.act.kind === 'strahl' ? 'Dauerstrahl: hinter ein Wrack, seitlich weg oder hart treffen, dann reißt er ab' : s.act.kind === 'schere' ? 'Schere: seitlich hinaus, bevor sich die Strahlen schließen' : s.act.kind === 'walze' ? 'Feuerwalze: quer aus den Kreisen herausfahren' : s.act.kind === 'torpedo' ? 'Torpedos: hinter ein Wrack, spät ausweichen oder abschießen' : 'Ausweichen, wenn die Linie rot wird – oder mit voller Salve unterbrechen');
   }
+  /** im Hochformat steht der Hinweis auf der Zeile der Tastennamen, sie weichen ihm solange */
+  private hintAt = -1; private get hinting(): boolean { return this.t - this.hintAt < 0.06; }
   private hint(ctx: CanvasRenderingContext2D, text: string): void {
+    this.hintAt = this.t;
     const y = this.quer ? this.h - 104 : this.h - this.stickR * 2 - 128;
     ctx.save(); ctx.textAlign = 'center'; ctx.font = `600 13px ${TEXT}`;
     const w = ctx.measureText(text).width; if (w > this.w - 40) ctx.font = `600 ${Math.max(10.5, (13 * (this.w - 40)) / w)}px ${TEXT}`;
@@ -1517,7 +1521,7 @@ export class DuelGame implements MiniGame {
   private drawRadio(ctx: CanvasRenderingContext2D, t: number): void {
     const s = this.sim, ask = s.ask, r = this.radio;
     if (!r && !ask) return;
-    const from = ask ? ask.from : r!.from, text = ask ? ask.text : r!.text, side = this.quer && !ask, W = Math.min(this.w - 20, side ? 300 : 430), x = side ? this.safeL + 10 : this.w / 2 - W / 2, rows = ask ? Math.ceil(ask.opts.length / 2) : 0, y = this.quer ? this.topBar + (side ? 4 : 30) : this.topBar + (s.open || s.scene !== 'offen' ? (s.gate ? 84 : 74) : 16), col = from === 'e' ? STEEL : TEAL;
+    const from = ask ? ask.from : r!.from, text = ask ? ask.text : r!.text, side = this.quer && !ask, by = side && s.ally && !s.over ? 152 : 0, W = Math.min(this.w - 20, side ? (by ? 256 : 300) : 430), x = side ? this.safeL + 10 + by : this.w / 2 - W / 2, rows = ask ? Math.ceil(ask.opts.length / 2) : 0, y = this.quer ? this.topBar + (side ? 4 : 30) : this.topBar + (s.open || s.scene !== 'offen' ? (s.gate ? 84 : 74) : 16), col = from === 'e' ? STEEL : TEAL;
     const a = ask ? 1 : Math.min(1, r!.t * 5);
     ctx.save(); ctx.globalAlpha = a; ctx.font = `500 14px ${TEXT}`;
 // wer spricht: Gesicht links, Name darüber; steht der Name schon im Text, fällt er dort weg

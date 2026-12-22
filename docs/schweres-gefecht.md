@@ -126,6 +126,21 @@ Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eig
 - **Schwere Waffen** nur für L-Plätze (`heavy`, `gunsFor`, `tursFor`), Werftwaffe +15 % (`homeK`). Schwere Türme reichen 40 % weiter.
 - Waran gegen Senkblei danach: 16 von 16 (Hülle 66 %), Stufe 5: 10, mit Kampfgruppe 12. Dragon und Cobra je 5.
 
+## Verband und lebendige Jagd (gebaut 22.12.2026)
+
+- **Prisen** (`duelFleet.ts`): Letzte Rate → „Bezahlt“, Richtmaß → „Augenmaß“, Senkblei → „Schwerenot“, je höchstens eine, drei Plätze.
+  Bei der Übergabe wählt man: behalten (und wer sie führt), ausschlachten (ein Beuteteil), ziehen lassen (Schuld). Der Platz des
+  Kommandanten bleibt leer, bei der Schwerenot fehlen zwei. Prisen beginnen mit 45 % Hülle, Schäden bleiben, im Dock +30 % je Gefecht.
+- **Im Gefecht** (`duelAlly.ts`): Flanke (Zange: Schild des Gegners lädt mit Faktor 0,35), Mein Ziel (Doppeltreffer ×1,45, wenn beide in
+  1,3 s dieselbe Seite treffen), Deckung (Windschatten: eigene Schilde laden früher). Zerstört: Kapsel mit 24 s.
+- **Folgen:** wer verschont wurde, kommt einmal bei unter 42 % Hülle; der Frachter aus der Jagd wirft sich dazwischen (Kiste);
+  Kantor wechselt auf die Gegenseite und lässt sich für einen Flicksatz zurückholen.
+- **Geschwader** (`SQUAD`, `SQUADS`): Dragon, Stufe 3, geübt, 12 bis 16 Duelle überstanden, ohne → mit „Bezahlt“: Richtmaß 10/12 → 12/12,
+  Xenon 4/12 → 11/12, Kha’ak 5/16 → 12/12, Senkblei 0/12 → 3/12 (vor der Senkung um 20 %). Stufe 5: 0/12 → 4/12 (Richtmaß).
+- **Jagd** (`duelHunt.ts`): Ziele `HUNT_GOALS` (Richtmaß, Senkblei, Nest mit Unruhe statt Vorsprung). Nach jeder Fahrt ein Zug
+  (`foeMove`): Minen, Plündern, Abwurf, Kopfgeld, Anruf, blinder Passagier, Knistern. Gedächtnis in `flags`, Auflösung in `setupOf`
+  (Gefecht) und `echo` (Fahrtenbuch). `tell` passt Texte an Ziel und lebende Besatzung an.
+
 ## Bewaffnung (gebaut 22.12.2026)
 
 - Drei Bugpaare der Dragon tragen je eine vorhandene Waffe (zwölf zur Wahl). Jede Waffe hat eine

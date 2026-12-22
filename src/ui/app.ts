@@ -17,9 +17,11 @@ import { loadoutFor } from '../minigames/loadout';
 import { GUNS, duelGear, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
 import { setFilmOff } from '../minigames/duelFilm';
-import { togglePart, type PartId } from '../minigames/duelLoot';
+import { GRADE, PARTS, salvage, togglePart, type PartId } from '../minigames/duelLoot';
+import { mendPrize, scrapPrize, setCaptain, setSail, type PrizeId } from '../minigames/duelFleet';
+import type { Job } from '../minigames/duelCrew';
 import { setDuelFoe, setDuelWing, setDuelScene, type FoeId, type Scene } from '../minigames/duelFoe';
-import { CARGO, countHunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
+import { HUNT_GOALS, cargoOf, goalOf, has, countHunt, type GoalId, type Hunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
 import { duelStats, hangarShip } from './duelHangar';
 import { acceptContract } from '../engine/contracts';
 import { defaultTradeRule } from '../engine/economy';
@@ -593,6 +595,11 @@ function refresh(): void {
   renderUI();
 }
 
+/** Ende einer Jagd: Bestwert, Modteile, der große Kristall aus dem Nest */
+function endHunt(h: Hunt): void {
+  countHunt(h); const c = cargoOf(h); if (c) earnParts(c.parts);
+  if (has(h, 'kristall')) { const q = salvage('khaak', 'aufgebracht', Math.random); h.gains.push(q ? `${PARTS[q.id].name} (${GRADE[q.grade - 1].name}) geborgen` : '4 Modteile aus dem Kristall'); if (!q) earnParts(4); saveHunt(h); }
+}
 function toast(text: string, kind: 'info' | 'good' | 'warn' | 'bad' = 'info'): void {
   const host = $('toasts');
   const el = document.createElement('div');
@@ -1702,17 +1709,28 @@ function onClick(e: MouseEvent): void {
       case 'duel-film': setFilmOff(d.n !== '1'); sfx.tick(); refresh(); break;
       case 'duel-foe': setDuelFoe(d.id as FoeId); sfx.tick(); refresh(); break;
       // Die Jagd: Karte, Kurs, Entscheidungen, Gefecht
+      case 'verband-segel': setSail((d.id || null) as PrizeId | null); sfx.dock(); if (ui.modal?.type === 'mgGame') ui.modal = { ...ui.modal, scrap: undefined }; refresh(); break;
+      case 'verband-kapitaen': setCaptain(d.id as Job); sfx.accept(); refresh(); break;
+      // zweimal tippen: erst nachfragen, dann zerlegen
+      case 'verband-schrott': if (ui.modal?.type === 'mgGame') {
+        const id = d.id as PrizeId;
+        if (ui.modal.scrap !== id) { ui.modal = { ...ui.modal, scrap: id }; refresh(); break; }
+        ui.modal = { ...ui.modal, scrap: undefined };
+        if (scrapPrize(id)) { const q = salvage(id, 'aufgebracht', Math.random); sfx.buildDone(); toast(q ? `${PARTS[q.id].name} (${GRADE[q.grade - 1].name}) ausgebaut, dazu 2 Modteile` : 'Zerlegt: 4 Modteile'); earnParts(q ? 2 : 4); }
+        refresh();
+      } break;
       case 'jagd-open': if (ui.modal?.type === 'mgGame') { if (!hunt() || hunt()!.phase === 'ende') saveHunt(newHunt(ui.modal.level, Math.floor(Math.random() * 1e9))); ui.modal = { type: 'duelHunt' }; sfx.open(); refresh(); } break;
       // Schiff vor dem ersten Kurs wechseln: dieselbe Karte, andere Jagd
-      case 'jagd-ship': { const h = hunt(); if (h && !h.route.length) { setDuelShip(d.id as DuelShipId); saveHunt(newHunt(h.level, h.seed, d.id as DuelShipId)); ui.modal = { type: 'duelHunt' }; sfx.dock(); refresh(); } break; }
+      case 'jagd-ziel': { const h = hunt(); if (h && !h.route.length && d.id! in HUNT_GOALS) { saveHunt(newHunt(h.level, h.seed, h.with, d.id as GoalId)); ui.modal = { type: 'duelHunt' }; sfx.dock(); refresh(); } break; }
+      case 'jagd-ship': { const h = hunt(); if (h && !h.route.length) { setDuelShip(d.id as DuelShipId); saveHunt(newHunt(h.level, h.seed, d.id as DuelShipId, goalOf(h))); ui.modal = { type: 'duelHunt' }; sfx.dock(); refresh(); } break; }
       case 'jagd-pick': if (ui.modal?.type === 'duelHunt') { ui.modal = { type: 'duelHunt', pick: Number(d.i) }; sfx.tick(); refresh(); } break;
       case 'jagd-go': { const h = hunt(); if (h) { saveHunt(travel(h, Number(d.i))); ui.modal = { type: 'duelHunt' }; sfx.boost(); refresh(); } break; }
-      case 'jagd-do': { const h = hunt(); if (h) { const n = decide(h, Number(d.i)); saveHunt(n); if (n.phase === 'ende') { countHunt(n); if (n.cargo) earnParts(CARGO[n.cargo].parts); if (n.won) sfx.success(); } else sfx.accept(); refresh(); } break; }
+      case 'jagd-do': { const h = hunt(); if (h) { const n = decide(h, Number(d.i)); if (n.mend) { mendPrize(n.mend); n.mend = undefined; } if (n.phase === 'ende') { endHunt(n); if (n.won) sfx.success(); } else sfx.accept(); saveHunt(n); refresh(); } break; }
       case 'jagd-weiter': { const h = hunt(); if (h) { saveHunt(onward(h)); ui.modal = { type: 'duelHunt' }; refresh(); } break; }
       case 'jagd-patch': { const h = hunt(); if (h) { saveHunt(patch(h)); sfx.buildDone(); refresh(); } break; }
       case 'jagd-hangar': { const h = hunt(); if (h) { ui.modal = { type: 'duelHangar', level: h.level, jagd: true }; refresh(); } break; }
-      case 'jagd-fight': { const h0 = hunt(), h = h0 && prepare(h0, Number(d.i)); if (h) saveHunt(h); if (h) openMinigame('duell', { level: h.level, hunt: true }, () => { const n = hunt(); if (n?.phase === 'ende') { countHunt(n); if (n.cargo) earnParts(CARGO[n.cargo].parts); } refresh(); }); break; }
-      case 'jagd-neu': { const h = hunt(); if (h) { saveHunt(newHunt(h.level, Math.floor(Math.random() * 1e9))); ui.modal = { type: 'duelHunt' }; refresh(); } break; }
+      case 'jagd-fight': { const h0 = hunt(), h = h0 && prepare(h0, Number(d.i)); if (h) saveHunt(h); if (h) openMinigame('duell', { level: h.level, hunt: true }, () => { const n = hunt(); if (n?.phase === 'ende') endHunt(n); refresh(); }); break; }
+      case 'jagd-neu': { const h = hunt(); if (h) { saveHunt(newHunt(h.level, Math.floor(Math.random() * 1e9), undefined, goalOf(h))); ui.modal = { type: 'duelHunt' }; refresh(); } break; }
       // zweimal tippen: erst nachfragen, dann verwerfen
       case 'jagd-stop': if (ui.modal?.type === 'duelHunt') { const lv = hunt()?.level ?? 1; if (ui.modal.stop) { saveHunt(null); ui.modal = { type: 'mgGame', kind: 'duell', level: lv }; } else ui.modal = { ...ui.modal, stop: true }; refresh(); } break;
       case 'jagd-back': ui.modal = { type: 'mgGame', kind: 'duell', level: hunt()?.level ?? 1 }; refresh(); break;

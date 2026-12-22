@@ -55,8 +55,8 @@ it('Gefechtshangar: jeder Platz öffnet Karten für alles, was dort hineinpasst,
 it('Die Jagd: jede Ansicht einer ganzen Jagd ohne Lücken, Halte liegen im Bild und verdecken sich nicht', async () => {
   const { duelHuntView, huntTeaser, foePicker } = await import('../src/ui/duelHuntView');
   const seen = new Set<string>();
-  for (let seed = 1; seed <= 16; seed++) {
-    let h = newHunt(3, seed, (['dragon', 'mamba', 'cobra', 'sturmfregatte'] as const)[seed % 4]);
+  for (let seed = 1; seed <= 36; seed++) {
+    let h = newHunt(3, seed, (['dragon', 'mamba', 'cobra', 'sturmfregatte'] as const)[seed % 4], (['richtmass', 'senkblei', 'nest'] as const)[seed % 3]);
     const look = (pick?: number) => {
       saveHunt(h); const html = duelHuntView({ pick }) + huntTeaser() + foePicker(); seen.add(h.phase);
       expect(html).not.toMatch(/undefined|NaN|\[object|src=""/);
@@ -73,5 +73,12 @@ it('Die Jagd: jede Ansicht einer ganzen Jagd ohne Lücken, Halte liegen im Bild 
     look();
   }
   saveHunt(null);
-  expect([...seen].sort()).toEqual(['ende', 'folge', 'halt', 'karte']);
+  expect([...seen].sort()).toEqual(['ende', 'ereignis', 'folge', 'halt', 'karte']);
+});
+
+it('Verband im Dock: leer, belegt, mit Schulden, Rückfrage vor dem Zerlegen', async () => {
+  const { fleetHtml, fleetLine } = await import('../src/ui/duelFleetView'), { saveFleet, fleet } = await import('../src/minigames/duelFleet'), was = fleet();
+  saveFleet({ ships: [], sail: null, captain: 'steuer', debts: ['rate'], lost: 2 }); expect(fleetHtml()).toContain('Das Dock ist leer'); expect(fleetHtml()).toContain('Kantor'); expect(fleetLine()).toBe('');
+  saveFleet({ ships: [{ id: 'rate', hull: 0.5, xp: 1 }, { id: 'senkblei', hull: 0.2, xp: 0 }, { id: 'richtmass', hull: 1, xp: 3 }], sail: 'senkblei', captain: 'maschine', debts: [], lost: 0 });
+  const html = fleetHtml('rate'); expect(html).not.toMatch(/undefined|NaN|\[object|src=""/); expect(html.match(/fl-card /g)).toHaveLength(3); expect(html).toContain('Wirklich zerlegen?'); expect(html).toContain('Schwerenot'); expect(fleetLine()).toContain('20 %'); saveFleet(was);
 });
