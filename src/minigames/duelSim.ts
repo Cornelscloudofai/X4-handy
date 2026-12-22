@@ -10,7 +10,7 @@ import { FOES, type Carry, type Foe, type FoeSay, type Scene, type Setup, type W
 import { DUEL_M, DUEL_SHIPS, SPECIAL, sizeOf, type DuelShipDef } from './duelShip';
 import type { ModStat, ModStats } from './mods';
 import { NO_PAST, type DuelPast } from './duelMemory';
-import { DATA, GOALS, ION_OFF, JOBS, JOB_NAME, SYS_NAME, type Goal3, type Job, type Mate } from './duelCrew';
+import { DATA, GOALS, ION_OFF, JOBS, JOB_NAME, SYS_NAME, type Goal3, type Job, type Mate, jobOf } from './duelCrew';
 import { coverHit, makeWreck, pushOut, wreckAt, wreckGap, type Wreck } from './cover';
 
 export type Who = 'p' | 'e';
@@ -96,14 +96,14 @@ export type DEvent =
   | { t: 'dodge'; who: Who; x: number; y: number; dx: number; dy: number }
   | { t: 'charged' } | { t: 'dud' }
   | { t: 'repair'; ok: boolean }
-  | { t: 'say'; from: 'e' | 'crew'; text: string; hot?: boolean }
+  | { t: 'say'; from: 'e' | 'crew'; text: string; hot?: boolean; /** wer von der Besatzung spricht */ job?: Job }
   | { t: 'ask'; id: AskId }
   | { t: 'jump' } | { t: 'dead'; who: Who } | { t: 'end'; how: Outcome };
 
 /** Funk mit Antwortwahl */
 export type AskId = 'anruf' | 'ergeben' | 'loesegeld' | 'flicken' | 'entern' | 'wer' | 'weiter' | 'feuer' | 'reaktor';
 /** from crew: Frage der eigenen Besatzung – solange sie offen ist, läuft die Zeit stark verlangsamt */
-export interface Ask { id: AskId; from: 'e' | 'crew'; left: number; max: number; text: string; opts: string[] }
+export interface Ask { id: AskId; from: 'e' | 'crew'; left: number; max: number; text: string; opts: string[]; /** wer fragt */ job?: Job }
 /** laufendes Entern: Ziel, wer führt, Fortschritt; f, r: Lage der Dragon am Rumpf der Richtmaß */
 export interface Board { goal: Goal3; who: Mate; t: number; dur: number; asked: boolean; f: number; r: number; shot: number }
 /** Mine: liegt still, zündet kurz nach dem Annähern; fuse: Rest bis zur Zündung (−1 = scharf, nicht ausgelöst) */
@@ -496,7 +496,7 @@ export class DuelSim {
     this.question('entern', 'Wir liegen längsseits, ihr Antrieb steht. Wohin soll das Enterkommando?', GOALS.map((g) => (g.id === 'daten' ? this.foe.loot.text : g.text)));
     return true;
   }
-  private question(id: AskId, text: string, opts: string[]): void { this.ask = { id, from: 'crew', left: 8, max: 8, text, opts }; this.events.push({ t: 'ask', id }); }
+  private question(id: AskId, text: string, opts: string[]): void { this.ask = { id, from: 'crew', left: 8, max: 8, text, opts, job: this.board && id === 'weiter' ? this.board.who.job : this.speaker(id === 'entern' || id === 'wer' ? 'Fest.' : id === 'flicken' ? 'Reparatur' : text) }; this.events.push({ t: 'ask', id }); }
 
   answer(i: number): void {
     const a = this.ask;
@@ -648,11 +648,16 @@ export class DuelSim {
     const text = from === 'e' ? this.foe.say[k as FoeSay] : CREW_SAY[k as keyof typeof CREW_SAY];
     if (!text) return;
     this.said.add(k); this.sayT = this.t;
-    this.events.push({ t: 'say', from, text: this.named(text), hot });
+    this.events.push({ t: 'say', from, text: this.named(text), hot, ...(from === 'crew' ? { job: this.speaker(text) } : {}) });
   }
   /** Funk nennt das Schiff beim Namen, das wirklich da ist */
   private named(text: string): string { return text.replace(/Split-Korvette/g, `Split-${this.me.role}`).replace(/Dragon/g, this.me.name); }
-  private crew(text: string): void { this.events.push({ t: 'say', from: 'crew', text }); }
+  private crew(text: string): void { this.events.push({ t: 'say', from: 'crew', text, job: this.speaker(text) }); }
+  /** wer eine Meldung macht: der Genannte, sonst der zuständige Platz; Tote schweigen */
+  private speaker(text: string): Job {
+    const named = this.mates.find((m) => m.state !== 'tot' && text.startsWith(m.name) && !/ ist tot| verletzt/.test(text)), want = named?.job ?? jobOf(text);
+    return this.mate(want).state !== 'tot' ? want : (this.mates.find((m) => m.state !== 'tot')?.job ?? 'funk');
+  }
 
   // ---------- Ablauf ----------
 

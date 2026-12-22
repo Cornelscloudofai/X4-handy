@@ -16,6 +16,7 @@ import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
 import { GUNS, duelGear, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
+import { setFilmOff } from '../minigames/duelFilm';
 import { togglePart, type PartId } from '../minigames/duelLoot';
 import { setDuelFoe, setDuelWing, setDuelScene, type FoeId, type Scene } from '../minigames/duelFoe';
 import { CARGO, countHunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
@@ -1698,6 +1699,7 @@ function onClick(e: MouseEvent): void {
       case 'duel-ship': if (ui.modal?.type === 'duelHangar') { setDuelShip(d.id as DuelShipId); ui.modal = { ...ui.modal, slot: undefined, prev: undefined }; sfx.dock(); refresh(); } break;
       case 'duel-scene': setDuelScene(d.id as Scene); sfx.tick(); refresh(); break;
       case 'duel-wing': setDuelWing(Number(d.n)); sfx.tick(); refresh(); break;
+      case 'duel-film': setFilmOff(d.n !== '1'); sfx.tick(); refresh(); break;
       case 'duel-foe': setDuelFoe(d.id as FoeId); sfx.tick(); refresh(); break;
       // Die Jagd: Karte, Kurs, Entscheidungen, Gefecht
       case 'jagd-open': if (ui.modal?.type === 'mgGame') { if (!hunt() || hunt()!.phase === 'ende') saveHunt(newHunt(ui.modal.level, Math.floor(Math.random() * 1e9))); ui.modal = { type: 'duelHunt' }; sfx.open(); refresh(); } break;

@@ -16,7 +16,7 @@ await build({ root, configFile: false, logLevel: 'error', build: { outDir: tmp, 
 const botJs = readFileSync(`${tmp}/bot.js`, 'utf8');
 rmSync(tmp, { recursive: true, force: true });
 const browser = await chromium.launch(launchOpts());
-const page = await browser.newPage({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: arg('dpr', 2), hasTouch: true, isMobile: true });
+const page = await browser.newPage({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: arg('dpr', 2), hasTouch: true, isMobile: true }); await page.addInitScript(() => { try { localStorage.setItem('x4-sektorbau-duell-film', 'aus'); } catch { /* ohne Speicher */ } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

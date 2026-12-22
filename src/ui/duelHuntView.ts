@@ -5,7 +5,9 @@ import { FISH, duelGear, duelShip } from '../minigames/duelGear';
 import { DUEL_SHIPS, DUEL_SHIP_IDS, SPECIAL } from '../minigames/duelShip';
 import type { Odds } from '../minigames/duelShip';
 import type { SysId } from '../minigames/duelSim';
-import { JOB_NAME, JOBS, SYS_NAME } from '../minigames/duelCrew';
+import { faceHtml, slug } from '../render/portraits';
+import { filmOff } from '../minigames/duelFilm';
+import { JOB_COLOR, JOB_NAME, JOBS, SYS_NAME } from '../minigames/duelCrew';
 import { duelPast } from '../minigames/duelMemory';
 import { CARGO, HUNT_STYLE, STOP_SUB, lateAt, canPatch, choices, escortOf, foeAt, gainOf, hunt, huntShip, huntBest, readyList, readyOf, stopAt, stopText, type Hunt, type Stop, type StopKind } from '../minigames/duelHunt';
 import { spriteUrl } from '../render/shipArt';
@@ -63,7 +65,7 @@ function ship(h: Hunt): string {
   const cell = (k: string, v: string, cls = '') => `<span class="${cls}"><small>${k}</small><b>${v}</b></span>`;
   return `<div class="jd-ship"><div class="jd-hull ${hull < 35 ? 'low' : hull < 70 ? 'mid' : ''}"><small>Hülle</small><div><b style="width:${hull}%"></b></div><em>${hull} %</em></div>
     <div class="jd-cells">${cell('Flicksätze', String(s.kits))}${me.missiles ? cell(K.short, String(Math.round(s.mis * K.stock))) : ''}${me.torps ? cell('Torpedos', String(s.torp)) : cell('Fähigkeit', SPECIAL[me.special].short)}
-      <span><small>Besatzung</small><b class="jd-crew">${JOBS.map((j, i) => `<i class="${s.hurt[i] ? 'hurt' : ''}" title="${esc(crew[i].name)}, ${JOB_NAME[j]}${s.hurt[i] ? ', verletzt' : ''}"></i>`).join('')}</b></span></div>
+      <span><small>Besatzung</small><b class="jd-crew">${JOBS.map((j, i) => faceHtml({ id: slug(crew[i].name), kind: 'split', color: JOB_COLOR[j] }, esc(`${crew[i].name}, ${JOB_NAME[j]}${s.hurt[i] ? ', verletzt' : ''}`), s.hurt[i] ? 'hurt' : '')).join('')}</b></span></div>
     ${bad.length || canPatch(h) ? `<div class="jd-bad"><span>${bad.length ? bad.map(([id, v]) => `${SYS_NAME[id]} ${v <= 0 ? 'ausgefallen' : 'angeschlagen'}`).join(', ') : 'Hülle beschädigt'}</span>${canPatch(h) ? `<button class="btn small" ${act('jagd-patch')}>${icon('wrench', 15)}Flicken</button>` : ''}</div>` : ''}</div>`;
 }
 
@@ -123,5 +125,5 @@ const ODDS_CLS: Record<Odds, string> = { überlegen: 'hi', ausgeglichen: 'eq', g
 /** Gegner für das einzelne Gefecht */
 export function foePicker(): string {
   const cur = duelFoe(), me = duelShip(), wing = duelWing(), at = canScene(me, duelScene()) ? duelScene() : 'offen';
-  return `<div class="dh-foes">${FOE_IDS.map((id) => { const f = FOES[id]; return `<button class="${id === cur ? 'on' : ''}" ${act('duel-foe', { id })} aria-pressed="${id === cur}"><img src="${spriteUrl(ART[id]) ?? ''}" alt=""><b>${esc(f.name)} <i class="odds o-${ODDS_CLS[oddsOf(me, id, wing)]}">${oddsOf(me, id, wing)}</i></b><small>${esc(f.sub)}</small></button>`; }).join('')}</div><div class="dh-wing"><span><b>Begleitung</b><small>${wing === GROUP ? esc(groupText(cur)) : 'Jäger oder gemischte Gruppe'}</small></span>${[0, 2, 4, GROUP].map((n) => `<button class="${n === wing ? 'on' : ''}" ${act('duel-wing', { n })} aria-pressed="${n === wing}">${n === GROUP ? 'Gruppe' : n || 'keine'}</button>`).join('')}</div>${cur === 'richtmass' ? `<div class="dh-scenes">${SCENES.map((q) => { const ok = canScene(me, q.id); return `<button class="${q.id === at ? 'on' : ''}" ${ok ? act('duel-scene', { id: q.id }) : 'disabled'} aria-pressed="${q.id === at}"><b>${q.name}</b><small>${ok ? q.text : `Dafür ist der ${DUEL_SHIPS[me].name} zu langsam`}</small></button>`; }).join('')}</div>` : ''}`;
+  return `<div class="dh-foes">${FOE_IDS.map((id) => { const f = FOES[id]; return `<button class="${id === cur ? 'on' : ''}" ${act('duel-foe', { id })} aria-pressed="${id === cur}"><img src="${spriteUrl(ART[id]) ?? ''}" alt=""><b>${esc(f.name)} <i class="odds o-${ODDS_CLS[oddsOf(me, id, wing)]}">${oddsOf(me, id, wing)}</i></b><small>${esc(f.sub)}</small></button>`; }).join('')}</div><div class="dh-wing"><span><b>Begleitung</b><small>${wing === GROUP ? esc(groupText(cur)) : 'Jäger oder gemischte Gruppe'}</small></span>${[0, 2, 4, GROUP].map((n) => `<button class="${n === wing ? 'on' : ''}" ${act('duel-wing', { n })} aria-pressed="${n === wing}">${n === GROUP ? 'Gruppe' : n || 'keine'}</button>`).join('')}</div><div class="dh-wing dh-film"><span><b>Kamerafahrt</b><small>vor dem Gefecht, beim ersten Mal ganz, danach kurz</small></span>${[1, 0].map((n) => `<button class="${!!n !== filmOff() ? 'on' : ''}" ${act('duel-film', { n })} aria-pressed="${!!n !== filmOff()}">${n ? 'an' : 'aus'}</button>`).join('')}</div>${cur === 'richtmass' ? `<div class="dh-scenes">${SCENES.map((q) => { const ok = canScene(me, q.id); return `<button class="${q.id === at ? 'on' : ''}" ${ok ? act('duel-scene', { id: q.id }) : 'disabled'} aria-pressed="${q.id === at}"><b>${q.name}</b><small>${ok ? q.text : `Dafür ist der ${DUEL_SHIPS[me].name} zu langsam`}</small></button>`; }).join('')}</div>` : ''}`;
 }

@@ -6,7 +6,8 @@ import { MINI_INFO, MINI_KINDS, dailyOpts, goalsOf, mutatorsOf, type MiniKind } 
 import { SHIPS, controlMode, loadout, loadoutLabel } from '../minigames/loadout';
 import { MISSIONS, MISSION_IDS, recordKey, type Mission } from '../minigames/missions';
 import { duelPast } from '../minigames/duelMemory';
-import { DATA, JOB_DOES, JOB_NAME } from '../minigames/duelCrew';
+import { DATA, JOB_COLOR, JOB_DOES, JOB_NAME } from '../minigames/duelCrew';
+import { faceHtml, slug } from '../render/portraits';
 import { duelTeaser } from './duelHangar';
 import { foePicker, huntTeaser } from './duelHuntView';
 import { modState } from '../minigames/mods';
@@ -21,7 +22,7 @@ import { artPic, artStyle } from './menuArt';
 function duelHtml(): string {
   const q = duelPast(), xp = (n: number) => (n ? `${n} ${n === 1 ? 'Gefecht' : 'Gefechte'} überstanden${n >= 3 ? ' (eingespielt)' : ''}` : 'neu an Bord');
   const arms = `<div class="section"><h3>Gegner im Einzelgefecht</h3>${foePicker()}</div><div class="section"><h3>Mehrere Gefechte</h3>${huntTeaser()}</div><div class="section"><h3>Bewaffnung</h3>${duelTeaser()}</div>`;
-  const crew = arms + `<div class="section"><h3>Besatzung</h3><div class="box rows">${q.crew.mates.map((m) => `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${esc(m.name)}</div><div class="sub">${JOB_NAME[m.job]}: ${JOB_DOES[m.job]}</div></div><span class="small muted">${xp(m.xp)}</span></div>`).join('')}</div>
+  const crew = arms + `<div class="section"><h3>Besatzung</h3><div class="crew-cards">${q.crew.mates.map((m) => `<div class="crew-card">${faceHtml({ id: slug(m.name), kind: 'split', color: JOB_COLOR[m.job] }, m.name)}<b>${esc(m.name)}</b><em style="color:${JOB_COLOR[m.job]}">${JOB_NAME[m.job]}</em><small>${JOB_DOES[m.job]}</small><small class="muted">${xp(m.xp)}</small></div>`).join('')}</div>
     ${q.crew.fallen.length ? `<p class="small muted" style="margin:8px 0 0">Gefallen: ${q.crew.fallen.map(esc).join(', ')}</p>` : ''}</div>`;
   const n = Math.min(q.data, DATA.length);
   return crew + (n ? `<div class="section"><h3>Aus ihren Datenkernen · ${n} von ${DATA.length}</h3><div class="box rows">${DATA.slice(0, n).map((d) => `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${esc(d.title)}</div><div class="sub wrap">${esc(d.text)}</div></div></div>`).join('')}</div></div>` : '');

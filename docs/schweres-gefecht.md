@@ -76,7 +76,7 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 2. **Gegner mit eigener Art** als Stationen der Jagd (siehe `ideen.md`): Xenon P und Piratenfregatte
    Letzte Rate gebaut (`duelFoe.ts`, auch einzeln wählbar), Kha’ak-Korvette offen.
 3. **Notlagen:** höchstens eine je Gefecht (Feuer, Reaktorleck, zweites Schiff), wenige Sekunden, jede Lösung kostet etwas.
-4. **Inszenierung:** Kamerafahrt beim Anflug, Zeitlupe beim entscheidenden Treffer, Entern als gemalte Szene, Porträts der
+4. **Inszenierung (Vorspann, Funkgesichter, Zeitlupe gebaut; Bilder fehlen):** Kamerafahrt beim Anflug, Zeitlupe beim entscheidenden Treffer, Entern als gemalte Szene, Porträts der
    vier Besatzungsmitglieder (Bilder vom Nutzer, Prompts von uns).
 5. **Beute:** Teile aus gekaperten Schiffen einbauen, jedes mit Vorteil und Nachteil.
 

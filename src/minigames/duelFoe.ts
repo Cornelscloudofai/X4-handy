@@ -4,6 +4,7 @@
  */
 import type { ActKind, Mood, SysId } from './duelSim';
 import type { ModStats } from './mods';
+import type { Face } from '../render/portraits';
 import { sizeOf, type DuelShipId, type Odds } from './duelShip';
 
 export type FoeId = 'richtmass' | 'rate' | 'xenon' | 'senkblei' | 'khaak';
@@ -21,6 +22,7 @@ const H_BOOT: Wing = { kind: 'boot', art: 'heg-korvette', name: 'Korvette Winkel
 export type FoeSay = 'anruf' | 'respekt' | 'gereizt' | 'offen' | 'ersterTreffer' | 'seite' | 'loesen' | 'unterbrochen' | 'antrieb' | 'bug' | 'rammen' | 'flucht' | 'sprungWeg' | 'ergeben' | 'verrat' | 'liest' | 'gestoert' | 'loesegeld' | 'alarm' | 'warte' | 'tor' | 'liegt' | 'notantrieb';
 
 export interface Foe {
+  /** Tafel im Vorspann: Klasse, Besatzung; Gesicht im Funk und wer spricht */ cls: string; souls: string; face: Face; who: string;
   id: FoeId; name: string; /** „der …“ (Wesfall) */ der: string; /** Anzeige im Gefecht */ plate: string; /** Zeile in Listen */ sub: string; intro: string;
   /** Bilder: Fraktion, Schiff und Türme (shipArt), Turmgröße (Anteil des Schiffsbilds), Farbe von Schild, Geschossen und Trümmern */
   side: 'pirat' | 'xenon' | 'heg' | 'khaak'; art: string; turret: string; turR: number; shield: string; shot: string; plasma: string; scrap: string;
@@ -45,6 +47,7 @@ export interface Foe {
 
 export const FOES: Record<FoeId, Foe> = {
   richtmass: {
+    cls: 'Korvette der Hegemonie', souls: '41 Leute', who: 'Kommandant', face: { id: 'kommandant-richtmass', kind: 'mensch', color: '#8fb8ff' },
     id: 'richtmass', name: 'Richtmaß', der: 'der Richtmaß', plate: 'RICHTMASS', sub: 'Korvette der Hegemonie. Liest dich, täuscht an, lernt aus jedem Gefecht',
     intro: 'Eine einzelne Korvette der Hegemonie, 150 Meter lang. Beide Schiffe haben vier Schildseiten und Systeme, die ausfallen. Es gibt keine Wellen und kein Dauerfeuer: Jede Salve wird geladen, jeder Angriff der Richtmaß kündigt sich an.',
     side: 'heg', art: 'heg-korvette', turret: 'turret-splitter', turR: 0.0433, shield: '#8fb8ff', shot: '#cfe0ff', plasma: '#7fb0ff', scrap: '#8a909c',
@@ -82,6 +85,7 @@ export const FOES: Record<FoeId, Foe> = {
     loot: { name: 'Datenkern', text: 'Datenkern: Fund mitnehmen' },
   },
   rate: {
+    cls: 'Piratenfregatte', souls: '19 Mann, ein Hund', who: 'Bo Kantor', face: { id: 'bo-kantor', kind: 'mensch', color: '#ffa04a' },
     id: 'rate', name: 'Letzte Rate', der: 'der Letzten Rate', plate: 'LETZTE RATE', sub: 'Piratenfregatte. Feilscht, setzt sich früh ab und springt, sobald es teuer wird',
     intro: 'Die Letzte Rate gehört Bo Kantor, neunzehn Mann und einem Hund. Sie ist schneller als die Richtmaß und schwächer gepanzert. Steht es schlecht, bietet Kantor Lösegeld an und lädt nebenbei den Sprungantrieb. Wer sie haben will, muss sie festhalten.',
     side: 'pirat', art: 'boss-mini', turret: 'turret', turR: 0.052, shield: '#ffb070', shot: '#ffd0a0', plasma: '#ff9a4a', scrap: '#8a6a48',
@@ -113,6 +117,7 @@ export const FOES: Record<FoeId, Foe> = {
     loot: { name: 'Laderaum', text: 'Laderaum: Beute mitnehmen' },
   },
   xenon: {
+    cls: 'Xenon-Korvette', souls: 'niemand an Bord', who: 'Xenon P', face: { id: 'xenon', kind: 'xenon', color: '#ff6a5a' },
     id: 'xenon', name: 'Xenon P', der: 'des Xenon P', plate: 'XENON P', sub: 'Antwortet nicht, gibt nicht auf. Schaden allein bringt ihn nicht aus dem Tritt',
     intro: 'Ein einzelner Xenon P auf Patrouille. Er beantwortet keinen Funkspruch, setzt sich nicht ab und gibt nicht auf. Eine volle Salve unterbricht seine Angriffe nicht. Das schaffen nur ein zerstörtes System, eine Störrakete, ein Torpedo oder ein Wrack, das ihn rammt.',
     side: 'xenon', art: 'p', turret: 'turret-laser', turR: 0.034, shield: '#ff6a5a', shot: '#ff8a7a', plasma: '#ff5a4a', scrap: '#4c4c54',
@@ -126,6 +131,7 @@ export const FOES: Record<FoeId, Foe> = {
     crew: false, opts: ['', ''], say: {}, loot: { name: '', text: '' },
   },
   khaak: {
+    cls: 'Korvette der Kha’ak', souls: 'Besatzung unbekannt', who: 'Kha’ak', face: { id: 'khaak', kind: 'khaak', color: '#c77dff' },
     id: 'khaak', name: 'Kha’ak-Korvette', der: 'der Kha’ak-Korvette', plate: 'KHA’AK', sub: 'Drei Kristalle, ein Dauerstrahl. Springt dir in den Rücken',
     intro: 'Eine einzelne Kha’ak-Korvette, 60 Meter Kristall. Sie schießt nicht, sie schneidet: Ihr Strahl folgt dir zwei Sekunden lang, und ihre Schere schließt sich von beiden Seiten. Ein Wrack zwischen euch hält beides auf, ein harter Treffer reißt den Strahl ab. Ist sie bedrängt, springt sie hinter dich. Das Flimmern verrät, wohin.',
     side: 'khaak', art: 'kk', turret: '', turR: 0, shield: '#c77dff', shot: '#e0b0ff', plasma: '#c77dff', scrap: '#4a3a58',
@@ -140,6 +146,7 @@ export const FOES: Record<FoeId, Foe> = {
     crew: false, opts: ['', ''], say: {}, loot: { name: '', text: '' },
   },
   senkblei: {
+    cls: 'Fregatte der Hegemonie', souls: '180 Leute', who: 'Kommandant', face: { id: 'kommandant-senkblei', kind: 'mensch', color: '#8fb8ff' },
     id: 'senkblei', name: 'Senkblei', der: 'der Senkblei', plate: 'SENKBLEI', sub: 'Fregatte der Hegemonie, 420 Meter. Schwere Rohre, dicker Schild, dreht wie ein Berg',
     intro: 'Die Senkblei ist fast dreimal so lang wie die Richtmaß. Ihre zwei Bugrohre treffen hart, ihre schweren Türme decken beide Seiten. Dafür dreht sie langsam: Wer an ihrem Heck bleibt, sieht von den Bugrohren nichts. Für einen Waran ein ebenbürtiger Gegner, für alles Kleinere ein Wagnis.',
     side: 'heg', art: 'heg-fregatte', turret: 'turret-splitter', turR: 0.024, shield: '#8fb8ff', shot: '#dfe9ff', plasma: '#7fb0ff', scrap: '#8a909c',

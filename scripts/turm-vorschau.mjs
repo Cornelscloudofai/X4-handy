@@ -9,6 +9,7 @@ const out = process.argv[2], arg = (k, d) => { const i = process.argv.indexOf(`-
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: Number(arg('dpr', 2)), hasTouch: true, isMobile: true });
+await page.addInitScript(() => { try { localStorage.setItem('x4-sektorbau-duell-film', 'aus'); } catch { /* ohne Speicher */ } });
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 await page.goto(await distUrl()); await page.waitForTimeout(700); await page.click('text=Loslegen'); await page.waitForTimeout(400);
 for (const id of arg('nur', 'flak,hetzer,neutron,plasma').split(',')) {

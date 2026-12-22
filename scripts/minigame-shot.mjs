@@ -7,7 +7,7 @@ import { playSim, simTab } from './simNav.mjs';
 const out = process.argv[2];
 const width = Number(process.argv[3] ?? 390);
 const browser = await chromium.launch(launchOpts());
-const page = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+const page = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); await page.addInitScript(() => { try { localStorage.setItem('x4-sektorbau-duell-film', 'aus'); } catch { /* ohne Speicher */ } });
 const errors = [];
 const fail = (msg) => errors.push(msg);
 page.on('pageerror', (e) => errors.push(String(e)));

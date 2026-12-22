@@ -7,6 +7,10 @@ export const SYS_NAME: Record<SysId, string> = { bug: 'Bugkanonen', turmL: 'Back
 export type Job = 'geschuetz' | 'maschine' | 'steuer' | 'funk';
 export const JOBS: Job[] = ['geschuetz', 'maschine', 'steuer', 'funk'];
 export const JOB_NAME: Record<Job, string> = { geschuetz: 'Geschütze', maschine: 'Maschine', steuer: 'Steuer', funk: 'Funk' };
+/** Farbe des Platzes im Funk */
+export const JOB_COLOR: Record<Job, string> = { geschuetz: '#ffc070', maschine: '#ff9a6a', steuer: '#7fd8ff', funk: '#6fe0d0' };
+/** wer eine Meldung ohne Namen macht: am Inhalt erkannt, sonst der Funk */
+export const jobOf = (text: string): Job => (/Kanal|Kanäle|Kennung|flimmert|Jäger|gesehen|Finte|Störrakete/i.test(text) ? 'funk' : /Schild|Generator|Reaktor|Druck|Feuer (aus|ist)|Reparatur|Antrieb ist|Flicksatz|Kristall|Schotten/i.test(text) ? 'maschine' : /Torpedo|Salve|Rohre|saß|turm |Bugkanonen|abschießen|Jetzt ran|Schießt|aufs Heck/i.test(text) ? 'geschuetz' : /Kurs|quer|Heck|legen ab|Fest\.|Wrack|Schub|dreh/i.test(text) ? 'steuer' : 'funk');
 /** was ein Platz bewirkt (fürs Menü) */
 export const JOB_DOES: Record<Job, string> = { geschuetz: 'lädt die Salve', maschine: 'hält Schilde und Reparatur', steuer: 'dreht das Schiff, Ausweichstoß', funk: 'liest die Absichten des Gegners' };
 export type MateState = 'ok' | 'verletzt' | 'tot';

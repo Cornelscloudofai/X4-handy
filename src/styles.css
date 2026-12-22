@@ -2438,3 +2438,12 @@ body.cine-on .cine-bar { transform: none; }
 .jd-ships img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7)); } .jd-ships b { font-size: 13.5px; }
 .jd-ships .on { border-color: var(--teal); background: rgba(63, 224, 197, 0.12); box-shadow: 0 0 12px var(--teal-glow); }
 .jd-lead b { white-space: nowrap; }
+/* Porträts der Besatzung */
+.face { position: relative; display: block; aspect-ratio: 1; overflow: hidden; border-radius: 12%; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); background: radial-gradient(circle at 62% 34%, color-mix(in srgb, var(--c) 62%, #060b11), color-mix(in srgb, var(--c) 20%, #060b11) 45%, #060b11 78%); }
+.face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; } .face svg { width: 100%; height: 100%; }
+.face.hurt { border-color: var(--amber); box-shadow: 0 0 8px var(--amber-glow, rgba(255, 181, 71, 0.5)); }
+.crew-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.crew-card { display: grid; align-content: start; gap: 2px; padding: 8px 8px 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(9, 22, 34, 0.8); }
+.crew-card b { margin-top: 6px; font-size: 15px; } .crew-card em { font-style: normal; font-size: 13px; font-weight: 600; } .crew-card small { font-size: 12.5px; line-height: 1.3; color: var(--text-2); }
+.jd-crew .face { width: 26px; border-radius: 6px; } .jd-crew { height: 28px; }
+.dh-film { grid-template-columns: 1fr 58px 58px; }

@@ -9,7 +9,11 @@ import { FOES, FOE_IDS, GROUP, canScene, groupText, wingSetup } from '../src/min
 import { LTURRET_IDS, MISSILE_IDS, TURRET_IDS, WEAPON_IDS, X4_LENGTH } from '../src/minigames/loadout';
 import { ENEMY_X4 } from '../src/minigames/shooterData';
 import type { ModStats } from '../src/minigames/mods';
+import { DuelFilm, setFilmOff } from '../src/minigames/duelFilm';
+import { slug } from '../src/render/portraits';
 import { bot, play } from './duelBot';
+
+const NEW_CREW_SLUGS = CREW.mates.map((m) => slug(m.name));
 
 const still: DInput = { mx: 0, my: 0, aim: null, charge: false };
 /** Seitenbatterien schweigen */
@@ -443,6 +447,24 @@ describe('Schweres Gefecht', () => {
       expect(duelMods('mamba').regen).toBeCloseTo(0.6); expect(duelMods('mamba').shield).toBeCloseTo(-0.12); togglePart('mamba', 'spule'); expect(duelMods('mamba').regen ?? 0).toBe(0);
       togglePart('dragon', 'kern'); expect(fitted('dragon')).toEqual([]); expect([partFits('kern', 'mamba'), partFits('lader', 'cobra'), partFits('lader', 'mamba')]).toEqual([false, false, true]);
     } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete (globalThis as { localStorage?: unknown }).localStorage; }
+  });
+
+  it('Vorspann: Kamera bleibt gültig und endet auf der Gefechtseinstellung, beim zweiten Mal kurz, abschaltbar', () => {
+    const store: Record<string, string> = {}, had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage'); Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; }, removeItem: (k: string) => { delete store[k]; } }, configurable: true });
+    try {
+      for (const foe of FOE_IDS) {
+        const s = new DuelSim(3, 5, NO_PAST, DEFAULT_GEAR, { foe }), a = DuelFilm.start(foe)!, b = DuelFilm.start(foe)!, end = { x: 11, y: 22, z: 0.6 }; expect([a.full, b.full], foe).toEqual([true, false]);
+        for (const f of [a, b]) { let last = f.cam(s.p, s.e, 844, end); for (; !f.done; f.t += 1 / 60) { const c = f.cam(s.p, s.e, 844, end); expect([c.x, c.y, c.z].every(Number.isFinite)).toBe(true); expect(c.z).toBeGreaterThan(0.15); expect(c.z).toBeLessThan(3.2); expect(Math.hypot(c.x - last.x, c.y - last.y), `${foe} Sprung bei ${f.t.toFixed(2)}`).toBeLessThan(90); last = c; } const c = f.cam(s.p, s.e, 844, end); expect(Math.hypot(c.x - 11, c.y - 22)).toBeLessThan(1); expect(c.z).toBeCloseTo(0.6, 2); }
+      }
+      setFilmOff(true); expect(DuelFilm.start('rate')).toBeNull(); setFilmOff(false); const f = DuelFilm.start('rate')!; expect(f.full).toBe(true); f.skip(); expect(f.t).toBe(f.cut[2]);
+    } finally { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete (globalThis as { localStorage?: unknown }).localStorage; }
+  });
+
+  it('Besatzung spricht mit Namen: der Genannte oder der zuständige Platz, Tote schweigen', () => {
+    const s = setup(), q = s as unknown as { crew(t: string): void }, say = (t: string) => { s.events.length = 0; q.crew(t); const e = s.events[0]; return e.t === 'say' ? e.job : null; }, m = s.mate('steuer');
+    expect([say('Reaktor läuft wieder rund. Volle Leistung.'), say('Das war der letzte Torpedo.'), say(`${m.name}: Wir kommen zurück.`), say('Nur Knistern auf allen Kanälen.')]).toEqual(['maschine', 'geschuetz', 'steuer', 'funk']);
+    s.mate('maschine').state = 'tot'; expect(say('Reaktor läuft wieder rund.')).not.toBe('maschine');
+    for (const n of ['orrek-zhin', 'vaska-zhin']) expect(NEW_CREW_SLUGS).toContain(n);
   });
 
   it('Notlagen: höchstens eine, jede Antwort hat ihren Preis', () => {

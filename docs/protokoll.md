@@ -59,6 +59,19 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Inszenierung: Vorspann, Gesichter im Funk, Zeitlupe
+**Was:** Vor dem Gefecht fährt die Kamera am Gegner entlang (Name, Klasse, Länge, Besatzung, Begleitung), schwenkt zum eigenen Schiff mit
+den vier Leuten und geht dann auf Gefechtsabstand. Beim ersten Treffen 7,7 s, danach 2,7 s, Antippen überspringt, abschaltbar. Jede Meldung
+hat jetzt ein Gesicht mit Namen und Platz, auch die Fragen in Notlagen. Zeitlupe und Nahaufnahme beim entscheidenden Treffer und beim
+Zerbrechen, Nahaufnahme beim Entern, Balken wie im Kino.
+**Warum:** Wunsch „Kamerafahrt und Porträts“; Vorgabe „Geschichten groß erzählen“.
+**Weg:** Das Gefecht steht im Vorspann still, sonst fliehe die Richtmaß vor dem Tor schon los. Kamerarechnung eigen (`duelFilm.ts`), Test
+prüft, dass sie nirgends springt. Wer spricht, erkennt `jobOf` am Inhalt, Genannte sprechen selbst, Tote nie. Bilder fehlen noch: Umriss im
+Gegenlicht als Platzhalter, eigene Bilder nur nach `src/assets/crew/<name>.webp` legen (`scripts/import-crew.mjs`), sie erscheinen von selbst.
+Xenon und Kha’ak bekommen absichtlich kein Gesicht, sondern ein gezeichnetes Signal.
+**Gelernt:** Prüfskripte, die ein Spiel vorspulen, müssen neue Vorspänne abschalten können (Schlüssel `x4-sektorbau-duell-film` = `aus`).
+**Offen:** Porträts der vier Leute, Kommandanten von Richtmaß und Senkblei, Bo Kantor; später die Nachrücker. Entern als gemalte Szene.
+
 ## 2026-12-22 – Arsenal vollständig (Reißzahn, Schlächter), Kha’ak-Korvette, Beute
 **Was:** Der Waran hat seine eigenen Waffen zurück: Reißzahn, Schnellfeuer-Plasma und Plasmasalve in den Bugrohren, Schlächter und die
 übrigen L-Türme auf den schweren Plätzen, Werftwaffen +15 % wie im Welleneinsatz. Neuer Gegner Kha’ak-Korvette (60 m) mit Dauerstrahl,

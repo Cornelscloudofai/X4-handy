@@ -3,7 +3,7 @@
 //   node scripts/zeichenlast.mjs duell     node scripts/zeichenlast.mjs heg|pirates|xenon|khaak (Überleben)
 // Richtwert: der Welleneinsatz liegt bei 3 bis 4 Millionen Bildpunkten je Bild. Vorher `npx vite build`.
 import { chromium } from 'playwright'; import { launchOpts } from './browser.mjs'; import { distUrl } from './serve.mjs'; import { playSim } from './simNav.mjs';
-const kind=process.argv[2]; const b=await chromium.launch(launchOpts()); const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true});
+const kind=process.argv[2]; const b=await chromium.launch(launchOpts()); const p=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,hasTouch:true,isMobile:true}); await p.addInitScript(() => { try { localStorage.setItem('x4-sektorbau-duell-film', 'aus'); } catch { /* ohne Speicher */ } });
 await p.addInitScript(()=>{ localStorage.setItem('x4-sektorbau-steuerung','zwei'); localStorage.setItem('x4-sektorbau-ausruestung', JSON.stringify({ship:'dragon',weapon:'plasma',turret:'puls',shield:'leicht',missile:'lenk'}));
  const C=window.__c={}; const add=(k,n=1)=>{C[k]=(C[k]??0)+n;};
  const P=CanvasRenderingContext2D.prototype;
