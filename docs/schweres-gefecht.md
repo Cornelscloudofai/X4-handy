@@ -80,6 +80,17 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
    vier Besatzungsmitglieder (Bilder vom Nutzer, Prompts von uns).
 5. **Beute:** Teile aus gekaperten Schiffen einbauen, jedes mit Vorteil und Nachteil.
 
+## Grundsatz: dieselbe Welt, ein anderes Tempo (Nutzer, 22.12.2026)
+
+Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eigen ist, wie gekämpft wird.
+
+- **Effekte aus gemeinsamen Dateien:** Explosionen je Fraktion `src/render/explFx.ts`, Mündung und Einschlag je Waffe
+  `weaponFx.ts`, Flakwolke `flakFx.ts`. Name und Farbe der Bordwaffen kommen aus `loadout.ts`.
+- **Mods** aus der Werkstatt wirken voll (`Setup.mods`, Faktor `k()` in `duelSim.ts`); ohne Wirkung: Staffel und Erfassung.
+- **Schiffe** (`duelShip.ts`): Mamba (klein, schnell, keine Türme, Nachbrenner), Dragon (Torpedos), Cobra (vier Türme, Feuerleitung),
+  Waran (sechs Türme, zwei davon schwer, Durchbrand). Ausrüstung je Schiff gespeichert. Der Gegner ist je Schiff verschieden stark
+  (`foe`), damit jede Stufe für jedes Schiff passt. Entern nur mit Dragon, Cobra und Waran.
+
 ## Bewaffnung (gebaut 22.12.2026)
 
 - Drei Bugpaare der Dragon tragen je eine vorhandene Waffe (zwölf zur Wahl). Jede Waffe hat eine
@@ -99,6 +110,5 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 
 ## Offen
 
-- Eigenes Schiff: Korvette als Maßstab (Empfehlung), oder auch Jäger und Zerstörer?
 - Wie viel machen Türme und Staffel selbst, wie viel der Spieler? (Prototyp: Türme schießen nur Torpedos ab, keine Staffel.)
 - Wird es später die Hauptspielweise oder bleibt es daneben?

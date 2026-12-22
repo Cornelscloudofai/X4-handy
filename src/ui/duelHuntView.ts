@@ -1,11 +1,12 @@
 // Die Jagd: Sternkarte mit den Halten, die Richtmaß voraus, unten der Zustand der Dragon und die Karte des Halts mit
 // ihren Entscheidungen. Regeln und Texte stehen in minigames/duelHunt.ts
 import { FOES, FOE_IDS, SCENES, duelFoe, duelScene } from '../minigames/duelFoe';
-import { FISH, duelGear } from '../minigames/duelGear';
+import { FISH, duelGear, duelShip } from '../minigames/duelGear';
+import { DUEL_SHIPS, SPECIAL } from '../minigames/duelShip';
 import type { SysId } from '../minigames/duelSim';
 import { JOB_NAME, JOBS, SYS_NAME } from '../minigames/duelCrew';
 import { duelPast } from '../minigames/duelMemory';
-import { CARGO, READY, STOP_SUB, lateAt, canPatch, choices, foeAt, gainOf, hunt, huntBest, readyOf, stopAt, stopText, type Hunt, type Stop, type StopKind } from '../minigames/duelHunt';
+import { CARGO, READY, STOP_SUB, lateAt, canPatch, choices, foeAt, gainOf, hunt, huntShip, huntBest, readyOf, stopAt, stopText, type Hunt, type Stop, type StopKind } from '../minigames/duelHunt';
 import { spriteUrl } from '../render/shipArt';
 import sky from '../assets/bg/nebelband-tuerkis.jpg';
 import haze from '../assets/bg/wirbel-violett.jpg';
@@ -44,7 +45,7 @@ function map(h: Hunt, pick?: number): string {
   // die Dragon liegt neben ihrem Halt und zeigt zum angesehenen Ziel
   const aim = h.phase === 'karte' && pick !== undefined && h.cols[here + 1]?.[pick] ? at(here + 1, pick) : [now[0], now[1] - 20], rot = (Math.atan2(aim[0] - now[0], (now[1] - aim[1]) * 1.15) * 180) / Math.PI;
   return `<div class="jd-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg><img class="jd-gate" src="${spriteUrl('sprungtor-ki') ?? ''}" alt="Sprungtor">${nodes}
-    <span class="jd-dragon ${here >= first ? 'at' : ''}" style="left:${now[0]}%;top:${now[1]}%"><img src="${spriteUrl('split-dragon-ki') ?? ''}" alt="Dragon" style="transform:rotate(${rot.toFixed(0)}deg)"></span></div>`;
+    <span class="jd-dragon ${here >= first ? 'at' : ''}" style="left:${now[0]}%;top:${now[1]}%"><img src="${spriteUrl(`${huntShip(h).art}-ki`) ?? ''}" alt="${huntShip(h).name}" style="transform:rotate(${rot.toFixed(0)}deg)"></span></div>`;
 }
 
 /** Vorsprung als Leiste: vier Bereiche, jeder ein anderes Schlussgefecht */
@@ -57,10 +58,10 @@ function leadBar(h: Hunt): string {
 // ---------- Zustand der Dragon ----------
 
 function ship(h: Hunt): string {
-  const s = h.ship, hull = Math.round(s.hull * 100), K = FISH[duelGear().missile], bad = (Object.entries(s.sys) as [SysId, number][]).filter(([, v]) => v < 0.6), crew = duelPast().crew.mates;
+  const s = h.ship, hull = Math.round(s.hull * 100), me = huntShip(h), K = FISH[duelGear(me.id).missile], bad = (Object.entries(s.sys) as [SysId, number][]).filter(([, v]) => v < 0.6), crew = duelPast().crew.mates;
   const cell = (k: string, v: string, cls = '') => `<span class="${cls}"><small>${k}</small><b>${v}</b></span>`;
   return `<div class="jd-ship"><div class="jd-hull ${hull < 35 ? 'low' : hull < 70 ? 'mid' : ''}"><small>Hülle</small><div><b style="width:${hull}%"></b></div><em>${hull} %</em></div>
-    <div class="jd-cells">${cell('Flicksätze', String(s.kits))}${cell(K.short, String(Math.round(s.mis * K.stock)))}${cell('Torpedos', String(s.torp))}
+    <div class="jd-cells">${cell('Flicksätze', String(s.kits))}${me.missiles ? cell(K.short, String(Math.round(s.mis * K.stock))) : ''}${me.torps ? cell('Torpedos', String(s.torp)) : cell('Fähigkeit', SPECIAL[me.special].short)}
       <span><small>Besatzung</small><b class="jd-crew">${JOBS.map((j, i) => `<i class="${s.hurt[i] ? 'hurt' : ''}" title="${esc(crew[i].name)}, ${JOB_NAME[j]}${s.hurt[i] ? ', verletzt' : ''}"></i>`).join('')}</b></span></div>
     ${bad.length || canPatch(h) ? `<div class="jd-bad"><span>${bad.length ? bad.map(([id, v]) => `${SYS_NAME[id]} ${v <= 0 ? 'ausgefallen' : 'angeschlagen'}`).join(', ') : 'Hülle beschädigt'}</span>${canPatch(h) ? `<button class="btn small" ${act('jagd-patch')}>${icon('wrench', 15)}Flicken</button>` : ''}</div>` : ''}</div>`;
 }
@@ -84,7 +85,7 @@ function card(h: Hunt, pick?: number): string {
     const list = choices(h), foe = foeAt(h);
     return `<div class="jd-card">${pic(s.kind, 'jd-hero')}<small class="eyebrow">${STOP_SUB[s.kind]} · Stunde ${h.hours}</small><h3>${esc(s.name)}</h3><p>${esc(stopText(h))}</p>
       <div class="jd-choices">${list.map((c, i) => `<button class="${c.fight ? 'fight' : ''}" ${c.no ? 'disabled' : c.fight ? act('jagd-fight', { i }) : act('jagd-do', { i })}><b>${esc(c.label)}</b>${c.no || c.hint ? `<small>${esc(c.no ?? c.hint)}</small>` : ''}</button>`).join('')}</div>
-      ${foe ? `<button class="jd-link" ${act('jagd-hangar')}>${icon('fighter', 16)}Dragon umrüsten</button>` : ''}</div>`;
+      ${foe ? `<button class="jd-link" ${act('jagd-hangar')}>${icon('fighter', 16)}${huntShip(h).name} umrüsten</button>` : ''}</div>`;
   }
   if (h.phase === 'folge') return `<div class="jd-card">${pic(s.kind, 'jd-hero')}<small class="eyebrow">${esc(s.name)} · Stunde ${h.hours}</small><p class="jd-note">${esc(h.note)}</p>${chips(h.gains)}<button class="btn primary jd-go" ${act('jagd-weiter')}>Weiter</button></div>`;
   return `<div class="jd-card jd-end ${h.won ? 'win' : 'lose'}">${pic(s.kind, 'jd-hero')}<small class="eyebrow">Ende der Jagd · ${h.hours} Stunden</small><h3>${h.won ? 'Gestellt' : 'Verloren'}</h3><p class="jd-note">${esc(h.note)}</p>
@@ -109,7 +110,7 @@ export function duelHuntView(m: DuelHuntModal): string {
 export function huntTeaser(): string {
   const h = hunt(), b = huntBest(), on = h && h.phase !== 'ende';
   return `<button class="jd-teaser" style="background-image:url('${sky}')" ${act('jagd-open')}>
-    <img class="jd-tq" src="${spriteUrl('heg-korvette-ki') ?? ''}" alt=""><img class="jd-tp" src="${spriteUrl('split-dragon-ki') ?? ''}" alt="">
+    <img class="jd-tq" src="${spriteUrl('heg-korvette-ki') ?? ''}" alt=""><img class="jd-tp" src="${spriteUrl(`${on ? huntShip(h).art : DUEL_SHIPS[duelShip()].art}-ki`) ?? ''}" alt="">
     <span><small>${on ? `Läuft · Etappe ${Math.max(1, h.route.length)} von ${h.cols.length}` : 'Mehrere Gefechte, ein Schiff'}</small><b>Die Jagd</b><em>${on ? `Vorsprung ${h.lead} h · Hülle ${Math.round(h.ship.hull * 100)} %` : 'Hol die Richtmaß ein, bevor sie am Sprungtor ist. Schäden, Vorräte und Verletzte gehen mit.'}</em>${b.won ? `<em>${b.won} × gestellt${b.hours ? ` · schnellste in ${b.hours} h` : ''}</em>` : ''}</span></button>`;
 }
 /** Gegner für das einzelne Gefecht */

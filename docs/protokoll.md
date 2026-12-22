@@ -53,6 +53,18 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Duell: Brücken zum Welleneinsatz (Explosionen, Bordwaffen, Mods, vier Schiffe)
+**Was:** Untergänge und Treffer explodieren in der Machart der Fraktion, Bordwaffen schlagen ein wie im Welleneinsatz (Plasma
+zerplatzt, Lanze glüht nach, Störblitz ist wieder eine türkise Entladung mit Ionenwolke). Eingebaute Mods wirken. Neben der Dragon
+fliegen Mamba, Cobra und Waran, jedes mit eigener Fähigkeit und eigener gespeicherter Ausrüstung, auch in der Jagd.
+**Warum:** Nutzer: an manchen Stellen zu weit weg vom Bestehenden. Grundsatz: dieselbe Welt, ein anderes Tempo.
+**Weg:** Effektcode aus `shooter.ts` herausgelöst und von beiden Modi benutzt, statt ihn zu kopieren. Schiffe als Tabelle, die
+Simulation kennt nur noch Waffenplätze, Turmgruppen und Fähigkeiten.
+**Messung (Stufe 3, 12 Duelle, geübt):** Mamba 165 s, Dragon 117 s, Cobra 134 s, Waran 121 s. Erste Mamba war zu schwach (4 von 12
+verloren, 241 s).
+**Zurückgenommen:** eigenes Violett für den Störblitz und die Flamme des Thermal-Desintegrators. Beides sah nach anderen Waffen aus.
+**Gelernt:** Der Hangar war für ein Schiff ausgelegt; mit Schiffswahl erst im Bild zu sehen, dass Plaketten verschwinden.
+
 ## 2026-12-22 – Duell: Türme mit echten Geschossen, Flak wie im Welleneinsatz
 **Was:** Türme schwenken, feuern Stöße mit Mündungsfeuer und Rückstoß, Geschosse und Einschläge sind zu sehen. Flakgranaten zünden
 neben dem Ziel. Torpedos werden schon weit draußen abgefangen, die Richtmaß schießt dafür größere Salven. Auch ihre Nahabwehr

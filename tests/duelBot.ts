@@ -20,7 +20,7 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
     }
     // treibt sie ohne Antrieb, längsseits gehen und entern
     const near = !alive(e, 'antrieb') && s.free.length > 1 && p.hull > p.hullMax * 0.35;
-    const R = near ? 130 : 330, k = Math.max(-1, Math.min(1, (d - R) / 140)), a = brg + (dir * Math.PI) / 2;
+    const R = near ? 100 + p.hw : 330 + Math.max(0, p.size - 200) * 0.5, k = Math.max(-1, Math.min(1, (d - R) / 140)), a = brg + (dir * Math.PI) / 2;
     let mx = Math.cos(a) * (1 - Math.abs(k) * 0.6) + Math.cos(brg) * k, my = Math.sin(a) * (1 - Math.abs(k) * 0.6) + Math.sin(brg) * k;
     if (s.act && s.act !== seenAct) { seenAct = s.act; will = r() < skill; }
     if (s.act?.locked && will && s.act.t > s.act.dur - 0.25 + 0.15 * r()) {
@@ -35,9 +35,9 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
     const worth = (id: GunId): number => { const g = GUNS[id]; if (g.ion) return !up && ionen && alive(e, 'antrieb') ? 9 : 0.1; return ((up ? g.sh * (1 - g.pierce) * 1.3 + g.hu * g.pierce * 1.6 : g.hu) * g.tot) / (0.55 * g.charge + 0.45 * g.reload); };
     // Torpedo und Raketen: gegen die offene Seite (Störraketen gegen den Schild), mit etwas Zögern
     const line = (s.open || s.scene === 'ruhe') && Math.abs(wrap(brg - p.ang)) < 0.5 && d < 520 && r() < skill * dt * 2.5;
-    if (line && !up) s.launch('torpedo');
+    if (s.me.special === 'torpedo' ? line && !up : s.me.special === 'nachbrenner' ? s.torps.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 260) || d > 620 : s.open && d < 560 && Math.abs(wrap(brg - p.ang)) < 0.5) s.special();
     if (s.gear.missile === 'stoer' ? (s.mode === 'loesen' || s.mode === 'flucht') && Math.abs(wrap(brg - p.ang)) < 0.9 && r() < skill * dt * 3 : line && (!up || s.gear.missile === 'lenk')) s.launch('missile');
-    const want = [0, 1, 2].sort((a, b) => worth(s.gear.guns[b]) - worth(s.gear.guns[a]))[0];
+    const want = s.gear.guns.map((_, i) => i).sort((a, b) => worth(s.gear.guns[b]) - worth(s.gear.guns[a]))[0];
     if (s.charge < 0.1 && s.pair !== want && s.gun !== s.gear.guns[want]) s.nextGun(want);
     const order = s.torps.length || s.mines.length ? 'abwehr' : up ? 'nieder' : 'system';
     if (s.order !== order) s.setOrder(order);

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { alive, BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
 import { NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
-import { DEFAULT_GEAR, FISH, GUNS, GUN_IDS, MIS_IDS, TURS, TUR_IDS, type GunId } from '../src/minigames/duelGear';
+import { DEFAULT_GEAR, FISH, GUNS, GUN_IDS, MIS_IDS, TURS, TUR_IDS, duelGear, type GunId } from '../src/minigames/duelGear';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
+import { DUEL_SHIPS, DUEL_SHIP_IDS } from '../src/minigames/duelShip';
+import type { ModStats } from '../src/minigames/mods';
 import { play } from './duelBot';
 
 const still: DInput = { mx: 0, my: 0, aim: null, charge: false };
@@ -321,6 +323,37 @@ describe('Schweres Gefecht', () => {
   it('auch ein ungeübter Spieler hält sie auf Stufe 3 meist vor dem Tor auf, ohne Störrakete', () => {
     const R = Array.from({ length: 10 }, (_, i) => play(3, 200 + i, -1, 130, false, DEFAULT_GEAR, { scene: 'tor' }));
     expect(R.filter((s) => s.stopAt > 0).length).toBeGreaterThanOrEqual(7);
+  });
+
+  it('Schiffe: jedes feuert aus allen Plätzen, hat seine Fähigkeit und kann gewinnen', () => {
+    for (const id of DUEL_SHIP_IDS) {
+      const D = DUEL_SHIPS[id], gear = duelGear(id), s = new DuelSim(3, 5, NO_PAST, gear); freeze(s); s.cover = []; s.open = true; s.p.x = 0; s.p.y = 300; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0;
+      expect([gear.guns.length, gear.tur.length, s.tur.length], id).toEqual([D.slots.length, D.groups.length, D.tur.length]);
+      gear.guns.forEach((_, i) => { s.nextGun(i); run(s, 4, { ...still, aim: -Math.PI / 2, charge: true }); run(s, 3); });
+      expect(s.stats.salvos, id).toBe(gear.guns.length);
+      expect(s.special(), id).toBe(true); expect(s.special(), id).toBe(false);
+      expect(s.launch('missile'), id).toBe(D.missiles);
+      expect(s.canBoard).toBe(false); expect(s.broken).toBeNull();
+      const won = Array.from({ length: 6 }, (_, i) => play(2, 60 + i, 0.6, 400, false, gear)).filter((q) => q.outcome && q.outcome !== 'verloren').length;
+      expect(won, id).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('Fähigkeiten: Nachbrenner beschleunigt und schüttelt Torpedos ab, Durchbrand lädt sofort, Feuerleitung verdoppelt den Takt', () => {
+    const mk = (id: (typeof DUEL_SHIP_IDS)[number]) => { const s = new DuelSim(3, 5, NO_PAST, duelGear(id)); freeze(s); s.cover = []; s.veils = []; s.open = true; s.p.x = 0; s.p.y = 260; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0; return s; };
+    const go = { ...still, my: -1 }, a = mk('mamba'), b = mk('mamba'); a.p.y = b.p.y = 1200; a.e.y = b.e.y = -1400; b.special(); run(a, 2.5, go); run(b, 2.5, go); expect(b.p.y).toBeLessThan(a.p.y - 80);
+    const w = mk('sturmfregatte'); w.special(); expect([w.charge, w.reload]).toEqual([1, 0]);
+    const shots = (on: boolean) => { const c = mk('cobra'); c.setOrder('nieder'); if (on) c.special(); return run(c, 7).filter((e) => e.t === 'tur').length; };
+    expect(shots(true)).toBeGreaterThan(shots(false) * 1.4);
+  });
+
+  it('Modifikationen aus der Werkstatt wirken', () => {
+    const at = (mods: ModStats) => new DuelSim(3, 5, NO_PAST, DEFAULT_GEAR, { mods }), o = at({}), m = at({ hull: 0.4, shield: 0.3, speed: 0.2, turn: 0.3, rate: 0.2, special: 0.4, mreload: 0.3, missiles: 5 });
+    expect(m.p.hullMax).toBeCloseTo(o.p.hullMax * 1.4); expect(m.p.shMax).toBeCloseTo(o.p.shMax * 1.3); expect(m.p.vmax).toBeCloseTo(o.p.vmax * 1.2);
+    expect(m.chargeRate).toBeCloseTo(o.chargeRate * 1.2); expect(m.reloadT('puls')).toBeCloseTo(o.reloadT('puls') / 1.2);
+    expect(m.cdOf('missile')).toBeCloseTo(o.cdOf('missile') * 0.7); expect(m.cdOf('torpedo')).toBeCloseTo(o.cdOf('torpedo') * 0.6); expect(m.misMax).toBe(o.misMax + 3);
+    const dealt = (mods: ModStats) => { const s = at(mods); freeze(s); s.cover = []; s.open = true; s.p.x = 0; s.p.y = 260; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0; for (const q of s.tur) q.cd = 1e9; run(s, 2.2, { ...still, aim: -Math.PI / 2, charge: true }); run(s, 1.5); return s.stats.dealt; };
+    expect(dealt({ dmg: 0.3 })).toBeCloseTo(dealt({}) * 1.3, 0);
   });
 
   it('Torpedoabwehr: die Flak räumt die meisten einer Dreiersalve ab, mehr als andere Türme; ein Einzelner kommt an keinem vorbei', () => {

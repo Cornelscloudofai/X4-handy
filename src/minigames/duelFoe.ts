@@ -3,6 +3,7 @@
  * nach. Neue Gegner brauchen einen Eintrag in FOES, sonst nichts.
  */
 import type { ActKind, Mood, SysId } from './duelSim';
+import type { ModStats } from './mods';
 
 export type FoeId = 'richtmass' | 'rate' | 'xenon';
 /** was der Gegner sagt; fehlt ein Eintrag, schweigt er dazu */
@@ -116,7 +117,7 @@ export const FRESH: Carry = { hull: 1, sys: { bug: 1, turmL: 1, turmR: 1, antrie
  */
 export type Scene = 'offen' | 'ruhe' | 'falle' | 'tor';
 /** Rahmen eines Gefechts: Gegner und sein Zustand, mitgebrachte Schäden der Dragon */
-export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number; scene?: Scene; /** ruhe: gleich längsseits statt auf Schussweite */ close?: boolean; /** falle: der Weg durch die Minen ist bekannt */ lane?: boolean }
+export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number; scene?: Scene; /** ruhe: gleich längsseits statt auf Schussweite */ close?: boolean; /** falle: der Weg durch die Minen ist bekannt */ lane?: boolean; /** eingebaute Schiffsmodifikationen aus der Werkstatt */ mods?: ModStats }
 
 const KEY = 'x4-sektorbau-duell-gegner';
 /** gewählter Gegner für das einzelne Gefecht */

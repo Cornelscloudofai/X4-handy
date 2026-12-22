@@ -2410,3 +2410,15 @@ body.cine-on .cine-bar { transform: none; }
 .dh-scenes .on { border-color: var(--teal); background: rgba(63, 224, 197, 0.1); }
 @media (prefers-reduced-motion: reduce) { .jd-gate { animation: none; } .jd-node { transition: none; } }
 @media (orientation: landscape) and (max-height: 560px) { .jd-gate { width: 84px; height: 84px; margin: -42px 0 0 -42px; } }
+
+/* Gefechtshangar: Schiffswahl, Eigenart, Mods aus der Werkstatt */
+.dh-ships { position: absolute; z-index: 6; top: calc(var(--safe-top) + 62px); left: 12px; right: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; transition: opacity 0.2s; }
+.dh-ships button { display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 4px; min-width: 0; min-height: 44px; padding: 3px 6px; color: var(--text-2); border-radius: 11px; border: 1px solid var(--line); background: rgba(6, 16, 24, 0.78); backdrop-filter: blur(4px); }
+.dh-ships img { width: 32px; height: 32px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7)); } .dh-ships b { font-size: 13px; font-weight: 600; text-align: left; }
+.dh-ships .on { color: var(--text); border-color: var(--teal); box-shadow: 0 0 12px var(--teal-glow); background: rgba(16, 52, 58, 0.82); }
+.hgr.open .dh-ships { opacity: 0; pointer-events: none; }
+.dh-role, .dh-mods { margin: 0; font-size: 12.5px; line-height: 1.35; color: var(--text-2); } .dh-role { padding-bottom: 4px; } .dh-role b { color: var(--text); } .dh-mods { padding-top: 3px; border-top: 1px solid var(--line); } .dh-mods b { color: var(--amber); font-weight: 600; }
+.hgr.dh .hgr-hots { top: 39.5cqh; gap: 6px; } .dh .hgr-crumbs small { white-space: normal; line-height: 1.25; } .dh .hgr-crumbs em { font-style: normal; font-size: 13px; font-weight: 500; color: var(--text-2); }
+.dh .hgr-top { align-items: center; } .dh .hgr-crumbs { display: flex; flex-direction: column-reverse; }
+.dh .hgr-stats .dh-mods { max-height: 34px; overflow: hidden; }
+@media (orientation: landscape) and (max-height: 560px) { .dh-ships { top: 10px; left: 46%; } }

@@ -4,6 +4,7 @@ import { FRESH } from '../src/minigames/duelFoe';
 import { DEFAULT_GEAR } from '../src/minigames/duelGear';
 import { NO_PAST } from '../src/minigames/duelMemory';
 import { DuelSim } from '../src/minigames/duelSim';
+import { DUEL_SHIPS, DUEL_SHIP_IDS } from '../src/minigames/duelShip';
 import { rng } from '../src/minigames/common';
 
 const clean = /undefined|NaN|\[object/;
@@ -103,6 +104,25 @@ describe('Die Jagd', () => {
     expect(setupOf(h)).toMatchObject({ foe: 'richtmass', foeHull: 0.5, foeScars: ['bug'], foeTorps: 1 });
     h = afterFight(h, { ...WON, how: 'entkommen' });
     expect([h.phase, h.won]).toEqual(['ende', false]);
+  });
+
+  it('Jagd mit jedem Schiff: Vorräte passen zum Schiff, Hinweise nennen nur, was es wirklich bekommt', () => {
+    for (const id of DUEL_SHIP_IDS) {
+      const D = DUEL_SHIPS[id];
+      for (let seed = 1; seed < 25; seed++) {
+        let h = newHunt(3, seed, id); expect(h.ship.torp).toBe(D.torps); expect(Object.keys(h.ship.sys).sort()).toEqual(Object.keys(D.body.at).sort());
+        for (let i = 0; i < 40 && h.phase !== 'ende'; i++) {
+          const list = choices(h).map((c, k) => [c, k] as const).filter(([c]) => !c.no);
+          if (h.phase === 'karte') h = travel(h, (seed + i) % h.cols[h.route.length].length); else if (h.phase === 'folge') h = onward(h);
+          else {
+            for (const [c] of list) { if (!D.torps) expect(c.hint, id).not.toMatch(/Torpedo/); if (!D.missiles) expect(c.hint, id).not.toMatch(/Rakete/); expect(c.hint).not.toMatch(/§/); }
+            const [c, k] = list[(seed + i) % list.length]; h = c.fight ? afterFight(h, { ...WON, how: 'zerstoert', carry: h.ship }) : decide(h, k);
+          }
+          if (!D.torps) expect(h.ship.torp, id).toBe(0);
+        }
+        expect(h.phase).toBe('ende');
+      }
+    }
   });
 
   it('entkommt die Letzte Rate, ist die Richtmaß gewarnt', () => {

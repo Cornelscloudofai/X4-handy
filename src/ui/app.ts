@@ -14,10 +14,11 @@ import { hostileState, hostilesIn, sendDefense, spawnHostile } from '../engine/h
 import { FLAGSHIP_GAME, applyWingLosses, battleLevel, buyWingFighter, launchWingFighter, restockWing, setWingAuto, flagshipIn, resolveBattle, salvageWreck, wrecksOf } from '../engine/battle';
 import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
-import { GUNS, duelGear, setDuelGear, type GearSlot, type GunId } from '../minigames/duelGear';
+import { GUNS, duelGear, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
+import type { DuelShipId } from '../minigames/duelShip';
 import { setDuelFoe, setDuelScene, type FoeId, type Scene } from '../minigames/duelFoe';
 import { CARGO, countHunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
-import { duelStats } from './duelHangar';
+import { duelStats, hangarShip } from './duelHangar';
 import { acceptContract } from '../engine/contracts';
 import { defaultTradeRule } from '../engine/economy';
 import { fieldById, stationById } from '../engine/logistics';
@@ -1680,7 +1681,7 @@ function onClick(e: MouseEvent): void {
       case 'duel-hangar': if (ui.modal?.type === 'mgGame') { ui.modal = { type: 'duelHangar', level: ui.modal.level }; refresh(); } break;
       case 'duel-slot': if (ui.modal?.type === 'duelHangar') { ui.modal = { ...ui.modal, slot: d.slot as GearSlot | undefined, prev: undefined }; refresh(); } break;
       case 'duel-gear': if (ui.modal?.type === 'duelHangar') {
-        const before = duelGear(), slot = d.slot as GearSlot, g = setDuelGear(slot, d.id!);
+        const who = hangarShip(ui.modal), before = duelGear(who), slot = d.slot as GearSlot, g = setDuelGear(slot, d.id!, who);
         if (JSON.stringify(before) === JSON.stringify(g)) break;
         ui.modal = { ...ui.modal, prev: duelStats(before) };
         sfx.build(); if (slot[0] === 'g' && d.id! in GUNS) window.setTimeout(() => sfx.heavyShot(d.id === 'strahl' ? 'puls' : (d.id as Exclude<GunId, 'strahl'>)), 420);
@@ -1692,6 +1693,7 @@ function onClick(e: MouseEvent): void {
         ui.modal = { type: 'mgGame', kind: 'duell', level }; refresh();
         openMinigame('duell', { level }, () => refresh(), true);
       } break;
+      case 'duel-ship': if (ui.modal?.type === 'duelHangar') { setDuelShip(d.id as DuelShipId); ui.modal = { ...ui.modal, slot: undefined, prev: undefined }; sfx.dock(); refresh(); } break;
       case 'duel-scene': setDuelScene(d.id as Scene); sfx.tick(); refresh(); break;
       case 'duel-foe': setDuelFoe(d.id as FoeId); sfx.tick(); refresh(); break;
       // Die Jagd: Karte, Kurs, Entscheidungen, Gefecht

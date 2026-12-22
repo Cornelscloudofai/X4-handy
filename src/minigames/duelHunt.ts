@@ -4,7 +4,8 @@
  */
 import { clamp, rng, type Level } from './common';
 import { FRESH, type Carry, type FoeId, type Scene, type Setup } from './duelFoe';
-import { FISH } from './duelGear';
+import { FISH, duelShip } from './duelGear';
+import { DUEL_SHIPS, type DuelShipId } from './duelShip';
 import type { Outcome, SysId } from './duelSim';
 
 export type StopKind = 'wrack' | 'funk' | 'frachter' | 'dock' | 'schleier' | 'rate' | 'xenon' | 'richtmass';
@@ -12,7 +13,7 @@ export interface Stop { kind: StopKind; name: string; /** Fahrzeit (h): davon h�
 /** eine Zeile im Fahrtenbuch */
 export interface LogLine { h: number; text: string }
 export interface Hunt {
-  v: 1; level: Level; seed: number;
+  v: 1; level: Level; seed: number; /** Schiff, mit dem die Jagd begann (fehlt: Dragon) */ with?: DuelShipId;
   cols: Stop[][]; /** gewählter Halt je Spalte */ route: number[];
   /** karte: Kurs wählen; halt: Entscheidung; folge: was daraus wurde; ende */
   phase: 'karte' | 'halt' | 'folge' | 'ende';
@@ -36,18 +37,21 @@ const NAMES: Record<StopKind, string[]> = {
 };
 export const STOP_SUB: Record<StopKind, string> = { wrack: 'Wrack', funk: 'Funkstelle', frachter: 'Notruf', dock: 'Werft', schleier: 'Abkürzung', rate: 'Gefecht oder Zoll', xenon: 'Gefecht', richtmass: 'Ziel' };
 
-export function newHunt(level: Level, seed: number): Hunt {
+export function newHunt(level: Level, seed: number, ship: DuelShipId = duelShip()): Hunt {
   const r = rng(seed ^ 0x7a6d), used = new Set<string>();
   // kein Name zweimal auf derselben Karte
   const stop = (kind: StopKind, way: number, until?: number): Stop => { const pool = NAMES[kind].filter((q) => !used.has(q)), name = pool[Math.floor(r() * pool.length)]; used.add(name); return { kind, way, name, ...(until ? { until } : {}) }; };
   const mix = <T,>(a: T[]): T[] => a.map((q) => [r(), q] as const).sort((x, y) => x[0] - y[0]).map((q) => q[1]);
   return {
-    v: 1, level, seed, phase: 'karte', route: [], lead: 7, hours: 0, ship: structuredCopy(FRESH), foe: { hull: 1, scars: [], torps: null, met: 0 }, note: '', gains: [], won: false,
+    v: 1, level, seed, with: ship, phase: 'karte', route: [], lead: 7, hours: 0, ship: fresh(ship), foe: { hull: 1, scars: [], torps: null, met: 0 }, note: '', gains: [], won: false,
     // auf jeder Etappe stehen ein Gefecht und mindestens ein ruhigerer Halt zur Wahl
     cols: [mix([stop('rate', 2), stop('funk', 2), stop('wrack', 1)]), mix([stop('xenon', 1), stop('frachter', 2, 6), stop('schleier', 1)]), mix([stop('dock', 3, 11), r() < 0.5 ? stop('wrack', 2, 8) : stop('funk', 1, 8)]), [stop('richtmass', 1)]],
     log: [{ h: 0, text: 'Abflug. Die Richtmaß ist sieben Stunden voraus und will zum Sprungtor.' }],
   };
 }
+/** unbeschädigtes Schiff mit dem, was es an Bord hat */
+const fresh = (id: DuelShipId = 'dragon'): Carry => ({ ...structuredCopy(FRESH), torp: DUEL_SHIPS[id].torps, sys: Object.fromEntries(Object.keys(DUEL_SHIPS[id].body.at).map((k) => [k, 1])) as Carry['sys'] });
+export const huntShip = (h: Hunt) => DUEL_SHIPS[h.with ?? 'dragon'];
 const structuredCopy = <T,>(q: T): T => JSON.parse(JSON.stringify(q)) as T;
 
 export const stopAt = (h: Hunt): Stop | null => (h.route.length ? h.cols[h.route.length - 1][h.route[h.route.length - 1]] : null);
@@ -80,7 +84,10 @@ export interface Choice { /** nach der Entscheidung am Halt bleiben */ stay?: bo
 interface Step extends Choice { go?: (n: Hunt, r: () => number) => string }
 /** Vorräte dazu: Flicksätze, Torpedos, Raketen (Anteil), Hülle; meldet, was wirklich dazukam */
 function give(n: Hunt, q: { kits?: number; torp?: number; mis?: number; hull?: number }): void {
-  const s = n.ship;
+  const s = n.ship, me = huntShip(n);
+  // ohne Torpedos oder Werfer werden aus der Beute Platten für den Rumpf
+  if (q.torp && !me.torps) q = { ...q, torp: 0, hull: (q.hull ?? 0) + 0.05 * q.torp };
+  if (q.mis && !me.missiles) q = { ...q, mis: 0, hull: (q.hull ?? 0) + 0.15 * q.mis };
   if (q.kits) { const k = Math.min(5, s.kits + q.kits) - s.kits; if (k) n.gains.push(`${k > 0 ? '+' : '−'}${Math.abs(k)} Flicksatz`); s.kits += k; }
   if (q.torp) { const k = Math.min(FISH.torpedo.stock + 2, s.torp + q.torp) - s.torp; if (k > 0) n.gains.push(`+${k} ${k > 1 ? 'Torpedos' : 'Torpedo'}`); s.torp += Math.max(0, k); }
   if (q.mis) { const k = Math.min(1, s.mis + q.mis) - s.mis; if (k > 0.01) n.gains.push(`Raketen +${Math.round(k * 100)} %`); s.mis += k; }
@@ -155,7 +162,7 @@ const STOPS: Record<StopKind, Scenes> = {
   dock: {
     text: () => 'Zwei freie Arme, ein müder Werftmeister. „Rot? Ihr seid das mit der Richtmaß. Die war gestern hier und wollte einen Drehkranz. Hab ich nicht.“',
     steps: () => [
-      { label: 'Alles instand setzen', hint: '5 Stunden · Schiff wie neu, Vorräte voll', go: (n) => { wait(n, 5); n.ship = { ...structuredCopy(FRESH), kits: Math.max(n.ship.kits, 2), torp: Math.max(n.ship.torp, FRESH.torp), hurt: n.ship.hurt }; heal(n); n.gains.push('Schiff wie neu'); return 'Fünf Stunden, drei Schweißer. Der Lack passt nicht ganz, der Rest schon.'; } },
+      { label: 'Alles instand setzen', hint: '5 Stunden · Schiff wie neu, Vorräte voll', go: (n) => { wait(n, 5); n.ship = { ...fresh(n.with), kits: Math.max(n.ship.kits, 2), torp: Math.max(n.ship.torp, huntShip(n).torps), hurt: n.ship.hurt }; heal(n); n.gains.push('Schiff wie neu'); return 'Fünf Stunden, drei Schweißer. Der Lack passt nicht ganz, der Rest schon.'; } },
       { label: 'Nur Hülle und Systeme', hint: '2 Stunden · Hülle +40 %, alle Systeme', go: (n) => { wait(n, 2); give(n, { hull: 0.4 }); for (const id of Object.keys(n.ship.sys) as SysId[]) n.ship.sys[id] = 1; n.gains.push('Alle Systeme'); return 'Platten drauf, Systeme durchgemessen. „Kommt wieder, wenn ihr Zeit habt.“'; } },
       { label: 'Nur laden', hint: '1 Stunde · Raketen voll, 2 Torpedos', go: (n) => { wait(n, 1); give(n, { mis: 1, torp: 2 }); return 'Der Kran lief schon, als wir festmachten.'; } },
       { label: 'Weiterfliegen', hint: 'keine Zeit verloren', go: () => 'Der Werftmeister hat uns nachgesehen und den Kopf geschüttelt.' },
@@ -181,7 +188,7 @@ const STOPS: Record<StopKind, Scenes> = {
     steps: () => [
       { label: 'Kämpfen', hint: 'freie Bahn: holt 3 Stunden auf, dazu 1 Flicksatz', fight: 'xenon' },
       { label: 'Antrieb aus und warten', hint: '3 Stunden', go: (n) => { wait(n, 3); return 'Drei Stunden ohne Licht und Heizung. Er ist in achthundert Metern Abstand vorbeigezogen.'; } },
-      { label: 'Durchbrechen', hint: 'keine Zeit verloren · kostet Hülle und ein System', go: (n, r) => { give(n, { hull: -0.22 }); const id = (['turmL', 'turmR', 'schild', 'antrieb'] as SysId[])[Math.floor(r() * 4)]; n.ship.sys[id] = Math.min(n.ship.sys[id], 0.3); n.gains.push('Ein System angeschlagen'); return 'Volle Kraft, ein Fass rollte durch den Gang, dann waren wir vorbei.'; } },
+      { label: 'Durchbrechen', hint: 'keine Zeit verloren · kostet Hülle und ein System', go: (n, r) => { give(n, { hull: -0.22 }); const ids = (['turmL', 'turmR', 'schild', 'antrieb'] as SysId[]).filter((k) => k in n.ship.sys), id = ids[Math.floor(r() * ids.length)]; n.ship.sys[id] = Math.min(n.ship.sys[id], 0.3); n.gains.push('Ein System angeschlagen'); return 'Volle Kraft, ein Fass rollte durch den Gang, dann waren wir vorbei.'; } },
     ],
   },
   richtmass: {
@@ -192,7 +199,7 @@ const STOPS: Record<StopKind, Scenes> = {
       const z = readyOf(h);
       if (z.scene === 'ruhe') return [
         { label: 'Anschleichen und feuern', hint: 'der erste Schuss gehört uns, ihre Systeme sind kalt', fight: 'richtmass' },
-        { label: 'Längsseits gehen und entern', hint: 'schnell, aber ihre Leute sind alle an Bord', fight: 'richtmass', close: true },
+        { label: 'Längsseits gehen und entern', hint: 'schnell, aber ihre Leute sind alle an Bord', fight: 'richtmass', close: true, ...(huntShip(h).board ? {} : { no: 'kein Enterkommando an Bord' }) },
         { label: 'Übergabe verlangen', hint: 'gelingt mitunter ohne einen Schuss, sonst ist sie gewarnt', stay: true, go: (n, r) => {
           // bekannte Schwachstellen machen Eindruck
           if (r() < 0.35 + 0.12 * n.foe.scars.length) { n.phase = 'ende'; n.won = true; n.cargo = 'ganz'; n.log.push({ h: n.hours, text: 'Richtmaß ohne einen Schuss übernommen.' }); return 'Lange nichts. Dann die Stimme des Kommandanten, sehr ruhig: „Einundvierzig Leute, elf davon draußen am Rumpf. Ich übergebe das Schiff.“'; }
@@ -215,7 +222,14 @@ export const READY: Ready[] = [
 export const readyOf = (h: Hunt): Ready => READY.find((q) => h.lead <= q.max) ?? READY[3];
 
 export const stopText = (h: Hunt): string => { const s = stopAt(h); return s ? stepsOf(h, s).text(h) : ''; };
-export const choices = (h: Hunt): Choice[] => { const s = stopAt(h); return s && h.phase === 'halt' ? stepsOf(h, s).steps(h) : []; };
+export const choices = (h: Hunt): Choice[] => { const s = stopAt(h); return s && h.phase === 'halt' ? stepsOf(h, s).steps(h).map((c) => ({ ...c, hint: loot(h, c.hint) })) : []; };
+/** Beute im Hinweistext, wie sie auf diesem Schiff ankommt */
+function loot(h: Hunt, t: string): string {
+  const me = huntShip(h);
+  if (!me.torps) t = t.replace(/(\d Torpedos?|1 Torpedo)/, me.missiles ? 'Rumpfplatten' : '§');
+  if (!me.missiles) t = t.replace(/(ein paar )?Raketen( voll)?/, 'Rumpfplatten').replace(/, §|§, /, '').replace('§', 'Rumpfplatten');
+  return t;
+}
 /** Zufall eines Halts: fest je Jagd und Etappe, damit Neuladen nichts ändert */
 const dice = (h: Hunt): (() => number) => rng(h.seed + h.route.length * 977 + h.hours * 31);
 export function decide(h: Hunt, i: number): Hunt {
@@ -253,7 +267,7 @@ export function afterFight(h: Hunt, e: FightEnd): Hunt {
   const n = structuredCopy(h);
   n.ship = structuredCopy(e.carry); n.gains = []; n.phase = 'folge'; n.hours += 1;
   const line = (text: string) => n.log.push({ h: n.hours, text });
-  if (e.how === 'verloren') { n.phase = 'ende'; n.won = false; n.note = foe === 'richtmass' ? 'Die Richtmaß hat die Rettungskapsel eingesammelt und nichts dazu gesagt.' : 'Die Kapsel trieb neun Stunden, bis ein Erzfrachter sie aufnahm. Die Richtmaß war da längst weg.'; line(`Dragon verloren gegen ${foe === 'xenon' ? 'einen Xenon P' : foe === 'rate' ? 'die Letzte Rate' : 'die Richtmaß'}.`); return n; }
+  if (e.how === 'verloren') { n.phase = 'ende'; n.won = false; n.note = foe === 'richtmass' ? 'Die Richtmaß hat die Rettungskapsel eingesammelt und nichts dazu gesagt.' : 'Die Kapsel trieb neun Stunden, bis ein Erzfrachter sie aufnahm. Die Richtmaß war da längst weg.'; line(`${huntShip(n).name} verloren gegen ${foe === 'xenon' ? 'einen Xenon P' : foe === 'rate' ? 'die Letzte Rate' : 'die Richtmaß'}.`); return n; }
   if (foe === 'rate') {
     if (e.how === 'entkommen') { wait(n, 2); n.note = 'Sie ist gesprungen. Keine Beute, und Kantor hat auf dem offenen Kanal gleich erzählt, wer da kommt.'; line('Letzte Rate entkommen, die Richtmaß ist gewarnt.'); return n; }
     if (e.how === 'loesegeld') { give(n, { kits: 1, torp: 2 }); n.note = 'Alles lag wie versprochen vor der Schleuse. Auf dem Flicksatz klebte noch das Preisschild.'; line('Letzte Rate hat sich freigekauft.'); return n; }
