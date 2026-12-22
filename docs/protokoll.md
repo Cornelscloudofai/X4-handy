@@ -48,6 +48,23 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Prototyp „Schweres Gefecht“: Duell mit der Richtmaß
+**Was:** Eigener Eintrag im Simulator, Reiter Kampf: Dragon gegen eine einzelne Korvette der Hegemonie. Vier Schildseiten je
+Schiff, Salve durch Halten im Ring des rechten Sticks laden und durch Loslassen feuern, Ausweichstoß, Energie auf Schilde,
+Waffen oder Antrieb, Notreparatur mit zwei Sätzen Ersatzteilen. Die Richtmaß kündigt Bugkanonen, Breitseite, Torpedos und
+Rammstoß an (Linie bernstein, dann rot); ausweichen oder mit voller Salve unterbrechen. Sie dreht offene Seiten weg, löst
+sich zum Laden, ergibt sich, springt oder rammt, je nach Antwort auf ihren Funkspruch.
+**Warum:** Nutzer: der Kampf wirke zu schnell, hektisch, wie ein Horden-Shooter; gewünscht gesetzter und brachialer.
+**Weg:** Eigenes Spiel statt Sonderfälle im Welleneinsatz: Regeln ohne Grafik in `duelSim.ts`, Darstellung in `duel.ts`;
+Schiffsbilder, Schadensbild, Wracks, Effekt-Ebene und Klänge mitbenutzt, `shooter.ts` unverändert. Ein Testspieler
+(`tests/duelBot.ts`) spielt Duelle durch, Bilder über `scripts/duell-vorschau.mjs`. Gemessen (24 Duelle je Stufe):
+im Mittel 110 bis 144 s Gefecht; Stufe 1 und 2 immer gewonnen, Stufe 5 in 5 von 24 verloren.
+**Verworfen:** Dauerfeuer der Türme (nimmt der Salve das Gewicht) – sie schießen nur Torpedos ab. Unbegrenzt nachladende
+Schildseiten: Gefechte liefen fest; jede Seite kommt nach einem Zusammenbruch schwächer wieder.
+**Gelernt:** Parallele Rohre schießen an einem schmalen Schiff links und rechts vorbei – auf Gefechtsabstand einschießen.
+Wenn der Gegner aufgibt, müssen die eigenen Kanonen sofort gesperrt sein, sonst feuert der Finger am Stick auf ein Schiff,
+das sich ergibt.
+
 ## 2026-12-22 – Staffelmanöver ins Gefecht zeichnen
 **Was:** Knopf „ST“ antippen (PC: G) oder von ihm weit ins Feld ziehen: starke Zeitlupe (Vorrat 5 s, lädt nach), Merkzettel
 der Gesten, der ganze Bildschirm wird zur Zeichenfläche. Linie = Angriffsbahn, zwei Linien = Zangenangriff, Gegner

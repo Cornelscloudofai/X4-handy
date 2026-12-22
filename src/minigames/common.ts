@@ -120,6 +120,8 @@ export interface MiniGame {
   readonly rules?: Rules;
   /** Nebenziele dieser Runde (laufend aktualisiert) */
   readonly goals: Goal[];
+  /** ohne Punkte- und Kombozeile (Schweres Gefecht) */
+  readonly quiet?: boolean;
   /** Aktuelle Punkte und Kombo-Faktor */
   points(): number;
   combo(): number;

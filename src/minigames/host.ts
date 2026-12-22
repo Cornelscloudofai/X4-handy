@@ -6,7 +6,7 @@ import { sfx } from '../ui/sound';
 import { preloadSamples } from '../audio/engine';
 import { esc } from '../ui/dom';
 import { daySeed, rng, type GameCfg, type GameResult, type Gear, type GoalDef, type Level, type MiniGame, type Mode, type Mutator, type Place, type Rules } from './common';
-import { CARGO_GOALS, CARGO_MUTATORS, GAS_GOALS, GAS_MUTATORS, HIGHWAY_GOALS, HIGHWAY_MUTATORS, ORBIT_GOALS, ORBIT_MUTATORS, ORE_GOALS, ORE_MUTATORS, PIPES_GOALS, PIPES_MUTATORS, SHOOTER_GOALS, SHOOTER_MUTATORS } from './menuInfo';
+import { DUEL_GOALS, CARGO_GOALS, CARGO_MUTATORS, GAS_GOALS, GAS_MUTATORS, HIGHWAY_GOALS, HIGHWAY_MUTATORS, ORBIT_GOALS, ORBIT_MUTATORS, ORE_GOALS, ORE_MUTATORS, PIPES_GOALS, PIPES_MUTATORS, SHOOTER_GOALS, SHOOTER_MUTATORS } from './menuInfo';
 import { earnParts, modStats, partsFor } from './mods';
 import { recordKey, type Mission } from './missions';
 import { ROLES, SHIPS, applyLoadout, controlMode, fogTest, modsOff, setModsOff, loadout, loadoutChanged, loadoutLabel, savedLoadouts, setControlMode, setEnemyTune, setFogTest, type ControlMode, type Loadout } from './loadout';
@@ -16,7 +16,7 @@ import { hudScale } from '../ui/hudScale';
 import { SCHOOL_CTRLS, SCHOOL_NAME, SCHOOL_SUB, type SchoolCtrl } from './flightSchool';
 import { best, bestPoints, dailyBest, hasBadge, recordResult, today, totalStars, UNLOCK, type RecordOutcome } from './records';
 
-export type MiniKind = 'pipes' | 'ore' | 'gas' | 'cargo' | 'highway' | 'orbit' | 'pirates' | 'xenon' | 'khaak' | 'heg';
+export type MiniKind = 'pipes' | 'ore' | 'gas' | 'cargo' | 'highway' | 'orbit' | 'pirates' | 'xenon' | 'khaak' | 'heg' | 'duell';
 
 export interface MiniOpts {
   level: Level;
@@ -52,14 +52,18 @@ export const MINI_INFO: Record<MiniKind, { name: string; sub: string; icon: stri
   xenon: { name: 'Xenon-Schwarm', sub: 'Kampf: Xenon greifen in Schwärmen an', icon: 'target', endless: 'Endlose Xenon-Abwehr: Wie viele Wellen hältst du?' },
   khaak: { name: 'Kha’ak-Invasion', sub: 'Kampf: Späher-Cluster, Kyon-Strahlen und ein Brutschiff', icon: 'target', endless: 'Endlose Kha’ak-Invasion: Wie viele Wellen hältst du?' },
   heg: { name: 'Hegemonie-Vorstoß', sub: 'Kampf: Jägerstaffeln im Dreieck, Korvetten, Fregatten und ein Zerstörer', icon: 'target', endless: 'Endloser Hegemonie-Vorstoß: Wie viele Wellen hältst du?' },
+  duell: { name: 'Schweres Gefecht', sub: 'Ein einziger Gegner: Schildseiten, geladene Salven, Angriffe lesen, Schäden auf beiden Seiten', icon: 'target' },
 };
-export const MINI_KINDS = Object.keys(MINI_INFO) as MiniKind[];
+/** Spiele der Heute-Leiste und der Zählung (das Schwere Gefecht läuft als Prototyp daneben) */
+export const MINI_KINDS = (Object.keys(MINI_INFO) as MiniKind[]).filter((k) => k !== 'duell');
 
 export function mutatorsOf(kind: MiniKind): Mutator[] {
+  if (kind === 'duell') return [];
   return kind === 'pipes' ? PIPES_MUTATORS : kind === 'ore' ? ORE_MUTATORS : kind === 'gas' ? GAS_MUTATORS : kind === 'cargo' ? CARGO_MUTATORS : kind === 'highway' ? HIGHWAY_MUTATORS : kind === 'orbit' ? ORBIT_MUTATORS : SHOOTER_MUTATORS;
 }
 
 export function goalsOf(kind: MiniKind): GoalDef[] {
+  if (kind === 'duell') return DUEL_GOALS;
   return kind === 'pipes' ? PIPES_GOALS : kind === 'ore' ? ORE_GOALS : kind === 'gas' ? GAS_GOALS : kind === 'cargo' ? CARGO_GOALS : kind === 'highway' ? HIGHWAY_GOALS : kind === 'orbit' ? ORBIT_GOALS : SHOOTER_GOALS;
 }
 
@@ -68,7 +72,7 @@ export function dailyOpts(kind: MiniKind, date = today()): MiniOpts {
   const seed = daySeed(date, kind);
   const list = mutatorsOf(kind);
   const r = rng(seed ^ 0x9e37);
-  return { level: 3, seed, mutator: list[Math.floor(r() * list.length)].id, mode: 'daily' };
+  return { level: 3, seed, mutator: list[Math.floor(r() * list.length)]?.id ?? null, mode: 'daily' };
 }
 
 function resolve(kind: MiniKind, o: MiniOpts): GameCfg {
@@ -76,7 +80,7 @@ function resolve(kind: MiniKind, o: MiniOpts): GameCfg {
   let mutator = o.mutator;
   if (mutator === undefined) {
     const list = mutatorsOf(kind);
-    mutator = Math.random() < 0.5 ? list[Math.floor(Math.random() * list.length)].id : null;
+    mutator = list.length && Math.random() < 0.5 ? list[Math.floor(Math.random() * list.length)].id : null;
   }
   // eigenes Schiff aus dem Sektor: Steuerung und Werkstatt-Mods wie gespeichert
   const own = o.loadout ? { loadout: o.loadout, controls: controlMode(), mods: modStats(o.loadout.ship), startHull: o.startHull } : {};
@@ -103,6 +107,7 @@ const LOAD: Record<MiniKind, () => Promise<Factory>> = {
   xenon: () => import('./shooter').then((m) => (c) => new m.ShooterGame(c, 'xenon')),
   khaak: () => import('./shooter').then((m) => (c) => new m.ShooterGame(c, 'khaak')),
   heg: () => import('./shooter').then((m) => (c) => new m.ShooterGame(c, 'heg')),
+  duell: () => import('./duel').then((m) => (c) => new m.DuelGame(c)),
 };
 const ready: Partial<Record<MiniKind, Factory>> = {};
 const loading: Partial<Record<MiniKind, Promise<Factory>>> = {};
@@ -114,7 +119,7 @@ function loadKind(kind: MiniKind): Promise<Factory> {
 
 /** Alle Spiele im Hintergrund nachladen (danach starten sie sofort, auch ohne Netz) */
 export function preloadMinigames(): void {
-  for (const k of MINI_KINDS) void loadKind(k).catch(() => {});
+  for (const k of Object.keys(LOAD) as MiniKind[]) void loadKind(k).catch(() => {});
 }
 
 /** Kampf: Gegnerstärke lässt sich im Pausenmenü verstellen */
@@ -202,7 +207,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   root.className = 'mg';
   root.innerHTML = `<canvas class="mg-canvas"></canvas>
     <div class="mg-top"><div class="mg-title"></div><div class="mg-hud"></div>
-      ${combat(kind) ? `<button class="mg-pause mg-rot" data-mg="rot" aria-label="Querformat: Spielfeld drehen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="17" rx="2"/><path d="M3.5 13.5a8.5 8.5 0 0 0 7 7.5M8.5 21l2 0 .1-2.3"/></svg></button>` : ''}
+      ${turnable(kind) ? `<button class="mg-pause mg-rot" data-mg="rot" aria-label="Querformat: Spielfeld drehen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="17" rx="2"/><path d="M3.5 13.5a8.5 8.5 0 0 0 7 7.5M8.5 21l2 0 .1-2.3"/></svg></button>` : ''}
       <button class="mg-pause" data-mg="pause" aria-label="Pause"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="5" y="4" width="3.2" height="12" rx="1"/><rect x="11.8" y="4" width="3.2" height="12" rx="1"/></svg></button></div>
     <div class="mg-sub"></div>
     <div class="mg-perf" hidden></div>
@@ -212,7 +217,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   const cfg = resolve(kind, opts);
   const game = create(kind, cfg);
   // gemerkte Drehung nur, solange die Seite selbst hochkant steht (dreht sie mit, braucht es keine)
-  if (combat(kind)) applyRot(root, window.innerWidth < window.innerHeight ? readRot() : 0);
+  if (turnable(kind)) applyRot(root, window.innerWidth < window.innerHeight ? readRot() : 0);
   cur = { kind, opts, cfg, game, phase: 'intro', root, canvas, ctx: canvas.getContext('2d')!, dpr: 1, k: 1, w: 1, h: 1, last: 0, raf: 0, hudKey: '', subKey: '', result: null, outcome: null, onDone, replay };
   root.querySelector('.mg-title')?.addEventListener('pointerdown', perfTap);
   (root.querySelector('.mg-title') as HTMLElement).innerHTML = `<small>${esc(game.eyebrow)}</small><b>${esc(game.title)}</b>`;
@@ -221,7 +226,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   setPhase('intro');
   if (opts.layout) startLayout(cur);
   cur.raf = requestAnimationFrame(loop);
-  if (kind === 'pirates' || kind === 'xenon' || kind === 'khaak' || kind === 'heg') allowTurn(true);
+  if (turnable(kind)) allowTurn(true);
   sfx.open();
   (window as unknown as { __mg: unknown }).__mg = { get game() { return cur?.game; }, get phase() { return cur?.phase; }, get cfg() { return cur?.cfg; }, start: () => setPhase('play') };
 }
@@ -235,6 +240,8 @@ function allowTurn(on: boolean): void {
   try { o?.lock?.(on ? 'any' : 'portrait')?.catch?.(() => undefined); } catch { /* nicht unterstützt */ }
 }
 
+/** Spiele, die sich auch quer spielen lassen */
+const turnable = (kind: MiniKind) => combat(kind) || kind === 'duell';
 const combat = (kind: MiniKind) => kind === 'pirates' || kind === 'xenon' || kind === 'khaak' || kind === 'heg';
 
 /**
@@ -268,7 +275,7 @@ function close(r: GameResult | null): void {
   if (!s) return;
   s.game.phase?.('end');
   cancelAnimationFrame(s.raf);
-  if (s.kind === 'pirates' || s.kind === 'xenon' || s.kind === 'khaak' || s.kind === 'heg') allowTurn(false);
+  if (turnable(s.kind)) allowTurn(false);
   s.root.remove();
   cur = null;
   s.onDone?.(r);
@@ -545,7 +552,7 @@ function rulesBox(r: Rules | undefined, kind: string, mode: Mode, open: boolean,
   return `<details class="mg-rules"${open ? ' open' : ''}><summary>Wertung: Sterne und Punkte</summary>
     <div class="mg-rule-list">${r.stars.map((t, i) => `<div>${STARS(i + 1)}<span>${esc(t)}</span></div>`).join('')}</div>
     <small>Punkte</small><ul>${r.points.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-    <p class="mg-rule-note">Jeder Stern bringt ${factor === 2 ? '2 Modteile' : '1 Modteil'}. ${mission ? 'Die Sterne zählen für den Einsatz; Stufe 4 und 5 schaltest du im Geleitschutz frei.' : mode === 'normal' ? `Die besten Sterne je Stufe zählen für die nächsten Stufen – bisher ${have} ★${next ? `, ${next}` : ''}.` : 'Punkte zählen für den Rekord.'}</p></details>`;
+    <p class="mg-rule-note">Jeder Stern bringt ${factor === 2 ? '2 Modteile' : '1 Modteil'}. ${mission ? 'Die Sterne zählen für den Einsatz; Stufe 4 und 5 schaltest du im Geleitschutz frei.' : kind === 'duell' ? 'Alle Stufen sind offen.' : mode === 'normal' ? `Die besten Sterne je Stufe zählen für die nächsten Stufen – bisher ${have} ★${next ? `, ${next}` : ''}.` : 'Punkte zählen für den Rekord.'}</p></details>`;
 }
 
 /** Auswertung: welche Sterne erreicht sind (mit deinem Wert) und woraus sich die Punkte zusammensetzen */
@@ -718,7 +725,7 @@ function loop(now: number): void {
   }
   const g = s.game, combo = g.combo(), done = g.goals.filter((q) => q.done).length;
   const sub = `${Math.round(g.points())}|${combo}|${done}`;
-  if (sub !== s.subKey && !s.cfg.school) {
+  if (sub !== s.subKey && !s.cfg.school && !g.quiet) {
     s.subKey = sub;
     (s.root.querySelector('.mg-sub') as HTMLElement).innerHTML = `<span class="mg-pts"><b class="num">${fmtPts(g.points())}</b> Punkte</span>
       ${combo > 1 ? `<span class="mg-combo num" style="--k:${Math.min(1, (combo - 1) / 3)}">×${String(combo).replace('.', ',')}</span>` : ''}

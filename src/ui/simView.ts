@@ -86,6 +86,7 @@ export function simHomeHtml(m: SimHome): string {
     <p class="small muted" style="margin:10px 0 0">Antippen öffnet die Spielseite mit Stufe, Rekorden und Abzeichen. Mit Sternen schaltest du je Spiel Stufe 4 und 5 frei.</p></div>`;
   const ship = SHIPS[loadout().ship];
   const combat = `<div class="section"><h3>Dein Schiff</h3><div class="box rows"><div class="row tap" ${act('loadout-open')}>${icon('fighter', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(ship.name)} – ${esc(ship.role)}</div><div class="sub wrap">${esc(loadoutLabel())}</div></div><span class="small muted">Hangar</span>${icon('chev', 20, 'chev')}</div></div></div>
+    <div class="section"><h3>Schweres Gefecht · Prototyp</h3><div class="box rows"><div class="row tap sim-duel" ${act('mg-game', { kind: 'duell' })}>${artPic('duell', 'mg-thumb')}<div class="grow"><div class="title" style="font-weight:500">Duell mit der Richtmaß</div><div class="sub wrap">Deine Dragon gegen eine Korvette der Hegemonie. Ein Gegner, wenige schwere Salven, zwei bis drei Minuten.</div></div><span class="small muted">★ ${totalStars('duell')}/15</span></div></div></div>
     <div class="section"><h3>Flugschule</h3><div class="box rows">${SCHOOL_CTRLS.map((c) => {
       const b = schoolBest(c), done = schoolDone(c);
       return `<div class="row tap sim-school" ${act('mg-school', { ctrl: c })}>${icon(done ? 'check' : 'fighter', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(SCHOOL_NAME[c])}${c === controlMode() ? ' <span class="small muted">· deine Steuerung</span>' : ''}</div><div class="sub wrap">${esc(SCHOOL_SUB[c])}</div><div class="sub">${done ? `Geschafft${b != null ? ` · Bestzeit ${fmtTime(b)}` : ''}` : 'Fünf Stationen ohne Gegner, etwa zwei Minuten'}</div></div>${icon('play', 18, 'chev')}</div>`;
@@ -121,12 +122,12 @@ export function simGameHtml(m: SimGame): { title: string; eyebrow: string; body:
   const modeTxt = survive ? 'Endloses Überleben: Welle um Welle, bis du fällst' : escort ? info.chain ?? info.endless : undefined;
   const modeKey = survive ? recordKey(kind, 'ueberleben') : kind;
   const mu = mutatorsOf(kind).find((x) => x.id === dailyOpts(kind).mutator), db = dailyBest(kind);
-  const modes = !escort && !survive ? '' : `<div class="section"><h3>Weitere Runden</h3><div class="box rows">
+  const modes = kind === 'duell' || (!escort && !survive) ? '' : `<div class="section"><h3>Weitere Runden</h3><div class="box rows">
     ${survive ? '' : `<div class="row tap" ${act('mg-daily', { kind })}>${icon('clock', 20)}<div class="grow"><div class="title" style="font-weight:500">Tagesaufgabe</div><div class="sub">Stufe 3${mu ? ` · ${esc(mu.name)}` : ''} · ${db != null ? `heute ${pts(db)} Punkte` : 'heute noch offen'}</div></div>${icon('play', 18, 'chev')}</div>`}
     ${modeTxt ? `<div class="row tap" ${act('mg-mode', { kind, mode: info.chain ? 'chain' : 'endless', ...(survive ? { mission: 'ueberleben' } : {}) })}>${icon(info.chain ? 'routes' : 'target', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(modeTxt.split(':')[0])}</div><div class="sub wrap">${esc(modeTxt.split(':')[1]?.trim() ?? '')}${bestPoints(modeKey, info.chain ? 'chain' : 'endless') ? ` · Rekord ${pts(bestPoints(modeKey, info.chain ? 'chain' : 'endless'))}` : ''}</div></div>${icon('play', 18, 'chev')}</div>` : ''}
   </div></div>`;
   const goals = !escort ? '' : `<div class="section"><h3>Abzeichen</h3><div class="box rows">${goalsOf(kind).map((g) => `<div class="row sim-goal ${hasBadge(kind, g.id) ? 'got' : ''}">${icon(hasBadge(kind, g.id) ? 'check' : 'star', 18)}<div class="grow"><div class="sub wrap">${esc(g.text)}</div></div></div>`).join('')}</div></div>`;
   const music = kind === 'gas' ? `<div class="section"><h3>Musik-Effekte</h3><div class="segment">${([true, false] as const).map((on) => `<button class="${musicFx() === on ? 'on' : ''}" ${act('mg-musicfx', { on: on ? '1' : '0' })}>${on ? 'An' : 'Aus'}</button>`).join('')}</div>
     <p class="small muted" style="margin:8px 0 0">Gasflocken glitzern auf dem Schlag, der Nebel atmet mit dem Bass, im kräftigen Teil ein Lichtschauer.</p></div>` : '';
-  return { title, eyebrow: `Simulator · ${combat ? 'Einsatz' : 'Arbeit'}`, body: hero + sides + levels + start + ship + modes + music + goals };
+  return { title, eyebrow: `Simulator · ${kind === 'duell' ? 'Prototyp' : combat ? 'Einsatz' : 'Arbeit'}`, body: hero + sides + levels + start + ship + modes + music + goals };
 }

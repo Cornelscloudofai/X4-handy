@@ -2,7 +2,7 @@
 
 Gesammelte Wünsche, die noch umgesetzt werden sollen (neueste oben).
 
-## Schweres Gefecht: gesetztere, brachialere Spielweise (Entwurf, 22.12.2026)
+## Schweres Gefecht: gesetztere, brachialere Spielweise (Prototyp gebaut, 22.12.2026)
 
 - Zweite Spielweise neben dem heutigen Kampf: ein bis drei Gegner, schwere Salven, Schildseiten, Schäden auf beiden Seiten.
   Entwurf und Messung in `docs/schweres-gefecht.md`.

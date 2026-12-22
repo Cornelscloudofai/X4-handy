@@ -407,6 +407,31 @@ await page.waitForTimeout(600);
 const t1 = await page.evaluate(() => window.__game.state.time);
 if (!(t1 > t0)) fail('Hauptspiel läuft nach dem Minispiel nicht weiter');
 
+// Schweres Gefecht (Prototyp): eigener Eintrag im Reiter Kampf; Funk mit Antwort, Salve laden und feuern, Aufgeben
+await page.evaluate(() => { const g = window.__game; g.ui.modal = { type: 'minigames', tab: 'combat' }; g.refresh(); });
+await page.click('#modal .sim-duel');
+await page.waitForTimeout(200);
+await page.click('#modal [data-act="mg-play"]');
+await page.waitForSelector('#minigame [data-mg="start"]');
+await page.click('#minigame [data-mg="start"]');
+const duel = await page.evaluate(() => {
+  const g = window.__mg.game, s = g.sim;
+  for (let i = 0; i < 600 && !s.ask; i++) g.update(1 / 60);
+  const asked = !!s.ask; s.answer(0);
+  g.auto = () => ({ mx: 0, my: -1, aim: -Math.PI / 2, charge: s.charge < 1 });
+  for (let i = 0; i < 300 && !s.stats.salvos; i++) g.update(1 / 60);
+  g.auto = null;
+  return { asked, mood: s.mood, salvos: s.stats.salvos, fired: s.open };
+});
+if (!duel.asked || duel.mood !== 'respekt' || duel.salvos !== 1 || !duel.fired) fail('Schweres Gefecht: ' + JSON.stringify(duel));
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${out}/mg-16-duell.png` });
+await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');
+await page.click('#minigame [data-mg="abort"]');
+await page.waitForTimeout(200);
+if (!(await page.locator('#minigame .mg-card.end').innerText()).includes('Gefecht abgebrochen')) fail('Schweres Gefecht: Auswertung fehlt');
+await page.click('#minigame [data-mg="quit"]');
+
 console.log(JSON.stringify({ errors }, null, 1));
 await browser.close();
 if (errors.length) process.exit(1);

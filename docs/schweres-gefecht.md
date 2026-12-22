@@ -1,4 +1,4 @@
-# Schweres Gefecht – Entwurf für eine zweite Spielweise (Stand 22.12.2026, noch nichts gebaut)
+# Schweres Gefecht – Entwurf für eine zweite Spielweise (Stand 22.12.2026, erstes Duell als Prototyp gebaut)
 
 Anlass (Nutzer): Der Kampf wirkt zu schnell, hektisch und überladen, eher wie ein Horden-Shooter. Gewünscht: gesetzter,
 aber brachialer, aufregende Kämpfe auch gegen einzelne Gegner. Der heutige Kampf bleibt unverändert daneben bestehen.
@@ -44,8 +44,12 @@ Ein Duell: Dragon gegen eine Korvette der Hegemonie, zwei bis drei Minuten. Dari
 Angriffe, Schäden auf beiden Seiten und aufgeräumte Anzeige. Prüffrage: Macht ein einziger Gegner Spaß? Erst wenn ja, kommen
 mehrere Gegner, weitere Fraktionen, Entern und der Rivale dazu.
 
+**Stand:** gebaut (Simulator, Reiter Kampf; `src/minigames/duelSim.ts` Regeln, `src/minigames/duel.ts` Darstellung). Alle
+Bausteine 1 bis 7 sind in einfacher Form enthalten. Alle Werte stehen oben in `duelSim.ts` (Stufen in `LV`). Noch nicht
+geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge des Innehaltens).
+
 ## Offen
 
 - Eigenes Schiff: Korvette als Maßstab (Empfehlung), oder auch Jäger und Zerstörer?
-- Wie viel machen Türme und Staffel selbst, wie viel der Spieler?
+- Wie viel machen Türme und Staffel selbst, wie viel der Spieler? (Prototyp: Türme schießen nur Torpedos ab, keine Staffel.)
 - Wird es später die Hauptspielweise oder bleibt es daneben?

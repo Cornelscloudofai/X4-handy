@@ -3,6 +3,13 @@
 import type { GoalDef, Mutator } from './common';
 import type { Mission } from './missions';
 
+// ---------- Schweres Gefecht (Duell) ----------
+export const DUEL_GOALS: GoalDef[] = [
+  { id: 'uebergabe', text: 'Die Richtmaß zur Übergabe bringen' },
+  { id: 'unterbrechen', text: 'Drei Angriffe unterbrechen' },
+  { id: 'heil', text: 'Am Ende laufen alle eigenen Systeme' },
+];
+
 // ---------- pipes ----------
 export const PIPES_NORMAL_GOALS: GoalDef[] = [
   { id: 'moves', text: 'Mit höchstens Bestwert + 30 % Zügen lösen' },

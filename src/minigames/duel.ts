@@ -1,0 +1,905 @@
+/**
+ * „Schweres Gefecht“: Darstellung, Steuerung und Klang des Duells. Die Regeln stehen in duelSim.ts; hier wird nur
+ * gezeigt, was dort geschieht. Schiffsbilder, Effekt-Ebene, Wracks und Klänge sind die des übrigen Kampfs.
+ */
+import armadaUrl from '../assets/music/kampf-hegemonie-iron-armada.mp3';
+import { playGameTrack, type GameTrack } from '../audio/music';
+import { sustain } from '../audio/ambience';
+import { sfx } from '../ui/sound';
+import { drawJet } from '../render/engineFx';
+import { enemySprite, projectileSprite, shipSprite, turretSprite, type EngineDef } from '../render/shipArt';
+import { BattleBackdrop } from './battleBg';
+import { drawBelow } from './bgGL';
+import { camSettings } from './camSettings';
+import { ScarSheet, hullContour, scheme, sysIcon, type SysKind } from './capital';
+import { buzz, clamp, drawButton, drawStick, fmtTime, Particles, rgba, rng, setGoal, TOP, type GameCfg, type GameResult, type Goal, type HudItem, type Level, type MiniGame, type Rules } from './common';
+import { drawWreck, makePiece, preloadCover, updateWrecks, warmWreck, type Wreck } from './cover';
+import { ACT_NAME, DuelSim, ENERGY_NAME, GUNS_E, MIN_CHARGE, RELOAD_T, REPAIR_T, SYS_NAME, TURRETS_E, TURRETS_P, alive, sideAt, sysOf, toWorld, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
+import { BOLT_STRIDE, fxGL, rgbOf, type FxGL } from './fxGL';
+import { DUEL_GOALS } from './menuInfo';
+import { stickSettings } from './stickSettings';
+
+const FONT = '"Chakra Petch", Barlow, sans-serif', TEXT = 'Barlow, sans-serif';
+const TEAL = '#6fe0d0', AMBER = '#ffc070', RED = '#ff6a5a', STEEL = '#a9c8ff';
+const SHIELD: Record<Who, string> = { p: '#6fe0d0', e: '#8fb8ff' };
+const SYS_ICON: Record<SysId, SysKind> = { bug: 'kern', turmL: 'bruecke', turmR: 'bruecke', antrieb: 'antrieb', schild: 'schild' };
+/** Licht der Szene (Richtung), wie im übrigen Kampf */
+const LIGHT = -2.3;
+
+interface Stick { id: number; ox: number; oy: number; kx: number; ky: number }
+interface Look { img: HTMLImageElement | null; engines: EngineDef; sheet: ScarSheet | null; /** Brandherde (Bildanteile von der Mitte) */ burns: { u: number; v: number; s: number; t: number }[]; /** Aufleuchten des Schilds am Einschlag */ hits: { side: Side; u: number; v: number; t: number }[]; /** Drehung der Türme (Welt) */ tur: number[]; hidden: boolean }
+/** aus dem Rumpf gerissene Platte */
+interface Plate { cv: HTMLCanvasElement; x: number; y: number; vx: number; vy: number; rot: number; vr: number; w: number; h: number; t: number }
+interface Flare { x: number; y: number; r: number; color: string; t: number; max: number; k: number }
+interface Btn { x: number; y: number; w: number; h: number; go: () => void }
+
+export class DuelGame implements MiniGame {
+  readonly eyebrow = 'Schweres Gefecht · Prototyp';
+  readonly title = 'Die Richtmaß';
+  readonly intro = 'Deine Dragon gegen eine einzelne Korvette der Hegemonie. Beide Schiffe haben vier Schildseiten und Systeme, die ausfallen. Es gibt keine Wellen und kein Dauerfeuer: Jede Salve wird geladen, jeder Angriff der Richtmaß kündigt sich an.';
+  readonly controls = [
+    'Linker Stick: Schub. Das Schiff ist schwer und gleitet nach.',
+    'Rechter Stick innen: Bug drehen. Bis in den Ring: Salve laden. Loslassen feuert, voll geladen am härtesten.',
+    'Ausweichstoß: Taste über dem linken Stick, oder den linken Stick zweimal kurz antippen.',
+    'Lädt die Richtmaß einen Angriff, hast du zwei Möglichkeiten: ausweichen, sobald die Ziellinie rot wird, oder sie vorher mit einer vollen Salve unterbrechen.',
+    'Schilde, Waffen, Antrieb: antippen gibt einem System mehr Energie, die anderen bekommen weniger.',
+  ];
+  readonly mutator = null;
+  readonly goals: Goal[] = DUEL_GOALS.map((g) => ({ ...g, done: false }));
+  readonly rules: Rules = {
+    stars: ['Die Richtmaß besiegen oder in die Flucht schlagen', 'Sie zerstören oder zur Übergabe bringen', 'Dazu mindestens die halbe eigene Hülle behalten'],
+    points: ['Übergabe 3 000, Zerstörung 2 400, Flucht 1 000', 'Bis 1 500 für die eigene Hülle', '100 je unterbrochenem Angriff, 500 je Stufe'],
+  };
+  /** keine Punkte- und Kombozeile während des Gefechts */
+  readonly quiet = true;
+  safeL = 0;
+  topBar = 64;
+
+  readonly sim: DuelSim;
+  private level: Level;
+  private seed: number;
+  private w = 390; private h = 844; private t = 0;
+  private camX = 0; private camY = 300; private zoom = 0.7; private camInit = false;
+  private fx = new Particles();
+  private looks: Record<Who, Look> = { p: newLook(4), e: newLook(4) };
+  private plates: Plate[] = []; private flares: Flare[] = []; private halves: Wreck[] = [];
+  private shake = 0; private kickX = 0; private kickY = 0; private red = 0;
+  private L: Stick | null = null; private R: Stick | null = null; private lastTapL = -9;
+  private keys = new Set<string>(); private mouseAt: [number, number] | null = null; private mouseDown = false; private pc = false;
+  private btns: Btn[] = [];
+  private radio: { from: 'e' | 'crew'; text: string; t: number; hot: boolean } | null = null;
+  private track: GameTrack | null = null;
+  private boom = 0; private broke: Partial<Record<Who, boolean>> = {};
+  private backdrop: BattleBackdrop | null = null; private hudCv: HTMLCanvasElement | null = null; private hullCv: HTMLCanvasElement | null = null;
+  private emitBuf = new Float32Array(7 * 128); private boltBuf = new Float32Array(BOLT_STRIDE * 256);
+  private res: GameResult | null = null; private engV = 0; private beatT = 0;
+  private rnd = Math.random;
+  private goneAt = Infinity;
+
+  constructor(cfg: GameCfg) {
+    this.level = cfg.level; this.seed = cfg.seed;
+    this.sim = new DuelSim(cfg.level, cfg.seed);
+    this.fx.max = 4000;
+    preloadCover(); this.sprites();
+    projectileSprite('heg-torpedo-ki');
+  }
+
+  private sprites(): void {
+    if (!this.looks.p.img) { const s = shipSprite('split-dragon', 'split-jaeger-s'); if (s && !s.fallback) { this.looks.p.img = s.img; this.looks.p.engines = s.engines; } }
+    if (!this.looks.e.img) { const s = enemySprite('heg-korvette', 'heg'); if (s) { this.looks.e.img = s.img; this.looks.e.engines = s.engines; } }
+    for (const l of [this.looks.p, this.looks.e]) if (l.img && !l.sheet && l.img.complete && l.img.naturalWidth && typeof document !== 'undefined') l.sheet = new ScarSheet(l.img);
+  }
+
+  // ---------- Rahmen ----------
+
+  points(): number { return this.res?.points ?? 0; }
+  combo(): number { return 1; }
+  hud(): HudItem[] { return []; }
+  resize(w: number, h: number): void { this.w = w; this.h = h; }
+  private get quer(): boolean { return this.w > this.h; }
+  result(): GameResult | null { if (!this.res && this.sim.done) this.res = this.sum(this.sim.outcome!); return this.res; }
+  abort(): GameResult { return this.sum('verloren', true); }
+  perfInfo(): string { return `Teilchen ${this.fx.list.length} · ${this.sim.mode}${this.sim.act ? ` ${this.sim.act.kind}` : ''}`; }
+
+  private sum(how: Outcome, aborted = false): GameResult {
+    const s = this.sim, hull = Math.max(0, s.p.hull / s.p.hullMax), win = how !== 'verloren', beat = how === 'zerstoert' || how === 'aufgebracht';
+    if (beat && how === 'aufgebracht') setGoal(this.goals, 'uebergabe', true);
+    if (win && s.p.sys.every((q) => q.hp > 0)) setGoal(this.goals, 'heil', true);
+    const st: [string, number][] = win ? [[how === 'aufgebracht' ? 'Übergabe' : how === 'zerstoert' ? 'Zerstört' : 'In die Flucht geschlagen', how === 'aufgebracht' ? 3000 : how === 'zerstoert' ? 2400 : 1000], ['Eigene Hülle', Math.round(hull * 1500)], ['Unterbrochene Angriffe', s.stats.breaks * 100], ['Stufe', this.level * 500]] : [];
+    if (s.dishonor) st.push(['Auf ein Schiff geschossen, das sich ergeben hat', -1500]);
+    const points = Math.max(0, st.reduce((a, [, v]) => a + v, 0)), dur = s.open ? s.t - s.openAt : 0;
+    const starRules = [{ text: this.rules.stars[0], ok: win }, { text: this.rules.stars[1], ok: beat }, { text: this.rules.stars[2], ok: beat && hull >= 0.5, got: `${Math.round(hull * 100)} %` }];
+    return {
+      success: win, stars: starRules.filter((q) => q.ok).length as 0 | 1 | 2 | 3, score: Math.round(hull * 100), points,
+      headline: aborted ? 'Gefecht abgebrochen' : { zerstoert: 'Die Richtmaß ist zerbrochen', aufgebracht: 'Die Richtmaß gibt auf', entkommen: 'Die Richtmaß ist gesprungen', verloren: 'Deine Dragon ist verloren' }[how],
+      lines: [['Dauer des Gefechts', fmtTime(dur)], ['Salven getroffen', `${s.stats.hits} von ${s.stats.salvos}`], ['Angriffe unterbrochen', String(s.stats.breaks)], ['Systeme ausgeschaltet', String(s.stats.broken)], ['Eigene Hülle', `${Math.round(hull * 100)} %`]],
+      goals: this.goals, breakdown: st, starRules,
+    };
+  }
+
+  phase(p: 'play' | 'pause' | 'end'): void {
+    if (p === 'play') this.track?.resume(); else if (p === 'pause') this.track?.pause(); else { this.track?.stop(3); this.track = null; }
+    if (p !== 'play') { this.keys.clear(); this.mouseDown = false; this.L = this.R = null; }
+  }
+
+  // ---------- Eingabe ----------
+
+  private get stickR(): number { return (this.quer ? 52 : 58) * stickSettings().size; }
+  private home(side: 'l' | 'r'): [number, number] {
+    const R = this.stickR, y = this.h - R - (this.quer ? 22 : 44);
+    return side === 'l' ? [this.safeL + R + 20, y] : [this.w - R - 20, y];
+  }
+  /** ab hier (Anteil des Radius) lädt der rechte Stick */
+  private get ring(): number { return Math.min(0.86, stickSettings().fire - 0.08); }
+
+  private hitBtn(x: number, y: number): boolean {
+    for (const b of this.btns) if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { b.go(); return true; }
+    return false;
+  }
+  pointerDown(id: number, x: number, y: number): void {
+    this.pc = false;
+    if (y < this.topBar || this.hitBtn(x, y)) return;
+    const left = x < this.w / 2, [hx, hy] = this.home(left ? 'l' : 'r');
+    if (y < this.h * (this.quer ? 0.3 : 0.5)) return;
+    const near = Math.hypot(x - hx, y - hy) < this.stickR * 1.15, q: Stick = { id, ox: near ? hx : x, oy: near ? hy : y, kx: 0, ky: 0 };
+    if (left && !this.L) {
+      // zweimal kurz antippen: Ausweichstoß in die Richtung des zweiten Tipps
+      if (this.t - this.lastTapL < 0.32) { this.L = q; this.pointerMove(id, x, y); this.dodge(); this.lastTapL = -9; return; }
+      this.lastTapL = this.t; this.L = q;
+    } else if (!left && !this.R) this.R = q; else return;
+    this.pointerMove(id, x, y);
+  }
+  pointerMove(id: number, x: number, y: number): void {
+    const s = this.L?.id === id ? this.L : this.R?.id === id ? this.R : null;
+    if (!s) return;
+    const R = this.stickR;
+    let dx = (x - s.ox) / R, dy = (y - s.oy) / R;
+    const l = Math.hypot(dx, dy);
+    if (l > 1) { dx /= l; dy /= l; }
+    s.kx = dx; s.ky = dy;
+  }
+  pointerUp(id: number): void { if (this.L?.id === id) this.L = null; if (this.R?.id === id) this.R = null; }
+  mouse(kind: 'down' | 'move' | 'up', x: number, y: number, button: number): void {
+    this.pc = true; this.mouseAt = [x, y];
+    if (kind === 'down' && button === 0) { if (!this.hitBtn(x, y)) this.mouseDown = true; }
+    if (kind === 'down' && button === 2) this.dodge();
+    if (kind === 'up' && button === 0) this.mouseDown = false;
+  }
+  key(code: string, down: boolean, repeat: boolean): boolean {
+    if (code === '*') { this.keys.clear(); this.mouseDown = false; return false; }
+    const move = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].includes(code);
+    if (move) { if (down) this.keys.add(code); else this.keys.delete(code); return true; }
+    const e: Partial<Record<string, Energy>> = { Digit1: 'schild', Digit2: 'waffen', Digit3: 'antrieb' };
+    if (!down || repeat) return code === 'Space' || code === 'KeyR' || !!e[code];
+    if (code === 'Space') this.dodge(); else if (code === 'KeyR') this.fix(); else if (e[code]) this.setEnergy(e[code]!); else return false;
+    return true;
+  }
+  private stick(): [number, number] {
+    const k = this.keys, on = (a: string, b: string) => (k.has(a) || k.has(b) ? 1 : 0);
+    const x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), y = on('KeyS', 'ArrowDown') - on('KeyW', 'ArrowUp');
+    if (x || y) { const l = Math.hypot(x, y); return [x / l, y / l]; }
+    return this.L ? [this.L.kx, this.L.ky] : [0, 0];
+  }
+  /** Prüfwerkzeuge: ein Testspieler übernimmt die Eingabe */
+  auto: ((s: DuelSim) => DInput) | null = null;
+  private input(): DInput {
+    if (this.auto) return this.auto(this.sim);
+    const [mx, my] = this.stick(), p = this.sim.p;
+    if (this.pc && this.mouseAt) {
+      const [px, py] = this.toScreen(p.x, p.y);
+      return { mx, my, aim: Math.atan2(this.mouseAt[1] - py, this.mouseAt[0] - px), charge: this.mouseDown };
+    }
+    const r = this.R, l = r ? Math.hypot(r.kx, r.ky) : 0;
+    return { mx, my, aim: r && l > 0.18 ? Math.atan2(r.ky, r.kx) : null, charge: l >= this.ring || (l > this.ring - 0.12 && this.sim.charge > 0) };
+  }
+  private dodge(): void { const [x, y] = this.stick(); if (this.sim.dodge(x, y)) buzz(18); }
+  private fix(): void { if (this.sim.repair()) sfx.valve(); else sfx.deny(); }
+  private setEnergy(e: Energy): void { this.sim.setEnergy(e); sfx.toggle(this.sim.energy === e); }
+
+  // ---------- Ablauf ----------
+
+  update(dt: number): void {
+    const s = this.sim;
+    this.t += dt;
+    s.update(dt, this.input());
+    const ev = s.events.splice(0);
+    for (const e of ev) this.onEvent(e);
+    // was sich im Raum bewegt, folgt der gedehnten Zeit des Gefechts
+    const k = s.freeze > 0 ? 0.05 : s.slow > 0 ? 0.4 : 1, wd = dt * k;
+    this.fx.update(wd);
+    updateWrecks(s.cover, wd);
+    for (const h of this.halves) { const q = h.piece!; q.t += wd; h.x += q.vx * wd; h.y += q.vy * wd; h.rot += h.vr * wd; q.vx *= 1 - wd * 0.25; q.vy *= 1 - wd * 0.25; }
+    for (const q of this.plates) { q.t += wd; q.x += q.vx * wd; q.y += q.vy * wd; q.rot += q.vr * wd; q.vx *= 1 - wd * 0.3; q.vy *= 1 - wd * 0.3; }
+    this.plates = this.plates.filter((q) => q.t < 26);
+    for (const f of this.flares) f.t += wd;
+    this.flares = this.flares.filter((f) => f.t < f.max);
+    this.shake = Math.max(0, this.shake - dt * 2.4); this.red = Math.max(0, this.red - dt * 1.4);
+    this.kickX *= 1 - Math.min(1, dt * 7); this.kickY *= 1 - Math.min(1, dt * 7);
+    for (const who of ['p', 'e'] as const) this.updateLook(who, wd);
+    this.updateCam(dt);
+    if (this.radio) { this.radio.t += dt; if (this.radio.t > 2.4 + this.radio.text.length * 0.045 && !s.ask) this.radio = null; }
+    if (this.t > this.goneAt) this.looks.e.hidden = true;
+    this.audio(dt);
+    if (s.outcome === 'zerstoert' || s.outcome === 'verloren') this.dying(s.outcome === 'zerstoert' ? s.e : s.p, wd);
+  }
+
+  private updateLook(who: Who, dt: number): void {
+    const l = this.looks[who], s = who === 'p' ? this.sim.p : this.sim.e, R = this.rnd;
+    l.hits.forEach((h) => { h.t += dt; }); l.hits = l.hits.filter((h) => h.t < 0.6);
+    if (l.hidden) return;
+    for (const b of l.burns) {
+      b.t += dt;
+      if (R() > dt * 9 * b.s) continue;
+      const [x, y] = this.at(s, b.u, b.v), hot = b.t < 5;
+      if (hot && R() < 0.5) this.fx.add({ x, y, vx: s.vx * 0.6 + (R() - 0.5) * 16, vy: s.vy * 0.6 + (R() - 0.5) * 16, kind: 'fire', color: '#ff8a3a', size: 7 * b.s + R() * 5, max: 0.5 + R() * 0.4, drag: 0.6, alpha: 0.5 });
+      this.fx.add({ x, y, vx: s.vx * 0.4 + (R() - 0.5) * 14, vy: s.vy * 0.4 + (R() - 0.5) * 14, kind: 'smoke', color: '#33343a', size: 13 * b.s + R() * 12, max: 1.8 + R() * 1.6, drag: 0.5, alpha: 0.5, solid: true });
+    }
+    // Türme schwenken träge zum Gegner bzw. zum Ziel des angekündigten Angriffs
+    const o = who === 'p' ? this.sim.e : this.sim.p, tor = this.sim.torps[0], tx = who === 'p' && tor ? tor.x : o.x, ty = who === 'p' && tor ? tor.y : o.y, want = Math.atan2(ty - s.y, tx - s.x);
+    for (let i = 0; i < l.tur.length; i++) l.tur[i] = wrap(l.tur[i] + clamp(wrap(want - l.tur[i]), -1.6 * dt, 1.6 * dt));
+  }
+
+  /** ruhige Kamera: hält beide Schiffe im freien Teil des Bilds, so nah wie möglich */
+  private updateCam(dt: number): void {
+    const { p, e } = this.sim, q = this.quer, gone = this.looks.e.hidden && !this.halves.length;
+    const x0 = q ? 190 : 8, x1 = this.w - (q ? 190 : 8), y0 = q ? 58 : TOP + 56, y1 = this.h - (q ? 8 : this.stickR * 2 + 66);
+    const dx = Math.abs(p.x - e.x), dy = Math.abs(p.y - e.y), d = Math.hypot(dx, dy);
+    let z = Math.min((x1 - x0) / (dx + 265), (y1 - y0) / (dy + (q ? 225 : 265))), f = 0.5;
+    // weit weg: lieber dem eigenen Schiff folgen, als beide winzig zu zeigen
+    if (gone) { z = 0.85; f = 0; }
+    const lo = q ? 0.4 : 0.46;
+    if (z < lo) { f = clamp(0.5 * (z / lo) ** 2, 0.12, 0.5); z = lo; }
+    z = Math.min(z, 1.15) * (1 + 0.05 * this.sim.charge) * (d < 200 ? 0.95 : 1);
+    if (this.sim.over && this.sim.outcome !== 'entkommen') { const who = this.sim.outcome === 'verloren' ? 0 : 1; f += (who - f) * Math.min(1, this.sim.endT / 1.6); z = Math.min(1.25, z * (1 + 0.35 * Math.min(1, this.sim.endT / 2))); }
+    const mx = p.x + (e.x - p.x) * f, my = p.y + (e.y - p.y) * f;
+    const cx = mx + (this.w / 2 - (x0 + x1) / 2) / z, cy = my + (this.h / 2 - (y0 + y1) / 2) / z, k = this.camInit ? Math.min(1, dt * 2.6) : 1, kz = this.camInit ? Math.min(1, dt * 1.5) : 1;
+    this.zoom += (z - this.zoom) * kz; this.camX += (cx - this.camX) * k; this.camY += (cy - this.camY) * k;
+    this.camInit = true;
+  }
+  private toScreen(x: number, y: number): [number, number] { return [(x - this.camX) * this.zoom + this.w / 2, (y - this.camY) * this.zoom + this.h / 2]; }
+
+  private audio(dt: number): void {
+    const s = this.sim, p = s.p;
+    if (typeof window === 'undefined') return;
+    this.engV += ((s.outcome === 'verloren' ? 0 : 0.14 + 0.4 * p.push) - this.engV) * Math.min(1, dt * 3);
+    if (this.engV > 0.02) sustain('duell-antrieb', 'engine', this.engV);
+    if (s.charge > 0.04) sustain('duell-laden', 'beam', 0.08 + 0.34 * s.charge);
+    // angeschlagen: der eigene Puls
+    this.beatT -= dt;
+    if (!s.over && p.hull < p.hullMax * 0.3 && this.beatT <= 0) { this.beatT = 1.15; sfx.heartbeat(0.45); }
+    // vor dem ersten Schuss bleibt es still
+    if (s.open && !this.track && !s.over) this.track = playGameTrack(armadaUrl, 0.5, { loopStart: 19.911, loopEnd: 171.491, fade: 3.623 });
+    if (s.over && this.track) { this.track.stop(4); this.track = null; }
+  }
+
+  // ---------- Ereignisse: Licht, Trümmer, Klang ----------
+
+  private pan(x: number): number { return clamp((this.toScreen(x, 0)[0] / this.w) * 2 - 1, -1, 1); }
+  private at(s: DuelShip, u: number, v: number): [number, number] { return toWorld(s, -v * s.size, u * s.size); }
+  private flare(x: number, y: number, r: number, color: string, max: number, k = 1): void { this.flares.push({ x, y, r, color, t: 0, max, k }); }
+  private kick(ang: number, k: number): void { this.kickX += Math.cos(ang) * k; this.kickY += Math.sin(ang) * k; }
+
+  private onEvent(e: DEvent): void {
+    const s = this.sim, R = this.rnd;
+    switch (e.t) {
+      case 'shot': {
+        const c = Math.cos(e.ang), n = Math.sin(e.ang), col = e.kind === 'salve' ? '#ff9a4a' : e.kind === 'abwehr' ? '#ffd27a' : e.kind === 'plasma' ? '#7fb0ff' : '#cfe0ff';
+        if (e.kind === 'abwehr') {
+          const q = s.torps[0]; sfx.turretShot('flak', this.pan(e.x));
+          if (q) for (let i = 0; i < 3; i++) this.fx.add({ x: q.x + (R() - 0.5) * 24, y: q.y + (R() - 0.5) * 24, kind: 'flash', color: '#ffd27a', size: 9, max: 0.16 });
+          this.fx.add({ x: e.x, y: e.y, vx: c * 700, vy: n * 700, kind: 'spark', color: '#ffe0a0', size: 3, max: 0.3, drag: 0 });
+          this.flare(e.x, e.y, 90, col, 0.12, 0.5);
+          return;
+        }
+        const big = e.full ? 1.35 : 1;
+        this.fx.add({ x: e.x + c * 10, y: e.y + n * 10, vx: c * 60, vy: n * 60, kind: 'flash', color: col, size: 20 * big, max: 0.13 });
+        for (let i = 0; i < 5; i++) this.fx.add({ x: e.x, y: e.y, vx: c * (160 + R() * 240) + (R() - 0.5) * 110, vy: n * (160 + R() * 240) + (R() - 0.5) * 110, kind: 'spark', color: col, size: 1.6, max: 0.28, drag: 3 });
+        this.fx.add({ x: e.x + c * 16, y: e.y + n * 16, vx: c * 30, vy: n * 30, kind: 'smoke', color: '#4a4c54', size: 16, max: 1.1, alpha: 0.35, solid: true });
+        this.flare(e.x + c * 20, e.y + n * 20, 260 * big, col, 0.22, 0.75);
+        if (e.who === 'p') { sfx.heavyShot('plasmasalve', this.pan(e.x)); this.kick(e.ang + Math.PI, 2.6 * big); buzz(e.full ? 24 : 12); }
+        else if (e.kind === 'speer') { sfx.heavyShot('boson', this.pan(e.x)); } else sfx.heavyShot('schnellplasma', this.pan(e.x));
+        return;
+      }
+      case 'impact': this.impact(e); return;
+      case 'cover': {
+        for (let i = 0; i < 9; i++) { const a = R() * 6.28, v = 40 + R() * 150; this.fx.add({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, kind: R() < 0.5 ? 'spark' : 'chunk', color: R() < 0.5 ? '#ffb070' : '#6a5a50', size: 2 + R() * 2, max: 0.5 + R() * 0.7, solid: true }); }
+        this.fx.add({ x: e.x, y: e.y, kind: 'fire', color: '#ff9a4a', size: e.kind === 'torpedo' ? 46 : 20, max: 0.4 }); this.flare(e.x, e.y, 170, '#ff9a4a', 0.25, 0.6);
+        if (e.kind === 'torpedo') sfx.explosion(1.6, this.pan(e.x)); else sfx.hit(this.pan(e.x));
+        return;
+      }
+      case 'sideDown': {
+        // Schildseite bricht: Entladung entlang der ganzen Seite
+        const q = e.who === 'p' ? s.p : s.e, l = this.looks[e.who], pts = l.img ? hullContour(l.img) : [];
+        for (const [u, v] of pts) {
+          if (sideAt(q, -v * q.size, u * q.size) !== e.side) continue;
+          const [x, y] = this.at(q, u, v), a = Math.atan2(y - q.y, x - q.x);
+          for (let i = 0; i < 2; i++) this.fx.add({ x, y, vx: q.vx + Math.cos(a) * (30 + R() * 130), vy: q.vy + Math.sin(a) * (30 + R() * 130), kind: 'spark', color: SHIELD[e.who], size: 1.6, max: 0.35 + R() * 0.5, drag: 2 });
+        }
+        sfx.zap(0.2, this.pan(q.x)); sfx.explosion(1, this.pan(q.x));
+        if (e.who === 'p') { this.shake = Math.max(this.shake, 0.6); buzz(60); }
+        return;
+      }
+      case 'sysDown': {
+        const q = e.who === 'p' ? s.p : s.e, d = sysOf(q, e.id), [x, y] = this.at(q, d.u - 0.5, d.v - 0.5);
+        this.blast(x, y, 1.5, q.vx, q.vy); this.looks[e.who].burns.push({ u: d.u - 0.5, v: d.v - 0.5, s: 1.3, t: 0 });
+        this.looks[e.who].sheet?.stamp(d.u, d.v, 0.03, R() * 6);
+        sfx.explosion(2.2, this.pan(x)); if (e.who === 'p') { sfx.warn(); buzz(90); }
+        return;
+      }
+      case 'windup':
+        if (e.act === 'torpedo') sfx.alarm(); else if (e.act === 'rammen') sfx.boss(); else sfx.phase(this.pan(s.e.x));
+        return;
+      case 'lock': sfx.missileWarn(); buzz(15); return;
+      case 'interrupt': {
+        const [x, y] = toWorld(s.e, e.act === 'speer' ? s.e.hl * 0.8 : 0, 0);
+        this.blast(x, y, 1.2, s.e.vx, s.e.vy); sfx.zap(0.8, this.pan(x)); sfx.accept();
+        if (s.stats.breaks >= 3) setGoal(this.goals, 'unterbrechen', true);
+        return;
+      }
+      case 'launch':
+        sfx.missile();
+        for (let i = 0; i < 12; i++) this.fx.add({ x: e.x, y: e.y, vx: -Math.cos(e.ang) * 60 * R() + (R() - 0.5) * 50, vy: -Math.sin(e.ang) * 60 * R() + (R() - 0.5) * 50, kind: 'smoke', color: '#6a6e78', size: 12 + R() * 14, max: 1 + R(), alpha: 0.5, solid: true });
+        return;
+      case 'torpDead': this.blast(e.x, e.y, 1, 0, 0); sfx.explosion(1.4, this.pan(e.x)); return;
+      case 'crash':
+        this.shake = Math.max(this.shake, Math.min(1.3, e.v / 220)); buzz(140); sfx.hull(); sfx.explosion(2.4, this.pan(e.x));
+        for (let i = 0; i < 40; i++) { const a = R() * 6.28, v = 60 + R() * 260; this.fx.add({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, kind: R() < 0.7 ? 'spark' : 'ember', color: '#ffb070', size: 2 + R() * 2, max: 0.4 + R() * 0.8 }); }
+        this.flare(e.x, e.y, 380, '#ffb070', 0.4);
+        return;
+      case 'dodge': {
+        const q = e.who === 'p' ? s.p : s.e, col = e.who === 'p' ? '#ffb070' : '#9fe0ff';
+        for (const k of [-0.3, 0.3]) {
+          const [x, y] = toWorld(q, q.hl * k, 0);
+          for (let i = 0; i < 9; i++) this.fx.add({ x: x - e.dx * q.hw, y: y - e.dy * q.hw, vx: -e.dx * (120 + R() * 260) + (R() - 0.5) * 60, vy: -e.dy * (120 + R() * 260) + (R() - 0.5) * 60, kind: i < 3 ? 'flash' : 'spark', color: col, size: i < 3 ? 12 : 1.8, max: 0.3 + R() * 0.25, drag: 2.4 });
+        }
+        if (e.who === 'p') sfx.boost(); else sfx.thrust(this.pan(q.x));
+        return;
+      }
+      case 'charged': sfx.tick(); buzz(12); return;
+      case 'dud': sfx.tick(); return;
+      case 'repair': if (e.ok) sfx.buildDone(); else sfx.deny(); return;
+      case 'say':
+        // Funk des Gegners hat Vorrang vor Meldungen der Besatzung
+        if (this.radio && this.radio.from === 'e' && e.from === 'crew' && this.radio.t < 2) return;
+        this.radio = { from: e.from, text: e.text, t: 0, hot: !!e.hot };
+        if (e.from === 'e') sfx.radioStatic();
+        return;
+      case 'jump': {
+        this.fx.add({ x: s.e.x, y: s.e.y, kind: 'flash', color: '#bfe0ff', size: 190, max: 0.5 }); this.fx.add({ x: s.e.x, y: s.e.y, kind: 'ring', color: '#9fc8ff', size: 60, max: 0.8 });
+        this.flare(s.e.x, s.e.y, 700, '#bfe0ff', 0.7); sfx.phase(this.pan(s.e.x)); sfx.thunder(0.7, this.pan(s.e.x)); this.goneAt = this.t + 0.42;
+        return;
+      }
+      case 'dead': { const q = e.who === 'p' ? s.p : s.e; this.boom = 0; this.shake = 0.8; this.blast(q.x, q.y, 1.8, q.vx, q.vy); sfx.explosion(3, this.pan(q.x)); buzz(200); return; }
+      default: return;
+    }
+  }
+
+  private impact(e: Extract<DEvent, { t: 'impact' }>): void {
+    const s = e.who === 'p' ? this.sim.p : this.sim.e, l = this.looks[e.who], R = this.rnd, me = e.who === 'p', out = Math.atan2(e.y - s.y, e.x - s.x), big = clamp(e.dmg / 40, 0.5, 2.6);
+    if (e.shield) {
+      l.hits.push({ side: e.side, u: e.u - 0.5, v: e.v - 0.5, t: 0 });
+      for (let i = 0; i < 8; i++) { const a = out + (R() - 0.5) * 2, v = 60 + R() * 170; this.fx.add({ x: e.x, y: e.y, vx: s.vx + Math.cos(a) * v, vy: s.vy + Math.sin(a) * v, kind: 'spark', color: SHIELD[e.who], size: 1.5, max: 0.25 + R() * 0.3 }); }
+      this.fx.add({ x: e.x, y: e.y, vx: s.vx, vy: s.vy, kind: 'flash', color: SHIELD[e.who], size: 15 + 7 * big, max: 0.16 });
+      this.flare(e.x, e.y, 150 + 50 * big, SHIELD[e.who], 0.2, 0.5);
+      sfx.shield();
+      if (me) { this.shake = Math.max(this.shake, 0.22 * big); this.kick(out + Math.PI, 3 * big); buzz(20); }
+      return;
+    }
+    // Rumpf: Platten fliegen, die Stelle glüht und brennt, der Schaden bleibt im Bild
+    for (let i = 0; i < 16; i++) { const a = out + (R() - 0.5) * 1.7, v = 80 + R() * 300; this.fx.add({ x: e.x, y: e.y, vx: s.vx + Math.cos(a) * v, vy: s.vy + Math.sin(a) * v, kind: i < 11 ? 'spark' : 'ember', color: i % 3 ? '#ffb070' : '#ffe0b0', size: 1.6 + R() * 1.6, max: 0.35 + R() * 0.7, drag: 1.6 }); }
+    for (let i = 0; i < 4 + 2 * big; i++) { const a = out + (R() - 0.5) * 1.5, v = 40 + R() * 130; this.fx.add({ x: e.x, y: e.y, vx: s.vx + Math.cos(a) * v, vy: s.vy + Math.sin(a) * v, kind: 'chunk', color: me ? '#7a4438' : '#8a909c', size: 2.5 + R() * 4, max: 1.4 + R() * 2, vr: (R() - 0.5) * 8, rot: R() * 6, drag: 0.4, solid: true, trail: R() < 0.4, tone: me ? 0 : 3 }); }
+    this.fx.add({ x: e.x, y: e.y, vx: s.vx, vy: s.vy, kind: 'flash', color: '#ffd0a0', size: 26 * big, max: 0.14 });
+    this.fx.add({ x: e.x, y: e.y, vx: s.vx * 0.8, vy: s.vy * 0.8, kind: 'fire', color: '#ff8a3a', size: 22 * big, max: 0.45 });
+    for (let i = 0; i < 3; i++) this.fx.add({ x: e.x, y: e.y, vx: s.vx * 0.5 + Math.cos(out) * 30 * R(), vy: s.vy * 0.5 + Math.sin(out) * 30 * R(), kind: 'smoke', color: '#2c2c30', size: 18 + R() * 20 * big, max: 1.6 + R() * 1.6, alpha: 0.6, solid: true });
+    this.flare(e.x, e.y, 240 + 60 * big, '#ff9a4a', 0.35, 0.8);
+    l.sheet?.stamp(e.u, e.v, clamp(0.014 + 0.005 * big, 0.014, 0.03), R() * 6); l.sheet?.char(1 - s.hull / s.hullMax);
+    if (l.burns.length < 14 && R() < 0.35 * big) l.burns.push({ u: e.u - 0.5, v: e.v - 0.5, s: 0.5 + R() * 0.5, t: 0 });
+    if (e.dmg > 20 && R() < 0.45) this.tear(l, s, e.u, e.v, out);
+    sfx.hull(); if (big > 1) sfx.explosion(0.6 + big * 0.4, this.pan(e.x));
+    if (me) { this.shake = Math.max(this.shake, 0.4 * big); this.red = Math.min(1, this.red + 0.35 * big); this.kick(out + Math.PI, 7 * big); buzz(70); } else this.kick(out + Math.PI, 2 * big);
+  }
+
+  /** Stück der Rumpfplatten ausreißen: aus dem Schiffsbild geschnitten, treibt davon */
+  private tear(l: Look, s: DuelShip, u: number, v: number, out: number): void {
+    const src = l.sheet?.full, R = this.rnd;
+    if (!src || this.plates.length > 24) return;
+    const r = (0.018 + R() * 0.022) * src.width, cv = document.createElement('canvas');
+    cv.width = cv.height = Math.ceil(r * 2);
+    const g = cv.getContext('2d')!, n = 6 + Math.floor(R() * 3);
+    g.translate(r, r); g.beginPath();
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, q = r * (0.55 + R() * 0.42); if (i) g.lineTo(Math.cos(a) * q, Math.sin(a) * q); else g.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
+    g.closePath(); g.save(); g.clip();
+    // etwas weiter innen schneiden, damit auch am Rand Rumpf im Bild ist
+    const cu = 0.5 + (u - 0.5) * 0.75, cv0 = 0.5 + (v - 0.5) * 0.9;
+    g.drawImage(src, -cu * src.width, -cv0 * src.height); g.restore();
+    g.globalCompositeOperation = 'source-atop'; g.strokeStyle = 'rgba(10,8,7,0.75)'; g.lineWidth = r * 0.16; g.stroke();
+    const [x, y] = this.at(s, u - 0.5, v - 0.5), a = out + (R() - 0.5) * 1.1, sp = 30 + R() * 80, k = s.size / src.width;
+    this.plates.push({ cv, x, y, vx: s.vx * 0.7 + Math.cos(a) * sp, vy: s.vy * 0.7 + Math.sin(a) * sp, rot: s.ang + Math.PI / 2, vr: (R() - 0.5) * 3, w: cv.width * k, h: cv.height * k, t: 0 });
+  }
+
+  private blast(x: number, y: number, k: number, vx: number, vy: number): void {
+    const R = this.rnd;
+    this.fx.add({ x, y, vx, vy, kind: 'flash', color: '#ffe0b8', size: 44 * k, max: 0.2 });
+    for (let i = 0; i < 5; i++) { const a = R() * 6.28; this.fx.add({ x: x + Math.cos(a) * 10 * k, y: y + Math.sin(a) * 10 * k, vx: vx + Math.cos(a) * 26 * k, vy: vy + Math.sin(a) * 26 * k, kind: 'fire', color: R() < 0.7 ? '#ff8a3a' : '#ffc070', size: (20 + R() * 20) * k, max: 0.5 + R() * 0.4 }); }
+    for (let i = 0; i < 7; i++) { const a = R() * 6.28, v = 10 + R() * 40 * k; this.fx.add({ x, y, vx: vx * 0.6 + Math.cos(a) * v, vy: vy * 0.6 + Math.sin(a) * v, kind: 'smoke', color: '#2e2f34', size: (24 + R() * 26) * k, max: 1.6 + R() * 1.8, alpha: 0.6, solid: true }); }
+    for (let i = 0; i < 22 * k; i++) { const a = R() * 6.28, v = 60 + R() * 280 * Math.sqrt(k); this.fx.add({ x, y, vx: vx + Math.cos(a) * v, vy: vy + Math.sin(a) * v, kind: i % 3 ? 'spark' : 'ember', color: i % 2 ? '#ffb070' : '#ffe0b0', size: 1.6 + R() * 2, max: 0.5 + R() * 1.1, drag: 1.2 }); }
+    this.flare(x, y, 340 * k, '#ff9a4a', 0.5);
+  }
+
+  /** Untergang: Explosionen laufen über den Rumpf, dann bricht er in Stücke */
+  private dying(s: DuelShip, dt: number): void {
+    const l = this.looks[s.who], R = this.rnd;
+    this.boom += dt;
+    if (this.broke[s.who]) return;
+    if (R() < dt * (3 + 5 * this.boom)) {
+      const v = (R() - 0.5) * 0.8, u = (R() - 0.5) * 0.2, [x, y] = this.at(s, u, v);
+      this.blast(x, y, 0.5 + R() * 0.7 + 0.25 * this.boom, s.vx, s.vy); l.sheet?.stamp(u + 0.5, v + 0.5, 0.02 + R() * 0.02, R() * 6); l.burns.push({ u, v, s: 1, t: 0 });
+      this.shake = Math.max(this.shake, 0.25); sfx.explosion(1 + R(), this.pan(x));
+    }
+    if (this.boom < 2.1) return;
+    this.broke[s.who] = true; l.hidden = true; this.boom = 0;
+    this.blast(s.x, s.y, 3.2, s.vx, s.vy);
+    for (const v of [-0.28, 0.28]) { const [x, y] = this.at(s, 0, v); this.blast(x, y, 1.9, s.vx, s.vy); }
+    this.fx.add({ x: s.x, y: s.y, kind: 'ring', color: '#ffc890', size: 90, max: 1 });
+    for (let i = 0; i < 46; i++) { const a = R() * 6.28, v = 40 + R() * 220; this.fx.add({ x: s.x, y: s.y, vx: s.vx + Math.cos(a) * v, vy: s.vy + Math.sin(a) * v, kind: 'chunk', color: s.who === 'p' ? '#7a4438' : '#8a909c', size: 3 + R() * 6, max: 2 + R() * 3, vr: (R() - 0.5) * 7, drag: 0.3, solid: true, trail: R() < 0.5, tone: s.who === 'p' ? 0 : 3 }); }
+    this.flare(s.x, s.y, 900, '#ffc890', 1.1); this.shake = 1.4; buzz(320);
+    sfx.explosion(4, this.pan(s.x)); sfx.thunder(1, this.pan(s.x));
+    this.breakHull(l, s);
+  }
+
+  /** Rumpf entlang gezackter Linien in drei Stücke schneiden, mit glühenden Bruchkanten */
+  private breakHull(l: Look, s: DuelShip): void {
+    const src = l.sheet?.full;
+    if (!src) return;
+    const r = rng(this.seed ^ 77), N = src.width, zig = (v: number): [number, number][] => Array.from({ length: 11 }, (_, i): [number, number] => [i / 10, v + (r() - 0.5) * 0.07 + (i / 10 - 0.5) * 0.12]);
+    const cuts = [zig(0.34), zig(0.64)], lim = [0, 0.34, 0.64, 1];
+    for (let k = 0; k < 3; k++) {
+      const v0 = Math.max(0, lim[k] - 0.11), v1 = Math.min(1, lim[k + 1] + 0.11), top: [number, number][] = k ? cuts[k - 1] : [[0, 0], [1, 0]], bot: [number, number][] = k < 2 ? cuts[k] : [[0, 1], [1, 1]];
+      const u0 = 0.5 - (s.hw / s.size) * 1.35, u1 = 1 - u0, W = Math.ceil((u1 - u0) * N), H = Math.ceil((v1 - v0) * N);
+      const mk = (f: number) => { const c = document.createElement('canvas'); c.width = Math.ceil(W * f); c.height = Math.ceil(H * f); const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.scale(f, f); g.translate(-u0 * N, -v0 * N); return [c, g] as const; };
+      const path = (g: CanvasRenderingContext2D) => { g.beginPath(); top.forEach(([u, v], i) => (i ? g.lineTo(u * N, v * N) : g.moveTo(u * N, v * N))); [...bot].reverse().forEach(([u, v]) => g.lineTo(u * N, v * N)); g.closePath(); };
+      const edge = (g: CanvasRenderingContext2D, wd: number, col: string) => { g.strokeStyle = col; g.lineWidth = wd * N; g.lineJoin = 'round'; for (const c of [k ? top : null, k < 2 ? bot : null]) if (c) { g.beginPath(); c.forEach(([u, v], i) => (i ? g.lineTo(u * N, v * N) : g.moveTo(u * N, v * N))); g.stroke(); } };
+      const [cv, g] = mk(1);
+      g.save(); path(g); g.clip(); g.drawImage(src, 0, 0); g.restore();
+      g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(18,11,8,0.22)'; g.fillRect(0, 0, N, N);
+      for (const [wd, a] of [[0.06, 0.25], [0.035, 0.4], [0.014, 0.7]] as const) edge(g, wd, `rgba(9,7,6,${a})`);
+      const [gc, gg] = mk(0.5);
+      for (const [wd, col, a] of [[0.03, '#ff6a2a', 0.35], [0.014, '#ff9a4a', 0.7], [0.005, '#ffe0a0', 0.9]] as const) edge(gg, wd, rgba(col, a));
+      gg.setTransform(1, 0, 0, 1, 0, 0); gg.globalCompositeOperation = 'destination-in'; gg.drawImage(cv, 0, 0, gc.width, gc.height);
+      const mv = (v0 + v1) / 2 - 0.5, [x, y] = this.at(s, 0, mv), d = mv < -0.05 ? -1 : mv > 0.05 ? 1 : 0, c = -Math.cos(s.ang) * d, n = -Math.sin(s.ang) * d;
+      const w = makePiece(x, y, s.ang + Math.PI / 2, (r() - 0.5) * 0.45, { cv, glow: gc, w: (u1 - u0) * s.size, h: (v1 - v0) * s.size, vx: s.vx * 0.7 + c * 26 + (r() - 0.5) * 24, vy: s.vy * 0.7 + n * 26 + (r() - 0.5) * 24, t: 0, drawn: 0, fires: [] });
+      warmWreck(w); this.halves.push(w);
+    }
+  }
+
+  // ---------- Zeichnen ----------
+
+  private layers(ctx: CanvasRenderingContext2D): { fx: FxGL; hud: CanvasRenderingContext2D } | null {
+    const fx = typeof document === 'undefined' ? null : fxGL(), c2 = ctx.canvas, parent = c2.parentElement;
+    if (!fx || !parent) { if (this.hudCv) this.hudCv.style.visibility = 'hidden'; return null; }
+    const hud = (this.hudCv ??= document.createElement('canvas'));
+    for (const [el, after] of [[fx.canvas, c2], [hud, fx.canvas]] as const) {
+      if (after.nextSibling !== el) { el.className = 'mg-canvas'; el.style.pointerEvents = 'none'; el.dataset.gl = 'oben'; parent.insertBefore(el, after.nextSibling); }
+      el.style.visibility = '';
+    }
+    if (hud.width !== c2.width || hud.height !== c2.height) { hud.width = c2.width; hud.height = c2.height; }
+    const g = hud.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, hud.width, hud.height);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    return { fx, hud: g };
+  }
+
+  draw(ctx: CanvasRenderingContext2D, now: number): void {
+    const t = now / 1000, s = this.sim, screen = ctx.getTransform();
+    this.sprites();
+    if (!this.camInit) this.updateCam(0);
+    this.backdrop ??= new BattleBackdrop('heg', this.seed);
+    const bg = (c: CanvasRenderingContext2D) => this.backdrop!.draw(c, this.w, this.h, this.camX, this.camY, this.zoom, t);
+    if (!drawBelow(ctx, bg)) bg(ctx);
+    ctx.save();
+    const calm = document.documentElement.classList.contains('calm'), sh = calm ? 0 : this.shake;
+    ctx.translate(this.w / 2 + (calm ? 0 : this.kickX) + (Math.random() - 0.5) * 13 * sh, this.h / 2 + (calm ? 0 : this.kickY) + (Math.random() - 0.5) * 13 * sh);
+    ctx.scale(this.zoom, this.zoom); ctx.translate(-this.camX, -this.camY);
+    const world = ctx.getTransform(), hullEnd = this.beginHull(ctx);
+    for (const w of s.cover) if (this.sees(w.x, w.y, w.size * 2.6)) drawWreck(ctx, w, LIGHT, this.zoom);
+    for (const w of this.halves) drawWreck(ctx, w, LIGHT, this.zoom);
+    for (const q of this.plates) { ctx.save(); ctx.globalAlpha = Math.min(1, (26 - q.t) / 4); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.drawImage(q.cv, -q.w / 2, -q.h / 2, q.w, q.h); ctx.restore(); }
+    this.drawTorps(ctx, t);
+    this.drawShip(ctx, 'e', t); this.drawShip(ctx, 'p', t);
+    hullEnd?.();
+    if (!s.over) { this.drawShields(ctx, 'e', t); this.drawShields(ctx, 'p', t); this.drawWarning(ctx, t); this.drawAim(ctx); }
+    const lay = this.layers(ctx);
+    if (!lay) { this.fx.draw(ctx); this.drawBolts2D(ctx); }
+    ctx.restore();
+    if (lay) {
+      lay.fx.render(this.fx.list, world, ctx.canvas.width, ctx.canvas.height, { lights: { emit: this.emitBuf, n: this.lights(ctx.canvas.width) }, hull: hullEnd ? this.hullCv : null, bolts: this.bolts(), time: this.t, glow: camSettings().glow });
+      ctx = lay.hud;
+      ctx.setTransform(screen);
+    }
+    this.drawHud(ctx, t);
+  }
+
+  private sees(x: number, y: number, m: number): boolean { const [a, b] = this.toScreen(x, y), r = m * this.zoom; return a > -r && b > -r && a < this.w + r && b < this.h + r; }
+
+  /** alle Bilder ab hier zusätzlich in eine kleine Rumpfmaske zeichnen (für das Licht auf den Schiffen) */
+  private beginHull(ctx: CanvasRenderingContext2D): (() => void) | null {
+    if (typeof document === 'undefined' || !fxGL()) return null;
+    const cv = (this.hullCv ??= document.createElement('canvas')), f = Math.min(1, this.w / ctx.canvas.width), W = Math.ceil(ctx.canvas.width * f), H = Math.ceil(ctx.canvas.height * f);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const m = cv.getContext('2d')!;
+    m.setTransform(1, 0, 0, 1, 0, 0); m.globalAlpha = 1; m.clearRect(0, 0, W, H);
+    const orig = ctx.drawImage, self = ctx as unknown as { drawImage: (...a: unknown[]) => void };
+    self.drawImage = (...a: unknown[]) => {
+      (orig as (...a: unknown[]) => void).apply(ctx, a);
+      if (ctx.globalCompositeOperation !== 'source-over' || ctx.globalAlpha < 0.25) return;
+      const q = ctx.getTransform();
+      m.setTransform(q.a * f, q.b * f, q.c * f, q.d * f, q.e * f, q.f * f); m.globalAlpha = ctx.globalAlpha;
+      (m.drawImage as (...a: unknown[]) => void).apply(m, a);
+    };
+    return () => { delete (self as { drawImage?: unknown }).drawImage; };
+  }
+
+  private drawShip(ctx: CanvasRenderingContext2D, who: Who, t: number): void {
+    const s = who === 'p' ? this.sim.p : this.sim.e, l = this.looks[who], S = s.size, img = l.img;
+    if (l.hidden || !this.sees(s.x, s.y, S)) return;
+    ctx.save();
+    ctx.translate(s.x, s.y); ctx.rotate(s.ang + Math.PI / 2);
+    const dead = this.sim.outcome === (who === 'p' ? 'verloren' : 'zerstoert') || (who === 'e' && this.sim.mode === 'ergeben'), eng = alive(s, 'antrieb');
+    const pw = dead ? 0 : s.push * (eng ? 1 : 0.35 + 0.35 * Math.max(0, Math.sin(t * 23) * Math.sin(t * 7.3)));
+    if (pw > 0.03) for (const x of l.engines.xs) drawJet(ctx, x * S, l.engines.y * S, S * (who === 'p' ? 0.042 : 0.024), S * 0.42, l.engines.color, pw, t, x * 40 + (who === 'p' ? 0 : 5));
+    if (img && img.complete && img.naturalWidth) {
+      const im = l.sheet ? l.sheet.pick(S * Math.hypot(ctx.getTransform().a, ctx.getTransform().b)) : img;
+      ctx.drawImage(im, -S / 2, -S / 2, S, S);
+    } else { ctx.strokeStyle = who === 'p' ? TEAL : STEEL; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, s.hw, s.hl, 0, 0, Math.PI * 2); ctx.stroke(); }
+    this.drawTurrets(ctx, who, s, l);
+    ctx.restore();
+    // sie hat aufgegeben: Positionslichter blinken im Wechsel
+    if (who === 'e' && this.sim.mode === 'ergeben') for (const k of [-1, 1]) { const [x, y] = toWorld(s, s.hl * 0.1, k * s.hw), a = Math.max(0, Math.sin(t * 5 + (k > 0 ? Math.PI : 0))); ctx.fillStyle = `rgba(255,245,225,${0.9 * a})`; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.fill(); }
+  }
+
+  private drawTurrets(ctx: CanvasRenderingContext2D, who: Who, s: DuelShip, l: Look): void {
+    const S = s.size, act = this.sim.act;
+    if (who === 'p') {
+      const ts = turretSprite('flak', 'split-dragon');
+      if (!ts || !ts.img.complete || !ts.img.naturalWidth) return;
+      TURRETS_P.forEach(([u, v], i) => {
+        const w = (S * 0.075) / ts.d, dead = !alive(s, i ? 'turmR' : 'turmL');
+        ctx.save(); ctx.translate(u * S, v * S); ctx.rotate(dead ? 0.6 + i : l.tur[i] - s.ang);
+        ctx.drawImage(ts.img, -ts.px * w, -ts.py * w, w, w);
+        if (dead) this.sootDisc(ctx, S * 0.05);
+        ctx.restore();
+      });
+      return;
+    }
+    const spr = enemySprite('turret-splitter', 'heg');
+    if (!spr || !spr.img.complete || !spr.img.naturalWidth) return;
+    const r = S * 0.0433, w = r * spr.scale;
+    TURRETS_E.forEach((q, i) => {
+      const dead = !alive(s, q.sys), aimed = act?.kind === 'breitseite' && (act.side === 1 ? 'turmR' : 'turmL') === q.sys;
+      ctx.save(); ctx.translate(q.u * S, q.v * S); ctx.rotate(dead ? 0.8 + i : (aimed ? act.aim : l.tur[i]) - s.ang);
+      ctx.drawImage(spr.img, -w / 2, -w / 2 - spr.oy * w, w, w);
+      if (dead) this.sootDisc(ctx, r * 1.1);
+      ctx.restore();
+    });
+  }
+  private sootDisc(ctx: CanvasRenderingContext2D, r: number): void {
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, 'rgba(6,4,4,0.85)'); g.addColorStop(0.6, 'rgba(8,6,5,0.6)'); g.addColorStop(1, 'rgba(8,6,5,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+  }
+
+  private drawTorps(ctx: CanvasRenderingContext2D, t: number): void {
+    const img = projectileSprite('heg-torpedo-ki');
+    for (const q of this.sim.torps) {
+      ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.ang + Math.PI / 2);
+      drawJet(ctx, 0, 20, 3.4, 34, '#7fe8ff', 1, t, q.x);
+      if (img?.complete && img.naturalWidth) ctx.drawImage(img, -22, -22, 44, 44); else { ctx.fillStyle = STEEL; ctx.fillRect(-3, -20, 6, 40); }
+      ctx.restore();
+    }
+  }
+
+  /** Schildseiten: dünner Bogen je Seite, so kräftig wie der Schild noch ist; eine offene Seite glimmt rot gestrichelt */
+  private drawShields(ctx: CanvasRenderingContext2D, who: Who, t: number): void {
+    const s = who === 'p' ? this.sim.p : this.sim.e, l = this.looks[who], S = s.size;
+    if (!l.img?.complete || !l.img.naturalWidth || l.hidden || this.sim.mode === 'ergeben') return;
+    const pts = hullContour(l.img), near = this.sim.open ? 1 : clamp(1.6 - Math.hypot(this.sim.p.x - this.sim.e.x, this.sim.p.y - this.sim.e.y) / 700, 0, 1);
+    if (near <= 0) return;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.ang + Math.PI / 2); ctx.lineCap = 'round';
+    for (const side of [0, 1, 2, 3] as Side[]) {
+      const f = s.shield[side] / s.shMax, open = f <= 0;
+      ctx.beginPath();
+      let pen = false;
+      for (let i = 0; i <= pts.length; i++) {
+        const [u, v] = pts[i % pts.length], here = sideAt(s, -v * S, u * S) === side;
+        if (here) { if (pen) ctx.lineTo(u * S * 1.05, v * S * 1.05); else ctx.moveTo(u * S * 1.05, v * S * 1.05); }
+        pen = here;
+      }
+      if (open) { ctx.setLineDash([5, 8]); ctx.strokeStyle = rgba(RED, near * (s.down[side] < 2.5 ? 0.45 + 0.4 * Math.sin(t * 16) : 0.42)); ctx.lineWidth = 1.6; }
+      else { ctx.setLineDash([]); ctx.strokeStyle = rgba(f < 0.35 ? AMBER : SHIELD[who], near * (f < 0.35 ? 0.5 : 0.14 + 0.24 * f)); ctx.lineWidth = 0.9 + 1.3 * f; }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /** Ankündigung eines Angriffs: wohin er geht und wann er kommt (bernstein: noch in Bewegung, rot: steht fest) */
+  private drawWarning(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim, a = s.act, e = s.e;
+    if (!a || a.run) return;
+    const k = clamp(a.t / a.dur, 0, 1), col = a.locked ? RED : AMBER, al = (0.16 + 0.4 * k) * (a.locked ? 0.8 + 0.2 * Math.sin(t * 40) : 1);
+    ctx.save(); ctx.lineCap = 'round';
+    if (a.kind === 'speer') {
+      const [x, y] = toWorld(e, e.hl * 0.92, 0), sp = 0.2 * (1 - k) + 0.012;
+      ctx.strokeStyle = rgba(col, al); ctx.lineWidth = a.locked ? 2.4 : 1.4;
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x, y); const b = a.aim + d * sp; ctx.lineTo(x + Math.cos(b) * 760, y + Math.sin(b) * 760); ctx.stroke(); }
+    } else if (a.kind === 'breitseite') {
+      const [x, y] = toWorld(e, 0, (a.side === 1 ? 1 : -1) * e.hw), R = 170 + 330 * k;
+      const g = ctx.createRadialGradient(x, y, 30, x, y, R);
+      g.addColorStop(0, rgba(col, al * 0.45)); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, a.aim - 0.6, a.aim + 0.6); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = rgba(col, al); ctx.lineWidth = a.locked ? 2 : 1.2; ctx.setLineDash([10, 10]);
+      for (const d of [-0.6, 0.6]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a.aim + d) * R, y + Math.sin(a.aim + d) * R); ctx.stroke(); }
+    } else if (a.kind === 'rammen') {
+      const [x, y] = toWorld(e, e.hl, 0), c = Math.cos(a.aim), n = Math.sin(a.aim), L = 620, W = e.hw * 1.3;
+      ctx.strokeStyle = rgba(col, al); ctx.lineWidth = a.locked ? 2.4 : 1.4;
+      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x - n * W * d, y + c * W * d); ctx.lineTo(x - n * W * d + c * L, y + c * W * d + n * L); ctx.stroke(); }
+      // Pfeile laufen den Rammkurs entlang
+      for (let i = 0; i < 5; i++) { const q = ((i / 5 + t * 0.6) % 1) * L, f = Math.sin((q / L) * Math.PI); ctx.strokeStyle = rgba(col, al * f); ctx.beginPath(); ctx.moveTo(x + c * q - n * W * 0.6, y + n * q + c * W * 0.6); ctx.lineTo(x + c * (q + 16), y + n * (q + 16)); ctx.lineTo(x + c * q + n * W * 0.6, y + n * q - c * W * 0.6); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+
+  /** eigene Ziellinie: nur solange man dreht oder lädt */
+  private drawAim(ctx: CanvasRenderingContext2D): void {
+    const s = this.sim, p = s.p, on = !!this.R || (this.pc && this.mouseDown) || s.charge > 0;
+    if (!on || s.mode === 'ergeben') return;
+    const [x, y] = toWorld(p, p.hl + 10, 0), c = Math.cos(p.ang), n = Math.sin(p.ang), L = 560, full = s.charge >= 1, col = full ? '#ffe0a0' : s.reload > 0 ? '#9ab0b8' : AMBER;
+    const g = ctx.createLinearGradient(x, y, x + c * L, y + n * L);
+    g.addColorStop(0, rgba(col, full ? 0.6 : 0.34)); g.addColorStop(1, rgba(col, 0));
+    ctx.save(); ctx.strokeStyle = g; ctx.lineWidth = full ? 2 : 1.3; ctx.setLineDash(full ? [] : [12, 9]);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + c * L, y + n * L); ctx.stroke(); ctx.restore();
+  }
+
+  // ---------- Effekt-Ebene ----------
+
+  private bolts(): { data: Float32Array; n: number } {
+    const s = this.sim, t = this.t;
+    let n = 0;
+    const put = (x: number, y: number, ang: number, L: number, core: number, halo: number, kind: number, seed: number, color: string, a: number) => {
+      if (a <= 0.01) return;
+      if (this.boltBuf.length < (n + 1) * BOLT_STRIDE) { const b = new Float32Array(this.boltBuf.length * 2); b.set(this.boltBuf); this.boltBuf = b; }
+      const [r, g, b] = rgbOf(color), i = n++ * BOLT_STRIDE;
+      this.boltBuf.set([x, y, ang, L, core, halo, kind, seed, r, g, b, a], i);
+    };
+    for (const b of s.bolts) {
+      const a = Math.atan2(b.vy, b.vx);
+      if (b.kind === 'plasma') put(b.x, b.y, a, 40, 11, 10, 5, b.seed, '#6fa8ff', 1);
+      else if (b.kind === 'speer') put(b.x, b.y, a, 74, 5, 9, 0, b.seed, '#bcd4ff', 1);
+      else put(b.x, b.y, a, b.full ? 88 : 60, b.full ? 6 : 4.2, b.full ? 8 : 6, 1, b.seed, '#ff9040', 1);
+    }
+    // laden: Glut in den Rohren – eigene und gegnerische
+    const p = s.p, e = s.e;
+    if (s.charge > 0.05) for (const u of [-0.181, 0.181, -0.13, 0.13]) { const [x, y] = toWorld(p, p.size * 0.33, u * p.size), k = s.charge; put(x, y, 0, 0, 1.5 + 3.5 * k, 5 + 9 * k, 2, u, k >= 1 ? '#ffd090' : '#ff9a4a', 0.35 + 0.5 * k + (k >= 1 ? 0.15 * Math.sin(t * 30) : 0)); }
+    const a = s.act;
+    if (a && !a.run && !s.over) {
+      const k = clamp(a.t / a.dur, 0, 1), col = a.locked ? '#ffb0a0' : '#bcd4ff';
+      if (a.kind === 'speer') for (const [u, v] of GUNS_E) { const [x, y] = toWorld(e, e.size * v, e.size * u); put(x, y, 0, 0, 1 + 4 * k, 4 + 12 * k, 2, u, col, 0.3 + 0.7 * k); }
+      else if (a.kind === 'breitseite') for (const q of TURRETS_E) { if (q.sys !== (a.side === 1 ? 'turmR' : 'turmL') || !alive(e, q.sys)) continue; const [x, y] = toWorld(e, -q.v * e.size, q.u * e.size); put(x + Math.cos(a.aim) * 15, y + Math.sin(a.aim) * 15, 0, 0, 1 + 4 * k, 5 + 11 * k, 2, q.v, col, 0.3 + 0.7 * k); }
+      else if (a.kind === 'torpedo') for (const d of [-1, 1]) { const [x, y] = toWorld(e, e.hl * 0.3, d * e.hw * 0.8); put(x, y, 0, 0, 2.4, 9, 2, d, '#ff7a5a', 0.4 + 0.5 * Math.max(0, Math.sin(t * 14))); }
+      else for (const x0 of this.looks.e.engines.xs) { const [x, y] = toWorld(e, -this.looks.e.engines.y * e.size, x0 * e.size); put(x, y, 0, 0, 3 + 7 * k, 10 + 26 * k, 2, x0, '#9fe8ff', 0.4 + 0.6 * k); }
+    }
+    // Sprungantrieb lädt: Schein um das Schiff, Funken schlagen über
+    if (s.jump > 0 && !s.over) { const k = s.jump; put(e.x, e.y, 0, 0, 5 + 16 * k, 30 + 50 * k, 2, 0.3, '#9fc8ff', 0.15 + 0.5 * k); }
+    // Schild leuchtet nur dort auf, wo er getroffen wird
+    for (const who of ['p', 'e'] as const) {
+      const l = this.looks[who], q = who === 'p' ? p : e;
+      if (!l.hits.length || !l.img || l.hidden) continue;
+      const pts = hullContour(l.img);
+      for (let i = 0; i < pts.length; i++) {
+        const [u, v] = pts[i], [u2, v2] = pts[(i + 1) % pts.length];
+        let k = 0;
+        for (const h of l.hits) k = Math.max(k, (1 - h.t / 0.6) ** 1.6 * Math.max(0, 1 - Math.hypot(u - h.u, v - h.v) / 0.2));
+        if (k < 0.03) continue;
+        const [x1, y1] = this.at(q, u * 1.05, v * 1.05), [x2, y2] = this.at(q, u2 * 1.05, v2 * 1.05);
+        put(x2, y2, Math.atan2(y2 - y1, x2 - x1), Math.hypot(x2 - x1, y2 - y1), 0.5 + 1.1 * k, 2 + 5 * k, 3, i * 0.1, SHIELD[who], k * 0.85);
+      }
+    }
+    return { data: this.boltBuf, n };
+  }
+
+  /** Lichter, die Rümpfe anstrahlen (Gerätepixel) */
+  private lights(cw: number): number {
+    const k = cw / this.w, z = this.zoom * k;
+    let n = 0;
+    const emit = (x: number, y: number, r: number, color: string, I: number) => {
+      if (I <= 0.01) return;
+      if (this.emitBuf.length < (n + 1) * 7) { const b = new Float32Array(this.emitBuf.length * 2); b.set(this.emitBuf); this.emitBuf = b; }
+      const [sx, sy] = this.toScreen(x, y), [cr, cg, cb] = rgbOf(color);
+      this.emitBuf.set([sx * k, sy * k, r * z * 1.6, cr, cg, cb, I], n++ * 7);
+    };
+    for (const b of this.sim.bolts) emit(b.x, b.y, 170, b.from === 'p' ? '#ff9040' : '#8fb4ff', 0.36);
+    for (const q of this.sim.torps) emit(q.x, q.y, 170, '#7fe8ff', 0.3);
+    for (const f of this.flares) emit(f.x, f.y, f.r, f.color, 0.8 * f.k * (1 - f.t / f.max) ** 1.4);
+    for (const who of ['p', 'e'] as const) { const l = this.looks[who], s = who === 'p' ? this.sim.p : this.sim.e; if (!l.hidden) for (const b of l.burns) { const [x, y] = this.at(s, b.u, b.v); emit(x, y, 80, '#ff8a3a', 0.16 * b.s * (0.7 + 0.3 * Math.sin(this.t * 17 + b.u * 90))); } }
+    return n;
+  }
+
+  private drawBolts2D(ctx: CanvasRenderingContext2D): void {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (const b of this.sim.bolts) {
+      const v = Math.hypot(b.vx, b.vy), L = b.kind === 'plasma' ? 8 : 44, col = b.from === 'p' ? '#ff9040' : '#9fc0ff';
+      for (const [w, a] of [[b.kind === 'plasma' ? 22 : 11, 0.3], [b.kind === 'plasma' ? 12 : 4, 0.95]] as const) { ctx.strokeStyle = rgba(col, a); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - (b.vx / v) * L, b.y - (b.vy / v) * L); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+
+  // ---------- Anzeige ----------
+
+  private drawHud(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim;
+    this.btns = [];
+    if (this.red > 0.01) {
+      const g = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.42, this.w / 2, this.h / 2, Math.hypot(this.w, this.h) * 0.56);
+      g.addColorStop(0, 'rgba(160,20,10,0)'); g.addColorStop(1, `rgba(170,24,12,${0.5 * this.red})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, this.w, this.h);
+    }
+    if (!s.over) {
+      this.drawPlate(ctx); this.drawPointer(ctx); this.drawOwn(ctx, t); this.drawEnergy(ctx); this.drawSticks(ctx, t);
+    }
+    this.drawRadio(ctx, t);
+  }
+
+  /** Gegner: Name, Hülle und was er gerade tut */
+  private drawPlate(ctx: CanvasRenderingContext2D): void {
+    const s = this.sim, e = s.e;
+    if (s.mode === 'anflug' && !s.open) return;
+    const W = Math.min(190, this.w * 0.5), x = this.w / 2 - W / 2, y = this.topBar + (this.quer ? -30 : 12), f = clamp(e.hull / e.hullMax, 0, 1), a = s.act;
+    ctx.save(); ctx.textAlign = 'center';
+    ctx.font = `700 13px ${FONT}`; ctx.fillStyle = 'rgba(214,226,246,0.92)'; ctx.fillText('RICHTMASS', this.w / 2, y + 10);
+    ctx.fillStyle = 'rgba(6,14,22,0.6)'; ctx.fillRect(x, y + 17, W, 6);
+    ctx.fillStyle = f < 0.3 ? RED : STEEL; ctx.fillRect(x, y + 17, W * f, 6);
+    ctx.strokeStyle = 'rgba(169,200,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y + 16.5, W + 1, 7);
+    const out = e.sys.filter((q) => q.hp <= 0).map((q) => SYS_NAME[q.id]);
+    let line = '', col = 'rgba(200,214,232,0.75)';
+    if (s.jump > 0) { line = `Sprungantrieb ${Math.round(s.jump * 100)} %`; col = AMBER; }
+    else if (a && !a.run) { line = a.locked ? 'AUSWEICHEN!' : ACT_NAME[a.kind]; col = a.locked ? RED : AMBER; }
+    else if (s.mode === 'taumeln') { line = 'aus dem Tritt'; col = TEAL; } else if (s.mode === 'loesen') line = 'löst sich, lädt Schilde'; else if (s.mode === 'ergeben') { line = 'hat das Feuer eingestellt'; col = TEAL; } else if (out.length) line = `ausgefallen: ${out.join(', ')}`;
+    ctx.font = `600 13px ${TEXT}`; ctx.fillStyle = col;
+    if (line) { const w = ctx.measureText(line).width; if (w > this.w - 24) ctx.font = `600 ${Math.floor((13 * (this.w - 24)) / w)}px ${TEXT}`; ctx.fillText(line, this.w / 2, y + 40); }
+    // Restzeit bis zum Auslösen
+    if (a && !a.run) { const k = a.t / a.dur; ctx.fillStyle = 'rgba(6,14,22,0.6)'; ctx.fillRect(this.w / 2 - 50, y + 46, 100, 3); ctx.fillStyle = col; ctx.fillRect(this.w / 2 - 50, y + 46, 100 * (1 - k), 3); }
+    ctx.restore();
+  }
+
+  /** Pfeil am Rand, wenn die Richtmaß außerhalb des Bilds steht */
+  private drawPointer(ctx: CanvasRenderingContext2D): void {
+    const s = this.sim, [x, y] = this.toScreen(s.e.x, s.e.y), y0 = this.topBar + 66, y1 = this.h - this.stickR * 2 - 70;
+    if (s.ask || (x > 10 && x < this.w - 10 && y > this.topBar && y < this.h)) return;
+    const cx = this.w / 2, cy = (y0 + y1) / 2, a = Math.atan2(y - cy, x - cx), k = Math.min((this.w / 2 - 26) / Math.max(0.01, Math.abs(Math.cos(a))), (y1 - y0) / 2 / Math.max(0.01, Math.abs(Math.sin(a))));
+    ctx.save(); ctx.translate(cx + Math.cos(a) * k, cy + Math.sin(a) * k);
+    ctx.font = `600 12px ${TEXT}`; ctx.textAlign = 'center'; ctx.fillStyle = STEEL;
+    ctx.fillText(`${Math.round(Math.hypot(s.e.x - s.p.x, s.e.y - s.p.y))} m`, 0, 24);
+    ctx.rotate(a); ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, 8); ctx.lineTo(-3, 0); ctx.lineTo(-7, -8); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+
+  /** eigenes Schiff: Riss mit vier Schildseiten, Hülle in Prozent, nur ausgefallene Systeme werden bezeichnet */
+  private drawOwn(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim, p = s.p, q = this.quer, R = q ? 30 : 36, x = q ? this.home('l')[0] + this.stickR + 50 : this.w / 2, y = q ? this.h - 62 : this.h - 142, img = this.looks.p.img, sc = img ? scheme(img) : null;
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,12,18,0.4)'; ctx.beginPath(); ctx.arc(x, y, R + 5, 0, 7); ctx.fill();
+    if (sc) ctx.drawImage(sc, x - R * 0.92, y - R * 0.92, R * 1.84, R * 1.84);
+    for (let i = 0; i < 4; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 2, f = p.shield[i] / p.shMax, blink = f <= 0 && Math.sin(t * 9) > 0;
+      ctx.lineCap = 'butt'; ctx.lineWidth = 4.5; ctx.strokeStyle = f <= 0 ? rgba(RED, blink ? 0.75 : 0.35) : 'rgba(120,150,160,0.22)';
+      ctx.beginPath(); ctx.arc(x, y, R + 2, a - 0.68, a + 0.68); ctx.stroke();
+      if (f > 0) { ctx.strokeStyle = f < 0.35 ? AMBER : TEAL; ctx.beginPath(); ctx.arc(x, y, R + 2, a - 0.68 * f, a + 0.68 * f); ctx.stroke(); }
+    }
+    for (const d of p.sys) if (d.hp <= 0) { ctx.strokeStyle = rgba(RED, 0.7 + 0.3 * Math.sin(t * 8)); ctx.lineWidth = 1.6; sysIcon(ctx, SYS_ICON[d.id], x + (d.u - 0.5) * R * 1.84, y + (d.v - 0.5) * R * 1.84, 6); }
+    const h = Math.max(0, Math.ceil((p.hull / p.hullMax) * 100));
+    ctx.textAlign = 'center'; ctx.font = `700 13px ${FONT}`; ctx.fillStyle = h < 30 ? RED : 'rgba(228,243,240,0.9)';
+    ctx.fillText(`${h} %`, x, y + R + 21);
+    ctx.restore();
+  }
+
+  private drawEnergy(ctx: CanvasRenderingContext2D): void {
+    const s = this.sim, q = this.quer, list: Energy[] = ['schild', 'waffen', 'antrieb'], g = q ? 42 : 36, r = q ? 17 : 15;
+    list.forEach((e, i) => {
+      // quer als Säule neben dem rechten Stick, damit die Mitte frei bleibt
+      const x = q ? this.home('r')[0] - this.stickR - 40 : this.w / 2 + (i - 1) * g, y = q ? this.h - 44 - (2 - i) * g : this.h - 60, on = s.energy === e, col = e === 'schild' ? TEAL : e === 'waffen' ? AMBER : '#ff9a6a';
+      ctx.save();
+      ctx.fillStyle = on ? rgba(col, 0.26) : 'rgba(4,12,18,0.55)'; ctx.strokeStyle = rgba(col, on ? 0.95 : 0.4); ctx.lineWidth = on ? 2 : 1.2;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = rgba(col, on ? 1 : 0.7); ctx.lineWidth = 1.6; sysIcon(ctx, e === 'schild' ? 'schild' : e === 'waffen' ? 'kern' : 'antrieb', x, y, r * 0.5);
+      ctx.restore();
+      this.btns.push({ x: x - g / 2, y: y - (q ? g / 2 : 22), w: g, h: q ? g : 44, go: () => this.setEnergy(e) });
+    });
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = `600 11px ${TEXT}`; ctx.fillStyle = s.energy ? 'rgba(228,243,240,0.85)' : 'rgba(169,195,198,0.6)';
+    ctx.fillText(s.energy ? `Energie: ${ENERGY_NAME[s.energy]}` : 'Energie', q ? this.home('r')[0] - this.stickR - 40 : this.w / 2, q ? this.h - 10 : this.h - 60 + r + 14); ctx.restore();
+  }
+
+  private drawSticks(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim, R = this.stickR, [lx, ly] = this.home('l'), [rx, ry] = this.home('r'), up = R + (this.quer ? 38 : 50);
+    if (!this.pc) {
+      const al = stickSettings().alpha;
+      ctx.save(); ctx.globalAlpha = al * (this.L ? 1 : 0.6); drawStick(ctx, this.L ?? { ox: lx, oy: ly, kx: 0, ky: 0 }, R, { color: '#3fe0c5', t, rings: [{ r: 0.12, dashed: true }] }); ctx.restore();
+      ctx.save(); ctx.globalAlpha = al * (this.R ? 1 : 0.6);
+      const j = this.R ?? { ox: rx, oy: ry, kx: 0, ky: 0 };
+      drawStick(ctx, j, R, { color: '#3fe0c5', t, band: { from: this.ring, to: 1, color: '#ffb547', on: s.charge > 0 } });
+      ctx.restore();
+      // Ladung und Nachladen rund um den Stick; Strich bei der kleinsten Ladung, die feuert
+      ctx.save(); ctx.lineCap = 'butt'; ctx.lineWidth = 5; const a0 = -Math.PI / 2;
+      ctx.strokeStyle = 'rgba(120,150,160,0.2)'; ctx.beginPath(); ctx.arc(j.ox, j.oy, R + 7, 0, 7); ctx.stroke();
+      if (s.reload > 0) { ctx.strokeStyle = 'rgba(150,176,186,0.55)'; ctx.beginPath(); ctx.arc(j.ox, j.oy, R + 7, a0, a0 + Math.PI * 2 * (1 - s.reload / RELOAD_T)); ctx.stroke(); }
+      else if (s.charge > 0) { ctx.strokeStyle = s.charge >= 1 ? '#fff0c8' : s.charge < MIN_CHARGE ? 'rgba(255,181,71,0.5)' : '#ffb547'; ctx.beginPath(); ctx.arc(j.ox, j.oy, R + 7, a0, a0 + Math.PI * 2 * s.charge); ctx.stroke(); const m = a0 + Math.PI * 2 * MIN_CHARGE; ctx.strokeStyle = 'rgba(255,240,200,0.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(j.ox + Math.cos(m) * (R + 3), j.oy + Math.sin(m) * (R + 3)); ctx.lineTo(j.ox + Math.cos(m) * (R + 12), j.oy + Math.sin(m) * (R + 12)); ctx.stroke(); }
+      ctx.restore();
+    }
+    // Ausweichstoß
+    const bx = lx - (this.quer ? 0 : 14), by = ly - up, ready = 1 - clamp(s.p.burstCd / s.dodgeCd, 0, 1), hot = !!s.act?.locked;
+    drawButton(ctx, bx, by, 25, ready, hot && ready >= 1 ? RED : TEAL, (x, y, q, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; for (const d of [-0.55, 0.35]) { ctx.beginPath(); ctx.moveTo(x + (d - 0.35) * q, y - q * 0.75); ctx.lineTo(x + (d + 0.45) * q, y); ctx.lineTo(x + (d - 0.35) * q, y + q * 0.75); ctx.stroke(); } }, t);
+    this.btns.push({ x: bx - 30, y: by - 30, w: 60, h: 60, go: () => this.dodge() });
+    // Notreparatur: nur wenn etwas ausgefallen ist
+    const br = s.broken;
+    if (br || s.repairT >= 0) {
+      const x = rx + (this.quer ? 0 : 14), y = ry - up, k = s.repairT >= 0 ? s.repairT / REPAIR_T : s.kits > 0 ? 1 : 0;
+      drawButton(ctx, x, y, 25, k, s.repairT >= 0 ? TEAL : AMBER, (cx, cy, q, col) => { ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - q * 0.7, cy + q * 0.7); ctx.lineTo(cx + q * 0.25, cy - q * 0.25); ctx.stroke(); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(cx + q * 0.45, cy - q * 0.45, q * 0.42, 0, Math.PI * 1.5); ctx.stroke(); }, t, s.kits);
+      ctx.save(); ctx.textAlign = 'right'; ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = 'rgba(228,243,240,0.85)';
+      ctx.fillText(s.repairT >= 0 ? 'wird geflickt' : s.kits > 0 ? `${SYS_NAME[br!]} flicken` : 'keine Ersatzteile', x + 25, y - 34); ctx.restore();
+      this.btns.push({ x: x - 30, y: y - 30, w: 60, h: 60, go: () => this.fix() });
+    }
+    // Hinweis, bis die erste Salve draußen ist
+    if (!s.stats.salvos && !s.ask && s.mode !== 'anflug' && !this.radio) this.hint(ctx, this.pc ? 'Linke Maustaste halten lädt die Salve, loslassen feuert' : 'Rechten Stick bis in den Ring: lädt. Loslassen: feuert');
+    else if (s.act && !s.act.run && s.stats.salvos < 6 && !this.radio) this.hint(ctx, s.act.kind === 'torpedo' ? 'Torpedos: hinter ein Wrack, spät ausweichen oder abschießen' : 'Ausweichen, wenn die Linie rot wird – oder mit voller Salve unterbrechen');
+  }
+  private hint(ctx: CanvasRenderingContext2D, text: string): void {
+    const y = this.quer ? this.h - 104 : this.h - this.stickR * 2 - 128;
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = `600 13px ${TEXT}`;
+    const w = ctx.measureText(text).width; if (w > this.w - 40) ctx.font = `600 ${Math.max(10.5, (13 * (this.w - 40)) / w)}px ${TEXT}`;
+    const W = Math.min(this.w - 16, ctx.measureText(text).width + 22);
+    ctx.fillStyle = 'rgba(4,12,18,0.6)'; ctx.beginPath(); ctx.roundRect(this.w / 2 - W / 2, y - 15, W, 23, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(228,243,240,0.92)'; ctx.fillText(text, this.w / 2, y + 1); ctx.restore();
+  }
+
+  /** Funk: Stimme der Richtmaß mit laufender Tonspur, bei Fragen zwei Antworten; Meldungen der Besatzung einzeilig darunter */
+  private drawRadio(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim, ask = s.ask, r = this.radio;
+    if (!r && !ask) return;
+    const from = ask ? 'e' : r!.from, text = ask ? ask.text : r!.text, side = this.quer && !ask, W = Math.min(this.w - 20, side ? 300 : 430), x = side ? this.safeL + 10 : this.w / 2 - W / 2, y = this.quer ? this.topBar + (side ? 4 : 30) : this.topBar + (s.open ? 74 : 16), col = from === 'e' ? STEEL : TEAL;
+    const a = ask ? 1 : Math.min(1, r!.t * 5);
+    ctx.save(); ctx.globalAlpha = a; ctx.font = `500 14px ${TEXT}`;
+    const lines = wrapText(ctx, text, W - 28), hh = from === 'e' ? 24 : 8, H = hh + lines.length * 18 + 10 + (ask ? 48 : 0);
+    ctx.fillStyle = 'rgba(5,12,20,0.78)'; ctx.strokeStyle = rgba(col, 0.35); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(x, y, W, H, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = rgba(col, 0.9); ctx.fillRect(x, y + 10, 2.5, H - 20);
+    if (from === 'e') {
+      ctx.font = `700 11px ${FONT}`; ctx.fillStyle = rgba(col, 0.95); ctx.textAlign = 'left'; ctx.fillText('RICHTMASS · OFFENER KANAL', x + 14, y + 18);
+      // Tonspur: solange gesprochen wird
+      const talk = ask ? (ask.max - ask.left < 5 ? 1 : 0.15) : r!.t < 1 + r!.text.length * 0.04 ? 1 : 0.15;
+      ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.4; ctx.beginPath();
+      for (let i = 0; i < 22; i++) { const px = x + W - 14 - i * 3.4, v = 1 + 6 * talk * Math.abs(Math.sin(t * 11 + i * 1.7) * Math.sin(t * 5.3 + i * 0.6)); ctx.moveTo(px, y + 14 - v); ctx.lineTo(px, y + 14 + v); }
+      ctx.stroke();
+    }
+    ctx.font = `500 14px ${TEXT}`; ctx.fillStyle = 'rgba(232,240,248,0.96)'; ctx.textAlign = 'left';
+    lines.forEach((q, i) => ctx.fillText(q, x + 14, y + hh + 14 + i * 18));
+    if (ask) {
+      const bw = (W - 36) / 2, by = y + H - 46;
+      ask.opts.forEach((o, i) => {
+        const bx = x + 12 + i * (bw + 12);
+        ctx.fillStyle = 'rgba(20,40,54,0.9)'; ctx.strokeStyle = rgba(i ? AMBER : TEAL, 0.7); ctx.beginPath(); ctx.roundRect(bx, by, bw, 36, 8); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(236,246,250,0.96)'; ctx.textAlign = 'center'; ctx.font = `600 13px ${TEXT}`;
+        const w = ctx.measureText(o).width; if (w > bw - 12) ctx.font = `600 ${(13 * (bw - 12)) / w}px ${TEXT}`;
+        ctx.fillText(o, bx + bw / 2, by + 23);
+        this.btns.push({ x: bx, y: by - 4, w: bw, h: 44, go: () => { sfx.accept(); s.answer(i as 0 | 1); } });
+      });
+      ctx.fillStyle = rgba(col, 0.6); ctx.fillRect(x + 12, y + H - 6, (W - 24) * clamp(ask.left / ask.max, 0, 1), 2);
+    }
+    ctx.restore();
+  }
+}
+
+const newLook = (n: number): Look => ({ img: null, engines: { xs: [0], y: 0.42, color: '#ff9a4a' }, sheet: null, burns: [], hits: [], tur: Array(n).fill(0) as number[], hidden: false });
+function wrapText(ctx: CanvasRenderingContext2D, text: string, w: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const q of text.split(' ')) { const n = line ? `${line} ${q}` : q; if (line && ctx.measureText(n).width > w) { out.push(line); line = q; } else line = n; }
+  if (line) out.push(line);
+  return out;
+}
