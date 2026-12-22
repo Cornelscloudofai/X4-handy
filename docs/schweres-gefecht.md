@@ -1,0 +1,51 @@
+# Schweres Gefecht – Entwurf für eine zweite Spielweise (Stand 22.12.2026, noch nichts gebaut)
+
+Anlass (Nutzer): Der Kampf wirkt zu schnell, hektisch und überladen, eher wie ein Horden-Shooter. Gewünscht: gesetzter,
+aber brachialer, aufregende Kämpfe auch gegen einzelne Gegner. Der heutige Kampf bleibt unverändert daneben bestehen.
+
+## Messung heute (Überleben, Piraten, Autopilot, 6 Runden je Zeile, Plasma)
+
+| | Abschüsse je Minute | Piratenjäger: erster Treffer bis Abschuss |
+|---|---|---|
+| Mamba, Stufe 1 / 3 | 13 / 17 | meist ein einziger Treffer |
+| Dragon, Stufe 1 / 3 | 36 / 31 | 0,5 s / 1,1 s (Median) |
+
+Ein Gegner lebt also kürzer, als man braucht, um ihn wahrzunehmen. Ein Spieler trifft anders als der Autopilot, die
+Größenordnung stimmt aber.
+
+## Grundsatz
+
+Mehr Hülle allein macht Gegner nur zäh. Bedeutung entsteht, wenn jeder Schuss eine Entscheidung ist und jeder Treffer etwas
+verändert. Darum weniger von allem, dafür mit Gewicht: ein bis drei Gegner, wenige schwere Schüsse, klare Folgen.
+
+## Bausteine
+
+1. **Gegner als Gegenüber:** ein bis drei Schiffe je Gefecht, mit Namen, Eigenart und Funk. Sie weichen aus, decken eine
+   beschädigte Seite, fliehen, ergeben sich oder rammen.
+2. **Schildseiten:** Bug, Heck, Backbord, Steuerbord laden einzeln. Position zählt: die offene Seite suchen, die eigene wegdrehen.
+3. **Schwere Salven:** Aufladen, Auslösen, Nachladen statt Dauerfeuer. Einschläge schieben das Schiff, reißen Stücke heraus,
+   kurzes Innehalten beim Volltreffer.
+4. **Lesbare Angriffe:** schwere Angriffe des Gegners kündigen sich an (Geschütze fahren herum, Leuchten, Ton). Wer liest, weicht
+   aus oder unterbricht.
+5. **Schäden auf beiden Seiten:** Systeme wie bei den Großkampfschiffen, auch am eigenen Schiff, mit Notreparatur und
+   Energieverteilung.
+6. **Masse und Ruhe:** Trägheit, nähere Kamera, tiefe Klänge, Stille vor dem ersten Schuss. Aufklären, annähern, zuschlagen, lösen.
+7. **Aufgeräumt:** keine Kombo, keine Punkte in der Luft, keine Verbesserungskarten; nur Anzeigen, die gerade zählen.
+
+## Parallel aufziehen
+
+- Eigener Eintrag im Kampf-Menü und ein eigenes Regelwerk (Werte und Verhalten an einer Stelle), statt verstreuter
+  Sonderfälle im heutigen Kampf. Schiffe, Grafik, Wracks, Schiffssysteme und Klänge werden mitbenutzt.
+- Eigene Rekorde. Die bestehenden Tests sichern, dass sich der heutige Kampf nicht ändert.
+
+## Erster Prototyp
+
+Ein Duell: Dragon gegen eine Korvette der Hegemonie, zwei bis drei Minuten. Darin Schildseiten, schwere Salven, angekündigte
+Angriffe, Schäden auf beiden Seiten und aufgeräumte Anzeige. Prüffrage: Macht ein einziger Gegner Spaß? Erst wenn ja, kommen
+mehrere Gegner, weitere Fraktionen, Entern und der Rivale dazu.
+
+## Offen
+
+- Eigenes Schiff: Korvette als Maßstab (Empfehlung), oder auch Jäger und Zerstörer?
+- Wie viel machen Türme und Staffel selbst, wie viel der Spieler?
+- Wird es später die Hauptspielweise oder bleibt es daneben?

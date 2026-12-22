@@ -2,6 +2,30 @@
 
 Gesammelte Wünsche, die noch umgesetzt werden sollen (neueste oben).
 
+## Schweres Gefecht: gesetztere, brachialere Spielweise (Entwurf, 22.12.2026)
+
+- Zweite Spielweise neben dem heutigen Kampf: ein bis drei Gegner, schwere Salven, Schildseiten, Schäden auf beiden Seiten.
+  Entwurf und Messung in `docs/schweres-gefecht.md`.
+
+## Sechs Ideen mit mehr Tiefe (vorgemerkt, 22.12.2026; vorher gegen den Code geprüft)
+
+Gemeinsamer Nenner: sichtbare Entscheidungen, die Spuren hinterlassen.
+
+1. **Entern und Kapern** (Empfehlung für den Anfang): Antrieb und Brücke eines Großkampfschiffs ausschalten statt es zu
+   sprengen, dann vom eigenen Schiff eine Linie hinüberziehen. Der Trupp kämpft sich sichtbar durch den Schiffsriss, den Weg
+   zeichnet der Spieler (erst Reaktor gegen die Selbstzerstörung oder direkt zur Brücke). Draußen den Rücken freihalten.
+   Erfolg: Geschütze drehen sich um, das Schiff kämpft mit.
+2. **Der Rivale:** ein Kommandant entkommt und kehrt zurück, mit Name, Gesicht, Funk, den Narben vom letzten Mal und
+   Gegenmitteln zur Spielweise (Raketen → Flak). Passt zur „Stimme“ der Hegemonie.
+3. **Das Schlachtfeld als Waffe:** Wrackteile mit dem Traktorstrahl packen, per Wischgeste schleudern oder als Deckung vor sich
+   ziehen; ein Stück mit heißem Reaktor wird zur Bombe. Kleinste der sechs Aufgaben.
+4. **Zeitecho:** Technik vom Stillen Tor. Das eigene Echo wiederholt die letzten acht Sekunden samt Schüssen – Angriffe mit sich
+   selbst abstimmen.
+5. **Piloten mit Geschichte:** Begleiter mit Namen, Eigenheiten, Erfahrung und eigenen Manövern; nach einem Abschuss treibt eine
+   Rettungskapsel, die man bergen kann.
+6. **Dein Schiff in Not:** eigene Systeme fallen aus; auf dem eigenen Schiffsriss Energie mit dem Finger zwischen Schild, Antrieb
+   und Waffen verschieben.
+
 ## Subagents gezielt einsetzen (vorgemerkt, 18.12.2026)
 
 - **Bestandsaufnahme:** ein Helfer gleicht `docs/ideen.md` Punkt für Punkt mit dem Code ab und liefert eine bereinigte
