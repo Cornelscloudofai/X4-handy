@@ -2,6 +2,8 @@
  * Gegner des Schweren Gefechts: Schiff, Eigenart und Stimme. Die Regeln selbst stehen in duelSim.ts und fragen hier nur
  * nach. Neue Gegner brauchen einen Eintrag in FOES, sonst nichts.
  */
+import type { Job } from './duelCrew';
+import type { Prize, PrizeId } from './duelFleet';
 import type { ActKind, Mood, SysId } from './duelSim';
 import type { ModStats } from './mods';
 import type { Face } from '../render/portraits';
@@ -12,7 +14,7 @@ export type FoeId = 'richtmass' | 'rate' | 'xenon' | 'senkblei' | 'khaak';
  * Begleitschiff: Bild (Art und Fraktion aus shipArt), Länge in Metern, Hülle, Tempo, Schaden je Schuss. Jäger fliegen
  * Angriffe, Bomber halten Abstand und werfen Torpedos, Boote legen sich auf die andere Seite und feuern angekündigte Salven
  */
-export interface Wing { kind: 'jaeger' | 'bomber' | 'boot'; art: string; name: string; plural: string; m: number; hl: number; hp: number; v: number; dmg: number; /** Türme auf dem Bild (Mitte = 0) */ tur?: { u: number; v: number }[]; turR?: number }
+export interface Wing { kind: 'jaeger' | 'bomber' | 'boot'; art: string; name: string; plural: string; m: number; hl: number; hp: number; v: number; dmg: number; /** Bild aus einer anderen Fraktion; lässt sich bei Schaden auf die eigene Seite ziehen */ side?: 'pirat'; turncoat?: boolean; /** Türme auf dem Bild (Mitte = 0) */ tur?: { u: number; v: number }[]; turR?: number }
 /** Kampfgruppe: Jäger, Bomber, Boote */
 export type Group = [number, number, number];
 const KORV = [{ u: -0.054, v: -0.15 }, { u: -0.084, v: 0.183 }, { u: 0.054, v: -0.15 }, { u: 0.083, v: 0.183 }];
@@ -194,6 +196,8 @@ const ODDS_GROUP: Record<DuelShipId, Record<FoeId, Odds>> = {
   sturmfregatte: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'gewagt', khaak: 'ausgeglichen' },
 };
 export const oddsOf = (ship: DuelShipId, foe: FoeId, wing = 0): Odds => (wing === GROUP ? ODDS_GROUP : ODDS)[ship][foe];
+/** Kantor auf der Gegenseite: die Letzte Rate als zweites Schiff */
+export const TURNCOAT: Wing = { kind: 'boot', side: 'pirat', turncoat: true, art: 'boss-mini', name: 'Letzte Rate', plural: 'Letzte Rate', m: 149.5, hl: 0.482, hp: 1100, v: 92, dmg: 15, tur: FOES.rate.turrets, turR: 0.052 };
 export const FOE_IDS = Object.keys(FOES) as FoeId[];
 
 /** Zustand der Dragon, der von einem Gefecht ins nächste mitgeht (Anteile 0 … 1, Stückzahlen) */
@@ -205,7 +209,9 @@ export const FRESH: Carry = { hull: 1, sys: { bug: 1, turmL: 1, turmR: 1, antrie
  */
 export type Scene = 'offen' | 'ruhe' | 'falle' | 'tor';
 /** Rahmen eines Gefechts: Gegner und sein Zustand, mitgebrachte Schäden der Dragon */
-export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number; scene?: Scene; /** ruhe: gleich längsseits statt auf Schussweite */ close?: boolean; /** falle: der Weg durch die Minen ist bekannt */ lane?: boolean; /** eingebaute Schiffsmodifikationen aus der Werkstatt */ mods?: ModStats; /** Begleitung: Jäger, Bomber, Boote */ wing?: number; bombers?: number; boots?: number }
+export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number; scene?: Scene; /** ruhe: gleich längsseits statt auf Schussweite */ close?: boolean; /** falle: der Weg durch die Minen ist bekannt */ lane?: boolean; /** eingebaute Schiffsmodifikationen aus der Werkstatt */ mods?: ModStats; /** Begleitung: Jäger, Bomber, Boote */ wing?: number; bombers?: number; boots?: number;
+  /** Prise, die mitfliegt, und wer sie führt; Platz für eine weitere; wer uns etwas schuldet */ ally?: Prize | null; captain?: Job; room?: boolean; debts?: PrizeId[];
+  /** Frachter, der uns noch etwas schuldet, taucht auf; Kantor fliegt für die Gegenseite */ friend?: string; turncoat?: boolean }
 
 const KEY = 'x4-sektorbau-duell-gegner';
 /** gewählter Gegner für das einzelne Gefecht */
@@ -223,10 +229,13 @@ export const canScene = (ship: DuelShipId, scene: Scene): boolean => scene !== '
 const KEY3 = 'x4-sektorbau-duell-geleit';
 /** Begleitung im einzelnen Gefecht: Zahl der Jäger, GROUP = gemischte Kampfgruppe des Gegners */
 export const GROUP = 9;
-export function duelWing(): number { try { const n = Number(globalThis.localStorage?.getItem(KEY3) ?? 0) || 0; return n === GROUP ? GROUP : Math.min(4, Math.max(0, n)); } catch { return 0; } }
-export const wingSetup = (n: number, foe: FoeId): Pick<Setup, 'wing' | 'bombers' | 'boots'> => { if (n !== GROUP) return { wing: n }; const [wing, bombers, boots] = FOES[foe].group; return { wing, bombers, boots }; };
+/** Geschwader: doppelt so stark, mit zwei großen Schiffen. Gedacht für den eigenen Verband */
+export const SQUAD = 19;
+export const squadOf = (id: FoeId): Group => { const [a, b, c] = FOES[id].group; return id === 'khaak' ? [6, 4, 0] : [Math.max(3, a), b, c + 1]; };
+export function duelWing(): number { try { const n = Number(globalThis.localStorage?.getItem(KEY3) ?? 0) || 0; return n === GROUP || n === SQUAD ? n : Math.min(4, Math.max(0, n)); } catch { return 0; } }
+export const wingSetup = (n: number, foe: FoeId): Pick<Setup, 'wing' | 'bombers' | 'boots'> => { if (n !== GROUP && n !== SQUAD) return { wing: n }; const [wing, bombers, boots] = n === SQUAD ? squadOf(foe) : FOES[foe].group; return { wing, bombers, boots }; };
 /** „2 Jäger, 1 Kanonenboot“ */
-export const groupText = (foe: FoeId): string => { const F = FOES[foe]; return [F.wing, F.bomber, F.boot].map((W, i) => [F.group[i], W] as const).filter(([n]) => n).map(([n, W]) => `${n} ${n > 1 || W.kind === 'jaeger' ? W.plural : W.name}`).join(', '); };
+export const groupText = (foe: FoeId, n = GROUP): string => { const F = FOES[foe], g = n === SQUAD ? squadOf(foe) : F.group; return [F.wing, F.bomber, F.boot].map((W, i) => [g[i], W] as const).filter(([n]) => n).map(([n, W]) => `${n} ${n > 1 || W.kind === 'jaeger' ? W.plural : W.name}`).join(', '); };
 export function setDuelWing(n: number): void { try { globalThis.localStorage?.setItem(KEY3, String(n)); } catch { /* Speicher nicht verfügbar */ } }
 const KEY2 = 'x4-sektorbau-duell-lage';
 export function duelScene(): Scene { try { const q = globalThis.localStorage?.getItem(KEY2) as Scene | null; return SCENES.some((k) => k.id === q) ? q! : 'offen'; } catch { return 'offen'; } }
