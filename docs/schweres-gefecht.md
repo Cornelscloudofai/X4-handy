@@ -141,6 +141,20 @@ Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eig
   (`foeMove`): Minen, Plündern, Abwurf, Kopfgeld, Anruf, blinder Passagier, Knistern. Gedächtnis in `flags`, Auflösung in `setupOf`
   (Gefecht) und `echo` (Fahrtenbuch). `tell` passt Texte an Ziel und lebende Besatzung an.
 
+## Echte Waffen (gebaut 22.12.2026)
+
+- **`duelArms.ts`**: Waffen der Gegner und Prisen mit Mündungsmaßen aus den Bildern, Bestückung wie im Welleneinsatz (`HEG_SHIPS`,
+  `XENON_P_MOUNTS`). Senkblei: 2 L-Gatlings, 4 M-Zwillinge, 2 L-Kanonen. Richtmaß: 4 Bugkanonen, 4 M-Zwillinge. Xenon P: 2 Repeater,
+  Bugspitze. Letzte Rate: 3 Drehtürme, Bugrohr. Kanonenboot: fester Drilling. Kha’ak: Kristalle.
+- Abweichung vom Welleneinsatz: Dort haben Xenon P und Piratenfregatte keine Bugwaffe. Hier feuern sie aus dem mittleren Rohr bzw. der
+  Spitze mit der glühenden Schiene, weil „Bug“ ein System ist, das man ausschalten kann.
+- **Türme** (`Mount`): eigener Winkel und Schwenk; Schuss nur in Rohrrichtung, seitliche Türme nie über den eigenen Rumpf.
+  Die Breitseite teilt fünf Richtungen auf die wirksamen Türme auf (`fanOut`), jeder streicht seinen Abschnitt ab. Zerstörte Türme fehlen.
+- **Neue Gegner:** `turrets` und `guns` am Bild ausmessen, `bow`, `tubes` angeben. `tests/duelArms.test.ts` prüft jeden Schuss gegen die
+  Mündungen. Bilder: `node scripts/waffen-vorschau.mjs <ordner> [gegner …]`.
+- **Zielhilfe** (`assist`): bremst in 0,15 rad um den Vorhaltepunkt (Zug höchstens 65 %, fällt zum Rand auf null), rastet nicht ein; das
+  winkelnächste Ziel zählt, auch Jäger. Eine Raute zeigt den Vorhaltepunkt.
+
 ## Befehle zeichnen (gebaut 22.12.2026)
 
 - **Formen** aus `gestures.ts` wie im Welleneinsatz, **Deutung** in `duelOrders.ts` (`readOrder`), **Wirkung** in `DuelSim.command`,

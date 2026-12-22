@@ -600,4 +600,14 @@ describe('Schweres Gefecht', () => {
     expect(three.filter((s) => s.outcome !== 'verloren').length).toBeGreaterThanOrEqual(6);
     expect(five.filter((s) => s.outcome === 'verloren').length).toBeGreaterThanOrEqual(2);
   }, 60000);
+
+  it('Zielhilfe bremst statt einzurasten: jede Bewegung des Sticks bewegt den Bug, ein Jäger vor dem Schiff zählt zuerst', () => {
+    const s = setup(340), A = s as unknown as { assist(w: number): number }; s.forts = []; s.p.x = s.p.y = 0; s.e.x = 340; s.e.y = 0; s.e.vx = s.e.vy = 0;
+    // stetig und streng steigend: nirgends ein Sprung, nirgends bleibt er kleben
+    let was = A.assist(-0.4); for (let w = -0.398; w <= 0.4; w += 0.002) { const q = A.assist(w); expect(q - was).toBeGreaterThan(0.0003); expect(q - was).toBeLessThan(0.006); was = q; }
+    expect(A.assist(0.16)).toBe(0.16); expect(Math.abs(A.assist(0.05))).toBeLessThan(0.03);
+    // Jäger 11 Grad neben dem Gegner: der Bug folgt dem Finger zum Jäger, nicht zum Schiff
+    const w = { ...new DuelSim(3, 5, NO_PAST, DEFAULT_GEAR, { foe: 'richtmass', wing: 1 }).wings[0], x: 250 * Math.cos(0.2), y: 250 * Math.sin(0.2), vx: 0, vy: 0 }; s.wings = [w];
+    for (const a of [0.12, 0.16, 0.2, 0.24]) expect(Math.abs(A.assist(a) - 0.2)).toBeLessThanOrEqual(Math.abs(a - 0.2) + 1e-9);
+  });
 });

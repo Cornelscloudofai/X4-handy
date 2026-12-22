@@ -25,6 +25,7 @@ import { X4_LENGTH } from './loadout';
 import { drawFace, slug, type Face } from '../render/portraits';
 import { FOES, SCENES, oddsOf, canScene, duelFoe, duelScene, duelWing, wingSetup, type Foe } from './duelFoe';
 import { CMD_DT, CMD_SLOW, recognize, type Pt } from './gestures';
+import { ARMS, bears, mountAng, muzzle, newMounts, type ArmId, type Mount } from './duelArms';
 import { HELP_ALLY, HELP_SOLO, ORDER_INFO, hullGap, SLOW_REGEN, orderIcon, readOrder, type Drawn } from './duelOrders';
 import { afterFight, foeAt, hunt, saveHunt, setupOf, stopAt, type Hunt } from './duelHunt';
 import { DUEL_SHIPS, ODDS_K, SPECIAL } from './duelShip';
@@ -613,6 +614,7 @@ export class DuelGame implements MiniGame {
       case 'shot': {
         const c = Math.cos(e.ang), n = Math.sin(e.ang), col = e.col ? e.col : e.kind === 'salve' ? '#ff9a4a' : e.kind === 'plasma' ? this.foe.plasma : this.foe.shot;
         if (e.kind === 'jaeger') { this.fx.add({ x: e.x, y: e.y, vx: c * 60, vy: n * 60, kind: 'flash', color: col, size: 7, max: 0.07 }); this.flare(e.x, e.y, 60, col, 0.1, 0.3); sfx.enemyShot(this.pan(e.x)); return; }
+        if (e.arm && e.who === 'e') { this.armShot(e.arm, e.x, e.y, e.ang, e.big ?? 1); return; }
         if (e.kind === 'batterie') { const vx = s.e.vx, vy = s.e.vy; this.fx.add({ x: e.x, y: e.y, vx: vx + c * 40, vy: vy + n * 40, kind: 'flash', color: col, size: 13, max: 0.09 }); this.fx.add({ x: e.x + c * 8, y: e.y + n * 8, vx: vx * 0.6 + c * 24, vy: vy * 0.6 + n * 24, kind: 'smoke', color: '#4a4c54', size: 8, max: 0.6, alpha: 0.3, solid: true }); this.flare(e.x + c * 8, e.y + n * 8, 130, col, 0.13, 0.5); sfx.turretShot('hetzer', this.pan(e.x)); return; }
         if (e.who === 'a') { const big = e.kind === 'speer'; this.fx.add({ x: e.x, y: e.y, vx: c * 50, vy: n * 50, kind: 'flash', color: col, size: big ? 20 : 11, max: big ? 0.13 : 0.08 }); this.flare(e.x + c * 10, e.y + n * 10, big ? 220 : 100, col, 0.16, big ? 0.6 : 0.35); if (big) { this.fx.add({ x: e.x + c * 12, y: e.y + n * 12, vx: c * 24, vy: n * 24, kind: 'smoke', color: '#4a4c54', size: 13, max: 0.9, alpha: 0.3, solid: true }); sfx.heavyShot('massdriver', this.pan(e.x)); } else sfx.turretShot('puls', this.pan(e.x)); return; }
         const z = this.bs(e.who);
@@ -808,9 +810,20 @@ export class DuelGame implements MiniGame {
     }
   }
 
+  /** Mündungsfeuer und Klang einer Waffe des Gegners, genau an ihrer Mündung */
+  private armShot(id: ArmId, x: number, y: number, ang: number, big: number): void {
+    const A = ARMS[id], c = Math.cos(ang), n = Math.sin(ang), R = this.rnd, vx = this.sim.e.vx, vy = this.sim.e.vy, z = A.flash * (0.7 + 0.3 * big), heavy = A.flash > 18 && id !== 'gatling';
+    this.fx.add({ x: x + c * z * 0.35, y: y + n * z * 0.35, vx: vx + c * 50, vy: vy + n * 50, kind: 'flash', color: '#fff2d8', size: z * 0.75, max: 0.07 });
+    this.fx.add({ x: x + c * z * 0.6, y: y + n * z * 0.6, vx: vx + c * 60, vy: vy + n * 60, kind: id === 'repeater' || id === 'spitze' || id === 'kristall' ? 'flash' : 'fire', color: A.color, size: z, max: 0.13 });
+    for (let i = 0; i < (heavy ? 6 : 2); i++) this.fx.add({ x, y, vx: vx + c * (150 + R() * 230) + (R() - 0.5) * 100, vy: vy + n * (150 + R() * 230) + (R() - 0.5) * 100, kind: 'spark', color: A.color, size: 1.5, max: 0.24, drag: 3 });
+    if (id !== 'repeater' && id !== 'spitze' && id !== 'kristall' && (heavy || R() < 0.4)) this.fx.add({ x: x + c * z * 0.7, y: y + n * z * 0.7, vx: vx * 0.6 + c * 28, vy: vy * 0.6 + n * 28, kind: 'smoke', color: '#45474e', size: z * 0.7, max: 0.9, alpha: 0.32, solid: true });
+    this.flare(x + c * 8, y + n * 8, 90 + z * 7, A.color, 0.15, heavy ? 0.7 : 0.42);
+    if (id === 'zwilling') sfx.splitterShot(this.pan(x)); else if (heavy) sfx.heavyShot(A.sound, this.pan(x)); else sfx.turretShot(A.sound, this.pan(x));
+  }
+
   private impact(e: Extract<DEvent, { t: 'impact' }>): void {
     const s = this.ship(e.who), l = this.looks[e.who], R = this.rnd, me = e.who === 'p', out = Math.atan2(e.y - s.y, e.x - s.x), ks = this.ks(e.who), big = clamp(e.dmg / 40, 0.5, 2.6);
-    if (e.kind === 'turm') { this.turImpact(e, s, l, out); return; }
+    if (e.kind === 'turm' || (e.kind === 'speer' && e.dmg < 24 && e.col)) { this.turImpact(e, s, l, out); return; }
     // Eigenart der Waffe beim Einschlag: derselbe Effekt wie im Welleneinsatz, nur größer
     if (e.gun && !me) { hitFx(this.fx, GUNS[e.gun].heavy ? 'plasma' : e.gun, GUNS[e.gun].color, e.x, e.y, 1.7 * this.bs('p') * (GUNS[e.gun].heavy ? 1.25 : 1)); this.flare(e.x, e.y, 200, e.gun === 'blitz' || e.gun === 'stoerblitz' ? ZAP_COLOR[e.gun] : GUNS[e.gun].color, 0.22, 0.6); if (e.gun === 'stoerblitz' && !e.shield && this.ions.length < 6) this.ions.push({ dx: e.u - 0.5, dy: e.v - 0.5, t: 0 }); }
     if (e.shield) {
@@ -1028,7 +1041,7 @@ export class DuelGame implements MiniGame {
       const im = l.sheet ? l.sheet.pick(S * Math.hypot(ctx.getTransform().a, ctx.getTransform().b)) : img;
       ctx.drawImage(im, -S / 2, -S / 2, S, S);
     } else { ctx.strokeStyle = who === 'p' ? TEAL : STEEL; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, s.hw, s.hl, 0, 0, Math.PI * 2); ctx.stroke(); }
-    this.drawTurrets(ctx, who, s, l);
+    this.drawTurrets(ctx, who, s);
     ctx.restore();
     // sie hat aufgegeben: Positionslichter blinken im Wechsel
     if (who === 'e' && this.sim.mode === 'ergeben') for (const k of [-1, 1]) { const [x, y] = toWorld(s, s.hl * 0.1, k * s.hw), a = Math.max(0, Math.sin(t * 5 + (k > 0 ? Math.PI : 0))); ctx.fillStyle = `rgba(255,245,225,${0.9 * a})`; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.fill(); }
@@ -1036,7 +1049,7 @@ export class DuelGame implements MiniGame {
 
   /** Geleitjäger, im selben Maßstab wie alle anderen Schiffe */
   private drawWings(ctx: CanvasRenderingContext2D, t: number): void {
-    const s = this.sim, tur0 = enemySprite(this.foe.turret, this.foe.side);
+    const s = this.sim;
     for (const w of s.wings) {
       const W = w.W, spr = enemySprite(W.art, W.side ?? this.foe.side), big = W.m > 80;
       if (!this.sees(w.x, w.y, w.size)) continue;
@@ -1047,15 +1060,15 @@ export class DuelGame implements MiniGame {
       const S = w.size;
       if (spr) for (const x of spr.engines.xs) drawJet(ctx, x * S, spr.engines.y * S, S * (big ? 0.024 : 0.05), S * (big ? 0.4 : 0.7), spr.engines.color, 0.9, t, w.seed * 40 + x * 9);
       if (spr?.img.complete && spr.img.naturalWidth) ctx.drawImage(spr.img, -S / 2, -S / 2, S, S); else { ctx.fillStyle = STEEL; ctx.beginPath(); ctx.moveTo(0, -S / 2); ctx.lineTo(S / 3, S / 2); ctx.lineTo(-S / 3, S / 2); ctx.closePath(); ctx.fill(); }
-      const tur = W.side ? enemySprite(FOES.rate.turret, W.side) : tur0; if (W.tur && tur?.img.complete && tur.img.naturalWidth) { const k = S * (W.turR ?? 0.04) * tur.scale, a = (w.wind >= 0 ? w.aim : Math.atan2(s.p.y - w.y, s.p.x - w.x)) - w.ang; for (const q of W.tur) { ctx.save(); ctx.translate(q.u * S, q.v * S); ctx.rotate(a); ctx.drawImage(tur.img, -k / 2, -k / 2 - tur.oy * k, k, k); ctx.restore(); } }
+      if (W.tur) for (const m of w.mounts ?? newMounts(W.tur)) this.drawMount(ctx, W.side ?? this.foe.side, S, m);
       ctx.restore();
-      if (w.wind >= 0 && !s.over) { const k = clamp(1 - w.wind / 1.25, 0, 1); for (const d of [-0.2, 0.2]) { ctx.strokeStyle = rgba(w.wind < 0.35 ? RED : AMBER, 0.15 + 0.4 * k); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(w.x + Math.cos(w.aim) * 40, w.y + Math.sin(w.aim) * 40); ctx.lineTo(w.x + Math.cos(w.aim + d) * 560, w.y + Math.sin(w.aim + d) * 560); ctx.stroke(); } }
+      if (w.wind >= 0 && !s.over) { const k = clamp(1 - w.wind / 1.25, 0, 1); const T = (w.mounts ?? []).filter((m) => m.def.fix || bears(w, m.def, w.aim)); T.forEach((m, i) => { const [x, y] = muzzle(w, m.def, mountAng(w, m), 0.5), b = (m.def.fix ? mountAng(w, m) : w.aim) + (i - (T.length - 1) / 2) * (m.def.fix ? 0.09 : 0.13); ctx.strokeStyle = rgba(w.wind < 0.35 ? RED : AMBER, 0.15 + 0.4 * k); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b) * 560, y + Math.sin(b) * 560); ctx.stroke(); }); }
       if (w.hp < w.max) { const b = big ? 70 : 26; ctx.fillStyle = 'rgba(6,14,22,0.7)'; ctx.fillRect(w.x - b / 2, w.y - S * 0.75, b, 3); ctx.fillStyle = this.foe.shield; ctx.fillRect(w.x - b / 2, w.y - S * 0.75, (b * Math.max(0, w.hp)) / w.max, 3); }
     }
   }
 
-  private drawTurrets(ctx: CanvasRenderingContext2D, who: Who, s: DuelShip, l: Look): void {
-    const S = s.size, act = this.sim.act;
+  private drawTurrets(ctx: CanvasRenderingContext2D, who: Who, s: DuelShip): void {
+    const S = s.size;
     if (who === 'p') {
       this.sim.me.tur.forEach(({ u, v, g, big }, i) => {
         const ts = turretSprite(this.gear.tur[g], this.sim.me.art);
@@ -1068,16 +1081,14 @@ export class DuelGame implements MiniGame {
       });
       return;
     }
-    const G = who === 'a' && this.allyF ? this.allyF : this.foe, spr = enemySprite(G.turret, G.side);
-    if (!spr || !spr.img.complete || !spr.img.naturalWidth) return;
-    const r = S * G.turR, w = r * spr.scale;
-    G.turrets.forEach((q, i) => {
-      const dead = !alive(s, q.sys), aimed = who === 'e' && act?.kind === 'breitseite' && (act.side === 1 ? 'turmR' : 'turmL') === q.sys;
-      ctx.save(); ctx.translate(q.u * S, q.v * S); ctx.rotate(dead ? 0.8 + i : (aimed ? act.aim : l.tur[i]) - s.ang);
-      ctx.drawImage(spr.img, -w / 2, -w / 2 - spr.oy * w, w, w);
-      if (dead) this.sootDisc(ctx, r * 1.1);
-      ctx.restore();
-    });
+    const G = who === 'a' && this.allyF ? this.allyF : this.foe;
+    this.sim.mounts[who].forEach((m) => this.drawMount(ctx, G.side, S, m, !alive(s, m.def.sys)));
+  }
+  /** Turm auf seinem Sockel, gedreht wie im Gefecht, mit Rückstoß entlang des Rohrs */
+  private drawMount(ctx: CanvasRenderingContext2D, side: 'pirat' | 'xenon' | 'heg' | 'khaak', S: number, m: Mount, dead = false): void {
+    const d = m.def, A = ARMS[d.arm], spr = A.sprite ? enemySprite(A.sprite, side) : null; if (!spr || !spr.img.complete || !spr.img.naturalWidth) return;
+    const w = d.r * S * A.scale;
+    ctx.save(); ctx.translate(d.u * S, d.v * S); ctx.rotate(dead ? m.rel + 0.35 : m.rel); ctx.drawImage(spr.img, -w / 2, -w / 2 - spr.oy * w + (dead ? 0 : m.rec * w * 0.045), w, w); if (dead) this.sootDisc(ctx, d.r * S * 1.1); ctx.restore();
   }
   private sootDisc(ctx: CanvasRenderingContext2D, r: number): void {
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
@@ -1103,7 +1114,7 @@ export class DuelGame implements MiniGame {
       if (m.fuse > 0) { ctx.fillStyle = `rgba(255,70,50,${0.1 + 0.1 * Math.sin(t * 40)})`; ctx.beginPath(); ctx.arc(m.x, m.y, 135, 0, 7); ctx.fill(); }
       pic('mine-ki', m.x, m.y, 54, m.seed * 6 + t * 0.3 * (m.seed > 0.5 ? 1 : -1));
     }
-    const spr = enemySprite(this.foe.turret, this.foe.side);
+    const spr = enemySprite('turret-splitter', 'heg');
     for (const f of s.forts) {
       if (!this.sees(f.x, f.y, 90)) continue;
       // Sockel: aus dem Rumpf geschnittene Platte mit drei Ankern
@@ -1113,7 +1124,7 @@ export class DuelGame implements MiniGame {
       if (spr && spr.img.complete && spr.img.naturalWidth) { const w = 22 * spr.scale; ctx.save(); ctx.rotate(f.hp > 0 ? f.ang + Math.PI / 2 : f.ang + 2.2); ctx.drawImage(spr.img, -w / 2, -w / 2 - spr.oy * w, w, w); ctx.restore(); }
       if (f.hp <= 0) this.sootDisc(ctx, 40);
       ctx.restore();
-      if (f.hp > 0 && f.wind > 0 && !s.over) { const k = 1 - f.wind / 0.95; for (const d of [-0.13, 0, 0.13]) { ctx.strokeStyle = `rgba(255,${Math.round(190 - 120 * k)},120,${0.15 + 0.45 * k})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(f.x + Math.cos(f.ang + d) * 40, f.y + Math.sin(f.ang + d) * 40); ctx.lineTo(f.x + Math.cos(f.ang + d) * 560, f.y + Math.sin(f.ang + d) * 560); ctx.stroke(); } }
+      if (f.hp > 0 && f.wind > 0 && !s.over) { const k = 1 - f.wind / 0.95; for (const d of [-0.15, -0.05, 0.05, 0.15]) { ctx.strokeStyle = `rgba(255,${Math.round(190 - 120 * k)},120,${0.15 + 0.45 * k})`; ctx.lineWidth = 1.6; ctx.beginPath(); { const [mx, my] = muzzle({ x: f.x, y: f.y, ang: 0, size: 1 }, { u: 0, v: 0, r: 22, arm: 'zwilling' }, f.ang, d < -0.1 || (d > 0 && d < 0.1) ? 0 : 1); ctx.moveTo(mx, my); } ctx.lineTo(f.x + Math.cos(f.ang + d) * 560, f.y + Math.sin(f.ang + d) * 560); ctx.stroke(); } }
       if (f.hp > 0 && f.hp < f.max) { ctx.fillStyle = 'rgba(6,14,22,0.7)'; ctx.fillRect(f.x - 26, f.y - 52, 52, 5); ctx.fillStyle = this.foe.shield; ctx.fillRect(f.x - 26, f.y - 52, (52 * f.hp) / f.max, 5); }
     }
   }
@@ -1198,7 +1209,7 @@ export class DuelGame implements MiniGame {
   private drawWarning(ctx: CanvasRenderingContext2D, t: number): void {
     const s = this.sim, a = s.act, e = s.e;
     // Einschläge der Feuerwalze, die noch kommen: der Kreis schließt sich bis zum Aufschlag
-    for (const q of s.shells) { const k = 1 - q.t / q.max; ctx.save(); ctx.strokeStyle = rgba(RED, 0.35 + 0.5 * k); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.stroke(); ctx.fillStyle = rgba(RED, 0.05 + 0.12 * k); ctx.beginPath(); ctx.arc(q.x, q.y, q.r * k, 0, 7); ctx.fill(); ctx.restore(); }
+    for (const q of s.shells) { const k = clamp(1 - q.t / (q.max + 0.9), 0, 1); ctx.save(); ctx.strokeStyle = rgba(RED, 0.35 + 0.5 * k); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.stroke(); ctx.fillStyle = rgba(RED, 0.05 + 0.12 * k); ctx.beginPath(); ctx.arc(q.x, q.y, q.r * k, 0, 7); ctx.fill(); ctx.restore(); }
     // steht sie im Ionenschleier, stört er die eigene Peilung: keine Linien
     if (!a || a.run || s.veilAt(e.x, e.y)) return;
     const k = clamp(a.t / a.dur, 0, 1), col = a.locked ? RED : AMBER, al = (0.16 + 0.4 * k) * (a.locked ? 0.8 + 0.2 * Math.sin(t * 40) : 1);
@@ -1206,18 +1217,21 @@ export class DuelGame implements MiniGame {
     // Finte: die Zielhilfe flackert unruhig
     if (a.feint && s.intel) ctx.globalAlpha = 0.35 + 0.65 * Math.max(0, Math.sin(t * 27) * Math.sin(t * 11));
     if (a.kind === 'speer') {
-      const [x, y] = toWorld(e, e.hl * 0.92, 0), sp = 0.2 * (1 - k) + 0.012;
+      // je eine Linie von den äußeren Mündungen
+      const gs = this.foe.guns, mz = (d: number) => { const g = gs.reduce((q, w) => (w[0] * d > q[0] * d ? w : q)); return toWorld(e, e.size * g[1], e.size * g[0]); }, [x, y] = toWorld(e, e.size * gs[0][1], 0), sp = 0.2 * (1 - k) + 0.012;
       ctx.strokeStyle = rgba(col, al); ctx.lineWidth = a.locked ? 2.4 : 1.4;
-      for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x, y); const b = a.aim + d * sp; ctx.lineTo(x + Math.cos(b) * 760, y + Math.sin(b) * 760); ctx.stroke(); }
+      for (const d of [-1, 1]) { const [mx, my] = mz(d); ctx.beginPath(); ctx.moveTo(mx, my); const b = a.aim + d * sp; ctx.lineTo(mx + Math.cos(b) * 760, my + Math.sin(b) * 760); ctx.stroke(); }
       // sie hält vor: dorthin gehen die letzten zwei Rohre
       if (a.guess && s.intel) for (const w of [0, 1]) { const b = s.guessAng(a, w, x, y); ctx.setLineDash([9, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b) * 760, y + Math.sin(b) * 760); ctx.stroke(); }
     } else if (a.kind === 'breitseite') {
-      const [x, y] = toWorld(e, 0, (a.side === 1 ? 1 : -1) * e.hw), R = 170 + 330 * k;
-      const g = ctx.createRadialGradient(x, y, 30, x, y, R);
-      g.addColorStop(0, rgba(col, al * 0.45)); g.addColorStop(1, rgba(col, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, a.aim - 0.6, a.aim + 0.6); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = rgba(col, al); ctx.lineWidth = a.locked ? 2 : 1.2; ctx.setLineDash([10, 10]);
-      for (const d of [-0.6, 0.6]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a.aim + d) * R, y + Math.sin(a.aim + d) * R); ctx.stroke(); }
+      // jeder Turm zeigt den Abschnitt, den er gleich abstreicht, ab seiner eigenen Mündung
+      const R = 190 + 330 * k;
+      for (const [i, q] of s.planFan(a, 0)) {
+        if (!q.length) continue;
+        const m = s.mounts.e[i], [x, y] = muzzle(e, m.def, mountAng(e, m), 0.5), lo = q[0] - 0.06, hi = q[q.length - 1] + 0.18, g = ctx.createRadialGradient(x, y, 10, x, y, R);
+        g.addColorStop(0, rgba(col, al * 0.42)); g.addColorStop(1, rgba(col, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, lo, hi); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = rgba(col, al); ctx.lineWidth = a.locked ? 2 : 1.2; ctx.setLineDash([10, 10]); for (const b of [lo, hi]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b) * R, y + Math.sin(b) * R); ctx.stroke(); }
+      }
     } else if (a.kind === 'strahl' || a.kind === 'schere') {
       const [x, y] = toWorld(e, e.hl * 0.7, 0), L = 660;
       ctx.strokeStyle = rgba(col, al); ctx.lineWidth = a.locked ? 2.4 : 1.4;
@@ -1246,6 +1260,8 @@ export class DuelGame implements MiniGame {
     const s = this.sim, p = s.p, on = !!this.R || (this.pc && this.mouseDown) || s.charge > 0;
     if (!on || s.mode === 'ergeben') return;
     const [x, y] = toWorld(p, p.hl + 10, 0), c = Math.cos(p.ang), n = Math.sin(p.ang), L = 560, full = s.charge >= 1, col = full ? '#ffe0a0' : s.reload > 0 ? '#9ab0b8' : AMBER;
+    // Vorhaltepunkt des Ziels, das der Schusslinie am nächsten liegt: nur ein Zeichen, gezogen wird kaum noch
+    { const q = s.aims().reduce((a, b) => (Math.abs(wrap(b.a - p.ang)) < Math.abs(wrap(a.a - p.ang)) ? b : a), s.aims()[0]), z = 1 / this.zoom, o = q ? Math.abs(wrap(q.a - p.ang)) : 9; if (q && o < 0.4) { const hot = o < 0.04, r = (q.small ? 7 : 9) * z; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(0.785); ctx.strokeStyle = rgba(hot ? '#eafff8' : AMBER, hot ? 0.95 : 0.55 * (1 - o / 0.45) + 0.1); ctx.lineWidth = 1.7 * z; ctx.strokeRect(-r / 2, -r / 2, r, r); ctx.restore(); } }
     const g = ctx.createLinearGradient(x, y, x + c * L, y + n * L);
     g.addColorStop(0, rgba(col, full ? 0.6 : 0.34)); g.addColorStop(1, rgba(col, 0));
     ctx.save(); ctx.strokeStyle = g; ctx.lineWidth = full ? 2 : 1.3; ctx.setLineDash(full ? [] : [12, 9]);
@@ -1266,7 +1282,8 @@ export class DuelGame implements MiniGame {
     const ez = this.bs('e');
     for (const b of s.bolts) {
       const a = Math.atan2(b.vy, b.vx);
-      if (b.kind === 'plasma') put(b.x, b.y, a, 40 * ez, 11 * ez, 10 * ez, 5, b.seed, this.foe.plasma, 1);
+      if (b.arm) { const A = ARMS[b.arm], z = clamp(0.85 / this.zoom, 1, 1.6) * (b.big ?? 1) * (b.ally ? (b.kind === 'speer' ? 0.95 : 0.85) : b.kind === 'speer' && this.foe.pow > 1 && b.arm !== 'gatling' ? 1.3 : 1); put(b.x, b.y, a, A.L * z, A.core * z, A.halo * z, A.form, b.seed, A.color, 1); }
+      else if (b.kind === 'plasma') put(b.x, b.y, a, 40 * ez, 11 * ez, 10 * ez, 5, b.seed, this.foe.plasma, 1);
       else if (b.kind === 'speer') put(b.x, b.y, a, 74 * (b.ally ? 0.8 : ez), 5 * (b.ally ? 0.8 : ez), 9 * (b.ally ? 0.8 : ez), 0, b.seed, b.ally ? b.col! : this.foe.shot, 1);
       else if (b.kind === 'batterie') { const z = clamp(0.8 / this.zoom, 1, 1.6); put(b.x, b.y, a, 34 * z, 2.6 * z, 6 * z, 0, b.seed, this.foe.shot, 1); }
       else if (b.kind === 'jaeger') { const z = clamp(0.85 / this.zoom, 1, 1.7); put(b.x, b.y, a, 20 * z, 1.5 * z, 3.4 * z, 0, b.seed, this.foe.shot, 1); }
@@ -1291,7 +1308,7 @@ export class DuelGame implements MiniGame {
     // Zielort ihres Sprungs: dichter werdendes Flimmern
     if (s.blink) { const k = 1 - clamp(s.blink.t, 0, 1); put(s.blink.x, s.blink.y, 0, 0, 8, 40 + 50 * k, 4, (t * 0.7) % 1, this.foe.shield, 0.3 + 0.7 * k); put(s.blink.x, s.blink.y, 0, 0, 3 + 8 * k, 14 + 30 * k, 2, 0.3, '#f0dcff', 0.25 + 0.6 * k * Math.abs(Math.sin(t * 31))); }
     // Granaten der Feuerwalze im Anflug
-    for (const q of s.shells) { const k = 1 - q.t / q.max, x = q.x0 + (q.x - q.x0) * k, y = q.y0 + (q.y - q.y0) * k, z = 1 + 0.9 * Math.sin(k * Math.PI); put(x, y, Math.atan2(q.y - q.y0, q.x - q.x0), 46 * z, 4 * z, 11 * z, 0, 0.4, this.foe.plasma, 1); }
+    for (const q of s.shells) { if (q.i !== -1) continue; const k = 1 - q.t / q.max, x = q.x0 + (q.x - q.x0) * k, y = q.y0 + (q.y - q.y0) * k, z = 1 + 0.9 * Math.sin(k * Math.PI); put(x, y, Math.atan2(q.y - q.y0, q.x - q.x0), 46 * z, 4 * z, 11 * z, 0, 0.4, '#ffb050', 1); }
     // Lanzen und Strahlen: gleißend, dann schmaler werdend; Kettenblitz gezackt
     for (const r of this.rails) {
       if (r.t < 0) continue;
@@ -1318,8 +1335,8 @@ export class DuelGame implements MiniGame {
     if (a && !a.run && !s.over) {
       const k = clamp(a.t / a.dur, 0, 1) * (a.feint && s.intel ? 0.3 + 0.7 * Math.max(0, Math.sin(t * 27) * Math.sin(t * 11)) : 1), col = a.locked ? '#ffb0a0' : this.foe.shot;
       if (a.kind === 'speer' || a.kind === 'strahl' || a.kind === 'schere') for (const [u, v] of this.foe.guns) { const [x, y] = toWorld(e, e.size * v, e.size * u); put(x, y, 0, 0, 1 + 4 * k, 4 + 12 * k, 2, u, col, 0.3 + 0.7 * k); }
-      else if (a.kind === 'breitseite' || a.kind === 'walze') for (const q of this.foe.turrets) { if ((a.kind === 'breitseite' && q.sys !== (a.side === 1 ? 'turmR' : 'turmL')) || !alive(e, q.sys)) continue; const [x, y] = toWorld(e, -q.v * e.size, q.u * e.size); put(x + Math.cos(a.aim) * 15, y + Math.sin(a.aim) * 15, 0, 0, 1 + 4 * k, 5 + 11 * k, 2, q.v, col, 0.3 + 0.7 * k); }
-      else if (a.kind === 'torpedo') for (const d of [-1, 1]) { const [x, y] = toWorld(e, e.hl * 0.3, d * e.hw * 0.8); put(x, y, 0, 0, 2.4, 9, 2, d, '#ff7a5a', 0.4 + 0.5 * Math.max(0, Math.sin(t * 14))); }
+      else if (a.kind === 'breitseite' || a.kind === 'walze') { const plan = a.kind === 'breitseite' ? s.planFan(a, 0) : null; s.mounts.e.forEach((m, i) => { if (!alive(e, m.def.sys) || (plan && !plan.get(i)?.length)) return; for (let q = 0; q < ARMS[m.def.arm].lat.length; q++) { const [x, y] = muzzle(e, m.def, mountAng(e, m), q); put(x, y, 0, 0, 1 + 2.6 * k, 4 + 8 * k, 2, i * 0.13 + q * 0.4, col, 0.3 + 0.7 * k); } }); }
+      else if (a.kind === 'torpedo') for (const [d, v] of this.foe.tubes) { const [x, y] = toWorld(e, v * e.size, d * e.size); put(x, y, 0, 0, 2.4, 9, 2, d, '#ff7a5a', 0.4 + 0.5 * Math.max(0, Math.sin(t * 14))); }
       else for (const x0 of this.looks.e.engines.xs) { const [x, y] = toWorld(e, -this.looks.e.engines.y * e.size, x0 * e.size); put(x, y, 0, 0, 3 + 7 * k, 10 + 26 * k, 2, x0, '#9fe8ff', 0.4 + 0.6 * k); }
     }
     // Ionenschleier: wandernde, schwache Entladungen im Inneren

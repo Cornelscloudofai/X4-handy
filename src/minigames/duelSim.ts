@@ -10,6 +10,7 @@ import { FOES, TURNCOAT, type Carry, type Foe, type FoeSay, type Scene, type Set
 import { DUEL_M, DUEL_SHIPS, SPECIAL, sizeOf, type DuelShipDef } from './duelShip';
 import type { ModStat, ModStats } from './mods';
 import { ALLY_ORDERS, drawChance, newAlly, newMan, updateAlly, type Ally, type AllyMan, type AllyOrder } from './duelAlly';
+import { ARMS, bears, fanOut, mountAng, muzzle, newMounts, onTarget, turnMounts, type ArmId, type Mount } from './duelArms';
 import { STUNT_CD, type Drawn } from './duelOrders';
 import type { Pt } from './gestures';
 import { PRIZES, type Prize, type PrizeId } from './duelFleet';
@@ -41,7 +42,7 @@ export interface DuelShip {
 }
 
 export type BoltKind = 'batterie' | 'jaeger' | 'salve' | 'speer' | 'plasma' | 'abwehr' | 'turm';
-export interface DBolt { /** vom Bundesgenossen */ ally?: boolean; x: number; y: number; vx: number; vy: number; dmg: number; from: Who; kind: BoltKind; life: number; seed: number; full?: boolean; volley: number; /** eigene Waffe, Wirkung und Farbe (Bordwaffe oder Turm) */ gun?: GunId; mod?: Mod; col?: string; l0?: number; /** steckt schon in einem Wrack: fliegt hindurch */ through?: boolean; src?: string; gunId?: GunId; /** Turmgeschoss: Turm, Wirkung gegen Torpedos, Sprengradius der Flakgranate */ tid?: TurId; def?: number; fuse?: number }
+export interface DBolt { /** Waffe des Gegners oder der Prise: bestimmt Aussehen und Farbe */ arm?: ArmId; big?: number; /** vom Bundesgenossen */ ally?: boolean; x: number; y: number; vx: number; vy: number; dmg: number; from: Who; kind: BoltKind; life: number; seed: number; full?: boolean; volley: number; /** eigene Waffe, Wirkung und Farbe (Bordwaffe oder Turm) */ gun?: GunId; mod?: Mod; col?: string; l0?: number; /** steckt schon in einem Wrack: fliegt hindurch */ through?: boolean; src?: string; gunId?: GunId; /** Turmgeschoss: Turm, Wirkung gegen Torpedos, Sprengradius der Flakgranate */ tid?: TurId; def?: number; fuse?: number }
 /** Turm der Dragon: Blickrichtung (Welt), laufender Feuerstoß */
 export interface TurState { ang: number; cd: number; left: number; at: number; tgt: Torpedo | Mine | Escort | 'ship' | null }
 export interface Torpedo { /** sucht den Bundesgenossen */ to?: 'a'; x: number; y: number; ang: number; v: number; hp: number; t: number }
@@ -69,7 +70,7 @@ export type Mood = 'offen' | 'respekt' | 'gereizt';
 export type Outcome = 'zerstoert' | 'aufgebracht' | 'loesegeld' | 'entkommen' | 'verloren';
 
 export type DEvent =
-  | { t: 'shot'; who: Who; kind: BoltKind; x: number; y: number; ang: number; full?: boolean; gun?: GunId; col?: string }
+  | { t: 'shot'; who: Who; kind: BoltKind; x: number; y: number; ang: number; full?: boolean; gun?: GunId; col?: string; arm?: ArmId; big?: number }
   | { t: 'beam'; x: number; y: number; x2: number; y2: number; gun?: GunId; col: string; full?: boolean; small?: boolean; hit: boolean }
   | { t: 'impact'; who: Who; side: Side; shield: boolean; x: number; y: number; u: number; v: number; dmg: number; kind: BoltKind | 'torpedo' | 'rammen'; full?: boolean; col?: string; gun?: GunId }
   | { t: 'cover'; x: number; y: number; kind: BoltKind | 'torpedo' }
@@ -117,7 +118,7 @@ export interface Board { goal: Goal3; who: Mate; t: number; dur: number; asked: 
 /** Mine: liegt still, zündet kurz nach dem Annähern; fuse: Rest bis zur Zündung (−1 = scharf, nicht ausgelöst) */
 export interface Mine { x: number; y: number; hp: number; fuse: number; seed: number }
 /** Geleitjäger: fliegt Angriffe auf das eigene Schiff, bricht ab und kommt wieder; run: Rest des Abdrehens (0 = greift an) */
-export interface Escort { x: number; y: number; vx: number; vy: number; ang: number; hp: number; max: number; size: number; cd: number; left: number; at: number; run: number; side: number; seed: number; esc: true; W: Wing; /** Boot: zielt sichtbar, bevor es feuert (−1 = lädt) */ wind: number; aim: number }
+export interface Escort { x: number; y: number; vx: number; vy: number; ang: number; hp: number; max: number; size: number; cd: number; left: number; at: number; run: number; side: number; seed: number; esc: true; W: Wing; /** Türme des Boots */ mounts?: Mount[]; /** Boot: zielt sichtbar, bevor es feuert (−1 = lädt) */ wind: number; aim: number }
 /** fester Geschützturm der Hegemonie; wind: zielt sichtbar, bevor er feuert (−1 = lädt) */
 /**
  * Notlage, höchstens eine je Gefecht: Feuer (zehrt am Rumpf) oder Druck im Reaktor. how: frei = läuft ungebremst, trupp =
@@ -131,7 +132,7 @@ export interface Pod { x: number; y: number; vx: number; vy: number; t: number; 
 /** Frachter, der sich dazwischenschiebt */
 export interface Friend { name: string; x: number; y: number; vx: number; vy: number; ang: number; hp: number; max: number; t: number; dropped: boolean }
 /** Granate der Feuerwalze: schlägt nach t Sekunden bei x, y ein (max: Flugzeit; x0, y0: Rohr) */
-export interface Shell { x: number; y: number; r: number; t: number; max: number; x0: number; y0: number }
+export interface Shell { x: number; y: number; r: number; t: number; max: number; x0: number; y0: number; /** Turm, der sie abfeuert (−1: schon unterwegs) */ i: number }
 export interface Fort { x: number; y: number; ang: number; hp: number; max: number; cd: number; wind: number }
 export interface Veil { x: number; y: number; r: number; seed: number }
 
@@ -163,7 +164,9 @@ export const TOR_V = 90, TOR_D = 9400;
 const COLD = 14, MINE_R = 78, MINE_FUSE = 0.6, FORT_WIND = 0.95;
 
 export const CHARGE_T = 1.8, RELOAD_T = 2.1, MIN_CHARGE = 0.35, REPAIR_T = 4.5;
-const GUN_DMG = 22, FULL_BONUS = 1.25, SPEER_V = 600, PLASMA_V = 330;
+/** Zielhilfe: halbe Breite (rad) und größter Zug auf den Vorhaltepunkt (Anteil) */
+const AIM_CONE = 0.15, AIM_PULL = 0.65;
+const GUN_DMG = 22, FULL_BONUS = 1.25, SPEER_V = 600, PLASMA_V = 330, /** Tempo der Seitenbatterie */ BAT_V = 430;
 export const ARENA = 1500;
 /** so weit seitlich hält sie mit den letzten zwei Rohren vor, wenn sie die Ausweichseite kennt (später und früher Stoß) */
 const GUESS_AT = [130, 200];
@@ -254,13 +257,15 @@ export class DuelSim {
   /** Fähigkeit des Schiffs (außer Torpedo): Abklingzeit und Restdauer */ spec = { cd: 0, t: 0 };
   /** Ausgangslage: Rest bis die Systeme laufen, Minen, Geschütztürme, Tor (null = keins oder verpasst), Tanker */
   rays: Ray[] = []; /** Sprung der Kha’ak: Ziel und Restzeit */ blink: { x: number; y: number; t: number } | null = null; private blinkCd = 8; private regrow = new Map<SysId, number>();
+  /** Türme von Gegner und Prise: hier steht, wohin die Rohre wirklich zeigen */ mounts: { e: Mount[]; a: Mount[] } = { e: [], a: [] };
+  /** laufende Breitseite: welcher Turm noch in welche Richtungen feuert und wann er wieder darf */ private fan: { q: Map<number, number[]>; wave: number; at: Map<number, number> } | null = null;
   ally: Ally | null = null; pods: Pod[] = []; friend: Friend | null = null; /** wen der Gegner gerade angreift */ mark: 'p' | 'a' = 'p';
   /** Prise nehmen, ausschlachten, ziehen lassen; Prisenkommandant */ deal: 'prise' | 'teil' | 'frei' | null = null; prizeBy: Job | null = null;
   /** eigener Verband nach dem Gefecht: Prise verloren, eingelöste Schuld */ allyLost = false; paid: PrizeId | null = null; allyHull: number | null = null;
   private setup: Setup = {}; private friendDue = 0; private lastHit = { side: -1, t: -9, ally: false }; private combos = 0;
   crisis: Crisis | null = null; private due: { id: Crisis['id']; u: number; v: number } | null = null; private hadCrisis = false;
-  cold = 0; shells: Shell[] = []; /** Seitenbatterie: Zeit bis zur nächsten Runde, Türme, die noch dran sind */ private batT = 2; private batQ: number[] = []; wings: Escort[] = []; mines: Mine[] = []; forts: Fort[] = []; gate: { x: number; y: number } | null = null; tanker: { x: number; y: number; ang: number; v: number } | null = null;
-  /** sie ist durchs Tor */ through = false; /** Zeitpunkt, zu dem ihr Antrieb ausfiel (−1: fliegt noch) */ stopAt = -1; private mid = { x: 0, y: 0 }; private stern = 1.5; private spare = 0; private dropCd = 6;
+  cold = 0; shells: Shell[] = []; /** Seitenbatterie: Zeit bis zur nächsten Runde, Türme, die noch dran sind */ private batT = 2; private batQ: number[] = []; private batAim: { at: number; off: number; t: number } | null = null; wings: Escort[] = []; mines: Mine[] = []; forts: Fort[] = []; gate: { x: number; y: number } | null = null; tanker: { x: number; y: number; ang: number; v: number } | null = null;
+  /** sie ist durchs Tor */ through = false; /** Zeitpunkt, zu dem ihr Antrieb ausfiel (−1: fliegt noch) */ stopAt = -1; private mid = { x: 0, y: 0 }; private sternI = 0; private stern = 1.5; private spare = 0; private dropCd = 6;
   /** Besatzung, gewählte Munition, laufendes Entern, Datenkern geborgen */
   mates: Mate[] = [];
   /** gewähltes Waffenpaar, Auftrag der Türme; eigene Raketen und Torpedos unterwegs, ihr Vorrat und Nachladen */
@@ -293,6 +298,7 @@ export class DuelSim {
     this.p = ship('p', { ...B, shMax: B.shMax * this.k('shield'), hull: B.hull * this.k('hull'), vmax: B.vmax * this.k('speed'), accel: B.accel * this.k('speed'), turn: B.turn * this.k('turn') });
     this.tur = M.tur.map((_, i) => ({ ang: 0, cd: 1 + (i % 4) * 0.45, left: 0, at: 0, tgt: null }));
     this.torp.left = M.torps + (M.torps ? Math.round((this.mods.missiles ?? 0) / 3) : 0);
+    this.mounts.e = newMounts(F.turrets);
     this.e = ship('e', { ...F.ship, hull: F.ship.hull * this.L.hull * Math.max(1, setup.foeHull ?? 1) });
     this.e.hull *= Math.min(1, setup.foeHull ?? 1);
     if (!F.say.anruf) this.mood = 'gereizt';
@@ -480,7 +486,7 @@ export class DuelSim {
   /** sie beobachtet, zu welcher Seite der Schusslinie man einem Angriff ausweicht */
   private learn(dx: number, dy: number): void {
     const a = this.act;
-    if (!a || (a.kind !== 'speer' && a.kind !== 'rammen') || a.fired >= 4) return;
+    if (!a || (a.kind !== 'speer' && a.kind !== 'rammen') || a.fired >= this.foe.bow.n) return;
     const c = Math.cos(a.aim) * dy - Math.sin(a.aim) * dx;
     if (Math.abs(c) < 0.35) return;
     const s = Math.sign(c), h = this.habit;
@@ -619,7 +625,7 @@ export class DuelSim {
     if (b.shot <= 0) {
       b.shot = 2.6;
       const ts = this.foe.turrets.filter((q) => q.sys === (b.r > 0 ? 'turmR' : 'turmL'));
-      if (alive(e, ts[0].sys)) { const q = ts[Math.floor(this.r() * ts.length)], [tx, ty] = toWorld(e, -q.v * e.size, q.u * e.size); this.eShot('plasma', tx, ty, Math.atan2(p.y - ty, p.x - tx) + (this.r() - 0.5) * 0.3, PLASMA_V, 26, 1); }
+      if (ts.length && alive(e, ts[0].sys)) { const q = ts[Math.floor(this.r() * ts.length)]; this.fireMount(this.mounts.e.findIndex((m) => m.def === q), 'plasma', PLASMA_V, 26, 1, 0.12); }
     }
     if (!b.asked && b.t > b.dur * 0.5) {
       b.asked = true;
@@ -691,7 +697,7 @@ export class DuelSim {
   private enlist(prize: Pick<Prize, 'id' | 'hull' | 'xp'>, who: Mate | null, loan: boolean, x: number, y: number): void {
     const F0 = FOES[prize.id].ship, P = PRIZES[prize.id], s = ship('a', { ...F0, shMax: P.sh, hull: P.hull, sysHp: 1e9 });
     s.x = x; s.y = y; s.ang = this.p.ang;
-    this.ally = newAlly(s, prize, who, loan);
+    this.ally = newAlly(s, prize, who, loan); this.mounts.a = newMounts(FOES[prize.id].turrets);
     if (prize.id === 'richtmass') this.L = { ...this.L, warn: this.L.warn * 1.2 };
   }
   // ---------- Gezeichnete Befehle (Deutung in duelOrders.ts) ----------
@@ -762,10 +768,10 @@ export class DuelSim {
   world(s: DuelShip, f: number, r: number): [number, number] { return toWorld(s, f, r); }
   rnd(): number { return this.r(); }
   clear(x: number, y: number, x2: number, y2: number): boolean { return coverHit(this.cover, x, y, x2, y2) == null; }
-  allyShot(a: Ally, kind: 'turm' | 'speer', x: number, y: number, ang: number, v: number, dmg: number, life: number): void {
-    const F = a.F, mod: Mod = { ...PLAIN, sys: 0.8 };
-    this.bolts.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, dmg, from: 'p', kind, life, l0: life, seed: this.r(), volley: -1, mod, col: F.shot, src: a.name, ally: true, ...(kind === 'turm' ? { tid: 'puls' as TurId, def: 17 } : {}) });
-    this.count(a.name, 0, 0, 1); this.events.push({ t: 'shot', who: 'a', kind, x, y, ang, col: F.shot });
+  allyShot(a: Ally, kind: 'turm' | 'speer', x: number, y: number, ang: number, v: number, dmg: number, life: number, arm: ArmId): void {
+    const mod: Mod = { ...PLAIN, sys: 0.8 };
+    this.bolts.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, dmg, from: 'p', kind, life, l0: life, seed: this.r(), volley: -1, mod, col: ARMS[arm].color, arm, src: a.name, ally: true, ...(kind === 'turm' ? { tid: 'puls' as TurId, def: 17 } : {}) });
+    this.count(a.name, 0, 0, 1); this.events.push({ t: 'shot', who: 'a', kind, x, y, ang, col: ARMS[arm].color, arm });
   }
   allySwarm(a: Ally, ang: number): void { const s = a.s; for (let i = 0; i < 5; i++) { const u = (i - 2) * 0.3; this.fish.push({ x: s.x, y: s.y, ang: ang + u, v: FISH.schwarm.v0, hp: 1, t: -i * 0.07, kind: 'schwarm', side: u < 0 ? -1 : 1 }); } this.events.push({ t: 'launch', x: s.x, y: s.y, ang, kind: 'schwarm' }); }
   /** fremde Stimme im Funk */
@@ -889,6 +895,7 @@ export class DuelSim {
     this.updateCrisis(dt);
     this.updateBlink(dt);
     this.updateShells(dt);
+    this.updateMounts(dt);
   }
 
   private updateAsk(dt: number): void {
@@ -934,22 +941,29 @@ export class DuelSim {
     }
   }
 
+  /** Ziele, auf die man mit der gewählten Waffe vorhalten kann: Gegner, Geschütztürme, Geleit (Vorhaltepunkt und Winkel) */
+  aims(): { x: number; y: number; a: number; d: number; small: boolean }[] {
+    const p = this.p, W = GUNS[this.gun], V = W.gimbal != null ? 1e5 : W.v * this.k('velocity'), at = (o: { x: number; y: number; vx?: number; vy?: number }, small: boolean) => { const t = Math.hypot(o.x - p.x, o.y - p.y) / V, x = o.x + (o.vx ?? 0) * t, y = o.y + (o.vy ?? 0) * t; return { x, y, a: Math.atan2(y - p.y, x - p.x), d: Math.hypot(x - p.x, y - p.y), small }; };
+    return [at(this.e, false), ...this.forts.filter((f) => f.hp > 0).map((f) => at(f, true)), ...this.wings.map((w) => at(w, w.W.kind !== 'boot'))].filter((q) => q.d < 720 + this.span);
+  }
+  /**
+   * Zielhilfe: bremst nahe am Vorhaltepunkt, statt einzurasten. Der Bug folgt jeder Bewegung des Sticks, nur dicht am Ziel
+   * feiner. Es zählt das Ziel, das der Stickrichtung am nächsten liegt, auch ein Jäger vor dem großen Schiff
+   */
+  private assist(want: number): number {
+    const Q = this.aims(); if (!Q.length) return want;
+    const q = Q.reduce((a, b) => (Math.abs(wrap(b.a - want)) < Math.abs(wrap(a.a - want)) ? b : a)), cone = AIM_CONE * this.k('aim'), off = wrap(q.a - want), u = Math.abs(off) / cone;
+    return u >= 1 ? want : want + off * AIM_PULL * (1 - u * u);
+  }
   private updatePlayer(dt: number, inp: DInput): void {
     // die eigenen Leute sind drüben: still liegen, nicht schießen
     if (this.board) { this.charge = 0; this.queue = []; this.wasCharged = false; return; }
-    const p = this.p, e = this.e;
+    const p = this.p;
     if (this.outcome === 'verloren') { this.queue = []; this.charge = 0; p.push = 0; p.spin *= 1 - dt * 0.2; return; }
     const m = Math.min(1, Math.hypot(inp.mx, inp.my));
     let want: number | null = inp.aim;
-    // Zielhilfe: zeigt der Stick ungefähr auf den Gegner, hält der Bug sauber vor
-    if (want != null && !this.over) {
-      const W = GUNS[this.gun], lead = this.lead(p, e, W.gimbal != null ? 1e5 : W.v * this.k('velocity'));
-      // ebenso auf den Geschützturm, wenn der Stick näher an ihm liegt
-      const F = this.forts.filter((f) => f.hp > 0 && Math.hypot(f.x - p.x, f.y - p.y) < 720).map((f) => Math.atan2(f.y - p.y, f.x - p.x)), aim = [lead, ...F].reduce((a, b) => (Math.abs(wrap(b - want!)) < Math.abs(wrap(a - want!)) ? b : a));
-      if (Math.abs(wrap(aim - want)) < 0.3 * this.k('aim')) want = aim;
-    } else if (want == null) {
-      // der linke Stick dreht nie: er schiebt nur, auch quer und zurück. Den Bug führt allein der rechte Stick
-    }
+    // der linke Stick dreht nie: er schiebt nur, auch quer und zurück. Den Bug führt allein der rechte Stick
+    if (want != null && !this.over) want = this.assist(want);
     const eng = alive(p, 'antrieb') ? 1 : 0.5, burn = this.on('nachbrenner') ? 1.75 : 1, boost = (this.energy === 'antrieb' ? 1.3 : this.energy ? 0.9 : 1) * burn;
     this.steer(p, want, eng * this.man('steuer') * (inp.turn ?? 1) * (this.charge > 0 ? 0.8 : 1), dt);
     this.thrust(p, inp.mx, inp.my, m, eng * boost * (this.charge > 0 ? 0.7 : 1), dt);
@@ -1243,7 +1257,8 @@ export class DuelSim {
       if (f.wind > 0) continue;
       // kämpft sie selbst, muss er auf sie achten und feuert seltener
       f.wind = -1; f.cd = (this.mode === 'warte' ? 4 : 8) * Math.max(0.85, this.L.pause);
-      for (const k of [-1, 0, 1]) { const a = f.ang + k * 0.13; this.eShot('plasma', f.x + Math.cos(a) * 34, f.y + Math.sin(a) * 34, a, PLASMA_V, (24 * Math.min(1.25, this.L.dmg)) / this.L.dmg, 2.4); }
+      // Zwillingsgeschütz auf einer Rumpfplatte: beide Rohre je zweimal, leicht gestreut
+      for (const k of [0, 1, 2, 3]) { const [x, y] = muzzle({ x: f.x, y: f.y, ang: 0, size: 1 }, { u: 0, v: 0, r: 22, arm: 'zwilling' }, f.ang, k); this.eShot('plasma', x, y, f.ang + (k - 1.5) * 0.1, PLASMA_V, (18 * Math.min(1.25, this.L.dmg)) / this.L.dmg, 2.4, 'zwilling', 1.3); }
     }
   }
 
@@ -1294,25 +1309,35 @@ export class DuelSim {
     if (!B || !this.open || this.over || this.board || !!(['lauern', 'angriff', 'loesen', 'flucht'].includes(this.mode) || (this.mode === 'taumeln' && this.foe.pow > 1)) || this.act?.kind === 'walze') { this.batQ = []; return; }
     this.batT -= dt;
     if (this.batT > 0) return;
-    const T = this.foe.turrets, brg = Math.atan2(p.y - e.y, p.x - e.x);
+    const T = this.foe.turrets, M = this.mounts.e, brg = Math.atan2(p.y - e.y, p.x - e.x);
     if (!this.batQ.length) {
-      this.batQ = T.map((_, i) => i).filter((i) => alive(e, T[i].sys) && Math.abs(wrap(brg - e.ang - (T[i].u > 0 ? 1 : -1) * 1.35)) < 1.5);
+      this.batQ = T.map((_, i) => i).filter((i) => alive(e, T[i].sys) && bears(e, T[i], brg)); this.batAim = null;
       if (!this.batQ.length || Math.hypot(p.x - e.x, p.y - e.y) > 640 + this.span) { this.batQ = []; this.batT = 0.4; return; }
     }
-    const i = this.batQ.shift()!, [x, y] = toWorld(e, -T[i].v * e.size, T[i].u * e.size), d = Math.hypot(p.x - x, p.y - y), V = 430;
+    const i = this.batQ[0], [x, y] = toWorld(e, -T[i].v * e.size, T[i].u * e.size), d = Math.hypot(p.x - x, p.y - y), t = d / (BAT_V * ARMS[T[i].arm].v);
     // zielt auf eine Stelle am Rumpf, nicht immer auf die Mitte; schnelle kleine Schiffe trifft sie schlecht
-    const [tx, ty] = toWorld(p, (this.r() - 0.5) * 1.3 * p.hl, 0), t = d / V, off = (this.r() - 0.5) * (p.mass < 0.5 ? 0.5 : 0.14);
-    const a = Math.atan2(ty + p.vy * t * 0.8 - y, tx + p.vx * t * 0.8 - x) + off;
-    for (const k of [-1, 1]) this.eShot('batterie', x + Math.cos(a) * 12 - Math.sin(a) * 5 * k, y + Math.sin(a) * 12 + Math.cos(a) * 5 * k, a, V, B.dmg, 2.1);
+    const q = (this.batAim ??= { at: (this.r() - 0.5) * 1.3, off: (this.r() - 0.5) * (p.mass < 0.5 ? 0.5 : 0.14), t: 0 }), [tx, ty] = toWorld(p, q.at * p.hl, 0);
+    M[i].want = Math.atan2(ty + p.vy * t * 0.8 - y, tx + p.vx * t * 0.8 - x) + q.off; M[i].fast = 1.6; q.t += dt;
+    // erst feuern, wenn das Rohr dort steht; kommt es nicht herum, ist der nächste Turm dran
+    if (!onTarget(e, M[i]) && q.t < 1.2) return;
+    this.batQ.shift(); this.batAim = null;
+    if (q.t < 1.2) this.fireMount(i, 'batterie', BAT_V, B.dmg * 2, 2.1);
     this.batT = this.batQ.length ? 0.19 : B.cd * this.L.pause * (this.mode === 'taumeln' ? 1.6 : 1);
   }
   /** Granaten der Feuerwalze: treffen, wer im Umkreis des Einschlags liegt, gerechnet ab der Bordwand */
   private updateShells(dt: number): void {
     if (!this.shells.length) return;
-    const p = this.p;
+    const p = this.p, busy = new Set<number>();
     for (const q of this.shells) {
       q.t -= dt;
-      if (q.t > 0) continue;
+      // noch im Rohr: der Turm schwenkt auf den Punkt und feuert im Takt; fällt er vorher aus, fehlt dieser Schuss
+      if (q.i >= 0) {
+        const m = this.mounts.e[q.i], a = Math.atan2(q.y - this.e.y, q.x - this.e.x);
+        if (!alive(this.e, m.def.sys)) { q.t = -9; q.i = -2; continue; }
+        if (!busy.has(q.i)) { busy.add(q.i); m.want = a; m.fast = 3; }
+        if (q.t <= q.max) { const g = mountAng(this.e, m), [x, y] = muzzle(this.e, m.def, g, Math.floor(this.r() * 2)); q.x0 = x; q.y0 = y; q.i = -1; m.rec = 1; this.events.push({ t: 'shot', who: 'e', kind: 'batterie', x, y, ang: g, arm: m.def.arm, big: 1.3 }); }
+      }
+      if (q.t > 0 || q.i === -2) continue;
       this.events.push({ t: 'shell', x: q.x, y: q.y, r: q.r });
       const [f, r] = toLocal(p, q.x, q.y), cf = clamp(f, -p.hl * 0.9, p.hl * 0.9), cr = clamp(r, -p.hw * 0.7, p.hw * 0.7), g = Math.hypot(f - cf, r - cr);
       const A = this.ally?.s; if (A && !this.over) { const [af, ar] = toLocal(A, q.x, q.y), ag = Math.hypot(af - clamp(af, -A.hl * 0.9, A.hl * 0.9), ar - clamp(ar, -A.hw * 0.7, A.hw * 0.7)); if (ag < q.r) this.hurt(A, q.x, q.y, 11 * this.L.dmg, 'torpedo'); }
@@ -1335,7 +1360,9 @@ export class DuelSim {
       else if (W.kind !== 'jaeger') {
         // Boote legen sich quer zu ihrem Schiff in die Flanke, Bomber bleiben weit draußen: Abstand halten, sonst umkreisen
         const R = boat ? 270 + p.hl : 460 + p.hl * 0.6, a0 = Math.atan2(e.y - p.y, e.x - p.x) + w.side * (boat ? 1.75 : 0.95), tx = p.x + Math.cos(a0) * R, ty = p.y + Math.sin(a0) * R, q = Math.hypot(tx - w.x, ty - w.y);
-        want = q > 70 ? Math.atan2(ty - w.y, tx - w.x) : boat ? brg + w.side * 1.2 : brg; v = q > 70 ? v : v * 0.35;
+        want = q > 70 ? Math.atan2(ty - w.y, tx - w.x) : boat && !W.tur?.[0].fix ? brg + w.side * 1.2 : brg; v = q > 70 ? v : v * 0.35;
+        // feste Rohre: zum Schuss den Bug auf das Ziel
+        if (boat && W.tur?.[0].fix && (w.wind >= 0 || (w.cd < 1.5 && q < 260))) { want = w.wind >= 0 ? w.aim : brg; v *= 0.3; }
         // nicht durch die großen Schiffe hindurch
         for (const o of [p, e]) { const g = Math.hypot(o.x - w.x, o.y - w.y), m = o.hl * 0.8 + len + 40; if (g < m) { const a1 = Math.atan2(w.y - o.y, w.x - o.x); w.vx += Math.cos(a1) * (m - g) * 1.4 * dt; w.vy += Math.sin(a1) * (m - g) * 1.4 * dt; if (Math.abs(wrap(want - a1)) > 1.6) want = a1 + 1.4 * (wrap(want - a1) > 0 ? 1 : -1); } }
       }
@@ -1354,12 +1381,17 @@ export class DuelSim {
         return;
       }
       if (boat) {
+        const M = (w.mounts ??= newMounts(W.tur ?? []));
         // das zweite Schiff nimmt, wer näher liegt
         const A = this.ally && this.ally.leave === null ? this.ally.s : null, p = A && Math.hypot(A.x - w.x, A.y - w.y) < Math.hypot(this.p.x - w.x, this.p.y - w.y) ? A : this.p, d = Math.hypot(p.x - w.x, p.y - w.y);
+        for (const m of M) m.want = w.wind >= 0 ? w.aim : Math.atan2(p.y - w.y, p.x - w.x);
+        turnMounts(w, M, dt);
         if (w.wind >= 0) {
           w.wind -= dt; const t = d / PLASMA_V; if (w.wind > 0.35) w.aim = Math.atan2(p.y + p.vy * t * 0.7 - w.y, p.x + p.vx * t * 0.7 - w.x);
-          if (w.wind < 0) { w.wind = -1; w.cd = 5.2 * this.L.pause; for (const q of [-1.5, -0.5, 0.5, 1.5]) { const a = w.aim + q * 0.1; this.eShot('plasma', w.x + Math.cos(a) * len * 0.5, w.y + Math.sin(a) * len * 0.5, a, PLASMA_V, W.dmg / this.foe.pow, 2.4); } }
-        } else if (w.cd <= 0 && d < 560 + p.hl && coverHit(this.cover, w.x, w.y, p.x, p.y) == null) { w.wind = 1.25 * this.L.warn; this.events.push({ t: 'fortAim', x: w.x, y: w.y }); }
+          if (w.wind < 0) { w.wind = -1; w.cd = 5.2 * this.L.pause; // alle Türme, die herumkommen, leicht gefächert; zusammen so schwer wie vier Schüsse
+            const T = M.filter((m) => m.def.fix || bears(w, m.def, w.aim)); T.forEach((m, k) => { const A = ARMS[m.def.arm], g = mountAng(w, m), n = A.lat.length; m.rec = 1; for (let b = 0; b < n; b++) { const [x, y] = muzzle(w, m.def, g, b); this.eShot('plasma', x, y, g + (k - (T.length - 1) / 2) * (m.def.fix ? 0.09 : 0.13), PLASMA_V, (4 * W.dmg) / this.foe.pow / (T.length * n), 2.4, m.def.arm, 1.1); } });
+          }
+        } else if (w.cd <= 0 && d < 560 + p.hl && (!M[0]?.def.fix || Math.abs(wrap(Math.atan2(p.y - w.y, p.x - w.x) - w.ang)) < 0.4) && coverHit(this.cover, w.x, w.y, p.x, p.y) == null) { w.wind = 1.25 * this.L.warn; this.events.push({ t: 'fortAim', x: w.x, y: w.y }); }
         return;
       }
       if (!w.left && w.cd <= 0 && w.run <= 0 && d < 330 + p.hw && Math.abs(wrap(brg - w.ang)) < 0.2) { w.left = 4; w.at = 0; w.cd = 2.6 * this.L.pause; }
@@ -1387,9 +1419,8 @@ export class DuelSim {
     if (d > 760) return;
     this.stern -= dt; this.dropCd -= dt;
     if (this.stern <= 0) {
-      this.stern = 2.7 * this.L.pause;
-      const ts = this.foe.turrets.filter((k) => k.v > 0 && alive(e, k.sys)), k = ts[Math.floor(this.r() * ts.length)];
-      if (k) { const [x, y] = toWorld(e, -k.v * e.size, k.u * e.size), a = this.lead(e, p, PLASMA_V, 0.7) + (this.r() - 0.5) * 0.16; this.eShot('plasma', x + Math.cos(a) * 14, y + Math.sin(a) * 14, a, PLASMA_V, 34, 2.4); }
+      const a = this.lead(e, p, PLASMA_V, 0.7), ts = this.mounts.e.map((m, i) => ({ m, i })).filter(({ m }) => m.def.v > 0 && alive(e, m.def.sys) && bears(e, m.def, a)), k = ts[this.sternI % Math.max(1, ts.length)];
+      if (!k) this.stern = 0.4; else { k.m.want = a; k.m.fast = 1.6; if (onTarget(e, k.m, 0.08)) { this.stern = 2.7 * this.L.pause; this.sternI++; this.fireMount(k.i, 'plasma', PLASMA_V, 34, 2.4, 0.12, 1.35); } }
     }
     if (this.dropCd <= 0 && Math.abs(wrap(brg - e.ang)) > 2) { this.dropCd = 8.5 * this.L.pause; const [x, y] = toWorld(e, -e.hl * 1.1, (this.r() - 0.5) * 40); this.mines.push({ x, y, hp: 40, fuse: -1, seed: this.r() }); this.events.push({ t: 'mineArm', x, y }); }
   }
@@ -1487,7 +1518,8 @@ export class DuelSim {
     this.pdef -= dt;
     if (guard && this.pdef <= 0 && this.mode !== 'tot') {
       const q = this.fish.find((k) => k.t > 0 && Math.hypot(k.x - e.x, k.y - e.y) < 280), ts = this.foe.turrets.filter((k) => alive(e, k.sys));
-      if (q && ts.length) { this.pdef = 0.09; const k = ts[Math.floor(this.r() * ts.length)], [x, y] = toWorld(e, -k.v * e.size, k.u * e.size); this.events.push({ t: 'pdef', x, y, x2: q.x + (this.r() - 0.5) * 46, y2: q.y + (this.r() - 0.5) * 46 }); }
+      const c = q && this.mounts.e.map((m) => ({ m, a: Math.atan2(q.y - e.y, q.x - e.x) })).filter(({ m, a }) => ts.includes(m.def) && bears(e, m.def, a))[0];
+      if (q && !ts.length) this.pdef = 0.09; else if (q && c) { this.pdef = 0.07; c.m.want = c.a; c.m.fast = 4; const [x, y] = muzzle(e, c.m.def, mountAng(e, c.m), Math.floor(this.r() * 2)); if (Math.abs(wrap(mountAng(e, c.m) - c.a)) < 0.5) this.events.push({ t: 'pdef', x, y, x2: q.x + (this.r() - 0.5) * 46, y2: q.y + (this.r() - 0.5) * 46 }); }
     }
     this.fish = this.fish.filter((q) => {
       const K = FISH[q.kind];
@@ -1738,7 +1770,7 @@ export class DuelSim {
         this.pause -= dt;
         // aus der Ferne nur Torpedos; wer durch ist oder sie trifft, bekommt es mit ihr selbst zu tun
         if (d < 540 || e.hull < e.hullMax * 0.93 || (this.forts.every((f) => f.hp <= 0) && this.modeT > 25)) { this.set('lauern'); this.pause = 1; return; }
-        if (this.pause <= 0 && this.torpLeft > 2) { this.pause = 13; const n = this.level > 3 ? 3 : 2; for (let i = 0; i < n; i++) { const sd = i % 2 ? 1 : -1, ang = e.ang + sd * 0.9, [x, y] = toWorld(e, e.hl * 0.3, sd * e.hw * 0.9); this.torps.push({ x, y, ang, v: 70, hp: 100, t: -i * 0.01 }); this.events.push({ t: 'launch', x, y, ang }); this.torpLeft--; } }
+        if (this.pause <= 0 && this.torpLeft > 2) { this.pause = 13; const n = this.level > 3 ? 3 : 2; for (let i = 0; i < n; i++) { const [x, y, sd] = this.tube(i), ang = e.ang + sd * 0.9; this.torps.push({ x, y, ang, v: 70, hp: 100, t: -i * 0.01 }); this.events.push({ t: 'launch', x, y, ang }); this.torpLeft--; } }
         return;
       case 'tor': this.runGate(dt, d, brg); return;
       case 'anflug': {
@@ -1861,10 +1893,11 @@ export class DuelSim {
       // ein kleines, schnelles Ziel erfassen ihre Rohre schlecht: Wer Fahrt hat, wird knapp verfehlt
       else if (!a.locked && p.mass < 0.5) a.aim += Math.sin(this.t * 3.1) * 0.4 * clamp(Math.hypot(p.vx, p.vy) / this.me.body.vmax, 0, 1);
       if (!a.locked && a.t >= a.dur - LOCK[a.kind] && LOCK[a.kind] > 0) { a.locked = true; a.at = [p.x, p.y]; this.events.push({ t: 'lock', act: a.kind }); }
-      const want = a.kind === 'breitseite' ? a.aim - SIDE_ANG[a.side] : a.kind === 'walze' ? brg - SIDE_ANG[a.side] : a.aim;
+      const want = a.kind === 'breitseite' ? a.aim - SIDE_ANG[a.side] : a.kind === 'walze' ? brg - SIDE_ANG[a.side] : a.guess && a.locked ? a.aim + Math.sign(a.guess) * 0.2 : a.aim; // durchschaut: der Bug schwenkt schon in die Richtung mit, in die du ausweichen wirst
       this.steer(e, want, eng * (a.locked ? 0.5 : 1.35), dt);
       if (a.kind === 'speer' || a.kind === 'rammen') e.push += (a.kind === 'rammen' ? 1.3 * (a.t / a.dur) : 0.1) * dt;
       this.thrust(e, Math.cos(brg + (Math.PI / 2) * this.orbit), Math.sin(brg + (Math.PI / 2) * this.orbit), a.kind === 'rammen' ? 0 : 0.3, eng, dt);
+      if (a.kind === 'breitseite') { this.fan = null; for (const [i, q] of this.planFan(a, 0)) if (q.length) { this.mounts.e[i].want = q[0]; this.mounts.e[i].fast = 1.6; } }
       if (a.t < a.dur) return;
       a.run = 0.0001; if (this.foe.beam) { a.taken = 0; a.next = 0; }
       if (a.kind === 'breitseite') a.aim = clampTo(a.aim, e.ang + SIDE_ANG[a.side], 0.9);
@@ -1872,27 +1905,28 @@ export class DuelSim {
     }
     a.run += dt;
     if (a.kind === 'speer') {
-      while (a.fired < 4 && a.run >= a.fired * 0.13) {
-        const [u, v] = this.foe.guns[a.fired], [x, y] = toWorld(e, e.size * v, e.size * u);
+      const B = this.foe.bow, half = B.n / 2;
+      while (a.fired < B.n && a.run >= a.fired * B.gap) {
+        const [u, v] = this.foe.guns[a.fired % this.foe.guns.length], [x, y] = toWorld(e, e.size * v, e.size * u);
         // Rohre nehmen den Rest zwischen Bug und Ziel mit, aber nur ein paar Grad
-        // durchschaut: die letzten zwei Rohre zielen dorthin, wo er nach dem Ausweichen wäre
-        const ang = a.guess && a.fired >= 2 ? this.guessAng(a, a.fired - 2, x, y) : clampTo(a.aim, e.ang, 0.14);
-        this.eShot('speer', x, y, ang, SPEER_V, 50, 1.5);
-        e.vx -= Math.cos(ang) * 6; e.vy -= Math.sin(ang) * 6;
+        // durchschaut: die zweite Hälfte der Schüsse zielt dorthin, wo er nach dem Ausweichen wäre
+        const ang = a.guess && a.fired >= half ? clampTo(this.guessAng(a, a.fired < half * 1.5 ? 0 : 1, x, y), e.ang, 0.36) : clampTo(a.aim, e.ang, a.guess ? 0.3 : 0.14) + (B.n > 8 ? (this.r() - 0.5) * 0.035 : 0);
+        this.eShot('speer', x, y, ang, SPEER_V * ARMS[B.arm].v, B.dmg, 1.5, B.arm);
+        e.vx -= (Math.cos(ang) * 24) / B.n; e.vy -= (Math.sin(ang) * 24) / B.n;
         a.fired++;
       }
-      if (a.fired >= 4 && a.run > 0.6) { const fooled = Math.abs(a.guess) === 2; this.finishAct(); if (fooled) { this.pause += 1.5; this.say('verlesen', 'crew', true); } }
+      if (a.fired >= B.n && a.run > B.n * B.gap + 0.08) { const fooled = Math.abs(a.guess) === 2; this.finishAct(); if (fooled) { this.pause += 1.5; this.say('verlesen', 'crew', true); } }
     } else if (a.kind === 'breitseite') {
-      // zwei Fächer aus Plasma, der zweite versetzt: in die Lücke, oder aus dem Winkel zum Bug oder Heck
-      const n = 5, wave = Math.floor(a.fired / n), ts = this.foe.turrets.filter((q) => q.sys === (a.side === 1 ? 'turmR' : 'turmL'));
-      if (wave < 2 && a.run >= wave * 0.75) {
-        for (let i = 0; i < n; i++) {
-          const q = ts[i % ts.length], [x, y] = toWorld(e, -q.v * e.size, q.u * e.size), ang = a.aim + (i - (n - 1) / 2 + (wave ? 0.5 : 0)) * 0.24;
-          this.eShot('plasma', x + Math.cos(ang) * 14, y + Math.sin(ang) * 14, ang, PLASMA_V, 46, 2.6);
-          a.fired++;
-        }
+      // jeder Turm streicht seinen Abschnitt ab und feuert aus beiden Rohren; zurück geht es versetzt, in die Lücken
+      const F = (this.fan ??= { q: this.planFan(a, 0), wave: 0, at: new Map() }); let busy = false;
+      for (const [i, q] of F.q) {
+        const m = this.mounts.e[i]; if (!q.length) continue;
+        if (!alive(e, m.def.sys)) { q.length = 0; continue; }
+        busy = true; m.want = q[0]; m.fast = 2.4; const at = F.at.get(i) ?? (F.wave ? Math.max(0.75, a.run) : 0); F.at.set(i, at);
+        if (a.run < at || (!onTarget(e, m, 0.05) && a.run < at + 0.8)) continue;
+        this.fireMount(i, 'plasma', PLASMA_V, 46, 2.6, 0, 1.35); q.shift(); F.at.set(i, a.run + 0.11); a.fired++;
       }
-      if (a.fired >= 2 * n && a.run > 1.3) this.finishAct();
+      if (!busy && !F.wave) this.fan = { q: this.planFan(a, 1), wave: 1, at: new Map() }; else if (!busy) { this.fan = null; this.finishAct(); }
     } else if (a.kind === 'strahl' || a.kind === 'schere') {
       // Dauerstrahlen: ein harter Treffer reißt sie ab
       if (a.taken >= BREAK_DMG || !alive(e, 'bug')) { this.stagger(); return; }
@@ -1907,14 +1941,14 @@ export class DuelSim {
       if (!a.fired) {
         const T = this.foe.turrets.filter((q) => alive(e, q.sys));
         if (!T.length) { this.stagger(); return; }
-        for (const [i, q] of walzeAt(a).entries()) { const t = T[i % T.length], [x0, y0] = toWorld(e, -t.v * e.size, t.u * e.size), max = 0.8 + Math.floor(i / 3) * 0.3; this.shells.push({ x: q[0], y: q[1], r: WALZE_R, t: max, max, x0, y0 }); this.events.push({ t: 'shot', who: 'e', kind: 'batterie', x: x0, y: y0, ang: Math.atan2(q[1] - y0, q[0] - x0) }); }
+        for (const [k, q] of walzeAt(a).entries()) { const can = T.filter((t) => bears(e, t, Math.atan2(q[1] - e.y, q[0] - e.x))), use = can.length ? can : T; this.shells.push({ x: q[0], y: q[1], r: WALZE_R, t: 0.8 + Math.floor(k / 3) * 0.3, max: 0.8, x0: e.x, y0: e.y, i: this.foe.turrets.indexOf(use[k % use.length]) }); }
         a.fired = 1;
       }
       if (a.run > 2.4) this.finishAct();
     } else if (a.kind === 'torpedo') {
       const n = Math.min(this.L.torps, this.torpLeft + a.fired);
       while (a.fired < n && a.run >= a.fired * 0.28) {
-        const s = a.fired % 2 ? 1 : -1, ang = e.ang + s * (0.75 + 0.22 * (a.fired >> 1)), [x, y] = toWorld(e, e.hl * 0.3, s * e.hw * 0.9);
+        const [x, y, s] = this.tube(a.fired), ang = e.ang + s * (0.75 + 0.22 * (a.fired >> 1));
         this.torps.push({ x, y, ang, v: 70, hp: 100, t: 0, ...(this.mark === 'a' ? { to: 'a' as const } : {}) });
         this.events.push({ t: 'launch', x, y, ang });
         a.fired++; this.torpLeft--;
@@ -1935,9 +1969,33 @@ export class DuelSim {
       }
     }
   }
-  private eShot(kind: 'speer' | 'plasma' | 'batterie', x: number, y: number, ang: number, v: number, dmg: number, life: number): void {
-    this.bolts.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, dmg: dmg * this.L.dmg, from: 'e', kind, life: life * (1 + this.span / 500), seed: this.r(), volley: 0 });
-    this.events.push({ t: 'shot', who: 'e', kind, x, y, ang });
+  private eShot(kind: 'speer' | 'plasma' | 'batterie', x: number, y: number, ang: number, v: number, dmg: number, life: number, arm?: ArmId, big = 1): void {
+    this.bolts.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, dmg: dmg * this.L.dmg, from: 'e', kind, life: life * (1 + this.span / 500), seed: this.r(), volley: 0, ...(arm ? { arm, big, col: ARMS[arm].color } : {}) });
+    this.events.push({ t: 'shot', who: 'e', kind, x, y, ang, ...(arm ? { arm, big } : {}) });
+  }
+
+  // ---------- Türme und Rohre des Gegners (Maße in duelArms.ts) ----------
+
+  /** Turm i feuert aus allen Rohren in die Richtung, in die sie gerade zeigen; dmg gilt für beide Rohre zusammen */
+  private fireMount(i: number, kind: 'plasma' | 'batterie', v: number, dmg: number, life: number, spread = 0, big = 1): void {
+    const m = this.mounts.e[i], e = this.e, A = ARMS[m.def.arm], g = mountAng(e, m), ang = g + (this.r() - 0.5) * spread, n = A.lat.length; m.rec = 1;
+    for (let b = 0; b < n; b++) { const [x, y] = muzzle(e, m.def, g, b); this.eShot(kind, x, y, ang, v * A.v, (dmg * A.dmg) / n, life / A.v, m.def.arm, big); }
+  }
+  /** Türme, die in Richtung der Breitseite wirken können, und ihr Abschnitt des Fächers (Welle 1 versetzt und rückwärts) */
+  planFan(a: Act, wave: number): Map<number, number[]> {
+    const e = this.e, T = this.foe.turrets.map((def, i) => ({ def, i })).filter(({ def }) => alive(e, def.sys) && bears(e, def, a.aim)), dirs = [0, 1, 2, 3, 4].map((k) => a.aim + (k - 2 + (wave ? 0.5 : 0)) * 0.24), q = fanOut(e, T, a.aim, dirs);
+    if (wave) for (const l of q.values()) l.reverse();
+    return q;
+  }
+  /** Torpedoschacht k: Ort und Seite, nach der der Torpedo ausschert */
+  private tube(k: number): [number, number, number] {
+    const T = this.foe.tubes, e = this.e, [u, v] = T[k % Math.max(1, T.length)] ?? [k % 2 ? 0.05 : -0.05, 0.2]; return [...toWorld(e, v * e.size, u * e.size), Math.abs(u) < 0.005 ? (k % 2 ? 1 : -1) : Math.sign(u)];
+  }
+  private updateMounts(dt: number): void {
+    const e = this.e, p = this.prey, live = this.open && !this.over && !['kalt', 'ergeben', 'tot'].includes(this.mode), lead = this.lead(e, p, BAT_V, 0.8), near = Math.hypot(p.x - e.x, p.y - e.y) < 900 + this.span;
+    for (const m of this.mounts.e) { if (!alive(e, m.def.sys) || this.mode === 'tot') { m.want = mountAng(e, m); continue; } if (m.want == null && live && near && bears(e, m.def, lead)) m.want = lead; }
+    turnMounts(e, this.mounts.e, dt); if (this.ally) turnMounts(this.ally.s, this.mounts.a, dt);
+    for (const m of [...this.mounts.e, ...this.mounts.a]) { m.want = null; m.fast = 1; }
   }
   /** ein Strahl der Kha’ak: bis zum ersten Wrack oder Rumpf; dmg 0 = nur zeigen */
   private ray(x: number, y: number, a: number, dmg: number): void {

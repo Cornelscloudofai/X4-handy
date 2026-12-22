@@ -10,6 +10,7 @@ import type { Mate } from './duelCrew';
 import { CAPTAIN, PRIZES, type Prize, type PrizeId } from './duelFleet';
 import { FOES, type Foe } from './duelFoe';
 import { TURS } from './duelGear';
+import { ARMS, bears, mountAng, muzzle, onTarget } from './duelArms';
 import { STUNT_CD, hullGap } from './duelOrders';
 import type { Pt } from './gestures';
 import type { DuelShip, DuelSim, Escort } from './duelSim';
@@ -49,6 +50,8 @@ export const newAlly = (s: DuelShip, prize: Pick<Prize, 'id' | 'hull' | 'xp'>, w
 export const drawChance = (a: Ally): number => (a.man?.kind === 'sturm' ? 0.95 : a.man?.kind === 'halten' ? 0.5 : DRAW[a.order]);
 export { CAPTAIN };
 
+/** so weit lassen sich die festen Bugrohre schwenken; weiter muss das ganze Schiff drehen */
+const BOW = 0.3;
 /** Manöver vorbei? */
 function ended(sim: DuelSim, a: Ally, m: AllyMan): boolean {
   if (m.kind === 'halten') return m.t > HOLD_T; if (m.kind === 'sturm') return m.t > STURM_T; if (m.kind === 'bahn') return m.t > 30;
@@ -87,7 +90,7 @@ export function updateAlly(sim: DuelSim, a: Ally, dt: number): void {
   else if (m?.kind === 'holen') { tx = m.pod!.x; ty = m.pod!.y; }
   else if (m?.kind === 'ramme') { tx = e.x + e.vx * 0.6; ty = e.y + e.vy * 0.6; }
   else if (rush || prey) { const R = tl + s.hl * 0.5 + (prey ? 120 : 95), k = brg + Math.PI + 0.35 * Math.sin(sim.t * 0.9); tx = tg.x + Math.cos(k) * R; ty = tg.y + Math.sin(k) * R; }
-  else if (a.order === 'flanke') { const q = boat ? Math.atan2(boat.y - p.y, boat.x - p.x) : pb, R = 230 + tl + s.hl * 0.6, k = q + 0.45 * Math.sin(sim.t * 0.13 + 1); tx = tg.x + Math.cos(k) * R; ty = tg.y + Math.sin(k) * R; face = brg + 0.55; }
+  else if (a.order === 'flanke') { const q = boat ? Math.atan2(boat.y - p.y, boat.x - p.x) : pb, R = 230 + tl + s.hl * 0.6, k = q + 0.45 * Math.sin(sim.t * 0.13 + 1); tx = tg.x + Math.cos(k) * R; ty = tg.y + Math.sin(k) * R; /* quer für die Türme, zur Salve den Bug herum */ face = a.cd < 2.2 || a.left ? brg : brg + 0.55; }
   else if (a.order === 'ziel') { const sd = (s.x - p.x) * -Math.sin(pb) + (s.y - p.y) * Math.cos(pb) >= 0 ? 1 : -1, R = p.hw + s.hw + 70; tx = p.x - Math.sin(pb) * sd * R + Math.cos(pb) * 30; ty = p.y + Math.cos(pb) * sd * R + Math.sin(pb) * 30; }
   else { const R = p.hl + s.hw + 74; tx = p.x + Math.cos(pb) * R; ty = p.y + Math.sin(pb) * R; face = pb + Math.PI / 2; if (Math.abs(Math.atan2(Math.sin(face - s.ang), Math.cos(face - s.ang))) > 1.6) face += Math.PI; }
   // nicht quer durch den Gegner oder das eigene Schiff: außen herum
@@ -103,17 +106,21 @@ export function updateAlly(sim: DuelSim, a: Ally, dt: number): void {
   // Schwerpunkt: aufs angetippte System statt auf die Mitte
   const [fx, fy] = sim.focusAt() ?? [e.x, e.y], spot = { x: fx, y: fy, vx: e.vx, vy: e.vy };
   a.F.turrets.forEach((q, i) => {
-    a.tcd[i] -= dt; if (a.tcd[i] > 0) return;
-    const [x, y] = sim.world(s, -q.v * s.size, q.u * s.size), q0 = tor[i % Math.max(1, tor.length)], o = small ?? (tg === e ? spot : tg), g = q0 ? { x: q0.x, y: q0.y, vx: Math.cos(q0.ang) * q0.v, vy: Math.sin(q0.ang) * q0.v } : o, { vx, vy } = g;
-    let t = Math.hypot(g.x - x, g.y - y) / T.v; if (!q0 && !small && t * T.v > 470 + tl) { a.tcd[i] = 0.3; return; }
-    t = Math.hypot(g.x + vx * t - x, g.y + vy * t - y) / T.v; const an = Math.atan2(g.y + vy * t - y, g.x + vx * t - x) + (sim.rnd() - 0.5) * 0.05, gap = (tor.length ? 0.5 : 1.15) * (rush ? 0.55 : 1);
-    a.tcd[i] = gap; sim.allyShot(a, 'turm', x + Math.cos(an) * 10, y + Math.sin(an) * 10, an, T.v, (P.tur * a.k * 1.15) / a.F.turrets.length, 0.95);
+    a.tcd[i] -= dt;
+    const m = sim.mounts.a[i], A = ARMS[q.arm], [x, y] = sim.world(s, -q.v * s.size, q.u * s.size), q0 = tor[i % Math.max(1, tor.length)], o = small ?? (tg === e ? spot : tg), g = q0 ? { x: q0.x, y: q0.y, vx: Math.cos(q0.ang) * q0.v, vy: Math.sin(q0.ang) * q0.v } : o, { vx, vy } = g;
+    let t = Math.hypot(g.x - x, g.y - y) / T.v; if (!q0 && !small && t * T.v > 470 + tl) return;
+    t = Math.hypot(g.x + vx * t - x, g.y + vy * t - y) / T.v; const an = Math.atan2(g.y + vy * t - y, g.x + vx * t - x) , gap = (tor.length ? 0.5 : 1.15) * (rush ? 0.55 : 1);
+    if (!bears(s, q, an)) return;
+    // erst schwenken, dann aus beiden Rohren in genau diese Richtung
+    m.want = an; m.fast = q0 ? 2.4 : 1.5; if (a.tcd[i] > 0 || !onTarget(s, m, 0.09)) return;
+    a.tcd[i] = gap; m.rec = 1; const ga = mountAng(s, m), n = A.lat.length;
+    for (let b = 0; b < n; b++) { const [mx, my] = muzzle(s, q, ga, b); sim.allyShot(a, 'turm', mx, my, ga + (sim.rnd() - 0.5) * 0.04, T.v, (P.tur * a.k * 1.25) / a.F.turrets.length / n, 0.95, q.arm); }
   });
   // schwere Salve: im Takt mit dem Spieler, sonst nach eigener Uhr
-  a.cd -= dt; if (a.fire > 0) { a.fire -= dt; if (a.fire <= 0) { a.left = 4; a.at = 0; } }
-  const on = Math.abs(Math.atan2(Math.sin(brg - s.ang), Math.cos(brg - s.ang))) < 1.1 && d < 560 + tl && sim.clear(s.x, s.y, tg.x, tg.y);
-  if ((a.order !== 'ziel' || m) && a.cd <= 0 && on && !a.left) { a.left = 4; a.at = 0; a.cd = rush ? 2.6 : m?.kind === 'bahn' ? 5.5 : 8.5; }
-  if (a.left) { a.at -= dt; while (a.left > 0 && a.at <= 0) { const [u, v] = a.F.guns[4 - a.left], [x, y] = sim.world(s, s.size * v, s.size * u), z = tg === e ? spot : tg, t = Math.hypot(z.x - x, z.y - y) / 700, an = Math.atan2(z.y + z.vy * t - y, z.x + z.vx * t - x); sim.allyShot(a, 'speer', x, y, an, 700, (P.salvo * a.k) / 4, 1.3); a.left--; a.at += 0.11; } }
+  a.cd -= dt; if (a.fire > 0) { a.fire -= dt; if (a.fire <= 0 && Math.abs(Math.atan2(Math.sin(brg - s.ang), Math.cos(brg - s.ang))) > BOW && a.cd > 1) a.fire = 0.04; if (a.fire <= 0) { a.left = a.F.bow.n; a.at = 0; } }
+  const on = Math.abs(Math.atan2(Math.sin(brg - s.ang), Math.cos(brg - s.ang))) < BOW && d < 560 + tl && sim.clear(s.x, s.y, tg.x, tg.y);
+  if ((a.order !== 'ziel' || m) && a.cd <= 0 && on && !a.left) { a.left = a.F.bow.n; a.at = 0; a.cd = rush ? 2.6 : m?.kind === 'bahn' ? 5.5 : 8.5; }
+  if (a.left) { a.at -= dt; while (a.left > 0 && a.at <= 0) { const B = a.F.bow, [u, v] = a.F.guns[(B.n - a.left) % a.F.guns.length], [x, y] = sim.world(s, s.size * v, s.size * u), z = tg === e ? spot : tg, t = Math.hypot(z.x - x, z.y - y) / 700, an = Math.atan2(z.y + z.vy * t - y, z.x + z.vx * t - x); sim.allyShot(a, 'speer', x, y, s.ang + clamp(Math.atan2(Math.sin(an - s.ang), Math.cos(an - s.ang)), -BOW - 0.04, BOW + 0.04) + (B.n > 8 ? (sim.rnd() - 0.5) * 0.035 : 0), 700, (P.salvo * a.k) / B.n, 1.3, B.arm); a.left--; a.at += B.n > 8 ? B.gap : 0.11; } }
   // Bezahlt: Raketenschwarm
   if (a.id === 'rate') { a.rcd -= dt; if (a.rcd <= 0 && d < 620) { a.rcd = 13; sim.allySwarm(a, brg); } }
   // angeschlagen: sie fragt, ob sie sich absetzen darf

@@ -38,11 +38,13 @@ it('Befehle zeichnen: Finger im Feld, über die Karte und mit der Maus, die Stic
     const step = (n: number) => { for (let i = 0; i < n; i++) { if (s.ask) s.answer(0); s.p.hull = s.p.hullMax; g.update(1 / 60); } g.draw(ctx, g.t * 1000); };
     for (let i = 0; i < 60 && !s.open; i++) step(60); step(200); expect(s.open).toBe(true);
     const stroke = (id: number, p: [number, number][]) => { g.pointerDown(id, ...p[0]); for (let i = 1; i < p.length; i++) for (let k = 1; k <= 8; k++) { g.pointerMove(id, p[i - 1][0] + ((p[i][0] - p[i - 1][0]) * k) / 8, p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * k) / 8); if (k === 4) step(1); } g.pointerUp(id); };
-    const [cx, cy] = [g.w / 2, quer ? 100 : 260], ring: [number, number][] = [...Array(20).keys()].map((i) => { const [x, y] = g.toScreen(s.e.x, s.e.y); return [x + Math.cos(i / 3.1) * 90, y + Math.sin(i / 3.1) * 90]; });
+    // feste Lage, damit der Strich wirklich im freien Feld liegt und nicht auf einem Schiff endet
+    s.cover = []; s.torps = []; Object.assign(s.p, { x: 0, y: 330, vx: 0, vy: 0, ang: -1.57 }); Object.assign(s.e, { x: 60, y: -120, vx: 0, vy: 0, ang: 0 }); if (s.ally) Object.assign(s.ally.s, { x: -130, y: 330, vx: 0, vy: 0 }); g.camInit = false; step(1);
+    const [cx, cy] = g.toScreen(quer ? -60 : -150, 20), ring: [number, number][] = [...Array(20).keys()].map((i) => { const [x, y] = g.toScreen(s.e.x, s.e.y); return [x + Math.cos(i / 3.1) * 90, y + Math.sin(i / 3.1) * 90]; });
     // freies Feld: ein Strich öffnet den Zeichenmodus und verlangsamt die Zeit, der linke Stick bleibt dabei nutzbar
     g.pointerDown(1, 60, g.h - 90); expect(g.L).toBeTruthy(); g.pointerMove(1, 60, g.h - 120);
-    const t0 = s.t; stroke(2, [[cx, cy], [cx + 60, cy - 30], [cx + 90, cy + 20]]); expect(g.cmd).toBeTruthy(); step(12); if (mitPrise) expect(s.t - t0).toBeLessThan(0.12); step(40); expect(g.cmd).toBeNull(); expect(g.L).toBeTruthy(); g.pointerUp(1);
-    if (mitPrise) expect(s.ally.man.kind).toBe('bahn'); step(5); if (!mitPrise) { stroke(2, [[cx, cy], [cx + 60, cy - 30], [cx + 90, cy + 20]]); expect(s.helm ?? g.cmd).toBeTruthy(); step(40); expect(s.helm.kind).toBe('kurs'); }
+    expect(g.freeAt(cx, cy)).toBe(true); const t0 = s.t; stroke(2, [[cx, cy], [cx + 30, cy + 10], [cx + 50, cy + 4]]); expect(g.cmd).toBeTruthy(); step(12); if (mitPrise) expect(s.t - t0).toBeLessThan(0.12); step(40); expect(g.cmd).toBeNull(); expect(g.L).toBeTruthy(); g.pointerUp(1);
+    if (mitPrise) expect(s.ally.man.kind).toBe('bahn'); else { const at: [number, number] = g.toScreen(quer ? -60 : -150, 10); step(2); expect(s.helm).toBeNull(); stroke(2, [at, [at[0] + 30, at[1] + 10], [at[0] + 50, at[1] + 4]]); step(4); expect(s.helm.kind).toBe('kurs'); }
     // über die Karte: erst der Merkzettel, dann ein Kreis um den Gegner
     if (mitPrise) { expect(g.card).toBeTruthy(); const c = g.card; g.pointerDown(3, c.x + 20, c.y + 20); g.pointerUp(3); step(2); expect(g.cmd.full).toBe(true); g.pointerDown(3, c.x + 20, c.y + 20); g.pointerUp(3); expect(g.cmd).toBeNull(); }
     // Maus: Taste G, zeichnen statt feuern

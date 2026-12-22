@@ -43,6 +43,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 0i. **Jeder Befehl braucht einen eigenen Nutzen.** Befehle für Begleiter nebeneinander messen; wenn alle gleich ausgehen, ist die Wahl
    keine (Verband, Dezember 2026). Zwei gleiche Messzeilen sind ein Fehler im Skript, kein Ergebnis.
+0j. **Was man sieht, muss dieselbe Größe sein, mit der gerechnet wird.** Winkel, Mündungen und Ladung gehören in den Kern, die Darstellung
+   liest sie ab. Waffenpunkte immer am vergrößerten Bild nachmessen (Schweres Gefecht, Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -60,6 +62,18 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-22 – Schweres Gefecht: echte Waffen, sanftere Zielhilfe
+**Was:** Jeder Schuss der Gegner verlässt eine Mündung, die man auf dem Bild sieht, in die Richtung, in die ihr Rohr zeigt. Türme schwenken
+wirklich, die Breitseite ist ein Abstreichen Turm für Turm, zerstörte Türme fehlen. Senkblei mit Gatlings und L-Türmen wie im
+Welleneinsatz. Die Zielhilfe bremst nur noch, statt den Bug einzurasten, und beachtet Jäger.
+**Warum:** Nutzer: Breitseiten „kommen einfach aus der Seite“, Bugwaffen ebenso; die Zielhilfe störe beim Abwehren kleiner Jäger.
+**Weg:** Turmwinkel lagen nur in der Darstellung, die Regeln schossen unabhängig davon. Jetzt gehören sie zum Kern, die Darstellung liest sie ab.
+Waffenpunkte auf vergrößerten Schiffsbildern nachgemessen: Die Senkblei hatte sechs gleiche Türme statt vier M und zwei L, der Xenon P schoss
+aus drei Zierspitzen, die Letzte Rate aus Stellen ohne Rohr. Die Zielhilfe sprang innerhalb von 17 Grad hart auf den Vorhaltepunkt.
+Verworfen: nur den Winkel zu verkleinern, denn der Sprung am Rand bleibt. Jetzt eine stetige Kurve ohne Sprung.
+**Gelernt:** Der Test „jeder Schuss hat eine Mündung“ fand Stellen, die niemand gemeldet hatte: Die eigene Prise schoss ihre Bugkanonen
+60 Grad am Rumpf vorbei, und das Kanonenboot hatte gar keine Waffenpunkte.
 
 ## 2026-12-22 – Schweres Gefecht: Befehle ins Gefecht zeichnen
 **Was:** Befehle werden wie im Welleneinsatz gezeichnet, ohne vorher einen Knopf zu suchen: ein Strich im freien Feld genügt. Linie =
