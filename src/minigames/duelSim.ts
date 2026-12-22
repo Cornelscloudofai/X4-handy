@@ -84,7 +84,12 @@ export interface Board { goal: Goal3; who: Mate; t: number; dur: number; asked: 
 export interface Veil { x: number; y: number; r: number; seed: number }
 
 /** Eingabe des Spielers: linker Stick (Schub in Weltrichtung), rechter Stick (Bug; charge = im Feuerring) */
-export interface DInput { mx: number; my: number; aim: number | null; charge: boolean }
+export interface DInput { mx: number; my: number; aim: number | null; charge: boolean; /** Drehrate (Anteil, sonst voll): wie weit der rechte Stick ausgelenkt ist */ turn?: number }
+/** linker Stick aus Sicht des Schiffs (oben = geradeaus, rechts = nach Steuerbord) → Schubrichtung in der Welt; kleine Ruhezone in der Mitte */
+export function shipStick(ang: number, kx: number, ky: number): [number, number] {
+  const d = Math.min(1, Math.hypot(kx, ky)), k = d > 0.12 ? (d - 0.12) / 0.88 / d : 0, c = Math.cos(ang), n = Math.sin(ang), f = -ky * k, r = kx * k;
+  return [f * c - r * n, f * n + r * c];
+}
 
 /** Werte je Stufe: Vorwarnzeit, Schaden und Zähigkeit des Gegners, Pausen zwischen Angriffen, Ausweichen, Torpedos je Abschuss, Anteil der Finten */
 const LV: Record<Level, { warn: number; dmg: number; hull: number; pause: number; dodge: number; torps: number; feint: number }> = {
@@ -548,7 +553,7 @@ export class DuelSim {
       // der linke Stick dreht nie: er schiebt nur, auch quer und zurück. Den Bug führt allein der rechte Stick
     }
     const eng = alive(p, 'antrieb') ? 1 : 0.5, boost = this.energy === 'antrieb' ? 1.3 : this.energy ? 0.9 : 1;
-    this.steer(p, want, eng * this.man('steuer') * (this.charge > 0 ? 0.8 : 1), dt);
+    this.steer(p, want, eng * this.man('steuer') * (inp.turn ?? 1) * (this.charge > 0 ? 0.8 : 1), dt);
     this.thrust(p, inp.mx, inp.my, m, eng * boost * (this.charge > 0 ? 0.7 : 1), dt);
 
     // Notreparatur: der Platz der geschickten Person ist leer; ein Treffer am Rumpf bricht sie ab

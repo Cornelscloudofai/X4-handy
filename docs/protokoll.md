@@ -59,6 +59,9 @@ Nachbarseiten, Ionen und Panzerbrecher richten am Schild wenig aus. Kurzer Hinwe
 **Weg:** Ohne rechten Stick folgte der Bug nach 1,4 s der Flugrichtung, das machte aus jedem Seitwärtsschub eine Kurve. Bei
 der Munition stimmte der Eindruck: Schildseiten kommen nach einem Zusammenbruch schwächer wieder, dann genügte auch mit Ionen
 bald eine Salve, und danach stand oft der Generator still.
+**Nachtrag:** Der linke Stick gilt jetzt aus Sicht des Schiffs (oben = geradeaus, rechts = Steuerbord), die Drehrate folgt dem
+Ausschlag des rechten Sticks – beides wie bei „Zwei Sticks“ im Welleneinsatz. Neue Spielweisen übernehmen die gewohnte
+Steuerung von Anfang an, statt eine ähnliche neu zu erfinden.
 **Gelernt:** Sorten nicht nur am frischen Schild vergleichen, sondern auch an angeschlagenen Seiten und samt Nebenwirkung.
 
 ## 2026-12-22 – Duell: Besatzung, Entern, Munition, Schlachtfeld

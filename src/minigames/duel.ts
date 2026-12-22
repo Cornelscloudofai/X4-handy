@@ -14,7 +14,7 @@ import { camSettings } from './camSettings';
 import { ScarSheet, hullContour, scheme, sysIcon, type SysKind } from './capital';
 import { buzz, clamp, drawButton, drawStick, fmtTime, Particles, rgba, rng, setGoal, TOP, type GameCfg, type GameResult, type Goal, type HudItem, type Level, type MiniGame, type Rules } from './common';
 import { drawWreck, makePiece, preloadCover, updateWrecks, warmLights, warmWreck, type Wreck } from './cover';
-import { ACT_NAME, DuelSim, ENERGY_NAME, GUNS_E, MIN_CHARGE, RELOAD_T, SYS_NAME, TURRETS_E, TURRETS_P, alive, facing, sideAt, sysOf, toWorld, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
+import { ACT_NAME, DuelSim, ENERGY_NAME, GUNS_E, MIN_CHARGE, RELOAD_T, SYS_NAME, TURRETS_E, TURRETS_P, alive, facing, shipStick, sideAt, sysOf, toWorld, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
 import { AMMO, AMMOS, DATA, GOALS, JOBS, type Ammo } from './duelCrew';
 import { duelPast, remember, savePast, type DuelPast } from './duelMemory';
 import { BOLT_STRIDE, fxGL, rgbOf, type FxGL } from './fxGL';
@@ -43,7 +43,7 @@ export class DuelGame implements MiniGame {
   readonly title = 'Die Richtmaß';
   intro = 'Deine Dragon gegen eine einzelne Korvette der Hegemonie. Beide Schiffe haben vier Schildseiten und Systeme, die ausfallen. Es gibt keine Wellen und kein Dauerfeuer: Jede Salve wird geladen, jeder Angriff der Richtmaß kündigt sich an.';
   readonly controls = [
-    'Linker Stick: Schub in jede Richtung, auch seitwärts und zurück. Er dreht das Schiff nicht. Es ist schwer und gleitet nach.',
+    'Linker Stick, aus Sicht deines Schiffs: nach oben geradeaus, zur Seite seitwärts, nach unten rückwärts. Er dreht das Schiff nicht. Es ist schwer und gleitet nach.',
     'Rechter Stick innen: Bug drehen. Bis in den Ring: Salve laden. Loslassen feuert, voll geladen am härtesten.',
     'Ausweichstoß: Taste über dem linken Stick, oder den linken Stick zweimal kurz antippen.',
     'Lädt die Richtmaß einen Angriff, hast du zwei Möglichkeiten: ausweichen, sobald die Ziellinie rot wird, oder sie vorher mit einer vollen Salve unterbrechen.',
@@ -216,15 +216,15 @@ export class DuelGame implements MiniGame {
   auto: ((s: DuelSim) => DInput) | null = null;
   private input(): DInput {
     if (this.auto) return this.auto(this.sim);
-    const [mx, my] = this.stick(), p = this.sim.p;
+    const p = this.sim.p, [mx, my] = shipStick(p.ang, ...this.stick());
     if (this.pc && this.mouseAt) {
       const [px, py] = this.toScreen(p.x, p.y);
       return { mx, my, aim: Math.atan2(this.mouseAt[1] - py, this.mouseAt[0] - px), charge: this.mouseDown };
     }
     const r = this.R, l = r ? Math.hypot(r.kx, r.ky) : 0;
-    return { mx, my, aim: r && l > 0.18 ? Math.atan2(r.ky, r.kx) : null, charge: l >= this.ring || (l > this.ring - 0.12 && this.sim.charge > 0) };
+    return { mx, my, aim: r && l > 0.18 ? Math.atan2(r.ky, r.kx) : null, charge: l >= this.ring || (l > this.ring - 0.12 && this.sim.charge > 0), turn: clamp(0.25 + (0.75 * (l - 0.18)) / Math.max(0.1, stickSettings().full - 0.18), 0.25, 1) };
   }
-  private dodge(): void { const [x, y] = this.stick(); if (this.sim.dodge(x, y)) buzz(18); }
+  private dodge(): void { const [x, y] = shipStick(this.sim.p.ang, ...this.stick()); if (this.sim.dodge(x, y)) buzz(18); }
   private fix(): void { if (this.sim.repair()) sfx.accept(); else sfx.deny(); }
   private swap(a?: Ammo): void { this.sim.nextAmmo(a); }
   private board(): void { if (this.sim.startBoard()) sfx.accept(); }

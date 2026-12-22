@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BREAK_DMG, DuelSim, RELOAD_T, facing, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
+import { BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
 import { AMMO, NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
 import { play } from './duelBot';
@@ -28,6 +28,17 @@ describe('Schweres Gefecht', () => {
     // Bug nach oben: rechts im Bild ist Steuerbord
     expect(facing(s.p, 100, 0)).toBe(1);
     expect(toWorld(s.p, 10, 0)[1]).toBeCloseTo(-10);
+  });
+
+  it('linker Stick aus Sicht des Schiffs: oben geradeaus, rechts nach Steuerbord, in jeder Lage', () => {
+    for (const ang of [-Math.PI / 2, 0, Math.PI / 2, 2.4, -2.9]) {
+      const q = { x: 0, y: 0, ang }, up = shipStick(ang, 0, -1), right = shipStick(ang, 1, 0), down = shipStick(ang, 0, 1);
+      const [ux, uy] = toWorld(q, 1, 0), [rx, ry] = toWorld(q, 0, 1);
+      expect(up[0]).toBeCloseTo(ux); expect(up[1]).toBeCloseTo(uy);
+      expect(right[0]).toBeCloseTo(rx); expect(right[1]).toBeCloseTo(ry);
+      expect(down[0]).toBeCloseTo(-ux);
+    }
+    expect(Math.hypot(...shipStick(1, 0.08, 0.05))).toBe(0);
   });
 
   it('Seitwärtsflug: der linke Stick schiebt quer, ohne den Bug zu drehen, und fast so schnell wie vorwärts', () => {
