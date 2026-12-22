@@ -51,6 +51,16 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Duell: Seitwärtsflug, klare Rollen der Munition
+**Was:** Der linke Stick schiebt in jede Richtung und dreht das Schiff nie; quer fast so schnell wie vorwärts, zurück etwas
+langsamer, mit sichtbaren Steuerdüsen. Plasma bricht Schilde (volle Salve gut eine frische Seite) und zehrt an den
+Nachbarseiten, Ionen und Panzerbrecher richten am Schild wenig aus. Kurzer Hinweis, wenn die Sorte gerade nicht passt.
+**Warum:** Nutzer: seitwärts fliegen fehlt; Ionen wirkten gegen Schilde besser als Plasma.
+**Weg:** Ohne rechten Stick folgte der Bug nach 1,4 s der Flugrichtung, das machte aus jedem Seitwärtsschub eine Kurve. Bei
+der Munition stimmte der Eindruck: Schildseiten kommen nach einem Zusammenbruch schwächer wieder, dann genügte auch mit Ionen
+bald eine Salve, und danach stand oft der Generator still.
+**Gelernt:** Sorten nicht nur am frischen Schild vergleichen, sondern auch an angeschlagenen Seiten und samt Nebenwirkung.
+
 ## 2026-12-22 – Duell: Besatzung, Entern, Munition, Schlachtfeld
 **Was:** (1) Vier Leute mit Namen an Geschützen, Maschine, Steuer und Funk. Rumpftreffer verletzen, wer dort arbeitet; ein
 zweiter Treffer kann töten. Überlebende werden erfahrener, Gefallene ersetzt. Zum Flicken schickt man jemanden, der Platz

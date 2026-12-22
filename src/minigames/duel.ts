@@ -14,7 +14,7 @@ import { camSettings } from './camSettings';
 import { ScarSheet, hullContour, scheme, sysIcon, type SysKind } from './capital';
 import { buzz, clamp, drawButton, drawStick, fmtTime, Particles, rgba, rng, setGoal, TOP, type GameCfg, type GameResult, type Goal, type HudItem, type Level, type MiniGame, type Rules } from './common';
 import { drawWreck, makePiece, preloadCover, updateWrecks, warmLights, warmWreck, type Wreck } from './cover';
-import { ACT_NAME, DuelSim, ENERGY_NAME, GUNS_E, MIN_CHARGE, RELOAD_T, SYS_NAME, TURRETS_E, TURRETS_P, alive, sideAt, sysOf, toWorld, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
+import { ACT_NAME, DuelSim, ENERGY_NAME, GUNS_E, MIN_CHARGE, RELOAD_T, SYS_NAME, TURRETS_E, TURRETS_P, alive, facing, sideAt, sysOf, toWorld, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
 import { AMMO, AMMOS, DATA, GOALS, JOBS, type Ammo } from './duelCrew';
 import { duelPast, remember, savePast, type DuelPast } from './duelMemory';
 import { BOLT_STRIDE, fxGL, rgbOf, type FxGL } from './fxGL';
@@ -43,12 +43,12 @@ export class DuelGame implements MiniGame {
   readonly title = 'Die Richtmaß';
   intro = 'Deine Dragon gegen eine einzelne Korvette der Hegemonie. Beide Schiffe haben vier Schildseiten und Systeme, die ausfallen. Es gibt keine Wellen und kein Dauerfeuer: Jede Salve wird geladen, jeder Angriff der Richtmaß kündigt sich an.';
   readonly controls = [
-    'Linker Stick: Schub. Das Schiff ist schwer und gleitet nach.',
+    'Linker Stick: Schub in jede Richtung, auch seitwärts und zurück. Er dreht das Schiff nicht. Es ist schwer und gleitet nach.',
     'Rechter Stick innen: Bug drehen. Bis in den Ring: Salve laden. Loslassen feuert, voll geladen am härtesten.',
     'Ausweichstoß: Taste über dem linken Stick, oder den linken Stick zweimal kurz antippen.',
     'Lädt die Richtmaß einen Angriff, hast du zwei Möglichkeiten: ausweichen, sobald die Ziellinie rot wird, oder sie vorher mit einer vollen Salve unterbrechen.',
     'Sie lernt dazu: Weichst du immer zur selben Seite aus, hält sie dorthin vor (gestrichelte Linien). Unterbrichst du sie oft, täuscht sie Angriffe an. Eine Finte erkennst du am flackernden Leuchten.',
-    'Munition (Taste über dem rechten Stick): Plasma gegen Schilde, Panzerbrecher gegen den Rumpf, Ionen legen das getroffene System acht Sekunden lahm.',
+    'Munition (Taste über dem rechten Stick): Plasma bricht Schilde und zehrt auch an den Nachbarseiten. Panzerbrecher reißen den Rumpf auf. Ionen richten am Schild kaum etwas aus, legen aber durch eine offene Seite das getroffene System lahm.',
     'Entern: Steht ihr Antrieb still und liegst du langsam neben ihrer offenen Seite, erscheint „Entern“. Ein Ausweichstoß bricht es ab.',
     'Schlachtfeld: Ein Treffer setzt Wracks in Bewegung. Im Ionenschleier verliert sie dich aus den Augen, dafür laden keine Schilde.',
     'Besatzung: Zum Flicken und Entern schickst du jemanden, der Platz bleibt so lange leer. Verletzte arbeiten langsamer.',
@@ -85,7 +85,7 @@ export class DuelGame implements MiniGame {
   private emitBuf = new Float32Array(7 * 128); private boltBuf = new Float32Array(BOLT_STRIDE * 256);
   private res: GameResult | null = null; private engV = 0; private beatT = 0;
   private rnd = Math.random;
-  private goneAt = Infinity;
+  private goneAt = Infinity; private ammoT = -9;
 
   constructor(cfg: GameCfg) {
     this.level = cfg.level; this.seed = cfg.seed;
@@ -259,6 +259,16 @@ export class DuelGame implements MiniGame {
 
   private updateLook(who: Who, dt: number): void {
     const l = this.looks[who], s = who === 'p' ? this.sim.p : this.sim.e, R = this.rnd;
+    // Steuerdüsen: beim Quer- und Rückwärtsflug bläst es sichtbar aus der Gegenseite
+    if (!this.sim.board && !l.hidden && !this.sim.over) {
+      const col = who === 'p' ? '#ffb070' : '#9fe0ff', jet = (f: number, r: number, df: number, dr: number, k: number) => {
+        if (R() > dt * 46 * k) return;
+        const [x, y] = toWorld(s, f, r), c = Math.cos(s.ang), n = Math.sin(s.ang), v = 90 + R() * 90, j = (R() - 0.5) * 34, vf = df * v + (dr ? j : 0), vr = dr * v + (df ? j : 0);
+        this.fx.add({ x, y, vx: s.vx + vf * c - vr * n, vy: s.vy + vf * n + vr * c, kind: R() < 0.55 ? 'flash' : 'spark', color: col, size: R() < 0.55 ? 8 : 1.6, max: 0.2 + R() * 0.14, drag: 2.5, alpha: 0.8 });
+      };
+      if (Math.abs(s.lat) > 0.25) for (const f of [0.5, -0.45]) jet(s.hl * f, -Math.sign(s.lat) * s.hw * 0.75, 0, -Math.sign(s.lat), Math.abs(s.lat));
+      if (s.rev > 0.25) for (const r of [-0.4, 0.4]) jet(s.hl * 0.8, s.hw * r, 1, 0, s.rev);
+    }
     l.hits.forEach((h) => { h.t += dt; }); l.hits = l.hits.filter((h) => h.t < 0.6);
     if (l.hidden) return;
     for (const b of l.burns) {
@@ -364,7 +374,7 @@ export class DuelGame implements MiniGame {
         if (e.act === 'torpedo') sfx.alarm(); else if (e.act === 'rammen') sfx.boss(); else sfx.phase(this.pan(s.e.x));
         return;
       case 'lock': sfx.missileWarn(); buzz(15); return;
-      case 'ammo': sfx.valve(); buzz(10); return;
+      case 'ammo': sfx.valve(); buzz(10); this.ammoT = this.t; return;
       case 'sysOff': {
         const d = sysOf(s.e, e.id), [x, y] = this.at(s.e, d.u - 0.5, d.v - 0.5);
         for (let i = 0; i < 26; i++) { const a = R() * 6.28, v = 30 + R() * 160; this.fx.add({ x, y, vx: s.e.vx + Math.cos(a) * v, vy: s.e.vy + Math.sin(a) * v, kind: 'spark', color: i % 3 ? AMMO.ionen.color : '#efe4ff', size: 1.6, max: 0.3 + R() * 0.6, drag: 2 }); }
@@ -940,10 +950,15 @@ export class DuelGame implements MiniGame {
     const bx = lx - (this.quer ? 0 : 14), by = ly - up, ready = 1 - clamp(s.p.burstCd / s.dodgeCd, 0, 1), hot = !!s.act?.locked;
     drawButton(ctx, bx, by, 25, ready, hot && ready >= 1 ? RED : TEAL, (x, y, q, col) => { ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; for (const d of [-0.55, 0.35]) { ctx.beginPath(); ctx.moveTo(x + (d - 0.35) * q, y - q * 0.75); ctx.lineTo(x + (d + 0.45) * q, y); ctx.lineTo(x + (d - 0.35) * q, y + q * 0.75); ctx.stroke(); } }, t);
     this.btns.push({ x: bx - 30, y: by - 30, w: 60, h: 60, go: () => this.dodge() });
+    let told = false;
     // Munition: Name der geladenen Sorte, Punkte zeigen die Stelle in der Reihe
     { const x = rx + (this.quer ? 0 : 14), y = ry - up, A = AMMO[s.ammo];
       drawButton(ctx, x, y, 25, 1, A.color, (cx, cy, q, col) => { ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.beginPath(); if (s.ammo === 'plasma') { ctx.arc(cx, cy, q * 0.5, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(cx, cy, q * 0.85, 0.4, 2.2); ctx.moveTo(cx + Math.cos(3.5) * q * 0.85, cy + Math.sin(3.5) * q * 0.85); ctx.arc(cx, cy, q * 0.85, 3.5, 5.3); ctx.stroke(); } else if (s.ammo === 'panzer') { ctx.moveTo(cx, cy - q); ctx.lineTo(cx + q * 0.4, cy - q * 0.2); ctx.lineTo(cx + q * 0.4, cy + q * 0.9); ctx.lineTo(cx - q * 0.4, cy + q * 0.9); ctx.lineTo(cx - q * 0.4, cy - q * 0.2); ctx.closePath(); ctx.fill(); } else { ctx.moveTo(cx + q * 0.25, cy - q); ctx.lineTo(cx - q * 0.5, cy + q * 0.15); ctx.lineTo(cx + q * 0.05, cy + q * 0.15); ctx.lineTo(cx - q * 0.25, cy + q); ctx.lineTo(cx + q * 0.5, cy - q * 0.15); ctx.lineTo(cx - q * 0.05, cy - q * 0.15); ctx.closePath(); ctx.fill(); } }, t);
       ctx.save(); ctx.textAlign = 'right'; ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = rgba(A.color, 0.95); ctx.fillText(A.name, x + 25, y - 34); ctx.restore();
+      // nach dem Wechsel kurz: wofür die Sorte taugt; ebenso, wenn sie gerade fehl am Platz ist
+      const f = s.e.shield[facing(s.e, s.p.x, s.p.y)], bad = s.open && ((s.ammo !== 'plasma' && f > 60) || (s.ammo === 'plasma' && f <= 0));
+      told = !s.ask && (this.t - this.ammoT < 2.6 || (bad && s.charge > 0));
+      if (told) this.hint(ctx, `${A.name}: ${bad ? (s.ammo === 'plasma' ? 'ihre Seite ist offen, Panzerbrecher oder Ionen wirken besser' : 'ihr Schild steht noch, erst Plasma') : A.short}`);
       AMMOS.forEach((q, i) => { ctx.fillStyle = q === s.ammo ? A.color : 'rgba(150,170,180,0.4)'; ctx.beginPath(); ctx.arc(x - 9 + i * 9, y + 32, 2.4, 0, 7); ctx.fill(); });
       this.btns.push({ x: x - 30, y: y - 30, w: 60, h: 60, go: () => this.swap() }); }
     // Entern: nur, wenn es gerade geht
@@ -964,6 +979,7 @@ export class DuelGame implements MiniGame {
       this.btns.push({ x: x - 30, y: y - 30, w: 60, h: 60, go: () => this.fix() });
     }
     // Hinweis, bis die erste Salve draußen ist
+    if (told) return;
     if (!s.ask && !s.stats.salvos && s.mode !== 'anflug' && !this.radio) this.hint(ctx, this.pc ? 'Linke Maustaste halten lädt die Salve, loslassen feuert' : 'Rechten Stick bis in den Ring: lädt. Loslassen: feuert');
     else if (!s.ask && s.act && !s.act.run && s.stats.salvos < 6 && !this.radio) this.hint(ctx, s.act.kind === 'torpedo' ? 'Torpedos: hinter ein Wrack, spät ausweichen oder abschießen' : 'Ausweichen, wenn die Linie rot wird – oder mit voller Salve unterbrechen');
   }

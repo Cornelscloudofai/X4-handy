@@ -27,7 +27,7 @@ export interface DuelShip {
   shield: [number, number, number, number]; shMax: number; /** Verschleiß je Seite: nach jedem Zusammenbruch kommt der Schild schwächer wieder (Anteil von shMax) */ wear: [number, number, number, number]; /** Zeit seit dem letzten Treffer je Seite */ shT: [number, number, number, number];
   /** Zeit seit dem Zusammenbruch je Seite (−1 = steht) */ down: [number, number, number, number];
   hull: number; hullMax: number; sys: Sys[];
-  /** Schub in Schiffsrichtung (für die Triebwerksflammen, 0 … 1,4) */ push: number;
+  /** Schub in Schiffsrichtung (für die Triebwerksflammen, 0 … 1,4) */ push: number; /** Querschub (rechts +) und Rückschub der Steuerdüsen */ lat: number; rev: number;
   /** Rest des Ausweichstoßes, Sperre bis zum nächsten */ burst: number; burstCd: number;
 }
 
@@ -144,7 +144,7 @@ function ship(who: Who, o: { size: number; hl: number; hw: number; mass: number;
   return {
     who, x: 0, y: 0, vx: 0, vy: 0, ang: -Math.PI / 2, spin: 0, size: o.size, hl: o.size * o.hl, hw: o.size * o.hw, mass: o.mass, accel: o.accel, vmax: o.vmax, turn: o.turn, turnAcc: o.turn * 2.4,
     shield: [o.shMax, o.shMax, o.shMax, o.shMax], shMax: o.shMax, wear: [1, 1, 1, 1], shT: [9, 9, 9, 9], down: [-1, -1, -1, -1], hull: o.hull, hullMax: o.hull,
-    sys: (Object.keys(o.at) as SysId[]).map((id) => ({ id, u: o.at[id][0], v: o.at[id][1], hp: o.sysHp, max: o.sysHp, off: 0 })), push: 0, burst: 0, burstCd: 0,
+    sys: (Object.keys(o.at) as SysId[]).map((id) => ({ id, u: o.at[id][0], v: o.at[id][1], hp: o.sysHp, max: o.sysHp, off: 0 })), push: 0, lat: 0, rev: 0, burst: 0, burstCd: 0,
   };
 }
 
@@ -208,7 +208,7 @@ export class DuelSim {
 
   private r: () => number; private L; private volley = 0; private hitVolleys = new Set<number>();
   private modeT = 0; private pause = 3; private orbit = 1; private orbitT = 6; private hold: Side = 0; private holdT = 0; private last: ActKind | null = null; private torpLeft = 6;
-  private looseCd = 12; private finale = false; private eFix = false; private said = new Set<string>(); private sayT = -9; private pd = 0; private wasCharged = false; private sureT = -1; private nearT = 0; private blind = 0; private idleT = 9; private justFeint = false;
+  private looseCd = 12; private finale = false; private eFix = false; private said = new Set<string>(); private sayT = -9; private pd = 0; private wasCharged = false; private sureT = -1; private nearT = 0; private blind = 0; private justFeint = false;
 
   constructor(public level: Level, seed: number, readonly past: DuelPast = NO_PAST) {
     // was sie vom letzten Mal weiß, gilt noch, aber nicht mehr ganz so sicher
@@ -217,7 +217,7 @@ export class DuelSim {
     this.L = LV[level];
     this.mates = past.crew.mates.map((m) => ({ ...m, state: 'ok', away: false }));
     this.p = ship('p', { size: 200, hl: 0.42, hw: 0.17, mass: 1, accel: 120, vmax: 135, turn: 1.45, shMax: 150, hull: 700, sysHp: 130, at: { bug: [0.5, 0.2], turmL: [0.4, 0.5], turmR: [0.6, 0.5], antrieb: [0.5, 0.82], schild: [0.5, 0.52] } });
-    this.e = ship('e', { size: 215, hl: 0.47, hw: 0.14, mass: 1.25, accel: 95, vmax: 112, turn: 1.0, shMax: 165, hull: 1650 * this.L.hull, sysHp: 210, at: { bug: [0.5, 0.17], turmL: [0.43, 0.5], turmR: [0.57, 0.5], antrieb: [0.5, 0.9], schild: [0.5, 0.56] } });
+    this.e = ship('e', { size: 215, hl: 0.47, hw: 0.14, mass: 1.25, accel: 95, vmax: 112, turn: 1.0, shMax: 200, hull: 1650 * this.L.hull, sysHp: 210, at: { bug: [0.5, 0.17], turmL: [0.43, 0.5], turmR: [0.57, 0.5], antrieb: [0.5, 0.9], schild: [0.5, 0.56] } });
     for (const id of past.scars) { const q = sysOf(this.e, id); q.hp = q.max * 0.75; }
     this.p.y = 620; this.e.y = -620; this.e.ang = Math.PI / 2;
     // drei große Wracks abseits der Mitte: Deckung und Blickfang
@@ -545,11 +545,8 @@ export class DuelSim {
       const lead = this.lead(p, e, BOLT_V);
       if (Math.abs(wrap(lead - want)) < 0.3) want = lead;
     } else if (want == null) {
-      // ohne rechten Stick bleibt der Bug erst stehen (die Salve verlässt noch die Rohre), dann folgt er dem Flug
-      this.idleT += dt;
-      if (this.idleT > 1.4 && !this.queue.length && m > 0.35) want = Math.atan2(inp.my, inp.mx);
+      // der linke Stick dreht nie: er schiebt nur, auch quer und zurück. Den Bug führt allein der rechte Stick
     }
-    if (inp.aim != null) this.idleT = 0;
     const eng = alive(p, 'antrieb') ? 1 : 0.5, boost = this.energy === 'antrieb' ? 1.3 : this.energy ? 0.9 : 1;
     this.steer(p, want, eng * this.man('steuer') * (this.charge > 0 ? 0.8 : 1), dt);
     this.thrust(p, inp.mx, inp.my, m, eng * boost * (this.charge > 0 ? 0.7 : 1), dt);
@@ -611,11 +608,12 @@ export class DuelSim {
     const da = s.turnAcc * k * dt;
     s.spin += clamp(target - s.spin, -da, da);
   }
-  /** Schub in Weltrichtung; nach vorn voll, quer und zurück schwächer */
+  /** Schub in Weltrichtung; nach vorn voll, quer fast ebenso, zurück schwächer */
   private thrust(s: DuelShip, tx: number, ty: number, m: number, k: number, dt: number): void {
+    s.lat = m < 0.05 ? 0 : ((-tx * Math.sin(s.ang) + ty * Math.cos(s.ang)) / (Math.hypot(tx, ty) || 1)) * m; s.rev = m < 0.05 ? 0 : Math.max(0, -(tx * Math.cos(s.ang) + ty * Math.sin(s.ang)) / (Math.hypot(tx, ty) || 1)) * m;
     if (m < 0.05) { s.push += (0.12 - s.push) * Math.min(1, dt * 3); return; }
     const l = Math.hypot(tx, ty) || 1, dx = tx / l, dy = ty / l, f = dx * Math.cos(s.ang) + dy * Math.sin(s.ang);
-    const eff = 0.62 + 0.38 * Math.max(0, f), a = s.accel * m * eff * k, vm = s.vmax * k * (0.75 + 0.25 * Math.max(0, f)), along = s.vx * dx + s.vy * dy;
+    const back = Math.max(0, -f), eff = 0.92 + 0.08 * Math.max(0, f) - 0.24 * back, a = s.accel * m * eff * k, vm = s.vmax * k * (0.94 + 0.06 * Math.max(0, f) - 0.2 * back), along = s.vx * dx + s.vy * dy;
     if (along < vm * m) { s.vx += dx * a * dt; s.vy += dy * a * dt; }
     s.push += (m * Math.max(0.15, f) * k - s.push) * Math.min(1, dt * 3);
   }
@@ -747,11 +745,14 @@ export class DuelSim {
     const [f, r] = toLocal(s, x, y), side = sideAt(s, f, r), me = s.who === 'p', u = 0.5 + clamp(r, -s.hw * 0.8, s.hw * 0.8) / s.size, v = 0.5 - clamp(f, -s.hl * 0.92, s.hl * 0.92) / s.size;
     s.shT[side] = 0;
     if (me) this.stats.taken += dmg; else { this.stats.dealt += dmg; if (this.act && !this.act.run) this.act.taken += dmg; }
-    const A = ammo ? AMMO[ammo] : { sh: 1, hu: 1, sys: 1 };
+    const A = ammo ? AMMO[ammo] : { sh: 1, hu: 1, sys: 1, arc: 0 };
     let rest = dmg * A.hu;
     if (s.shield[side] > 0) {
       const q = Math.min(s.shield[side], dmg * A.sh);
-      s.shield[side] -= q; rest = (dmg - q / A.sh) * A.hu;
+      s.shield[side] -= q;
+      // Plasma läuft am Schild entlang und zehrt auch an den Nachbarseiten (bricht sie aber nicht)
+      if (A.arc) for (const d of [1, 3]) { const n = ((side + d) % 4) as Side; if (s.shield[n] > 1) { s.shield[n] = Math.max(1, s.shield[n] - dmg * A.sh * A.arc); s.shT[n] = 0; } }
+      rest = (dmg - q / A.sh) * A.hu;
       if (s.shield[side] <= 0.5) {
         s.shield[side] = 0; s.down[side] = 0; s.wear[side] = Math.max(0.3, s.wear[side] * 0.82);
         this.events.push({ t: 'sideDown', who: s.who, side });
@@ -761,7 +762,7 @@ export class DuelSim {
         if (me) this.crew(`${SIDE_NAME[side]} ausgefallen.`);
         else { this.say('seite', 'e'); this.holdT = 0; }
       }
-      this.events.push({ t: 'impact', who: s.who, side, shield: true, x, y, u, v, dmg, kind, full, ammo });
+      this.events.push({ t: 'impact', who: s.who, side, shield: true, x, y, u, v, dmg: dmg * A.sh, kind, full, ammo });
     }
     if (rest > 1 && (s.shield[side] <= 0)) {
       s.hull -= rest;

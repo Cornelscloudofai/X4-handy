@@ -39,10 +39,10 @@ export function crewAfter(f: CrewFile, mates: Mate[], shipLost: boolean): CrewFi
 export type Ammo = 'plasma' | 'panzer' | 'ionen';
 export const AMMOS: Ammo[] = ['plasma', 'panzer', 'ionen'];
 /** sh/hu: Schaden an Schild und Rumpf, sys: an Systemen, push: Schub auf Schiffe und Wracks */
-export const AMMO: Record<Ammo, { name: string; short: string; color: string; sh: number; hu: number; sys: number; push: number }> = {
-  plasma: { name: 'Plasma', short: 'gegen Schilde', color: '#ff9040', sh: 1.25, hu: 0.85, sys: 0.9, push: 1 },
-  panzer: { name: 'Panzerbrecher', short: 'gegen den Rumpf', color: '#ffe2a8', sh: 0.5, hu: 1.45, sys: 1.35, push: 1.6 },
-  ionen: { name: 'Ionen', short: 'legt Systeme lahm', color: '#b98cff', sh: 0.8, hu: 0.3, sys: 0.2, push: 0.5 },
+export const AMMO: Record<Ammo, { name: string; short: string; color: string; sh: number; hu: number; sys: number; push: number; /** Anteil, der auf die beiden Nachbarseiten des Schilds übergreift */ arc: number }> = {
+  plasma: { name: 'Plasma', short: 'gegen Schilde', color: '#ff9040', sh: 1.5, hu: 0.8, sys: 0.9, push: 1, arc: 0.25 },
+  panzer: { name: 'Panzerbrecher', short: 'gegen den Rumpf', color: '#ffe2a8', sh: 0.4, hu: 1.45, sys: 1.35, push: 1.6, arc: 0 },
+  ionen: { name: 'Ionen', short: 'nur auf offene Seiten', color: '#b98cff', sh: 0.25, hu: 0.3, sys: 0.2, push: 0.5, arc: 0 },
 };
 /** so lange setzt ein von Ionen getroffenes System aus (s) */
 export const ION_OFF = 8;

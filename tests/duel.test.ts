@@ -30,6 +30,16 @@ describe('Schweres Gefecht', () => {
     expect(toWorld(s.p, 10, 0)[1]).toBeCloseTo(-10);
   });
 
+  it('Seitwärtsflug: der linke Stick schiebt quer, ohne den Bug zu drehen, und fast so schnell wie vorwärts', () => {
+    const go = (mx: number, my: number) => { const s = setup(900); freeze(s); s.p.ang = -Math.PI / 2; run(s, 4, { ...still, mx, my }); return s.p; };
+    const side = go(1, 0), fwd = go(0, -1), back = go(0, 1);
+    expect(side.ang).toBeCloseTo(-Math.PI / 2, 5);
+    expect(side.x).toBeGreaterThan(Math.abs(fwd.y) * 0.85);
+    expect(Math.abs(side.y)).toBeLessThan(1);
+    expect(back.y).toBeGreaterThan(Math.abs(fwd.y) * 0.6);
+    expect(side.lat).toBeGreaterThan(0.9);
+  });
+
   it('Salve: halten lädt, loslassen feuert, danach wird nachgeladen; zu kurz geladen verpufft', () => {
     const s = setup(); freeze(s);
     let ev = run(s, 0.3, { ...still, aim: -Math.PI / 2, charge: true });
@@ -48,7 +58,7 @@ describe('Schweres Gefecht', () => {
 
   it('volle Salve schlägt eine Schildseite ein, der Einschlag schiebt das Schiff; die anderen Seiten stehen noch', () => {
     const s = setup(); freeze(s);
-    s.e.shield = [60, 165, 165, 165];
+    s.e.shield = [40, 165, 165, 165]; s.ammo = 'panzer';
     (s as unknown as { think: () => void }).think = () => undefined;
     run(s, 2, { ...still, aim: -Math.PI / 2, charge: true });
     const ev = run(s, 1.2, { ...still, aim: -Math.PI / 2 });
@@ -186,8 +196,12 @@ describe('Schweres Gefecht', () => {
   const hit = (s: DuelSim, who: 'p' | 'e', f: number, r: number, dmg: number, ammo?: keyof typeof AMMO) => { const q = s[who], [x, y] = toWorld(q, f, r); (s as unknown as { hurt: (a: unknown, x: number, y: number, d: number, k: string, full?: boolean, m?: string) => void }).hurt(q, x, y, dmg, 'salve', false, ammo); };
 
   it('Munition: Plasma frisst Schilde, Panzerbrecher den Rumpf, Ionen legen ein System lahm, den Antrieb am längsten', () => {
-    const shield = (m: keyof typeof AMMO) => { const s = setup(); hit(s, 'e', 0, s.e.hw, 60, m); return 165 - s.e.shield[1]; };
-    expect(shield('plasma')).toBeGreaterThan(shield('panzer') * 2);
+    const shield = (m: keyof typeof AMMO) => { const s = setup(); hit(s, 'e', 0, s.e.hw, 60, m); return s.e.shMax - s.e.shield[1]; };
+    expect(shield('plasma')).toBeGreaterThan(shield('panzer') * 3);
+    // Ionen taugen nicht gegen Schilde
+    expect(shield('plasma')).toBeGreaterThan(shield('ionen') * 5);
+    const n = setup(); hit(n, 'e', 0, n.e.hw, 60, 'plasma');
+    expect(n.e.shield[0]).toBeLessThan(n.e.shMax); expect(n.e.shield[2]).toBeLessThan(n.e.shMax); expect(n.e.shield[3]).toBe(n.e.shMax);
     const hull = (m: keyof typeof AMMO) => { const s = setup(); s.e.shield = [0, 0, 0, 0]; hit(s, 'e', 0, s.e.hw, 60, m); return s.e.hullMax - s.e.hull; };
     expect(hull('panzer')).toBeGreaterThan(hull('plasma') * 1.5);
     const s = setup(); freeze(s); s.e.shield = [0, 0, 0, 0];
@@ -242,7 +256,7 @@ describe('Schweres Gefecht', () => {
   it('Ionenschleier: Schilde laden nicht und bluten aus', () => {
     const s = setup(); freeze(s); s.veils = [{ x: 0, y: 0, r: 200, seed: 0 }];
     run(s, 5); expect(s.p.shield[0]).toBeLessThan(140);
-    expect(s.e.shield[0]).toBe(165);
+    expect(s.e.shield[0]).toBe(s.e.shMax);
   });
 
   it('Besatzung: Gefallene werden ersetzt, Überlebende lernen; mit dem Schiff gehen Verletzte unter', () => {
