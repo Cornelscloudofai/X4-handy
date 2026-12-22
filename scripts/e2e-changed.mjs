@@ -4,7 +4,7 @@
 //   node scripts/e2e-changed.mjs            – seit dem letzten erfolgreichen Lauf (sonst seit dem letzten Commit)
 //   node scripts/e2e-changed.mjs <commit>   – seit diesem Stand
 //   node scripts/e2e-changed.mjs --list     – nur anzeigen, was liefe
-import { execSync, spawnSync } from 'node:child_process';
+import { execSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -85,12 +85,24 @@ if (listOnly || !steps.length) process.exit(0);
 const run = (cmd) => { const r = spawnSync(cmd, { cwd: root, stdio: 'inherit', shell: true }); return r.status ?? 1; };
 const t0 = Date.now();
 if (run('npx vite build --logLevel warn')) { console.error('Bau fehlgeschlagen'); process.exit(1); }
-for (const k of steps) {
-  console.log(`\n▶ ${S[k]}`);
-  const t1 = Date.now();
-  if (run(`node scripts/${S[k]}`)) { console.error(`\n✗ fehlgeschlagen: ${S[k]}`); process.exit(1); }
-  console.log(`  (${Math.round((Date.now() - t1) / 1000)} s)`);
-}
+// zwei Prüfungen gleichzeitig (mehr bremst den Testbrowser so, dass Klicks ins Leere laufen); wer länger als zehn Minuten
+// braucht, hängt und wird beendet, damit er nicht die ganze Reihe blockiert
+const LIMIT = 10 * 60e3, failed = [], queue = [...steps];
+const one = (k) => new Promise((ok) => {
+  const t1 = Date.now(), [file, ...args] = S[k].split(' '), c = spawn('node', [`scripts/${file}`, ...args], { cwd: root });
+  let out = '', late = false;
+  const end = setTimeout(() => { late = true; c.kill('SIGKILL'); }, LIMIT);
+  c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; });
+  c.on('exit', (code) => {
+    clearTimeout(end);
+    console.log(`\n▶ ${S[k]} (${Math.round((Date.now() - t1) / 1000)} s)\n${out.trimEnd()}`);
+    if (code !== 0) { failed.push(S[k]); console.error(`✗ fehlgeschlagen${late ? ' (Zeitgrenze)' : ''}: ${S[k]}`); }
+    ok();
+  });
+});
+const lane = async () => { while (queue.length) await one(queue.shift()); };
+await Promise.all([lane(), lane()]);
+if (failed.length) { console.error(`\n✗ ${failed.length} fehlgeschlagen: ${failed.join(' · ')}`); process.exit(1); }
 mkdirSync(`${root}node_modules/.cache`, { recursive: true });
 writeFileSync(MARK, sh('git rev-parse HEAD'));
 console.log(`\n✓ ${steps.length} Prüfungen in ${Math.round((Date.now() - t0) / 1000)} s`);

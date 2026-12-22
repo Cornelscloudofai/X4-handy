@@ -64,6 +64,8 @@ in der Hälfte der Gefechte.
 **Gelernt:** Der erste Blick im Browser fand fünf Fehler, die kein Test sah (Überlappungen, verdeckte Plakette, Mündungen neben den
 Rohren, doppelter Name). Lagen am Schiff immer am vergrößerten Bild mit Raster abmessen. `SYS_NAME` u. Ä. in Dateien ohne Kampfcode
 halten, sonst wächst das Hauptmenü.
+**Nebenbei:** Ein abgestürztes Prüfskript blockierte `e2e:changed` bis zum Zeitlimit. Jetzt laufen zwei Prüfungen gleichzeitig, jede
+mit eigener Zeitgrenze, und eine gescheiterte hält die übrigen nicht auf.
 
 ## 2026-12-22 – Duell: Gefechtshangar, Raketen, mehr Torpedos
 **Was:** Die Bewaffnung wird in einem eigenen Hangar gewählt: Dragon auf der Plattform, Rohre glühen in der Farbe ihrer Waffe,
