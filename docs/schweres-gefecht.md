@@ -73,14 +73,14 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
    vier Besatzungsmitglieder (Bilder vom Nutzer, Prompts von uns).
 5. **Beute:** Teile aus gekaperten Schiffen einbauen, jedes mit Vorteil und Nachteil.
 
-## Brücke zu den vorhandenen Waffen und Türmen (Idee 22.12.2026, mit dem Nutzer zu besprechen)
+## Bewaffnung (gebaut 22.12.2026)
 
-- Heute hat das Duell eigene Munition (Plasma, Panzerbrecher, Ionen) und beachtet die Ausrüstung nicht. Das Duell-Plasma ist
-  ein Schildbrecher, im Welleneinsatz ist das der Pulslaser; dort schlägt Plasma zu 40 % durch den Schild.
-- Die Dragon hat sechs Waffenplätze, also drei Paare. Vorschlag: jedes Paar trägt eine vorhandene Waffe, die Munitionstaste
-  wechselt das Paar. Jede Waffe bekommt eine schwere Fassung mit ihrer bekannten Eigenart.
-- Türme: links und rechts nach Ausrüstung, mit Auftrag (Abwehr, Schild niederhalten, System beschießen) und nur auf ihrer
-  Seite wirksam; einzelne schwere Schüsse statt Dauerfeuer.
+- Drei Bugpaare der Dragon tragen je eine vorhandene Waffe (zwölf zur Wahl), dazu ein Torpedo je Gefecht. Jede Waffe hat eine
+  schwere Fassung mit ihrer bekannten Eigenart: `src/minigames/duelGear.ts`, Tabelle `GUNS`. Gleiche Paare feuern gemeinsam.
+- Türme links und rechts nach Wahl (acht Arten, Tabelle `TURS`), gemeinsamer Auftrag Abwehr, Niederhalten oder Systeme.
+- Leichter oder schwerer Schild. Gewählt wird auf der Spielseite; ohne eigene Wahl gelten Türme und Schild der eingebauten Dragon.
+- Ausgleich gemessen (Stufe 3, 14 Duelle je Zeile, nur eine Waffe auf allen Paaren): 106 bis 161 s, allein der Störblitz
+  braucht länger (274 s) – er ist zum Lahmlegen da. Türme tragen 6 bis 20 % des Schadens bei.
 
 ## Offen
 

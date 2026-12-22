@@ -1,4 +1,4 @@
-/** Schweres Gefecht: Besatzung der Dragon, Munition der Salve und Funde aus dem Datenkern der Richtmaß (nur Angaben) */
+/** Schweres Gefecht: Besatzung der Dragon und Funde aus dem Datenkern der Richtmaß (nur Angaben) */
 
 export type Job = 'geschuetz' | 'maschine' | 'steuer' | 'funk';
 export const JOBS: Job[] = ['geschuetz', 'maschine', 'steuer', 'funk'];
@@ -34,17 +34,7 @@ export function crewAfter(f: CrewFile, mates: Mate[], shipLost: boolean): CrewFi
   };
 }
 
-// ---------- Munition ----------
-
-export type Ammo = 'plasma' | 'panzer' | 'ionen';
-export const AMMOS: Ammo[] = ['plasma', 'panzer', 'ionen'];
-/** sh/hu: Schaden an Schild und Rumpf, sys: an Systemen, push: Schub auf Schiffe und Wracks */
-export const AMMO: Record<Ammo, { name: string; short: string; color: string; sh: number; hu: number; sys: number; push: number; /** Anteil, der auf die beiden Nachbarseiten des Schilds übergreift */ arc: number }> = {
-  plasma: { name: 'Plasma', short: 'gegen Schilde', color: '#ff9040', sh: 1.5, hu: 0.8, sys: 0.9, push: 1, arc: 0.25 },
-  panzer: { name: 'Panzerbrecher', short: 'gegen den Rumpf', color: '#ffe2a8', sh: 0.4, hu: 1.45, sys: 1.35, push: 1.6, arc: 0 },
-  ionen: { name: 'Ionen', short: 'nur auf offene Seiten', color: '#b98cff', sh: 0.25, hu: 0.3, sys: 0.2, push: 0.5, arc: 0 },
-};
-/** so lange setzt ein von Ionen getroffenes System aus (s) */
+/** so lange setzt ein vom Störblitz getroffenes System aus (s) */
 export const ION_OFF = 8;
 
 // ---------- Datenkern ----------

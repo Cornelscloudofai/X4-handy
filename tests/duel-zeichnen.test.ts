@@ -1,0 +1,27 @@
+// @ts-nocheck – Attrappe der Zeichenfläche: spielt Duelle durch, zeichnet dabei jede neue Lage und sucht Lücken im Text,
+// ungültige Zahlen, Tasten außerhalb des Bilds und Tasten, die sich überlappen (hochkant und quer, alle Waffen und Türme)
+import { expect, it } from 'vitest';
+import { bot } from './duelBot';
+import { GUN_IDS, TUR_IDS } from '../src/minigames/duelGear';
+const texts = []; let cur = '';
+const mk = () => { const c: any = { width: 390, height: 844, style: {}, dataset: {}, parentElement: null }; const m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const g: any = new Proxy({ canvas: c, globalAlpha: 1, globalCompositeOperation: 'source-over', font: '' }, { get: (t, k) => k in t ? t[k] : k === 'getTransform' ? () => m : k === 'measureText' ? (s: string) => ({ width: s.length * 0.52 * (parseFloat(String(t.font).match(/([\d.]+)px/)?.[1] ?? '13')) }) : k === 'fillText' ? (s) => { if (String(s).match(/undefined|NaN/)) texts.push(s); } : k === 'getImageData' || k === 'createImageData' ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray((w * h * 4) || 4) }) : String(k).startsWith('create') ? () => ({ addColorStop() {} }) : (...a) => { if (a.some((v) => typeof v === 'number' && !Number.isFinite(v))) texts.push('NaN in ' + String(k) + ' ' + cur); }, set: (t, k, v) => { t[k] = v; return true; } });
+  c.getContext = (k: string) => (k === '2d' ? g : null); return [c, g]; };
+it('Schweres Gefecht zeichnet jede Lage fehlerfrei', async () => {
+  globalThis.document = { createElement: () => mk()[0], documentElement: { classList: { contains: () => false } }, addEventListener() {} } as any;
+  const store: any = {}; Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, configurable: true });
+  const { DuelGame } = await import('../src/minigames/duel');
+  const [, ctx] = mk(), seen = new Set<string>(), over = new Set(); let bad = 0;
+  for (let n = 0; n < 6; n++) {
+    store['x4-sektorbau-duell-waffen'] = JSON.stringify({ guns: [GUN_IDS[2 * n], GUN_IDS[2 * n + 1], GUN_IDS[(2 * n + 4) % 12]], tur: [TUR_IDS[n % 8], TUR_IDS[(n + 4) % 8]], shield: n % 2 ? 'schwer' : 'leicht' });
+    const g: any = new DuelGame({ level: (n % 5) + 1, seed: 40 + n } as any); const q = n % 2 === 1; g.resize(q ? 844 : 390, q ? 390 : 844); g.auto = bot(40 + n, 0.5, true);
+    for (let i = 0; i < 60 * 420 && !g.result(); i++) { g.update(1 / 60); const a = g.sim.act; const key = [a?.kind, a?.locked, g.sim.ask?.id, g.sim.outcome, g.sim.gun, g.sim.order, g.sim.canBoard, !!g.sim.broken, q, g.rails.length > 0, g.sim.fish.length].join(); cur = key; if (!seen.has(key) || i % 90 === 0) { seen.add(key); g.draw(ctx, i * 16);
+      const b = g.bolts(); for (let z = 0; z < b.n * 12; z++) if (!Number.isFinite(b.data[z])) bad++;
+      const B0 = g.btns; for (let x = 0; x < B0.length; x++) { if (B0[x].x < -2 || B0[x].x + B0[x].w > g.w + 2 || B0[x].y < 0 || B0[x].y + B0[x].h > g.h + 2) over.add('Rand ' + key); for (let y = x + 1; y < B0.length; y++) { const A = B0[x], B = B0[y], w = Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x), h = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y); if (w > 4 && h > 4) over.add(`${q ? 'quer' : 'hoch'} ${x}/${y} ${w | 0}x${h | 0} ask=${g.sim.ask?.id}`); } } } }
+    expect(g.result().report.length).toBeGreaterThan(1);
+  }
+  expect([...new Set(texts)]).toEqual([]);
+  expect(bad).toBe(0);
+  expect([...over]).toEqual([]);
+  expect(seen.size).toBeGreaterThan(100);
+}, 90000);

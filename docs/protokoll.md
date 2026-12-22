@@ -51,6 +51,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Duell: die eigenen Waffen und Türme
+**Was:** Statt drei Munitionsarten feuern die drei Bugpaare der Dragon vorhandene Waffen, frei gewählt auf der Spielseite:
+Pulslaser bricht Schilde, Bolzen reißt den Rumpf auf, Störblitz legt lahm, Plasma und Thermal kommen am Schild vorbei, die
+Lanze trifft sofort, Schrot zählt aus der Nähe, der Mass Driver durchschlägt ein Wrack, der Kettenblitz springt auf Torpedos.
+Dazu ein Torpedo je Gefecht, Türme nach Wahl mit drei Aufträgen, leichter oder schwerer Schild, Kampfprotokoll je Waffe.
+**Warum:** Nutzer: „Wie können wir die Brücke zu unseren bestehenden Waffen schlagen. Oder wie nutzen wir die Türme“.
+**Weg:** Namen und Eigenart aus `loadout.ts`, eigene Zahlen fürs Duell in einer Tabelle. Der Torpedo hängt als vierte Stelle an
+der Waffentaste, so kam nur eine Taste (Turmauftrag) dazu. Der Störblitz behält sein Violett, das blasse Blau sähe aus wie
+die Geschosse der Richtmaß. Gegner etwas zäher und auf hohen Stufen gefährlicher, weil Türme und Torpedo mithelfen.
+**Verworfen:** Türme nur auf ihrer Seite wirken zu lassen – mit dem Bug zum Gegner hätten sie fast nie gefeuert. Jetzt schießen
+beide schräg am Bug vorbei, auf der eigenen Seite schneller.
+**Gelernt:** Turmschüsse mit hohem Systemschaden beendeten Gefechte vorzeitig (alle Geschütze hin, Übergabe). Nebenwirkungen
+beim Ausgleich mitmessen, nicht nur Schaden. Die Prüfung ohne Browser ist jetzt ein fester Test (`duel-zeichnen.test.ts`).
+
 ## 2026-12-22 – Duell: Seitwärtsflug, klare Rollen der Munition
 **Was:** Der linke Stick schiebt in jede Richtung und dreht das Schiff nie; quer fast so schnell wie vorwärts, zurück etwas
 langsamer, mit sichtbaren Steuerdüsen. Plasma bricht Schilde (volle Salve gut eine frische Seite) und zehrt an den

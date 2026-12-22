@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
-import { AMMO, NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
+import { NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
+import { DEFAULT_GEAR, GUNS, GUN_IDS, TURS, TUR_IDS, type GunId } from '../src/minigames/duelGear';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
 import { play } from './duelBot';
 
@@ -69,13 +70,13 @@ describe('Schweres Gefecht', () => {
 
   it('volle Salve schlägt eine Schildseite ein, der Einschlag schiebt das Schiff; die anderen Seiten stehen noch', () => {
     const s = setup(); freeze(s);
-    s.e.shield = [40, 200, 200, 200]; s.ammo = 'panzer';
+    s.e.shield = [40, 215, 215, 215]; s.pair = 1;
     (s as unknown as { think: () => void }).think = () => undefined;
     run(s, 2, { ...still, aim: -Math.PI / 2, charge: true });
     const ev = run(s, 1.2, { ...still, aim: -Math.PI / 2 });
     expect(ev.some((e) => e.t === 'sideDown' && e.who === 'e' && e.side === 0)).toBe(true);
     expect(s.e.hull).toBeLessThan(s.e.hullMax);
-    expect(s.e.shield.slice(1)).toEqual([200, 200, 200]);
+    expect(s.e.shield.slice(1)).toEqual([215, 215, 215]);
     expect(s.e.vy).toBeLessThan(-10);
   });
 
@@ -204,24 +205,68 @@ describe('Schweres Gefecht', () => {
     expect(b.mode).toBe('lauern');
   });
 
-  const hit = (s: DuelSim, who: 'p' | 'e', f: number, r: number, dmg: number, ammo?: keyof typeof AMMO) => { const q = s[who], [x, y] = toWorld(q, f, r); (s as unknown as { hurt: (a: unknown, x: number, y: number, d: number, k: string, full?: boolean, m?: string) => void }).hurt(q, x, y, dmg, 'salve', false, ammo); };
+  const hit = (s: DuelSim, who: 'p' | 'e', f: number, r: number, dmg: number, gun?: GunId) => { const q = s[who], [x, y] = toWorld(q, f, r); (s as unknown as { hurt: (a: unknown, x: number, y: number, d: number, k: string, full?: boolean, m?: unknown) => void }).hurt(q, x, y, dmg, 'salve', false, gun && GUNS[gun]); };
 
-  it('Munition: Plasma frisst Schilde, Panzerbrecher den Rumpf, Ionen legen ein System lahm, den Antrieb am längsten', () => {
-    const shield = (m: keyof typeof AMMO) => { const s = setup(); hit(s, 'e', 0, s.e.hw, 60, m); return s.e.shMax - s.e.shield[1]; };
-    expect(shield('plasma')).toBeGreaterThan(shield('panzer') * 3);
+  it('Waffenrollen: Pulslaser bricht Schilde, Bolzen den Rumpf, Störblitz legt ein System lahm, den Antrieb am längsten', () => {
+    const shield = (m: GunId) => { const s = setup(); hit(s, 'e', 0, s.e.hw, 60, m); return s.e.shMax - s.e.shield[1]; };
+    expect(shield('puls')).toBeGreaterThan(shield('bolzen') * 3);
     // Ionen taugen nicht gegen Schilde
-    expect(shield('plasma')).toBeGreaterThan(shield('ionen') * 5);
-    const n = setup(); hit(n, 'e', 0, n.e.hw, 60, 'plasma');
+    expect(shield('puls')).toBeGreaterThan(shield('stoerblitz') * 5);
+    const n = setup(); hit(n, 'e', 0, n.e.hw, 60, 'puls');
     expect(n.e.shield[0]).toBeLessThan(n.e.shMax); expect(n.e.shield[2]).toBeLessThan(n.e.shMax); expect(n.e.shield[3]).toBe(n.e.shMax);
-    const hull = (m: keyof typeof AMMO) => { const s = setup(); s.e.shield = [0, 0, 0, 0]; hit(s, 'e', 0, s.e.hw, 60, m); return s.e.hullMax - s.e.hull; };
-    expect(hull('panzer')).toBeGreaterThan(hull('plasma') * 1.5);
+    const hull = (m: GunId) => { const s = setup(); s.e.shield = [0, 0, 0, 0]; hit(s, 'e', 0, s.e.hw, 60, m); return s.e.hullMax - s.e.hull; };
+    expect(hull('bolzen')).toBeGreaterThan(hull('puls') * 1.5);
     const s = setup(); freeze(s); s.e.shield = [0, 0, 0, 0];
-    hit(s, 'e', -s.e.hl, 0, 60, 'ionen');
+    hit(s, 'e', -s.e.hl, 0, 60, 'stoerblitz');
     expect(sysOf(s.e, 'antrieb').off).toBeGreaterThan(7);
     run(s, 10); expect(sysOf(s.e, 'antrieb').off).toBeGreaterThan(0);
     const ev = run(s, 1.8);
     expect(sysOf(s.e, 'antrieb').off).toBe(0);
     expect(ev.some((e) => e.t === 'sysUp' && e.id === 'antrieb')).toBe(true);
+  });
+
+  it('jede Dragon-Waffe feuert, trifft und wird gezählt; Thermal und Plasma kommen am Schild vorbei, die Lanze trifft sofort', () => {
+    for (const id of GUN_IDS) {
+      const s = new DuelSim(3, 5, NO_PAST, { ...DEFAULT_GEAR, guns: [id, id, id] });
+      s.cover = []; s.veils = []; s.p.x = 0; s.p.y = 0; s.e.x = 0; s.e.y = -250; s.p.ang = -Math.PI / 2; s.e.ang = 0; s.open = true; s.mode = 'erholen'; freeze(s);
+      run(s, 3.4, { ...still, aim: -Math.PI / 2, charge: true });
+      expect(s.charge, id).toBe(1);
+      const ev = run(s, 0.05, { ...still, aim: -Math.PI / 2 });
+      if (id === 'boson') expect(s.stats.hits).toBe(1);
+      ev.push(...run(s, 2.4, { ...still, aim: -Math.PI / 2 }));
+      expect(ev.filter((e) => e.t === 'shot' || e.t === 'beam').length, id).toBeGreaterThanOrEqual(GUNS[id].n);
+      expect(s.by.get(GUNS[id].name)!.dmg, id).toBeGreaterThan(60);
+      expect(s.e.hull < s.e.hullMax, id).toBe(GUNS[id].pierce > 0 || s.e.down.some((d) => d >= 0));
+    }
+  });
+
+  it('Torpedo: einer je Gefecht, danach wieder das erste Bugpaar', () => {
+    const s = setup(330); freeze(s); s.nextGun(3);
+    expect(s.gun).toBe('torpedo');
+    run(s, 2.6, { ...still, aim: -Math.PI / 2, charge: true }); run(s, 0.1, { ...still, aim: -Math.PI / 2 });
+    expect(s.fish).toHaveLength(1); expect(s.fishLeft).toBe(0); expect(s.pair).toBe(0);
+    for (let i = 0; i < 6; i++) { s.nextGun(); expect(s.gun).not.toBe('torpedo'); }
+  });
+
+  it('Türme: Niederhalten verhindert das Nachladen, Systeme nur durch die offene Seite, Abwehr räumt Torpedos', () => {
+    for (const id of TUR_IDS) {
+      const mk = (order: 'abwehr' | 'nieder' | 'system') => { const s = new DuelSim(3, 5, NO_PAST, { ...DEFAULT_GEAR, tur: [id, id] }); s.cover = []; s.veils = []; s.p.x = 0; s.p.y = 0; s.e.x = 220; s.e.y = 0; s.p.ang = -Math.PI / 2; s.e.ang = -Math.PI / 2; s.open = true; s.mode = 'erholen'; s.setOrder(order); freeze(s); return s; };
+      const a = mk('nieder'); a.e.shield[3] = 120; run(a, 14);
+      expect(a.e.shield[3], id).toBeLessThan(121);
+      const b = mk('system'); run(b, 8); expect(b.by.size, id).toBe(0);
+      b.e.shield = [0, 0, 0, 0]; b.e.wear = [0, 0, 0, 0]; run(b, 8); expect(b.e.sys.some((q) => q.hp < q.max), id).toBe(true);
+      const c = mk('abwehr'); run(c, 1.8); c.torps.push({ x: 260, y: 40, ang: Math.PI, v: 60, hp: 100, t: 1 }); run(c, 0.3); expect(c.by.get(TURS[id].name)?.shots, id).toBeGreaterThan(0);
+    }
+    // ein ausgefallener Turm schweigt, auf seiner Seite hilft der andere nicht
+    const s = setup(); s.e.x = 220; s.e.y = 0; freeze(s); s.setOrder('nieder'); sysOf(s.p, 'turmR').hp = 0; run(s, 6);
+    expect(s.by.size).toBe(0);
+  });
+
+  it('Schwerer Schild: mehr Kraft, lädt später', () => {
+    const l = new DuelSim(3, 5), h = new DuelSim(3, 5, NO_PAST, { ...DEFAULT_GEAR, shield: 'schwer' });
+    expect(h.p.shMax).toBe(l.p.shMax * 1.5);
+    for (const s of [l, h]) { s.p.shield[0] = 40; s.p.shT[0] = 0; freeze(s); run(s, 6); }
+    expect(h.p.shield[0]).toBeLessThan(l.p.shield[0]);
   });
 
   /** Dragon längsseits an der Steuerbordseite, Seite offen, Antrieb zerstört */
@@ -256,7 +301,7 @@ describe('Schweres Gefecht', () => {
   it('Wracks: eine Salve setzt sie in Bewegung, sie treffen wie ein Rammstoß', () => {
     const s = new DuelSim(3, 5); freeze(s); s.open = true;
     const w = s.cover[s.cover.length - 1]; s.cover = [w]; s.veils = [];
-    w.x = 0; w.y = 0; w.size = 380; s.p.x = 0; s.p.y = 400; s.p.ang = -Math.PI / 2; s.e.x = 0; s.e.y = -300; s.ammo = 'panzer';
+    w.x = 0; w.y = 0; w.size = 380; s.p.x = 0; s.p.y = 400; s.p.ang = -Math.PI / 2; s.e.x = 0; s.e.y = -300; s.pair = 1;
     run(s, 2.4, { ...still, aim: -Math.PI / 2, charge: true });
     const y = w.y, ev = run(s, 5, { ...still, aim: -Math.PI / 2 });
     expect(w.y).toBeLessThan(y - 60);

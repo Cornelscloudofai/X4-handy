@@ -14,6 +14,7 @@ import { hostileState, hostilesIn, sendDefense, spawnHostile } from '../engine/h
 import { FLAGSHIP_GAME, applyWingLosses, battleLevel, buyWingFighter, launchWingFighter, restockWing, setWingAuto, flagshipIn, resolveBattle, salvageWreck, wrecksOf } from '../engine/battle';
 import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
+import { cycleGear } from '../minigames/duelGear';
 import { acceptContract } from '../engine/contracts';
 import { defaultTradeRule } from '../engine/economy';
 import { fieldById, stationById } from '../engine/logistics';
@@ -1668,6 +1669,7 @@ function onClick(e: MouseEvent): void {
       case 'mg-home': ui.modal = simHome(); refresh(); break;
       case 'mg-side': if (ui.modal?.type === 'mgGame') { const kind = d.kind as MiniKind; ui.modal = { ...ui.modal, kind, level: unlocked(kind, ui.modal.level) ? ui.modal.level : nextLevel(kind, ui.modal.mission) }; refresh(); } break;
       case 'mg-level': if (ui.modal?.type === 'mgGame') { ui.modal.level = Number(d.level) as Level; refresh(); } break;
+      case 'duel-gear': cycleGear(Number(d.slot), Number(d.dir)); refresh(); break;
       case 'mg-gear': setSimGear(Number(d.gear) as 1 | 2 | 3); refresh(); break;
       case 'mg-school': {
         const gr = simGear();
