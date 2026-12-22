@@ -4,11 +4,16 @@
  */
 import { loadout } from './loadout';
 
+/** drei Waffenpaare der Dragon: Versatz quer zum Bug (Anteile der Bildgröße), von außen nach innen */
+export const GUNS_P = [0.181, 0.154, 0.111];
+/** Türme der Dragon, links und rechts (Bildanteile, Mitte = 0) */
+export const TURRETS_P: [number, number][] = [[-0.074, 0.055], [0.074, 0.055]];
+
 /** Wirkung eines Treffers: Schild, Rumpf, Systeme; pierce: Anteil am Schild vorbei; arc: greift auf Nachbarseiten über; ion: legt das getroffene System lahm */
 export interface Mod { sh: number; hu: number; sys: number; pierce: number; arc: number; ion?: boolean }
 export const PLAIN: Mod = { sh: 1, hu: 1, sys: 1, pierce: 0, arc: 0 };
 
-export type GunId = 'puls' | 'bolzen' | 'stoerblitz' | 'plasma' | 'boson' | 'thermal' | 'schrot' | 'tau' | 'neutron' | 'strahl' | 'blitz' | 'massdriver' | 'torpedo';
+export type GunId = 'puls' | 'bolzen' | 'stoerblitz' | 'plasma' | 'boson' | 'thermal' | 'schrot' | 'tau' | 'neutron' | 'strahl' | 'blitz' | 'massdriver';
 export interface Gun extends Mod {
   name: string; short: string; text: string; color: string; icon: 'schild' | 'huelle' | 'system' | 'lanze' | 'streu';
   /** Geschosse je Salve, Abstand zwischen zwei Paaren (s), Gesamtwirkung der Salve (1 = Pulslaser), Schub auf das Ziel */
@@ -35,9 +40,8 @@ export const GUNS: Record<GunId, Gun> = {
   strahl: G({ name: 'Strahlenemitter', short: 'Strahl', text: 'folgt dem Ziel und trifft genau, wenig Wucht', color: '#9ffcff', icon: 'lanze', sh: 1, hu: 0.8, sys: 1.6, n: 16, gap: 0.08, tot: 0.7, push: 0.2, range: 620, gimbal: 0.4, look: 'strahl' }),
   blitz: G({ name: 'Kettenblitz', short: 'Kettenblitz', text: 'springt auch auf Torpedos über', color: '#bfe4ff', icon: 'system', sh: 1.15, hu: 0.55, sys: 0.8, n: 4, gap: 0.12, tot: 0.95, push: 0.4, range: 440, gimbal: 0.45, look: 'strahl' }),
   massdriver: G({ name: 'Mass Driver', short: 'Mass Driver', text: 'sehr schnell, geht durch ein Wrack hindurch', color: '#9fdcff', icon: 'huelle', sh: 0.75, hu: 1.2, sys: 1.5, n: 2, gap: 0.14, tot: 1.05, push: 1.9, charge: 1.15, v: 1800, thru: true }),
-  torpedo: G({ name: 'Torpedo', short: 'Torpedo', text: 'ein einziger je Gefecht: großer Schaden, langsam', color: '#ffb070', icon: 'huelle', sh: 0.9, hu: 1, sys: 1.2, n: 1, tot: 2.1, push: 1.4, charge: 1.2, look: 'flamme' }),
 };
-export const GUN_IDS: GunId[] = (Object.keys(GUNS) as GunId[]).filter((g) => g !== 'torpedo');
+export const GUN_IDS = Object.keys(GUNS) as GunId[];
 
 export type TurId = 'flak' | 'hetzer' | 'puls' | 'neutron' | 'tau' | 'strahl' | 'plasma' | 'boson';
 export interface Tur extends Mod { name: string; text: string; color: string; /** Takt (s) und Schaden gegen das Schiff */ cd: number; dmg: number; range: number; v: number; beam?: boolean; /** Abwehr: Takt, Trefferquote, Schaden am Torpedo */ def: [number, number, number] }
@@ -53,6 +57,21 @@ export const TURS: Record<TurId, Tur> = {
   boson: T({ name: 'Bosonenlanzen-Turm', text: 'seltene, schwere Treffer', color: '#c9d6ff', cd: 3.4, dmg: 14, sh: 0.7, hu: 1.2, beam: true, range: 620, def: [1.4, 0.5, 100] }),
 };
 export const TUR_IDS = Object.keys(TURS) as TurId[];
+// ---------- Raketen und Torpedos ----------
+
+/** Raketenarten wie im Welleneinsatz; ein Druck auf die Taste startet eine Salve, danach lädt der Werfer nach */
+export type MisId = 'lenk' | 'schwer' | 'schwarm' | 'stoer';
+export interface Fish extends Mod { name: string; short: string; text: string; color: string; /** je Start, Nachladen (s), Vorrat an Starts */ n: number; cd: number; stock: number; dmg: number; v0: number; v: number; acc: number; turn: number; push: number; size: number; /** Fächer beim Start (rad) */ fan: number; /** bringt sie aus dem Tritt, wenn sie gerade einen Angriff ankündigt */ jam?: boolean }
+const F = (f: Partial<Fish> & Pick<Fish, 'name' | 'short' | 'text' | 'color' | 'n' | 'cd' | 'stock' | 'dmg'>): Fish => ({ ...PLAIN, v0: 150, v: 420, acc: 420, turn: 2.2, push: 0.8, size: 26, fan: 0.35, ...f });
+export const FISH: Record<MisId | 'torpedo', Fish> = {
+  lenk: F({ name: 'Lenkrakete', short: 'Lenkraketen', text: 'zwei Raketen, treffen auch weit draußen sicher', color: '#ffb070', n: 2, cd: 8, stock: 8, dmg: 34, sh: 0.8 }),
+  schwer: F({ name: 'Schwere Rakete', short: 'Schwere', text: 'eine einzelne, langsam, reißt den Rumpf auf', color: '#ff8a4a', n: 1, cd: 11, stock: 6, dmg: 88, sh: 0.6, hu: 1.25, sys: 1.4, v: 290, acc: 260, turn: 1.3, push: 1.4, size: 32, fan: 0 }),
+  schwarm: F({ name: 'Schwarmrakete', short: 'Schwarm', text: 'sechs kleine Köpfe, stark auf eine offene Seite', color: '#ffd27a', n: 6, cd: 9, stock: 7, dmg: 16, sh: 0.4, hu: 1.15, v: 520, acc: 700, turn: 3.6, push: 0.4, size: 17, fan: 1.1 }),
+  stoer: F({ name: 'Störrakete', short: 'Störrakete', text: 'reißt den Schild auf und bricht einen angekündigten Angriff ab', color: '#8fe0ff', n: 1, cd: 15, stock: 5, dmg: 26, sh: 4.2, hu: 0.3, sys: 0.3, v: 460, acc: 600, turn: 2.6, push: 0.4, jam: true, fan: 0 }),
+  torpedo: F({ name: 'Torpedo', short: 'Torpedo', text: 'langsam und schwer: der härteste einzelne Schlag', color: '#ffb070', n: 1, cd: 20, stock: 5, dmg: 250, sh: 0.9, sys: 1.2, v0: 110, v: 270, acc: 110, turn: 0.7, push: 1.2, size: 42, fan: 0 }),
+};
+export const MIS_IDS: MisId[] = ['lenk', 'schwer', 'schwarm', 'stoer'];
+
 /** Auftrag beider Türme */
 export type Order = 'abwehr' | 'nieder' | 'system';
 export const ORDERS: Order[] = ['abwehr', 'nieder', 'system'];
@@ -65,8 +84,8 @@ export const SHIELD_K: Record<DuelShield, { name: string; text: string; cap: num
   schwer: { name: 'Schwerer Schild', text: 'hält die Hälfte mehr aus, lädt spät und langsam', cap: 1.5, regen: 0.6, wait: 1.45 },
 };
 
-export interface DuelGear { /** drei Waffenpaare, außen nach innen */ guns: [GunId, GunId, GunId]; /** Türme links, rechts */ tur: [TurId, TurId]; shield: DuelShield }
-export const DEFAULT_GEAR: DuelGear = { guns: ['puls', 'bolzen', 'stoerblitz'], tur: ['flak', 'flak'], shield: 'leicht' };
+export interface DuelGear { /** drei Waffenpaare, außen nach innen */ guns: [GunId, GunId, GunId]; /** Türme links, rechts */ tur: [TurId, TurId]; shield: DuelShield; missile: MisId }
+export const DEFAULT_GEAR: DuelGear = { guns: ['puls', 'bolzen', 'stoerblitz'], tur: ['flak', 'flak'], shield: 'leicht', missile: 'lenk' };
 /** zwei bzw. drei gleiche Paare feuern gemeinsam: etwas stärkere Salve */
 export const twin = (g: DuelGear, id: GunId): number => 1 + 0.08 * (Math.max(1, g.guns.filter((q) => q === id).length) - 1);
 
@@ -74,20 +93,25 @@ const KEY = 'x4-sektorbau-duell-waffen';
 /** Ausrüstung fürs Duell: gespeicherte Wahl, sonst Türme und Schild der eingebauten Dragon und drei vielseitige Paare */
 export function duelGear(): DuelGear {
   const lo = loadout(), own = lo.ship === 'dragon', t = own && lo.turret in TURS ? (lo.turret as TurId) : DEFAULT_GEAR.tur[0];
-  const base: DuelGear = { guns: [...DEFAULT_GEAR.guns], tur: [t, t], shield: own ? lo.shield : 'leicht' };
+  const base: DuelGear = { guns: [...DEFAULT_GEAR.guns], tur: [t, t], shield: own ? lo.shield : 'leicht', missile: own && lo.missile ? lo.missile : 'lenk' };
   try {
     const q = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? 'null') as Partial<DuelGear> | null;
     if (!q) return base;
     q.guns?.forEach((g, i) => { if (i < 3 && GUN_IDS.includes(g)) base.guns[i] = g; });
     q.tur?.forEach((g, i) => { if (i < 2 && g in TURS) base.tur[i] = g; });
     if (q.shield && q.shield in SHIELD_K) base.shield = q.shield;
+    if (q.missile && MIS_IDS.includes(q.missile)) base.missile = q.missile;
   } catch { /* Voreinstellung */ }
   return base;
 }
-/** Platz weiterschalten: 0–2 Waffenpaare, 3–4 Türme links und rechts, 5 Schild */
-export function cycleGear(slot: number, dir: number): DuelGear {
-  const g = duelGear(), step = <A>(l: A[], a: A): A => l[(l.indexOf(a) + dir + l.length) % l.length];
-  if (slot < 3) g.guns[slot] = step(GUN_IDS, g.guns[slot]); else if (slot < 5) g.tur[slot - 3] = step(TUR_IDS, g.tur[slot - 3]); else g.shield = g.shield === 'leicht' ? 'schwer' : 'leicht';
+/** Plätze der Dragon */
+export type GearSlot = 'g0' | 'g1' | 'g2' | 't0' | 't1' | 'shield' | 'missile';
+export function setDuelGear(slot: GearSlot, id: string): DuelGear {
+  const g = duelGear();
+  if (slot[0] === 'g' && GUN_IDS.includes(id as GunId)) g.guns[Number(slot[1])] = id as GunId;
+  else if (slot[0] === 't' && id in TURS) g.tur[Number(slot[1])] = id as TurId;
+  else if (slot === 'shield' && id in SHIELD_K) g.shield = id as DuelShield;
+  else if (slot === 'missile' && MIS_IDS.includes(id as MisId)) g.missile = id as MisId;
   try { globalThis.localStorage?.setItem(KEY, JSON.stringify(g)); } catch { /* Speicher nicht verfügbar */ }
   return g;
 }

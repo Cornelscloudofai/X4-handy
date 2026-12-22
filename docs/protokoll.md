@@ -51,6 +51,17 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Duell: Gefechtshangar, Raketen, mehr Torpedos
+**Was:** Die Bewaffnung wird in einem eigenen Hangar gewählt: Dragon auf der Plattform, Rohre glühen in der Farbe ihrer Waffe,
+Türme sitzen auf den Sockeln, der Schild liegt als Hülle um den Rumpf. Einbau löst einen Probeschuss mit Klang aus. Neu sind
+vier Raketenarten (Lenk, Schwere, Schwarm, Störrakete) und fünf Torpedos mit 20 s Nachladezeit, je mit eigener Taste.
+**Warum:** Nutzer: Auswahl „zu unspektakulär“, Dragon soll ihre Raketen nutzen, mehr Torpedos mit Nachladezeit.
+**Weg:** Aufbau des vorhandenen Hangars übernommen (Plaketten, Leitlinien, Schublade), Schiff und Effekte neu. Torpedo aus der
+Waffenreihe herausgenommen. Die Störrakete bricht angekündigte Angriffe ab, damit sie mehr ist als weniger Schaden. Richtmaß
+zäher (Schild 235, Rumpf 3300, Systeme 430), Median jetzt 106 bis 130 s (16 Duelle je Stufe). Lagedaten der Rohre und Türme nach
+`duelGear.ts` verlegt, sonst lädt das Hauptmenü den Kampfcode mit.
+**Offen:** Ohne Browser gebaut (Wunsch des Nutzers). HTML und Zeichenroutinen sind geprüft, das Aussehen nicht.
+
 ## 2026-12-22 – Duell: die eigenen Waffen und Türme
 **Was:** Statt drei Munitionsarten feuern die drei Bugpaare der Dragon vorhandene Waffen, frei gewählt auf der Spielseite:
 Pulslaser bricht Schilde, Bolzen reißt den Rumpf auf, Störblitz legt lahm, Plasma und Thermal kommen am Schild vorbei, die

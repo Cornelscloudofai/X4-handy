@@ -14,7 +14,8 @@ import { hostileState, hostilesIn, sendDefense, spawnHostile } from '../engine/h
 import { FLAGSHIP_GAME, applyWingLosses, battleLevel, buyWingFighter, launchWingFighter, restockWing, setWingAuto, flagshipIn, resolveBattle, salvageWreck, wrecksOf } from '../engine/battle';
 import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
-import { cycleGear } from '../minigames/duelGear';
+import { GUNS, duelGear, setDuelGear, type GearSlot, type GunId } from '../minigames/duelGear';
+import { duelStats } from './duelHangar';
 import { acceptContract } from '../engine/contracts';
 import { defaultTradeRule } from '../engine/economy';
 import { fieldById, stationById } from '../engine/logistics';
@@ -536,6 +537,7 @@ function renderUI(): void {
   // Hangar: Leitlinien zu den Bauteilen, Wischen wechselt das Schiff
   if (!ui.modal) zBack = false;
   if (ui.modal?.type === 'zentrale') layoutZentrale(modal);
+  if (ui.modal?.type === 'duelHangar') layoutHangar(modal, () => undefined);
   if (ui.modal?.type === 'loadout') layoutHangar(modal, (dir) => { const btn = modal.querySelector<HTMLElement>(`[data-act="lo-ship"][data-dir="${dir}"]`); btn?.click(); });
   if (needFit && ui.modal?.type === 'planDiagram') { needFit = false; requestAnimationFrame(fitEditor); }
   document.documentElement.style.setProperty('--bottom-stack', (ui.modal ? 96 : $('bottom').offsetHeight) + 'px');
@@ -971,6 +973,8 @@ function goBack(): boolean {
     // Hangar: aus einer Auswahl erst zurück zur Platzliste
     else if (ui.modal.type === 'loadout' && ui.modal.view && ui.modal.view !== 'home') ui.modal = { ...ui.modal, view: 'home' };
     else if ((ui.modal.type === 'loadout' || ui.modal.type === 'shipArt') && lastMg) ui.modal = lastMg;
+    // Gefechtshangar: erst die Schublade zu, dann zurück zur Spielseite
+    else if (ui.modal.type === 'duelHangar') ui.modal = ui.modal.slot ? { ...ui.modal, slot: undefined, prev: undefined } : { type: 'mgGame', kind: 'duell', level: ui.modal.level };
     else if (ui.modal.type === 'mgGame') ui.modal = simHome();
     else ui.modal = toZentrale();
   } else if (ui.placing) ui.placing = null;
@@ -1669,7 +1673,22 @@ function onClick(e: MouseEvent): void {
       case 'mg-home': ui.modal = simHome(); refresh(); break;
       case 'mg-side': if (ui.modal?.type === 'mgGame') { const kind = d.kind as MiniKind; ui.modal = { ...ui.modal, kind, level: unlocked(kind, ui.modal.level) ? ui.modal.level : nextLevel(kind, ui.modal.mission) }; refresh(); } break;
       case 'mg-level': if (ui.modal?.type === 'mgGame') { ui.modal.level = Number(d.level) as Level; refresh(); } break;
-      case 'duel-gear': cycleGear(Number(d.slot), Number(d.dir)); refresh(); break;
+      // Gefechtshangar des Duells: Platz öffnen, einbauen (mit Probeschuss zu hören), zurück zur Spielseite, starten
+      case 'duel-hangar': if (ui.modal?.type === 'mgGame') { ui.modal = { type: 'duelHangar', level: ui.modal.level }; refresh(); } break;
+      case 'duel-slot': if (ui.modal?.type === 'duelHangar') { ui.modal = { ...ui.modal, slot: d.slot as GearSlot | undefined, prev: undefined }; refresh(); } break;
+      case 'duel-gear': if (ui.modal?.type === 'duelHangar') {
+        const before = duelGear(), slot = d.slot as GearSlot, g = setDuelGear(slot, d.id!);
+        if (JSON.stringify(before) === JSON.stringify(g)) break;
+        ui.modal = { ...ui.modal, prev: duelStats(before) };
+        sfx.build(); if (slot[0] === 'g' && d.id! in GUNS) window.setTimeout(() => sfx.heavyShot(d.id === 'strahl' ? 'puls' : (d.id as Exclude<GunId, 'strahl'>)), 420);
+        refresh();
+      } break;
+      case 'duel-back': if (ui.modal?.type === 'duelHangar') { ui.modal = { type: 'mgGame', kind: 'duell', level: ui.modal.level }; refresh(); } break;
+      case 'duel-launch': if (ui.modal?.type === 'duelHangar') {
+        const level = ui.modal.level;
+        ui.modal = { type: 'mgGame', kind: 'duell', level }; refresh();
+        openMinigame('duell', { level }, () => refresh(), true);
+      } break;
       case 'mg-gear': setSimGear(Number(d.gear) as 1 | 2 | 3); refresh(); break;
       case 'mg-school': {
         const gr = simGear();

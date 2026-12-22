@@ -2,7 +2,7 @@
 // ungültige Zahlen, Tasten außerhalb des Bilds und Tasten, die sich überlappen (hochkant und quer, alle Waffen und Türme)
 import { expect, it } from 'vitest';
 import { bot } from './duelBot';
-import { GUN_IDS, TUR_IDS } from '../src/minigames/duelGear';
+import { DEFAULT_GEAR, GUN_IDS, MIS_IDS, TUR_IDS, setDuelGear } from '../src/minigames/duelGear';
 const texts = []; let cur = '';
 const mk = () => { const c: any = { width: 390, height: 844, style: {}, dataset: {}, parentElement: null }; const m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   const g: any = new Proxy({ canvas: c, globalAlpha: 1, globalCompositeOperation: 'source-over', font: '' }, { get: (t, k) => k in t ? t[k] : k === 'getTransform' ? () => m : k === 'measureText' ? (s: string) => ({ width: s.length * 0.52 * (parseFloat(String(t.font).match(/([\d.]+)px/)?.[1] ?? '13')) }) : k === 'fillText' ? (s) => { if (String(s).match(/undefined|NaN/)) texts.push(s); } : k === 'getImageData' || k === 'createImageData' ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray((w * h * 4) || 4) }) : String(k).startsWith('create') ? () => ({ addColorStop() {} }) : (...a) => { if (a.some((v) => typeof v === 'number' && !Number.isFinite(v))) texts.push('NaN in ' + String(k) + ' ' + cur); }, set: (t, k, v) => { t[k] = v; return true; } });
@@ -13,7 +13,7 @@ it('Schweres Gefecht zeichnet jede Lage fehlerfrei', async () => {
   const { DuelGame } = await import('../src/minigames/duel');
   const [, ctx] = mk(), seen = new Set<string>(), over = new Set(); let bad = 0;
   for (let n = 0; n < 6; n++) {
-    store['x4-sektorbau-duell-waffen'] = JSON.stringify({ guns: [GUN_IDS[2 * n], GUN_IDS[2 * n + 1], GUN_IDS[(2 * n + 4) % 12]], tur: [TUR_IDS[n % 8], TUR_IDS[(n + 4) % 8]], shield: n % 2 ? 'schwer' : 'leicht' });
+    store['x4-sektorbau-duell-waffen'] = JSON.stringify({ guns: [GUN_IDS[2 * n], GUN_IDS[2 * n + 1], GUN_IDS[(2 * n + 4) % 12]], tur: [TUR_IDS[n % 8], TUR_IDS[(n + 4) % 8]], missile: MIS_IDS[n % 4], shield: n % 2 ? 'schwer' : 'leicht' });
     const g: any = new DuelGame({ level: (n % 5) + 1, seed: 40 + n } as any); const q = n % 2 === 1; g.resize(q ? 844 : 390, q ? 390 : 844); g.auto = bot(40 + n, 0.5, true);
     for (let i = 0; i < 60 * 420 && !g.result(); i++) { g.update(1 / 60); const a = g.sim.act; const key = [a?.kind, a?.locked, g.sim.ask?.id, g.sim.outcome, g.sim.gun, g.sim.order, g.sim.canBoard, !!g.sim.broken, q, g.rails.length > 0, g.sim.fish.length].join(); cur = key; if (!seen.has(key) || i % 90 === 0) { seen.add(key); g.draw(ctx, i * 16);
       const b = g.bolts(); for (let z = 0; z < b.n * 12; z++) if (!Number.isFinite(b.data[z])) bad++;
@@ -25,3 +25,22 @@ it('Schweres Gefecht zeichnet jede Lage fehlerfrei', async () => {
   expect([...over]).toEqual([]);
   expect(seen.size).toBeGreaterThan(100);
 }, 90000);
+
+it('Gefechtshangar: jeder Platz öffnet Karten für alles, was dort hineinpasst, Einbau verändert Schiff und Werte', async () => {
+  globalThis.window ??= { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) } as any;
+  globalThis.Image ??= class { set src(v: string) { this.s = v; } get src() { return this.s; } s = ''; addEventListener() {} } as any;
+  const { duelHangarView, duelStats, duelTeaser } = await import('../src/ui/duelHangar');
+  localStorage.setItem('x4-sektorbau-duell-waffen', JSON.stringify(DEFAULT_GEAR));
+  const home = duelHangarView({ level: 3 });
+  expect(home.match(/data-act="duel-slot" data-slot=/g)).toHaveLength(7);
+  for (const [slot, n] of [['g0', GUN_IDS.length], ['g2', GUN_IDS.length], ['t1', TUR_IDS.length], ['missile', MIS_IDS.length], ['shield', 2]] as const) {
+    const html = duelHangarView({ level: 3, slot });
+    expect(html.match(/class="hgr-card[ "]/g), slot).toHaveLength(n);
+    expect(html.match(/hgr-badge/g), slot).toHaveLength(1);
+    expect(html).not.toMatch(/undefined|NaN|\[object/);
+  }
+  const a = duelStats(DEFAULT_GEAR), b = duelStats(setDuelGear('g1', 'boson'));
+  expect(b.rumpf).toBeLessThan(a.rumpf);
+  expect(duelHangarView({ level: 3, prev: a })).toContain('hgr-g down');
+  expect(duelTeaser()).toContain('Lanze');
+});

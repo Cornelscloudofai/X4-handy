@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
 import { NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
-import { DEFAULT_GEAR, GUNS, GUN_IDS, TURS, TUR_IDS, type GunId } from '../src/minigames/duelGear';
+import { DEFAULT_GEAR, FISH, GUNS, GUN_IDS, MIS_IDS, TURS, TUR_IDS, type GunId } from '../src/minigames/duelGear';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
 import { play } from './duelBot';
 
@@ -70,13 +70,13 @@ describe('Schweres Gefecht', () => {
 
   it('volle Salve schlägt eine Schildseite ein, der Einschlag schiebt das Schiff; die anderen Seiten stehen noch', () => {
     const s = setup(); freeze(s);
-    s.e.shield = [40, 215, 215, 215]; s.pair = 1;
+    s.e.shield = [40, 235, 235, 235]; s.pair = 1;
     (s as unknown as { think: () => void }).think = () => undefined;
     run(s, 2, { ...still, aim: -Math.PI / 2, charge: true });
     const ev = run(s, 1.2, { ...still, aim: -Math.PI / 2 });
     expect(ev.some((e) => e.t === 'sideDown' && e.who === 'e' && e.side === 0)).toBe(true);
     expect(s.e.hull).toBeLessThan(s.e.hullMax);
-    expect(s.e.shield.slice(1)).toEqual([215, 215, 215]);
+    expect(s.e.shield.slice(1)).toEqual([235, 235, 235]);
     expect(s.e.vy).toBeLessThan(-10);
   });
 
@@ -240,12 +240,27 @@ describe('Schweres Gefecht', () => {
     }
   });
 
-  it('Torpedo: einer je Gefecht, danach wieder das erste Bugpaar', () => {
-    const s = setup(330); freeze(s); s.nextGun(3);
-    expect(s.gun).toBe('torpedo');
-    run(s, 2.6, { ...still, aim: -Math.PI / 2, charge: true }); run(s, 0.1, { ...still, aim: -Math.PI / 2 });
-    expect(s.fish).toHaveLength(1); expect(s.fishLeft).toBe(0); expect(s.pair).toBe(0);
-    for (let i = 0; i < 6; i++) { s.nextGun(); expect(s.gun).not.toBe('torpedo'); }
+  it('Raketen und Torpedos: starten ohne Laden, treffen, laden nach und gehen zur Neige', () => {
+    for (const id of MIS_IDS) {
+      const s = new DuelSim(3, 5, NO_PAST, { ...DEFAULT_GEAR, missile: id });
+      s.cover = []; s.veils = []; s.p.x = 0; s.p.y = 0; s.e.x = 60; s.e.y = -380; s.p.ang = -Math.PI / 2; s.open = true; s.mode = 'erholen'; sysOf(s.e, 'turmL').hp = 0; sysOf(s.e, 'turmR').hp = 0; freeze(s);
+      expect(s.launch('missile'), id).toBe(true); expect(s.launch('missile'), id).toBe(false);
+      expect(s.fish).toHaveLength(FISH[id].n);
+      run(s, 4);
+      expect(s.by.get(FISH[id].name)!.hits, id).toBe(FISH[id].n);
+      run(s, FISH[id].cd); expect(s.launch('missile'), id).toBe(true);
+    }
+    const s = setup(380); freeze(s); sysOf(s.e, 'turmL').hp = 0; sysOf(s.e, 'turmR').hp = 0;
+    let n = 0; for (let i = 0; i < 8; i++) { if (s.launch('torpedo')) n++; run(s, FISH.torpedo.cd + 0.5); s.e.hull = s.e.hullMax; }
+    expect(n).toBe(FISH.torpedo.stock); expect(s.launch('torpedo')).toBe(false);
+  });
+
+  it('Störrakete bricht einen angekündigten Angriff ab', () => {
+    const s = new DuelSim(3, 5, NO_PAST, { ...DEFAULT_GEAR, missile: 'stoer' });
+    s.cover = []; s.veils = []; s.p.x = 0; s.p.y = 0; s.e.x = 0; s.e.y = -300; s.p.ang = -Math.PI / 2; s.e.ang = Math.PI / 2; s.open = true; sysOf(s.e, 'turmL').hp = 0; sysOf(s.e, 'turmR').hp = 0;
+    s.mode = 'angriff'; s.act = { kind: 'speer', t: 0, dur: 3, aim: Math.PI / 2, locked: false, taken: 0, side: 0, fired: 0, next: 0, run: 0, guess: 0, feint: false };
+    s.launch('missile');
+    expect(run(s, 1.8).some((e) => e.t === 'interrupt')).toBe(true);
   });
 
   it('Türme: Niederhalten verhindert das Nachladen, Systeme nur durch die offene Seite, Abwehr räumt Torpedos', () => {

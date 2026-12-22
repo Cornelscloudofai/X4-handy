@@ -75,10 +75,14 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 
 ## Bewaffnung (gebaut 22.12.2026)
 
-- Drei Bugpaare der Dragon tragen je eine vorhandene Waffe (zwölf zur Wahl), dazu ein Torpedo je Gefecht. Jede Waffe hat eine
+- Drei Bugpaare der Dragon tragen je eine vorhandene Waffe (zwölf zur Wahl). Jede Waffe hat eine
   schwere Fassung mit ihrer bekannten Eigenart: `src/minigames/duelGear.ts`, Tabelle `GUNS`. Gleiche Paare feuern gemeinsam.
 - Türme links und rechts nach Wahl (acht Arten, Tabelle `TURS`), gemeinsamer Auftrag Abwehr, Niederhalten oder Systeme.
-- Leichter oder schwerer Schild. Gewählt wird auf der Spielseite; ohne eigene Wahl gelten Türme und Schild der eingebauten Dragon.
+- Raketen (Tabelle `FISH`): Lenk 8 Salven zu zweit, alle 8 s; Schwere 6, 11 s; Schwarm 7 zu sechst, 9 s; Störrakete 5, 15 s,
+  bricht einen angekündigten Angriff ab. Eigene Taste rechts am Rand (R).
+- Torpedos: 5 je Gefecht, 20 s Nachladezeit, eigene Taste (T).
+- Leichter oder schwerer Schild. Gewählt wird im Gefechtshangar (`src/ui/duelHangar.ts`: Dragon auf der Plattform, Waffen
+  sichtbar am Rumpf, Probeschuss beim Einbau); ohne eigene Wahl gelten Türme und Schild der eingebauten Dragon.
 - Ausgleich gemessen (Stufe 3, 14 Duelle je Zeile, nur eine Waffe auf allen Paaren): 106 bis 161 s, allein der Störblitz
   braucht länger (274 s) – er ist zum Lahmlegen da. Türme tragen 6 bis 20 % des Schadens bei.
 

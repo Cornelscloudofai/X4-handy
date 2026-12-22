@@ -7,7 +7,7 @@ import { SHIPS, controlMode, loadout, loadoutLabel } from '../minigames/loadout'
 import { MISSIONS, MISSION_IDS, recordKey, type Mission } from '../minigames/missions';
 import { duelPast } from '../minigames/duelMemory';
 import { DATA, JOB_DOES, JOB_NAME } from '../minigames/duelCrew';
-import { GUNS, SHIELD_K, TURS, duelGear } from '../minigames/duelGear';
+import { duelTeaser } from './duelHangar';
 import { modState } from '../minigames/mods';
 import { SCHOOL_CTRLS, SCHOOL_NAME, SCHOOL_SUB, fmtTime, schoolBest, schoolDone } from '../minigames/flightSchool';
 import { musicFx } from '../audio/rhythm';
@@ -19,10 +19,7 @@ import { artPic, artStyle } from './menuArt';
 /** Seite des Duells: Besatzung mit Erfahrung, Gefallene, Funde aus den Datenkernen */
 function duelHtml(): string {
   const q = duelPast(), xp = (n: number) => (n ? `${n} ${n === 1 ? 'Gefecht' : 'Gefechte'} überstanden${n >= 3 ? ' (eingespielt)' : ''}` : 'neu an Bord');
-  const gear = duelGear(), twins = new Set(gear.guns).size < 3;
-  const slot = (i: number, place: string, name: string, text: string) => `<div class="row duel-slot"><button class="btn small ghost" ${act('duel-gear', { slot: i, dir: -1 })} aria-label="${place}: vorherige">‹</button><div class="grow"><div class="sub">${place}</div><div class="title" style="font-weight:500">${esc(name)}</div><div class="sub wrap">${esc(text)}</div></div><button class="btn small ghost" ${act('duel-gear', { slot: i, dir: 1 })} aria-label="${place}: nächste">›</button></div>`;
-  const arms = `<div class="section"><h3>Bewaffnung deiner Dragon</h3><div class="box rows">${['Bugpaar außen', 'Bugpaar Mitte', 'Bugpaar innen'].map((n, i) => slot(i, n, GUNS[gear.guns[i]].name, GUNS[gear.guns[i]].text)).join('')}${['Turm Backbord', 'Turm Steuerbord'].map((n, i) => slot(i + 3, n, TURS[gear.tur[i]].name, TURS[gear.tur[i]].text)).join('')}${slot(5, 'Schild', SHIELD_K[gear.shield].name, SHIELD_K[gear.shield].text)}</div>
-    <p class="small muted" style="margin:8px 0 0">${twins ? 'Gleiche Bugpaare feuern gemeinsam, die Salve wird etwas stärker. ' : ''}Dazu ein Torpedo je Gefecht. Gilt nur für das Duell.</p></div>`;
+  const arms = `<div class="section"><h3>Bewaffnung</h3>${duelTeaser()}</div>`;
   const crew = arms + `<div class="section"><h3>Besatzung</h3><div class="box rows">${q.crew.mates.map((m) => `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${esc(m.name)}</div><div class="sub">${JOB_NAME[m.job]}: ${JOB_DOES[m.job]}</div></div><span class="small muted">${xp(m.xp)}</span></div>`).join('')}</div>
     ${q.crew.fallen.length ? `<p class="small muted" style="margin:8px 0 0">Gefallen: ${q.crew.fallen.map(esc).join(', ')}</p>` : ''}</div>`;
   const n = Math.min(q.data, DATA.length);

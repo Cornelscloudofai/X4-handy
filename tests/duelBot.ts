@@ -32,8 +32,12 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
     // passendste Waffe zur Lage: gegen den Schild oder den offenen Rumpf (mit ionen zuerst den Antrieb lahmlegen)
     const up = e.shield[facing(e, p.x, p.y)] > 40;
     const worth = (id: GunId): number => { const g = GUNS[id]; if (g.ion) return !up && ionen && alive(e, 'antrieb') ? 9 : 0.1; return ((up ? g.sh * (1 - g.pierce) * 1.3 + g.hu * g.pierce * 1.6 : g.hu) * g.tot) / (0.55 * g.charge + 0.45 * g.reload); };
-    const want = s.fishLeft && d < 380 && s.open && !up ? 3 : [0, 1, 2].sort((a, b) => worth(s.gear.guns[b]) - worth(s.gear.guns[a]))[0];
-    if (s.charge < 0.1 && s.pair !== want && s.gun !== (want < 3 ? s.gear.guns[want] : 'torpedo')) s.nextGun(want);
+    // Torpedo und Raketen: gegen die offene Seite (Störraketen gegen den Schild), mit etwas Zögern
+    const line = s.open && Math.abs(wrap(brg - p.ang)) < 0.5 && d < 520 && r() < skill * dt * 2.5;
+    if (line && !up) s.launch('torpedo');
+    if (line && (s.gear.missile === 'stoer' ? up || !!s.act : !up || s.gear.missile === 'lenk')) s.launch('missile');
+    const want = [0, 1, 2].sort((a, b) => worth(s.gear.guns[b]) - worth(s.gear.guns[a]))[0];
+    if (s.charge < 0.1 && s.pair !== want && s.gun !== s.gear.guns[want]) s.nextGun(want);
     const order = s.torps.length ? 'abwehr' : up ? 'nieder' : 'system';
     if (s.order !== order) s.setOrder(order);
     if (s.broken && !s.act && (s.mode === 'loesen' || s.mode === 'taumeln')) s.repair();
