@@ -286,7 +286,7 @@ export function onward(h: Hunt): Hunt { if (h.phase !== 'folge') return h; const
 // ---------- Gefechte ----------
 
 /** Jäger der Senkblei */
-const GUARD_WING = 3;
+const GUARD_WING = 2;
 export const foeAt = (h: Hunt): FoeId | null => { const s = stopAt(h); if (h.phase === 'halt' && guarded(h)) return 'senkblei'; return h.phase === 'halt' && s && (s.kind === 'rate' || s.kind === 'xenon' || s.kind === 'richtmass') ? s.kind : null; };
 export function setupOf(h: Hunt): Setup | null {
   const foe = foeAt(h);

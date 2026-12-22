@@ -132,7 +132,7 @@ describe('Die Jagd', () => {
     expect(setupOf(at('mamba', 5))).toMatchObject({ scene: 'offen', wing: 0 }); expect(setupOf(at('sturmfregatte', 5))).toMatchObject({ scene: 'falle', wing: 4 });
     for (let l = 0; l <= 12; l++) expect(setupOf(at('sturmfregatte', l))!.scene ?? 'offen').not.toBe('tor');
     // erst die Fregatte, dann die Richtmaß, allein
-    let h = at('sturmfregatte', 10); expect([guarded(h), foeAt(h)]).toEqual([true, 'senkblei']); expect(setupOf(h)).toMatchObject({ foe: 'senkblei', wing: 3 });
+    let h = at('sturmfregatte', 10); expect([guarded(h), foeAt(h)]).toEqual([true, 'senkblei']); expect(setupOf(h)).toMatchObject({ foe: 'senkblei', wing: 2 });
     h = afterFight(h, { ...WON, how: 'zerstoert' }); expect([h.phase, foeAt(h), h.ship.hull]).toEqual(['halt', 'richtmass', 0.6]); expect(setupOf(h)).toMatchObject({ foe: 'richtmass', wing: 0 });
     const n = afterFight(h, { ...WON, how: 'zerstoert' }); expect([n.phase, n.won, n.cargo]).toEqual(['ende', true, 'halb']);
     expect(guarded(at('dragon', 12))).toBe(false);

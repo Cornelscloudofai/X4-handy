@@ -97,12 +97,24 @@ Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eig
   und Bildfüllung eintragen; der Test „Maßstab“ prüft das Verhältnis zum Welleneinsatz.
 - **Kräfteverhältnis** (`ODDS` in `duelFoe.ts`), gemessen mit geübtem Testspieler auf Stufe 3, 16 Duelle, überstanden: Mamba gegen
   Richtmaß 11 (mit zwei Jägern 3), Letzte Rate 12, Xenon P 8, Senkblei 0; Dragon gegen Richtmaß 16, Senkblei 4; Cobra gegen Senkblei 10; Waran gegen
-  Senkblei 16 (Hülle danach 82 %), auf Stufe 5 mit drei Jägern 5. Punkte: gewagt +40 %, tollkühn +120 %, überlegen −30 %.
+  Senkblei 16 (Hülle danach 82 %), auf Stufe 5 mit drei Jägern 5. Punkte: gewagt +40 %, tollkühn +120 %, überlegen −30 %. Werte gegen die Senkblei seit den Batterien: Waran 13, Dragon 7, Cobra 5.
 - **Kleine, schnelle Ziele** werden von den Rohren knapp verfehlt (Masse unter 0,5, je nach Tempo). Die Mamba richtet von hinten 60 % mehr an (`stern`). Beim Zusammenstoß zählt die Masse.
 - **Geleitjäger** (`Escort`, Feld `wing` je Gegner): Anflug, Feuerstoß, Abdrehen. Türme, Salven, Raketen, Flak und Kettenblitz treffen sie.
 - **Die Jagd je Schiff** (`pace`, `sight`, `kits`; `readyList`, `escortOf`, `guarded` in `duelHunt.ts`): Mamba startet mit 10 h Rückstand,
   holt je Etappe 1 h mehr auf, 2 Flicksätze; Waran verliert je Etappe 1 h, ab 7 h Vorsprung liegt die Senkblei vor der Richtmaß.
 - „Vor dem Sprungtor“ ist für den Waran gesperrt (zu langsam).
+
+## Senkblei, Kampfgruppen, Notlagen (gebaut 22.12.2026)
+
+- **Seitenbatterien** (`battery` je Gegner in `duelFoe.ts`): feuern zwischen den Angriffen weiter, Turm für Turm; genau hinter dem Heck
+  toter Winkel, ausgefallene Türme schweigen. Bei Großen (`pow` über 1) auch, wenn sie aus dem Tritt sind.
+- **Feuerwalze** (`walze`, nur Große, nicht gegen die Mamba): 18 Einschläge, `walzeAt`. **Reichweiten** zählen ab der Bordwand (`span`).
+- **Kampfgruppen** (`group: [Jäger, Bomber, Boote]`, `wingSetup`): Bomber halten Abstand und werfen je vier Torpedos, Boote (Kanonenboot,
+  zweiter Xenon P, Korvette Winkelmaß) legen sich in die Flanke und kündigen ihre Salven an. Kräfteverhältnis eigens (`ODDS_GROUP`).
+  Gemessen (Stufe 3, geübt, 16 Gefechte): Dragon gegen Richtmaß 16, Letzte Rate 16, Xenon 12, Senkblei 0; Waran gegen Senkblei 4.
+- **Notlagen** (`Crisis` in `duelSim.ts`): höchstens eine je Gefecht, ab Stufe 2, unter 75 % Hülle. Feuer: Schotten auf (Generator 9 s aus),
+  Löschtrupp (Platz leer, es brennt weiter, Verletzung möglich) oder brennen lassen (ein System fällt aus). Reaktor: drosseln (10 s halbe
+  Ladung), durch die Rohre ablassen (nächste Salve 1,7-fach, aber binnen 7 s) oder nichts tun (13 % Hülle und der Antrieb).
 
 ## Bewaffnung (gebaut 22.12.2026)
 

@@ -4,18 +4,20 @@ import { NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
 import { DEFAULT_GEAR, FISH, GUNS, GUN_IDS, MIS_IDS, TURS, TUR_IDS, duelGear, type GunId } from '../src/minigames/duelGear';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
 import { DUEL_M, DUEL_SHIPS, DUEL_SHIP_IDS } from '../src/minigames/duelShip';
-import { FOES, FOE_IDS, canScene } from '../src/minigames/duelFoe';
+import { FOES, FOE_IDS, GROUP, canScene, groupText, wingSetup } from '../src/minigames/duelFoe';
 import { X4_LENGTH } from '../src/minigames/loadout';
 import { ENEMY_X4 } from '../src/minigames/shooterData';
 import type { ModStats } from '../src/minigames/mods';
-import { play } from './duelBot';
+import { bot, play } from './duelBot';
 
 const still: DInput = { mx: 0, my: 0, aim: null, charge: false };
+/** Seitenbatterien schweigen */
+const hush = (s: DuelSim) => { (s as unknown as { battery: () => void }).battery = () => {}; };
 /** Lage zum Prüfen: Gegner im Abstand d über dem Spieler, beide stehen, keine Wracks, Gefecht läuft */
 function setup(d = 330, level: 1 | 3 | 5 = 3): DuelSim {
   const s = new DuelSim(level, 5);
   s.cover = []; s.p.x = 0; s.p.y = 0; s.e.x = 0; s.e.y = -d; s.p.ang = -Math.PI / 2; s.e.ang = Math.PI / 2;
-  s.open = true; s.mode = 'erholen';
+  s.open = true; s.mode = 'erholen'; hush(s);
   return s;
 }
 const run = (s: DuelSim, secs: number, inp: DInput | ((s: DuelSim) => DInput) = still): DEvent[] => {
@@ -24,7 +26,7 @@ const run = (s: DuelSim, secs: number, inp: DInput | ((s: DuelSim) => DInput) = 
   return ev;
 };
 /** Gegner festhalten: denkt nicht, treibt nicht */
-const freeze = (s: DuelSim) => { (s as unknown as { think: () => void }).think = () => { s.e.vx = s.e.vy = s.e.spin = 0; }; };
+const freeze = (s: DuelSim) => { (s as unknown as { think: () => void }).think = () => { s.e.vx = s.e.vy = s.e.spin = 0; }; hush(s); };
 
 describe('Schweres Gefecht', () => {
   it('Schildseiten: Bug, Steuerbord, Heck und Backbord liegen, wo sie hingehören', () => {
@@ -365,6 +367,55 @@ describe('Schweres Gefecht', () => {
     expect(g.stats.wings).toBe(1);
     const q = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { wing: 2 }); q.cover = []; q.open = true; q.ask = null; q.e.hull = 0; (q as unknown as { kill(e: unknown): void }).kill(q.e);
     const d = () => Math.min(...q.wings.map((k) => Math.hypot(k.x - q.p.x, k.y - q.p.y))), d0 = d(); run(q, 3); expect(d()).toBeGreaterThan(d0);
+  });
+
+  it('Senkblei wehrt sich auch gegen ein ebenso langes Schiff: Breitseiten, Feuerwalze, Batterien, nie lange Ruhe', () => {
+    const n: Record<string, number> = {}; let still0 = 0, longest = 0, T = 0;
+    for (let k = 0; k < 4; k++) {
+      const s = new DuelSim(3, 100 + k * 17, NO_PAST, duelGear('sturmfregatte'), { foe: 'senkblei' }), b = bot(100 + k * 17, 0.6); still0 = 0;
+      for (let i = 0; i < 60 * 90 && !s.over; i++) {
+        s.update(1 / 60, b(s)); if (s.open && s.mode !== 'ergeben') { still0 += 1 / 60; T += 1 / 60; }
+        for (const e of s.events) { if (e.t === 'windup') n[e.act] = (n[e.act] ?? 0) + 1; if (e.t === 'shell') n.shell = (n.shell ?? 0) + 1; if ((e.t === 'shot' && e.who === 'e') || (e.t === 'launch' && !e.kind)) { if (e.t === 'shot') n[e.kind] = (n[e.kind] ?? 0) + 1; longest = Math.max(longest, still0); still0 = 0; } }
+        s.events.length = 0;
+      }
+    }
+    const t = JSON.stringify(n); expect(n.breitseite, t).toBeGreaterThan(2); expect(n.walze, t).toBeGreaterThan(2); expect(n.shell, t).toBeGreaterThan(20); expect(n.batterie / T, t).toBeGreaterThan(0.4); expect(longest).toBeLessThan(25);
+  });
+
+  it('Feuerwalze: wer liegen bleibt, wird getroffen, wer quer herausfährt, kommt davon', () => {
+    const go = (side: number): number => {
+      const s = new DuelSim(3, 5, NO_PAST, duelGear('cobra'), { foe: 'senkblei' }); s.cover = []; s.veils = []; s.open = true; s.ask = null; hush(s); s.p.x = 0; s.p.y = 420; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0; s.e.ang = 0;
+      (s as unknown as { begin(...a: unknown[]): void }).begin('walze', 0, 1, 1); let hit = 0;
+      for (let i = 0; i < 60 * 5; i++) { s.update(1 / 60, { ...still, mx: side }); if (s.mode !== 'angriff') { s.mode = 'erholen'; (s as unknown as { modeT: number }).modeT = 0; } hit += s.events.filter((e) => e.t === 'impact' && e.who === 'p').length; s.events.length = 0; }
+      return hit;
+    };
+    expect(go(0)).toBeGreaterThan(2); expect(go(1)).toBeLessThan(go(0));
+  });
+
+  it('Kampfgruppe: Bomber werfen Torpedos aus der Ferne, das Boot legt sich in die Flanke und kündigt seine Salven an', () => {
+    for (const id of FOE_IDS) {
+      const set = wingSetup(GROUP, id), n = FOES[id].group, s = new DuelSim(3, 11, NO_PAST, DEFAULT_GEAR, { foe: id, ...set }); s.cover = []; s.veils = [];
+      expect(s.wings.map((w) => w.W.kind)).toEqual([...Array(n[0]).fill('jaeger'), ...Array(n[1]).fill('bomber'), ...Array(n[2]).fill('boot')]); expect(groupText(id)).not.toMatch(/undefined|0 /);
+      (s as unknown as { think: () => void }).think = () => {}; hush(s); s.open = true; s.ask = null; s.mode = 'lauern'; s.p.x = 0; s.p.y = 380; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0; for (const w of s.wings) w.hp = w.max = 1e6;
+      let torps = 0, aims = 0, plasma = 0; for (let i = 0; i < 60 * 30; i++) { s.p.hull = s.p.hullMax; s.update(1 / 60, still); s.ask = null; for (const e of s.events) { if (e.t === 'launch' && !e.kind) torps++; if (e.t === 'fortAim') aims++; if (e.t === 'shot' && e.kind === 'plasma') plasma++; } s.events.length = 0; }
+      if (n[1]) expect(torps, id).toBeGreaterThan(0);
+      if (n[2]) { expect(aims, id).toBeGreaterThan(1); expect(plasma, id).toBeGreaterThanOrEqual(4); const w = s.wings.find((k) => k.W.kind === 'boot')!; expect(Math.hypot(w.x - s.p.x, w.y - s.p.y), id).toBeGreaterThan(150); expect(Math.hypot(w.x - s.e.x, w.y - s.e.y), id).toBeGreaterThan(120); }
+    }
+    // ein Boot fällt durch Salven und zählt mehr als ein Jäger
+    const s = new DuelSim(3, 11, NO_PAST, DEFAULT_GEAR, { foe: 'senkblei', boots: 1 }); s.cover = []; s.wings[0].hp = 1; (s as unknown as { strike(w: unknown, d: number): void }).strike(s.wings[0], 5); s.update(1 / 60, still); expect([s.wings.length, s.stats.bounty]).toEqual([0, 700]);
+  });
+
+  it('Notlagen: höchstens eine, jede Antwort hat ihren Preis', () => {
+    const mk = (id: 'feuer' | 'reaktor'): DuelSim => { const s = setup(); freeze(s); s.mode = 'lauern'; s.p.y = 300; Object.assign(s, { due: { id, u: 0, v: 0.2 }, hadCrisis: true }); s.update(1 / 60, still); expect([s.ask?.id, s.ask?.opts.length, s.crisis?.id]).toEqual([id, 3, id]); return s; };
+    const sys = (s: DuelSim, id: 'schild' | 'antrieb' | 'bug') => sysOf(s.p, id);
+    let s = mk('feuer'); s.answer(0); expect(s.crisis).toBeNull(); expect(alive(s.p, 'schild')).toBe(false); run(s, 10); expect(alive(s.p, 'schild')).toBe(true);
+    s = mk('feuer'); s.answer(1); expect(s.mate('maschine').away).toBe(true); run(s, 8); expect([s.crisis, s.mate('maschine').away, s.stats.saved]).toEqual([null, false, 1]); expect(s.p.hull).toBeLessThan(s.p.hullMax);
+    s = mk('feuer'); s.answer(2); run(s, 16); expect(s.crisis).toBeNull(); expect(s.p.sys.some((q) => q.hp <= 0)).toBe(true); expect(s.p.hull / s.p.hullMax).toBeLessThan(0.9);
+    const r0 = mk('reaktor').chargeRate; s = mk('reaktor'); s.answer(0); expect(s.chargeRate).toBeLessThan(r0 * 0.5); run(s, 10.5); expect(s.crisis).toBeNull(); expect(s.stats.saved).toBe(1);
+    // ablassen: die Salve trägt den Druck hinaus und trifft härter; zu spät reißt es die Verschlüsse heraus
+    s = mk('reaktor'); s.answer(1); run(s, 1.4, { ...still, aim: -Math.PI / 2, charge: true }); const hard = run(s, 0.5, { ...still, aim: -Math.PI / 2 }); expect(hard.some((e) => e.t === 'crisisEnd' && e.ok)).toBe(true);
+    s = mk('reaktor'); s.answer(1); run(s, 7.2); expect([sys(s, 'bug').hp, s.stats.saved]).toEqual([0, 0]);
+    s = mk('reaktor'); s.answer(2); run(s, 11.5); expect(sys(s, 'antrieb').hp).toBe(0); expect(s.p.hull).toBeGreaterThan(0);
   });
 
   it('Fähigkeiten: Nachbrenner beschleunigt und schüttelt Torpedos ab, Durchbrand lädt sofort, Feuerleitung verdoppelt den Takt', () => {

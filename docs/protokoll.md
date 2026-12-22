@@ -34,6 +34,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    nutzt jede neue Spielweise aus derselben Datei; eigene Regeln ja, eigenes Aussehen nur mit Grund (Duell, Dezember 2026).
 0f. **Ausgleich über die Lage, nicht über versteckte Werte.** Größen und Gegner bleiben echt; schwächere und stärkere Schiffe
    bekommen andere Situationen (Überraschung, Vorsprung, Verstärkung) und andere Punkte (Duell, Dezember 2026).
+0g. **Größe ändert Reichweiten.** Abstände zwischen Schiffen ab der Bordwand rechnen, nie von Mitte zu Mitte; bei neuen Gegnern
+   Angriffe je Minute und längste Ruhe messen, nicht nur Siege (Senkblei, Dezember 2026).
 0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
    kann längst umgesetzt sein (Roadmap Dezember 2026).
 
@@ -54,6 +56,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-22 – Senkblei wehrt sich, Kampfgruppen, Notlagen an Bord
+**Was:** Die Senkblei feuert jetzt durchgehend aus ihren Seitenbatterien und hat einen eigenen Angriff, die Feuerwalze (sechs Reihen
+Granaten längs deines Kurses, quer kommt man heraus). Auch die kleineren Gegner schießen zwischen den Angriffen weiter. Neu: gemischte
+Kampfgruppen mit Bombern und einem zweiten, großen Schiff in der Flanke; Notlagen (Feuer, Druck im Reaktor) mit je drei Antworten.
+**Warum:** Rückmeldung nach dem Spielen: Senkblei gegen Waran leistet kaum Gegenwehr. Danach „gleich weitermachen“.
+**Weg:** Gemessen statt vermutet: Breitseiten gegen den Waran 0 je Minute, längste Ruhe 187 s, 8 Schaden je Sekunde. Ursache:
+Reichweiten zählten von Mitte zu Mitte, zwei 400-m-Schiffe kommen einander so nie nahe genug (`span` rechnet jetzt ab der Bordwand). Dazu verdeckte
+ein Wrack vor der Schiffsmitte die ganze Sicht, jetzt genügt Bug oder Heck. Erste Fassung der Batterien war viermal zu stark (0 von 16
+überstanden), Endstand 28 Schaden je Sekunde. Waran gegen Senkblei 13 von 16 bei 54 % Resthülle, mit Kampfgruppe 4 von 16.
+Ungeübte gegen Richtmaß und Xenon im Rahmen der Streuung wie vorher (Stufe 1 bis 3, je 32 Gefechte), nur mit etwas weniger Resthülle.
+**Gelernt:** Die Siegquote allein hätte den Fehler nicht gezeigt, der Waran gewann ja „wie erwartet“. Bei jedem Gegner auch messen, **wie
+oft er handelt** (Angriffe je Minute, längste Ruhe). Dafür gibt es jetzt einen Test.
+**Offen:** Kha’ak-Korvette, Beute, Inszenierung. Ein Boot außerhalb des Bilds sieht man nur an seinen Ziellinien und am Zeichen oben.
 
 ## 2026-12-22 – Duell im echten Maßstab: Ausgleich über die Lage, Geleitjäger, Senkblei
 **Was:** Alle Schiffe des Schweren Gefechts stehen im selben Verhältnis wie im Welleneinsatz und in X4 (1,15 Spielpunkte je Meter):

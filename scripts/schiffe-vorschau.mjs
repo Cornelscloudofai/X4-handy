@@ -18,9 +18,17 @@ const jobs = [
   async (page) => { for (const id of ['mamba', 'dragon', 'cobra', 'sturmfregatte']) { await page.evaluate((s) => { localStorage.setItem('x4-sektorbau-duell-schiff', s); const g = window.__game; g.ui.modal = { type: 'duelHangar', level: 3 }; g.refresh(); }, id); await page.waitForTimeout(1300); await page.screenshot({ path: `${out}/hangar-${id}.png` }); } },
   async (page) => { for (const [id, foe, wing] of [['mamba', 'richtmass', 2], ['dragon', 'richtmass', 2], ['cobra', 'rate', 4], ['sturmfregatte', 'richtmass', 4], ['sturmfregatte', 'senkblei', 2], ['mamba', 'senkblei', 0]]) { await start(page, id, foe, wing); await page.evaluate(() => { const s = window.__mg.game.sim; for (let k = 0; k < 60; k++) window.__up(1 / 60); s.special(); let n = 0; while (s.stats.salvos < 2 && n++ < 400) window.__up(1 / 60); for (let k = 0; k < 16; k++) window.__up(1 / 60); }); await page.waitForTimeout(700); await page.screenshot({ path: `${out}/kampf-${id}-${foe}.png` }); await page.reload(); await page.waitForTimeout(1200); } },
   async (page) => { for (const f of ['richtmass', 'rate', 'xenon', 'senkblei']) { await start(page, 'dragon', f); await page.evaluate(() => { const g = window.__mg.game, s = g.sim; for (let k = 0; k < 30; k++) window.__up(1 / 60); s.hurt(s.e, s.e.x, s.e.y, 99999, 'rammen'); s.e.hull = 0; if (!s.over) s.kill(s.e); let n = 0; while (!g.broke.e && n++ < 600) window.__up(1 / 60); for (let k = 0; k < 9; k++) window.__up(1 / 60); }); await page.waitForTimeout(700); await page.screenshot({ path: `${out}/knall-${f}.png` }); await page.reload(); await page.waitForTimeout(1200); } },
+  // Feuerwalze der Senkblei, Kampfgruppen, Notlagen
+  async (page) => { for (const [name, id, foe, wing] of [['walze', 'sturmfregatte', 'senkblei', 0], ['einschlag', 'cobra', 'senkblei', 0], ['gruppe-senkblei', 'sturmfregatte', 'senkblei', 9], ['gruppe-rate', 'dragon', 'rate', 9], ['feuer', 'dragon', 'richtmass', 0], ['reaktor', 'mamba', 'richtmass', 0]]) {
+    await start(page, id, foe, wing);
+    await page.evaluate((n) => { const g = window.__mg.game, s = g.sim, up = window.__up, go = (k) => { for (let i = 0; i < k; i++) up(1 / 60); };
+      if (n === 'walze' || n === 'einschlag') { delete s.think; s.begin('walze', 0, 1, 1); s.batT = 0; go(n === 'walze' ? 96 : 176); }
+      else if (n.startsWith('gruppe')) { s.wings.forEach((w, i) => { if (w.W.kind === 'boot') { w.x = s.p.x + 190 + s.p.hw; w.y = s.p.y - 160; w.ang = -2; w.cd = 0.8; } }); delete s.think; go(100); }
+      else { s.due = { id: n, u: 0, v: 0.2 }; s.hadCrisis = true; go(n === 'feuer' ? 20 : 3); if (n === 'reaktor') { s.answer(1); go(6); } }
+    }, name); await page.waitForTimeout(600); await page.screenshot({ path: `${out}/${name}.png` }); await page.reload(); await page.waitForTimeout(1100); } },
 ];
 // zwei Seiten gleichzeitig
 const lane = async (list) => { for (const j of list) { const page = await open(); await j(page); await page.close(); } };
 const nur = process.argv.includes('--nur') ? process.argv[process.argv.indexOf('--nur') + 1] : '';
-await Promise.all(nur ? [lane([jobs[['hangar', 'kampf', 'knall'].indexOf(nur)]])] : [lane([jobs[0], jobs[2]]), lane([jobs[1]])]);
+await Promise.all(nur ? [lane([jobs[['hangar', 'kampf', 'knall', 'lage'].indexOf(nur)]])] : [lane([jobs[0], jobs[2]]), lane([jobs[1], jobs[3]])]);
 console.log('errors:', JSON.stringify(errors)); await browser.close();

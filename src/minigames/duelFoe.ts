@@ -7,8 +7,16 @@ import type { ModStats } from './mods';
 import { sizeOf, type DuelShipId, type Odds } from './duelShip';
 
 export type FoeId = 'richtmass' | 'rate' | 'xenon' | 'senkblei';
-/** Geleitjäger: Bild (Art und Fraktion aus shipArt), Länge in Metern, Hülle, Tempo, Schaden je Schuss */
-export interface Wing { art: string; name: string; plural: string; m: number; hl: number; hp: number; v: number; dmg: number }
+/**
+ * Begleitschiff: Bild (Art und Fraktion aus shipArt), Länge in Metern, Hülle, Tempo, Schaden je Schuss. Jäger fliegen
+ * Angriffe, Bomber halten Abstand und werfen Torpedos, Boote legen sich auf die andere Seite und feuern angekündigte Salven
+ */
+export interface Wing { kind: 'jaeger' | 'bomber' | 'boot'; art: string; name: string; plural: string; m: number; hl: number; hp: number; v: number; dmg: number; /** Türme auf dem Bild (Mitte = 0) */ tur?: { u: number; v: number }[]; turR?: number }
+/** Kampfgruppe: Jäger, Bomber, Boote */
+export type Group = [number, number, number];
+const KORV = [{ u: -0.054, v: -0.15 }, { u: -0.084, v: 0.183 }, { u: 0.054, v: -0.15 }, { u: 0.083, v: 0.183 }];
+const H_BOMB: Wing = { kind: 'bomber', art: 'heg-bomber', name: 'Hegemonie-Bomber', plural: 'Bomber', m: 45, hl: 0.496, hp: 200, v: 115, dmg: 0 };
+const H_BOOT: Wing = { kind: 'boot', art: 'heg-korvette', name: 'Korvette Winkelmaß', plural: 'Korvetten', m: 150, hl: 0.478, hp: 1250, v: 78, dmg: 17, tur: KORV, turR: 0.0433 };
 /** was der Gegner sagt; fehlt ein Eintrag, schweigt er dazu */
 export type FoeSay = 'anruf' | 'respekt' | 'gereizt' | 'offen' | 'ersterTreffer' | 'seite' | 'loesen' | 'unterbrochen' | 'antrieb' | 'bug' | 'rammen' | 'flucht' | 'sprungWeg' | 'ergeben' | 'verrat' | 'liest' | 'gestoert' | 'loesegeld' | 'alarm' | 'warte' | 'tor' | 'liegt' | 'notantrieb';
 
@@ -17,10 +25,11 @@ export interface Foe {
   /** Bilder: Fraktion, Schiff und Türme (shipArt), Turmgröße (Anteil des Schiffsbilds), Farbe von Schild, Geschossen und Trümmern */
   side: 'pirat' | 'xenon' | 'heg'; art: string; turret: string; turR: number; shield: string; shot: string; plasma: string; scrap: string;
   ship: { size: number; hl: number; hw: number; mass: number; accel: number; vmax: number; turn: number; shMax: number; hull: number; sysHp: number; at: Record<SysId, [number, number]> };
-  /** Länge in Metern */ m: number; /** Wucht seiner Waffen (1 = Korvette), Größe seiner Geschosse */ pow: number; wing: Wing;
+  /** Länge in Metern */ m: number; /** Wucht seiner Waffen (1 = Korvette), Größe seiner Geschosse */ pow: number; wing: Wing; bomber: Wing; boot: Wing; /** Zusammensetzung der wählbaren Kampfgruppe */ group: Group;
   /** Bugrohre: quer und nach vorn (Bildanteile, Mitte = 0) */ guns: [number, number][];
   /** Türme (Bildanteile, Mitte = 0) und das System, zu dem sie gehören */ turrets: { u: number; v: number; sys: SysId }[];
   torps: number;
+  /** Seitenbatterien: feuern zwischen den Angriffen weiter, Turm für Turm (Pause s, Schaden je Schuss); schießt auch die Feuerwalze */ battery?: { cd: number; dmg: number };
   /** Abstand, den er hält (ruhig, gereizt); Pausen zwischen Angriffen (Faktor); Vorliebe für Angriffe */
   dist: [number, number]; pause: number; likes: Partial<Record<ActKind, number>>;
   /** lässt sich von Schaden allein nicht unterbrechen */ steady: boolean;
@@ -38,11 +47,12 @@ export const FOES: Record<FoeId, Foe> = {
     id: 'richtmass', name: 'Richtmaß', der: 'der Richtmaß', plate: 'RICHTMASS', sub: 'Korvette der Hegemonie. Liest dich, täuscht an, lernt aus jedem Gefecht',
     intro: 'Eine einzelne Korvette der Hegemonie, 150 Meter lang. Beide Schiffe haben vier Schildseiten und Systeme, die ausfallen. Es gibt keine Wellen und kein Dauerfeuer: Jede Salve wird geladen, jeder Angriff der Richtmaß kündigt sich an.',
     side: 'heg', art: 'heg-korvette', turret: 'turret-splitter', turR: 0.0433, shield: '#8fb8ff', shot: '#cfe0ff', plasma: '#7fb0ff', scrap: '#8a909c',
-    m: 150, pow: 1, wing: { art: 'heg-jaeger', name: 'Hegemonie-Jäger', plural: 'Jäger', m: 30, hl: 0.44, hp: 115, v: 190, dmg: 10 },
+    m: 150, pow: 1, wing: { kind: 'jaeger', art: 'heg-jaeger', name: 'Hegemonie-Jäger', plural: 'Jäger', m: 30, hl: 0.44, hp: 115, v: 190, dmg: 10 },
+    bomber: H_BOMB, boot: H_BOOT, group: [2, 2, 0],
     ship: { size: sizeOf(150, 0.477), hl: 0.477, hw: 0.14, mass: 1.25, accel: 95, vmax: 112, turn: 1.0, shMax: 235, hull: 3300, sysHp: 430, at: { bug: [0.5, 0.17], turmL: [0.43, 0.5], turmR: [0.57, 0.5], antrieb: [0.5, 0.9], schild: [0.5, 0.56] } },
     guns: [[-0.054, 0.364], [0.054, 0.364], [-0.037, 0.364], [0.055, 0.364]],
     turrets: [{ u: -0.054, v: -0.15, sys: 'turmL' }, { u: -0.084, v: 0.183, sys: 'turmL' }, { u: 0.054, v: -0.15, sys: 'turmR' }, { u: 0.083, v: 0.183, sys: 'turmR' }],
-    torps: 6, dist: [345, 300], pause: 1, likes: {}, steady: false, learns: true, loose: { holes: 2, cd: 30 },
+    torps: 6, battery: { cd: 6, dmg: 2.6 }, dist: [345, 300], pause: 1, likes: {}, steady: false, learns: true, loose: { holes: 2, cd: 30 },
     end: { at: 0.3, yield: (m, w) => (m === 'respekt' ? 0.35 + 0.2 * w : m === 'offen' ? 0.15 + 0.12 * w : 0), flee: (m) => (m === 'gereizt' ? 0 : 0.6), jump: 15, again: 0, rams: true },
     crew: true, opts: ['Kennung durchgeben', '„Räumen Sie den Kurs.“'],
     say: {
@@ -74,11 +84,12 @@ export const FOES: Record<FoeId, Foe> = {
     id: 'rate', name: 'Letzte Rate', der: 'der Letzten Rate', plate: 'LETZTE RATE', sub: 'Piratenfregatte. Feilscht, setzt sich früh ab und springt, sobald es teuer wird',
     intro: 'Die Letzte Rate gehört Bo Kantor, neunzehn Mann und einem Hund. Sie ist schneller als die Richtmaß und schwächer gepanzert. Steht es schlecht, bietet Kantor Lösegeld an und lädt nebenbei den Sprungantrieb. Wer sie haben will, muss sie festhalten.',
     side: 'pirat', art: 'boss-mini', turret: 'turret', turR: 0.052, shield: '#ffb070', shot: '#ffd0a0', plasma: '#ff9a4a', scrap: '#8a6a48',
-    m: 149.5, pow: 1, wing: { art: 'jaeger', name: 'Piratenjäger', plural: 'Jäger', m: 32.2, hl: 0.48, hp: 95, v: 180, dmg: 11 },
+    m: 149.5, pow: 1, wing: { kind: 'jaeger', art: 'jaeger', name: 'Piratenjäger', plural: 'Jäger', m: 32.2, hl: 0.48, hp: 95, v: 180, dmg: 11 },
+    bomber: { kind: 'bomber', art: 'rakete', name: 'Raketenboot', plural: 'Raketenboote', m: 97.3, hl: 0.47, hp: 420, v: 92, dmg: 0 }, boot: { kind: 'boot', art: 'kanone', name: 'Kanonenboot', plural: 'Kanonenboote', m: 122.1, hl: 0.485, hp: 850, v: 86, dmg: 15 }, group: [2, 1, 1],
     ship: { size: sizeOf(149.5, 0.482), hl: 0.482, hw: 0.33, mass: 1.15, accel: 118, vmax: 132, turn: 1.15, shMax: 175, hull: 2500, sysHp: 330, at: { bug: [0.5, 0.22], turmL: [0.092, 0.533], turmR: [0.913, 0.533], antrieb: [0.5, 0.88], schild: [0.5, 0.55] } },
     guns: [[-0.1, 0.33], [0.1, 0.33], [-0.05, 0.4], [0.05, 0.4]],
     turrets: [{ u: -0.408, v: 0.033, sys: 'turmL' }, { u: 0.415, v: 0.033, sys: 'turmR' }, { u: 0, v: 0.25, sys: 'turmR' }],
-    torps: 4, dist: [375, 330], pause: 0.95, likes: { breitseite: 1.6, torpedo: 1.2, rammen: 0 }, steady: false, learns: false, loose: { holes: 1, cd: 21 },
+    torps: 4, battery: { cd: 6.5, dmg: 2.6 }, dist: [375, 330], pause: 0.95, likes: { breitseite: 1.6, torpedo: 1.2, rammen: 0 }, steady: false, learns: false, loose: { holes: 1, cd: 21 },
     end: { at: 0.52, yield: (_, w) => (w >= 3 ? 0.6 : 0), flee: () => 1, jump: 12, again: 16, rams: false },
     crew: true, opts: ['„Wir haben nichts übrig.“', '„Komm und hol es dir.“'],
     say: {
@@ -104,11 +115,12 @@ export const FOES: Record<FoeId, Foe> = {
     id: 'xenon', name: 'Xenon P', der: 'des Xenon P', plate: 'XENON P', sub: 'Antwortet nicht, gibt nicht auf. Schaden allein bringt ihn nicht aus dem Tritt',
     intro: 'Ein einzelner Xenon P auf Patrouille. Er beantwortet keinen Funkspruch, setzt sich nicht ab und gibt nicht auf. Eine volle Salve unterbricht seine Angriffe nicht. Das schaffen nur ein zerstörtes System, eine Störrakete, ein Torpedo oder ein Wrack, das ihn rammt.',
     side: 'xenon', art: 'p', turret: 'turret-laser', turR: 0.034, shield: '#ff6a5a', shot: '#ff8a7a', plasma: '#ff5a4a', scrap: '#4c4c54',
-    m: 137.7, pow: 1, wing: { art: 'n', name: 'Xenon N', plural: 'Xenon N', m: 34.7, hl: 0.46, hp: 105, v: 200, dmg: 10 },
+    m: 137.7, pow: 1, wing: { kind: 'jaeger', art: 'n', name: 'Xenon N', plural: 'Xenon N', m: 34.7, hl: 0.46, hp: 105, v: 200, dmg: 10 },
+    bomber: H_BOMB, boot: { kind: 'boot', art: 'p', name: 'zweiter Xenon P', plural: 'Xenon P', m: 137.7, hl: 0.495, hp: 1050, v: 84, dmg: 16, tur: [{ u: 0, v: -0.125 }, { u: 0, v: 0.008 }], turR: 0.034 }, group: [3, 0, 1],
     ship: { size: sizeOf(137.7, 0.494), hl: 0.494, hw: 0.16, mass: 1.35, accel: 88, vmax: 105, turn: 1.0, shMax: 225, hull: 4300, sysHp: 620, at: { bug: [0.5, 0.16], turmL: [0.49, 0.375], turmR: [0.51, 0.51], antrieb: [0.5, 0.92], schild: [0.5, 0.68] } },
     guns: [[0, 0.47], [-0.045, 0.34], [0.04, 0.4], [0, 0.47]],
     turrets: [{ u: 0, v: -0.125, sys: 'turmL' }, { u: 0, v: 0.008, sys: 'turmR' }],
-    torps: 0, dist: [320, 320], pause: 0.8, likes: { speer: 1.2, breitseite: 1.1 }, steady: true, learns: false, loose: null,
+    torps: 0, battery: { cd: 5.5, dmg: 2.6 }, dist: [320, 320], pause: 0.8, likes: { speer: 1.2, breitseite: 1.1 }, steady: true, learns: false, loose: null,
     end: { at: 0.3, yield: () => 0, flee: () => 0, jump: 15, again: 0, rams: true },
     crew: false, opts: ['', ''], say: {}, loot: { name: '', text: '' },
   },
@@ -116,11 +128,12 @@ export const FOES: Record<FoeId, Foe> = {
     id: 'senkblei', name: 'Senkblei', der: 'der Senkblei', plate: 'SENKBLEI', sub: 'Fregatte der Hegemonie, 420 Meter. Schwere Rohre, dicker Schild, dreht wie ein Berg',
     intro: 'Die Senkblei ist fast dreimal so lang wie die Richtmaß. Ihre zwei Bugrohre treffen hart, ihre schweren Türme decken beide Seiten. Dafür dreht sie langsam: Wer an ihrem Heck bleibt, sieht von den Bugrohren nichts. Für einen Waran ein ebenbürtiger Gegner, für alles Kleinere ein Wagnis.',
     side: 'heg', art: 'heg-fregatte', turret: 'turret-splitter', turR: 0.024, shield: '#8fb8ff', shot: '#dfe9ff', plasma: '#7fb0ff', scrap: '#8a909c',
-    m: 420, pow: 2.5, wing: { art: 'heg-jaeger', name: 'Hegemonie-Jäger', plural: 'Jäger', m: 30, hl: 0.44, hp: 115, v: 190, dmg: 10 },
+    m: 420, pow: 2.2, wing: { kind: 'jaeger', art: 'heg-jaeger', name: 'Hegemonie-Jäger', plural: 'Jäger', m: 30, hl: 0.44, hp: 115, v: 190, dmg: 10 },
+    bomber: H_BOMB, boot: H_BOOT, group: [2, 0, 1],
     ship: { size: sizeOf(420, 0.475), hl: 0.475, hw: 0.17, mass: 7.5, accel: 46, vmax: 68, turn: 0.42, shMax: 520, hull: 9800, sysHp: 1050, at: { bug: [0.5, 0.12], turmL: [0.41, 0.5], turmR: [0.59, 0.5], antrieb: [0.5, 0.86], schild: [0.5, 0.42] } },
     guns: [[-0.066, 0.49], [0.066, 0.49], [-0.066, 0.49], [0.066, 0.49]],
     turrets: [{ u: -0.07, v: -0.22, sys: 'turmL' }, { u: -0.095, v: 0.008, sys: 'turmL' }, { u: -0.07, v: 0.162, sys: 'turmL' }, { u: 0.07, v: -0.22, sys: 'turmR' }, { u: 0.095, v: 0.008, sys: 'turmR' }, { u: 0.07, v: 0.162, sys: 'turmR' }],
-    torps: 9, dist: [430, 400], pause: 1.1, likes: { rammen: 0, breitseite: 1.5 }, steady: true, learns: false, loose: { holes: 2, cd: 40 },
+    torps: 9, battery: { cd: 3.4, dmg: 2.8 }, dist: [430, 400], pause: 0.8, likes: { rammen: 0, breitseite: 1.5 }, steady: true, learns: false, loose: { holes: 2, cd: 40 },
     end: { at: 0.22, yield: (m, w) => (m === 'gereizt' ? 0 : 0.25 + 0.15 * w), flee: () => 0.5, jump: 20, again: 0, rams: false },
     crew: true, opts: ['Kennung durchgeben', '„Machen Sie Platz.“'],
     say: {
@@ -146,10 +159,18 @@ export const FOES: Record<FoeId, Foe> = {
  */
 export const ODDS: Record<DuelShipId, Record<FoeId, Odds>> = {
   mamba: { rate: 'gewagt', richtmass: 'gewagt', xenon: 'gewagt', senkblei: 'tollkühn' },
-  dragon: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'tollkühn' },
+  dragon: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'gewagt' },
   cobra: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'gewagt' },
   sturmfregatte: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'ausgeglichen' },
 };
+/** dasselbe gegen die gemischte Kampfgruppe des Gegners */
+const ODDS_GROUP: Record<DuelShipId, Record<FoeId, Odds>> = {
+  mamba: { rate: 'gewagt', richtmass: 'tollkühn', xenon: 'tollkühn', senkblei: 'tollkühn' },
+  dragon: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'gewagt', senkblei: 'tollkühn' },
+  cobra: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'gewagt', senkblei: 'tollkühn' },
+  sturmfregatte: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'ausgeglichen', senkblei: 'tollkühn' },
+};
+export const oddsOf = (ship: DuelShipId, foe: FoeId, wing = 0): Odds => (wing === GROUP ? ODDS_GROUP : ODDS)[ship][foe];
 export const FOE_IDS = Object.keys(FOES) as FoeId[];
 
 /** Zustand der Dragon, der von einem Gefecht ins nächste mitgeht (Anteile 0 … 1, Stückzahlen) */
@@ -161,7 +182,7 @@ export const FRESH: Carry = { hull: 1, sys: { bug: 1, turmL: 1, turmR: 1, antrie
  */
 export type Scene = 'offen' | 'ruhe' | 'falle' | 'tor';
 /** Rahmen eines Gefechts: Gegner und sein Zustand, mitgebrachte Schäden der Dragon */
-export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number; scene?: Scene; /** ruhe: gleich längsseits statt auf Schussweite */ close?: boolean; /** falle: der Weg durch die Minen ist bekannt */ lane?: boolean; /** eingebaute Schiffsmodifikationen aus der Werkstatt */ mods?: ModStats; /** Geleitjäger */ wing?: number }
+export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number; scene?: Scene; /** ruhe: gleich längsseits statt auf Schussweite */ close?: boolean; /** falle: der Weg durch die Minen ist bekannt */ lane?: boolean; /** eingebaute Schiffsmodifikationen aus der Werkstatt */ mods?: ModStats; /** Begleitung: Jäger, Bomber, Boote */ wing?: number; bombers?: number; boots?: number }
 
 const KEY = 'x4-sektorbau-duell-gegner';
 /** gewählter Gegner für das einzelne Gefecht */
@@ -177,8 +198,12 @@ export const SCENES: { id: Scene; name: string; text: string }[] = [
 /** Zum Sprungtor kommt nur mit, wer schneller ist als sie */
 export const canScene = (ship: DuelShipId, scene: Scene): boolean => scene !== 'tor' || ship !== 'sturmfregatte';
 const KEY3 = 'x4-sektorbau-duell-geleit';
-/** Geleitjäger im einzelnen Gefecht */
-export function duelWing(): number { try { return Math.min(4, Math.max(0, Number(globalThis.localStorage?.getItem(KEY3) ?? 0) || 0)); } catch { return 0; } }
+/** Begleitung im einzelnen Gefecht: Zahl der Jäger, GROUP = gemischte Kampfgruppe des Gegners */
+export const GROUP = 9;
+export function duelWing(): number { try { const n = Number(globalThis.localStorage?.getItem(KEY3) ?? 0) || 0; return n === GROUP ? GROUP : Math.min(4, Math.max(0, n)); } catch { return 0; } }
+export const wingSetup = (n: number, foe: FoeId): Pick<Setup, 'wing' | 'bombers' | 'boots'> => { if (n !== GROUP) return { wing: n }; const [wing, bombers, boots] = FOES[foe].group; return { wing, bombers, boots }; };
+/** „2 Jäger, 1 Kanonenboot“ */
+export const groupText = (foe: FoeId): string => { const F = FOES[foe]; return [F.wing, F.bomber, F.boot].map((W, i) => [F.group[i], W] as const).filter(([n]) => n).map(([n, W]) => `${n} ${n > 1 || W.kind === 'jaeger' ? W.plural : W.name}`).join(', '); };
 export function setDuelWing(n: number): void { try { globalThis.localStorage?.setItem(KEY3, String(n)); } catch { /* Speicher nicht verfügbar */ } }
 const KEY2 = 'x4-sektorbau-duell-lage';
 export function duelScene(): Scene { try { const q = globalThis.localStorage?.getItem(KEY2) as Scene | null; return SCENES.some((k) => k.id === q) ? q! : 'offen'; } catch { return 'offen'; } }
