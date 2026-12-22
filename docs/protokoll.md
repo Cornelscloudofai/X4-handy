@@ -48,6 +48,19 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Staffelmanöver ins Gefecht zeichnen
+**Was:** Knopf „ST“ antippen (PC: G) oder von ihm weit ins Feld ziehen: starke Zeitlupe (Vorrat 5 s, lädt nach), Merkzettel
+der Gesten, der ganze Bildschirm wird zur Zeichenfläche. Linie = Angriffsbahn, zwei Linien = Zangenangriff, Gegner
+umkreisen = Einkesseln (erst rundum aufstellen, dann Zugriff), sich selbst oder ein Schutzziel umkreisen = Schutzring
+(schießt Raketen ab), Zickzack = Sturmangriff (7 s, alle 25 s), Linie zum eigenen Schiff = Rückruf, Gegner oder Schiffssystem
+antippen = Ziel. Schon beim Zeichnen steht da, was erkannt wurde und wie viele Ziele es trifft. Dauerbefehle durch kurzes
+Wischen bleiben. Begleiter ziehen im Manöver Leuchtschweife, melden sich über Funk und feuern auch schräg zur Flugrichtung.
+**Warum:** Nutzer: „mit Wischgesten können wir sicher auch interessante Konzepte entwerfen“, „richtig coole Umsetzung“.
+**Weg:** Formerkennung ohne Spielbezug in `src/minigames/gestures.ts` (Umkehrungen, Gesamtdrehung, Schluss der Form; mit
+wackligem Finger getestet), Deutung nach dem, was unter dem Strich liegt, in `shooter.ts`. Dadurch reichen wenige, naheliegende
+Formen. Das Antippen des Knopfs schaltete vorher die Dauerbefehle durch, das macht jetzt das Wischen.
+**Nebenbei:** Quer lagen „Gebündelt“ und „Halten“ übereinander.
+
 ## 2026-12-22 – Weniger, größere Bruchstücke; Plasmaball und Reißzahn neu
 **Was:** Großkampfschiffe zerbrechen in zwei bis vier große Teile (Xenon K vorher acht). Plasmakugeln als eigene
 Geschossart: kochender Ball mit weißglühenden Rissen, Fetzen und kurzem Schweif, eigene gut doppelt so groß, dazu ein

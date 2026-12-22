@@ -47,6 +47,7 @@ import { drawJet, Smoke } from '../render/engineFx';
 import { type Wreck, anomalyPull, dropWreckCache, makePiece, warmWreck, wreckGap as gapToWreck, clearHeading, coverHit, drawAnomaly, drawWreck, drawWreckIntro, crystalGlow, makeWreck, spriteFill, markHit, preloadCover, pushOut, steerAround, updateWrecks, wreckAt, type Anomaly, type Wreck as CoverWreck } from './cover';
 import { drawHudIcon, drawSpecialIcon } from './specialIcons';
 import { hullGap, hullMaskOf, type HullMask } from './hullMask';
+import { CMD_DT, CMD_SLOW, MAN_HELP, MAN_K, MAN_NAME, STURM_CD, STURM_T, distTo, inside, manIcon, recognize, resample, smooth as smoothLine, type ManKind, type Pt } from './gestures';
 import { CAP_HP, CORE_AT, CORE_K, REBOOT, ScarSheet, SYS_COLOR, TEAR, newCapState, hullContour, scheme, segSeg, sysIcon, sysPos, type CapKey, type CapState, type SysDef, type SysKind } from './capital';
 import { FlightSchool, fmtTime, saveSchool, schoolBest, SCHOOL_NAME, type SchoolCtrl, type SchoolHost } from './flightSchool';
 export { enemyStats, enemyStatTable, drawFighterVector } from './shooterData';
@@ -940,6 +941,16 @@ interface Wing {
   pers: { off: number; far: number; pass: number; sp: number; turn: number; sep: number };
   /** Raketen leer: zurück zum Träger, im Hangar nachladen (Sekunden seit dem Andocken) */
   rearm?: boolean; dockT?: number;
+  /** Leuchtschweif im Manöver (letzte Orte) und Zeit bis zum nächsten Punkt */
+  tr?: Pt[]; trT?: number;
+}
+/**
+ * Laufendes Manöver der Staffel: Bahnen (Punkte im Abstand 20), Gegner im Kessel bzw. Sturmziel, je Begleiter Bahn, Platz,
+ * Fortschritt und Winkel; go: Kessel geschlossen, Zugriff läuft
+ */
+interface Maneuver {
+  kind: 'bahn' | 'zange' | 'kessel' | 'ring' | 'sturm'; paths: Pt[][]; set: Enemy[]; tgt?: Enemy; ward?: Ward; t: number; go: boolean; R: number;
+  at: Map<number, { p: number; k: number; s: number; a: number; done: boolean }>; last?: [number, number];
 }
 /** Nachladen der Raketen im Hangar (s) */
 const WING_REARM = 5;
@@ -2032,6 +2043,7 @@ export class ShooterGame implements MiniGame {
     this.controls = [...this.controls, 'Großkampfschiffe: Generatoren zerstören, dann ist der Rumpf offen; unter einem Drittel Hülle liegt der Reaktor frei (doppelter Schaden). Brücke, Triebwerke und Hangar lassen sich einzeln ausschalten. Auf dem Schiffsriss (links oben, quer oben in der Mitte) ein System antippen: Türme, Raketen und Staffel nehmen es zuerst'];
     if (this.ship.guns.length > 1) this.controls = [...this.controls, 'Feuer-Taste rechts über der Spezialtaste (am PC: F): Bordkanonen gebündelt (alle Rohre zugleich) oder versetzt (Rohr für Rohr im gleichmäßigen Takt) – je Waffe gemerkt'];
     this.controls = [...this.controls, 'Auge-Taste neben dem Zoom: freie Sicht (ziehen verschiebt, zwei Finger zoomen, Schiff antippen = folgen), nochmal: Beobachter, der dem Gefecht folgt. Radar antippen: taktische Karte in Zeitlupe – dort einen Gegner antippen, und die Staffel greift ihn an'];
+    if (wingCount(lo.wing)) this.controls = [...this.controls, 'Staffel: Knopf „ST“ antippen (am PC: G) oder von ihm weit ins Feld ziehen – die Zeit läuft langsam, und du zeichnest ein Manöver: Linie = Angriffsbahn, zwei Linien = Zange, Gegner umkreisen = einkesseln, dich selbst umkreisen = Schutzring, Zickzack = Sturmangriff (alle 25 s), Linie zu dir = Rückruf, Gegner antippen = Ziel. Kurz wischen gibt wie bisher einen Dauerbefehl'];
     if (this.ship.turrets.length) this.controls = [...this.controls, `Turmbefehle: Knopf ${this.ship.lMounts?.length ? '„M“ bzw. „L“' : '„M“'} links halten und wischen – nach oben alle Ziele, links zuerst S-Schiffe (Jäger), rechts M-Schiffe (Boote), unten L-Schiffe (Fregatte, K-Segment); antippen schaltet weiter. Raketen schießen die M-Türme nur bei „alle“ und „S“ ab`];
     // schwere Waffen nur auf L-Plätzen, sonst der Pulslaser
     const wOk = weaponFits(WEAPONS[lo.weapon], SHIPS[lo.ship].gunSize);
@@ -2371,7 +2383,7 @@ export class ShooterGame implements MiniGame {
   }
   /** Taste „Ziel halten“: nur mit zwei Sticks (bzw. Lenkachse) und Bordkanonen */
   private get holdShown(): boolean { return this.ctrl !== 'eins' && !this.pc && this.guns.length > 0; }
-  private get btnHoldBase(): [number, number, number] { const [x, y] = this.btnDashBase; return this.quer ? [x - 62, y, 20] : [x - 62, y, 20]; }
+  private get btnHoldBase(): [number, number, number] { const [x, y] = this.btnDashBase; /* quer liegt links neben der Spezialtaste schon die Feuerart: darunter */ return this.quer && this.fireModeShown ? [x - 64, y + 54, 20] : [x - 62, y, 20]; }
   private get btnHold(): [number, number, number] { return this.placed('halten', this.btnHoldBase); }
   /** Zielhaltung an bzw. aus: hält das grün erfasste Ziel */
   private toggleHold(): void {
@@ -3048,6 +3060,7 @@ export class ShooterGame implements MiniGame {
     // Logbuch: nur ein Tipp auf den Kasten schließt ihn – daneben passiert nichts (kein versehentliches Wegklicken)
     if (this.logShow?.hold) { const [lx, ly, lw, lh] = this.logRect; if (x >= lx && x <= lx + lw && y >= ly && y <= ly + lh) this.closeLog(); return; }
     if (this.tac) { this.tacTap(x, y); return; }
+    if (this.cmd) { this.cmdDown(id, x, y); return; }
     if (this.capTap(x, y)) return;
     const [rx, ry, rw, rh] = this.radarRect;
     if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) { this.openTac(); return; }
@@ -3121,6 +3134,7 @@ export class ShooterGame implements MiniGame {
   pointerMove(id: number, x: number, y: number): void {
     if (this.stickTap?.id === id && Math.hypot(x - this.stickTap.x, y - this.stickTap.y) > 12) this.stickTap.moved = true;
     if (this.layEdit) { this.layMove(id, x, y); return; }
+    if (this.cmd && this.cmdMove(id, x, y)) return;
     if (this.panId === id) { this.setPan(y); return; }
     if (this.torpAim?.id === id) { this.moveTorpAim(x, y); return; }
     // zurück am Schiff: ein Finger, der schon vorher auf einem Stick lag, übernimmt ihn wieder (an seiner jetzigen Stelle)
@@ -3151,6 +3165,8 @@ export class ShooterGame implements MiniGame {
       let pick: string | null = null, best = -2;
       if (Math.hypot(dx, dy) >= 20) for (const [o, ux, uy] of od.which === 'w' ? WING_DIRS : ORDER_DIRS) { const dot = (dx * ux + dy * uy) / Math.hypot(dx, dy); if (dot > best) { best = dot; pick = o; } }
       if (pick !== od.pick) { od.pick = pick; if (pick) sfx.tick(); }
+      // Staffel: weit ins Feld gezogen – ab hier wird gezeichnet, ohne den Finger abzusetzen
+      if (od.which === 'w' && Math.hypot(dx, dy) > 104) { this.orderDrag = null; this.openCmd(); if (this.cmd) this.cmdDown(id, x, y); }
       return;
     }
     const j = this.joy?.id === id ? this.joy : this.aim?.id === id ? this.aim : null;
@@ -3176,6 +3192,7 @@ export class ShooterGame implements MiniGame {
 
   pointerUp(id: number): void {
     if (this.layEdit) { if (this.layDrag?.id === id) this.layDrag = null; return; }
+    if (this.cmd && this.cmdUp(id)) return;
     if (this.panId === id) this.panId = null;
     if (this.torpAim?.id === id) { this.releaseTorpAim(); return; }
     if (this.heldJoy === id) this.heldJoy = null;
@@ -3203,8 +3220,8 @@ export class ShooterGame implements MiniGame {
     if (od?.id === id) {
       // gewischt: gewählter Befehl; nur angetippt: weiter zum nächsten
       if (od.which === 'w') {
-        const cur = this.orders.w;
-        this.setWingOrder((od.pick as WingOrder | null) ?? WING_DIRS[(WING_DIRS.findIndex(([o]) => o === cur) + 1) % WING_DIRS.length][0]);
+        // kurz gewischt: Dauerbefehl; nur angetippt: Befehlsmodus (Manöver zeichnen)
+        if (od.pick) this.setWingOrder(od.pick as WingOrder); else this.openCmd();
       } else {
         const cur = this.orderOf(od.which);
         const next = (od.pick as TurretOrder | null) ?? ORDER_DIRS[(ORDER_DIRS.findIndex(([o]) => o === cur) + 1) % ORDER_DIRS.length][0];
@@ -3212,7 +3229,7 @@ export class ShooterGame implements MiniGame {
       }
       this.orderDrag = null;
     }
-    if (this.joy?.id === id) this.joy = null;
+    if (this.joy?.id === id) { this.lastJoy = { kx: this.joy.kx, ky: this.joy.ky, t: performance.now() }; this.joy = null; }
     if (this.aim?.id === id) this.aim = null;
     if (this.holdPad?.id === id) this.holdPad.id = null;
     if (this.fireId === id) this.fireId = null;
@@ -3312,6 +3329,7 @@ export class ShooterGame implements MiniGame {
   }
 
   private openTac(): void {
+    this.closeCmd();
     if (this.choosing || this.endT >= 0) return;
     this.tac = true;
     this.releaseSticks();
@@ -3491,14 +3509,14 @@ export class ShooterGame implements MiniGame {
     this.usePc();
     this.mouseX = x;
     this.mouseY = y;
-    if (kind === 'move') { if (this.orderDrag?.id === MOUSE_ID || this.camTouch.has(MOUSE_ID)) this.pointerMove(MOUSE_ID, x, y); return; }
+    if (kind === 'move') { if (this.cmd || this.orderDrag?.id === MOUSE_ID || this.camTouch.has(MOUSE_ID)) this.pointerMove(MOUSE_ID, x, y); return; }
     if (kind === 'up') {
       if (button === 0) this.mouseFire = false;
-      if (this.orderDrag?.id === MOUSE_ID || this.camTouch.has(MOUSE_ID)) this.pointerUp(MOUSE_ID);
+      if (this.cmd || this.orderDrag?.id === MOUSE_ID || this.camTouch.has(MOUSE_ID)) this.pointerUp(MOUSE_ID);
       return;
     }
     // freie Sicht: Maus zieht die Karte
-    if (this.choosing || (button === 0 && (this.onButton(x, y) || this.camMode !== 'schiff'))) { this.pointerDown(MOUSE_ID, x, y); return; }
+    if (this.choosing || (button === 0 && (this.onButton(x, y) || !!this.cmd || this.camMode !== 'schiff'))) { this.pointerDown(MOUSE_ID, x, y); return; }
     if (button === 0) this.mouseFire = true;
     else if (button === 2) this.fireMissiles();
     else if (button === 1) this.doSpecial();
@@ -3513,6 +3531,7 @@ export class ShooterGame implements MiniGame {
     if (repeat) return code === 'Space' || code === 'KeyR';
     if (code === 'Space') { this.usePc(); this.doSpecial(); return true; }
     if (code === 'KeyR') { this.usePc(); this.fireMissiles(); return true; }
+    if (code === 'KeyG' && this.wings.length) { this.usePc(); if (this.cmd) this.closeCmd(); else this.openCmd(); return true; }
     if (code === 'KeyV') { this.setCamMode(this.camMode === 'schiff' ? 'frei' : this.camMode === 'frei' ? 'auto' : 'schiff'); return true; }
     // Feuerart der Bordkanonen umschalten (gebündelt / versetzt)
     if (code === 'KeyF' && this.fireModeShown) { this.toggleFireMode(); return true; }
@@ -3525,6 +3544,384 @@ export class ShooterGame implements MiniGame {
   /** PC: Mausrad zoomt (vom Bildschirm weg = weiter heraus) */
   wheel(dy: number): void {
     if (Math.abs(dy) > 2) this.setZoom(dy > 0 ? 1 : -1);
+  }
+
+  // ---------- Befehlsmodus: Manöver der Staffel ins Gefecht zeichnen (Formen in gestures.ts) ----------
+
+  /** offen: seit wann (echte Zeit), Vorrat der Zeitlupe, Striche (Bildschirm und Welt), Wartezeit auf einen zweiten Strich */
+  private cmd: { t: number; strokes: { id: number; s: Pt[]; w: Pt[]; up: boolean }[]; wait: number } | null = null;
+  private cmdSlow = CMD_SLOW;
+  private man: Maneuver | null = null;
+  private sturmCd = 0;
+  /** linker Stick beim Loslassen (der Daumen geht zum Knopf): das Schiff hält solange seinen Kurs */
+  private lastJoy: { kx: number; ky: number; t: number } | null = null;
+
+  private get wingsUp(): Wing[] { return this.wings.filter((w) => w.state !== 'dead'); }
+  private openCmd(): void {
+    if (this.cmd || this.outcome || this.choosing || this.tac) return;
+    if (!this.wingsUp.length) { this.floats.add(this.px, this.py - 50, 'Keine Begleiter mehr', '#ff9aa4', 13); return; }
+    this.cmd = { t: 0, strokes: [], wait: 0 };
+    const j = this.lastJoy;
+    if (!this.joy && j && performance.now() - j.t < 1200) this.joy = { id: 98, ox: 0, oy: 0, kx: j.kx, ky: j.ky };
+    sfx.open(); vibrate(20);
+  }
+  private closeCmd(): void {
+    if (!this.cmd) return;
+    this.cmd = null;
+    if (this.joy?.id === 98 && this.camMode === 'schiff') this.joy = null;
+  }
+  /** Takt des Befehlsmodus in echter Zeit; liefert den Zeitfaktor für das Gefecht */
+  private tickCmd(dt: number): number {
+    const c = this.cmd!;
+    c.t += dt;
+    if (this.outcome || this.choosing || !this.wingsUp.length) { this.closeCmd(); return 1; }
+    const drawing = c.strokes.some((q) => !q.up);
+    if (c.strokes.length && !drawing && (c.wait -= dt) <= 0) this.runCmd();
+    else if (!c.strokes.length && c.t > 9) this.closeCmd();
+    if (this.cmdSlow <= 0) return 1;
+    this.cmdSlow -= dt;
+    return CMD_DT;
+  }
+
+  private cmdDown(id: number, x: number, y: number): void {
+    const c = this.cmd!, b = this.orderBtns.find(([k]) => k === 'w');
+    if (!c.strokes.length && b && Math.hypot(x - b[1], y - b[2]) < b[3] + 8) { this.closeCmd(); sfx.close(); return; }
+    if (c.strokes.length >= 2) return;
+    c.strokes.push({ id, s: [[x, y]], w: [this.sw(x, y)], up: false });
+    sfx.tick();
+  }
+  private cmdMove(id: number, x: number, y: number): boolean {
+    const q = this.cmd?.strokes.find((o) => o.id === id && !o.up);
+    if (!q) return false;
+    const [lx, ly] = q.s[q.s.length - 1];
+    if (Math.hypot(x - lx, y - ly) >= 3) { q.s.push([x, y]); q.w.push(this.sw(x, y)); }
+    return true;
+  }
+  private cmdUp(id: number): boolean {
+    const c = this.cmd, q = c?.strokes.find((o) => o.id === id && !o.up);
+    if (!c || !q) return false;
+    q.up = true;
+    // eine einzelne Linie wartet kurz: kommt eine zweite dazu, wird es ein Zangenangriff
+    c.wait = c.strokes.length === 1 && recognize(q.s) === 'linie' && this.readCmd()?.kind === 'bahn' && this.wingsUp.length > 1 ? 0.6 : 0;
+    return true;
+  }
+
+  /** Was die Striche gerade bedeuten (auch schon beim Zeichnen, für die Vorschau) */
+  private readCmd(): { kind: ManKind; paths: Pt[][]; set: Enemy[]; ward?: Ward; tgt?: Enemy; note: string } | null {
+    const st = this.cmd?.strokes;
+    if (!st?.length) return null;
+    const foes = this.enemies.filter((e) => !e.unseen && !e.boje && !e.sleep && this.seen(e.x, e.y, e.r));
+    // größere Ziele leichter treffen; Teile eines Schiffs gehen vor dem (geschützten) Rumpf
+    const near = (x: number, y: number, max: number): Enemy | undefined => {
+      let best: Enemy | undefined, bd = max;
+      for (const e of foes) { if (e.kind === 'boss' && e.shielded) continue; const d = Math.hypot(e.x - x, e.y - y) - e.r - (e.sys ? 14 : 0); if (d < bd) { bd = d; best = e; } }
+      return best;
+    };
+    const px = 1 / this.zoom, own = (x: number, y: number) => Math.hypot(x - this.px, y - this.py) < Math.max(38 * px, this.ship.size * 0.45);
+    const lines: Pt[][] = [];
+    for (const q of st) {
+      const shape = recognize(q.s), [ex, ey] = q.w[q.w.length - 1];
+      if (shape === 'tipp') {
+        if (own(ex, ey)) return { kind: 'heim', paths: [], set: [], note: this.ship.bays ? 'zurück in den Hangar' : 'in Formation' };
+        const e = near(ex, ey, 40 * px);
+        if (e) return { kind: 'ziel', paths: [], set: [e], tgt: e, note: this.foeName(e) };
+        continue;
+      }
+      if (shape === 'kreis') {
+        const n = q.w.length, cx = q.w.reduce((a, p) => a + p[0], 0) / n, cy = q.w.reduce((a, p) => a + p[1], 0) / n, R = q.w.reduce((a, p) => a + Math.hypot(p[0] - cx, p[1] - cy), 0) / n;
+        const set = foes.filter((e) => !e.parent && inside(q.w, e.x, e.y)), me = inside(q.w, this.px, this.py);
+        const wd = this.liveWards.find((w) => inside(q.w, this.wx(w), this.wy(w)));
+        // Schutzring: der Kreis liegt um dich (bzw. dein Schutzziel); sonst gilt er den Gegnern darin
+        if (me && (!set.length || Math.hypot(cx - this.px, cy - this.py) < R * 0.5)) return { kind: 'ring', paths: [], set: [], note: 'um dein Schiff' };
+        if (set.length) return { kind: 'kessel', paths: [q.w], set, note: set.length === 1 ? this.foeName(set[0]) : `${set.length} Ziele` };
+        if (wd) return { kind: 'ring', paths: [], set: [], ward: wd, note: 'um dein Schutzziel' };
+        return { kind: 'kessel', paths: [q.w], set: [], note: 'kein Ziel im Kreis' };
+      }
+      if (shape === 'zickzack') {
+        const xs = q.w.map((p) => p[0]), ys = q.w.map((p) => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        const e = near(cx, cy, Math.hypot(Math.max(...xs) - cx, Math.max(...ys) - cy) + 90 * px);
+        return { kind: 'sturm', paths: [q.w], set: e ? [e] : [], tgt: e, note: this.sturmCd > 0 ? `lädt noch ${Math.ceil(this.sturmCd)} s` : e ? this.foeName(e) : 'kein Ziel getroffen' };
+      }
+      if (own(ex, ey) && !own(q.w[0][0], q.w[0][1])) return { kind: 'heim', paths: [q.w], set: [], note: this.ship.bays ? 'zurück in den Hangar' : 'in Formation' };
+      lines.push(q.w);
+    }
+    if (!lines.length) return null;
+    const set = foes.filter((e) => !(e.kind === 'boss' && e.shielded) && lines.some((l) => distTo(l, e.x, e.y) < 170 + e.r));
+    const n = set.filter((e) => !e.parent).length || set.length, kind = lines.length > 1 && this.wingsUp.length > 1 ? 'zange' : 'bahn';
+    const tgt = near(...lines[lines.length - 1][lines[lines.length - 1].length - 1], 60 * px);
+    return { kind, paths: lines, set, tgt, note: n ? `${n} ${n === 1 ? 'Ziel' : 'Ziele'} an der Bahn` : 'freie Bahn' };
+  }
+  private foeName(e: Enemy): string {
+    return e.sys ? e.parent?.cap?.def.names[e.sys] ?? 'System' : e.cap ? e.cap.def.short : e.nest ? 'Nest' : e.plat ? 'Turmplattform' : e.kind === 'boss' && e.model ? 'Korvette' : SPEC[e.kind].name;
+  }
+
+  /** gezeichneten Befehl ausführen */
+  private runCmd(): void {
+    const r = this.readCmd();
+    this.closeCmd();
+    if (!r) return;
+    const say = (text: string, col = '#9ffcff') => this.capSay(this.px, this.py - this.ship.size * 0.5 - 26, text, col, 15);
+    if ((r.kind === 'kessel' || r.kind === 'sturm') && !r.set.length) { say(`${MAN_NAME[r.kind]}: ${r.note}`, '#ffb547'); sfx.deny(); return; }
+    if (r.kind === 'sturm' && this.sturmCd > 0) { say(`Sturmangriff ${r.note}`, '#ffb547'); sfx.deny(); return; }
+    vibrate(25);
+    say(r.kind === 'ziel' ? `Schwerpunkt: ${r.note}` : MAN_NAME[r.kind]);
+    if (r.kind === 'heim') { this.man = null; this.wingFocus = null; this.setWingOrder('landen'); this.wingRadio('heim'); return; }
+    // Staffel im Hangar oder gesammelt: ein Manöver holt sie heraus
+    if (this.orders.w === 'landen') { this.orders = { ...this.orders, w: 'angriff' }; for (const w of this.wings) if (w.state === 'home') w.state = 'fly'; }
+    if (r.kind === 'ziel') {
+      this.man = null;
+      const e = r.tgt!;
+      if (e.sys) this.markSystem(e, false); else { this.wingFocus = e; for (const w of this.wings) if (w.state === 'fly') { w.tgt = e; w.tgtT = 0; w.phase = 'run'; w.phT = 0; } }
+      if (this.orders.w === 'schutz') this.orders = { ...this.orders, w: 'angriff' };
+      this.wingRadio('ziel');
+      return;
+    }
+    this.startMan(r.kind, r.paths, r.set, r.tgt, r.ward);
+    this.wingRadio(r.kind);
+  }
+
+  private startMan(kind: Maneuver['kind'], paths: Pt[][], set: Enemy[], tgt?: Enemy, ward?: Ward): void {
+    const m: Maneuver = { kind, paths: paths.map((p) => smoothLine(resample(p, 20), 3)), set, tgt, ward, t: 0, go: kind !== 'kessel', at: new Map(), R: 0 };
+    this.wingFocus = null;
+    const ws = this.wingsUp;
+    if (kind === 'bahn' || kind === 'zange') {
+      const g = m.paths.length;
+      // Zange: wer dem Anfang einer Bahn näher ist, fliegt sie; beide Hälften gleich groß
+      const order = g > 1 ? [...ws].sort((a, b) => Math.hypot(a.x - m.paths[0][0][0], a.y - m.paths[0][0][1]) - Math.hypot(a.x - m.paths[1][0][0], a.y - m.paths[1][0][1]) - (Math.hypot(b.x - m.paths[0][0][0], b.y - m.paths[0][0][1]) - Math.hypot(b.x - m.paths[1][0][0], b.y - m.paths[1][0][1]))) : ws;
+      const half = Math.ceil(order.length / g);
+      order.forEach((w, i) => m.at.set(w.id, { p: Math.floor(i / half), k: i % half, s: 0, a: 0, done: false }));
+    } else if (kind === 'kessel') {
+      const [cx, cy, R] = this.manCenter(m);
+      m.R = R;
+      // Plätze rings um den Kessel, vom jeweils nächsten Begleiter besetzt (keiner fliegt quer hindurch)
+      const by = [...ws].sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx)), a0 = by.length ? Math.atan2(by[0].y - cy, by[0].x - cx) : 0;
+      by.forEach((w, i) => m.at.set(w.id, { p: 0, k: i, s: 0, a: a0 + (i / by.length) * Math.PI * 2, done: false }));
+    } else if (kind === 'ring') ws.forEach((w, i) => m.at.set(w.id, { p: 0, k: i, s: 0, a: (i / ws.length) * Math.PI * 2, done: false }));
+    else {
+      this.sturmCd = STURM_CD;
+      for (const w of ws) { m.at.set(w.id, { p: 0, k: 0, s: 0, a: 0, done: false }); w.mCd = Math.min(w.mCd, 0.3); w.tgt = tgt ?? null; w.tgtT = 0; w.phase = 'run'; w.phT = 0; }
+      sfx.launch();
+    }
+    this.man = m;
+  }
+
+  /** Mitte und Halbmesser des Kessels: folgt den eingekreisten Gegnern */
+  private manCenter(m: Maneuver): [number, number, number] {
+    const n = Math.max(1, m.set.length), cx = m.set.reduce((a, e) => a + e.x, 0) / n, cy = m.set.reduce((a, e) => a + e.y, 0) / n;
+    return [cx, cy, clamp(Math.max(0, ...m.set.map((e) => Math.hypot(e.x - cx, e.y - cy) + (e.cap ? this.capSize(e) * 0.4 : e.r))) + 190, 260, 760)];
+  }
+
+  /** Manöver je Takt fortschreiben: Ablauf, Zugriff, Ende */
+  private updateMan(dt: number): void {
+    this.sturmCd = Math.max(0, this.sturmCd - dt);
+    if (!this.cmd) this.cmdSlow = Math.min(CMD_SLOW, this.cmdSlow + dt * 0.4);
+    const m = this.man;
+    if (!m) return;
+    m.t += dt;
+    const fly = this.wings.filter((w) => w.state === 'fly'), say = (text: string) => this.capSay(this.px, this.py - this.ship.size * 0.5 - 26, text, '#9ffcff', 14);
+    if (m.kind === 'ring') { if (m.ward?.dead) this.man = null; return; }
+    if (m.kind === 'bahn' || m.kind === 'zange') {
+      if (m.t > 30 || (fly.length && fly.every((w) => m.at.get(w.id)?.done))) {
+        this.man = null;
+        // Bahn endete auf einem Gegner: dort weiterkämpfen
+        if (m.tgt && this.enemies.includes(m.tgt)) this.wingFocus = m.tgt;
+      }
+      return;
+    }
+    const n0 = m.set.length;
+    m.set = m.set.filter((e) => this.enemies.includes(e));
+    if (m.kind === 'sturm') {
+      if (!m.set.length && m.t < STURM_T) { const e = m.last && this.wingNear(m.last[0], m.last[1], 700); if (e) m.set = [e]; }
+      if (m.set[0]) m.last = [m.set[0].x, m.set[0].y];
+      if (m.t > STURM_T || !m.set.length) this.man = null;
+      return;
+    }
+    if (!m.set.length) { this.man = null; if (n0) say('Kessel aufgerieben'); return; }
+    if (!m.go) {
+      const [cx, cy, R] = this.manCenter(m);
+      m.R += (R - m.R) * Math.min(1, dt * 2);
+      const ready = fly.length > 0 && fly.every((w) => { const q = m.at.get(w.id); return !q || Math.hypot(cx + Math.cos(q.a) * m.R - w.x, cy + Math.sin(q.a) * m.R - w.y) < 110; });
+      if (ready || m.t > 3.5) { m.go = true; m.t = 0; say('Zugriff!'); sfx.accept(); for (const w of fly) { w.tgt = null; w.phase = 'run'; w.phT = 0; } }
+    } else if (m.t > 28) this.man = null;
+  }
+  private wingNear(x: number, y: number, max: number): Enemy | null {
+    let best: Enemy | null = null, bd = max;
+    for (const e of this.enemies) { if ((e.kind === 'boss' && e.shielded) || e.boje || e.unseen) continue; const d = Math.hypot(e.x - x, e.y - y); if (d < bd) { bd = d; best = e; } }
+    return best;
+  }
+
+  /**
+   * Flugziel eines Begleiters im Manöver (null: normal kämpfen, dann gilt manTarget). full: volle Fahrt; ff: Eigenbewegung
+   * des Platzes (Ring); face: Bug dorthin statt in Flugrichtung; aim: worauf er schießt, auch schräg zur Flugrichtung
+   */
+  private manGoal(w: Wing): { gx: number; gy: number; full?: boolean; ff?: [number, number]; face?: number; aim: Enemy | EMissile | null } | null {
+    const m = this.man, q = m?.at.get(w.id);
+    if (!m || !q || m.kind === 'sturm' || (m.kind === 'kessel' && m.go)) return null;
+    if (m.kind === 'bahn' || m.kind === 'zange') {
+      if (q.done) return null;
+      const p = m.paths[q.p] ?? m.paths[0], N = p.length;
+      // Fortschritt auf der Bahn (Punkte im Abstand 20): weiter, sobald der Begleiter heran ist; Flügelleute etwas dahinter
+      const lat = (q.k ? (q.k % 2 ? 1 : -1) * Math.ceil(q.k / 2) : 0) * (w.def.size * 0.75 + 24);
+      const at = (i: number): [number, number, number] => {
+        const j = clamp(Math.round(i), 0, N - 1), a = p[Math.max(0, j - 2)], b = p[Math.min(N - 1, j + 2)], h = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        return [p[j][0] - Math.sin(h) * lat, p[j][1] + Math.cos(h) * lat, h];
+      };
+      while (q.s < N - 1) { const [x, y] = at(q.s); if (Math.hypot(x - w.x, y - w.y) > 95 + w.def.size * 0.4) break; q.s++; }
+      if (q.s >= N - 1) { q.done = true; return null; }
+      const [gx, gy] = at(q.s + 2 - Math.min(2, Math.ceil(q.k / 2)));
+      // unterwegs auf alles feuern, was neben der Bahn liegt
+      let aim: Enemy | null = null, bs = Infinity;
+      for (const e of this.enemies) {
+        if ((e.kind === 'boss' && e.shielded) || e.boje || e.unseen) continue;
+        const d = Math.hypot(e.x - w.x, e.y - w.y);
+        if (d > w.w.range + e.r) continue;
+        const off = Math.abs(wrapA(Math.atan2(e.y - w.y, e.x - w.x) - w.a));
+        if (off > 1) continue;
+        const sc = d * (0.6 + off) - (e === m.tgt ? 200 : 0) - (e.sys ? 60 : 0);
+        if (sc < bs) { bs = sc; aim = e; }
+      }
+      return { gx, gy, full: true, aim };
+    }
+    if (m.kind === 'kessel') {
+      const [cx, cy] = this.manCenter(m), e = this.wingNear(w.x, w.y, w.w.range);
+      return { gx: cx + Math.cos(q.a) * m.R, gy: cy + Math.sin(q.a) * m.R, full: Math.hypot(cx + Math.cos(q.a) * m.R - w.x, cy + Math.sin(q.a) * m.R - w.y) > 160, aim: e };
+    }
+    // Schutzring: kreist um dich (oder das Schutzziel), schießt Raketen ab und auf alles, was näher kommt
+    const wd = m.ward, cx = wd ? this.wx(wd) : this.px, cy = wd ? this.wy(wd) : this.py, own = wd ? (wd.kind === 'station' ? STATION_R : 46 * this.fk) : this.ship.size * 0.5, R = own + 95 + w.def.size * 0.5;
+    const om = Math.min(1.5, 230 / R), a = q.a + m.t * om, vx = wd ? 0 : this.pvx, vy = wd ? (this.moving ? this.fVy : 0) : this.pvy;
+    let aim: Enemy | EMissile | null = null, bd = Math.min(w.w.range, 620);
+    for (const s of this.eMissiles) { const d = Math.hypot(s.x - w.x, s.y - w.y); if (d < bd && Math.hypot(s.x - cx, s.y - cy) < R + 420) { bd = d; aim = s; } }
+    aim ??= this.wingNear(w.x, w.y, Math.min(w.w.range, 620));
+    return { gx: cx + Math.cos(a) * R, gy: cy + Math.sin(a) * R, ff: [vx - Math.sin(a) * R * om, vy + Math.cos(a) * R * om], face: aim ? Math.atan2(aim.y - w.y, aim.x - w.x) : a, aim };
+  }
+
+  /** Angriffsziel im Manöver, wenn der Begleiter frei kämpft: verteilt auf den Kessel bzw. alle auf das Ziel des Sturms */
+  private manTarget(w: Wing): Enemy | null {
+    const m = this.man;
+    if (!m || !m.at.has(w.id) || (m.kind !== 'sturm' && !(m.kind === 'kessel' && m.go))) return null;
+    if (m.kind === 'sturm') return m.set[0] ?? null;
+    const ok = (e: Enemy) => !(e.kind === 'boss' && e.shielded);
+    // Großkampfschiff im Kessel: seine Systeme und Geschütze gehören dazu
+    const pool = [...m.set.filter(ok), ...this.enemies.filter((e) => e.parent && m.set.includes(e.parent))];
+    if (w.tgt && pool.includes(w.tgt)) return w.tgt;
+    let best: Enemy | null = null, bs = Infinity;
+    for (const e of pool) {
+      let busy = 0;
+      for (const o of this.wings) if (o !== w && o.state === 'fly' && o.tgt === e) busy++;
+      const sc = Math.hypot(e.x - w.x, e.y - w.y) + busy * 380 - (e.sys === 'schild' || e.sys === 'kern' ? 250 : 0);
+      if (sc < bs) { bs = sc; best = e; }
+    }
+    return best;
+  }
+  /** Tempo, Feuerrate und Schaden eines Begleiters im laufenden Manöver */
+  private manK(w: Wing): { sp: number; rate: number; dmg: number } {
+    const m = this.man, q = m?.at.get(w.id);
+    return m && q && !q.done ? MAN_K[m.kind] : { sp: 1, rate: 1, dmg: 1 };
+  }
+
+  /** Funkspruch eines Begleiters zum Befehl */
+  private wingRadio(k: ManKind): void {
+    const w = this.wings.find((q) => q.state === 'fly') ?? this.wingsUp[0];
+    if (!w) return;
+    const L: Record<ManKind, string[]> = {
+      bahn: ['Bahn liegt an, wir gehen rein', 'Verstanden, fliegen die Linie ab', 'Schub auf voll, folgt mir'],
+      zange: ['Zwei links, zwei rechts – wir teilen uns', 'Trennen auf mein Zeichen. Jetzt', 'Nehmen sie in die Zange'],
+      kessel: ['Gehen auf Position, keiner kommt da raus', 'Ring schließen, Feuer erst auf Zeichen', 'Kreisen sie ein'],
+      ring: ['Bleiben dicht bei dir', 'Ring steht, Raketen gehören uns', 'Wir decken dich'],
+      sturm: ['Nachbrenner an, alles raus!', 'Wir gehen voll drauf!', 'Alle Rohre auf dieses Ziel!'],
+      heim: this.ship.bays ? ['Kommen rein, macht das Deck frei', 'Brechen ab, Kurs Träger'] : ['Lösen uns, kommen zu dir', 'Formation, wir sammeln'],
+      ziel: ['Ziel erfasst', 'Haben es, greifen an', 'Der gehört uns'],
+    };
+    const list = L[k];
+    sfx.accept();
+    this.floats.add(w.x, w.y - 26 / this.zoom, `${w.def.name}: ${list[Math.floor(this.rv() * list.length)]}`, '#9fe6ff', Math.min(48, 12 / this.zoom));
+  }
+
+  /** Leuchtlinien: gezeichneter Strich, Bahn, Kessel, Ring und die Schweife der Begleiter (Effekt-Ebene bzw. 2D) */
+  private cmdLines(seg: (x1: number, y1: number, x2: number, y2: number, core: number, halo: number, seed: number, color: string, a: number) => void): void {
+    const z = 1 / this.zoom, t = this.cmd ? performance.now() / 1000 : this.time, m = this.man;
+    // Linienzug mit laufenden Lichtpulsen in Zeichenrichtung
+    const line = (p: Pt[], col: string, a: number, w: number, from = 0) => { for (let i = Math.max(1, from); i < p.length; i++) seg(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], 0.9 * w * z, 5 * w * z, i * 0.2, col, a * (0.55 + 0.45 * Math.max(0, Math.sin(i * 0.45 - t * 9)) ** 3)); };
+    const circle = (cx: number, cy: number, R: number, col: string, a: number, spin: number, dash: boolean) => { const n = 48; for (let i = 0; i < n; i++) { if (dash && i % 4 === 3) continue; const a0 = (i / n) * Math.PI * 2 + spin, a1 = ((i + 1) / n) * Math.PI * 2 + spin; seg(cx + Math.cos(a0) * R, cy + Math.sin(a0) * R, cx + Math.cos(a1) * R, cy + Math.sin(a1) * R, 0.7 * z, 4 * z, i * 0.3, col, a); } };
+    if (this.cmd) {
+      const r = this.readCmd(), col = !r ? '#7fd8ff' : r.kind === 'sturm' ? '#ff8a4a' : r.kind === 'kessel' ? '#ffd27a' : '#7fe8ff';
+      for (const q of this.cmd.strokes) line(q.w, col, 1, 1.5);
+      if (r?.kind === 'ring') { const c = r.ward; circle(c ? this.wx(c) : this.px, c ? this.wy(c) : this.py, (c ? (c.kind === 'station' ? STATION_R : 46 * this.fk) : this.ship.size * 0.5) + 110, '#7fe8ff', 0.7, t, true); }
+    }
+    if (m) {
+      const fade = Math.min(1, m.t * 4 + 0.3);
+      if (m.kind === 'bahn' || m.kind === 'zange') m.paths.forEach((p, i) => { let s = Infinity; for (const w of this.wings) { const q = m.at.get(w.id); if (q && q.p === i && w.state === 'fly' && !q.done) s = Math.min(s, q.s); } if (s < Infinity) line(p, '#5cd8ff', 0.6 * fade, 1.1, Math.max(0, Math.floor(s) - 3)); });
+      else if (m.kind === 'kessel' && !m.go) { const [cx, cy] = this.manCenter(m); circle(cx, cy, m.R, '#ffd27a', 0.65 * fade, t * 0.5, true); }
+      else if (m.kind === 'ring') { const c = m.ward, w = this.wings.find((q) => q.state === 'fly'); circle(c ? this.wx(c) : this.px, c ? this.wy(c) : this.py, (c ? (c.kind === 'station' ? STATION_R : 46 * this.fk) : this.ship.size * 0.5) + 95 + (w?.def.size ?? 40) * 0.5, '#7fe8ff', 0.22 * fade, t * 0.6, true); }
+    }
+    // Schweife der Begleiter im Manöver
+    const hot = m?.kind === 'sturm';
+    for (const w of this.wings) { const q = w.tr; if (q && w.state === 'fly') for (let i = 1; i < q.length; i++) { const k = i / q.length; seg(q[i - 1][0], q[i - 1][1], q[i][0], q[i][1], w.def.size * 0.028 * k, w.def.size * 0.11 * k + z, w.id + i * 0.1, hot ? '#ff9a5a' : '#6fdcff', 0.75 * k * k); } }
+  }
+
+  /** Klammern um die Gegner, denen der gezeichnete (oder laufende) Befehl gilt */
+  private drawCmdMarks(ctx: CanvasRenderingContext2D, t: number): void {
+    if (!this.glShots && (this.cmd || this.man)) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      this.cmdLines((x1, y1, x2, y2, core, halo, _s, col, a) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.strokeStyle = rgba(col, Math.min(1, a) * 0.25); ctx.lineWidth = halo * 1.6; ctx.stroke(); ctx.strokeStyle = rgba(col, Math.min(1, a)); ctx.lineWidth = core * 1.8; ctx.stroke(); });
+      ctx.restore();
+    }
+    const set = this.cmd ? this.readCmd()?.set : this.man?.kind === 'kessel' || this.man?.kind === 'sturm' ? this.man.set : null;
+    if (!set?.length) return;
+    const z = 1 / this.zoom, pu = 0.65 + 0.35 * Math.sin((this.cmd ? performance.now() / 1000 : t) * 9);
+    ctx.save();
+    ctx.strokeStyle = rgba(this.man?.kind === 'sturm' ? '#ff9a5a' : '#ffd27a', pu); ctx.lineWidth = 2 * z; ctx.lineCap = 'round';
+    for (const e of set) {
+      const r = (e.cap ? this.capSize(e) * 0.42 : e.r) + 9 * z, k = r * 0.4;
+      ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(-this.camRot);
+      ctx.beginPath();
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { ctx.moveTo(sx * r, sy * (r - k)); ctx.lineTo(sx * r, sy * r); ctx.lineTo(sx * (r - k), sy * r); }
+      ctx.stroke(); ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  /** Befehlsmodus: Rahmen, erkanntes Manöver, Rest der Zeitlupe, Merkzettel der Gesten */
+  private drawCmdHud(ctx: CanvasRenderingContext2D): void {
+    const c = this.cmd;
+    if (!c) return;
+    const r = this.readCmd(), t = performance.now() / 1000, a = Math.min(1, c.t * 6), W = this.w, H = this.h;
+    ctx.save();
+    ctx.globalAlpha = a;
+    // schmaler, leuchtender Rahmen: jetzt gehört der ganze Bildschirm dem Zeichnen
+    ctx.strokeStyle = rgba('#7fe8ff', 0.45 + 0.15 * Math.sin(t * 5)); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(5, TOP + 2, W - 10, H - TOP - 7, 14); ctx.stroke();
+    // Zeitlupe als Bogen um den Staffelknopf
+    const b = this.orderBtns.find(([k]) => k === 'w');
+    if (b) {
+      ctx.strokeStyle = 'rgba(5,14,22,0.7)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(b[1], b[2], b[3] + 6, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#7fe8ff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(b[1], b[2], b[3] + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(this.cmdSlow / CMD_SLOW, 0, 1)); ctx.stroke();
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (c.strokes.length) {
+      // erkannter Befehl oben in der Mitte
+      const title = r ? MAN_NAME[r.kind].toUpperCase() : '…', note = r ? (r.kind === 'bahn' && c.strokes[0].up ? 'zweite Linie = Zange' : r.note) : '', bad = r && ((r.kind === 'sturm' && (this.sturmCd > 0 || !r.set.length)) || (r.kind === 'kessel' && !r.set.length));
+      const y = this.quer ? 40 : TOP + 210, w = 236;
+      ctx.fillStyle = 'rgba(5,14,22,0.72)'; ctx.strokeStyle = bad ? '#ffb547' : 'rgba(127,232,255,0.6)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect((W - w) / 2, y - 24, w, 50, 10); ctx.fill(); ctx.stroke();
+      if (r) { ctx.strokeStyle = bad ? '#ffb547' : '#9ffcff'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; manIcon(ctx, r.kind, (W - w) / 2 + 26, y + 1, 11); }
+      ctx.font = '700 17px "Chakra Petch", Barlow, sans-serif'; ctx.fillStyle = bad ? '#ffb547' : '#e4f3f0'; ctx.fillText(title, W / 2 + 16, y - 6);
+      ctx.font = '500 12px Barlow, sans-serif'; ctx.fillStyle = 'rgba(169,215,218,0.95)'; ctx.fillText(note, W / 2 + 16, y + 13);
+    } else {
+      // Merkzettel
+      const cols = this.quer ? 6 : 3, rows = 6 / cols, cw = Math.min(112, (W - 24) / cols), ch = 58, x0 = (W - cw * cols) / 2, y0 = H - rows * ch - (this.quer ? 34 : 44);
+      ctx.fillStyle = 'rgba(5,14,22,0.74)'; ctx.strokeStyle = 'rgba(127,232,255,0.35)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(x0 - 6, y0 - 26, cw * cols + 12, rows * ch + 30, 12); ctx.fill(); ctx.stroke();
+      ctx.font = '600 12px "Chakra Petch", Barlow, sans-serif'; ctx.fillStyle = '#9ffcff'; ctx.fillText('MANÖVER INS GEFECHT ZEICHNEN · GEGNER ANTIPPEN = ZIEL', W / 2, y0 - 12, cw * cols - 4);
+      MAN_HELP.forEach(([k, text], i) => {
+        const x = x0 + cw * ((i % cols) + 0.5), y = y0 + ch * Math.floor(i / cols), cd = k === 'sturm' && this.sturmCd > 0;
+        ctx.strokeStyle = cd ? 'rgba(169,195,198,0.45)' : '#7fe8ff'; ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        manIcon(ctx, k, x, y + 15, 10);
+        ctx.font = '600 11px "Chakra Petch", Barlow, sans-serif'; ctx.fillStyle = cd ? 'rgba(169,195,198,0.6)' : '#e4f3f0'; ctx.fillText(MAN_NAME[k], x, y + 35, cw - 6);
+        ctx.font = '500 10px Barlow, sans-serif'; ctx.fillStyle = 'rgba(169,195,198,0.85)'; ctx.fillText(cd ? `lädt ${Math.ceil(this.sturmCd)} s` : text, x, y + 48, cw - 6);
+      });
+    }
+    ctx.restore();
   }
 
   // ---------- Staffel ----------
@@ -3601,6 +3998,18 @@ export class ShooterGame implements MiniGame {
     return t < k ? lerp(bay.out, bay.deck, t / k) : lerp(bay.deck, bay.in, (t - k) / (1 - k));
   }
 
+  /** Leuchtschweif fortschreiben: wächst im Manöver, vergeht danach */
+  private wingTrail(w: Wing, dt: number, on: boolean): void {
+    if (!w.tr && !on) return;
+    const q = (w.tr ??= []);
+    w.trT = (w.trT ?? 0) - dt;
+    if (w.trT > 0) return;
+    w.trT = 0.035;
+    if (on && w.state === 'fly') q.push([w.x - Math.cos(w.a) * w.def.size * 0.35, w.y - Math.sin(w.a) * w.def.size * 0.35]);
+    if (q.length > 20 || (!on && q.length)) q.shift();
+    if (!q.length) w.tr = undefined;
+  }
+
   /** Ein Begleitschiff einen Takt weiterführen */
   private updateWings(dt: number): void {
     if (!this.wings.length) return;
@@ -3610,12 +4019,14 @@ export class ShooterGame implements MiniGame {
       if (!this.ship.bays) for (const w of this.wings) { [w.x, w.y] = this.slotPos(w.slot); w.a = this.aimA; }
     }
     this.launchCd -= dt;
+    this.updateMan(dt);
     const order = this.orders.w, carrier = !!this.ship.bays, total = BAY_T1 + BAY_T2;
     for (const w of this.wings) {
       if (w.state === 'dead') continue;
       w.flash = Math.max(0, w.flash - dt);
       w.cd -= dt;
-      const speed = 250 * w.def.speed * w.pers.sp, turn = 4.3 * w.def.turn * w.pers.turn;
+      const mk = this.manK(w), speed = 250 * w.def.speed * w.pers.sp * mk.sp, turn = 4.3 * w.def.turn * w.pers.turn * (mk.sp > 1 ? 1.35 : 1);
+      this.wingTrail(w, dt, mk.sp > 1);
       if (w.state === 'dock') {
         // im Hangar: reparieren, Schild laden; starten, sobald heil und kein Landebefehl gilt
         w.hp = Math.min(w.max, w.hp + (w.max / WING_REPAIR) * this.hangarMul * dt);
@@ -3653,18 +4064,23 @@ export class ShooterGame implements MiniGame {
       if (carrier && w.mDef && w.ammo < w.mDef.slots) w.rearm = true;
       if (carrier && (order === 'landen' || w.hp < w.max * 0.3 || w.rearm)) w.state = 'home';
       let gx = w.x, gy = w.y, tgt: Enemy | null = null, stand: number | null = null;
-      if (w.state === 'home') {
+      const mg = w.state === 'home' ? null : this.manGoal(w);
+      if (mg) {
+        // Manöver: Platz auf der Bahn, im Kessel oder im Ring
+        gx = mg.gx; gy = mg.gy; w.tgt = null;
+        if (mg.aim && 'kind' in mg.aim) tgt = mg.aim;
+      } else if (w.state === 'home') {
         [gx, gy] = this.toWorld(...this.bay(w.bay, 'out'));
         if (Math.hypot(gx - w.x, gy - w.y) < 18) { w.state = 'in'; w.t = 0; continue; }
       } else {
         // Ziel: nach Befehl (Schutz nur Gegner nahe deinem Schiff), Ziel eine Weile halten; ein auf der taktischen Karte
         // gewähltes Ziel geht vor. Flügelmann (ungerade Nummer) greift das Ziel seines Rottenführers an
-        const focus = this.wingFocus && this.enemies.includes(this.wingFocus) ? this.wingFocus : null;
+        const mt = this.manTarget(w), focus = mt ?? (this.wingFocus && this.enemies.includes(this.wingFocus) ? this.wingFocus : null);
         if (!focus) this.wingFocus = null;
         if (w.tgt && (!this.enemies.includes(w.tgt) || (w.tgtT += dt) > (w.tgt === focus ? 1e9 : 6))) { w.tgt = null; w.tgtT = 0; }
         const lead = w.id % 2 ? this.wings[w.id - 1] : undefined;
         const lt0 = w.tgt;
-        if (focus && order !== 'landen' && order !== 'schutz') w.tgt = focus;
+        if (focus && (mt || (order !== 'landen' && order !== 'schutz'))) w.tgt = focus;
         else if (lead && lead.state === 'fly' && lead.tgt && order !== 'landen') { w.tgt = lead.tgt; w.side = lead.side; }
         else if (!w.tgt && order !== 'landen') {
           // Angriff/Strukturen: aggressiv im Gefecht um dich und deine Schutzziele (nicht hinter Gruppen her, die gerade
@@ -3714,7 +4130,13 @@ export class ShooterGame implements MiniGame {
       }
       w.hitT = Math.max(0, w.hitT - dt);
       const dx = gx - w.x, dy = gy - w.y, dist = Math.hypot(dx, dy);
-      if (stand !== null) {
+      if (mg?.ff) {
+        // Schutzring: mit dem Platz mitgleiten, Bug zum nächsten Gegner bzw. zur Rakete
+        w.a = wrapA(turnTo(w.a, mg.face ?? w.a, turn * dt));
+        const sp = Math.min(speed, dist * 3), k = Math.min(1, dt * 5);
+        w.vx += (mg.ff[0] + (dist > 1 ? dx / dist : 0) * sp - w.vx) * k;
+        w.vy += (mg.ff[1] + (dist > 1 ? dy / dist : 0) * sp - w.vy) * k;
+      } else if (stand !== null) {
         // Abstand halten: Blick zum Ziel, Bewegung unabhängig davon (seitwärts/rückwärts gleiten), am Platz langsam
         w.a = wrapA(turnTo(w.a, stand, turn * dt));
         const sp = Math.min(speed * 0.75, dist * 1.6);
@@ -3726,14 +4148,14 @@ export class ShooterGame implements MiniGame {
         w.a = wrapA(turnTo(w.a, want, turn * dt));
         // ohne Ziel in der Formation abbremsen; sonst volle Fahrt in Blickrichtung
         // heimwärts: vor dem Andockpunkt abbremsen (sonst kreisen träge Schiffe wie die Dragon endlos um ihn herum)
-        const sp = tgt ? speed : Math.min(speed, dist * 2.2 + Math.hypot(this.pvx, this.pvy));
+        const sp = mg?.full || (tgt && !mg) ? speed : Math.min(speed, dist * 2.2 + Math.hypot(this.pvx, this.pvy));
         const k = Math.min(1, dt * 2.5);
         w.vx += (Math.cos(w.a) * sp - w.vx) * k;
         w.vy += (Math.sin(w.a) * sp - w.vy) * k;
       }
       // Abstand zu den anderen Begleitern (kein Verklumpen)
       for (const o of this.wings) {
-        if (o === w || o.state !== 'fly') continue;
+        if (o === w || o.state !== 'fly' || (mg && this.man?.kind !== 'ring')) continue;
         // Rottenpartner dürfen dicht beieinander fliegen, alle anderen halten deutlich Abstand
         const mate = (w.id ^ 1) === o.id;
         const ox = w.x - o.x, oy = w.y - o.y, od = Math.hypot(ox, oy), min = (w.def.size + o.def.size) * (mate ? 0.55 : 0.9 * w.pers.sep) + (mate ? 12 : 40);
@@ -3745,26 +4167,28 @@ export class ShooterGame implements MiniGame {
       if (tgt && w.w.beam) {
         // Strahl: trifft sofort, solange der Bug auf dem Ziel liegt
         const d = Math.hypot(tgt.x - w.x, tgt.y - w.y), off = Math.abs(wrapA(Math.atan2(tgt.y - w.y, tgt.x - w.x) - w.a));
-        if (d < w.w.range && off < 0.12) {
+        if (d < w.w.range && off < (mg ? 0.7 : 0.12)) {
           const nx = w.x + Math.cos(w.a) * S * 0.4, ny = w.y + Math.sin(w.a) * S * 0.4;
           this.tBeams.push([nx, ny, tgt.x, tgt.y]);
           this.logSrc = 'wing';
-          this.damageEnemy(tgt, ((this.wDmg * w.w.dmg) / TIME / this.tempo) * dt * Math.max(1, w.def.guns.length), 0.3);
+          this.damageEnemy(tgt, ((this.wDmg * mk.dmg * mk.rate * w.w.dmg) / TIME / this.tempo) * dt * Math.max(1, w.def.guns.length), 0.3);
         }
-      } else if (tgt && w.cd <= 0) {
-        const d = Math.hypot(tgt.x - w.x, tgt.y - w.y), off = Math.abs(wrapA(Math.atan2(tgt.y - w.y, tgt.x - w.x) - w.a));
-        if (d < w.w.range && off < 0.25) {
+      } else if ((tgt || mg?.aim) && w.cd <= 0) {
+        // im Manöver richten sich die Bordkanonen (mit Vorhalt) auch schräg zur Flugrichtung aus, im Ring auf Raketen
+        const at = mg?.aim ?? tgt!, d = Math.hypot(at.x - w.x, at.y - w.y), lt = mg ? leadTime(w.w, d) : 0;
+        const dir = Math.atan2(at.y + at.vy * lt - w.y, at.x + at.vx * lt - w.x), off = Math.abs(wrapA(dir - w.a)), fire = mg ? dir : w.a;
+        if (d < w.w.range && off < (mg ? 1 : 0.25)) {
           for (const gxo of w.def.guns.length ? w.def.guns : [0]) {
             const c = Math.cos(w.a + Math.PI / 2), sn = Math.sin(w.a + Math.PI / 2), fwd = S * (w.def.gunFwd ?? 0.3);
             const ox = w.x + gxo * 0.5 * c + Math.cos(w.a) * fwd, oy = w.y + gxo * 0.5 * sn + Math.sin(w.a) * fwd;
             for (let p = 0; p < w.w.pellets; p++) {
-              const a = w.a + (this.r() - 0.5) * 2 * w.w.jitter;
+              const a = fire + (this.r() - 0.5) * 2 * w.w.jitter;
               this.logSrc = 'wing';
-              if (w.w.rail) { this.fireRail(ox, oy, a, this.wDmg * w.w.dmg, w.w.range, w.w.color); continue; }
-              this.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * w.w.speed + w.vx * 0.3, vy: Math.sin(a) * w.w.speed + w.vy * 0.3, dmg: this.wDmg * w.w.dmg, from: 'p', src: 'wing', life: w.w.life, color: w.w.color, w: w.w.w, pierce: 0, hullPierce: w.w.hullPierce || undefined });
+              if (w.w.rail) { this.fireRail(ox, oy, a, this.wDmg * mk.dmg * w.w.dmg, w.w.range, w.w.color); continue; }
+              this.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * w.w.speed + w.vx * 0.3, vy: Math.sin(a) * w.w.speed + w.vy * 0.3, dmg: this.wDmg * mk.dmg * w.w.dmg, from: 'p', src: 'wing', life: w.w.life, color: w.w.color, w: w.w.w, pierce: 0, hullPierce: w.w.hullPierce || undefined });
             }
           }
-          w.cd = w.w.interval * this.tempo;
+          w.cd = (w.w.interval * this.tempo) / mk.rate;
           if (w.w.mag && --w.mag <= 0) { w.mag = w.w.mag; w.cd = w.w.reload * this.tempo; }
           sfx.turretShot(w.wType, this.panAt(w.x));
         }
@@ -3973,6 +4397,8 @@ export class ShooterGame implements MiniGame {
   setWingOrder(o: WingOrder): void {
     this.markOrder = o === 'struktur' ? 'struktur' : 'alle';
     this.markT = o === 'angriff' || o === 'struktur' ? 1.4 : 0;
+    // ein Dauerbefehl beendet das laufende Manöver
+    this.man = null;
     if (this.orders.w === o) return;
     this.orders = { ...this.orders, w: o };
     try { globalThis.localStorage?.setItem(ORDER_KEY, JSON.stringify(this.orders)); } catch { /* Speicher nicht verfügbar */ }
@@ -8526,6 +8952,8 @@ export class ShooterGame implements MiniGame {
     if (this.tac) { if (this.endT >= 0 || this.choosing) this.closeTac(); else dt *= 0.25; }
     // Torpedo zielen: Zeitlupe für TORP_SLOW s (echte Zeit), danach läuft das Spiel wieder normal – zielen geht weiter
     else if (this.torpAim?.on && this.torpSlow < TORP_SLOW) { this.torpSlow += dt; dt *= 0.25; }
+    // Manöver zeichnen: starke Zeitlupe, solange der Vorrat reicht
+    else if (this.cmd) dt *= this.tickCmd(dt);
     if (this.slowT > 0) { this.slowT -= dt; dt *= 0.4; }
     this.fx.update(dt);
     this.floats.update(dt);
@@ -11988,6 +12416,7 @@ export class ShooterGame implements MiniGame {
     hullEnd?.();
     this.drawEngineGlows(ctx, 1);
     this.drawSystems(ctx, t);
+    this.drawCmdMarks(ctx, t);
     this.drawTargetMarks(ctx, t);
     this.drawRocketLocks(ctx, t);
     this.drawBlasts(ctx, t);
@@ -12039,6 +12468,7 @@ export class ShooterGame implements MiniGame {
     if (this.school) this.school.drawHud(ctx); else this.drawProgress(ctx);
     if (this.logShow) this.drawHiveLog(ctx);
     if (this.tac) this.drawTac(ctx);
+    this.drawCmdHud(ctx);
     if (this.banner > 0) {
       const a = Math.min(1, this.banner * 2) * Math.min(1, (this.bannerMax - this.banner) * 4);
       ctx.save();
@@ -14295,6 +14725,7 @@ export class ShooterGame implements MiniGame {
       put(tx, ty, v > 20 ? Math.atan2(e.vy, e.vx) : e.ang, v > 20 ? Math.min(v * 0.14, 44) : 0, w, Math.max(e.r * 0.55, 2 / this.zoom), 0, 0, engCol, a);
     }
     this.capShieldBolts(seg);
+    this.cmdLines(seg);
     this.capGlowBolts(put);
     // Ionenschleier
     for (const io of this.ions) {
@@ -14671,7 +15102,7 @@ export class ShooterGame implements MiniGame {
       ctx.fillText(this.orderLabel(which), x, y - (small ? 3.5 : 5));
       ctx.fillStyle = isW ? '#9fe6ff' : cur === 'alle' ? 'rgba(169,195,198,0.85)' : '#ffb547';
       ctx.font = `600 ${small ? 7 : 9}px "Chakra Petch", Barlow, sans-serif`;
-      ctx.fillText(isW ? WING_SHORT[this.orders.w] : cur === 'alle' ? 'ALLE' : cur === 'struktur' ? 'STR' : `→ ${cur}`, x, y + (small ? 5.5 : 8));
+      ctx.fillText(isW ? (this.man ? { bahn: 'BAHN', zange: 'ZANGE', kessel: 'KESSEL', ring: 'RING', sturm: 'STURM' }[this.man.kind] : WING_SHORT[this.orders.w]) : cur === 'alle' ? 'ALLE' : cur === 'struktur' ? 'STR' : `→ ${cur}`, x, y + (small ? 5.5 : 8));
       if (!open) continue;
       // aufgeklappte Auswahl; beim Träger der Name der Feuergruppe darüber
       const pick = this.orderDrag!.pick, dist = small ? 44 : 52, br = small ? 17 : 19;
