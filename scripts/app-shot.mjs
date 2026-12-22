@@ -16,7 +16,8 @@ const url = await distUrl();
 await page.goto(url);
 await page.waitForTimeout(700);
 const man = await page.evaluate(async () => { const l = document.querySelector('link[rel="manifest"]'); if (!l) return null; const r = await fetch(l.href); return r.ok ? r.json() : null; });
-if (!man?.icons?.length || man.display !== 'standalone') fail('Manifest fehlt oder unvollständig');
+// Vollbild, mit Rückfall auf die eigenständige App, wo der Browser kein Vollbild kann
+if (!man?.icons?.length || man.display !== 'fullscreen' || !man.display_override?.includes('standalone')) fail('Manifest fehlt oder unvollständig');
 for (const ic of man?.icons ?? []) if (!(await page.evaluate(async (s) => (await fetch(s)).ok, ic.src))) fail(`Symbol fehlt: ${ic.src}`);
 // Mehr → Spielstand zeigt den Abschnitt „App“ (Knopf oder Anleitung für den Browser)
 await page.click('text=Loslegen');
