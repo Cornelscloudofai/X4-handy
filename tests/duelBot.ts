@@ -1,8 +1,8 @@
-import { DuelSim, MIN_CHARGE, facing, wrap, type DInput } from '../src/minigames/duelSim';
+import { DuelSim, MIN_CHARGE, alive, facing, wrap, type DInput } from '../src/minigames/duelSim';
 import { rng } from '../src/minigames/common';
 
 /** Durchschnittlicher Spieler für Messungen: hält Abstand, sucht die offene Seite, lädt voll, weicht mitunter aus */
-export function bot(seed: number, skill = 0.6): (s: DuelSim) => DInput {
+export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => DInput {
   const r = rng(seed * 7 + 3);
   let dir = 1, dirT = 0, holdT = 0, seenAct: unknown = null, will = false, err = 0, errT = 0;
   return (s) => {
@@ -15,7 +15,9 @@ export function bot(seed: number, skill = 0.6): (s: DuelSim) => DInput {
       const f = facing(e, p.x, p.y), l = e.shield[((f + 3) % 4) as 0], q = e.shield[((f + 1) % 4) as 0];
       dir = l === q ? (r() < 0.5 ? 1 : -1) : l < q ? 1 : -1;
     }
-    const R = 330, k = Math.max(-1, Math.min(1, (d - R) / 140)), a = brg + (dir * Math.PI) / 2;
+    // treibt sie ohne Antrieb, längsseits gehen und entern
+    const near = !alive(e, 'antrieb') && s.free.length > 1 && p.hull > p.hullMax * 0.35;
+    const R = near ? 130 : 330, k = Math.max(-1, Math.min(1, (d - R) / 140)), a = brg + (dir * Math.PI) / 2;
     let mx = Math.cos(a) * (1 - Math.abs(k) * 0.6) + Math.cos(brg) * k, my = Math.sin(a) * (1 - Math.abs(k) * 0.6) + Math.sin(brg) * k;
     if (s.act && s.act !== seenAct) { seenAct = s.act; will = r() < skill; }
     if (s.act?.locked && will && s.act.t > s.act.dur - 0.25 + 0.15 * r()) {
@@ -23,7 +25,10 @@ export function bot(seed: number, skill = 0.6): (s: DuelSim) => DInput {
       s.dodge(Math.cos(w), Math.sin(w)); will = false;
     }
     if (s.torps.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 130) && r() < skill * dt * 6) s.dodge(mx, my);
-    if (s.ask) { if (s.ask.id === 'ergeben') s.answer(0); }
+    if (s.ask && s.ask.id !== 'anruf') s.answer(0);
+    if (s.canBoard && r() < 0.02) s.startBoard();
+    const want = e.shield[facing(e, p.x, p.y)] > 40 ? 'plasma' : ionen && alive(e, 'antrieb') ? 'ionen' : 'panzer';
+    if (s.charge < 0.1 && s.ammo !== want) s.nextAmmo(want);
     if (s.broken && !s.act && (s.mode === 'loesen' || s.mode === 'taumeln')) s.repair();
     const on = Math.abs(wrap(brg - p.ang)) < 0.2 && d < 620;
     // laden, halten, bis der Bug steht, dann loslassen
@@ -37,8 +42,8 @@ export function bot(seed: number, skill = 0.6): (s: DuelSim) => DInput {
   };
 }
 
-export function play(level: 1 | 2 | 3 | 4 | 5, seed: number, skill = 0.6, max = 420): DuelSim {
-  const s = new DuelSim(level, seed), b = bot(seed, skill);
+export function play(level: 1 | 2 | 3 | 4 | 5, seed: number, skill = 0.6, max = 420, ionen = false): DuelSim {
+  const s = new DuelSim(level, seed), b = bot(seed, skill, ionen);
   for (let i = 0; i < max * 60 && !s.done; i++) { s.update(1 / 60, b(s)); s.events.length = 0; }
   return s;
 }

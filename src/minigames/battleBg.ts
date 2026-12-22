@@ -298,7 +298,7 @@ const FOG_SRC: Record<BattleSide, string[]> = {
 const VEILS = new Map<string, HTMLCanvasElement | null>();
 export const FOG_VEILS = 6;
 export function fogVeil(side: BattleSide, i: number, rgb: [number, number, number]): HTMLCanvasElement | null {
-  const src = FOG_SRC[side][i % FOG_SRC[side].length], key = `${src}|${side}`;
+  const src = FOG_SRC[side][i % FOG_SRC[side].length], key = `${src}|${rgb.join()}`;
   if (VEILS.has(key)) return VEILS.get(key)!;
   const im = img(src);
   if (!im || typeof document === 'undefined') return null;

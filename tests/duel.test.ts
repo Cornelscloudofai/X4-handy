@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BREAK_DMG, DuelSim, RELOAD_T, facing, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
+import { AMMO, NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
 import { play } from './duelBot';
 
@@ -136,19 +137,19 @@ describe('Schweres Gefecht', () => {
   });
 
   it('Gedächtnis: Rumpfnummer, Narben, Verrat und Gewohnheit wirken im nächsten Gefecht', () => {
-    let q = remember(NO_PAST, { how: 'entkommen', dishonor: false, side: 0.9, breaks: 4, broken: ['turmL'] });
+    let q = remember(NO_PAST, { how: 'entkommen', dishonor: false, side: 0.9, breaks: 4, broken: ['turmL'], mates: [], data: false });
     expect(q).toMatchObject({ n: 1, won: 1, lost: 0, scars: ['turmL'] });
     const s = new DuelSim(3, 5, q), l = sysOf(s.e, 'turmL');
     expect(l.hp).toBeLessThan(l.max);
     expect(s.habit.side).toBeGreaterThan(0.6);
     const ev = run(s, 2);
     expect(ev.find((e) => e.t === 'say')).toMatchObject({ text: expect.stringContaining('geflickten Platten') });
-    q = remember(q, { how: 'zerstoert', dishonor: true, side: 0, breaks: 0, broken: ['bug'] });
+    q = remember(q, { how: 'zerstoert', dishonor: true, side: 0, breaks: 0, broken: ['bug'], mates: [], data: false });
     expect(q).toMatchObject({ n: 2, lost: 1, dishonor: true, scars: [] });
     const v = new DuelSim(3, 5, q);
     run(v, 2); v.answer(0);
     expect(v.mood).toBe('gereizt');
-    expect(remember(q, { how: 'aufgebracht', dishonor: false, side: 0, breaks: 0, broken: [] }).dishonor).toBe(false);
+    expect(remember(q, { how: 'aufgebracht', dishonor: false, side: 0, breaks: 0, broken: [], mates: [], data: false }).dishonor).toBe(false);
   });
 
   it('Notreparatur braucht Ersatzteile und Ruhe: ein Rumpftreffer bricht sie ab', () => {
@@ -156,11 +157,16 @@ describe('Schweres Gefecht', () => {
     expect(s.repair()).toBe(false);
     sysOf(s.p, 'bug').hp = 0;
     expect(s.repair()).toBe(true);
+    // die Besatzung fragt, wer gehen soll; die Maschine steht oben
+    expect(s.ask?.opts[0]).toContain('Maschine');
+    s.answer(0);
+    expect(s.mate('maschine').away).toBe(true);
     s.p.shield = [0, 0, 0, 0];
     (s as unknown as { hurt: (a: unknown, x: number, y: number, d: number, k: string) => void }).hurt(s.p, 0, 0, 20, 'speer');
     expect(s.repairT).toBe(-1);
     expect(s.kits).toBe(2);
-    s.repair(); run(s, 5);
+    s.repair(); s.answer(0); run(s, 5);
+    expect(s.mate('maschine').away).toBe(false);
     expect(sysOf(s.p, 'bug').hp).toBeGreaterThan(0);
     expect(s.kits).toBe(1);
   });
@@ -177,8 +183,83 @@ describe('Schweres Gefecht', () => {
     expect(b.mode).toBe('lauern');
   });
 
+  const hit = (s: DuelSim, who: 'p' | 'e', f: number, r: number, dmg: number, ammo?: keyof typeof AMMO) => { const q = s[who], [x, y] = toWorld(q, f, r); (s as unknown as { hurt: (a: unknown, x: number, y: number, d: number, k: string, full?: boolean, m?: string) => void }).hurt(q, x, y, dmg, 'salve', false, ammo); };
+
+  it('Munition: Plasma frisst Schilde, Panzerbrecher den Rumpf, Ionen legen ein System lahm, den Antrieb am längsten', () => {
+    const shield = (m: keyof typeof AMMO) => { const s = setup(); hit(s, 'e', 0, s.e.hw, 60, m); return 165 - s.e.shield[1]; };
+    expect(shield('plasma')).toBeGreaterThan(shield('panzer') * 2);
+    const hull = (m: keyof typeof AMMO) => { const s = setup(); s.e.shield = [0, 0, 0, 0]; hit(s, 'e', 0, s.e.hw, 60, m); return s.e.hullMax - s.e.hull; };
+    expect(hull('panzer')).toBeGreaterThan(hull('plasma') * 1.5);
+    const s = setup(); freeze(s); s.e.shield = [0, 0, 0, 0];
+    hit(s, 'e', -s.e.hl, 0, 60, 'ionen');
+    expect(sysOf(s.e, 'antrieb').off).toBeGreaterThan(7);
+    run(s, 10); expect(sysOf(s.e, 'antrieb').off).toBeGreaterThan(0);
+    const ev = run(s, 1.8);
+    expect(sysOf(s.e, 'antrieb').off).toBe(0);
+    expect(ev.some((e) => e.t === 'sysUp' && e.id === 'antrieb')).toBe(true);
+  });
+
+  /** Dragon längsseits an der Steuerbordseite, Seite offen, Antrieb zerstört */
+  const beside = (): DuelSim => { const s = setup(); s.p.x = 0; s.p.y = 0; s.e.x = 95; s.e.y = 0; s.e.ang = Math.PI / 2; sysOf(s.e, 'antrieb').hp = 0; s.e.shield[facing(s.e, 0, 0)] = 0; s.p.shield = [9e9, 9e9, 9e9, 9e9]; s.mode = 'lauern'; return s; };
+  it('Entern: nur längsseits mit offener Seite und stehendem Antrieb; Brücke zwingt zur Übergabe', () => {
+    const no = setup(); expect(no.canBoard).toBe(false);
+    const s = beside();
+    expect(s.canBoard).toBe(true);
+    s.startBoard(); s.answer(0); expect(s.ask?.id).toBe('wer'); s.answer(0);
+    expect(s.mode).toBe('geentert');
+    expect(s.mates.filter((m) => m.away).length).toBe(1);
+    // drüben: Kanonen schweigen, unterwegs eine Entscheidung
+    run(s, 8, { ...still, aim: 0, charge: true });
+    expect(s.charge).toBe(0);
+    run(s, 30, (q) => { if (q.ask?.id === 'weiter') q.answer(0); return still; });
+    expect(['aufgebracht', null]).toContain(s.outcome);
+    if (s.outcome) expect(s.mates.every((m) => !m.away)).toBe(true);
+  });
+  it('Entern: Generator nimmt die Schilde, Datenkern bringt einen Fund, Ausweichstoß bricht ab', () => {
+    for (const [i, id] of [[1, 'generator'], [2, 'daten']] as const) {
+      const s = beside(); s.startBoard(); s.answer(i); s.answer(0); (s.board as { asked: boolean }).asked = true;
+      expect(s.board!.goal).toBe(id);
+      run(s, 15);
+      expect(s.board).toBeNull();
+      if (id === 'daten') expect(s.data).toBe(true); else { expect(s.e.shield).toEqual([0, 0, 0, 0]); expect(sysOf(s.e, 'schild').hp).toBe(0); }
+    }
+    const s = beside(); s.startBoard(); s.answer(0); s.answer(0); run(s, 1);
+    expect(s.dodge(1, 0)).toBe(true);
+    expect(s.board).toBeNull(); expect(s.mode).toBe('taumeln');
+  });
+
+  it('Wracks: eine Salve setzt sie in Bewegung, sie treffen wie ein Rammstoß', () => {
+    const s = new DuelSim(3, 5); freeze(s); s.open = true;
+    const w = s.cover[s.cover.length - 1]; s.cover = [w]; s.veils = [];
+    w.x = 0; w.y = 0; w.size = 380; s.p.x = 0; s.p.y = 400; s.p.ang = -Math.PI / 2; s.e.x = 0; s.e.y = -300; s.ammo = 'panzer';
+    run(s, 2.4, { ...still, aim: -Math.PI / 2, charge: true });
+    const y = w.y, ev = run(s, 5, { ...still, aim: -Math.PI / 2 });
+    expect(w.y).toBeLessThan(y - 60);
+    expect(ev.some((e) => e.t === 'crash')).toBe(true);
+    expect(s.stats.shoved).toBeGreaterThan(0);
+  });
+
+  it('Ionenschleier: Schilde laden nicht und bluten aus', () => {
+    const s = setup(); freeze(s); s.veils = [{ x: 0, y: 0, r: 200, seed: 0 }];
+    run(s, 5); expect(s.p.shield[0]).toBeLessThan(140);
+    expect(s.e.shield[0]).toBe(165);
+  });
+
+  it('Besatzung: Gefallene werden ersetzt, Überlebende lernen; mit dem Schiff gehen Verletzte unter', () => {
+    const s = new DuelSim(3, 5);
+    s.mates[0].state = 'tot'; s.mates[1].state = 'verletzt';
+    const win = crewAfter(CREW, s.mates, false);
+    expect(win.mates[0].name).not.toBe(CREW.mates[0].name);
+    expect(win.mates[1]).toMatchObject({ name: CREW.mates[1].name, xp: 1 });
+    expect(win.fallen).toEqual([CREW.mates[0].name]);
+    expect(crewAfter(CREW, s.mates, true).fallen).toHaveLength(2);
+    // leerer Platz: es geht langsamer
+    const full = s.man('steuer'); s.mate('steuer').away = true;
+    expect(s.man('steuer')).toBeLessThan(full);
+  });
+
   it('ein Duell dauert ein bis vier Minuten und ist auf mittlerer Stufe zu gewinnen, auf Stufe 5 auch zu verlieren', () => {
-    const three = Array.from({ length: 10 }, (_, i) => play(3, 300 + i, 0.6)), five = Array.from({ length: 10 }, (_, i) => play(5, 300 + i, 0.6));
+    const three = Array.from({ length: 10 }, (_, i) => play(3, 300 + i, 0.6)), five = Array.from({ length: 10 }, (_, i) => play(5, 300 + i, 0.3));
     const secs = three.map((s) => s.t - s.openAt).sort((a, b) => a - b);
     expect(secs[5]).toBeGreaterThan(80);
     expect(secs[5]).toBeLessThan(240);

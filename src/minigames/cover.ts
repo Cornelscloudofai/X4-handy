@@ -72,6 +72,8 @@ export interface Wreck {
   piece?: WreckPiece;
   /** noch nicht fest: gerade weggesprengt und über einem Schiff – hält nichts auf, bis dort frei ist */
   ghost?: boolean;
+  /** wird im Gefecht angestoßen und dreht sich: erst nach größerer Drehung (rad) neu belichten */
+  soft?: number;
 }
 
 /** Bruchstück: Rumpfteil mit Schäden (cv), glühende Bruchkanten (glow, kühlen ab), Fahrt und Brandherde */
@@ -292,7 +294,7 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
   const sil = pc || !parts.includes('shade') ? null : silhouette(src, '#000', 6);
   if (sil) {
     const K = 128 / S; // Schatten ist weich: geringe Auflösung genügt
-    if (!c.shade || Math.abs(c.shadeRot - rot) > 0.03 || c.shadeK !== K) {
+    if (!c.shade || Math.abs(c.shadeRot - rot) > (w.soft ?? 0.03) || c.shadeK !== K) {
       const span = S * (SHADE_LEN + 1 + SHADE_OPEN) * 1.1, n = Math.ceil(span * 2 * K);
       const cv = c.shade ?? document.createElement('canvas');
       cv.width = cv.height = n;
@@ -320,7 +322,7 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
   //    gedämpft, damit es zwischen Staub und Nebel liegt und nicht aufgeklebt wirkt
   const want = Math.min(1400, Math.max(64, Math.ceil(S * z * 2)));
   const px = Math.pow(2, Math.ceil(Math.log2(want) * 2) / 2) | 0; // Stufen (Faktor √2), damit Zoomen nicht ständig neu rechnet
-  if (body && (c.litPx !== px || Math.abs(c.litRot - rot) > (pc ? 0.04 : 0.01))) {
+  if (body && (c.litPx !== px || Math.abs(c.litRot - rot) > (pc ? 0.04 : w.soft ?? 0.01))) {
     const cv = c.lit;
     cv.width = px; cv.height = px;
     const g = cv.getContext('2d')!;

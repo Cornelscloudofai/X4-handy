@@ -48,7 +48,7 @@ mehrere Gegner, weitere Fraktionen, Entern und der Rivale dazu.
 Bausteine 1 bis 7 sind in einfacher Form enthalten. Alle Werte stehen oben in `duelSim.ts` (Stufen in `LV`). Noch nicht
 geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge des Innehaltens).
 
-## Ausbaustufen (Vorschlag 22.12.2026; 1 ist gebaut)
+## Ausbaustufen (22.12.2026; 1 bis 5 sind gebaut, 6 ist vorgemerkt)
 
 1. **Sie liest dich:** Ausweichseite, Finten, Gedächtnis über Gefechte hinweg. Gebaut.
 2. **Entern:** Sind Antrieb und Schildseite ausgefallen, anlegen und ein Kommando übersetzen: Brücke (Übergabe), Generator

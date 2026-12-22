@@ -6,6 +6,9 @@ Gesammelte Wünsche, die noch umgesetzt werden sollen (neueste oben).
 
 - Zweite Spielweise neben dem heutigen Kampf: ein bis drei Gegner, schwere Salven, Schildseiten, Schäden auf beiden Seiten.
   Entwurf und Messung in `docs/schweres-gefecht.md`.
+- **Vorgemerkt: weitere Gegner mit eigener Handschrift.** Xenon P (antwortet nicht auf Funk, lässt sich nicht unterbrechen,
+  kennt keine Übergabe), Piratenfregatte (feilscht, flieht früh, nimmt Lösegeld), Kha’ak-Korvette (Strahl statt Salven, will
+  auf Abstand gehalten werden), später zwei gegen einen. Jeder mit eigenem Gedächtnis wie die Richtmaß.
 
 ## Sechs Ideen mit mehr Tiefe (vorgemerkt, 22.12.2026; vorher gegen den Code geprüft)
 

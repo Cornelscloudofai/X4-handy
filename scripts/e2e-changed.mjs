@@ -40,7 +40,7 @@ const S = {
 const RULES = [
   // Kampf und Simulator
   // Kampflogik und -werte: die Kampfprüfung genügt (Kulissen, Querformat, Raptor nur bei eigenen Dateien)
-  [/^src\/minigames\/(shooter|duel|duelSim|capital|gestures|shooterData|cover|flightSchool|hullMask|specialIcons|missions|records|tunePanel)\.ts$|^src\/render\/engineFx\.ts$/, ['mg390']],
+  [/^src\/minigames\/(shooter|duel|duelSim|duelCrew|duelMemory|capital|gestures|shooterData|cover|flightSchool|hullMask|specialIcons|missions|records|tunePanel)\.ts$|^src\/render\/engineFx\.ts$/, ['mg390']],
   [/^src\/minigames\/battleBg\.ts$|^src\/render\/(sceneBg|bgImages)\.ts$/, ['battleBg']],
   [/^src\/minigames\/(host|common|menuInfo)\.ts$|^src\/ui\/simView\.ts$/, ['mg390', 'mg360', 'quer']],
   [/^src\/ui\/hudScale\.ts$/, ['quer']],

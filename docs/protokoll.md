@@ -51,6 +51,21 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Duell: Besatzung, Entern, Munition, Schlachtfeld
+**Was:** (1) Vier Leute mit Namen an Geschützen, Maschine, Steuer und Funk. Rumpftreffer verletzen, wer dort arbeitet; ein
+zweiter Treffer kann töten. Überlebende werden erfahrener, Gefallene ersetzt. Zum Flicken schickt man jemanden, der Platz
+bleibt so lange leer. Ohne Funk sind Art des Angriffs, Finten und Vorhalt nicht mehr zu erkennen. (2) Entern: Antrieb still,
+ihre Seite offen, langsam längsseits. Brücke (Übergabe, umso zäher, je heiler das Schiff), Generator (Schilde bleiben unten)
+oder Datenkern (fünf Funde, auf der Spielseite gesammelt), unterwegs die Frage „Sprengen oder zurück“. (3) Munition: Plasma,
+Panzerbrecher, Ionen (System setzt 8 s aus, der Antrieb 11 s). (4) Salven setzen Wracks in Bewegung, sie treffen wie ein
+Rammstoß; zwei Ionenschleier: sie verliert dort ihr Ziel, dafür laden keine Schilde.
+**Warum:** Nutzer: „Ja setze Punkt 1-4 um, merke dir 5 vor“.
+**Weg:** Fragen der eigenen Besatzung laufen über dieselbe Tafel wie der Funk, die Zeit steht dabei fast. Alles Neue ist nur
+sichtbar, wenn es gerade geht (Entern) oder etwas fehlt (Flicken). Zeichenroutinen auf Wunsch ohne Browser geprüft:
+Attrappe der Zeichenfläche, 150 Lagen, dabei Tasten auf Überlappung und Texte auf Lücken untersucht. Testspieler, der Ionen
+nutzt, entert in gut jedem zweiten Gefecht; im Mittel 114 bis 173 s.
+**Offen:** Texte der Datenkerne sind vorläufig, bis die Herkunft der Hegemonie entschieden ist.
+
 ## 2026-12-22 – Die Richtmaß lernt und erinnert sich
 **Was:** Im Gefecht merkt sie sich, zu welcher Seite der Schusslinie man ausweicht. Nach zwei gleichen Ausweichstößen hält
 sie mit den letzten zwei Rohren dorthin vor (gestrichelte Linien); wer dann zur anderen Seite stößt, führt sie in die Irre

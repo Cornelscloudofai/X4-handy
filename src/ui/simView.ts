@@ -6,6 +6,7 @@ import { MINI_INFO, MINI_KINDS, dailyOpts, goalsOf, mutatorsOf, type MiniKind } 
 import { SHIPS, controlMode, loadout, loadoutLabel } from '../minigames/loadout';
 import { MISSIONS, MISSION_IDS, recordKey, type Mission } from '../minigames/missions';
 import { duelPast } from '../minigames/duelMemory';
+import { DATA, JOB_DOES, JOB_NAME } from '../minigames/duelCrew';
 import { modState } from '../minigames/mods';
 import { SCHOOL_CTRLS, SCHOOL_NAME, SCHOOL_SUB, fmtTime, schoolBest, schoolDone } from '../minigames/flightSchool';
 import { musicFx } from '../audio/rhythm';
@@ -13,6 +14,15 @@ import { UNLOCK, best, bestPoints, dailyBest, hasBadge, totalStars, unlocked } f
 import { esc } from './dom';
 import { icon } from './icons';
 import { artPic, artStyle } from './menuArt';
+
+/** Seite des Duells: Besatzung mit Erfahrung, Gefallene, Funde aus den Datenkernen */
+function duelHtml(): string {
+  const q = duelPast(), xp = (n: number) => (n ? `${n} ${n === 1 ? 'Gefecht' : 'Gefechte'} überstanden${n >= 3 ? ' (eingespielt)' : ''}` : 'neu an Bord');
+  const crew = `<div class="section"><h3>Besatzung</h3><div class="box rows">${q.crew.mates.map((m) => `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${esc(m.name)}</div><div class="sub">${JOB_NAME[m.job]}: ${JOB_DOES[m.job]}</div></div><span class="small muted">${xp(m.xp)}</span></div>`).join('')}</div>
+    ${q.crew.fallen.length ? `<p class="small muted" style="margin:8px 0 0">Gefallen: ${q.crew.fallen.map(esc).join(', ')}</p>` : ''}</div>`;
+  const n = Math.min(q.data, DATA.length);
+  return crew + (n ? `<div class="section"><h3>Aus ihren Datenkernen · ${n} von ${DATA.length}</h3><div class="box rows">${DATA.slice(0, n).map((d) => `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${esc(d.title)}</div><div class="sub wrap">${esc(d.text)}</div></div></div>`).join('')}</div></div>` : '');
+}
 
 /** Bilanz gegen die Richtmaß, sobald es eine gibt */
 const duelLine = (): string => { const q = duelPast(); return q.n ? `<div class="sub">${q.n} ${q.n === 1 ? 'Begegnung' : 'Begegnungen'}, ${q.won} gewonnen${q.lost ? ` · sie fliegt Rumpf ${q.lost + 1}` : ''}</div>` : ''; };
@@ -133,5 +143,5 @@ export function simGameHtml(m: SimGame): { title: string; eyebrow: string; body:
   const goals = !escort ? '' : `<div class="section"><h3>Abzeichen</h3><div class="box rows">${goalsOf(kind).map((g) => `<div class="row sim-goal ${hasBadge(kind, g.id) ? 'got' : ''}">${icon(hasBadge(kind, g.id) ? 'check' : 'star', 18)}<div class="grow"><div class="sub wrap">${esc(g.text)}</div></div></div>`).join('')}</div></div>`;
   const music = kind === 'gas' ? `<div class="section"><h3>Musik-Effekte</h3><div class="segment">${([true, false] as const).map((on) => `<button class="${musicFx() === on ? 'on' : ''}" ${act('mg-musicfx', { on: on ? '1' : '0' })}>${on ? 'An' : 'Aus'}</button>`).join('')}</div>
     <p class="small muted" style="margin:8px 0 0">Gasflocken glitzern auf dem Schlag, der Nebel atmet mit dem Bass, im kräftigen Teil ein Lichtschauer.</p></div>` : '';
-  return { title, eyebrow: `Simulator · ${kind === 'duell' ? 'Prototyp' : combat ? 'Einsatz' : 'Arbeit'}`, body: hero + sides + levels + start + ship + modes + music + goals };
+  return { title, eyebrow: `Simulator · ${kind === 'duell' ? 'Prototyp' : combat ? 'Einsatz' : 'Arbeit'}`, body: hero + sides + levels + start + (kind === 'duell' ? duelHtml() : '') + ship + modes + music + goals };
 }
