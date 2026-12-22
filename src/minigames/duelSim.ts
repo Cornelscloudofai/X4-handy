@@ -5,6 +5,7 @@
  * Winkel: ang zeigt, wohin der Bug weist (0 = rechts, y nach unten); im Schiff gilt vorn (f) und rechts (r).
  */
 import { clamp, rng, type Level } from './common';
+import { NO_PAST, type DuelPast } from './duelMemory';
 import { coverHit, makeWreck, pushOut, type Wreck } from './cover';
 
 export type Who = 'p' | 'e';
@@ -43,6 +44,8 @@ export interface Act {
   /** Zielrichtung (rad); ab lock steht sie fest */ aim: number; locked: boolean;
   /** Schaden, der bis zum Auslösen einging (genug davon unterbricht) */ taken: number;
   /** Breitseite: feuernde Seite; Ablauf nach dem Auslösen */ side: Side; fired: number; next: number; run: number;
+  /** sie rechnet mit einem Ausweichstoß zu dieser Seite der Schusslinie (−1, 1) und hält die letzten Rohre dorthin vor; 0: nein */ guess: number; /** Ort des Spielers, als das Ziel feststand */ at?: [number, number];
+  /** nur angetäuscht: soll die Salve des Spielers herauslocken */ feint: boolean;
 }
 
 export type Mode = 'anflug' | 'lauern' | 'angriff' | 'erholen' | 'loesen' | 'taumeln' | 'flucht' | 'ergeben' | 'tot';
@@ -56,6 +59,7 @@ export type DEvent =
   | { t: 'sideDown'; who: Who; side: Side }
   | { t: 'sysDown' | 'sysUp'; who: Who; id: SysId }
   | { t: 'windup' | 'lock' | 'interrupt'; act: ActKind }
+  | { t: 'feint' }
   | { t: 'launch'; x: number; y: number; ang: number }
   | { t: 'torpDead'; x: number; y: number }
   | { t: 'crash'; x: number; y: number; v: number }
@@ -73,13 +77,13 @@ export interface Ask { id: AskId; left: number; max: number; text: string; opts:
 /** Eingabe des Spielers: linker Stick (Schub in Weltrichtung), rechter Stick (Bug; charge = im Feuerring) */
 export interface DInput { mx: number; my: number; aim: number | null; charge: boolean }
 
-/** Werte je Stufe: Vorwarnzeit, Schaden und Zähigkeit des Gegners, Pausen zwischen Angriffen, Ausweichen, Torpedos je Abschuss */
-const LV: Record<Level, { warn: number; dmg: number; hull: number; pause: number; dodge: number; torps: number }> = {
-  1: { warn: 1.35, dmg: 0.7, hull: 0.8, pause: 1.35, dodge: 0.1, torps: 1 },
-  2: { warn: 1.15, dmg: 0.85, hull: 0.9, pause: 1.15, dodge: 0.22, torps: 1 },
-  3: { warn: 1, dmg: 1, hull: 1, pause: 1, dodge: 0.34, torps: 2 },
-  4: { warn: 0.88, dmg: 1.15, hull: 1.12, pause: 0.85, dodge: 0.46, torps: 2 },
-  5: { warn: 0.78, dmg: 1.3, hull: 1.25, pause: 0.7, dodge: 0.56, torps: 3 },
+/** Werte je Stufe: Vorwarnzeit, Schaden und Zähigkeit des Gegners, Pausen zwischen Angriffen, Ausweichen, Torpedos je Abschuss, Anteil der Finten */
+const LV: Record<Level, { warn: number; dmg: number; hull: number; pause: number; dodge: number; torps: number; feint: number }> = {
+  1: { warn: 1.35, dmg: 0.7, hull: 0.8, pause: 1.35, dodge: 0.1, torps: 1, feint: 0 },
+  2: { warn: 1.15, dmg: 0.85, hull: 0.9, pause: 1.15, dodge: 0.22, torps: 1, feint: 0.2 },
+  3: { warn: 1, dmg: 1, hull: 1, pause: 1, dodge: 0.34, torps: 2, feint: 0.35 },
+  4: { warn: 0.88, dmg: 1.15, hull: 1.12, pause: 0.85, dodge: 0.46, torps: 2, feint: 0.45 },
+  5: { warn: 0.78, dmg: 1.3, hull: 1.25, pause: 0.7, dodge: 0.56, torps: 3, feint: 0.55 },
 };
 const WARN: Record<ActKind, number> = { speer: 1.7, breitseite: 1.6, torpedo: 1.4, rammen: 2 };
 /** letzter Teil der Vorwarnung: das Ziel steht fest – jetzt ausweichen */
@@ -91,6 +95,8 @@ export const CHARGE_T = 1.8, RELOAD_T = 2.1, MIN_CHARGE = 0.35, REPAIR_T = 4.5;
 const GUN_DMG = 22, FULL_BONUS = 1.25, BOLT_V = 880, SPEER_V = 600, PLASMA_V = 330;
 const DODGE_V = 250, DODGE_CD = 5.5;
 export const ARENA = 1500;
+/** so weit seitlich hält sie mit den letzten zwei Rohren vor, wenn sie die Ausweichseite kennt (später und früher Stoß) */
+const GUESS_AT = [130, 200];
 /** Kanonen der Dragon: Versatz quer zum Bug (Anteile der Bildgröße) in Feuerreihenfolge, von außen nach innen */
 const GUNS_P = [-0.181, 0.181, -0.154, 0.154, -0.111, 0.111];
 /** Bugkanonen der Korvette (Bildanteile, Mitte = 0) */
@@ -151,7 +157,18 @@ const SAY = {
   ergeben: 'Richtmaß stellt das Feuer ein. Einundvierzig Leute an Bord. Ich übergebe das Schiff.',
   verrat: 'Er schießt weiter. Dann eben bis zum Ende.',
   treffer: 'Das saß. Weiter so, nachladen.',
+  liest: 'Er weicht immer zur selben Seite aus. Bugkanonen: letzte zwei Rohre vorhalten.',
+  finte: 'Eine Finte! Sie wollte nur unsere Salve sehen. Jetzt kommt sie richtig.',
+  verlesen: 'Sie hat auf die falsche Seite gehalten!',
 } as const;
+/** Anruf bei einem Wiedersehen, je nachdem, wie das letzte Gefecht ausging */
+const AGAIN: Record<Outcome | 'verrat', string> = {
+  zerstoert: 'Hegemonie-Korvette Richtmaß, neuer Rumpf, gleicher Name. Die Kapsel hat mich vier Tage nach dem letzten Mal aufgelesen. Kennung, sofort.',
+  aufgebracht: 'Hier Richtmaß. Alle einundvierzig sind nach dem Austausch zurück an Bord. Das vergesse ich nicht. Den Befehl aber auch nicht. Kennung?',
+  entkommen: 'Hier Richtmaß. Sie erkennen die geflickten Platten. Heute ist der Sprungantrieb kalt, ich bleibe. Kennung?',
+  verloren: 'Hier Richtmaß. Wieder eine Dragon, wieder dieser Kurs. Die letzte treibt noch keine zwei Kilometer von hier. Kennung?',
+  verrat: 'Richtmaß an Dragon. Sie haben auf ein Schiff geschossen, das sich ergeben hatte. Heute gibt es keine Übergabe.',
+};
 
 export class DuelSim {
   p: DuelShip; e: DuelShip;
@@ -168,19 +185,24 @@ export class DuelSim {
   /** Gefecht begonnen (erster Schuss); Sprungladung des Gegners 0 … 1 */
   open = false; openAt = 0; jump = 0;
   outcome: Outcome | null = null; endT = 0; done = false;
-  stats = { salvos: 0, hits: 0, full: 0, breaks: 0, taken: 0, dodged: 0, dealt: 0, broken: 0 };
+  stats = { salvos: 0, hits: 0, full: 0, breaks: 0, taken: 0, dodged: 0, dealt: 0, broken: 0, fooled: 0, feints: 0 };
+  /** Gewohnheit beim Ausweichen: Seite der Schusslinie (−1 … 1) und wie oft beobachtet */
+  habit = { side: 0, n: 0 };
   /** Kapitulation missachtet */
   dishonor = false;
 
   private r: () => number; private L; private volley = 0; private hitVolleys = new Set<number>();
   private modeT = 0; private pause = 3; private orbit = 1; private orbitT = 6; private hold: Side = 0; private holdT = 0; private last: ActKind | null = null; private torpLeft = 6;
-  private looseCd = 12; private finale = false; private eFix = false; private said = new Set<string>(); private sayT = -9; private pd = 0; private wasCharged = false; private sureT = -1; private nearT = 0; private blind = 0; private idleT = 9;
+  private looseCd = 12; private finale = false; private eFix = false; private said = new Set<string>(); private sayT = -9; private pd = 0; private wasCharged = false; private sureT = -1; private nearT = 0; private blind = 0; private idleT = 9; private justFeint = false;
 
-  constructor(public level: Level, seed: number) {
+  constructor(public level: Level, seed: number, readonly past: DuelPast = NO_PAST) {
+    // was sie vom letzten Mal weiß, gilt noch, aber nicht mehr ganz so sicher
+    this.habit.side = past.side * 0.75; this.habit.n = past.n && Math.abs(past.side) > 0.6 ? 1 : 0;
     this.r = rng(seed ^ 0x51ab);
     this.L = LV[level];
     this.p = ship('p', { size: 200, hl: 0.42, hw: 0.17, mass: 1, accel: 120, vmax: 135, turn: 1.45, shMax: 150, hull: 700, sysHp: 130, at: { bug: [0.5, 0.2], turmL: [0.4, 0.5], turmR: [0.6, 0.5], antrieb: [0.5, 0.82], schild: [0.5, 0.52] } });
     this.e = ship('e', { size: 215, hl: 0.47, hw: 0.14, mass: 1.25, accel: 95, vmax: 112, turn: 1.0, shMax: 165, hull: 1650 * this.L.hull, sysHp: 210, at: { bug: [0.5, 0.17], turmL: [0.43, 0.5], turmR: [0.57, 0.5], antrieb: [0.5, 0.9], schild: [0.5, 0.56] } });
+    for (const id of past.scars) { const q = sysOf(this.e, id); q.hp = q.max * 0.75; }
     this.p.y = 620; this.e.y = -620; this.e.ang = Math.PI / 2;
     // drei große Wracks abseits der Mitte: Deckung und Blickfang
     const a0 = this.r() * Math.PI * 2;
@@ -212,8 +234,26 @@ export class DuelSim {
     if (l < 0.2) { const a = Math.atan2(this.e.y - p.y, this.e.x - p.x) + Math.PI / 2, s = p.vx * Math.cos(a) + p.vy * Math.sin(a) >= 0 ? 1 : -1; mx = Math.cos(a) * s; my = Math.sin(a) * s; l = 1; }
     this.burst(p, mx / l, my / l, DODGE_V * (alive(p, 'antrieb') ? 1 : 0.6));
     p.burstCd = this.dodgeCd;
+    this.learn(mx / l, my / l);
     return true;
   }
+  /** sie beobachtet, zu welcher Seite der Schusslinie man einem Angriff ausweicht */
+  private learn(dx: number, dy: number): void {
+    const a = this.act;
+    if (!a || (a.kind !== 'speer' && a.kind !== 'rammen') || a.fired >= 4) return;
+    const c = Math.cos(a.aim) * dy - Math.sin(a.aim) * dx;
+    if (Math.abs(c) < 0.35) return;
+    const s = Math.sign(c), h = this.habit;
+    if (a.guess && s !== a.guess) { this.stats.fooled++; a.guess = 2 * a.guess; }
+    h.side = h.side * 0.5 + s * 0.5; h.n++;
+  }
+  /** Richtung, in die Rohr i (0, 1) vorhält, von der Mündung (x, y) aus */
+  guessAng(a: Act, i: number, x: number, y: number): number {
+    const [px, py] = a.at ?? [this.p.x, this.p.y], w = Math.sign(a.guess) * GUESS_AT[i];
+    return Math.atan2(py + Math.cos(a.aim) * w - y, px - Math.sin(a.aim) * w - x);
+  }
+  /** Seite, mit der sie rechnet (0: noch nicht durchschaut) */
+  private get reads(): number { const h = this.habit; return h.n >= 2 && Math.abs(h.side) > 0.6 ? Math.sign(h.side) : 0; }
   private burst(s: DuelShip, dx: number, dy: number, v: number): void {
     s.vx += dx * v; s.vy += dy * v; s.burst = 0.45;
     this.events.push({ t: 'dodge', who: s.who, x: s.x, y: s.y, dx, dy });
@@ -236,7 +276,7 @@ export class DuelSim {
     else if (i === 0) this.end('aufgebracht');
     else this.betray();
   }
-  private reply(m: Mood): void { this.mood = m; this.say(m, 'e'); this.nearT = 0; }
+  private reply(m: Mood): void { if (this.past.dishonor) m = 'gereizt'; this.mood = m; this.say(m, 'e'); this.nearT = 0; }
   private betray(): void {
     if (this.dishonor || this.mode !== 'ergeben') return;
     this.dishonor = true; this.ask = null; this.mood = 'gereizt'; this.say('verrat', 'e', true);
@@ -273,8 +313,10 @@ export class DuelSim {
 
   private updateAsk(dt: number): void {
     if (this.mode === 'anflug' && !this.said.has('anruf') && this.t > 1.6) {
-      this.say('anruf', 'e', true);
-      this.ask = { id: 'anruf', left: 9, max: 9, text: SAY.anruf, opts: ['Kennung durchgeben', '„Räumen Sie den Kurs.“'] };
+      const q = this.past, text = q.dishonor ? AGAIN.verrat : q.last ? AGAIN[q.last] : SAY.anruf;
+      this.said.add('anruf'); this.sayT = this.t;
+      this.events.push({ t: 'say', from: 'e', text, hot: true });
+      this.ask = { id: 'anruf', left: 9, max: 9, text, opts: ['Kennung durchgeben', '„Räumen Sie den Kurs.“'] };
       this.events.push({ t: 'ask', id: 'anruf' });
     }
     const a = this.ask;
@@ -626,7 +668,9 @@ export class DuelSim {
     if (!this.over && !this.dishonor && this.mode !== 'angriff' && (bare || (!this.finale && e.hull < e.hullMax * 0.3))) {
       this.finale = true;
       const wrecked = e.sys.filter((q) => q.hp <= 0).length, x = this.r();
-      if (bare || (this.mood === 'respekt' ? x < 0.35 + 0.2 * wrecked : this.mood === 'offen' ? x < 0.15 + 0.12 * wrecked : false)) {
+      // wer ihre Leute das letzte Mal zurückgeschickt hat, dem ergibt sie sich eher
+      const trust = this.past.last === 'aufgebracht' ? 0.2 : 0;
+      if (bare || (this.mood === 'respekt' ? x < 0.35 + trust + 0.2 * wrecked : this.mood === 'offen' ? x < 0.15 + trust + 0.12 * wrecked : false)) {
         this.set('ergeben'); this.act = null; this.say('ergeben', 'e', true);
         this.ask = { id: 'ergeben', left: 9, max: 9, text: SAY.ergeben, opts: ['Übergabe annehmen', 'Weiterfeuern'] };
         this.events.push({ t: 'ask', id: 'ergeben' });
@@ -712,10 +756,25 @@ export class DuelSim {
     const L = alive(e, 'turmL'), R = alive(e, 'turmR'), rel = wrap(brg - e.ang);
     const side: Side = !L ? 1 : !R ? 3 : rel > 0 ? 1 : 3;
     this.last = kind;
-    this.act = { kind, t: 0, dur: WARN[kind] * this.L.warn, aim: brg, locked: false, taken: 0, side, fired: 0, next: 0, run: 0 };
+    // wer sie zweimal unterbrochen hat, bekommt Finten zu sehen (nie zwei nacheinander)
+    const sly = this.stats.breaks >= 2 || this.past.breaks >= 3, feint = sly && !this.justFeint && (kind === 'speer' || kind === 'breitseite') && this.r() < this.L.feint;
+    this.justFeint = feint;
+    this.begin(kind, brg, side, 1, feint);
+    if (kind === 'rammen') this.say('rammen', 'e', true);
+  }
+  private begin(kind: ActKind, aim: number, side: Side, k: number, feint = false): void {
+    const guess = kind === 'speer' && !feint ? this.reads : 0;
+    this.act = { kind, t: 0, dur: WARN[kind] * this.L.warn * k, aim, locked: false, taken: 0, side, fired: 0, next: 0, run: 0, guess, feint };
     this.set('angriff');
     this.events.push({ t: 'windup', act: kind });
-    if (kind === 'rammen') this.say('rammen', 'e', true);
+    if (guess) this.say('liest', 'e', true);
+  }
+  /** Finte: bricht ab; ist die Salve des Spielers draußen, folgt sofort der echte Angriff mit kurzer Vorwarnung */
+  private unmask(brg: number): void {
+    const bait = this.reload > 0 || this.queue.length > 0;
+    this.stats.feints++; this.events.push({ t: 'feint' });
+    this.act = null;
+    if (bait && alive(this.e, 'bug')) { this.say('finte', 'crew', true); this.begin('speer', brg, 0, 0.72); } else { this.set('lauern'); this.pause = 0.9 * this.L.pause; }
   }
 
   private runAct(dt: number, d: number, brg: number): void {
@@ -724,9 +783,9 @@ export class DuelSim {
     if (!a.run) {
       // Ankündigung: Schiff und Rohre richten sich ein; ein schwerer Treffer bringt sie aus dem Tritt
       a.t += dt;
-      if (a.taken >= BREAK_DMG) { this.stagger(); return; }
+      if (a.feint) { if (a.t > a.dur * 0.62) { this.unmask(brg); return; } } else if (a.taken >= BREAK_DMG) { this.stagger(); return; }
       if (!a.locked) a.aim = a.kind === 'speer' ? this.lead(e, p, SPEER_V, 0.85) : a.kind === 'rammen' ? this.lead(e, p, 420, 0.7) : a.kind === 'breitseite' ? this.lead(e, p, PLASMA_V, 0.6) : brg;
-      if (!a.locked && a.t >= a.dur - LOCK[a.kind] && LOCK[a.kind] > 0) { a.locked = true; this.events.push({ t: 'lock', act: a.kind }); }
+      if (!a.locked && a.t >= a.dur - LOCK[a.kind] && LOCK[a.kind] > 0) { a.locked = true; a.at = [p.x, p.y]; this.events.push({ t: 'lock', act: a.kind }); }
       const want = a.kind === 'breitseite' ? a.aim - SIDE_ANG[a.side] : a.aim;
       this.steer(e, want, eng * (a.locked ? 0.5 : 1.35), dt);
       if (a.kind === 'speer' || a.kind === 'rammen') e.push += (a.kind === 'rammen' ? 1.3 * (a.t / a.dur) : 0.1) * dt;
@@ -741,12 +800,13 @@ export class DuelSim {
       while (a.fired < 4 && a.run >= a.fired * 0.13) {
         const [u, v] = GUNS_E[a.fired], [x, y] = toWorld(e, e.size * v, e.size * u);
         // Rohre nehmen den Rest zwischen Bug und Ziel mit, aber nur ein paar Grad
-        const ang = clampTo(a.aim, e.ang, 0.14);
+        // durchschaut: die letzten zwei Rohre zielen dorthin, wo er nach dem Ausweichen wäre
+        const ang = a.guess && a.fired >= 2 ? this.guessAng(a, a.fired - 2, x, y) : clampTo(a.aim, e.ang, 0.14);
         this.eShot('speer', x, y, ang, SPEER_V, 50, 1.5);
         e.vx -= Math.cos(ang) * 6; e.vy -= Math.sin(ang) * 6;
         a.fired++;
       }
-      if (a.fired >= 4 && a.run > 0.6) this.finishAct();
+      if (a.fired >= 4 && a.run > 0.6) { const fooled = Math.abs(a.guess) === 2; this.finishAct(); if (fooled) { this.pause += 1.5; this.say('verlesen', 'crew', true); } }
     } else if (a.kind === 'breitseite') {
       // zwei Fächer aus Plasma, der zweite versetzt: in die Lücke, oder aus dem Winkel zum Bug oder Heck
       const n = 5, wave = Math.floor(a.fired / n), ts = TURRETS_E.filter((q) => q.sys === (a.side === 1 ? 'turmR' : 'turmL'));

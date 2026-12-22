@@ -48,6 +48,20 @@ mehrere Gegner, weitere Fraktionen, Entern und der Rivale dazu.
 Bausteine 1 bis 7 sind in einfacher Form enthalten. Alle Werte stehen oben in `duelSim.ts` (Stufen in `LV`). Noch nicht
 geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge des Innehaltens).
 
+## Ausbaustufen (Vorschlag 22.12.2026; 1 ist gebaut)
+
+1. **Sie liest dich:** Ausweichseite, Finten, Gedächtnis über Gefechte hinweg. Gebaut.
+2. **Entern:** Sind Antrieb und Schildseite ausgefallen, anlegen und ein Kommando übersetzen: Brücke (Übergabe), Generator
+   oder Datenkern (Spur zur Hegemonie). Der eigene Rumpf liegt solange still. Verbindet sich mit der Kampagne.
+3. **Eigene Besatzung:** vier Leute mit Namen an Geschützen, Maschine, Steuer, Funk. Ein Rumpftreffer kann jemanden
+   ausfallen lassen; wer bleibt, wird besser. Notreparatur heißt dann: wen schickst du hin?
+4. **Munition für die Salve:** Plasma (Schild), Panzerbrecher (Rumpf, schwach gegen Schild), Ionen (System setzt aus).
+   Wahl beim Laden, damit die Salve noch mehr Entscheidung wird.
+5. **Schlachtfeld:** Ionenschleier (Schilde laden nicht, Ziellinien verschwinden), Wracks, die man mit einer Salve in
+   Bewegung setzt, Trümmer der Stille Werft.
+6. **Weitere Gegner mit eigener Handschrift:** Xenon P (keine Funkantwort, unterbricht nie), Piratenfregatte (feilscht,
+   flieht früh), Kha’ak-Korvette (Strahl statt Salven), später zwei gegen einen.
+
 ## Offen
 
 - Eigenes Schiff: Korvette als Maßstab (Empfehlung), oder auch Jäger und Zerstörer?

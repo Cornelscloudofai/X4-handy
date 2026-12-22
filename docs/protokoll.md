@@ -51,6 +51,18 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Die Richtmaß lernt und erinnert sich
+**Was:** Im Gefecht merkt sie sich, zu welcher Seite der Schusslinie man ausweicht. Nach zwei gleichen Ausweichstößen hält
+sie mit den letzten zwei Rohren dorthin vor (gestrichelte Linien); wer dann zur anderen Seite stößt, führt sie in die Irre
+und gewinnt Zeit. Wer sie zweimal unterbrochen hat, bekommt Finten zu sehen (Leuchten flackert); ist die eigene Salve
+draußen, kommt der echte Angriff mit kurzer Vorwarnung. Zwischen den Gefechten (Browserspeicher) merkt sie sich Ausgang,
+Gewohnheit, geflickte Schäden, Rumpfnummer und ob man auf sie geschossen hat, als sie sich ergeben hatte.
+**Warum:** Nutzer: „Wie können wir das vertiefen“. Tiefe entsteht aus einem Gegenüber, das man lesen und täuschen kann.
+**Weg:** `duelMemory.ts` (Gedächtnis), Lernen in `duelSim.ts`. Auf Wunsch keine Browserprüfung: Regeln per Test, die
+Zeichenroutinen einmal gegen eine Attrappe der Zeichenfläche laufen lassen.
+**Gelernt:** Vorhalten nach festem Winkel ging daneben; gezielt wird jetzt auf den Ort, an dem der Spieler beim
+Festlegen des Ziels stand, plus gemessene Weite eines Ausweichstoßes.
+
 ## 2026-12-22 – Duell ruckelte: Wrackschatten auf die Grafikkarte
 **Was:** Das Schwere Gefecht läuft flüssig, der normale Kampf mit Wracks im Bild wird ebenfalls entlastet.
 **Warum:** Nutzer: „extrem ruckelig“, nicht testbar.

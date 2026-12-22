@@ -5,6 +5,7 @@ import type { Level } from '../minigames/common';
 import { MINI_INFO, MINI_KINDS, dailyOpts, goalsOf, mutatorsOf, type MiniKind } from '../minigames/host';
 import { SHIPS, controlMode, loadout, loadoutLabel } from '../minigames/loadout';
 import { MISSIONS, MISSION_IDS, recordKey, type Mission } from '../minigames/missions';
+import { duelPast } from '../minigames/duelMemory';
 import { modState } from '../minigames/mods';
 import { SCHOOL_CTRLS, SCHOOL_NAME, SCHOOL_SUB, fmtTime, schoolBest, schoolDone } from '../minigames/flightSchool';
 import { musicFx } from '../audio/rhythm';
@@ -12,6 +13,9 @@ import { UNLOCK, best, bestPoints, dailyBest, hasBadge, totalStars, unlocked } f
 import { esc } from './dom';
 import { icon } from './icons';
 import { artPic, artStyle } from './menuArt';
+
+/** Bilanz gegen die Richtmaß, sobald es eine gibt */
+const duelLine = (): string => { const q = duelPast(); return q.n ? `<div class="sub">${q.n} ${q.n === 1 ? 'Begegnung' : 'Begegnungen'}, ${q.won} gewonnen${q.lost ? ` · sie fliegt Rumpf ${q.lost + 1}` : ''}</div>` : ''; };
 
 const act = (a: string, data: Record<string, string | number> = {}) =>
   `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
@@ -86,7 +90,7 @@ export function simHomeHtml(m: SimHome): string {
     <p class="small muted" style="margin:10px 0 0">Antippen öffnet die Spielseite mit Stufe, Rekorden und Abzeichen. Mit Sternen schaltest du je Spiel Stufe 4 und 5 frei.</p></div>`;
   const ship = SHIPS[loadout().ship];
   const combat = `<div class="section"><h3>Dein Schiff</h3><div class="box rows"><div class="row tap" ${act('loadout-open')}>${icon('fighter', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(ship.name)} – ${esc(ship.role)}</div><div class="sub wrap">${esc(loadoutLabel())}</div></div><span class="small muted">Hangar</span>${icon('chev', 20, 'chev')}</div></div></div>
-    <div class="section"><h3>Schweres Gefecht · Prototyp</h3><div class="box rows"><div class="row tap sim-duel" ${act('mg-game', { kind: 'duell' })}>${artPic('duell', 'mg-thumb')}<div class="grow"><div class="title" style="font-weight:500">Duell mit der Richtmaß</div><div class="sub wrap">Deine Dragon gegen eine Korvette der Hegemonie. Ein Gegner, wenige schwere Salven, zwei bis drei Minuten.</div></div><span class="small muted">★ ${totalStars('duell')}/15</span></div></div></div>
+    <div class="section"><h3>Schweres Gefecht · Prototyp</h3><div class="box rows"><div class="row tap sim-duel" ${act('mg-game', { kind: 'duell' })}>${artPic('duell', 'mg-thumb')}<div class="grow"><div class="title" style="font-weight:500">Duell mit der Richtmaß</div><div class="sub wrap">Deine Dragon gegen eine Korvette der Hegemonie. Ein Gegner, wenige schwere Salven, zwei bis drei Minuten. Sie lernt aus jedem Gefecht.</div>${duelLine()}</div><span class="small muted">★ ${totalStars('duell')}/15</span></div></div></div>
     <div class="section"><h3>Flugschule</h3><div class="box rows">${SCHOOL_CTRLS.map((c) => {
       const b = schoolBest(c), done = schoolDone(c);
       return `<div class="row tap sim-school" ${act('mg-school', { ctrl: c })}>${icon(done ? 'check' : 'fighter', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(SCHOOL_NAME[c])}${c === controlMode() ? ' <span class="small muted">· deine Steuerung</span>' : ''}</div><div class="sub wrap">${esc(SCHOOL_SUB[c])}</div><div class="sub">${done ? `Geschafft${b != null ? ` · Bestzeit ${fmtTime(b)}` : ''}` : 'Fünf Stationen ohne Gegner, etwa zwei Minuten'}</div></div>${icon('play', 18, 'chev')}</div>`;

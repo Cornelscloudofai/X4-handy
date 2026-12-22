@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BREAK_DMG, DuelSim, RELOAD_T, facing, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
+import { NO_PAST, remember } from '../src/minigames/duelMemory';
 import { play } from './duelBot';
 
 const still: DInput = { mx: 0, my: 0, aim: null, charge: false };
@@ -89,13 +90,65 @@ describe('Schweres Gefecht', () => {
   it('Ausweichstoß versetzt das Schiff aus der festen Schusslinie der Bugkanonen', () => {
     const go = (dodge: boolean) => {
       const s = setup(340); s.mode = 'angriff'; s.p.vx = s.p.vy = 0;
-      s.act = { kind: 'speer', t: 0, dur: 1.7, aim: Math.PI / 2, locked: false, taken: 0, side: 0, fired: 0, next: 0, run: 0 };
+      s.act = { kind: 'speer', t: 0, dur: 1.7, aim: Math.PI / 2, locked: false, taken: 0, side: 0, fired: 0, next: 0, run: 0, guess: 0, feint: false };
       let done = false;
       run(s, 3.2, (q) => { if (dodge && !done && q.act?.locked) { done = true; q.dodge(1, 0); } return { ...still, mx: done ? 1 : 0 }; });
       return s.stats.taken;
     };
     expect(go(false)).toBeGreaterThan(120);
     expect(go(true)).toBeLessThan(60);
+  });
+
+  /** ein Angriff mit den Bugkanonen, dem man zur Seite dir (Welt, ±1) ausweicht (0: gar nicht) */
+  const volley = (s: DuelSim, dir: number, guess = 0): number => {
+    const before = s.stats.taken;
+    s.p.x = s.p.y = s.p.vx = s.p.vy = s.p.burstCd = 0; s.p.shield = [150, 150, 150, 150]; s.e.x = s.e.vx = s.e.vy = 0; s.e.y = -340; s.e.ang = Math.PI / 2; s.bolts = [];
+    s.mode = 'angriff'; s.act = { kind: 'speer', t: 0, dur: 1.7, aim: Math.PI / 2, locked: false, taken: 0, side: 0, fired: 0, next: 0, run: 0, guess, feint: false };
+    let done = false;
+    run(s, 2.9, (q) => { if (dir && !done && q.act?.locked) { done = true; q.dodge(dir, 0); } return { ...still, mx: done ? dir : 0 }; });
+    return s.stats.taken - before;
+  };
+
+  it('sie lernt die Ausweichseite und hält dorthin vor; die andere Seite führt sie in die Irre', () => {
+    const s = setup(340);
+    volley(s, 1); volley(s, 1);
+    expect(s.habit.n).toBe(2);
+    expect(Math.abs(s.habit.side)).toBeGreaterThan(0.6);
+    const g = Math.sign(s.habit.side);
+    const same = volley(s, 1, g), other = volley(s, -1, g);
+    expect(same).toBeGreaterThan(40);
+    expect(other).toBeLessThan(same);
+    expect(s.stats.fooled).toBe(1);
+    // danach ist sie unsicher
+    expect(Math.abs(s.habit.side)).toBeLessThan(0.6);
+  });
+
+  it('Finte: ist die Salve draußen, folgt der echte Angriff mit kurzer Vorwarnung', () => {
+    const s = setup(340, 5);
+    s.mode = 'angriff'; s.reload = 1.5;
+    s.act = { kind: 'breitseite', t: 0, dur: 1.2, aim: Math.PI / 2, locked: false, taken: 0, side: 1, fired: 0, next: 0, run: 0, guess: 0, feint: true };
+    const ev = run(s, 0.9);
+    expect(ev.some((e) => e.t === 'feint')).toBe(true);
+    expect(s.bolts.some((b) => b.kind === 'plasma')).toBe(false);
+    expect(s.act?.kind).toBe('speer');
+    expect(s.act!.feint).toBe(false);
+    expect(s.act!.dur).toBeGreaterThan(0.8);
+  });
+
+  it('Gedächtnis: Rumpfnummer, Narben, Verrat und Gewohnheit wirken im nächsten Gefecht', () => {
+    let q = remember(NO_PAST, { how: 'entkommen', dishonor: false, side: 0.9, breaks: 4, broken: ['turmL'] });
+    expect(q).toMatchObject({ n: 1, won: 1, lost: 0, scars: ['turmL'] });
+    const s = new DuelSim(3, 5, q), l = sysOf(s.e, 'turmL');
+    expect(l.hp).toBeLessThan(l.max);
+    expect(s.habit.side).toBeGreaterThan(0.6);
+    const ev = run(s, 2);
+    expect(ev.find((e) => e.t === 'say')).toMatchObject({ text: expect.stringContaining('geflickten Platten') });
+    q = remember(q, { how: 'zerstoert', dishonor: true, side: 0, breaks: 0, broken: ['bug'] });
+    expect(q).toMatchObject({ n: 2, lost: 1, dishonor: true, scars: [] });
+    const v = new DuelSim(3, 5, q);
+    run(v, 2); v.answer(0);
+    expect(v.mood).toBe('gereizt');
+    expect(remember(q, { how: 'aufgebracht', dishonor: false, side: 0, breaks: 0, broken: [] }).dishonor).toBe(false);
   });
 
   it('Notreparatur braucht Ersatzteile und Ruhe: ein Rumpftreffer bricht sie ab', () => {

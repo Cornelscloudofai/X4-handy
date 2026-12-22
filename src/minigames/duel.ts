@@ -15,6 +15,7 @@ import { ScarSheet, hullContour, scheme, sysIcon, type SysKind } from './capital
 import { buzz, clamp, drawButton, drawStick, fmtTime, Particles, rgba, rng, setGoal, TOP, type GameCfg, type GameResult, type Goal, type HudItem, type Level, type MiniGame, type Rules } from './common';
 import { drawWreck, makePiece, preloadCover, updateWrecks, warmLights, warmWreck, type Wreck } from './cover';
 import { ACT_NAME, DuelSim, ENERGY_NAME, GUNS_E, MIN_CHARGE, RELOAD_T, REPAIR_T, SYS_NAME, TURRETS_E, TURRETS_P, alive, sideAt, sysOf, toWorld, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
+import { duelPast, remember, savePast, type DuelPast } from './duelMemory';
 import { BOLT_STRIDE, fxGL, rgbOf, type FxGL } from './fxGL';
 import { DUEL_GOALS } from './menuInfo';
 import { stickSettings } from './stickSettings';
@@ -38,12 +39,13 @@ interface Btn { x: number; y: number; w: number; h: number; go: () => void }
 export class DuelGame implements MiniGame {
   readonly eyebrow = 'Schweres Gefecht · Prototyp';
   readonly title = 'Die Richtmaß';
-  readonly intro = 'Deine Dragon gegen eine einzelne Korvette der Hegemonie. Beide Schiffe haben vier Schildseiten und Systeme, die ausfallen. Es gibt keine Wellen und kein Dauerfeuer: Jede Salve wird geladen, jeder Angriff der Richtmaß kündigt sich an.';
+  intro = 'Deine Dragon gegen eine einzelne Korvette der Hegemonie. Beide Schiffe haben vier Schildseiten und Systeme, die ausfallen. Es gibt keine Wellen und kein Dauerfeuer: Jede Salve wird geladen, jeder Angriff der Richtmaß kündigt sich an.';
   readonly controls = [
     'Linker Stick: Schub. Das Schiff ist schwer und gleitet nach.',
     'Rechter Stick innen: Bug drehen. Bis in den Ring: Salve laden. Loslassen feuert, voll geladen am härtesten.',
     'Ausweichstoß: Taste über dem linken Stick, oder den linken Stick zweimal kurz antippen.',
     'Lädt die Richtmaß einen Angriff, hast du zwei Möglichkeiten: ausweichen, sobald die Ziellinie rot wird, oder sie vorher mit einer vollen Salve unterbrechen.',
+    'Sie lernt dazu: Weichst du immer zur selben Seite aus, hält sie dorthin vor (gestrichelte Linien). Unterbrichst du sie oft, täuscht sie Angriffe an. Eine Finte erkennst du am flackernden Leuchten.',
     'Schilde, Waffen, Antrieb: antippen gibt einem System mehr Energie, die anderen bekommen weniger.',
   ];
   readonly mutator = null;
@@ -58,6 +60,7 @@ export class DuelGame implements MiniGame {
   topBar = 64;
 
   readonly sim: DuelSim;
+  private past: DuelPast;
   private level: Level;
   private seed: number;
   private w = 390; private h = 844; private t = 0;
@@ -80,7 +83,9 @@ export class DuelGame implements MiniGame {
 
   constructor(cfg: GameCfg) {
     this.level = cfg.level; this.seed = cfg.seed;
-    this.sim = new DuelSim(cfg.level, cfg.seed);
+    const q = (this.past = duelPast());
+    this.sim = new DuelSim(cfg.level, cfg.seed, q);
+    if (q.n) this.intro = `Begegnung ${q.n + 1} mit der Richtmaß, bisher ${q.won} zu ${q.n - q.won} für dich. ${{ zerstoert: `Sie fliegt mit Rumpf ${q.lost + 1}.`, aufgebracht: 'Beim letzten Mal hat sie dir das Schiff übergeben.', entkommen: 'Beim letzten Mal ist sie entkommen, die Schäden sind nur geflickt.', verloren: 'Beim letzten Mal hat sie deine Dragon zerstört.' }[q.last ?? 'verloren']}${q.dishonor ? ' Du hast auf sie geschossen, als sie sich ergeben hatte. Eine Übergabe gibt es heute nicht.' : ''}${Math.abs(q.side) > 0.6 ? ' Sie weiß, zu welcher Seite du gern ausweichst.' : ''}`;
     this.fx.max = 4000;
     preloadCover(); this.sprites();
     projectileSprite('heg-torpedo-ki');
@@ -89,7 +94,11 @@ export class DuelGame implements MiniGame {
   private sprites(): void {
     if (!this.looks.p.img) { const s = shipSprite('split-dragon', 'split-jaeger-s'); if (s && !s.fallback) { this.looks.p.img = s.img; this.looks.p.engines = s.engines; } }
     if (!this.looks.e.img) { const s = enemySprite('heg-korvette', 'heg'); if (s) { this.looks.e.img = s.img; this.looks.e.engines = s.engines; } }
-    for (const l of [this.looks.p, this.looks.e]) if (l.img && !l.sheet && l.img.complete && l.img.naturalWidth && typeof document !== 'undefined') l.sheet = new ScarSheet(l.img);
+    for (const l of [this.looks.p, this.looks.e]) if (l.img && !l.sheet && l.img.complete && l.img.naturalWidth && typeof document !== 'undefined') {
+      l.sheet = new ScarSheet(l.img);
+      // geflickte Stellen vom letzten Mal bleiben als Narben zu sehen
+      if (l === this.looks.e) for (const id of this.past.scars) { const q = sysOf(this.sim.e, id); for (const [du, dv, r] of [[0, 0, 0.026], [0.03, 0.045, 0.016], [-0.025, -0.05, 0.014]]) l.sheet.stamp(q.u + du, q.v + dv, r, q.v * 9 + du * 40); }
+    }
   }
 
   // ---------- Rahmen ----------
@@ -99,7 +108,16 @@ export class DuelGame implements MiniGame {
   hud(): HudItem[] { return []; }
   resize(w: number, h: number): void { this.w = w; this.h = h; }
   private get quer(): boolean { return this.w > this.h; }
-  result(): GameResult | null { if (!this.res && this.sim.done) this.res = this.sum(this.sim.outcome!); return this.res; }
+  result(): GameResult | null { 
+    const s = this.sim;
+    if (!this.res && s.done) {
+      this.res = this.sum(s.outcome!);
+      const q = remember(this.past, { how: s.outcome!, dishonor: s.dishonor, side: s.habit.side, breaks: s.stats.breaks, broken: s.e.sys.filter((k) => k.hp <= 0).map((k) => k.id) });
+      savePast(q);
+      this.res.lines.push(['Begegnungen mit der Richtmaß', `${q.n}, davon ${q.won} gewonnen`], ['Das weiß sie jetzt über dich', Math.abs(q.side) > 0.6 ? 'weicht meist zur selben Seite aus' : s.habit.n ? 'weicht mal hierhin, mal dorthin aus' : 'noch nichts Brauchbares']);
+    }
+    return this.res;
+  }
   abort(): GameResult { return this.sum('verloren', true); }
   perfInfo(): string { return `Teilchen ${this.fx.list.length} · ${this.sim.mode}${this.sim.act ? ` ${this.sim.act.kind}` : ''}`; }
 
@@ -114,7 +132,7 @@ export class DuelGame implements MiniGame {
     return {
       success: win, stars: starRules.filter((q) => q.ok).length as 0 | 1 | 2 | 3, score: Math.round(hull * 100), points,
       headline: aborted ? 'Gefecht abgebrochen' : { zerstoert: 'Die Richtmaß ist zerbrochen', aufgebracht: 'Die Richtmaß gibt auf', entkommen: 'Die Richtmaß ist gesprungen', verloren: 'Deine Dragon ist verloren' }[how],
-      lines: [['Dauer des Gefechts', fmtTime(dur)], ['Salven getroffen', `${s.stats.hits} von ${s.stats.salvos}`], ['Angriffe unterbrochen', String(s.stats.breaks)], ['Systeme ausgeschaltet', String(s.stats.broken)], ['Eigene Hülle', `${Math.round(hull * 100)} %`]],
+      lines: [['Dauer des Gefechts', fmtTime(dur)], ['Salven getroffen', `${s.stats.hits} von ${s.stats.salvos}`], ['Angriffe unterbrochen', String(s.stats.breaks)], ['Systeme ausgeschaltet', String(s.stats.broken)], ...(s.stats.fooled ? [['Sie in die Irre geführt', String(s.stats.fooled)] as [string, string]] : []), ['Eigene Hülle', `${Math.round(hull * 100)} %`]],
       goals: this.goals, breakdown: st, starRules,
     };
   }
@@ -332,6 +350,7 @@ export class DuelGame implements MiniGame {
         if (e.act === 'torpedo') sfx.alarm(); else if (e.act === 'rammen') sfx.boss(); else sfx.phase(this.pan(s.e.x));
         return;
       case 'lock': sfx.missileWarn(); buzz(15); return;
+      case 'feint': sfx.thrust(this.pan(s.e.x)); return;
       case 'interrupt': {
         const [x, y] = toWorld(s.e, e.act === 'speer' ? s.e.hl * 0.8 : 0, 0);
         this.blast(x, y, 1.2, s.e.vx, s.e.vy); sfx.zap(0.8, this.pan(x)); sfx.accept();
@@ -641,10 +660,14 @@ export class DuelGame implements MiniGame {
     if (!a || a.run) return;
     const k = clamp(a.t / a.dur, 0, 1), col = a.locked ? RED : AMBER, al = (0.16 + 0.4 * k) * (a.locked ? 0.8 + 0.2 * Math.sin(t * 40) : 1);
     ctx.save(); ctx.lineCap = 'round';
+    // Finte: die Zielhilfe flackert unruhig
+    if (a.feint) ctx.globalAlpha = 0.35 + 0.65 * Math.max(0, Math.sin(t * 27) * Math.sin(t * 11));
     if (a.kind === 'speer') {
       const [x, y] = toWorld(e, e.hl * 0.92, 0), sp = 0.2 * (1 - k) + 0.012;
       ctx.strokeStyle = rgba(col, al); ctx.lineWidth = a.locked ? 2.4 : 1.4;
       for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x, y); const b = a.aim + d * sp; ctx.lineTo(x + Math.cos(b) * 760, y + Math.sin(b) * 760); ctx.stroke(); }
+      // sie hält vor: dorthin gehen die letzten zwei Rohre
+      if (a.guess) for (const w of [0, 1]) { const b = s.guessAng(a, w, x, y); ctx.setLineDash([9, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(b) * 760, y + Math.sin(b) * 760); ctx.stroke(); }
     } else if (a.kind === 'breitseite') {
       const [x, y] = toWorld(e, 0, (a.side === 1 ? 1 : -1) * e.hw), R = 170 + 330 * k;
       const g = ctx.createRadialGradient(x, y, 30, x, y, R);
@@ -695,7 +718,7 @@ export class DuelGame implements MiniGame {
     if (s.charge > 0.05) for (const u of [-0.181, 0.181, -0.13, 0.13]) { const [x, y] = toWorld(p, p.size * 0.33, u * p.size), k = s.charge; put(x, y, 0, 0, 1.5 + 3.5 * k, 5 + 9 * k, 2, u, k >= 1 ? '#ffd090' : '#ff9a4a', 0.35 + 0.5 * k + (k >= 1 ? 0.15 * Math.sin(t * 30) : 0)); }
     const a = s.act;
     if (a && !a.run && !s.over) {
-      const k = clamp(a.t / a.dur, 0, 1), col = a.locked ? '#ffb0a0' : '#bcd4ff';
+      const k = clamp(a.t / a.dur, 0, 1) * (a.feint ? 0.3 + 0.7 * Math.max(0, Math.sin(t * 27) * Math.sin(t * 11)) : 1), col = a.locked ? '#ffb0a0' : '#bcd4ff';
       if (a.kind === 'speer') for (const [u, v] of GUNS_E) { const [x, y] = toWorld(e, e.size * v, e.size * u); put(x, y, 0, 0, 1 + 4 * k, 4 + 12 * k, 2, u, col, 0.3 + 0.7 * k); }
       else if (a.kind === 'breitseite') for (const q of TURRETS_E) { if (q.sys !== (a.side === 1 ? 'turmR' : 'turmL') || !alive(e, q.sys)) continue; const [x, y] = toWorld(e, -q.v * e.size, q.u * e.size); put(x + Math.cos(a.aim) * 15, y + Math.sin(a.aim) * 15, 0, 0, 1 + 4 * k, 5 + 11 * k, 2, q.v, col, 0.3 + 0.7 * k); }
       else if (a.kind === 'torpedo') for (const d of [-1, 1]) { const [x, y] = toWorld(e, e.hl * 0.3, d * e.hw * 0.8); put(x, y, 0, 0, 2.4, 9, 2, d, '#ff7a5a', 0.4 + 0.5 * Math.max(0, Math.sin(t * 14))); }
@@ -768,7 +791,7 @@ export class DuelGame implements MiniGame {
     if (s.mode === 'anflug' && !s.open) return;
     const W = Math.min(190, this.w * 0.5), x = this.w / 2 - W / 2, y = this.topBar + (this.quer ? -30 : 12), f = clamp(e.hull / e.hullMax, 0, 1), a = s.act;
     ctx.save(); ctx.textAlign = 'center';
-    ctx.font = `700 13px ${FONT}`; ctx.fillStyle = 'rgba(214,226,246,0.92)'; ctx.fillText('RICHTMASS', this.w / 2, y + 10);
+    ctx.font = `700 13px ${FONT}`; ctx.fillStyle = 'rgba(214,226,246,0.92)'; ctx.fillText(this.past.lost ? `RICHTMASS · RUMPF ${this.past.lost + 1}` : 'RICHTMASS', this.w / 2, y + 10);
     ctx.fillStyle = 'rgba(6,14,22,0.6)'; ctx.fillRect(x, y + 17, W, 6);
     ctx.fillStyle = f < 0.3 ? RED : STEEL; ctx.fillRect(x, y + 17, W * f, 6);
     ctx.strokeStyle = 'rgba(169,200,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y + 16.5, W + 1, 7);
