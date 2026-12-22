@@ -19,9 +19,9 @@ const lage = (js, secs = 0.1) => page.evaluate(([code, n]) => {
   g.auto ??= () => ({ mx: 0, my: 0, aim: Math.atan2(s.e.y - s.p.y, s.e.x - s.p.x), charge: false });
   if (!window.__da) { for (let k = 0; k < 3600 && !s.open; k++) { if (s.ask) s.answer(0); window.__up(1 / 60); } window.__da = 1; for (let k = 0; k < 500; k++) { s.p.hull = s.p.hullMax; window.__up(1 / 60); } }
   const stroke = (id, p, up) => { const q = p.map(([x, y]) => g.toScreen(x, y)); g.pend = null; g.pointerDown(id, ...q[0]); if (g.pend || !g.cmd) { g.cmd ??= { t: 1, full: true, strokes: [], wait: 0 }; g.pend = null; g.addStroke(id, ...q[0]); } for (let i = 1; i < q.length; i++) for (let k = 1; k <= 10; k++) g.pointerMove(id, q[i - 1][0] + ((q[i][0] - q[i - 1][0]) * k) / 10, q[i - 1][1] + ((q[i][1] - q[i - 1][1]) * k) / 10); if (up) g.pointerUp(id); };
-  g.closeCmd(); s.radio = null; g.radio = null; s.p.hull = s.p.hullMax; if (s.ask) s.answer(s.ask.opts.length - 1);
+  g.closeCmd(); s.radio = null; g.radio = null; if (!s.wreck) s.p.hull = s.p.hullMax; if (s.ask) s.answer(s.ask.opts.length - 1);
   (0, eval)(`(g, s, stroke, p, e, a) => {${code}}`)(g, s, stroke, s.p, s.e, s.ally?.s);
-  for (let k = 0; k < n * 60; k++) { s.p.hull = s.p.hullMax; if (s.ally) s.ally.s.hull = s.ally.s.hullMax * 0.85; window.__up(1 / 60); }
+  for (let k = 0; k < n * 60; k++) { if (!s.wreck) s.p.hull = s.p.hullMax; if (s.ally) s.ally.s.hull = s.ally.s.hullMax * 0.85; window.__up(1 / 60); }
 }, [js, secs]);
 const shot = async (n) => { await page.evaluate(() => { const c = window.__mg.game.cmd; if (c) c.t = 1; }); await page.waitForTimeout(250); await page.screenshot({ path: `${out}/${n}.png` }); };
 await lage('g.openCmd(true)', 1.4); await shot('merkzettel');
@@ -30,4 +30,8 @@ await lage('g.openCmd(true); stroke(5, [[a.x, a.y], [e.x - 260, e.y + 40], [e.x 
 await lage('g.openCmd(true); stroke(5, [[a.x - 20, a.y], [(a.x + e.x) / 2 - 90, (a.y + e.y) / 2], [e.x, e.y]], false)', 0.05); await shot('ramme');
 await lage('s.command({ kind: "ramme", note: "" }); s.ally.stunt = 0;', 0.6); for (let i = 0; i < 24 && !(await page.evaluate(() => window.__mg.game.sim.stats.rams)); i++) await lage('', 0.4); await lage('', 0.08); await shot('ramme-treffer');
 await lage('s.command({ kind: "system", sys: "antrieb", note: "Antrieb" }); s.command({ kind: "bogen", dir: 1, note: "" }); s.setAllyOrder("flanke")', 3.2); await shot('umkreisen');
+// Brückenwechsel: Linie hinüber, auf der Prise, eigenes Schiff aufgegeben
+await lage('s.helm = null; s.bridgeCd = 0; s.setAllyOrder("ziel"); a.x = p.x - 130; a.y = p.y; g.openCmd(true); stroke(5, [[p.x, p.y], [a.x + 40, a.y + 30], [a.x, a.y]], false)', 0.05); await shot('bruecke-strich');
+await lage('s.bridgeCd = 0; s.switchBridge()', 0.45); await shot('bruecke'); await lage('g.auto = () => ({ mx: 0, my: -0.3, aim: Math.atan2(s.e.y - s.flag.y, s.e.x - s.flag.x), charge: s.charge < 1 })', 4.4); await shot('bruecke-salve');
+await lage('s.p.shield = [0, 0, 0, 0]; s.kill(s.p)', 0.55); await shot('aufgegeben'); await lage('', 5); await shot('weiter');
 console.log('errors:', JSON.stringify(errors)); await browser.close(); if (errors.length) process.exit(1);

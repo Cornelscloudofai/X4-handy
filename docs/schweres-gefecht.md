@@ -165,15 +165,16 @@ Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eig
   26 % Hülle), Sturmangriff (7 s), Geleit jagen, Bergen; Rammstoß und Sturm teilen sich 30 s Pause. Eigenes Schiff: Kurs, Umkreisen.
   System antippen: Türme und Prise schießen zuerst dorthin (`focus`).
 
-### Schiffswechsel (Vorschlag, noch nicht gebaut)
+### Brückenwechsel (gebaut 22.12.2026)
 
-- **Empfehlung: Brücke wechseln, nicht Rumpf tauschen.** Beide Sticks steuern dann die Prise (Fahrt und ihre schwere Salve), das eigene
-  Schiff fliegt so lange Kurs oder Kreis (`helm` kann das schon) und nimmt gezeichnete Befehle an. Zurück jederzeit.
-- **Warum nicht voll:** Hangar, Türme, Raketen, Besatzungsplätze und Entern hängen am eigenen Schiff (`me`, `gear`, `mates`); eine Prise hat
-  nur Rumpf, vier schwere Rohre und Türme. Ein echter Tausch hieße, jede Prise als spielbares Schiff mit Hangar auszustatten.
-- **Damit es sich lohnt:** Selbst gesteuert feuert die Prise geladen (stärker als von allein), rammt gezielt und weicht aus; dafür lädt das
-  eigene Schiff keine Salve. Wechsel mit rund 8 s Pause. Fällt das eigene Schiff, während man drüben ist: von dort weiterkämpfen.
-- **Offene Fragen:** Verliert man mit dem eigenen Schiff das Gefecht oder erst mit beiden? Wechsel nur mit Prise oder auch mit Schuldnern?
+- **`duelBridge.ts`** (Werte, Steuerung, Griff je Prise), Zustand im Kern: `bridge`, `wreck`, `flag` (das geführte Schiff), `quarry` (an wen sich
+  der Gegner hält). Wechsel über Taste, Linie von Schiff zu Schiff oder B, alle 8 s; nicht bei Schuldnern (fremdes Kommando).
+- Auf der Prise: Fahrt, Bug, geladene Salve (0,7 bis 2,6-fach), Ausweichstoß, Griff (Schwarm, Vermessen, Breitseite). Das eigene Schiff hält sich
+  daneben (`crewInput`), feuert nur aus den Türmen, weicht jedem zweiten Angriff aus. Striche lenken dann das eigene Schiff.
+- **Aufgegeben statt zerbrochen:** Fällt das eigene Schiff, geht die Besatzung zur Prise (je 40 % verletzt), der Rumpf treibt brennend.
+  Verloren ist erst, wer beide verliert. Nach einem Sieg kommt es ins Schlepp: 12 % Hülle, Systeme 30 %, die Jagd geht weiter.
+- Gemessen (16 Duelle, geübt, nie / immer / klug gewechselt): Dragon mit Augenmaß gegen Senkblei 16 / 15 / 16, Dauer 179 / 320 / 191 s;
+  mit Bezahlt gegen das Richtmaß-Geschwader auf Stufe 5: 6 / 6 / 6; mit Schwerenot gegen das Senkblei-Geschwader 12 / 5 / 12.
 
 ## Bewaffnung (gebaut 22.12.2026)
 

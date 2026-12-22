@@ -63,6 +63,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Schweres Gefecht: Brückenwechsel
+**Was:** Man kann im Gefecht auf die Prise wechseln und sie selbst steuern. Geht das eigene Schiff verloren, kämpft man dort weiter.
+**Warum:** Idee des Nutzers, nach dem Vorschlag (Brücke wechseln statt Rumpf tauschen) so bestätigt.
+**Weg:** Das eigene Schiff bleibt im Kern `p`; neu ist nur, wer die Eingabe bekommt (`flag`) und an wen sich der Gegner hält (`quarry`).
+Das eigene Schiff zerbricht nicht mehr, wenn eine Prise da ist, sondern wird aufgegeben: Sonst wäre eine gewonnene Jagd ohne Schiff
+weitergegangen. Erste Fassung der Prisensalve (bis 1,6-fach) machte den Wechsel zur Strafe, Gefechte dauerten doppelt so lange (391 statt 189 s);
+jetzt bis 2,6-fach. Klug wechseln ist so gut wie bleiben, dauerhaft drüben dauert länger: eine Wahl, keine Pflicht.
+**Gelernt:** Bei neuen Möglichkeiten nie, immer und klug gegeneinander messen. Nur „immer“ hätte sie zu stark, nur „nie“ zu schwach aussehen lassen.
+
 ## 2026-12-22 – Schweres Gefecht: echte Waffen, sanftere Zielhilfe
 **Was:** Jeder Schuss der Gegner verlässt eine Mündung, die man auf dem Bild sieht, in die Richtung, in die ihr Rohr zeigt. Türme schwenken
 wirklich, die Breitseite ist ein Abstreichen Turm für Turm, zerstörte Türme fehlen. Senkblei mit Gatlings und L-Türmen wie im

@@ -9,16 +9,19 @@ import { distTo, inside, manIcon, recognize, resample, smooth, type Pt } from '.
 import { SYS_NAME } from './duelCrew';
 import type { DuelSim, Escort, SysId } from './duelSim';
 
-export type OrderKind = 'kurs' | 'bogen' | 'bahn' | 'zange' | 'flanke' | 'deckung' | 'seite' | 'sturm' | 'ramme' | 'holen' | 'jagd' | 'system';
+export type OrderKind = 'kurs' | 'bogen' | 'bahn' | 'zange' | 'flanke' | 'deckung' | 'seite' | 'sturm' | 'ramme' | 'holen' | 'jagd' | 'system' | 'bruecke';
 export const ORDER_INFO: Record<OrderKind, { name: string; how: string }> = {
   kurs: { name: 'Kurs', how: 'Linie ab dir' }, bogen: { name: 'Umkreisen', how: 'ab dir um den Gegner' },
   bahn: { name: 'Angriffsbahn', how: 'Linie ziehen' }, zange: { name: 'Zangenangriff', how: 'zwei Linien' },
   flanke: { name: 'Flanke', how: 'Gegner umkreisen' }, deckung: { name: 'Deckung', how: 'dich umkreisen' }, seite: { name: 'Mein Ziel', how: 'Linie zu dir' },
   sturm: { name: 'Sturmangriff', how: 'Zickzack auf Gegner' }, ramme: { name: 'Rammstoß', how: 'Linie in den Gegner' },
   holen: { name: 'Bergen', how: 'Kiste antippen' }, jagd: { name: 'Geleit jagen', how: 'Geleit umkreisen' }, system: { name: 'Schwerpunkt', how: 'System antippen' },
+  bruecke: { name: 'Brücke wechseln', how: 'Linie von Schiff zu Schiff' },
 };
 /** Merkzettel mit und ohne Verbündeten */
-export const HELP_ALLY: OrderKind[] = ['bahn', 'zange', 'ramme', 'flanke', 'deckung', 'seite', 'sturm', 'system', 'kurs'];
+export const HELP_ALLY: OrderKind[] = ['bahn', 'zange', 'ramme', 'flanke', 'deckung', 'seite', 'sturm', 'system', 'kurs', 'bruecke'];
+/** auf der Prise: gezeichnet wird für das eigene Schiff */
+export const HELP_OVER: OrderKind[] = ['kurs', 'bogen', 'system', 'bahn', 'bruecke'];
 export const HELP_SOLO: OrderKind[] = ['kurs', 'bogen', 'system'];
 /** Pause nach Sturmangriff oder Rammstoß; Tempo, mit dem der Vorrat an Zeitlupe nachlädt (Sekunden je Sekunde) */
 export const STUNT_CD = 30, SLOW_REGEN = 0.2;
@@ -39,7 +42,14 @@ export function hullGap(s: { x: number; y: number; ang: number; hl: number; hw: 
 /** Was die Striche bedeuten, auch schon beim Zeichnen; px: Weltpunkte je Bildschirmpunkt */
 export function readOrder(st: Stroke[], sim: DuelSim, px: number): Drawn | null {
   if (!st.length) return null;
-  const { p, e } = sim, a = sim.ally && sim.ally.leave === null ? sim.ally : null, me = (x: number, y: number) => hullGap(p, x, y) < Math.max(12, 26 * px), foe = (x: number, y: number) => hullGap(e, x, y) < 8 * px;
+  const { p, e } = sim, there = sim.ally && sim.ally.leave === null ? sim.ally : null, over = sim.bridge === 'a', a = over ? null : there, me = (x: number, y: number) => hullGap(p, x, y) < Math.max(12, 26 * px), foe = (x: number, y: number) => hullGap(e, x, y) < 8 * px;
+  // von Schiff zu Schiff: hinübergehen
+  if (there && !sim.wreck && st.length === 1 && recognize(st[0].s) === 'linie') {
+    const q = st[0].w, near = (s: typeof p, [x, y]: Pt) => hullGap(s, x, y) < Math.max(12, 26 * px), from = over ? there.s : p, to = over ? p : there.s;
+    if (near(from, q[0]) && near(to, q[q.length - 1])) return { kind: 'bruecke', note: there.loan ? 'dort hat jemand anderes das Kommando' : sim.bridgeCd > 0 ? `in ${Math.ceil(sim.bridgeCd)} s wieder` : over ? `zurück auf die ${sim.me.name}` : `du führst die ${there.name}`, ...(there.loan || sim.bridgeCd > 0 ? { bad: true } : {}) };
+    if (over && near(there.s, q[0])) return { kind: 'bahn', path: clean(q), note: 'die Prise fliegt sie, bis du steuerst' };
+  }
+  if (over && sim.wreck && st.length === 1 && recognize(st[0].s) !== 'tipp') return recognize(st[0].s) === 'linie' ? { kind: 'bahn', path: clean(st[0].w), note: 'die Prise fliegt sie, bis du steuerst' } : null;
   const wingAt = (x: number, y: number) => sim.wings.find((w) => Math.hypot(w.x - x, w.y - y) < Math.max(w.size * 0.5, 30 * px)), podAt = (x: number, y: number) => sim.pods.find((q) => Math.hypot(q.x - x, q.y - y) < 40 * px + 20);
   const stunt = a && a.stunt > 0 ? { note: `lädt noch ${Math.ceil(a.stunt)} s`, bad: true } : null, lines: Pt[][] = [];
   for (const q of st) {
@@ -84,7 +94,7 @@ export function readOrder(st: Stroke[], sim: DuelSim, px: number): Drawn | null 
     lines.push(q.w);
   }
   if (!lines.length) return null;
-  if (!a) return { kind: 'kurs', own: stopAt(clean(lines[0]), sim), note: 'die Brücke fliegt ihn, bis du steuerst' };
+  if (!a) return { kind: 'kurs', own: stopAt(clean(lines[0]), sim), note: over ? 'dein eigenes Schiff fliegt ihn' : 'die Brücke fliegt ihn, bis du steuerst' };
   if (lines.length === 1) return { kind: 'bahn', path: clean(lines[0]), note: 'hält am Ende die Stellung' };
   // zwei Linien: jedes Schiff nimmt die, deren Anfang ihm näher liegt
   const g = (s: { x: number; y: number }, l: Pt[]) => Math.hypot(s.x - l[0][0], s.y - l[0][1]), swap = g(p, lines[0]) + g(a.s, lines[1]) < g(p, lines[1]) + g(a.s, lines[0]);
@@ -99,6 +109,7 @@ function stopAt(l: Pt[], sim: DuelSim): Pt[] { const i = l.findIndex(([x, y]) =>
 
 /** Zeichen zum Befehl */
 export function orderIcon(ctx: CanvasRenderingContext2D, k: OrderKind, x: number, y: number, s: number): void {
+  if (k === 'bruecke') { ctx.beginPath(); for (const d of [-1, 1]) { const w = y + d * s * 0.38; ctx.moveTo(x - d * s, w); ctx.lineTo(x + d * s, w); ctx.moveTo(x + d * s * 0.5, w - s * 0.42); ctx.lineTo(x + d * s, w); ctx.lineTo(x + d * s * 0.5, w + s * 0.42); } ctx.stroke(); return; }
   if (k === 'ramme') { ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x + s * 0.25, y); ctx.moveTo(x - s * 0.15, y - s * 0.4); ctx.lineTo(x + s * 0.25, y); ctx.lineTo(x - s * 0.15, y + s * 0.4); for (const d of [-0.9, 0, 0.9]) { ctx.moveTo(x + s * 0.5, y + d * s * 0.35); ctx.lineTo(x + s, y + d * s * 0.85); } ctx.stroke(); return; }
-  manIcon(ctx, ({ kurs: 'bahn', bogen: 'kessel', bahn: 'bahn', zange: 'zange', flanke: 'kessel', deckung: 'ring', seite: 'heim', sturm: 'sturm', holen: 'heim', jagd: 'kessel', system: 'ziel' } as const)[k], x, y, s);
+  manIcon(ctx, ({ kurs: 'bahn', bogen: 'kessel', bahn: 'bahn', zange: 'zange', flanke: 'kessel', deckung: 'ring', seite: 'heim', sturm: 'sturm', holen: 'heim', jagd: 'kessel', system: 'ziel', bruecke: 'heim' } as const)[k], x, y, s);
 }
