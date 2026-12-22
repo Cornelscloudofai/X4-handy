@@ -6,7 +6,7 @@ import type { ActKind, Mood, SysId } from './duelSim';
 
 export type FoeId = 'richtmass' | 'rate' | 'xenon';
 /** was der Gegner sagt; fehlt ein Eintrag, schweigt er dazu */
-export type FoeSay = 'anruf' | 'respekt' | 'gereizt' | 'offen' | 'ersterTreffer' | 'seite' | 'loesen' | 'unterbrochen' | 'antrieb' | 'bug' | 'rammen' | 'flucht' | 'sprungWeg' | 'ergeben' | 'verrat' | 'liest' | 'gestoert' | 'loesegeld';
+export type FoeSay = 'anruf' | 'respekt' | 'gereizt' | 'offen' | 'ersterTreffer' | 'seite' | 'loesen' | 'unterbrochen' | 'antrieb' | 'bug' | 'rammen' | 'flucht' | 'sprungWeg' | 'ergeben' | 'verrat' | 'liest' | 'gestoert' | 'loesegeld' | 'alarm' | 'warte' | 'tor' | 'liegt' | 'notantrieb';
 
 export interface Foe {
   id: FoeId; name: string; /** „der …“ (Wesfall) */ der: string; /** Anzeige im Gefecht */ plate: string; /** Zeile in Listen */ sub: string; intro: string;
@@ -56,6 +56,11 @@ export const FOES: Record<FoeId, Foe> = {
       verrat: 'Er schießt weiter. Dann eben bis zum Ende.',
       liest: 'Er weicht immer zur selben Seite aus. Bugkanonen: letzte zwei Rohre vorhalten.',
       gestoert: 'Alle Pulte dunkel. Maschine, ich brauche Schub, sofort!',
+      alarm: 'Alarm! Klappen zu, Leinen los, alle Mann an Bord! Wer hat Wache?',
+      warte: 'Sie kommen spät. Ich habe die Zeit genutzt. Bleiben Sie, wo Sie sind, und es kostet Sie nur das Schiff.',
+      tor: 'Richtmaß an Torwache: Kennung folgt. Tor öffnen und hinter mir schließen.',
+      notantrieb: 'Notantrieb läuft. Halbe Fahrt, das reicht zum Drehen.',
+      liegt: 'Antrieb steht. Alle Energie in die Schilde. Dann eben hier.',
     },
     loot: { name: 'Datenkern', text: 'Datenkern: Fund mitnehmen' },
   },
@@ -105,10 +110,25 @@ export const FOE_IDS = Object.keys(FOES) as FoeId[];
 /** Zustand der Dragon, der von einem Gefecht ins nächste mitgeht (Anteile 0 … 1, Stückzahlen) */
 export interface Carry { hull: number; sys: Record<SysId, number>; kits: number; /** Vorrat der gewählten Raketenart als Anteil */ mis: number; torp: number; hurt: boolean[] }
 export const FRESH: Carry = { hull: 1, sys: { bug: 1, turmL: 1, turmR: 1, antrieb: 1, schild: 1 }, kits: 2, mis: 1, torp: 5, hurt: [false, false, false, false] };
+/**
+ * Ausgangslage: offen (Anruf, dann Duell), ruhe (sie hängt am Tanker, Systeme kalt), falle (Minen und Geschützturm, sie
+ * wartet dahinter), tor (sie fliegt zum Sprungtor: nur ihr Antrieb zählt)
+ */
+export type Scene = 'offen' | 'ruhe' | 'falle' | 'tor';
 /** Rahmen eines Gefechts: Gegner und sein Zustand, mitgebrachte Schäden der Dragon */
-export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number }
+export interface Setup { foe?: FoeId; carry?: Carry; /** Hülle (Faktor), schon beschädigte Systeme, Torpedos an Bord */ foeHull?: number; foeScars?: SysId[]; foeTorps?: number; scene?: Scene; /** ruhe: gleich längsseits statt auf Schussweite */ close?: boolean; /** falle: der Weg durch die Minen ist bekannt */ lane?: boolean }
 
 const KEY = 'x4-sektorbau-duell-gegner';
 /** gewählter Gegner für das einzelne Gefecht */
 export function duelFoe(): FoeId { try { const q = globalThis.localStorage?.getItem(KEY) as FoeId | null; return q && q in FOES ? q : 'richtmass'; } catch { return 'richtmass'; } }
 export function setDuelFoe(id: FoeId): void { try { globalThis.localStorage?.setItem(KEY, id); } catch { /* Speicher nicht verfügbar */ } }
+/** Ausgangslage im einzelnen Gefecht gegen die Richtmaß */
+export const SCENES: { id: Scene; name: string; text: string }[] = [
+  { id: 'offen', name: 'Offenes Duell', text: 'Anruf, Annäherung, Gefecht' },
+  { id: 'ruhe', name: 'Am Tanker', text: 'Schilde unten, Antrieb kalt. Du hast den ersten Schuss' },
+  { id: 'falle', name: 'Hinterhalt', text: 'Minen und ein Geschützturm, sie wartet dahinter' },
+  { id: 'tor', name: 'Vor dem Sprungtor', text: 'Sie flieht. Schieß ihr den Antrieb weg, bevor sie durch ist' },
+];
+const KEY2 = 'x4-sektorbau-duell-lage';
+export function duelScene(): Scene { try { const q = globalThis.localStorage?.getItem(KEY2) as Scene | null; return SCENES.some((k) => k.id === q) ? q! : 'offen'; } catch { return 'offen'; } }
+export function setDuelScene(id: Scene): void { try { globalThis.localStorage?.setItem(KEY2, id); } catch { /* Speicher nicht verfügbar */ } }

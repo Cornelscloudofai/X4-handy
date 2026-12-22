@@ -13,9 +13,9 @@ it('Schweres Gefecht zeichnet jede Lage fehlerfrei', async () => {
   const store: any = {}; Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, configurable: true });
   const { DuelGame } = await import('../src/minigames/duel');
   const [, ctx] = mk(), seen = new Set<string>(), over = new Set(); let bad = 0;
-  for (let n = 0; n < 6; n++) {
-    store['x4-sektorbau-duell-waffen'] = JSON.stringify({ guns: [GUN_IDS[2 * n], GUN_IDS[2 * n + 1], GUN_IDS[(2 * n + 4) % 12]], tur: [TUR_IDS[n % 8], TUR_IDS[(n + 4) % 8]], missile: MIS_IDS[n % 4], shield: n % 2 ? 'schwer' : 'leicht' });
-    store['x4-sektorbau-duell-gegner'] = ['richtmass', 'rate', 'xenon'][n % 3];
+  for (let n = 0; n < 9; n++) {
+    store['x4-sektorbau-duell-waffen'] = JSON.stringify({ guns: [GUN_IDS[(2 * n) % 12], GUN_IDS[(2 * n + 1) % 12], GUN_IDS[(2 * n + 4) % 12]], tur: [TUR_IDS[n % 8], TUR_IDS[(n + 4) % 8]], missile: MIS_IDS[n % 4], shield: n % 2 ? 'schwer' : 'leicht' });
+    store['x4-sektorbau-duell-gegner'] = n > 5 ? 'richtmass' : ['richtmass', 'rate', 'xenon'][n % 3]; store['x4-sektorbau-duell-lage'] = ['ruhe', 'falle', 'tor'][n - 6] ?? 'offen';
     const g: any = new DuelGame({ level: (n % 5) + 1, seed: 40 + n } as any); const q = n % 2 === 1; g.resize(q ? 844 : 390, q ? 390 : 844); g.auto = bot(40 + n, 0.5, true);
     for (let i = 0; i < 60 * 420 && !g.result(); i++) { g.update(1 / 60); const a = g.sim.act; const key = [a?.kind, a?.locked, g.sim.ask?.id, g.sim.outcome, g.sim.gun, g.sim.order, g.sim.canBoard, !!g.sim.broken, q, g.rails.length > 0, g.sim.fish.length].join(); cur = key; if (!seen.has(key) || i % 90 === 0) { seen.add(key); g.draw(ctx, i * 16);
       const b = g.bolts(); for (let z = 0; z < b.n * 12; z++) if (!Number.isFinite(b.data[z])) bad++;

@@ -15,8 +15,8 @@ import { FLAGSHIP_GAME, applyWingLosses, battleLevel, buyWingFighter, launchWing
 import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
 import { GUNS, duelGear, setDuelGear, type GearSlot, type GunId } from '../minigames/duelGear';
-import { setDuelFoe, type FoeId } from '../minigames/duelFoe';
-import { countHunt, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
+import { setDuelFoe, setDuelScene, type FoeId, type Scene } from '../minigames/duelFoe';
+import { CARGO, countHunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
 import { duelStats } from './duelHangar';
 import { acceptContract } from '../engine/contracts';
 import { defaultTradeRule } from '../engine/economy';
@@ -1692,16 +1692,17 @@ function onClick(e: MouseEvent): void {
         ui.modal = { type: 'mgGame', kind: 'duell', level }; refresh();
         openMinigame('duell', { level }, () => refresh(), true);
       } break;
+      case 'duel-scene': setDuelScene(d.id as Scene); sfx.tick(); refresh(); break;
       case 'duel-foe': setDuelFoe(d.id as FoeId); sfx.tick(); refresh(); break;
       // Die Jagd: Karte, Kurs, Entscheidungen, Gefecht
       case 'jagd-open': if (ui.modal?.type === 'mgGame') { if (!hunt() || hunt()!.phase === 'ende') saveHunt(newHunt(ui.modal.level, Math.floor(Math.random() * 1e9))); ui.modal = { type: 'duelHunt' }; sfx.open(); refresh(); } break;
       case 'jagd-pick': if (ui.modal?.type === 'duelHunt') { ui.modal = { type: 'duelHunt', pick: Number(d.i) }; sfx.tick(); refresh(); } break;
       case 'jagd-go': { const h = hunt(); if (h) { saveHunt(travel(h, Number(d.i))); ui.modal = { type: 'duelHunt' }; sfx.boost(); refresh(); } break; }
-      case 'jagd-do': { const h = hunt(); if (h) { saveHunt(decide(h, Number(d.i))); sfx.accept(); refresh(); } break; }
+      case 'jagd-do': { const h = hunt(); if (h) { const n = decide(h, Number(d.i)); saveHunt(n); if (n.phase === 'ende') { countHunt(n); if (n.cargo) earnParts(CARGO[n.cargo].parts); if (n.won) sfx.success(); } else sfx.accept(); refresh(); } break; }
       case 'jagd-weiter': { const h = hunt(); if (h) { saveHunt(onward(h)); ui.modal = { type: 'duelHunt' }; refresh(); } break; }
       case 'jagd-patch': { const h = hunt(); if (h) { saveHunt(patch(h)); sfx.buildDone(); refresh(); } break; }
       case 'jagd-hangar': { const h = hunt(); if (h) { ui.modal = { type: 'duelHangar', level: h.level, jagd: true }; refresh(); } break; }
-      case 'jagd-fight': { const h = hunt(); if (h) openMinigame('duell', { level: h.level, hunt: true }, () => { const n = hunt(); if (n?.phase === 'ende' && h.phase !== 'ende') countHunt(n); refresh(); }); break; }
+      case 'jagd-fight': { const h0 = hunt(), h = h0 && prepare(h0, Number(d.i)); if (h) saveHunt(h); if (h) openMinigame('duell', { level: h.level, hunt: true }, () => { const n = hunt(); if (n?.phase === 'ende') { countHunt(n); if (n.cargo) earnParts(CARGO[n.cargo].parts); } refresh(); }); break; }
       case 'jagd-neu': { const h = hunt(); if (h) { saveHunt(newHunt(h.level, Math.floor(Math.random() * 1e9))); ui.modal = { type: 'duelHunt' }; refresh(); } break; }
       // zweimal tippen: erst nachfragen, dann verwerfen
       case 'jagd-stop': if (ui.modal?.type === 'duelHunt') { const lv = hunt()?.level ?? 1; if (ui.modal.stop) { saveHunt(null); ui.modal = { type: 'mgGame', kind: 'duell', level: lv }; } else ui.modal = { ...ui.modal, stop: true }; refresh(); } break;

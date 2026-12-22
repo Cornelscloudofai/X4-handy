@@ -2392,3 +2392,21 @@ body.cine-on .cine-bar { transform: none; }
   .dh .hgr-stats { display: none; } .dh .hgr-bgl, .dh .dh-light, .dh .hgr-ship { translate: -25% 0; }
   .hgr.dh .hgr-ship { translate: calc(-25cqw) 0; } .hgr.dh .hgr-hots { top: 60px; left: 50%; grid-template-columns: 1fr 1fr; }
 }
+
+/* Die Jagd: Sprungtor, Fristen, Ladung, Ausgangslagen */
+.jd-gate { position: absolute; left: 50%; top: 9%; width: 116px; height: 116px; margin: -58px 0 0 -58px; object-fit: contain; opacity: 0.62; filter: drop-shadow(0 0 16px rgba(110, 210, 255, 0.55)); animation: jd-gate 60s linear infinite; }
+@keyframes jd-gate { to { transform: rotate(360deg); } }
+.jd-node { transition: top 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.jd-lead em { text-align: right; } .jd-lead.knapp { --tone: #ff6a5a; }
+.jd-scale .z-gut { background: rgba(63, 224, 197, 0.35); } .jd-scale .z-normal { background: rgba(143, 184, 255, 0.35) !important; } .jd-scale .z-schlecht { background: rgba(255, 181, 71, 0.35) !important; } .jd-scale .z-knapp { background: rgba(255, 106, 90, 0.35) !important; }
+.jd-scale i.on { box-shadow: 0 0 9px var(--tone); background: var(--tone) !important; }
+.jd-lead.schlecht { --tone: #ffc070; }
+.jd-node em { font-style: normal; font-size: 11.5px; font-weight: 600; color: #ffd08a; } .jd-node.soon em { color: #ff9a7a; } .jd-node.late em { color: #ff7a6a; } .jd-node.late .jd-pic { filter: grayscale(1) brightness(0.6); }
+.jd:not(.p-karte) .jd-node em { display: none; } .jd:not(.p-karte) .jd-gate { width: 88px; height: 88px; margin: -40px 0 0 -44px; }
+.jd-card .jd-warn { color: #ff9a86; font-size: 14px; } .jd-card .jd-warn.soft { color: #ffd08a; }
+.jd-cargo { display: grid; gap: 1px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: rgba(63, 224, 197, 0.12); } .jd-cargo.halb { background: rgba(255, 181, 71, 0.12); } .jd-cargo.weg { background: rgba(255, 110, 90, 0.12); } .jd-cargo b { font-family: var(--font-display); font-size: 16px; } .jd-cargo span { font-size: 14px; color: var(--text-2); }
+.dh-scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.dh-scenes button { display: grid; gap: 2px; align-content: start; min-height: 66px; padding: 9px 11px; text-align: left; color: var(--text); border-radius: 12px; border: 1px solid var(--line); background: rgba(9, 22, 34, 0.8); } .dh-scenes b { font-size: 15px; font-weight: 600; } .dh-scenes small { font-size: 12.5px; line-height: 1.3; color: var(--text-2); }
+.dh-scenes .on { border-color: var(--teal); background: rgba(63, 224, 197, 0.1); }
+@media (prefers-reduced-motion: reduce) { .jd-gate { animation: none; } .jd-node { transition: none; } }
+@media (orientation: landscape) and (max-height: 560px) { .jd-gate { width: 84px; height: 84px; margin: -42px 0 0 -42px; } }

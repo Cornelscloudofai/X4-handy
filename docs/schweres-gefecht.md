@@ -67,6 +67,12 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 1. **Die Jagd (gebaut, vier Etappen; `duelHunt.ts` Regeln und Texte, `duelHuntView.ts` Karte):** fünf bis sieben Stationen auf einer kleinen Karte (zum Ausprobieren erst vier), am Ende die Richtmaß.
    Schäden, Verletzte und Ersatzteile gehen mit. Zwischen den Gefechten Entscheidungen, die Zeit kosten: flicken, Wrack
    ausschlachten, Funk abhören, einem Frachter helfen; ihr Vorsprung wächst solange.
+   - **Schlussgefechte nach Vorsprung** (`READY` in `duelHunt.ts`, Aufstellung `stage()` in `duelSim.ts`): bis 2 h am Tanker
+     (Systeme kalt, erster Schuss frei, entern oder Übergabe verlangen), 3–5 h offenes Duell, 6–8 h Hinterhalt (Minen, Geschützturm aus
+     ihrem eigenen Rumpf), ab 9 h Flucht zum Sprungtor: Es zählt nur der Antrieb, danach ein Gefecht ohne Uhr. Ist sie durch, kann man
+     hinterher (Hinterhalt, Ladung weg) oder heil umkehren. Alle vier sind einzeln wählbar.
+   - **Fristen:** Notruf, Wrack, Funkstelle und Dock verfallen (`until`, Texte in `LATE`). **Ladung** ganz, halb oder weg.
+   - Offen: ihre eigenen Züge unterwegs, weitere zurückkehrende Entscheidungen (bisher: geretteter Frachter kennt die Gasse), Geleit.
 2. **Gegner mit eigener Art** als Stationen der Jagd (siehe `ideen.md`): Xenon P und Piratenfregatte
    Letzte Rate gebaut (`duelFoe.ts`, auch einzeln wählbar), Kha’ak-Korvette offen.
 3. **Notlagen:** höchstens eine je Gefecht (Feuer, Reaktorleck, zweites Schiff), wenige Sekunden, jede Lösung kostet etwas.

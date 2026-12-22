@@ -3,12 +3,12 @@
  * kostet Stunden, und die Stunden bestimmen, wie die Richtmaß am Ende dasteht. Nur Regeln und Texte, keine Oberfläche.
  */
 import { clamp, rng, type Level } from './common';
-import { FRESH, type Carry, type FoeId, type Setup } from './duelFoe';
+import { FRESH, type Carry, type FoeId, type Scene, type Setup } from './duelFoe';
 import { FISH } from './duelGear';
 import type { Outcome, SysId } from './duelSim';
 
 export type StopKind = 'wrack' | 'funk' | 'frachter' | 'dock' | 'schleier' | 'rate' | 'xenon' | 'richtmass';
-export interface Stop { kind: StopKind; name: string; /** Fahrzeit (h): davon hängt ab, wie viel Vorsprung sie verliert */ way: number }
+export interface Stop { kind: StopKind; name: string; /** Fahrzeit (h): davon hängt ab, wie viel Vorsprung sie verliert */ way: number; /** nach dieser Stunde ist es zu spät */ until?: number }
 /** eine Zeile im Fahrtenbuch */
 export interface LogLine { h: number; text: string }
 export interface Hunt {
@@ -19,7 +19,16 @@ export interface Hunt {
   /** Vorsprung der Richtmaß (h) und verstrichene Zeit */ lead: number; hours: number;
   ship: Carry; /** was wir über sie wissen bzw. ihr schon angetan haben */ foe: { hull: number; scars: SysId[]; torps: number | null; met: number };
   note: string; gains: string[]; log: LogLine[]; won: boolean;
+  /** Übergabe verlangt und abgelehnt: sie ist gewarnt; gleich längsseits gehen; Weg durch die Minen bekannt; sie ist durchs Tor */
+  /** Stunde der Ankunft am Halt */ come?: number; alarm?: boolean; close?: boolean; lane?: boolean; beyond?: boolean;
+  /** was von ihrer Ladung geborgen wurde (am Ende) */ cargo?: Cargo;
 }
+export type Cargo = 'ganz' | 'halb' | 'weg';
+export const CARGO: Record<Cargo, { name: string; text: string; parts: number }> = {
+  ganz: { name: 'Ladung vollständig', text: '212 Kisten, Siegel unversehrt, dazu der Datenkern.', parts: 5 },
+  halb: { name: 'Ladung zur Hälfte', text: 'Den Rest hatte sie schon ausgeladen, der Datenkern ist gelöscht.', parts: 2 },
+  weg: { name: 'Ladung weg', text: 'Der Frachtraum war leer und ausgefegt.', parts: 0 },
+};
 
 const NAMES: Record<StopKind, string[]> = {
   wrack: ['Kettwig 9', 'Halde Süd', 'Erzfrachter Tolm'], funk: ['Relais 14', 'Relais 22', 'Boje Drei'], frachter: ['Frachter Sulka Tann', 'Frachter Graue Elsa'],
@@ -30,13 +39,13 @@ export const STOP_SUB: Record<StopKind, string> = { wrack: 'Wrack', funk: 'Funks
 export function newHunt(level: Level, seed: number): Hunt {
   const r = rng(seed ^ 0x7a6d), used = new Set<string>();
   // kein Name zweimal auf derselben Karte
-  const stop = (kind: StopKind, way: number): Stop => { const pool = NAMES[kind].filter((q) => !used.has(q)), name = pool[Math.floor(r() * pool.length)]; used.add(name); return { kind, way, name }; };
+  const stop = (kind: StopKind, way: number, until?: number): Stop => { const pool = NAMES[kind].filter((q) => !used.has(q)), name = pool[Math.floor(r() * pool.length)]; used.add(name); return { kind, way, name, ...(until ? { until } : {}) }; };
   const mix = <T,>(a: T[]): T[] => a.map((q) => [r(), q] as const).sort((x, y) => x[0] - y[0]).map((q) => q[1]);
   return {
     v: 1, level, seed, phase: 'karte', route: [], lead: 7, hours: 0, ship: structuredCopy(FRESH), foe: { hull: 1, scars: [], torps: null, met: 0 }, note: '', gains: [], won: false,
     // auf jeder Etappe stehen ein Gefecht und mindestens ein ruhigerer Halt zur Wahl
-    cols: [mix([stop('rate', 2), stop('funk', 2), stop('wrack', 1)]), mix([stop('xenon', 1), stop('frachter', 2), stop('schleier', 1)]), mix([stop('dock', 3), r() < 0.5 ? stop('wrack', 2) : stop('funk', 1)]), [stop('richtmass', 1)]],
-    log: [{ h: 0, text: 'Abflug. Die Richtmaß ist sieben Stunden voraus.' }],
+    cols: [mix([stop('rate', 2), stop('funk', 2), stop('wrack', 1)]), mix([stop('xenon', 1), stop('frachter', 2, 6), stop('schleier', 1)]), mix([stop('dock', 3, 11), r() < 0.5 ? stop('wrack', 2, 8) : stop('funk', 1, 8)]), [stop('richtmass', 1)]],
+    log: [{ h: 0, text: 'Abflug. Die Richtmaß ist sieben Stunden voraus und will zum Sprungtor.' }],
   };
 }
 const structuredCopy = <T,>(q: T): T => JSON.parse(JSON.stringify(q)) as T;
@@ -48,7 +57,7 @@ const addLead = (h: Hunt, n: number): void => { h.lead = clamp(h.lead + n, 0, 12
 export function travel(h: Hunt, i: number): Hunt {
   const n = structuredCopy(h), s = n.cols[n.route.length]?.[i];
   if (!s || n.phase !== 'karte') return h;
-  n.route.push(i); n.hours += s.way; addLead(n, -gainOf(s)); n.phase = 'halt'; n.note = ''; n.gains = [];
+  n.route.push(i); n.hours += s.way; addLead(n, -gainOf(s)); n.phase = 'halt'; n.come = n.hours; n.note = ''; n.gains = [];
   // unterwegs arbeitet die Besatzung: etwas Hülle, angeschlagene Systeme (ausgefallene brauchen einen Flicksatz)
   n.ship.hull = Math.min(1, n.ship.hull + 0.08);
   for (const id of Object.keys(n.ship.sys) as SysId[]) if (n.ship.sys[id] > 0) n.ship.sys[id] = Math.min(1, n.ship.sys[id] + 0.3);
@@ -67,7 +76,7 @@ export function patch(h: Hunt): Hunt {
 
 // ---------- Entscheidungen ----------
 
-export interface Choice { label: string; /** Folgen, soweit absehbar */ hint: string; fight?: FoeId; /** warum es gerade nicht geht */ no?: string }
+export interface Choice { /** nach der Entscheidung am Halt bleiben */ stay?: boolean; label: string; /** Folgen, soweit absehbar */ hint: string; fight?: FoeId; /** Schlussgefecht beginnt längsseits */ close?: boolean; /** warum es gerade nicht geht */ no?: string }
 interface Step extends Choice { go?: (n: Hunt, r: () => number) => string }
 /** Vorräte dazu: Flicksätze, Torpedos, Raketen (Anteil), Hülle; meldet, was wirklich dazukam */
 function give(n: Hunt, q: { kits?: number; torp?: number; mis?: number; hull?: number }): void {
@@ -83,7 +92,38 @@ function scar(n: Hunt, r: () => number): SysId | null { const free = (['schild',
 const PART: Record<SysId, string> = { bug: 'Bugkanonen, Verschluss 2', turmL: 'Drehkranz Backbord', turmR: 'Drehkranz Steuerbord', antrieb: 'Düsenring, Größe 4', schild: 'Generator, Spule 3' };
 
 const heal = (n: Hunt): void => { if (n.ship.hurt.some(Boolean)) { n.ship.hurt = [false, false, false, false]; n.gains.push('Verletzte versorgt'); } };
-const STOPS: Record<StopKind, { text: (h: Hunt) => string; steps: (h: Hunt) => Step[] }> = {
+type Scenes = { text: (h: Hunt) => string; steps: (h: Hunt) => Step[] };
+/** dieselben Halte, wenn man zu spät kommt */
+const LATE: Partial<Record<StopKind, Scenes>> = {
+  frachter: {
+    text: () => 'Kanal 9 ist still. Der Frachter liegt noch da, Lichter aus. Die Luft war vor uns zu Ende.',
+    steps: () => [
+      { label: 'An Bord gehen', hint: '1 Stunde · Logbuch und Vorräte', go: (n, r) => { wait(n, 1); give(n, { kits: 1 }); const q = scar(n, r); if (q) n.gains.push(`Schwachstelle: ${PART[q]}`); return 'Elf Leute in der Messe, warm angezogen. Im Logbuch stehen neun Rufe an die Richtmaß, mit Uhrzeit und Peilung.'; } },
+      { label: 'Kennung notieren und weiter', hint: 'keine Zeit verloren', go: (n) => { n.log.push({ h: n.hours, text: 'Frachter gefunden, zu spät.' }); return 'Elf Namen, eine Position. Das melden wir, wenn wir zurück sind.'; } },
+    ],
+  },
+  wrack: {
+    text: () => 'Hier war schon jemand. Die Luken sind aufgesägt, die Werfer ausgebaut, an der Schleuse klebt eine Quittung: „Letzte Rate, Bergung, bar.“',
+    steps: () => [
+      { label: 'Reste durchsuchen', hint: '2 Stunden · ein paar Raketen', go: (n) => { wait(n, 2); give(n, { mis: 0.2 }); return 'Zwei Kisten hinter der Verkleidung haben sie übersehen.'; } },
+      { label: 'Weiterfliegen', hint: 'keine Zeit verloren', go: () => 'Bezahlt hat natürlich niemand.' },
+    ],
+  },
+  funk: {
+    text: () => 'Der Mast ist geknickt, der Speicher ausgebrannt. Saubere Arbeit, eine einzige Salve aus dem Vorbeiflug.',
+    steps: () => [{ label: 'Weiterfliegen', hint: 'hier ist nichts mehr zu holen', go: () => 'Sie räumt hinter sich auf. Sie rechnet also mit uns.' }],
+  },
+  dock: {
+    text: () => 'Beide Arme hängen schief. „Die Hegemonie hat uns den Kran gesprengt, damit euch keiner flickt“, sagt der Werftmeister. „Ihr müsst nehmen, was da ist.“',
+    steps: () => [
+      { label: 'Von Hand flicken lassen', hint: '3 Stunden · Hülle +30 %', go: (n) => { wait(n, 3); give(n, { hull: 0.3 }); return 'Drei Leute, ein Schweißgerät, viel Fluchen.'; } },
+      { label: 'Kisten mitnehmen', hint: '1 Stunde · 1 Flicksatz, 1 Torpedo', go: (n) => { wait(n, 1); give(n, { kits: 1, torp: 1 }); return '„Schreib ich auf ihre Rechnung.“'; } },
+      { label: 'Weiterfliegen', hint: 'keine Zeit verloren', go: () => 'Er hat uns die Hand gegeben. Das macht er sonst nie.' },
+    ],
+  },
+};
+const stepsOf = (h: Hunt, s: Stop): Scenes => (lateAt(s, h.come ?? h.hours) && LATE[s.kind]) || STOPS[s.kind];
+const STOPS: Record<StopKind, Scenes> = {
   wrack: {
     text: () => 'Antrieb kalt, Luken offen. Auf Deck 3 brennt noch Licht. Die Schleppkupplung ist sauber durchtrennt, dahinter fehlt die ganze Ladung.',
     steps: () => [
@@ -105,9 +145,9 @@ const STOPS: Record<StopKind, { text: (h: Hunt) => string; steps: (h: Hunt) => S
     ],
   },
   frachter: {
-    text: () => 'Notruf auf Kanal 9: Reaktor steht, Luft für acht Stunden, elf Leute. Die Richtmaß ist vor ihnen vorbeigeflogen und hat nicht geantwortet.',
+    text: () => 'Notruf auf Kanal 9: Reaktor steht, die Luft geht zu Ende, elf Leute. Die Richtmaß ist vor ihnen vorbeigeflogen und hat nicht geantwortet.',
     steps: (h) => [
-      { label: 'Reaktor in Gang bringen', hint: '3 Stunden · ihre Ärztin versorgt unsere Leute, 1 Flicksatz', go: (n) => { wait(n, 3); heal(n); give(n, { kits: 1, hull: 0.1 }); return 'Um kurz nach vier lief die Lüftung wieder. Die Ärztin hat gleich bei uns weitergemacht.'; } },
+      { label: 'Reaktor in Gang bringen', hint: '3 Stunden · ihre Ärztin versorgt unsere Leute, 1 Flicksatz', go: (n) => { wait(n, 3); heal(n); give(n, { kits: 1, hull: 0.1 }); n.lane = true; n.gains.push('Sie kennen den Weg durch die Minen vor dem Tor'); return 'Um kurz nach vier lief die Lüftung wieder. Die Ärztin hat gleich bei uns weitergemacht.'; } },
       { label: 'Flicksatz dalassen', hint: '−1 Flicksatz · sie kennen eine Abkürzung', ...(h.ship.kits ? {} : { no: 'kein Flicksatz an Bord' }), go: (n) => { give(n, { kits: -1 }); gain(n, 3); return 'Zum Dank kam eine Kurskarte: durch das alte Fahrwasser, das keiner mehr benutzt.'; } },
       { label: 'Weiterfliegen', hint: 'keine Zeit verloren', go: (n) => { n.log.push({ h: n.hours, text: 'Notruf auf Kanal 9 nicht beantwortet.' }); return 'Der Notruf lief noch zwanzig Minuten auf dem Lautsprecher. Dann hat jemand den Kanal gewechselt.'; } },
     ],
@@ -145,30 +185,50 @@ const STOPS: Record<StopKind, { text: (h: Hunt) => string; steps: (h: Hunt) => S
     ],
   },
   richtmass: {
-    text: (h) => (h.foe.met ? 'Da ist sie wieder. Die Platten sind frisch geflickt, und diesmal fliegt sie nicht weiter.' : readyOf(h).text),
-    steps: () => [{ label: 'Stellen', hint: '', fight: 'richtmass' }],
+    text: (h) => (h.beyond ? 'Auf der anderen Seite ist es still. Die Ladung ist weg, die Frachtluken stehen offen. Vor ihr liegen Minen, sie hat uns erwartet.' : h.foe.met ? 'Da ist sie wieder. Die Platten sind frisch geflickt, und diesmal fliegt sie nicht weiter.' : h.alarm ? 'Kein Wort. Dann gehen drüben alle Positionslichter aus, und der Tanker reißt sich los.' : readyOf(h).text),
+    steps: (h) => {
+      if (h.beyond) return [{ label: 'Durch die Minen', hint: h.lane ? 'der Frachter hat uns eine Gasse genannt' : 'ihre Ladung ist schon weg', fight: 'richtmass' }, { label: 'Umkehren', hint: 'Schiff und Leute heil nach Hause', go: (n) => { n.phase = 'ende'; n.won = false; n.cargo = 'weg'; return 'Zurück durchs Tor, bevor es zugeht. Niemand hat etwas gesagt, bis der Kaffee fertig war.'; } }];
+      if (h.foe.met || h.alarm) return [{ label: 'Angreifen', hint: h.alarm ? 'sie ist gewarnt, aber noch nicht fertig' : 'angeschlagen, wie wir sie verlassen haben', fight: 'richtmass' }];
+      const z = readyOf(h);
+      if (z.scene === 'ruhe') return [
+        { label: 'Anschleichen und feuern', hint: 'der erste Schuss gehört uns, ihre Systeme sind kalt', fight: 'richtmass' },
+        { label: 'Längsseits gehen und entern', hint: 'schnell, aber ihre Leute sind alle an Bord', fight: 'richtmass', close: true },
+        { label: 'Übergabe verlangen', hint: 'gelingt mitunter ohne einen Schuss, sonst ist sie gewarnt', stay: true, go: (n, r) => {
+          // bekannte Schwachstellen machen Eindruck
+          if (r() < 0.35 + 0.12 * n.foe.scars.length) { n.phase = 'ende'; n.won = true; n.cargo = 'ganz'; n.log.push({ h: n.hours, text: 'Richtmaß ohne einen Schuss übernommen.' }); return 'Lange nichts. Dann die Stimme des Kommandanten, sehr ruhig: „Einundvierzig Leute, elf davon draußen am Rumpf. Ich übergebe das Schiff.“'; }
+          n.alarm = true; return '';
+        } },
+      ];
+      return [{ label: z.scene === 'tor' ? 'Hinterher' : z.scene === 'falle' ? 'In die Minen' : 'Stellen', hint: z.rule, fight: 'richtmass' }];
+    },
   },
 };
 
-/** wie sie beim Eintreffen dasteht: je weniger Vorsprung, desto weniger war sie vorbereitet */
-export function readyOf(h: Hunt): { name: string; text: string; hull: number; torps: number; tone: 'gut' | 'normal' | 'schlecht' } {
-  if (h.lead <= 2) return { name: 'überrascht', text: 'Sie liegt mit offenen Wartungsklappen still. Zwei Leute sind draußen am Rumpf und sehen uns zuerst.', hull: 0.82, torps: 3, tone: 'gut' };
-  if (h.lead <= 6) return { name: 'gefechtsklar', text: 'Sie hat uns kommen sehen und gewendet. Bug voraus, Türme besetzt.', hull: 1, torps: 6, tone: 'normal' };
-  return { name: 'verstärkt', text: 'Sie hatte Zeit. Zusätzliche Platten am Bug, die Torpedorohre stehen schon offen.', hull: 1.18, torps: 9, tone: 'schlecht' };
-}
+/** wie wir sie antreffen, je nach Vorsprung: vier verschiedene Schlussgefechte */
+export interface Ready { scene: Scene; name: string; text: string; /** worauf es ankommt */ rule: string; hull: number; torps: number; cargo: Cargo; tone: 'gut' | 'normal' | 'schlecht' | 'knapp'; /** bis zu diesem Vorsprung */ max: number }
+export const READY: Ready[] = [
+  { scene: 'ruhe', max: 2, name: 'am Tanker', text: 'Sie hängt am Tanker, die Wartungsklappen offen, Schilde unten. Elf Leute sind draußen am Rumpf. Noch hat uns niemand gesehen.', rule: 'Schilde unten, Antrieb kalt', hull: 0.9, torps: 4, cargo: 'ganz', tone: 'gut' },
+  { scene: 'offen', max: 5, name: 'gefechtsklar', text: 'Sie hat uns kommen sehen und gewendet. Bug voraus, Türme besetzt.', rule: 'offenes Gefecht, ihre Ladung ist noch an Bord', hull: 1, torps: 6, cargo: 'ganz', tone: 'normal' },
+  { scene: 'falle', max: 8, name: 'im Hinterhalt', text: 'Sie hatte Zeit. Zwischen uns und ihr liegen Minen, dahinter steht ein Geschützturm, den sie aus dem eigenen Rumpf gebaut hat.', rule: 'erst durch die Minen, dann gegen sie. Ein Teil der Ladung ist schon weg', hull: 1, torps: 6, cargo: 'halb', tone: 'schlecht' },
+  { scene: 'tor', max: 12, name: 'kurz vor dem Tor', text: 'Sie wendet nicht. Volle Fahrt auf das Sprungtor, die Ladung an Bord. Zerstören müssen wir sie nicht: Ohne Antrieb kommt sie nirgendwo hin.', rule: 'Antrieb ausschalten, bevor sie durch ist', hull: 1, torps: 8, cargo: 'ganz', tone: 'knapp' },
+];
+export const readyOf = (h: Hunt): Ready => READY.find((q) => h.lead <= q.max) ?? READY[3];
 
-export const stopText = (h: Hunt): string => { const s = stopAt(h); return s ? STOPS[s.kind].text(h) : ''; };
-export const choices = (h: Hunt): Choice[] => { const s = stopAt(h); return s && h.phase === 'halt' ? STOPS[s.kind].steps(h) : []; };
+export const stopText = (h: Hunt): string => { const s = stopAt(h); return s ? stepsOf(h, s).text(h) : ''; };
+export const choices = (h: Hunt): Choice[] => { const s = stopAt(h); return s && h.phase === 'halt' ? stepsOf(h, s).steps(h) : []; };
 /** Zufall eines Halts: fest je Jagd und Etappe, damit Neuladen nichts ändert */
 const dice = (h: Hunt): (() => number) => rng(h.seed + h.route.length * 977 + h.hours * 31);
 export function decide(h: Hunt, i: number): Hunt {
-  const s = stopAt(h), c = s && h.phase === 'halt' ? STOPS[s.kind].steps(h)[i] : null;
+  const s = stopAt(h), c = s && h.phase === 'halt' ? stepsOf(h, s).steps(h)[i] : null;
   if (!s || !c?.go || c.no) return h;
   const n = structuredCopy(h);
-  n.gains = []; n.note = c.go(n, dice(h)); n.phase = 'folge';
-  n.log.push({ h: n.hours, text: `${s.name}: ${c.label}.` });
+  n.gains = []; const said = c.go(n, dice(h)); n.note = said;
+  if (n.phase === 'halt' && !c.stay) n.phase = 'folge';
+  if (!n.won) n.log.push({ h: n.hours, text: `${s.name}: ${c.label}.` });
   return n;
 }
+/** kommen wir hier zu spät an? */
+export const lateAt = (s: Stop, hour: number): boolean => s.until !== undefined && hour > s.until;
 /** nach der Folge weiter zur Karte */
 export function onward(h: Hunt): Hunt { if (h.phase !== 'folge') return h; const n = structuredCopy(h); n.phase = 'karte'; n.gains = []; n.note = ''; return n; }
 
@@ -180,9 +240,13 @@ export function setupOf(h: Hunt): Setup | null {
   if (!foe) return null;
   if (foe !== 'richtmass') return { foe, carry: h.ship, foeHull: 0.8 };
   const q = readyOf(h);
-  return { foe, carry: h.ship, foeHull: h.foe.met ? Math.min(0.85, h.foe.hull + 0.25) : q.hull, foeScars: h.foe.scars, foeTorps: h.foe.met ? h.foe.torps ?? 2 : q.torps };
+  if (h.beyond) return { foe, carry: h.ship, foeHull: Math.max(0.8, Math.min(1, h.foe.hull + 0.2)), foeScars: h.foe.scars, foeTorps: 6, scene: 'falle', lane: h.lane };
+  if (h.foe.met) return { foe, carry: h.ship, foeHull: Math.min(0.85, h.foe.hull + 0.25), foeScars: h.foe.scars, foeTorps: h.foe.torps ?? 2 };
+  return { foe, carry: h.ship, foeHull: q.hull, foeScars: h.foe.scars, foeTorps: q.torps, scene: h.alarm ? 'offen' : q.scene, close: h.close, lane: h.lane };
 }
-export interface FightEnd { how: Outcome; carry: Carry; foe: { hull: number; scars: SysId[]; torps: number }; loot: boolean }
+export interface FightEnd { how: Outcome; carry: Carry; foe: { hull: number; scars: SysId[]; torps: number }; loot: boolean; /** sie ist durchs Sprungtor */ through?: boolean }
+/** Art des Angriffs merken, bevor das Gefecht beginnt */
+export function prepare(h: Hunt, i: number): Hunt { return { ...h, close: !!choices(h)[i]?.close }; }
 export function afterFight(h: Hunt, e: FightEnd): Hunt {
   const foe = foeAt(h), s = stopAt(h);
   if (!foe || !s) return h;
@@ -198,15 +262,20 @@ export function afterFight(h: Hunt, e: FightEnd): Hunt {
     line(e.how === 'aufgebracht' ? 'Letzte Rate aufgebracht.' : 'Letzte Rate zerstört.'); return n;
   }
   if (foe === 'xenon') { gain(n, 3); give(n, { kits: 1 }); n.note = 'Zwischen den Trümmern liegt freie Bahn. Er hatte ihren Kurs gespeichert, auf die Sekunde.'; line('Xenon P zerstört.'); return n; }
+  if (e.through) {
+    // durchs Tor: die Ladung ist verloren, aber wir können hinterher
+    n.foe = { hull: e.foe.hull, scars: [...new Set([...n.foe.scars, ...e.foe.scars])], torps: 6, met: 1 }; n.beyond = true; n.phase = 'halt';
+    n.note = ''; n.come = n.hours; line('Richtmaß ist durchs Sprungtor. Wir sind hinterher.'); return n;
+  }
   if (e.how === 'entkommen' && !n.foe.met) {
     // sie springt angeschlagen davon: zwei weitere Halte, dann die letzte Begegnung
     const r = rng(n.seed ^ 0x33), used = new Set(n.cols.flat().map((q) => q.name)), stop = (kind: StopKind, way: number): Stop => { const pool = kind === 'richtmass' ? NAMES[kind] : NAMES[kind].filter((q) => !used.has(q)); return { kind, way, name: pool[Math.floor(r() * pool.length)] }; };
     n.foe = { hull: e.foe.hull, scars: [...new Set([...n.foe.scars, ...e.foe.scars])], torps: e.foe.torps, met: 1 }; n.lead = 4;
-    n.cols.push([stop('dock', 3), stop('wrack', 1), stop('frachter', 2)], [stop('richtmass', 1)]);
+    n.alarm = false; n.cols.push([stop('dock', 3), stop('wrack', 1), stop('frachter', 2)], [stop('richtmass', 1)]);
     n.note = 'Gesprungen, aber nicht weit: Die Abgasspur ist unterbrochen, sie zieht Kühlmittel hinter sich her. Vier Stunden, dann haben wir sie wieder.';
     line('Richtmaß angeschlagen entkommen. Wir bleiben dran.'); return n;
   }
-  n.phase = 'ende'; n.won = e.how !== 'entkommen';
+  n.phase = 'ende'; n.won = e.how !== 'entkommen'; n.cargo = !n.won || n.beyond ? 'weg' : h.foe.met ? 'halb' : h.alarm ? 'ganz' : readyOf(h).cargo;
   n.note = e.how === 'aufgebracht' ? 'Einundvierzig Leute, ein Schiff mit laufendem Reaktor. Der Kommandant hat seine Mütze auf dem Pult liegen lassen.' : e.how === 'zerstoert' ? 'Von der Richtmaß ist ein Bugstück geblieben, vierzehn Meter, die Kennung noch lesbar.' : 'Beim zweiten Mal hat sie keine Spur hinterlassen. Elf Tage später steht sie wieder in der Meldeliste.';
   line({ aufgebracht: 'Richtmaß aufgebracht.', zerstoert: 'Richtmaß zerstört.', entkommen: 'Richtmaß endgültig verloren.' }[e.how as 'aufgebracht' | 'zerstoert' | 'entkommen'] ?? 'Ende der Jagd.');
   return n;

@@ -1,11 +1,11 @@
 // Die Jagd: Sternkarte mit den Halten, die Richtmaß voraus, unten der Zustand der Dragon und die Karte des Halts mit
 // ihren Entscheidungen. Regeln und Texte stehen in minigames/duelHunt.ts
-import { FOES, FOE_IDS, duelFoe } from '../minigames/duelFoe';
+import { FOES, FOE_IDS, SCENES, duelFoe, duelScene } from '../minigames/duelFoe';
 import { FISH, duelGear } from '../minigames/duelGear';
 import type { SysId } from '../minigames/duelSim';
 import { JOB_NAME, JOBS, SYS_NAME } from '../minigames/duelCrew';
 import { duelPast } from '../minigames/duelMemory';
-import { STOP_SUB, canPatch, choices, foeAt, gainOf, hunt, huntBest, readyOf, stopAt, stopText, type Hunt, type Stop, type StopKind } from '../minigames/duelHunt';
+import { CARGO, READY, STOP_SUB, lateAt, canPatch, choices, foeAt, gainOf, hunt, huntBest, readyOf, stopAt, stopText, type Hunt, type Stop, type StopKind } from '../minigames/duelHunt';
 import { spriteUrl } from '../render/shipArt';
 import sky from '../assets/bg/nebelband-tuerkis.jpg';
 import haze from '../assets/bg/wirbel-violett.jpg';
@@ -21,12 +21,14 @@ const pic = (k: StopKind, cls: string): string => (k === 'schleier' ? `<i class=
 
 /** Lage der Halte in Prozent der Karte; nach einer Flucht zeigt sie nur noch die neuen Etappen */
 function layout(h: Hunt): { first: number; at: (c: number, i: number) => [number, number]; start: [number, number] } {
-  const first = h.cols.length > 4 ? 3 : 0, n = h.cols.length - first, start: [number, number] = [50, 95];
+  const first = h.cols.length > 4 ? 3 : 0, n = h.cols.length - first, start: [number, number] = [50, 96];
   // Zeilen von unten nach oben, leicht versetzt, damit die Route nicht wie ein Raster aussieht
-  return { first, start, at: (c, i) => { const k = h.cols[c].length, row = c - first; return [k === 1 ? 50 : 50 + (i - (k - 1) / 2) * (k === 2 ? 46 : 33), 91 - ((row + 1) * 78) / n + (k > 1 ? ((i * 7 + c * 3) % 3) * 2.4 - 2.4 : 0)]; } };
+  return { first, start, at: (c, i) => { const k = h.cols[c].length, row = c - first; return [k === 1 ? 50 : 50 + (i - (k - 1) / 2) * (k === 2 ? 46 : 33), 96 - ((row + 1) * 72) / n + (k > 1 ? ((i * 7 + c * 3) % 3) * 2.4 - 2.4 : 0)]; } };
 }
 function map(h: Hunt, pick?: number): string {
-  const { first, at, start } = layout(h), here = h.route.length - 1, pos = (c: number): [number, number] => (c < first ? start : at(c, h.route[c])), now = pos(here);
+  // sie rückt mit ihrem Vorsprung auf das Sprungtor zu
+  const L0 = layout(h), goalY = 24 - 15 * Math.min(1, h.lead / 12), { first, start } = L0, at = (c: number, i: number): [number, number] => (h.cols[c][i].kind === 'richtmass' && c === h.cols.length - 1 && !h.foe.met ? [50, goalY] : L0.at(c, i));
+  const here = h.route.length - 1, pos = (c: number): [number, number] => (c < first ? start : at(c, h.route[c])), now = pos(here);
   const seg = (a: [number, number], b: [number, number], cls: string) => `<path class="${cls}" vector-effect="non-scaling-stroke" d="M${a[0]} ${a[1]} C${a[0]} ${(a[1] + b[1]) / 2} ${b[0]} ${(a[1] + b[1]) / 2} ${b[0]} ${b[1]}"/>`;
   let lines = '';
   for (let c = first; c < h.cols.length; c++) {
@@ -35,22 +37,21 @@ function map(h: Hunt, pick?: number): string {
     for (const a of from) h.cols[c].forEach((_, i) => { lines += seg(a, at(c, i), c === here + 1 ? (h.phase === 'karte' ? (pick === i ? 'next on' : 'next') : 'far') : 'far'); });
   }
   const nodes = h.cols.map((col, c) => (c < first ? '' : col.map((s, i) => {
-    const [x, y] = at(c, i), gone = c <= here && h.route[c] !== i, was = c <= here && h.route[c] === i, open = c === here + 1 && h.phase === 'karte', goal = s.kind === 'richtmass';
-    return `<button class="jd-node ${goal ? 'goal' : ''} ${gone ? 'gone' : was ? 'was' : open ? 'open' : 'far'} ${open && pick === i ? 'on' : ''}" style="left:${x}%;top:${y}%" ${open ? act('jagd-pick', { i }) : 'disabled'}>
-      <i>${pic(s.kind, 'jd-pic')}</i><b>${esc(s.name)}</b><small>${open || goal ? (goal && c > here ? `${h.lead} h Vorsprung` : `${s.way} h Fahrt`) : STOP_SUB[s.kind]}</small></button>`;
+    const [x, y] = at(c, i), gone = c <= here && h.route[c] !== i, was = c <= here && h.route[c] === i, open = c === here + 1 && h.phase === 'karte', goal = s.kind === 'richtmass', rest = s.until === undefined || c <= here ? null : s.until - h.hours - (open ? s.way : 0), late = rest !== null && rest < 0;
+    return `<button class="jd-node ${goal ? 'goal' : ''} ${gone ? 'gone' : was ? 'was' : open ? 'open' : 'far'} ${open && pick === i ? 'on' : ''} ${late ? 'late' : rest !== null && rest <= 1 ? 'soon' : ''}" style="left:${x}%;top:${y}%" ${open ? act('jagd-pick', { i }) : 'disabled'}>
+      <i>${pic(s.kind, 'jd-pic')}</i><b>${esc(s.name)}</b><small>${open || goal ? (goal && c > here ? `${h.lead} h Vorsprung` : `${s.way} h Fahrt`) : STOP_SUB[s.kind]}</small>${rest !== null ? `<em>${late ? 'zu spät' : `noch ${rest + (open ? s.way : 0)} h`}</em>` : ''}</button>`;
   }).join(''))).join('');
   // die Dragon liegt neben ihrem Halt und zeigt zum angesehenen Ziel
   const aim = h.phase === 'karte' && pick !== undefined && h.cols[here + 1]?.[pick] ? at(here + 1, pick) : [now[0], now[1] - 20], rot = (Math.atan2(aim[0] - now[0], (now[1] - aim[1]) * 1.15) * 180) / Math.PI;
-  return `<div class="jd-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}
+  return `<div class="jd-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg><img class="jd-gate" src="${spriteUrl('sprungtor-ki') ?? ''}" alt="Sprungtor">${nodes}
     <span class="jd-dragon ${here >= first ? 'at' : ''}" style="left:${now[0]}%;top:${now[1]}%"><img src="${spriteUrl('split-dragon-ki') ?? ''}" alt="Dragon" style="transform:rotate(${rot.toFixed(0)}deg)"></span></div>`;
 }
 
-/** Vorsprung als Leiste: links überrascht, Mitte gefechtsklar, rechts verstärkt */
+/** Vorsprung als Leiste: vier Bereiche, jeder ein anderes Schlussgefecht */
 function leadBar(h: Hunt): string {
-  const q = readyOf(h);
-  return `<div class="jd-lead ${q.tone}" aria-label="Vorsprung ${h.lead} Stunden"><span><small>Vorsprung der Richtmaß</small><b>${h.lead} h</b></span>
-    <div class="jd-scale"><i style="flex:2.5"></i><i style="flex:4"></i><i style="flex:5.5"></i><u style="left:${((h.lead / 12) * 100).toFixed(1)}%"></u></div>
-    <em>${h.foe.met ? 'angeschlagen, sie flickt noch' : `trifft dich ${q.name}`}</em></div>`;
+  const q = readyOf(h), i = READY.indexOf(q), known = h.foe.met || h.beyond;
+  return `<div class="jd-lead ${q.tone}" aria-label="Vorsprung ${h.lead} Stunden"><span><small>Vorsprung der Richtmaß</small><b>${h.lead} h</b></span><em>${known ? 'angeschlagen, sie flickt noch' : `du triffst sie ${q.name}`}</em>
+    <div class="jd-scale">${READY.map((z, k) => `<i class="z-${z.tone} ${k === i ? 'on' : ''}" style="flex:${z.max - (k ? READY[k - 1].max : -0.5)}"></i>`).join('')}<u style="left:${(((h.lead + 0.5) / 12.5) * 100).toFixed(1)}%"></u></div></div>`;
 }
 
 // ---------- Zustand der Dragon ----------
@@ -73,20 +74,21 @@ function card(h: Hunt, pick?: number): string {
   if (h.phase === 'karte') {
     const next = h.cols[h.route.length], p = pick === undefined ? undefined : next?.[pick];
     if (!p) return `<div class="jd-card"><p class="jd-ask">${h.route.length ? 'Kurs wählen: Tippe auf einen Halt.' : 'Die Richtmaß ist sieben Stunden voraus. Jede Pause kostet Zeit, jeder kurze Weg holt auf. Tippe auf einen Halt.'}</p></div>`;
-    const foe = p.kind === 'rate' || p.kind === 'xenon' ? FOES[p.kind].sub : p.kind === 'richtmass' ? readyOf({ ...h, lead: Math.max(0, h.lead - gainOf(p)) }) : null;
+    const foe = p.kind === 'rate' || p.kind === 'xenon' ? FOES[p.kind].sub : p.kind === 'richtmass' ? readyOf({ ...h, lead: Math.max(0, h.lead - gainOf(p)) }) : null, late = lateAt(p, h.hours + p.way);
     return `<div class="jd-card">${pic(p.kind, 'jd-hero')}<small class="eyebrow">${STOP_SUB[p.kind]} · ${p.way} h Fahrt · ${gainText(p)}</small><h3>${esc(p.name)}</h3>
-      ${foe ? `<p>${esc(typeof foe === 'string' ? foe : `Nach heutigem Stand trifft sie dich ${foe.name}.`)}</p>` : ''}
+      ${foe ? `<p>${esc(typeof foe === 'string' ? foe : h.foe.met ? 'Sie flickt noch.' : `Du triffst sie ${foe.name}: ${foe.rule}.`)}</p>` : ''}${late ? '<p class="jd-warn">Bis wir dort sind, ist es zu spät.</p>' : p.until !== undefined ? `<p class="jd-warn soft">Nur bis Stunde ${p.until}. Jetzt ist Stunde ${h.hours}.</p>` : ''}
       <button class="btn primary jd-go" ${act('jagd-go', { i: pick! })}>${icon('play', 16)}Kurs setzen</button></div>`;
   }
   if (!s) return '';
   if (h.phase === 'halt') {
     const list = choices(h), foe = foeAt(h);
     return `<div class="jd-card">${pic(s.kind, 'jd-hero')}<small class="eyebrow">${STOP_SUB[s.kind]} · Stunde ${h.hours}</small><h3>${esc(s.name)}</h3><p>${esc(stopText(h))}</p>
-      <div class="jd-choices">${list.map((c, i) => `<button class="${c.fight ? 'fight' : ''}" ${c.no ? 'disabled' : c.fight ? act('jagd-fight') : act('jagd-do', { i })}><b>${esc(c.label)}</b>${c.no || c.hint ? `<small>${esc(c.no ?? c.hint)}</small>` : ''}</button>`).join('')}</div>
+      <div class="jd-choices">${list.map((c, i) => `<button class="${c.fight ? 'fight' : ''}" ${c.no ? 'disabled' : c.fight ? act('jagd-fight', { i }) : act('jagd-do', { i })}><b>${esc(c.label)}</b>${c.no || c.hint ? `<small>${esc(c.no ?? c.hint)}</small>` : ''}</button>`).join('')}</div>
       ${foe ? `<button class="jd-link" ${act('jagd-hangar')}>${icon('fighter', 16)}Dragon umrüsten</button>` : ''}</div>`;
   }
   if (h.phase === 'folge') return `<div class="jd-card">${pic(s.kind, 'jd-hero')}<small class="eyebrow">${esc(s.name)} · Stunde ${h.hours}</small><p class="jd-note">${esc(h.note)}</p>${chips(h.gains)}<button class="btn primary jd-go" ${act('jagd-weiter')}>Weiter</button></div>`;
   return `<div class="jd-card jd-end ${h.won ? 'win' : 'lose'}">${pic(s.kind, 'jd-hero')}<small class="eyebrow">Ende der Jagd · ${h.hours} Stunden</small><h3>${h.won ? 'Gestellt' : 'Verloren'}</h3><p class="jd-note">${esc(h.note)}</p>
+    ${h.cargo && (h.won || h.beyond) ? `<div class="jd-cargo ${h.cargo}"><b>${CARGO[h.cargo].name}</b><span>${CARGO[h.cargo].text}${CARGO[h.cargo].parts ? ` +${CARGO[h.cargo].parts} Modteile` : ''}</span></div>` : ''}
     <div class="jd-log">${h.log.map((q) => `<div><em>${String(q.h).padStart(2, '0')} h</em><span>${esc(q.text)}</span></div>`).join('')}</div>
     <button class="btn primary jd-go" ${act('jagd-neu')}>Neue Jagd</button><button class="jd-link" ${act('jagd-back')}>Zur Spielseite</button></div>`;
 }
@@ -108,10 +110,10 @@ export function huntTeaser(): string {
   const h = hunt(), b = huntBest(), on = h && h.phase !== 'ende';
   return `<button class="jd-teaser" style="background-image:url('${sky}')" ${act('jagd-open')}>
     <img class="jd-tq" src="${spriteUrl('heg-korvette-ki') ?? ''}" alt=""><img class="jd-tp" src="${spriteUrl('split-dragon-ki') ?? ''}" alt="">
-    <span><small>${on ? `Läuft · Etappe ${Math.max(1, h.route.length)} von ${h.cols.length}` : 'Mehrere Gefechte, ein Schiff'}</small><b>Die Jagd</b><em>${on ? `Vorsprung ${h.lead} h · Hülle ${Math.round(h.ship.hull * 100)} %` : 'Vier Etappen bis zur Richtmaß. Schäden, Vorräte und Verletzte gehen mit.'}</em>${b.won ? `<em>${b.won} × gestellt${b.hours ? ` · schnellste in ${b.hours} h` : ''}</em>` : ''}</span></button>`;
+    <span><small>${on ? `Läuft · Etappe ${Math.max(1, h.route.length)} von ${h.cols.length}` : 'Mehrere Gefechte, ein Schiff'}</small><b>Die Jagd</b><em>${on ? `Vorsprung ${h.lead} h · Hülle ${Math.round(h.ship.hull * 100)} %` : 'Hol die Richtmaß ein, bevor sie am Sprungtor ist. Schäden, Vorräte und Verletzte gehen mit.'}</em>${b.won ? `<em>${b.won} × gestellt${b.hours ? ` · schnellste in ${b.hours} h` : ''}</em>` : ''}</span></button>`;
 }
 /** Gegner für das einzelne Gefecht */
 export function foePicker(): string {
   const cur = duelFoe();
-  return `<div class="dh-foes">${FOE_IDS.map((id) => { const f = FOES[id]; return `<button class="${id === cur ? 'on' : ''}" ${act('duel-foe', { id })} aria-pressed="${id === cur}"><img src="${spriteUrl(ART[id]) ?? ''}" alt=""><b>${esc(f.name)}</b><small>${esc(f.sub)}</small></button>`; }).join('')}</div>`;
+  return `<div class="dh-foes">${FOE_IDS.map((id) => { const f = FOES[id]; return `<button class="${id === cur ? 'on' : ''}" ${act('duel-foe', { id })} aria-pressed="${id === cur}"><img src="${spriteUrl(ART[id]) ?? ''}" alt=""><b>${esc(f.name)}</b><small>${esc(f.sub)}</small></button>`; }).join('')}</div>${cur === 'richtmass' ? `<div class="dh-scenes">${SCENES.map((q) => `<button class="${q.id === duelScene() ? 'on' : ''}" ${act('duel-scene', { id: q.id })} aria-pressed="${q.id === duelScene()}"><b>${q.name}</b><small>${q.text}</small></button>`).join('')}</div>` : ''}`;
 }

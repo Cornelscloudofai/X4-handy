@@ -9,7 +9,7 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
   const r = rng(seed * 7 + 3);
   let dir = 1, dirT = 0, holdT = 0, seenAct: unknown = null, will = false, err = 0, errT = 0;
   return (s) => {
-    const { p, e } = s, dt = 1 / 60, dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy), brg = Math.atan2(dy, dx);
+    const { p } = s, F = s.forts.find((f) => f.hp > 0 && Math.hypot(f.x - p.x, f.y - p.y) < 640), e = s.e, aimAt = F ?? e, dt = 1 / 60, dx = aimAt.x - p.x, dy = aimAt.y - p.y, d = Math.hypot(dx, dy), brg = Math.atan2(dy, dx);
     dirT -= dt; errT -= dt;
     if (errT <= 0) { errT = 0.8; err = (r() - 0.5) * 0.36 * (1.3 - skill); }
     if (dirT <= 0) {
@@ -34,17 +34,19 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
     const up = e.shield[facing(e, p.x, p.y)] > 40;
     const worth = (id: GunId): number => { const g = GUNS[id]; if (g.ion) return !up && ionen && alive(e, 'antrieb') ? 9 : 0.1; return ((up ? g.sh * (1 - g.pierce) * 1.3 + g.hu * g.pierce * 1.6 : g.hu) * g.tot) / (0.55 * g.charge + 0.45 * g.reload); };
     // Torpedo und Raketen: gegen die offene Seite (Störraketen gegen den Schild), mit etwas Zögern
-    const line = s.open && Math.abs(wrap(brg - p.ang)) < 0.5 && d < 520 && r() < skill * dt * 2.5;
+    const line = (s.open || s.scene === 'ruhe') && Math.abs(wrap(brg - p.ang)) < 0.5 && d < 520 && r() < skill * dt * 2.5;
     if (line && !up) s.launch('torpedo');
     if (s.gear.missile === 'stoer' ? (s.mode === 'loesen' || s.mode === 'flucht') && Math.abs(wrap(brg - p.ang)) < 0.9 && r() < skill * dt * 3 : line && (!up || s.gear.missile === 'lenk')) s.launch('missile');
     const want = [0, 1, 2].sort((a, b) => worth(s.gear.guns[b]) - worth(s.gear.guns[a]))[0];
     if (s.charge < 0.1 && s.pair !== want && s.gun !== s.gear.guns[want]) s.nextGun(want);
-    const order = s.torps.length ? 'abwehr' : up ? 'nieder' : 'system';
+    const order = s.torps.length || s.mines.length ? 'abwehr' : up ? 'nieder' : 'system';
     if (s.order !== order) s.setOrder(order);
     if (s.broken && !s.act && (s.mode === 'loesen' || s.mode === 'taumeln')) s.repair();
     const on = Math.abs(wrap(brg - p.ang)) < 0.2 && d < 620;
     // laden, halten, bis der Bug steht, dann loslassen
-    let charge = s.reload <= 0 && !!s.open;
+    let charge = s.reload <= 0 && (!!s.open || s.scene === 'ruhe');
+    // Minen voraus: seitlich vorbei
+    for (const m of s.mines) { const q = Math.hypot(m.x - p.x, m.y - p.y), a2 = Math.atan2(m.y - p.y, m.x - p.x); if (q < 210 && Math.abs(wrap(a2 - Math.atan2(my, mx))) < 0.9) { const sd = wrap(Math.atan2(my, mx) - a2) >= 0 ? 1 : -1; mx = Math.cos(a2 + sd * 1.6); my = Math.sin(a2 + sd * 1.6); } }
     if (s.mode === 'anflug') charge = false;
     if (s.mode === 'ergeben') charge = false;
     if (s.charge >= 1 && on) { holdT += dt; if (holdT > 0.15 + 0.3 * (1 - skill)) { charge = false; holdT = 0; } } else holdT = 0;
@@ -54,8 +56,20 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
   };
 }
 
+/** Ungeübter Spieler: zielt oft daneben, lässt zu früh los, macht Pausen und fliegt nur mit halber Entschlossenheit */
+export function clumsy(seed: number): (s: DuelSim) => DInput {
+  const b = bot(seed, 0.1), r = rng(seed * 13 + 1); let t = 0, idle = false, off = 0, drop = 0;
+  return (s) => {
+    t -= 1 / 60; drop -= 1 / 60;
+    if (t <= 0) { t = 1.2 + r() * 1.8; idle = r() < 0.35; off = r() < 0.45 ? (r() < 0.5 ? -1 : 1) * (0.32 + r() * 0.3) : 0; }
+    if (s.charge > 0.5 && drop <= 0 && r() < 0.012) drop = 0.3;
+    const q = b(s);
+    return { mx: q.mx * 0.85, my: q.my * 0.85, aim: q.aim == null ? null : q.aim + off, charge: q.charge && !idle && drop <= 0, turn: 0.8 };
+  };
+}
+
 export function play(level: 1 | 2 | 3 | 4 | 5, seed: number, skill = 0.6, max = 420, ionen = false, gear: DuelGear = DEFAULT_GEAR, setup: Setup = {}): DuelSim {
-  const s = new DuelSim(level, seed, NO_PAST, gear, setup), b = bot(seed, skill, ionen);
+  const s = new DuelSim(level, seed, NO_PAST, gear, setup), b = skill < 0 ? clumsy(seed) : bot(seed, skill, ionen);
   for (let i = 0; i < max * 60 && !s.done; i++) { s.update(1 / 60, b(s)); s.events.length = 0; }
   return s;
 }

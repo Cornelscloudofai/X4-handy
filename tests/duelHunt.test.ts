@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { afterFight, canPatch, choices, decide, foeAt, newHunt, onward, patch, readyOf, saveHunt, setupOf, stopAt, travel, type Hunt } from '../src/minigames/duelHunt';
+import { afterFight, canPatch, choices, decide, foeAt, lateAt, newHunt, onward, patch, prepare, readyOf, saveHunt, setupOf, stopAt, stopText, travel, type Hunt } from '../src/minigames/duelHunt';
 import { FRESH } from '../src/minigames/duelFoe';
 import { DEFAULT_GEAR } from '../src/minigames/duelGear';
 import { NO_PAST } from '../src/minigames/duelMemory';
@@ -43,10 +43,43 @@ describe('Die Jagd', () => {
     expect([...kinds].sort()).toEqual(['dock', 'frachter', 'funk', 'rate', 'richtmass', 'schleier', 'wrack', 'xenon']);
   });
 
-  it('Vorsprung entscheidet, wie sie dasteht: überrascht, gefechtsklar, verstärkt', () => {
-    const h = newHunt(3, 1), at = (lead: number) => readyOf({ ...h, lead });
-    expect([at(1).name, at(5).name, at(9).name]).toEqual(['überrascht', 'gefechtsklar', 'verstärkt']);
-    expect(at(1).hull).toBeLessThan(at(5).hull); expect(at(9).torps).toBeGreaterThan(at(5).torps);
+  it('Vorsprung entscheidet das Schlussgefecht, alle vier kommen in Jagden wirklich vor', () => {
+    const h = newHunt(3, 1), at = (lead: number) => readyOf({ ...h, lead }).scene;
+    expect([0, 2, 3, 5, 6, 8, 9, 12].map(at)).toEqual(['ruhe', 'ruhe', 'offen', 'offen', 'falle', 'falle', 'tor', 'tor']);
+    const n: Record<string, number> = {};
+    for (let seed = 1; seed <= 300; seed++) run(seed, (q) => { if (q.phase === 'halt' && stopAt(q)!.kind === 'richtmass' && !q.alarm) { const k = readyOf(q).scene; n[k] = (n[k] ?? 0) + 1; } }, () => 'zerstoert');
+    expect(Object.keys(n).sort(), JSON.stringify(n)).toEqual(['falle', 'offen', 'ruhe', 'tor']);
+    for (const k of Object.keys(n)) expect(n[k], JSON.stringify(n)).toBeGreaterThan(15);
+  });
+
+  const final = (lead: number): Hunt => { const h = newHunt(3, 5); return { ...h, lead, route: [0, 0, 0, 0], phase: 'halt' }; };
+  it('am Tanker: feuern, entern oder Übergabe verlangen; abgelehnt ist sie gewarnt', () => {
+    const h = final(1), list = choices(h);
+    expect(list).toHaveLength(3);
+    expect(setupOf(prepare(h, 0))).toMatchObject({ scene: 'ruhe', close: false }); expect(setupOf(prepare(h, 1))).toMatchObject({ scene: 'ruhe', close: true });
+    const out = new Set<string>();
+    for (let seed = 1; seed < 40; seed++) { const n = decide({ ...h, seed }, 2); out.add(n.phase); if (n.phase === 'halt') expect(setupOf(n)).toMatchObject({ scene: 'offen', foeHull: 0.9 }); else expect([n.won, n.cargo]).toEqual([true, 'ganz']); }
+    expect([...out].sort()).toEqual(['ende', 'halt']);
+  });
+
+  it('durchs Tor: die Ladung ist weg, aber man kann hinterher oder heil umkehren', () => {
+    const h = final(10);
+    expect(setupOf(h)).toMatchObject({ scene: 'tor' });
+    const n = afterFight(h, { ...WON, how: 'entkommen', through: true });
+    expect([n.phase, n.beyond, choices(n).length]).toEqual(['halt', true, 2]);
+    expect(setupOf(n)).toMatchObject({ scene: 'falle' });
+    expect(afterFight(n, { ...WON, how: 'zerstoert' })).toMatchObject({ phase: 'ende', won: true, cargo: 'weg' });
+    expect(decide(n, 1)).toMatchObject({ phase: 'ende', won: false });
+    // vor dem Tor gestellt ist die Ladung noch an Bord, im Hinterhalt nur die Hälfte
+    expect(afterFight(h, { ...WON, how: 'zerstoert' }).cargo).toBe('ganz'); expect(afterFight(final(7), { ...WON, how: 'zerstoert' }).cargo).toBe('halb');
+  });
+
+  it('Halte verfallen: wer trödelt, findet beim Notruf niemanden mehr', () => {
+    const h = newHunt(3, 6), i = h.cols[1].findIndex((q) => q.kind === 'frachter'), go = (hours: number) => travel({ ...h, route: [0], hours }, i);
+    expect(stopText(go(2))).toContain('Notruf'); expect(stopText(go(5))).toContain('Kanal 9 ist still');
+    expect(decide(go(2), 0).lane).toBe(true);
+    // Warten am Halt selbst macht ihn nicht nachträglich zu spät
+    expect(lateAt(stopAt(go(4))!, go(4).come!)).toBe(false);
   });
 
   it('Schäden, Vorräte und Verletzte gehen ins nächste Gefecht mit', () => {

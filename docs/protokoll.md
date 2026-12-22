@@ -51,6 +51,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Die Jagd: vier Schlussgefechte, verfallende Halte
+**Was:** Der Vorsprung bestimmt nicht mehr nur Zahlen, sondern das Gefecht: am Tanker, offenes Duell, Hinterhalt, Flucht zum
+Sprungtor. Notruf, Wrack, Funkstelle und Dock haben Fristen und eigene Szenen fürs Zuspätkommen. Ihre Ladung ist je nach Zeitpunkt
+ganz, halb oder weg. Auf der Karte rückt sie mit ihrem Vorsprung auf das Tor zu.
+**Warum:** Nutzer: Zeitdruck braucht echte Folgen. Sein Einwand zur Verfolgung: In 90 s hat er sie nie zerstört, ohne Störrakete
+wäre es unmöglich.
+**Weg:** Ziel geändert statt Uhr verlängert: Nur der Antrieb zählt, jeder Treffer dort bremst sie. Danach läuft keine Uhr mehr. Kein
+totes Ende, wenn sie durchkommt.
+**Messung (Stufe 3, je 14 Duelle):** Neuer „ungeübter“ Testspieler (`clumsy` in `duelBot.ts`, zielt oft daneben, macht Pausen): offenes Duell
+223 s und 8 Niederlagen, passt zur Erfahrung des Nutzers. Verfolgung: Stopp im Mittel nach 50 bis 70 s, 1 von 42 Mal kam sie durch.
+Geübter Testspieler: Stopp nach etwa 30 s.
+**Verworfen:** Nach dem Stopp ein liegendes Schiff: Dann wäre Zuspätkommen der leichteste Weg gewesen (Notantrieb nach 14 s).
+**Gelernt:** Der gewohnte Testspieler zielt zu gut. Neue Aufgaben mit Zeitgrenze immer auch mit dem ungeübten messen.
+
 ## 2026-12-22 – Duell: Störrakete als Fluchtstopper, Die Jagd, zwei neue Gegner
 **Was:** Die Störrakete fliegt mehr als doppelt so schnell und legt alle Systeme kurz lahm, den Antrieb am längsten. Rückzug
 zum Schildladen, Sprung und Angriffe brechen ab; Schaden macht sie kaum noch. Neu: „Die Jagd“, vier Etappen mit Halten zur Wahl,

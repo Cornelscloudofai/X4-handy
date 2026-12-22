@@ -289,6 +289,40 @@ describe('Schweres Gefecht', () => {
     expect(q.outcome).toBe('loesegeld');
   });
 
+  it('am Tanker: ohne Schuss passiert nichts, mit dem ersten läuft die Zeit, dann ist sie wach', () => {
+    const s = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { scene: 'ruhe' });
+    run(s, 10); expect([s.mode, s.cold, s.open, alive(s.e, 'bug')]).toEqual(['kalt', 14, false, false]);
+    s.launch('torpedo'); run(s, 6); expect(s.mode).toBe('kalt'); expect(s.e.hull).toBeLessThan(s.e.hullMax);
+    run(s, 9); expect(s.mode).not.toBe('kalt'); expect(alive(s.e, 'bug')).toBe(true); expect(alive(s.e, 'antrieb')).toBe(false);
+    run(s, 6); expect(alive(s.e, 'antrieb')).toBe(true);
+    const n = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { scene: 'ruhe', close: true }); run(n, 1); expect(n.canBoard).toBe(true);
+  });
+
+  it('Hinterhalt: Minen zünden verzögert und reißen Nachbarn mit, der Turm fällt und hinterlässt einen Flicksatz', () => {
+    const s = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { scene: 'falle' });
+    expect(s.mines.length).toBeGreaterThan(12); expect(new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { scene: 'falle', lane: true }).mines.length).toBeLessThan(s.mines.length);
+    s.mines = [{ x: s.p.x + 60, y: s.p.y, hp: 40, fuse: -1, seed: 0 }, { x: s.p.x + 170, y: s.p.y, hp: 40, fuse: -1, seed: 0 }]; s.cover = [];
+    const sh = s.p.shield[1] + s.p.hull; run(s, 0.3); expect(s.mines).toHaveLength(2); run(s, 1); expect(s.mines).toHaveLength(0); expect(s.p.shield[1] + s.p.hull).toBeLessThan(sh);
+    const f = s.forts[0], kits = s.kits; s.p.x = f.x; s.p.y = f.y + 300; s.p.vx = s.p.vy = 0; s.p.ang = -Math.PI / 2;
+    for (let i = 0; i < 8 && f.hp > 0; i++) { s.p.hull = s.p.hullMax; const at = () => Math.atan2(f.y - s.p.y, f.x - s.p.x); run(s, 2, () => ({ ...still, aim: at(), charge: true })); run(s, 2.5, () => ({ ...still, aim: at() })); }
+    expect(f.hp).toBeLessThanOrEqual(0); expect(s.kits).toBe(kits + 1);
+  });
+
+  it('Sprungtor: ungestört ist sie durch, ein zerstörter Antrieb beendet die Flucht und das Gefecht geht weiter', () => {
+    const s = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { scene: 'tor' });
+    for (let i = 0; i < 60 * 160 && !s.over; i++) s.update(1 / 60, still);
+    expect([s.outcome, s.through]).toEqual(['entkommen', true]); expect(s.t).toBeGreaterThan(85);
+    const n = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { scene: 'tor' }), slow = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { scene: 'tor' });
+    sysOf(slow.e, 'antrieb').hp *= 0.3; run(n, 12); run(slow, 12); expect(slow.e.y).toBeGreaterThan(n.e.y + 150);
+    sysOf(n.e, 'antrieb').hp = 0; run(n, 1); expect([n.gate, n.through, n.over]).toEqual([null, false, false]);
+    run(n, 16); expect(alive(n.e, 'antrieb')).toBe(true);
+  });
+
+  it('auch ein ungeübter Spieler hält sie auf Stufe 3 meist vor dem Tor auf, ohne Störrakete', () => {
+    const R = Array.from({ length: 10 }, (_, i) => play(3, 200 + i, -1, 130, false, DEFAULT_GEAR, { scene: 'tor' }));
+    expect(R.filter((s) => s.stopAt > 0).length).toBeGreaterThanOrEqual(7);
+  });
+
   it('Türme: Niederhalten verhindert das Nachladen, Systeme nur durch die offene Seite, Abwehr räumt Torpedos', () => {
     for (const id of TUR_IDS) {
       const mk = (order: 'abwehr' | 'nieder' | 'system') => { const s = new DuelSim(3, 5, NO_PAST, { ...DEFAULT_GEAR, tur: [id, id] }); s.cover = []; s.veils = []; s.p.x = 0; s.p.y = 0; s.e.x = 220; s.e.y = 0; s.p.ang = -Math.PI / 2; s.e.ang = -Math.PI / 2; s.open = true; s.mode = 'erholen'; s.setOrder(order); freeze(s); return s; };
