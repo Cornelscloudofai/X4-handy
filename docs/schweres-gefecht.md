@@ -141,6 +141,26 @@ Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eig
   (`foeMove`): Minen, Plündern, Abwurf, Kopfgeld, Anruf, blinder Passagier, Knistern. Gedächtnis in `flags`, Auflösung in `setupOf`
   (Gefecht) und `echo` (Fahrtenbuch). `tell` passt Texte an Ziel und lebende Besatzung an.
 
+## Befehle zeichnen (gebaut 22.12.2026)
+
+- **Formen** aus `gestures.ts` wie im Welleneinsatz, **Deutung** in `duelOrders.ts` (`readOrder`), **Wirkung** in `DuelSim.command`,
+  `duelAlly.ts` (`AllyMan`) und `helm` (Kurs der eigenen Brücke). Grundregel: Wo man ansetzt, entscheidet, wer fliegt.
+- Zeichnen im freien Feld (hochkant obere Hälfte, quer Mitte, immer ab dem eigenen Schiff), über die Karte der Prise oder Taste G;
+  Zeitlupe Faktor 0,2, Vorrat 5 s, lädt 0,2 s je Sekunde. Solange ein Strich entsteht, steht die Kamera still.
+- Prise: Angriffsbahn (danach 14 s Stellung), Zange (beide Schiffe), Rammstoß (unterbricht Angriff, Rückzug und Sprung, kostet 7 bis
+  26 % Hülle), Sturmangriff (7 s), Geleit jagen, Bergen; Rammstoß und Sturm teilen sich 30 s Pause. Eigenes Schiff: Kurs, Umkreisen.
+  System antippen: Türme und Prise schießen zuerst dorthin (`focus`).
+
+### Schiffswechsel (Vorschlag, noch nicht gebaut)
+
+- **Empfehlung: Brücke wechseln, nicht Rumpf tauschen.** Beide Sticks steuern dann die Prise (Fahrt und ihre schwere Salve), das eigene
+  Schiff fliegt so lange Kurs oder Kreis (`helm` kann das schon) und nimmt gezeichnete Befehle an. Zurück jederzeit.
+- **Warum nicht voll:** Hangar, Türme, Raketen, Besatzungsplätze und Entern hängen am eigenen Schiff (`me`, `gear`, `mates`); eine Prise hat
+  nur Rumpf, vier schwere Rohre und Türme. Ein echter Tausch hieße, jede Prise als spielbares Schiff mit Hangar auszustatten.
+- **Damit es sich lohnt:** Selbst gesteuert feuert die Prise geladen (stärker als von allein), rammt gezielt und weicht aus; dafür lädt das
+  eigene Schiff keine Salve. Wechsel mit rund 8 s Pause. Fällt das eigene Schiff, während man drüben ist: von dort weiterkämpfen.
+- **Offene Fragen:** Verliert man mit dem eigenen Schiff das Gefecht oder erst mit beiden? Wechsel nur mit Prise oder auch mit Schuldnern?
+
 ## Bewaffnung (gebaut 22.12.2026)
 
 - Drei Bugpaare der Dragon tragen je eine vorhandene Waffe (zwölf zur Wahl). Jede Waffe hat eine

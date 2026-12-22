@@ -29,6 +29,29 @@ it('Schweres Gefecht zeichnet jede Lage fehlerfrei', async () => {
   expect(seen.size).toBeGreaterThan(100);
 }, 90000);
 
+it('Befehle zeichnen: Finger im Feld, über die Karte und mit der Maus, die Sticks bleiben frei', async () => {
+  const { DuelGame } = await import('../src/minigames/duel'), [, ctx] = mk();
+  for (const quer of [false, true]) for (const mitPrise of [true, false]) {
+    localStorage.setItem('x4-sektorbau-duell-gegner', 'senkblei'); localStorage.setItem('x4-sektorbau-duell-geleit', '0'); localStorage.setItem('x4-sektorbau-duell-lage', 'offen'); localStorage.setItem('x4-sektorbau-duell-film', 'aus');
+    localStorage.setItem('x4-sektorbau-duell-verband', JSON.stringify({ ships: mitPrise ? [{ id: 'richtmass', hull: 1, xp: 0 }] : [], sail: mitPrise ? 'richtmass' : null, captain: 'steuer', debts: [], lost: 0 }));
+    const g: any = new DuelGame({ level: 1, seed: 7 } as any), s = g.sim; g.resize(quer ? 844 : 390, quer ? 390 : 844);
+    const step = (n: number) => { for (let i = 0; i < n; i++) { if (s.ask) s.answer(0); s.p.hull = s.p.hullMax; g.update(1 / 60); } g.draw(ctx, g.t * 1000); };
+    for (let i = 0; i < 60 && !s.open; i++) step(60); step(200); expect(s.open).toBe(true);
+    const stroke = (id: number, p: [number, number][]) => { g.pointerDown(id, ...p[0]); for (let i = 1; i < p.length; i++) for (let k = 1; k <= 8; k++) { g.pointerMove(id, p[i - 1][0] + ((p[i][0] - p[i - 1][0]) * k) / 8, p[i - 1][1] + ((p[i][1] - p[i - 1][1]) * k) / 8); if (k === 4) step(1); } g.pointerUp(id); };
+    const [cx, cy] = [g.w / 2, quer ? 100 : 260], ring: [number, number][] = [...Array(20).keys()].map((i) => { const [x, y] = g.toScreen(s.e.x, s.e.y); return [x + Math.cos(i / 3.1) * 90, y + Math.sin(i / 3.1) * 90]; });
+    // freies Feld: ein Strich öffnet den Zeichenmodus und verlangsamt die Zeit, der linke Stick bleibt dabei nutzbar
+    g.pointerDown(1, 60, g.h - 90); expect(g.L).toBeTruthy(); g.pointerMove(1, 60, g.h - 120);
+    const t0 = s.t; stroke(2, [[cx, cy], [cx + 60, cy - 30], [cx + 90, cy + 20]]); expect(g.cmd).toBeTruthy(); step(12); if (mitPrise) expect(s.t - t0).toBeLessThan(0.12); step(40); expect(g.cmd).toBeNull(); expect(g.L).toBeTruthy(); g.pointerUp(1);
+    if (mitPrise) expect(s.ally.man.kind).toBe('bahn'); step(5); if (!mitPrise) { stroke(2, [[cx, cy], [cx + 60, cy - 30], [cx + 90, cy + 20]]); expect(s.helm ?? g.cmd).toBeTruthy(); step(40); expect(s.helm.kind).toBe('kurs'); }
+    // über die Karte: erst der Merkzettel, dann ein Kreis um den Gegner
+    if (mitPrise) { expect(g.card).toBeTruthy(); const c = g.card; g.pointerDown(3, c.x + 20, c.y + 20); g.pointerUp(3); step(2); expect(g.cmd.full).toBe(true); g.pointerDown(3, c.x + 20, c.y + 20); g.pointerUp(3); expect(g.cmd).toBeNull(); }
+    // Maus: Taste G, zeichnen statt feuern
+    g.key('KeyG', true, false); expect(g.cmd.full).toBe(true); step(2); s.setAllyOrder('ziel'); g.mouse('down', ...ring[0], 0); for (const q of ring) g.mouse('move', ...q, 0); g.mouse('up', ...ring.at(-1)!, 0); expect(g.mouseDown).toBe(false); step(4);
+    expect(g.cmd).toBeNull(); if (mitPrise) expect(s.ally.order).toBe('flanke'); else expect(s.helm.kind).toBe('bogen');
+    expect([...new Set(texts)]).toEqual([]);
+  }
+}, 60000);
+
 it('Gefechtshangar: jeder Platz öffnet Karten für alles, was dort hineinpasst, Einbau verändert Schiff und Werte', async () => {
   globalThis.window ??= { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) } as any;
   globalThis.Image ??= class { set src(v: string) { this.s = v; } get src() { return this.s; } s = ''; addEventListener() {} } as any;

@@ -24,10 +24,12 @@ import { DuelFilm, type Cam } from './duelFilm';
 import { X4_LENGTH } from './loadout';
 import { drawFace, slug, type Face } from '../render/portraits';
 import { FOES, SCENES, oddsOf, canScene, duelFoe, duelScene, duelWing, wingSetup, type Foe } from './duelFoe';
+import { CMD_DT, CMD_SLOW, recognize, type Pt } from './gestures';
+import { HELP_ALLY, HELP_SOLO, ORDER_INFO, hullGap, SLOW_REGEN, orderIcon, readOrder, type Drawn } from './duelOrders';
 import { afterFight, foeAt, hunt, saveHunt, setupOf, stopAt, type Hunt } from './duelHunt';
 import { DUEL_SHIPS, ODDS_K, SPECIAL } from './duelShip';
 import { GRADE, PARTS, duelMods, salvage } from './duelLoot';
-import { ALLY_ORDER } from './duelAlly';
+import { ALLY_ORDER, HOLD_T } from './duelAlly';
 import { PRIZES, fleet, fleetAfter, hasRoom, isPrize, oweUs, sailing, takePrize, type Prize } from './duelFleet';
 import { FISH, GUNS, ORDER_NAME, ORDER_TEXT, TURS, duelGear, duelShip, type DuelGear, type Gun, type TurId } from './duelGear';
 import { crewOnly, duelPast, remember, savePast, strangerTo, type DuelPast } from './duelMemory';
@@ -52,6 +54,9 @@ interface Plate { cv: HTMLCanvasElement; x: number; y: number; vx: number; vy: n
 interface Flare { x: number; y: number; r: number; color: string; t: number; max: number; k: number }
 interface Btn { x: number; y: number; w: number; h: number; go: () => void }
 
+interface Line { id: number; s: Pt[]; w: Pt[]; up: boolean }
+const DREW = 'x4-sektorbau-duell-zeichnen';
+const MAN_LABEL = { bahn: 'Angriffsbahn', halten: 'hält Stellung', sturm: 'Sturmangriff', ramme: 'Rammstoß', jagd: 'jagt Geleit', holen: 'birgt' } as const;
 export class DuelGame implements MiniGame {
   eyebrow = 'Schweres Gefecht · Prototyp';
   title = 'Die Richtmaß';
@@ -69,13 +74,15 @@ export class DuelGame implements MiniGame {
     'Schlachtfeld: Ein Treffer setzt Wracks in Bewegung. Im Ionenschleier verliert sie dich aus den Augen, dafür laden keine Schilde.',
     'Besatzung: Zum Flicken und Entern schickst du jemanden, der Platz bleibt so lange leer. Verletzte arbeiten langsamer.',
     'Schilde, Waffen, Antrieb: antippen gibt einem System mehr Energie, die anderen bekommen weniger.',
-    'Verband: Ergibt sich der Gegner, kannst du sein Schiff behalten. Es fliegt danach neben dir. Die Karte links oder Taste G wechselt seinen Befehl: Flanke, Mein Ziel, Deckung. Trifft es mit dir dieselbe Schildseite, zählt der Treffer doppelt. Wird es zerstört, treibt sein Kommandant 24 Sekunden in einer Kapsel, fahr hin und hol ihn.',
+    'Befehle zeichnen: Streich ins freie Feld (hochkant die obere Hälfte, quer die Mitte), tippe auf die Karte der Prise oder drück G. Die Zeit läuft solange langsamer. Eine Linie ab deinem Schiff ist dein eigener Kurs, die Brücke fliegt ihn, bis du den linken Stick nimmst. Um den Gegner gezogen kreist dein Schiff um ihn. Ein System antippen: Türme zuerst dorthin.',
+    'Zeichnen für die Prise: Linie = Angriffsbahn, zwei Linien = beide Schiffe, Linie in den Gegner = Rammstoß, Zickzack = Sturmangriff, Gegner umkreisen = Flanke, dich umkreisen = Deckung, Linie zu dir = Mein Ziel, Geleit umkreisen oder antippen = Geleit jagen. Taste V wechselt die Dauerbefehle.',
+    'Verband: Ergibt sich der Gegner, kannst du sein Schiff behalten. Es fliegt danach neben dir. Trifft es mit dir dieselbe Schildseite, zählt der Treffer doppelt. Wird es zerstört, treibt sein Kommandant 24 Sekunden in einer Kapsel, fahr hin und hol ihn.',
   ];
   readonly mutator = null;
   readonly goals: Goal[] = DUEL_GOALS.map((g) => ({ ...g, done: false }));
   readonly rules: Rules = {
     stars: ['Den Gegner besiegen oder in die Flucht schlagen', 'Ihn zerstören oder zur Übergabe bringen', 'Dazu mindestens die halbe eigene Hülle behalten'],
-    points: ['Übergabe 3 000, Zerstörung 2 400, Flucht 1 000', 'Bis 1 500 für die eigene Hülle', '100 je unterbrochenem Angriff, 500 je Stufe', '150 je Jäger, 300 je Bomber, 700 je Boot, 300 für eine gemeisterte Notlage', '60 je Doppeltreffer, 400 für eine geborgene Kapsel; mit Prise im Verband drei Viertel der Punkte', 'Mit dem kleineren Schiff mehr: gewagt +40 %, tollkühn +120 %, überlegen −30 %'],
+    points: ['Übergabe 3 000, Zerstörung 2 400, Flucht 1 000', 'Bis 1 500 für die eigene Hülle', '100 je unterbrochenem Angriff, 500 je Stufe', '150 je Jäger, 300 je Bomber, 700 je Boot, 300 für eine gemeisterte Notlage', '60 je Doppeltreffer, 150 je Rammstoß, 400 für eine geborgene Kapsel; mit Prise im Verband drei Viertel der Punkte', 'Mit dem kleineren Schiff mehr: gewagt +40 %, tollkühn +120 %, überlegen −30 %'],
   };
   /** keine Punkte- und Kombozeile während des Gefechts */
   readonly quiet = true;
@@ -221,6 +228,7 @@ export class DuelGame implements MiniGame {
     const st: [string, number][] = win ? [[{ aufgebracht: 'Übergabe', zerstoert: 'Zerstört', loesegeld: 'Lösegeld', entkommen: 'In die Flucht geschlagen', verloren: '' }[how], { aufgebracht: 3000, zerstoert: 2400, loesegeld: 2000, entkommen: 1000, verloren: 0 }[how]], ['Eigene Hülle', Math.round(hull * 1500)], ['Unterbrochene Angriffe', s.stats.breaks * 100], ...(s.stats.caught ? [['Auf der Flucht festgehalten', s.stats.caught * 200] as [string, number]] : []), ...(s.data ? [['Datenkern geborgen', 1200] as [string, number]] : []), ...(s.stats.shoved ? [['Mit Wracks gerammt', s.stats.shoved * 400] as [string, number]] : []), ['Stufe', this.level * 500]] : [];
     if (win && s.stats.wings) st.push([`Begleitschiffe abgeschossen: ${s.stats.wings}`, s.stats.bounty]);
     if (win && s.stats.combos) st.push([`Doppeltreffer: ${s.stats.combos}`, 60 * s.stats.combos]);
+    if (win && s.stats.rams) st.push([`Rammstöße der Prise: ${s.stats.rams}`, 150 * s.stats.rams]);
     if (s.stats.rescued) st.push(['Kapsel geborgen', 400]);
     if (win && s.stats.saved) st.push(['Notlage gemeistert', 300]);
     // wer mit dem kleineren Schiff gewinnt, bekommt mehr
@@ -261,7 +269,10 @@ export class DuelGame implements MiniGame {
     this.pc = false;
     if (y < this.topBar) return;
     if (this.film) { this.film.skip(); return; }
+    const c = this.card; if (c && x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h) { if (this.cmd?.full) { this.closeCmd(); sfx.close(); } else { this.openCmd(true); this.pend = { id, s: [[x, y]], w: [this.toField(x, y)], up: false }; } return; }
+    if (this.cmd && (this.cmd.full || this.freeAt(x, y)) && !this.cmd.strokes.some((q) => q.id === id)) { this.addStroke(id, x, y); return; }
     if (this.hitBtn(x, y)) return;
+    if (this.canDraw && this.freeAt(x, y)) { if (!this.pend) this.pend = { id, s: [[x, y]], w: [this.toField(x, y)], up: false }; return; }
     const left = x < this.w / 2, [hx, hy] = this.home(left ? 'l' : 'r');
     if (y < this.h * (this.quer ? 0.3 : 0.5)) return;
     const near = Math.hypot(x - hx, y - hy) < this.stickR * 1.15, q: Stick = { id, ox: near ? hx : x, oy: near ? hy : y, kx: 0, ky: 0 };
@@ -273,6 +284,7 @@ export class DuelGame implements MiniGame {
     this.pointerMove(id, x, y);
   }
   pointerMove(id: number, x: number, y: number): void {
+    if (this.drawMove(id, x, y)) return;
     const s = this.L?.id === id ? this.L : this.R?.id === id ? this.R : null;
     if (!s) return;
     const R = this.stickR;
@@ -281,10 +293,13 @@ export class DuelGame implements MiniGame {
     if (l > 1) { dx /= l; dy /= l; }
     s.kx = dx; s.ky = dy;
   }
-  pointerUp(id: number): void { if (this.L?.id === id) this.L = null; if (this.R?.id === id) this.R = null; }
+  pointerUp(id: number): void { if (this.drawUp(id)) return; if (this.L?.id === id) this.L = null; if (this.R?.id === id) this.R = null; }
   mouse(kind: 'down' | 'move' | 'up', x: number, y: number, button: number): void {
     this.pc = true; this.mouseAt = [x, y];
     if (this.film) { if (kind === 'down') this.film.skip(); return; }
+    // im Zeichenmodus (Taste G) zeichnet die Maus
+    if (kind === 'move' ? this.drawMove(97, x, y) : kind === 'up' ? this.drawUp(97) : false) return;
+    if (this.cmd?.full) { if (kind === 'down' && button === 0) this.pointerDown(97, x, y); if (kind === 'down') this.pc = true; return; }
     if (kind === 'down' && button === 0) { if (!this.hitBtn(x, y)) this.mouseDown = true; }
     if (kind === 'down' && button === 2) this.dodge();
     if (kind === 'up' && button === 0) this.mouseDown = false;
@@ -297,7 +312,8 @@ export class DuelGame implements MiniGame {
     const e: Partial<Record<string, Energy>> = { Digit1: 'schild', Digit2: 'waffen', Digit3: 'antrieb' };
     if (down && !repeat && code === 'KeyQ') { this.swap(); return true; }
     if (down && !repeat && code === 'KeyC') { this.command(); return true; }
-    if (down && !repeat && code === 'KeyG') { this.sim.setAllyOrder(); this.allyT = this.t; return true; }
+    if (down && !repeat && code === 'KeyG') { if (this.cmd) { this.closeCmd(); sfx.close(); } else this.openCmd(true); return true; }
+    if (down && !repeat && code === 'KeyV') { this.sim.setAllyOrder(); this.allyT = this.t; return true; }
     if (down && !repeat && code === 'KeyT') { this.launch('torpedo'); return true; }
     if (down && !repeat && code === 'KeyR') { this.launch('missile'); return true; }
     if (down && !repeat && code === 'KeyE') { this.board(); return true; }
@@ -348,6 +364,7 @@ export class DuelGame implements MiniGame {
     this.t += dt;
     if (this.film) { this.playFilm(dt); return; }
     // Zeitlupe beim entscheidenden Treffer: fällt schnell ab und zieht wieder an
+    dt *= this.tickCmd(real);
     if (this.slo > 0) { this.slo -= dt; dt *= 0.2 + 0.8 * clamp(1 - this.slo / 0.5, 0, 1); }
     s.update(dt, this.input());
     const ev = s.events.splice(0);
@@ -414,6 +431,10 @@ export class DuelGame implements MiniGame {
 
   /** ruhige Kamera: hält beide Schiffe im freien Teil des Bilds, so nah wie möglich */
   private updateCam(dt: number): void {
+    // solange ein Strich entsteht, steht das Bild still, damit er dort liegt, wo der Finger war
+    if (this.cmd?.strokes.length && this.camInit) return;
+    // Merkzettel offen: beide Schiffe rücken über ihn, in echter Zeit trotz Zeitlupe
+    if (this.cmd?.full) dt = Math.min(0.05, dt / CMD_DT) * 1.6;
     const c = this.wantCam(), F = this.film;
     if (F) {
       const s = this.sim, m = s.mines[0], q = F.cam(s.p, s.e, this.h, c, s.gate ?? (s.scene === 'falle' && m ? { x: m.x, y: m.y } : undefined));
@@ -423,17 +444,134 @@ export class DuelGame implements MiniGame {
     this.zoom += (c.z - this.zoom) * kz; this.camX += (c.x - this.camX) * k; this.camY += (c.y - this.camY) * k;
     this.camInit = true;
   }
+  // ---------- Befehle ins Gefecht zeichnen (Deutung in duelOrders.ts) ----------
+
+  /** offen: full = über Karte oder Taste, sonst durch einen Strich im freien Feld; Striche in Bildschirm- und Weltpunkten */
+  private cmd: { t: number; full: boolean; strokes: Line[]; wait: number } | null = null;
+  /** Finger liegt im freien Feld, noch kein Strich */ private pend: Line | null = null;
+  /** Vorrat der Zeitlupe (echte Sekunden) */ private cmdSlow = CMD_SLOW;
+  /** Karte der Prise (Bildschirm) */ private card: { x: number; y: number; w: number; h: number } | null = null;
+  /** schon einmal gezeichnet: der Hinweis entfällt */ private drew = ((): boolean => { try { return globalThis.localStorage?.getItem(DREW) === '1'; } catch { return false; } })();
+  private toField(x: number, y: number): Pt { return [(x - this.w / 2) / this.zoom + this.camX, (y - this.h / 2) / this.zoom + this.camY]; }
+  private get canDraw(): boolean { const s = this.sim; return !s.over && !s.board && !s.ask && !this.film && s.mode !== 'ergeben'; }
+  /** Feld, das keinem Stick gehört: hochkant die obere Hälfte, quer die Mitte; dazu immer das eigene Schiff, damit ein Kurs dort ansetzen kann */
+  private freeAt(x: number, y: number): boolean { return y > this.topBar && (this.quer ? y < this.h * 0.3 || (x > this.w * 0.35 && x < this.w * 0.65) : y < this.h * 0.5) || (hullGap(this.sim.p, ...this.toField(x, y)) < 14 / this.zoom && (['l', 'r'] as const).every((k) => { const [hx, hy] = this.home(k); return Math.hypot(x - hx, y - hy) > this.stickR * 1.35; })); }
+  private openCmd(full: boolean): void { if (this.cmd || !this.canDraw) return; this.cmd = { t: 0, full, strokes: [], wait: 0 }; if (full) { sfx.open(); this.mouseDown = false; } buzz(18); }
+  private closeCmd(): void { this.cmd = null; this.pend = null; }
+  /** Takt in echter Zeit; liefert den Zeitfaktor des Gefechts */
+  private tickCmd(dt: number): number {
+    const c = this.cmd;
+    if (!c) { this.cmdSlow = Math.min(CMD_SLOW, this.cmdSlow + dt * SLOW_REGEN); return 1; }
+    c.t += dt;
+    if (!this.canDraw) { this.closeCmd(); return 1; }
+    if (c.strokes.length && c.strokes.every((q) => q.up) && (c.wait -= dt) <= 0) this.runCmd(); else if (!c.strokes.length && c.t > 9) this.closeCmd();
+    if (this.cmdSlow <= 0) return 1;
+    this.cmdSlow -= dt; return CMD_DT;
+  }
+  private addStroke(id: number, x: number, y: number): void { const c = this.cmd!; if (c.strokes.length >= 2) return; c.strokes.push({ id, s: [[x, y]], w: [this.toField(x, y)], up: false }); sfx.tick(); }
+  private drawMove(id: number, x: number, y: number): boolean {
+    const p = this.pend;
+    if (p?.id === id) {
+      const [lx, ly] = p.s[p.s.length - 1]; if (Math.hypot(x - lx, y - ly) >= 3) { p.s.push([x, y]); p.w.push(this.toField(x, y)); }
+      if (Math.hypot(x - p.s[0][0], y - p.s[0][1]) > 14) { this.openCmd(false); if (this.cmd && this.cmd.strokes.length < 2) this.cmd.strokes.push(p); this.pend = null; }
+      return true;
+    }
+    const q = this.cmd?.strokes.find((o) => o.id === id && !o.up); if (!q) return false;
+    const [lx, ly] = q.s[q.s.length - 1]; if (Math.hypot(x - lx, y - ly) >= 3) { q.s.push([x, y]); q.w.push(this.toField(x, y)); }
+    return true;
+  }
+  private drawUp(id: number): boolean {
+    const p = this.pend;
+    // kurz angetippt: System, Geleit oder Kiste
+    if (p?.id === id) { this.pend = null; const d = this.canDraw ? readOrder([p], this.sim, 1 / this.zoom) : null; if (d && !d.bad) { this.closeCmd(); this.give(d); } return true; }
+    const c = this.cmd, q = c?.strokes.find((o) => o.id === id && !o.up); if (!c || !q) return false;
+    q.up = true; const k = this.sim.ally && c.strokes.length === 1 && recognize(q.s) === 'linie' ? readOrder(c.strokes, this.sim, 1 / this.zoom)?.kind : null;
+    // eine einzelne Linie wartet kurz auf die zweite
+    c.wait = k === 'bahn' || k === 'kurs' ? 0.55 : 0; return true;
+  }
+  private runCmd(): void { const d = readOrder(this.cmd!.strokes, this.sim, 1 / this.zoom); this.closeCmd(); if (d) this.give(d); }
+  private give(d: Drawn): void {
+    const s = this.sim, ok = s.command(d), at = d.kind === 'kurs' || d.kind === 'bogen' || !s.ally ? s.p : s.ally.s, [fx, fy] = d.kind === 'system' ? s.focusAt() ?? [s.e.x, s.e.y] : [at.x, at.y];
+    this.floats.push({ x: fx, y: fy, t: ok ? 0 : 0, text: ok ? (d.kind === 'system' ? d.note.toUpperCase() : ORDER_INFO[d.kind].name.toUpperCase()) : d.note, col: ok ? '#b8fff2' : AMBER });
+    if (!ok) { sfx.deny(); return; }
+    this.fx.add({ x: fx, y: fy, kind: 'ring', color: TEAL, size: 34, max: 0.5 }); this.lit = this.t; sfx.accept(); buzz(30);
+    if (!this.drew) { this.drew = true; try { globalThis.localStorage?.setItem(DREW, '1'); } catch { /* Speicher nicht verfügbar */ } }
+  }
+  private lit = -9;
+
+  /** Striche, Vorschau und laufende Manöver im Raum */
+  private drawOrders(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim, z = 1 / this.zoom, c = this.cmd, a = s.ally, d = c?.strokes.length ? readOrder(c.strokes, s, z) : null;
+    const line = (p: Pt[], col: string, k: number, from = 0, dash = false) => {
+      if (p.length - from < 2) return;
+      ctx.beginPath(); ctx.moveTo(p[from][0], p[from][1]); for (let i = from + 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]);
+      ctx.setLineDash([]); ctx.strokeStyle = rgba(col, 0.1 * k); ctx.lineWidth = 17 * z; ctx.stroke(); ctx.strokeStyle = rgba(col, 0.26 * k); ctx.lineWidth = 7 * z; ctx.stroke();
+      if (dash) { ctx.setLineDash([15 * z, 9 * z]); ctx.lineDashOffset = -t * 46 * z; }
+      ctx.strokeStyle = rgba('#f2fffc', 0.9 * k); ctx.lineWidth = 2 * z; ctx.stroke(); ctx.setLineDash([]);
+      // Spitze
+      const e = p[p.length - 1], b = p[Math.max(0, p.length - 4)], w = Math.atan2(e[1] - b[1], e[0] - b[0]), q = 11 * z;
+      ctx.fillStyle = rgba(col, k); ctx.beginPath(); ctx.moveTo(e[0] + Math.cos(w) * q, e[1] + Math.sin(w) * q); ctx.lineTo(e[0] + Math.cos(w + 2.4) * q, e[1] + Math.sin(w + 2.4) * q); ctx.lineTo(e[0] + Math.cos(w - 2.4) * q, e[1] + Math.sin(w - 2.4) * q); ctx.closePath(); ctx.fill();
+    };
+    // Umriss des Schiffs dort, wo es ankommt
+    const ghost = (who: 'p' | 'a', p: Pt[] | undefined) => { const q = who === 'p' ? s.p : a?.s, im = who === 'p' ? this.looks.p.img : this.allyLookImg; if (!p?.length || !q || !im) return; const [x, y] = p[p.length - 1], sc = scheme(im); if (!sc) return; ctx.save(); ctx.globalAlpha = 0.5 + 0.15 * Math.sin(t * 5); ctx.translate(x, y); ctx.rotate(Math.atan2(s.e.y - y, s.e.x - x) + Math.PI / 2); ctx.drawImage(sc, -q.size / 2, -q.size / 2, q.size, q.size); ctx.restore(); };
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalCompositeOperation = 'lighter';
+    const RED2 = '#ff8a5a';
+    if (c) {
+      const bad = d?.bad;
+      if (d && (d.path || d.own)) { if (d.path) { line(d.path, bad ? AMBER : d.kind === 'ramme' ? RED2 : TEAL, 1); if (d.kind !== 'ramme') ghost('a', d.path); } if (d.own) { line(d.own, AMBER, 1); ghost('p', d.own); } }
+      else for (const q of c.strokes) line(q.w, bad ? AMBER : TEAL, 0.9);
+      if (d && !bad) for (const [q, on] of [[s.e, ['flanke', 'bogen', 'sturm', 'ramme'].includes(d.kind)], [s.p, d.kind === 'deckung' || d.kind === 'seite']] as const) if (on) { ctx.strokeStyle = rgba(q === s.e ? RED2 : TEAL, 0.5 + 0.3 * Math.sin(t * 9)); ctx.lineWidth = 2.5 * z; ctx.beginPath(); ctx.arc(q.x, q.y, q.hl + 20, 0, 7); ctx.stroke(); }
+      if (d?.wings) for (const w of d.wings) { ctx.strokeStyle = rgba(RED2, 0.8); ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.arc(w.x, w.y, w.size * 0.6 + 8, 0, 7); ctx.stroke(); }
+    }
+    // laufende Manöver: der Rest der Bahn
+    const m = a?.man; if (m?.kind === 'bahn') line([[a!.s.x, a!.s.y], ...m.path.slice(m.i)], TEAL, 0.6, 0, true);
+    if (m?.kind === 'ramme') line([[a!.s.x, a!.s.y], [s.e.x, s.e.y]], RED2, 0.55, 0, true);
+    if (m?.kind === 'halten') { ctx.strokeStyle = rgba(TEAL, 0.35); ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.arc(a!.s.x, a!.s.y, a!.s.hl + 22, -1.571, -1.571 + 6.283 * clamp(1 - m.t / HOLD_T, 0, 1)); ctx.stroke(); }
+    const h = s.helm; if (h?.kind === 'kurs') line([[s.p.x, s.p.y], ...h.path.slice(h.i)], AMBER, 0.55, 0, true);
+    if (h?.kind === 'bogen') { ctx.strokeStyle = rgba(AMBER, 0.3); ctx.setLineDash([14 * z, 12 * z]); ctx.lineDashOffset = -h.dir * t * 40 * z; ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.arc(s.e.x, s.e.y, h.R, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    // Schwerpunkt auf dem angetippten System
+    const f = s.focusAt(); if (f && !s.over) { const r = 15 * z * (1 + 0.5 * Math.max(0, 1 - (this.t - this.lit) * 2.5)); ctx.translate(f[0], f[1]); ctx.rotate(t * 0.7); ctx.strokeStyle = rgba(AMBER, 0.9); ctx.lineWidth = 2 * z; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, r, i * 1.571 - 0.45, i * 1.571 + 0.45); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, 2.5 * z, 0, 7); ctx.fillStyle = AMBER; ctx.fill(); }
+    ctx.restore();
+  }
+  private get allyLookImg() { return this.sim.ally ? this.looks.a?.img ?? null : null; }
+
+  /** Zeichenmodus: Rahmen, erkannter Befehl, Merkzettel */
+  private drawCmdHud(ctx: CanvasRenderingContext2D, t: number): void {
+    const c = this.cmd; if (!c) return;
+    const s = this.sim, d = c.strokes.length ? readOrder(c.strokes, s, 1 / this.zoom) : null, W = this.w, H = this.h, q = this.quer, k = clamp(this.cmdSlow / CMD_SLOW, 0, 1);
+    ctx.save(); ctx.globalAlpha = Math.min(1, c.t * 7); ctx.strokeStyle = rgba(TEAL, 0.4 + 0.15 * Math.sin(t * 5)); ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(5, this.topBar + 2, W - 10, H - this.topBar - 7, 14); ctx.stroke();
+    ctx.textAlign = 'center';
+    if (c.strokes.length) {
+      const w = 262, y = q ? 34 : this.topBar + 92, col = d?.bad ? AMBER : TEAL, own = d && (d.kind === 'kurs' || d.kind === 'bogen');
+      ctx.fillStyle = 'rgba(5,14,22,0.86)'; ctx.strokeStyle = rgba(own ? AMBER : col, 0.7); ctx.lineWidth = 1.3; ctx.beginPath(); ctx.roundRect((W - w) / 2, y - 25, w, 54, 11); ctx.fill(); ctx.stroke();
+      if (d) { ctx.strokeStyle = own ? AMBER : col; ctx.lineWidth = 1.9; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; orderIcon(ctx, d.kind, (W - w) / 2 + 27, y + 1, 12); }
+      const wait = c.wait > 0 && c.strokes.length === 1 && c.strokes[0].up && s.ally, note = d ? (wait ? 'zweite Linie: beide Schiffe' : d.note) : 'zeichne weiter';
+      ctx.font = `700 17px ${FONT}`; ctx.fillStyle = d?.bad ? AMBER : '#eafffa'; ctx.fillText(d ? ORDER_INFO[d.kind].name : '…', W / 2 + 18, y - 2, w - 60); ctx.font = `500 12.5px ${TEXT}`; ctx.fillStyle = 'rgba(190,220,222,0.95)'; ctx.fillText(note, W / 2 + 18, y + 16, w - 58);
+      ctx.fillStyle = rgba(TEAL, 0.25); ctx.fillRect((W - w) / 2 + 12, y + 24, w - 24, 2); ctx.fillStyle = TEAL; ctx.fillRect((W - w) / 2 + 12, y + 24, (w - 24) * k, 2);
+    } else {
+      const L = s.ally ? HELP_ALLY : HELP_SOLO, cols = q ? L.length : 3, rows = Math.ceil(L.length / cols), cw = Math.min(122, (W - 24) / cols), ch = 60, x0 = (W - cw * cols) / 2, y0 = H - rows * ch - (q ? 20 : 34);
+      ctx.fillStyle = 'rgba(5,14,22,0.88)'; ctx.strokeStyle = rgba(TEAL, 0.4); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(x0 - 6, y0 - 34, cw * cols + 12, rows * ch + 40, 13); ctx.fill(); ctx.stroke();
+      ctx.font = `600 13px ${TEXT}`; ctx.fillStyle = '#d9fff7'; ctx.fillText(s.ally ? 'Zeichne ins Gefecht. Ab deinem Schiff: dein Kurs' : 'Zeichne ins Gefecht', W / 2, y0 - 14, cw * cols - 6);
+      ctx.fillStyle = rgba(TEAL, 0.25); ctx.fillRect(x0 + 6, y0 - 6, cw * cols - 12, 2); ctx.fillStyle = TEAL; ctx.fillRect(x0 + 6, y0 - 6, (cw * cols - 12) * k, 2);
+      L.forEach((o, i) => {
+        const x = x0 + cw * ((i % cols) + 0.5), y = y0 + ch * Math.floor(i / cols), cd = (o === 'sturm' || o === 'ramme') && s.ally!.stunt > 0, me = o === 'kurs' || o === 'bogen';
+        ctx.strokeStyle = cd ? 'rgba(169,195,198,0.45)' : me ? AMBER : TEAL; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; orderIcon(ctx, o, x, y + 16, 11);
+        ctx.font = `700 12.5px ${TEXT}`; ctx.fillStyle = cd ? 'rgba(190,210,212,0.6)' : '#eafffa'; ctx.fillText(ORDER_INFO[o].name, x, y + 42, cw - 6); ctx.font = `500 11.5px ${TEXT}`; ctx.fillStyle = 'rgba(180,208,210,0.92)'; ctx.fillText(cd ? `lädt ${Math.ceil(s.ally!.stunt)} s` : ORDER_INFO[o].how, x, y + 56, cw - 4);
+      });
+    }
+    ctx.restore();
+  }
   private wantCam(): Cam {
     const { p, e } = this.sim, q = this.quer, gone = this.looks.e.hidden && !this.halves.length;
-    const x0 = q ? 190 : 8, x1 = this.w - (q ? 190 : 8), y0 = q ? 58 : TOP + 56, y1 = this.h - (q || (this.sim.over && this.sim.outcome !== 'entkommen') ? 8 : this.stickR * 2 + 66);
-    const A = this.sim.ally?.s, wide = (u: 'x' | 'y') => { const lo = Math.min(p[u], e[u]), hi = Math.max(p[u], e[u]); return hi - lo + (A ? Math.min(130, Math.max(0, lo - A[u], A[u] - hi)) : 0); };
+    const x0 = q ? 190 : 8, x1 = this.w - (q ? 190 : 8), y0 = q ? 58 : TOP + 56, y1 = this.h - (q && this.cmd?.full ? 118 : q || (this.sim.over && this.sim.outcome !== 'entkommen') ? 8 : this.cmd?.full ? 262 : this.stickR * 2 + 66);
+    const A = this.sim.ally?.s, wide = (u: 'x' | 'y') => { const lo = Math.min(p[u], e[u]), hi = Math.max(p[u], e[u]); return hi - lo + (A ? Math.min(this.cmd?.full ? 420 : 130, Math.max(0, lo - A[u], A[u] - hi)) : 0); };
     const dx = wide('x'), dy = wide('y'), d = Math.hypot(p.x - e.x, p.y - e.y);
     // Rand nach der Länge beider Schiffe; die Drehung zählt nur halb, damit der Zoom nicht mitpendelt
     const ex = (c: (a: number) => number) => [p, e].reduce((a, k) => a + k.hl * (0.55 + 0.45 * Math.abs(c(k.ang))), 0);
     let z = Math.min((x1 - x0) / (dx + ex(Math.cos) + 92), (y1 - y0) / (dy + ex(Math.sin) + (q ? 60 : 92))), f = 0.5;
     // weit weg: lieber dem eigenen Schiff folgen, als beide winzig zu zeigen
     if (gone) { z = 0.85; f = 0; }
-    const lo = (q ? 0.4 : 0.46) * clamp(172 / (p.hl + e.hl), 0.62, 1.35);
+    const lo = (q ? 0.4 : 0.46) * clamp(172 / (p.hl + e.hl), 0.62, 1.35) * (this.cmd?.full ? 0.62 : 1);
     if (z < lo) { f = clamp(0.5 * (z / lo) ** 2, 0.12, 0.5); z = lo; }
     z = Math.min(z, p.hl < 40 ? 1.55 : 1.2) * (1 + 0.05 * this.sim.charge) * (d < 200 ? 0.95 : 1);
     if (this.sim.over && this.sim.outcome !== 'entkommen') { const who = this.sim.outcome === 'verloren' ? 0 : 1; f += (who - f) * Math.min(1, this.sim.endT / 1.6); const v = who ? e : p, near = clamp((this.h * 0.46) / (v.hl * 2), 0.8, 2.3), wrecked = !!this.broke[v.who], g = clamp(this.sim.endT / 0.9, 0, 1); z += (Math.max(z, near * (this.sim.outcome === 'aufgebracht' ? 0.8 : 1)) * (wrecked ? 0.62 : 1) - z) * g; }
@@ -582,6 +720,7 @@ export class DuelGame implements MiniGame {
       case 'fortAim': sfx.phase(this.pan(e.x)); return;
       case 'fortHit': for (let i = 0; i < 10; i++) { const a = R() * 6.28, v = 40 + R() * 160; this.fx.add({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, kind: 'spark', color: '#ffc890', size: 1.8, max: 0.3 + R() * 0.4 }); } sfx.hull(); return;
       case 'fortDead': this.boomFx('e', e.x, e.y, 60, 0, 0); sfx.explosion(3, this.pan(e.x)); this.shake = Math.max(this.shake, 0.4); buzz(60); return;
+      case 'helm': return;
       case 'stopped': { const [x, y] = toWorld(s.e, -s.e.hl * 0.9, 0); this.boomFx('e', x, y, 52, s.e.vx, s.e.vy); sfx.explosion(3, this.pan(x)); sfx.success(); buzz(120); return; }
       case 'dock': sfx.dock(); sfx.hull(); this.shake = Math.max(this.shake, 0.4); buzz(60); return;
       case 'undock': sfx.thrust(this.pan(s.e.x)); return;
@@ -845,7 +984,7 @@ export class DuelGame implements MiniGame {
     this.drawShip(ctx, 'e', t); this.drawWings(ctx, t); if (s.ally) this.drawShip(ctx, 'a', t); this.drawPods(ctx, t); this.drawShip(ctx, 'p', t);
     hullEnd?.();
     if (s.on('feuerleitung') && !s.over) { ctx.save(); ctx.translate(s.e.x, s.e.y); ctx.rotate(t * 0.8); ctx.strokeStyle = rgba(SPECIAL.feuerleitung.color, 0.85); ctx.lineWidth = 2.5; const q = s.e.hl * 1.12; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, q, i * 1.571 - 0.28, i * 1.571 + 0.28); ctx.stroke(); } ctx.restore(); }
-    if (!s.over) { this.drawShields(ctx, 'e', t); if (s.ally) this.drawShields(ctx, 'a', t); this.drawShields(ctx, 'p', t); this.drawWarning(ctx, t); this.drawAim(ctx); }
+    if (!s.over) { this.drawShields(ctx, 'e', t); if (s.ally) this.drawShields(ctx, 'a', t); this.drawShields(ctx, 'p', t); this.drawWarning(ctx, t); this.drawAim(ctx); this.drawOrders(ctx, t); }
     const lay = this.layers(ctx);
     if (!lay) { this.fx.draw(ctx); this.drawBolts2D(ctx); }
     ctx.restore();
@@ -1256,7 +1395,8 @@ export class DuelGame implements MiniGame {
     if (!s.over) {
       this.drawPlate(ctx); this.drawPointer(ctx); this.drawAllyCard(ctx, t); this.drawFloats(ctx); this.drawOwn(ctx, t); this.drawCrisis(ctx, t); this.drawEnergy(ctx); this.drawSticks(ctx, t);
     }
-    this.drawRadio(ctx, t);
+    if (!this.cmd?.strokes.length) this.drawRadio(ctx, t);
+    this.drawCmdHud(ctx, t);
   }
 
   /** Gegner: Name, Hülle und was er gerade tut */
@@ -1306,9 +1446,9 @@ export class DuelGame implements MiniGame {
     ctx.rotate(a); ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-7, 8); ctx.lineTo(-3, 0); ctx.lineTo(-7, -8); ctx.closePath(); ctx.fill(); ctx.restore();
   }
 
-  /** Karte des Bundesgenossen am linken Rand: Gesicht, Hülle, Schild, Befehl; Antippen wechselt den Befehl */
+  /** Karte des Bundesgenossen am linken Rand: Gesicht, Hülle, Schild, Befehl; Antippen öffnet die Zeichenfläche */
   private drawAllyCard(ctx: CanvasRenderingContext2D, t: number): void {
-    const s = this.sim, a = s.ally;
+    const s = this.sim, a = s.ally; this.card = null;
     if (!a || s.ask) return;
     const q = this.quer, [lx, ly] = this.home('l'), W = 146, H = 50, x = this.safeL + 8, y = q ? this.topBar + 10 : ly - this.stickR - 50 - 34 - 24 - H, P = H - 10, h = clamp(a.s.hull / a.s.hullMax, 0, 1), sh = a.s.shield.reduce((k, v) => k + Math.max(0, v), 0) / (4 * a.s.shMax), hot = s.lee || s.pincer, f: Face = a.who ? this.mateFace(a.who.job).face : a.F.face;
     void lx;
@@ -1316,8 +1456,8 @@ export class DuelGame implements MiniGame {
     drawFace(ctx, f, x + 5, y + 5, P, { t, state: a.who?.state });
     const tx = x + P + 12, bw = W - P - 20; ctx.textAlign = 'left'; ctx.font = `700 12px ${FONT}`; ctx.fillStyle = 'rgba(232,244,242,0.95)'; const nw = ctx.measureText(a.name).width; if (nw > bw) ctx.font = `700 ${(12 * bw) / nw}px ${FONT}`; ctx.fillText(a.name, tx, y + 15);
     for (const [k, v, col] of [[0, sh, TEAL], [1, h, h < 0.3 ? RED : '#cfe0ea']] as const) { ctx.fillStyle = 'rgba(120,150,160,0.25)'; ctx.fillRect(tx, y + 20 + k * 5, bw, 3); ctx.fillStyle = col; ctx.fillRect(tx, y + 20 + k * 5, bw * v, 3); }
-    ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = hot ? '#eafff8' : AMBER; ctx.fillText(a.leave !== null ? 'setzt sich ab' : s.pincer ? 'Zange!' : s.lee ? 'Windschatten' : ALLY_ORDER[a.order].name, tx, y + 42); ctx.restore();
-    this.btns.push({ x, y, w: W, h: H, go: () => { s.setAllyOrder(); this.allyT = this.t; buzz(15); } });
+    ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = hot ? '#eafff8' : AMBER; ctx.fillText(a.leave !== null ? 'setzt sich ab' : s.pincer ? 'Zange!' : s.lee ? 'Windschatten' : a.man ? MAN_LABEL[a.man.kind] : ALLY_ORDER[a.order].name, tx, y + 42); ctx.restore();
+    this.card = { x, y, w: W, h: H };
     if (this.t - this.allyT < 2.8 && !this.radio) this.hint(ctx, ALLY_ORDER[a.order].text);
   }
   private allyT = -9;
@@ -1460,11 +1600,12 @@ export class DuelGame implements MiniGame {
     if (s.scene !== 'offen' && !s.over && s.t < 9 && !s.ask) { this.hint(ctx, { ruhe: s.open ? 'Alarm läuft: so viel anrichten, wie geht' : 'Erste Salve ganz voll laden, dann loslassen', falle: 'Türme auf Abwehr räumen Minen, du schießt den Geschützturm ab', tor: 'Aufs Heck zielen: Der Antrieb bremst sie, die Hülle ist egal', offen: '' }[s.scene]); return; }
     if (!s.ask && !s.stats.salvos && s.mode !== 'anflug' && !this.radio) this.hint(ctx, this.pc ? 'Linke Maustaste halten lädt die Salve, loslassen feuert' : 'Rechten Stick bis in den Ring: lädt. Loslassen: feuert');
     else if (!s.ask && s.act && !s.act.run && s.stats.salvos < 6 && !this.radio) this.hint(ctx, s.act.kind === 'strahl' ? 'Dauerstrahl: hinter ein Wrack, seitlich weg oder hart treffen, dann reißt er ab' : s.act.kind === 'schere' ? 'Schere: seitlich hinaus, bevor sich die Strahlen schließen' : s.act.kind === 'walze' ? 'Feuerwalze: quer aus den Kreisen herausfahren' : s.act.kind === 'torpedo' ? 'Torpedos: hinter ein Wrack, spät ausweichen oder abschießen' : 'Ausweichen, wenn die Linie rot wird – oder mit voller Salve unterbrechen');
+    else if (!this.drew && !this.pc && !s.ask && !s.act && s.stats.salvos > 1 && !this.radio && this.canDraw && !this.cmd) this.hint(ctx, s.ally ? 'Zeichne ins Feld: Kreis um den Gegner, Linie für die Prise' : 'Streich vom eigenen Schiff ins Feld: Die Brücke fliegt den Kurs');
   }
   /** im Hochformat steht der Hinweis auf der Zeile der Tastennamen, sie weichen ihm solange */
   private hintAt = -1; private get hinting(): boolean { return this.t - this.hintAt < 0.06; }
   private hint(ctx: CanvasRenderingContext2D, text: string): void {
-    this.hintAt = this.t;
+    if (this.cmd) return; this.hintAt = this.t;
     const y = this.quer ? this.h - 104 : this.h - this.stickR * 2 - 128;
     ctx.save(); ctx.textAlign = 'center'; ctx.font = `600 13px ${TEXT}`;
     const w = ctx.measureText(text).width; if (w > this.w - 40) ctx.font = `600 ${Math.max(10.5, (13 * (this.w - 40)) / w)}px ${TEXT}`;

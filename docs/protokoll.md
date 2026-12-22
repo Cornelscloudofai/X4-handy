@@ -61,6 +61,19 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Schweres Gefecht: Befehle ins Gefecht zeichnen
+**Was:** Befehle werden wie im Welleneinsatz gezeichnet, ohne vorher einen Knopf zu suchen: ein Strich im freien Feld genügt. Linie =
+Angriffsbahn, zwei Linien = beide Schiffe, Linie in den Gegner = Rammstoß, Zickzack = Sturmangriff, Kreise = Flanke, Deckung oder Geleit
+jagen, System antippen = Schwerpunkt. Neu gegenüber dem Welleneinsatz: Ein Strich ab dem eigenen Schiff ist der eigene Kurs, die Brücke
+fliegt ihn, und der linke Daumen ist frei. Das geht auch ohne Prise.
+**Warum:** Nutzer fand die Gesten im Wellenmodus „sehr, sehr cool“ und wollte sie hier, weiter ausgebaut.
+**Weg:** Formerkennung unverändert übernommen, nur die Deutung ist neu (eigene Datei, ohne Zeichenfläche testbar). „Wo du ansetzt, entscheidet,
+wer fliegt“ statt eigener Zeichen je Schiff. Der Merkzettel lag erst über beiden Schiffen, also genau über den Anfängen der Striche;
+jetzt rückt die Kamera sie darüber. Eine Schlinge ab dem eigenen Schiff um den Gegner galt der Formerkennung als Linie, entschieden wird sie
+nun über den überstrichenen Winkel. Durchschalten der Befehle auf der Karte entfernt (am Rechner Taste V).
+**Gelernt:** Beim Zeichnen muss das Bild stillstehen, sonst liegt der Strich nicht dort, wo der Finger war.
+**Offen:** Schiffswechsel im Gefecht, Vorschlag in `docs/schweres-gefecht.md`.
+
 ## 2026-12-22 – Schweres Gefecht: eigener Verband, die Jagd wird lebendig
 **Was:** Ergibt sich eine Letzte Rate, Richtmaß oder Senkblei, kann man das Schiff behalten; jemand aus der Besatzung führt es im
 nächsten Gefecht nebenher (drei Befehle, Zange, Doppeltreffer, Windschatten, Rettungskapsel). Neues Dock auf der Spielseite, Begleitung
