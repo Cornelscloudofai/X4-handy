@@ -3,17 +3,19 @@
 import { expect, it } from 'vitest';
 import { bot } from './duelBot';
 import { DEFAULT_GEAR, GUN_IDS, MIS_IDS, TUR_IDS, setDuelGear } from '../src/minigames/duelGear';
+import { afterFight, choices, decide, newHunt, onward, saveHunt, travel } from '../src/minigames/duelHunt';
 const texts = []; let cur = '';
 const mk = () => { const c: any = { width: 390, height: 844, style: {}, dataset: {}, parentElement: null }; const m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   const g: any = new Proxy({ canvas: c, globalAlpha: 1, globalCompositeOperation: 'source-over', font: '' }, { get: (t, k) => k in t ? t[k] : k === 'getTransform' ? () => m : k === 'measureText' ? (s: string) => ({ width: s.length * 0.52 * (parseFloat(String(t.font).match(/([\d.]+)px/)?.[1] ?? '13')) }) : k === 'fillText' ? (s) => { if (String(s).match(/undefined|NaN/)) texts.push(s); } : k === 'getImageData' || k === 'createImageData' ? (a, b, w = a, h = b) => ({ data: new Uint8ClampedArray((w * h * 4) || 4) }) : String(k).startsWith('create') ? () => ({ addColorStop() {} }) : (...a) => { if (a.some((v) => typeof v === 'number' && !Number.isFinite(v))) texts.push('NaN in ' + String(k) + ' ' + cur); }, set: (t, k, v) => { t[k] = v; return true; } });
   c.getContext = (k: string) => (k === '2d' ? g : null); return [c, g]; };
 it('Schweres Gefecht zeichnet jede Lage fehlerfrei', async () => {
   globalThis.document = { createElement: () => mk()[0], documentElement: { classList: { contains: () => false } }, addEventListener() {} } as any;
-  const store: any = {}; Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } }, configurable: true });
+  const store: any = {}; Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } }, configurable: true });
   const { DuelGame } = await import('../src/minigames/duel');
   const [, ctx] = mk(), seen = new Set<string>(), over = new Set(); let bad = 0;
   for (let n = 0; n < 6; n++) {
     store['x4-sektorbau-duell-waffen'] = JSON.stringify({ guns: [GUN_IDS[2 * n], GUN_IDS[2 * n + 1], GUN_IDS[(2 * n + 4) % 12]], tur: [TUR_IDS[n % 8], TUR_IDS[(n + 4) % 8]], missile: MIS_IDS[n % 4], shield: n % 2 ? 'schwer' : 'leicht' });
+    store['x4-sektorbau-duell-gegner'] = ['richtmass', 'rate', 'xenon'][n % 3];
     const g: any = new DuelGame({ level: (n % 5) + 1, seed: 40 + n } as any); const q = n % 2 === 1; g.resize(q ? 844 : 390, q ? 390 : 844); g.auto = bot(40 + n, 0.5, true);
     for (let i = 0; i < 60 * 420 && !g.result(); i++) { g.update(1 / 60); const a = g.sim.act; const key = [a?.kind, a?.locked, g.sim.ask?.id, g.sim.outcome, g.sim.gun, g.sim.order, g.sim.canBoard, !!g.sim.broken, q, g.rails.length > 0, g.sim.fish.length].join(); cur = key; if (!seen.has(key) || i % 90 === 0) { seen.add(key); g.draw(ctx, i * 16);
       const b = g.bolts(); for (let z = 0; z < b.n * 12; z++) if (!Number.isFinite(b.data[z])) bad++;
@@ -43,4 +45,28 @@ it('Gefechtshangar: jeder Platz öffnet Karten für alles, was dort hineinpasst,
   expect(b.rumpf).toBeLessThan(a.rumpf);
   expect(duelHangarView({ level: 3, prev: a })).toContain('hgr-g down');
   expect(duelTeaser()).toContain('Lanze');
+});
+
+it('Die Jagd: jede Ansicht einer ganzen Jagd ohne Lücken, Halte liegen im Bild und verdecken sich nicht', async () => {
+  const { duelHuntView, huntTeaser, foePicker } = await import('../src/ui/duelHuntView');
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 12; seed++) {
+    let h = newHunt(3, seed);
+    const look = (pick?: number) => {
+      saveHunt(h); const html = duelHuntView({ pick }) + huntTeaser() + foePicker(); seen.add(h.phase);
+      expect(html).not.toMatch(/undefined|NaN|\[object|src=""/);
+      const at = [...html.matchAll(/jd-node [^"]*" style="left:([\d.]+)%;top:([\d.]+)%/g)].map((q) => [Number(q[1]) * 3.7, Number(q[2]) * 3.4]);
+      for (const [x, y] of at) { expect(x).toBeGreaterThan(50); expect(x).toBeLessThan(320); expect(y).toBeGreaterThan(20); }
+      at.forEach((a, i) => at.slice(i + 1).forEach((b) => expect(Math.hypot(a[0] - b[0], a[1] - b[1]), `${seed} ${h.phase}`).toBeGreaterThan(54)));
+    };
+    for (let i = 0; i < 40 && h.phase !== 'ende'; i++) {
+      look();
+      if (h.phase === 'karte') { const k = (seed + i) % h.cols[h.route.length].length; look(k); h = travel(h, k); }
+      else if (h.phase === 'folge') h = onward(h);
+      else { const k = (seed + i) % choices(h).length, c = choices(h)[k]; h = c.fight ? afterFight(h, { how: seed % 2 ? 'zerstoert' : 'entkommen', carry: { ...h.ship, hull: 0.4, sys: { ...h.ship.sys, bug: 0 } }, foe: { hull: 0.2, scars: ['bug'], torps: 1 }, loot: false }) : c.no ? decide(h, choices(h).length - 1) : decide(h, k); }
+    }
+    look();
+  }
+  saveHunt(null);
+  expect([...seen].sort()).toEqual(['ende', 'folge', 'halt', 'karte']);
 });

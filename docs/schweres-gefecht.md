@@ -62,12 +62,13 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 6. **Weitere Gegner mit eigener Handschrift:** Xenon P (keine Funkantwort, unterbricht nie), Piratenfregatte (feilscht,
    flieht früh), Kha’ak-Korvette (Strahl statt Salven), später zwei gegen einen.
 
-## Nächste Ausbaustufen (Vorschlag 22.12.2026, vorgemerkt, noch nichts gebaut)
+## Nächste Ausbaustufen (Vorschlag 22.12.2026; 1 und zwei Gegner aus 2 sind in erster Fassung gebaut, 3 bis 5 vorgemerkt)
 
-1. **Die Jagd:** fünf bis sieben Stationen auf einer kleinen Karte (zum Ausprobieren erst vier), am Ende die Richtmaß.
+1. **Die Jagd (gebaut, vier Etappen; `duelHunt.ts` Regeln und Texte, `duelHuntView.ts` Karte):** fünf bis sieben Stationen auf einer kleinen Karte (zum Ausprobieren erst vier), am Ende die Richtmaß.
    Schäden, Verletzte und Ersatzteile gehen mit. Zwischen den Gefechten Entscheidungen, die Zeit kosten: flicken, Wrack
    ausschlachten, Funk abhören, einem Frachter helfen; ihr Vorsprung wächst solange.
-2. **Gegner mit eigener Art** als Stationen der Jagd (siehe `ideen.md`): Xenon P, Piratenfregatte, Kha’ak-Korvette.
+2. **Gegner mit eigener Art** als Stationen der Jagd (siehe `ideen.md`): Xenon P und Piratenfregatte
+   Letzte Rate gebaut (`duelFoe.ts`, auch einzeln wählbar), Kha’ak-Korvette offen.
 3. **Notlagen:** höchstens eine je Gefecht (Feuer, Reaktorleck, zweites Schiff), wenige Sekunden, jede Lösung kostet etwas.
 4. **Inszenierung:** Kamerafahrt beim Anflug, Zeitlupe beim entscheidenden Treffer, Entern als gemalte Szene, Porträts der
    vier Besatzungsmitglieder (Bilder vom Nutzer, Prompts von uns).
@@ -78,8 +79,8 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 - Drei Bugpaare der Dragon tragen je eine vorhandene Waffe (zwölf zur Wahl). Jede Waffe hat eine
   schwere Fassung mit ihrer bekannten Eigenart: `src/minigames/duelGear.ts`, Tabelle `GUNS`. Gleiche Paare feuern gemeinsam.
 - Türme links und rechts nach Wahl (acht Arten, Tabelle `TURS`), gemeinsamer Auftrag Abwehr, Niederhalten oder Systeme.
-- Raketen (Tabelle `FISH`): Lenk 8 Salven zu zweit, alle 8 s; Schwere 6, 11 s; Schwarm 7 zu sechst, 9 s; Störrakete 5, 15 s,
-  bricht einen angekündigten Angriff ab. Eigene Taste rechts am Rand (R).
+- Raketen (Tabelle `FISH`): Lenk 8 Salven zu zweit, alle 8 s; Schwere 6, 11 s; Schwarm 7 zu sechst, 9 s; Störrakete 4, 20 s,
+  sehr schnell, kaum Schaden, legt 3,5 s alle Systeme lahm (Antrieb 5,6 s): Rückzug, Sprung und Angriff brechen ab. Eigene Taste rechts am Rand (R).
 - Torpedos: 5 je Gefecht, 20 s Nachladezeit, eigene Taste (T).
 - Leichter oder schwerer Schild. Gewählt wird im Gefechtshangar (`src/ui/duelHangar.ts`: Dragon auf der Plattform, Waffen
   sichtbar am Rumpf, Probeschuss beim Einbau); ohne eigene Wahl gelten Türme und Schild der eingebauten Dragon.

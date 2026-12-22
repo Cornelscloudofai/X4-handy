@@ -1,0 +1,117 @@
+// Die Jagd: Sternkarte mit den Halten, die Richtmaß voraus, unten der Zustand der Dragon und die Karte des Halts mit
+// ihren Entscheidungen. Regeln und Texte stehen in minigames/duelHunt.ts
+import { FOES, FOE_IDS, duelFoe } from '../minigames/duelFoe';
+import { FISH, duelGear } from '../minigames/duelGear';
+import type { SysId } from '../minigames/duelSim';
+import { JOB_NAME, JOBS, SYS_NAME } from '../minigames/duelCrew';
+import { duelPast } from '../minigames/duelMemory';
+import { STOP_SUB, canPatch, choices, foeAt, gainOf, hunt, huntBest, readyOf, stopAt, stopText, type Hunt, type Stop, type StopKind } from '../minigames/duelHunt';
+import { spriteUrl } from '../render/shipArt';
+import sky from '../assets/bg/nebelband-tuerkis.jpg';
+import haze from '../assets/bg/wirbel-violett.jpg';
+import { esc } from './dom';
+import { icon } from './icons';
+
+export interface DuelHuntModal { /** angesehener Halt auf der Karte */ pick?: number; /** Abbrechen einmal angetippt */ stop?: boolean }
+const act = (a: string, data: Record<string, string | number> = {}) => `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+const ART: Record<StopKind, string> = { wrack: 'wrack-frachter-2', funk: 'split-verteidigung-ki', frachter: 'frachter-m-ki', dock: 'split-dock-ki', schleier: '', rate: 'pirat-fregatte-ki', xenon: 'xenon-p-ki', richtmass: 'heg-korvette-ki' };
+const pic = (k: StopKind, cls: string): string => (k === 'schleier' ? `<i class="${cls} jd-haze" style="background-image:url('${haze}')"></i>` : `<img class="${cls} k-${k}" src="${spriteUrl(ART[k]) ?? ''}" alt="">`);
+
+// ---------- Karte ----------
+
+/** Lage der Halte in Prozent der Karte; nach einer Flucht zeigt sie nur noch die neuen Etappen */
+function layout(h: Hunt): { first: number; at: (c: number, i: number) => [number, number]; start: [number, number] } {
+  const first = h.cols.length > 4 ? 3 : 0, n = h.cols.length - first, start: [number, number] = [50, 95];
+  // Zeilen von unten nach oben, leicht versetzt, damit die Route nicht wie ein Raster aussieht
+  return { first, start, at: (c, i) => { const k = h.cols[c].length, row = c - first; return [k === 1 ? 50 : 50 + (i - (k - 1) / 2) * (k === 2 ? 46 : 33), 91 - ((row + 1) * 78) / n + (k > 1 ? ((i * 7 + c * 3) % 3) * 2.4 - 2.4 : 0)]; } };
+}
+function map(h: Hunt, pick?: number): string {
+  const { first, at, start } = layout(h), here = h.route.length - 1, pos = (c: number): [number, number] => (c < first ? start : at(c, h.route[c])), now = pos(here);
+  const seg = (a: [number, number], b: [number, number], cls: string) => `<path class="${cls}" vector-effect="non-scaling-stroke" d="M${a[0]} ${a[1]} C${a[0]} ${(a[1] + b[1]) / 2} ${b[0]} ${(a[1] + b[1]) / 2} ${b[0]} ${b[1]}"/>`;
+  let lines = '';
+  for (let c = first; c < h.cols.length; c++) {
+    if (c <= here) { lines += seg(pos(c - 1), pos(c), 'done'); continue; }
+    const from = c - 1 <= here ? [pos(c - 1)] : h.cols[c - 1].map((_, i) => at(c - 1, i));
+    for (const a of from) h.cols[c].forEach((_, i) => { lines += seg(a, at(c, i), c === here + 1 ? (h.phase === 'karte' ? (pick === i ? 'next on' : 'next') : 'far') : 'far'); });
+  }
+  const nodes = h.cols.map((col, c) => (c < first ? '' : col.map((s, i) => {
+    const [x, y] = at(c, i), gone = c <= here && h.route[c] !== i, was = c <= here && h.route[c] === i, open = c === here + 1 && h.phase === 'karte', goal = s.kind === 'richtmass';
+    return `<button class="jd-node ${goal ? 'goal' : ''} ${gone ? 'gone' : was ? 'was' : open ? 'open' : 'far'} ${open && pick === i ? 'on' : ''}" style="left:${x}%;top:${y}%" ${open ? act('jagd-pick', { i }) : 'disabled'}>
+      <i>${pic(s.kind, 'jd-pic')}</i><b>${esc(s.name)}</b><small>${open || goal ? (goal && c > here ? `${h.lead} h Vorsprung` : `${s.way} h Fahrt`) : STOP_SUB[s.kind]}</small></button>`;
+  }).join(''))).join('');
+  // die Dragon liegt neben ihrem Halt und zeigt zum angesehenen Ziel
+  const aim = h.phase === 'karte' && pick !== undefined && h.cols[here + 1]?.[pick] ? at(here + 1, pick) : [now[0], now[1] - 20], rot = (Math.atan2(aim[0] - now[0], (now[1] - aim[1]) * 1.15) * 180) / Math.PI;
+  return `<div class="jd-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${nodes}
+    <span class="jd-dragon ${here >= first ? 'at' : ''}" style="left:${now[0]}%;top:${now[1]}%"><img src="${spriteUrl('split-dragon-ki') ?? ''}" alt="Dragon" style="transform:rotate(${rot.toFixed(0)}deg)"></span></div>`;
+}
+
+/** Vorsprung als Leiste: links überrascht, Mitte gefechtsklar, rechts verstärkt */
+function leadBar(h: Hunt): string {
+  const q = readyOf(h);
+  return `<div class="jd-lead ${q.tone}" aria-label="Vorsprung ${h.lead} Stunden"><span><small>Vorsprung der Richtmaß</small><b>${h.lead} h</b></span>
+    <div class="jd-scale"><i style="flex:2.5"></i><i style="flex:4"></i><i style="flex:5.5"></i><u style="left:${((h.lead / 12) * 100).toFixed(1)}%"></u></div>
+    <em>${h.foe.met ? 'angeschlagen, sie flickt noch' : `trifft dich ${q.name}`}</em></div>`;
+}
+
+// ---------- Zustand der Dragon ----------
+
+function ship(h: Hunt): string {
+  const s = h.ship, hull = Math.round(s.hull * 100), K = FISH[duelGear().missile], bad = (Object.entries(s.sys) as [SysId, number][]).filter(([, v]) => v < 0.6), crew = duelPast().crew.mates;
+  const cell = (k: string, v: string, cls = '') => `<span class="${cls}"><small>${k}</small><b>${v}</b></span>`;
+  return `<div class="jd-ship"><div class="jd-hull ${hull < 35 ? 'low' : hull < 70 ? 'mid' : ''}"><small>Hülle</small><div><b style="width:${hull}%"></b></div><em>${hull} %</em></div>
+    <div class="jd-cells">${cell('Flicksätze', String(s.kits))}${cell(K.short, String(Math.round(s.mis * K.stock)))}${cell('Torpedos', String(s.torp))}
+      <span><small>Besatzung</small><b class="jd-crew">${JOBS.map((j, i) => `<i class="${s.hurt[i] ? 'hurt' : ''}" title="${esc(crew[i].name)}, ${JOB_NAME[j]}${s.hurt[i] ? ', verletzt' : ''}"></i>`).join('')}</b></span></div>
+    ${bad.length || canPatch(h) ? `<div class="jd-bad"><span>${bad.length ? bad.map(([id, v]) => `${SYS_NAME[id]} ${v <= 0 ? 'ausgefallen' : 'angeschlagen'}`).join(', ') : 'Hülle beschädigt'}</span>${canPatch(h) ? `<button class="btn small" ${act('jagd-patch')}>${icon('wrench', 15)}Flicken</button>` : ''}</div>` : ''}</div>`;
+}
+
+// ---------- Karte des Halts ----------
+
+const chips = (a: string[]): string => (a.length ? `<div class="jd-gains">${a.map((q) => `<span class="${/^−1|Vorsprung \+|Hülle −|verletzt|angeschlagen/.test(q) ? 'bad' : 'good'}">${esc(q)}</span>`).join('')}</div>` : '');
+const gainText = (s: Stop): string => { const g = gainOf(s); return g > 0 ? `holt ${g} h auf` : 'holt nichts auf'; };
+function card(h: Hunt, pick?: number): string {
+  const s = stopAt(h);
+  if (h.phase === 'karte') {
+    const next = h.cols[h.route.length], p = pick === undefined ? undefined : next?.[pick];
+    if (!p) return `<div class="jd-card"><p class="jd-ask">${h.route.length ? 'Kurs wählen: Tippe auf einen Halt.' : 'Die Richtmaß ist sieben Stunden voraus. Jede Pause kostet Zeit, jeder kurze Weg holt auf. Tippe auf einen Halt.'}</p></div>`;
+    const foe = p.kind === 'rate' || p.kind === 'xenon' ? FOES[p.kind].sub : p.kind === 'richtmass' ? readyOf({ ...h, lead: Math.max(0, h.lead - gainOf(p)) }) : null;
+    return `<div class="jd-card">${pic(p.kind, 'jd-hero')}<small class="eyebrow">${STOP_SUB[p.kind]} · ${p.way} h Fahrt · ${gainText(p)}</small><h3>${esc(p.name)}</h3>
+      ${foe ? `<p>${esc(typeof foe === 'string' ? foe : `Nach heutigem Stand trifft sie dich ${foe.name}.`)}</p>` : ''}
+      <button class="btn primary jd-go" ${act('jagd-go', { i: pick! })}>${icon('play', 16)}Kurs setzen</button></div>`;
+  }
+  if (!s) return '';
+  if (h.phase === 'halt') {
+    const list = choices(h), foe = foeAt(h);
+    return `<div class="jd-card">${pic(s.kind, 'jd-hero')}<small class="eyebrow">${STOP_SUB[s.kind]} · Stunde ${h.hours}</small><h3>${esc(s.name)}</h3><p>${esc(stopText(h))}</p>
+      <div class="jd-choices">${list.map((c, i) => `<button class="${c.fight ? 'fight' : ''}" ${c.no ? 'disabled' : c.fight ? act('jagd-fight') : act('jagd-do', { i })}><b>${esc(c.label)}</b>${c.no || c.hint ? `<small>${esc(c.no ?? c.hint)}</small>` : ''}</button>`).join('')}</div>
+      ${foe ? `<button class="jd-link" ${act('jagd-hangar')}>${icon('fighter', 16)}Dragon umrüsten</button>` : ''}</div>`;
+  }
+  if (h.phase === 'folge') return `<div class="jd-card">${pic(s.kind, 'jd-hero')}<small class="eyebrow">${esc(s.name)} · Stunde ${h.hours}</small><p class="jd-note">${esc(h.note)}</p>${chips(h.gains)}<button class="btn primary jd-go" ${act('jagd-weiter')}>Weiter</button></div>`;
+  return `<div class="jd-card jd-end ${h.won ? 'win' : 'lose'}">${pic(s.kind, 'jd-hero')}<small class="eyebrow">Ende der Jagd · ${h.hours} Stunden</small><h3>${h.won ? 'Gestellt' : 'Verloren'}</h3><p class="jd-note">${esc(h.note)}</p>
+    <div class="jd-log">${h.log.map((q) => `<div><em>${String(q.h).padStart(2, '0')} h</em><span>${esc(q.text)}</span></div>`).join('')}</div>
+    <button class="btn primary jd-go" ${act('jagd-neu')}>Neue Jagd</button><button class="jd-link" ${act('jagd-back')}>Zur Spielseite</button></div>`;
+}
+
+export function duelHuntView(m: DuelHuntModal): string {
+  const h = hunt();
+  if (!h) return '';
+  return `<div class="modal full jd p-${h.phase}" role="dialog" aria-modal="true" aria-label="Die Jagd" style="--sky:url('${sky}')">
+    <div class="hgr-top"><button class="hgr-back" ${act('jagd-back')} aria-label="Zurück">${icon('back', 20)}</button><div class="hgr-crumbs"><small>Schweres Gefecht · Stufe ${h.level}</small><b>Die Jagd</b></div>
+      ${h.phase !== 'ende' ? `<button class="btn small ${m.stop ? 'danger' : 'ghost'}" ${act('jagd-stop')}>${m.stop ? 'Wirklich aufgeben?' : 'Aufgeben'}</button>` : ''}</div>
+    <div class="jd-left">${leadBar(h)}${map(h, m.pick)}</div>
+    <div class="jd-right" data-key="jagd-${h.phase}-${h.route.length}">${h.phase === 'ende' ? '' : ship(h)}${card(h, m.pick)}</div>
+  </div>`;
+}
+
+// ---------- Spielseite des Duells ----------
+
+export function huntTeaser(): string {
+  const h = hunt(), b = huntBest(), on = h && h.phase !== 'ende';
+  return `<button class="jd-teaser" style="background-image:url('${sky}')" ${act('jagd-open')}>
+    <img class="jd-tq" src="${spriteUrl('heg-korvette-ki') ?? ''}" alt=""><img class="jd-tp" src="${spriteUrl('split-dragon-ki') ?? ''}" alt="">
+    <span><small>${on ? `Läuft · Etappe ${Math.max(1, h.route.length)} von ${h.cols.length}` : 'Mehrere Gefechte, ein Schiff'}</small><b>Die Jagd</b><em>${on ? `Vorsprung ${h.lead} h · Hülle ${Math.round(h.ship.hull * 100)} %` : 'Vier Etappen bis zur Richtmaß. Schäden, Vorräte und Verletzte gehen mit.'}</em>${b.won ? `<em>${b.won} × gestellt${b.hours ? ` · schnellste in ${b.hours} h` : ''}</em>` : ''}</span></button>`;
+}
+/** Gegner für das einzelne Gefecht */
+export function foePicker(): string {
+  const cur = duelFoe();
+  return `<div class="dh-foes">${FOE_IDS.map((id) => { const f = FOES[id]; return `<button class="${id === cur ? 'on' : ''}" ${act('duel-foe', { id })} aria-pressed="${id === cur}"><img src="${spriteUrl(ART[id]) ?? ''}" alt=""><b>${esc(f.name)}</b><small>${esc(f.sub)}</small></button>`; }).join('')}</div>`;
+}

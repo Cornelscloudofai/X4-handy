@@ -51,6 +51,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-22 – Duell: Störrakete als Fluchtstopper, Die Jagd, zwei neue Gegner
+**Was:** Die Störrakete fliegt mehr als doppelt so schnell und legt alle Systeme kurz lahm, den Antrieb am längsten. Rückzug
+zum Schildladen, Sprung und Angriffe brechen ab; Schaden macht sie kaum noch. Neu: „Die Jagd“, vier Etappen mit Halten zur Wahl,
+Schäden, Vorräte und Verletzte gehen mit, der Vorsprung entscheidet, wie die Richtmaß am Ende dasteht. Neue Gegner: Letzte
+Rate (feilscht, setzt sich früh ab, springt) und Xenon P (schweigt, gibt nicht auf, volle Salven unterbrechen ihn nicht).
+**Warum:** Nutzer: Gegenmittel gegen fliehende Gegner, danach die vorgemerkten Vorschläge.
+**Weg:** Gegner als Tabelle (`duelFoe.ts`), die Simulation fragt nur nach. Jagd als reine Regeln mit Übergabe `Carry`/`Setup`.
+**Messung (14 Duelle je Zeile, Stufe 3):** Störrakete statt Lenkraketen: Richtmaß 88 statt 120 s, Letzte Rate 85 statt 107 s, Xenon P
+129 statt 112 s. Erste Fassung (5 s lahm, 5 Stück) war mit 80 s zu stark. Ohne Störrakete entkommt die Letzte Rate auf Stufe 5
+in der Hälfte der Gefechte.
+**Gelernt:** Der erste Blick im Browser fand fünf Fehler, die kein Test sah (Überlappungen, verdeckte Plakette, Mündungen neben den
+Rohren, doppelter Name). Lagen am Schiff immer am vergrößerten Bild mit Raster abmessen. `SYS_NAME` u. Ä. in Dateien ohne Kampfcode
+halten, sonst wächst das Hauptmenü.
+
 ## 2026-12-22 – Duell: Gefechtshangar, Raketen, mehr Torpedos
 **Was:** Die Bewaffnung wird in einem eigenen Hangar gewählt: Dragon auf der Plattform, Rohre glühen in der Farbe ihrer Waffe,
 Türme sitzen auf den Sockeln, der Schild liegt als Hülle um den Rumpf. Einbau löst einen Probeschuss mit Klang aus. Neu sind

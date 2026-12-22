@@ -1,5 +1,9 @@
 /** Schweres Gefecht: Besatzung der Dragon und Funde aus dem Datenkern der Richtmaß (nur Angaben) */
 
+import type { SysId } from './duelSim';
+
+export const SYS_NAME: Record<SysId, string> = { bug: 'Bugkanonen', turmL: 'Backbordtürme', turmR: 'Steuerbordtürme', antrieb: 'Antrieb', schild: 'Schildgenerator' };
+
 export type Job = 'geschuetz' | 'maschine' | 'steuer' | 'funk';
 export const JOBS: Job[] = ['geschuetz', 'maschine', 'steuer', 'funk'];
 export const JOB_NAME: Record<Job, string> = { geschuetz: 'Geschütze', maschine: 'Maschine', steuer: 'Steuer', funk: 'Funk' };

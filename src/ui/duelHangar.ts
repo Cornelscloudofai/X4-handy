@@ -2,14 +2,14 @@
 // Rohrpaare in der Farbe ihrer Waffe, echte Türme auf den Sockeln, der Schild als Hülle. Die Bugpaare feuern der Reihe
 // nach zur Probe. Plaketten führen zu den Plätzen, antippen öffnet die Schublade mit Karten (Aufbau und Stil wie der
 // Hangar des Welleneinsatzes, siehe loadoutView.ts)
-import { FISH, GUNS, GUNS_P, GUN_IDS, MIS_IDS, SHIELD_K, TURRETS_P, TURS, TUR_IDS, duelGear, twin, type DuelGear, type DuelShield, type GearSlot, type Gun, type GunId, type TurId } from '../minigames/duelGear';
+import { FISH, GUNS, GUNS_P, GUNS_V, GUN_IDS, MIS_IDS, SHIELD_K, TURRETS_P, TURS, TUR_IDS, duelGear, twin, type DuelGear, type DuelShield, type GearSlot, type Gun, type GunId, type TurId } from '../minigames/duelGear';
 import { spriteUrl, turretSprite } from '../render/shipArt';
 import hall from '../assets/hangar/hangar-deck-2.jpg';
 import { esc } from './dom';
 import { icon } from './icons';
 import { hallZoom, hullCqh } from './loadoutView';
 
-export interface DuelHangarModal { level: 1 | 2 | 3 | 4 | 5; slot?: GearSlot; /** Werte vor dem letzten Einbau */ prev?: DuelStats }
+export interface DuelHangarModal { level: 1 | 2 | 3 | 4 | 5; slot?: GearSlot; /** Werte vor dem letzten Einbau */ prev?: DuelStats; /** aus der Jagd geöffnet: dorthin zurück */ jagd?: boolean }
 const act = (a: string, data: Record<string, string | number> = {}) => `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
 
 /** Bild einer Waffe; ohne eigenes Bild das der nächstverwandten */
@@ -44,19 +44,17 @@ function gauges(cur: DuelStats, prev?: DuelStats): string {
 // ---------- Schiff mit eingebauter Bewaffnung ----------
 
 const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
-/** Höhe der Mündungen im Schiffsbild */
-const MUZZLE = 0.2;
 /** Probeschuss: je nach Art der Waffe ein anderer Umriss, beide Rohre des Paars */
 function shots(id: GunId, i: number, solo: boolean): string {
   const g = GUNS[id], off = GUNS_P[i], n = g.look === 'strahl' ? 1 : Math.min(3, Math.ceil(g.n / 2));
   // reihum: jedes Paar hat ein Drittel der Runde; in der Schublade feuert nur das gewählte
   const span = solo ? 2.4 : 6, start = solo ? 0.3 : 0.6 + i * 2;
-  return [-1, 1].map((d) => Array.from({ length: n }, (_, k) => `<i class="dh-shot ${g.look}" style="left:${pct(0.5 + d * off)};top:${pct(MUZZLE)};--c:${g.color};--n:${d * (k + 1)};animation-duration:${span}s;animation-delay:${(start + k * 0.13 + (d > 0 ? 0.05 : 0)).toFixed(2)}s"></i>`).join('')).join('');
+  return [-1, 1].map((d) => Array.from({ length: n }, (_, k) => `<i class="dh-shot ${g.look}" style="left:${pct(0.5 + d * off)};top:${pct(GUNS_V[i])};--c:${g.color};--n:${d * (k + 1)};animation-duration:${span}s;animation-delay:${(start + k * 0.13 + (d > 0 ? 0.05 : 0)).toFixed(2)}s"></i>`).join('')).join('');
 }
 function rig(g: DuelGear, slot?: GearSlot): string {
   const guns = g.guns.map((id, i) => {
     const solo = slot === `g${i}`, quiet = !!slot && !solo;
-    return [-1, 1].map((d) => `<i class="dh-mount ${solo ? 'on' : ''}" style="left:${pct(0.5 + d * GUNS_P[i])};top:${pct(MUZZLE)};--c:${GUNS[id].color}"></i>`).join('') + (quiet ? '' : shots(id, i, solo));
+    return [-1, 1].map((d) => `<i class="dh-mount ${solo ? 'on' : ''}" style="left:${pct(0.5 + d * GUNS_P[i])};top:${pct(GUNS_V[i])};--c:${GUNS[id].color}"></i>`).join('') + (quiet ? '' : shots(id, i, solo));
   }).join('');
   const turs = g.tur.map((id, i) => {
     const t = turretSprite(id, 'split-dragon'), [u, v] = TURRETS_P[i];
@@ -112,7 +110,7 @@ function drawer(slot: GearSlot, g: DuelGear): { title: string; sub: string; body
 export function duelHangarView(m: DuelHangarModal): string {
   const g = duelGear(), open = !!m.slot, st = duelStats(g), ship = spriteUrl('split-dragon-ki');
   const hots: { slot: GearSlot; at: [number, number]; place: string; name: string; color: string; img?: string; svg?: string; cls?: string }[] = [
-    ...g.guns.map((id, i) => ({ slot: `g${i}` as GearSlot, at: [0.5 + (i === 1 ? 1 : -1) * GUNS_P[i], MUZZLE] as [number, number], place: GUN_PLACE[i], name: GUNS[id].name, color: GUNS[id].color, img: gunImg(id) })),
+    ...g.guns.map((id, i) => ({ slot: `g${i}` as GearSlot, at: [0.5 + (i === 1 ? 1 : -1) * GUNS_P[i], GUNS_V[i]] as [number, number], place: GUN_PLACE[i], name: GUNS[id].name, color: GUNS[id].color, img: gunImg(id) })),
     { slot: 'missile', at: [0.5, 0.27], place: 'Werfer · Torpedos', name: FISH[g.missile].name, color: FISH[g.missile].color, img: misImg(), cls: 'dh-mis' },
     ...g.tur.map((id, i) => ({ slot: `t${i}` as GearSlot, at: [0.5 + TURRETS_P[i][0], 0.5 + TURRETS_P[i][1]] as [number, number], place: TUR_PLACE[i], name: TURS[id].name, color: TURS[id].color, img: turImg(id), cls: 'dh-tall' })),
     { slot: 'shield', at: [0.5, 0.72], place: 'Schild', name: SHIELD_K[g.shield].name, color: '#6fe0d0', svg: shieldSvg(g.shield === 'schwer'), cls: 'dh-wide' },
@@ -131,7 +129,7 @@ export function duelHangarView(m: DuelHangarModal): string {
       <div class="hgr-hots">${hotHtml}</div>
     </div>
     <div class="hgr-stats">${gauges(st, m.prev)}</div>
-    <div class="hgr-foot"><button class="btn" ${act('duel-back')}>Zurück</button><button class="btn primary" ${act('duel-launch')}>${icon('play', 16)}Ins Gefecht · Stufe ${m.level}</button></div>
+    <div class="hgr-foot"><button class="btn" ${act('duel-back')}>Zurück</button>${m.jagd ? '' : `<button class="btn primary" ${act('duel-launch')}>${icon('play', 16)}Ins Gefecht · Stufe ${m.level}</button>`}</div>
     <div class="hgr-drawer" aria-hidden="${open ? 'false' : 'true'}">
       <div class="hgr-grip"></div>
       <div class="hgr-dhead"><div><b>${esc(d.title)}</b><small>${esc(d.sub)}</small></div><button class="btn small" ${act('duel-slot')}>Fertig</button></div>

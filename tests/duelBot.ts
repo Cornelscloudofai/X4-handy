@@ -1,5 +1,6 @@
 import { DuelSim, MIN_CHARGE, alive, facing, wrap, type DInput } from '../src/minigames/duelSim';
 import { DEFAULT_GEAR, GUNS, type DuelGear, type GunId } from '../src/minigames/duelGear';
+import type { Setup } from '../src/minigames/duelFoe';
 import { NO_PAST } from '../src/minigames/duelMemory';
 import { rng } from '../src/minigames/common';
 
@@ -27,7 +28,7 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
       s.dodge(Math.cos(w), Math.sin(w)); will = false;
     }
     if (s.torps.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 130) && r() < skill * dt * 6) s.dodge(mx, my);
-    if (s.ask && s.ask.id !== 'anruf') s.answer(0);
+    if (s.ask && s.ask.id !== 'anruf') s.answer(s.ask.id === 'loesegeld' ? 1 : 0);
     if (s.canBoard && r() < 0.02) s.startBoard();
     // passendste Waffe zur Lage: gegen den Schild oder den offenen Rumpf (mit ionen zuerst den Antrieb lahmlegen)
     const up = e.shield[facing(e, p.x, p.y)] > 40;
@@ -35,7 +36,7 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
     // Torpedo und Raketen: gegen die offene Seite (Störraketen gegen den Schild), mit etwas Zögern
     const line = s.open && Math.abs(wrap(brg - p.ang)) < 0.5 && d < 520 && r() < skill * dt * 2.5;
     if (line && !up) s.launch('torpedo');
-    if (line && (s.gear.missile === 'stoer' ? up || !!s.act : !up || s.gear.missile === 'lenk')) s.launch('missile');
+    if (s.gear.missile === 'stoer' ? (s.mode === 'loesen' || s.mode === 'flucht') && Math.abs(wrap(brg - p.ang)) < 0.9 && r() < skill * dt * 3 : line && (!up || s.gear.missile === 'lenk')) s.launch('missile');
     const want = [0, 1, 2].sort((a, b) => worth(s.gear.guns[b]) - worth(s.gear.guns[a]))[0];
     if (s.charge < 0.1 && s.pair !== want && s.gun !== s.gear.guns[want]) s.nextGun(want);
     const order = s.torps.length ? 'abwehr' : up ? 'nieder' : 'system';
@@ -53,8 +54,8 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
   };
 }
 
-export function play(level: 1 | 2 | 3 | 4 | 5, seed: number, skill = 0.6, max = 420, ionen = false, gear: DuelGear = DEFAULT_GEAR): DuelSim {
-  const s = new DuelSim(level, seed, NO_PAST, gear), b = bot(seed, skill, ionen);
+export function play(level: 1 | 2 | 3 | 4 | 5, seed: number, skill = 0.6, max = 420, ionen = false, gear: DuelGear = DEFAULT_GEAR, setup: Setup = {}): DuelSim {
+  const s = new DuelSim(level, seed, NO_PAST, gear, setup), b = bot(seed, skill, ionen);
   for (let i = 0; i < max * 60 && !s.done; i++) { s.update(1 / 60, b(s)); s.events.length = 0; }
   return s;
 }

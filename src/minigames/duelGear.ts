@@ -6,6 +6,8 @@ import { loadout } from './loadout';
 
 /** drei Waffenpaare der Dragon: Versatz quer zum Bug (Anteile der Bildgröße), von außen nach innen */
 export const GUNS_P = [0.181, 0.154, 0.111];
+/** Höhe ihrer Mündungen im Schiffsbild (0 = Bug): die Paare sitzen gestaffelt hintereinander */
+export const GUNS_V = [0.394, 0.266, 0.138];
 /** Türme der Dragon, links und rechts (Bildanteile, Mitte = 0) */
 export const TURRETS_P: [number, number][] = [[-0.074, 0.055], [0.074, 0.055]];
 
@@ -61,13 +63,13 @@ export const TUR_IDS = Object.keys(TURS) as TurId[];
 
 /** Raketenarten wie im Welleneinsatz; ein Druck auf die Taste startet eine Salve, danach lädt der Werfer nach */
 export type MisId = 'lenk' | 'schwer' | 'schwarm' | 'stoer';
-export interface Fish extends Mod { name: string; short: string; text: string; color: string; /** je Start, Nachladen (s), Vorrat an Starts */ n: number; cd: number; stock: number; dmg: number; v0: number; v: number; acc: number; turn: number; push: number; size: number; /** Fächer beim Start (rad) */ fan: number; /** bringt sie aus dem Tritt, wenn sie gerade einen Angriff ankündigt */ jam?: boolean }
+export interface Fish extends Mod { name: string; short: string; text: string; color: string; /** je Start, Nachladen (s), Vorrat an Starts */ n: number; cd: number; stock: number; dmg: number; v0: number; v: number; acc: number; turn: number; push: number; size: number; /** Fächer beim Start (rad) */ fan: number; /** legt alle Systeme so lange lahm (s), den Antrieb etwas länger */ jam?: number }
 const F = (f: Partial<Fish> & Pick<Fish, 'name' | 'short' | 'text' | 'color' | 'n' | 'cd' | 'stock' | 'dmg'>): Fish => ({ ...PLAIN, v0: 150, v: 420, acc: 420, turn: 2.2, push: 0.8, size: 26, fan: 0.35, ...f });
 export const FISH: Record<MisId | 'torpedo', Fish> = {
   lenk: F({ name: 'Lenkrakete', short: 'Lenkraketen', text: 'zwei Raketen, treffen auch weit draußen sicher', color: '#ffb070', n: 2, cd: 8, stock: 8, dmg: 34, sh: 0.8 }),
   schwer: F({ name: 'Schwere Rakete', short: 'Schwere', text: 'eine einzelne, langsam, reißt den Rumpf auf', color: '#ff8a4a', n: 1, cd: 11, stock: 6, dmg: 88, sh: 0.6, hu: 1.25, sys: 1.4, v: 290, acc: 260, turn: 1.3, push: 1.4, size: 32, fan: 0 }),
   schwarm: F({ name: 'Schwarmrakete', short: 'Schwarm', text: 'sechs kleine Köpfe, stark auf eine offene Seite', color: '#ffd27a', n: 6, cd: 9, stock: 7, dmg: 16, sh: 0.4, hu: 1.15, v: 520, acc: 700, turn: 3.6, push: 0.4, size: 17, fan: 1.1 }),
-  stoer: F({ name: 'Störrakete', short: 'Störrakete', text: 'reißt den Schild auf und bricht einen angekündigten Angriff ab', color: '#8fe0ff', n: 1, cd: 15, stock: 5, dmg: 26, sh: 4.2, hu: 0.3, sys: 0.3, v: 460, acc: 600, turn: 2.6, push: 0.4, jam: true, fan: 0 }),
+  stoer: F({ name: 'Störrakete', short: 'Störrakete', text: 'sehr schnell, legt Antrieb und alle Systeme lahm: niemand entkommt. Kaum Schaden', color: '#8fe0ff', n: 1, cd: 20, stock: 4, dmg: 12, sh: 1, hu: 0.4, sys: 0.2, v0: 380, v: 980, acc: 1500, turn: 6, push: 0.3, jam: 3.5, fan: 0, size: 24 }),
   torpedo: F({ name: 'Torpedo', short: 'Torpedo', text: 'langsam und schwer: der härteste einzelne Schlag', color: '#ffb070', n: 1, cd: 20, stock: 5, dmg: 250, sh: 0.9, sys: 1.2, v0: 110, v: 270, acc: 110, turn: 0.7, push: 1.2, size: 42, fan: 0 }),
 };
 export const MIS_IDS: MisId[] = ['lenk', 'schwer', 'schwarm', 'stoer'];

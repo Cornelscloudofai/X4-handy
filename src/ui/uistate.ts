@@ -25,6 +25,7 @@ export type Modal =
   | { type: 'wareIcons' }
   | { type: 'shipArt' }
   | ({ type: 'loadout' } & import('./loadoutView').LoModal)
+  | ({ type: 'duelHunt' } & import('./duelHuntView').DuelHuntModal)
   | ({ type: 'duelHangar' } & import('./duelHangar').DuelHangarModal)
   | { type: 'superseded' }
   | { type: 'zentrale' }

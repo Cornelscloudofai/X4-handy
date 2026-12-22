@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
+import { alive, BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
 import { NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
 import { DEFAULT_GEAR, FISH, GUNS, GUN_IDS, MIS_IDS, TURS, TUR_IDS, type GunId } from '../src/minigames/duelGear';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
@@ -255,12 +255,38 @@ describe('Schweres Gefecht', () => {
     expect(n).toBe(FISH.torpedo.stock); expect(s.launch('torpedo')).toBe(false);
   });
 
-  it('Störrakete bricht einen angekündigten Angriff ab', () => {
-    const s = new DuelSim(3, 5, NO_PAST, { ...DEFAULT_GEAR, missile: 'stoer' });
-    s.cover = []; s.veils = []; s.p.x = 0; s.p.y = 0; s.e.x = 0; s.e.y = -300; s.p.ang = -Math.PI / 2; s.e.ang = Math.PI / 2; s.open = true; sysOf(s.e, 'turmL').hp = 0; sysOf(s.e, 'turmR').hp = 0;
-    s.mode = 'angriff'; s.act = { kind: 'speer', t: 0, dur: 3, aim: Math.PI / 2, locked: false, taken: 0, side: 0, fired: 0, next: 0, run: 0, guess: 0, feint: false };
-    s.launch('missile');
-    expect(run(s, 1.8).some((e) => e.t === 'interrupt')).toBe(true);
+  it('Störrakete: schnell, kaum Schaden; bricht Angriff, Rückzug und Sprung ab und legt Antrieb und Generator lahm', () => {
+    const mk = () => { const s = new DuelSim(3, 5, NO_PAST, { ...DEFAULT_GEAR, missile: 'stoer' }); s.cover = []; s.open = true; s.p.x = 0; s.p.y = 700; s.p.ang = -Math.PI / 2; s.e.x = 0; s.e.y = 0; s.e.ang = -Math.PI / 2; return s; };
+    const fly = (s: DuelSim): number => { s.launch('missile'); let t = 0; while (!s.events.some((q) => q.t === 'jam') && t < 5) { s.update(1 / 60, still); t += 1 / 60; } return t; };
+    for (const mode of ['loesen', 'flucht'] as const) {
+      const s = mk(); s.mode = mode; if (mode === 'flucht') s.jump = 0.6;
+      const hull = s.e.hull, t = fly(s), ev = s.events.find((q) => q.t === 'jam');
+      expect(t, mode).toBeLessThan(1.6);
+      expect(ev, mode).toMatchObject({ caught: true });
+      expect([s.jump, s.mode, alive(s.e, 'antrieb'), alive(s.e, 'schild')], mode).toEqual([0, 'taumeln', false, false]);
+      expect(hull - s.e.hull).toBeLessThan(15);
+      for (let i = 0; i < 60 * 8; i++) s.update(1 / 60, still);
+      expect(alive(s.e, 'antrieb')).toBe(true);
+      expect(['loesen', 'flucht']).not.toContain(s.mode);
+    }
+    const s = mk(); s.mode = 'angriff'; s.act = { kind: 'speer', t: 0, dur: 6, aim: 0, locked: false, taken: 0, side: 0, fired: 0, next: 0, run: 0, guess: 0, feint: false };
+    fly(s);
+    expect(s.act).toBeNull(); expect(s.stats.breaks).toBe(1);
+  });
+
+  it('Gegner: der Xenon schweigt, lässt sich von Schaden nicht stören und gibt nie auf; die Letzte Rate bietet Lösegeld und flieht', () => {
+    const x = new DuelSim(3, 4, NO_PAST, DEFAULT_GEAR, { foe: 'xenon' }); let asked = false;
+    for (let i = 0; i < 60 * 40; i++) { x.p.hull = x.p.hullMax; x.update(1 / 60, still); if (x.ask) asked = true; if (x.act && !x.act.run && x.act.taken < 300) x.act.taken = 300; }
+    expect([asked, x.stats.breaks]).toEqual([false, 0]);
+    x.e.sys.forEach((q) => { q.hp = 0; }); x.act = null; x.mode = 'lauern'; x.update(1 / 60, still);
+    expect(x.mode).not.toBe('ergeben');
+    const r = new DuelSim(3, 4, NO_PAST, DEFAULT_GEAR, { foe: 'rate' });
+    r.open = true; r.mode = 'lauern'; r.e.hull = r.e.hullMax * 0.4; r.update(1 / 60, still);
+    expect([r.mode, r.ask?.id]).toEqual(['flucht', 'loesegeld']);
+    r.answer(1); expect(r.over).toBe(false);
+    const q = new DuelSim(3, 4, NO_PAST, DEFAULT_GEAR, { foe: 'rate' });
+    q.open = true; q.mode = 'lauern'; q.e.hull = q.e.hullMax * 0.4; q.update(1 / 60, still); q.answer(0);
+    expect(q.outcome).toBe('loesegeld');
   });
 
   it('Türme: Niederhalten verhindert das Nachladen, Systeme nur durch die offene Seite, Abwehr räumt Torpedos', () => {

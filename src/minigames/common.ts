@@ -26,6 +26,8 @@ export interface GameCfg {
   seed: number;
   ware?: string;
   gear?: Gear;
+  /** Schweres Gefecht: Halt der laufenden Jagd (duelHunt.ts) */
+  hunt?: boolean;
   /** Kennung der Besonderheit (null = keine) */
   mutator?: string | null;
   mode?: Mode;

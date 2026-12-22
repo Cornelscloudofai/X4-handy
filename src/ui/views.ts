@@ -14,6 +14,7 @@ import { simGameHtml, simGear, simHomeHtml } from './simView';
 import { FRAME_STYLES, MENU_STYLES, frameStyle, menuStyle } from './hudStyle';
 import { loadoutView } from './loadoutView';
 import { duelHangarView } from './duelHangar';
+import { duelHuntView } from './duelHuntView';
 import { FIGHTER_NAME, classSpriteUrl, moduleSpriteUrl, fighterKind, shipArt, spriteName, spriteUrl, type FighterKind, type ShipArt } from '../render/shipArt';
 import { artPic, artStyle, CAREER, PANEL_HERO } from './menuArt';
 import { modState } from '../minigames/mods';
@@ -1985,6 +1986,7 @@ export function modalHtml(state: GameState, ui: UIState): string {
       return modalShell(g.title, g.body, `<button class="btn" ${act('mg-home')}>Zurück</button>`, g.eyebrow);
     }
     case 'duelHangar': return duelHangarView(m);
+    case 'duelHunt': return duelHuntView(m);
     case 'loadout': {
       // Hangar: Platzliste und Auswahl je Platz (siehe loadoutView.ts)
       return loadoutView(m);

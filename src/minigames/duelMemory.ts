@@ -33,4 +33,8 @@ export function remember(q: DuelPast, r: { how: Outcome; dishonor: boolean; side
     side: r.side, breaks: r.breaks, scars: r.how === 'zerstoert' ? [] : r.broken,
   };
 }
+/** Gegner, die einen nicht kennen: ohne Vorgeschichte, aber mit derselben Besatzung */
+export const strangerTo = (q: DuelPast): DuelPast => ({ ...NO_PAST, crew: q.crew });
+/** nach einem Gefecht gegen andere ändert sich nur die Besatzung */
+export const crewOnly = (q: DuelPast, mates: Mate[], lost: boolean): DuelPast => ({ ...q, crew: crewAfter(q.crew, mates, lost) });
 export function savePast(q: DuelPast): void { try { globalThis.localStorage?.setItem(KEY, JSON.stringify(q)); } catch { /* Speicher nicht verfügbar */ } }

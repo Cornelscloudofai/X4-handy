@@ -32,6 +32,8 @@ export interface MiniOpts {
   mode?: Mode;
   /** Kampf: Einsatz (sonst Geleitschutz) */
   mission?: Mission;
+  /** Schweres Gefecht: Halt der laufenden Jagd */
+  hunt?: boolean;
   /** Kampf aus der Spielwelt: Schauplatz */
   place?: Place;
   /** Kampf mit einem bestimmten eigenen Schiff (Großkampfschiff aus dem Sektor) und seiner Hülle beim Start */
@@ -85,7 +87,7 @@ function resolve(kind: MiniKind, o: MiniOpts): GameCfg {
   // eigenes Schiff aus dem Sektor: Steuerung und Werkstatt-Mods wie gespeichert
   const own = o.loadout ? { loadout: o.loadout, controls: controlMode(), mods: modStats(o.loadout.ship), startHull: o.startHull } : {};
   if (o.school) return { level: 1, seed, gear: o.gear, mutator: null, mode: 'normal', mission: 'ueberleben', school: o.school, fog: false };
-  return { level: o.level, seed, ware: o.ware, gear: o.gear, mutator, mode: o.mode ?? 'normal', mission: o.mission, place: o.place, ...own };
+  return { level: o.level, seed, ware: o.ware, gear: o.gear, mutator, mode: o.mode ?? 'normal', mission: o.mission, place: o.place, ...(o.hunt ? { hunt: true } : {}), ...own };
 }
 
 /** Feedback aus dem Pausenmenü (setzt die App; Ort im Spiel und Leinwand fürs Bildschirmfoto) */
@@ -528,6 +530,8 @@ function finish(s: Session, r: GameResult): void {
   s.result = r;
   // Flugschule: reine Übung – keine Rekorde, Abzeichen oder Modteile
   if (s.cfg.school) { s.outcome = null; s.parts = 0; setPhase('end'); return; }
+  // Gefechte der Jagd: mitgebrachte Schäden, daher keine Rekorde, aber Modteile
+  if (s.cfg.hunt) { s.outcome = null; s.parts = earnParts(partsFor(r.stars, 'normal')); setPhase('end'); return; }
   s.outcome = recordResult(recordKey(s.kind, s.cfg.mission), s.cfg.level, s.cfg.mode ?? 'normal', r);
   s.parts = earnParts(partsFor(r.stars, s.cfg.mode ?? 'normal'));
   setPhase('end');
@@ -662,7 +666,7 @@ function setPhase(p: Phase): void {
       <div class="mg-lines">${r.lines.map(([k, v]) => `<div><small>${esc(k)}</small><b class="num">${esc(v)}</b></div>`).join('')}</div>
       ${reportBox(r)}
       ${r.goals.length ? `<div class="mg-goals">${r.goals.map((q) => `<div class="${q.done ? 'done' : ''}"><i></i>${esc(q.text)}${o?.newBadges.includes(q.id) ? '<em>Neues Abzeichen</em>' : ''}</div>`).join('')}</div>` : ''}
-      <div class="mg-actions">${s.replay ? '<button class="btn ghost" data-mg="again">Nochmal</button>' : ''}<button class="btn primary" data-mg="quit">Fertig</button></div></div>`;
+      <div class="mg-actions">${s.replay ? '<button class="btn ghost" data-mg="again">Nochmal</button>' : ''}<button class="btn primary" data-mg="quit">${s.cfg.hunt ? 'Weiter' : 'Fertig'}</button></div></div>`;
     if (r.success) sfx.success(); else sfx.fail();
   }
 }
