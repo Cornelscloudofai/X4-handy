@@ -12358,6 +12358,7 @@ export class ShooterGame implements MiniGame {
     } else if (T0) { const gc = hiveGL.peek()?.canvas; if (gc) gc.style.visibility = 'hidden'; }
     // Hintergrund (Sektor-Szene bzw. eigener Schauplatz) auf einer WebGL-Ebene unter der Spielwelt: die Zeichen-Logik
     // zeichnet in eine Aufzeichnung, die Ebene spielt sie ab; diese Fläche wird durchsichtig gelöscht. Ohne WebGL 2 hier
+    let shadeBelow = false;
     if (this.glOn) hideBelow(ctx.canvas);
     else {
       // dreht die Kamera mit, wird der Hintergrund als Quadrat um den Drehpunkt gezeichnet (deckt in jeder Lage alles ab)
@@ -12368,7 +12369,16 @@ export class ShooterGame implements MiniGame {
         this.paintBackground(c, t, cx, cy, D, D);
         c.restore();
       };
-      if (!drawBelow(ctx, bg)) bg(ctx);
+      // Schattenkeile der Wracks gleich mit auf die WebGL-Ebene: riesige Flächen, die in 2D die Bildrate drücken
+      const [bx0, by0, bx1, by1] = this.viewBox(0), near = this.cover.filter((w) => { const m = w.size * 2.6; return !w.piece && w.x + m > bx0 && w.x - m < bx1 && w.y + m > by0 && w.y - m < by1; });
+      shadeBelow = drawBelow(ctx, (c) => {
+        bg(c);
+        if (!near.length) return;
+        c.save(); this.applyRot(c); c.scale(this.zoom, this.zoom); c.translate(-this.camX, -this.camY);
+        for (const w of near) drawWreck(c, w, this.lightA, this.zoom, ['shade']);
+        c.restore();
+      });
+      if (!shadeBelow) bg(ctx);
     }
     ctx.save();
     if (this.shake > 0 && !document.documentElement.classList.contains('calm')) ctx.translate((Math.random() - 0.5) * 12 * this.shake, (Math.random() - 0.5) * 12 * this.shake);
@@ -12396,7 +12406,7 @@ export class ShooterGame implements MiniGame {
     // Wracks auf der Spielebene: belichtet, mit Schlagschatten; frisch erschienen leuchten sie kurz auf
     // nur was im Bild liegt (mit Platz für den Schattenkeil)
     const [vx0, vy0, vx1, vy1] = this.viewBox(0);
-    for (const w of this.cover) { const m = w.size * 2.6; if (w.x + m > vx0 && w.x - m < vx1 && w.y + m > vy0 && w.y - m < vy1) drawWreck(ctx, w, this.lightA, this.zoom); }
+    for (const w of this.cover) { const m = w.size * 2.6; if (w.x + m > vx0 && w.x - m < vx1 && w.y + m > vy0 && w.y - m < vy1) drawWreck(ctx, w, this.lightA, this.zoom, shadeBelow ? ['body', 'fx'] : undefined); }
     if (this.coverIntro > 0) for (const w of this.cover) drawWreckIntro(ctx, w, Math.min(1, this.coverIntro) * (0.6 + 0.4 * Math.sin(t * 6)));
     this.school?.drawWorld(ctx);
     // ganz unten die Großkampfschiffe der Gegner (Xenon K, Träger, Nester samt Türmen) – auch unter dem Frachter

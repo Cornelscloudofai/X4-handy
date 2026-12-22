@@ -13,7 +13,7 @@ import { drawBelow } from './bgGL';
 import { camSettings } from './camSettings';
 import { ScarSheet, hullContour, scheme, sysIcon, type SysKind } from './capital';
 import { buzz, clamp, drawButton, drawStick, fmtTime, Particles, rgba, rng, setGoal, TOP, type GameCfg, type GameResult, type Goal, type HudItem, type Level, type MiniGame, type Rules } from './common';
-import { drawWreck, makePiece, preloadCover, updateWrecks, warmWreck, type Wreck } from './cover';
+import { drawWreck, makePiece, preloadCover, updateWrecks, warmLights, warmWreck, type Wreck } from './cover';
 import { ACT_NAME, DuelSim, ENERGY_NAME, GUNS_E, MIN_CHARGE, RELOAD_T, REPAIR_T, SYS_NAME, TURRETS_E, TURRETS_P, alive, sideAt, sysOf, toWorld, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
 import { BOLT_STRIDE, fxGL, rgbOf, type FxGL } from './fxGL';
 import { DUEL_GOALS } from './menuInfo';
@@ -25,6 +25,8 @@ const SHIELD: Record<Who, string> = { p: '#6fe0d0', e: '#8fb8ff' };
 const SYS_ICON: Record<SysId, SysKind> = { bug: 'kern', turmL: 'bruecke', turmR: 'bruecke', antrieb: 'antrieb', schild: 'schild' };
 /** Licht der Szene (Richtung), wie im übrigen Kampf */
 const LIGHT = -2.3;
+/** Zoom, für den die Wracks belichtet werden (nächste Kameraeinstellung) */
+const WZ = 1.2;
 
 interface Stick { id: number; ox: number; oy: number; kx: number; ky: number }
 interface Look { img: HTMLImageElement | null; engines: EngineDef; sheet: ScarSheet | null; /** Brandherde (Bildanteile von der Mitte) */ burns: { u: number; v: number; s: number; t: number }[]; /** Aufleuchten des Schilds am Einschlag */ hits: { side: Side; u: number; v: number; t: number }[]; /** Drehung der Türme (Welt) */ tur: number[]; hidden: boolean }
@@ -411,7 +413,8 @@ export class DuelGame implements MiniGame {
     g.closePath(); g.save(); g.clip();
     // etwas weiter innen schneiden, damit auch am Rand Rumpf im Bild ist
     const cu = 0.5 + (u - 0.5) * 0.75, cv0 = 0.5 + (v - 0.5) * 0.9;
-    g.drawImage(src, -cu * src.width, -cv0 * src.height); g.restore();
+    // nur den Ausschnitt lesen, nicht das ganze Schadensbild
+    g.drawImage(src, cu * src.width - r, cv0 * src.height - r, 2 * r, 2 * r, -r, -r, 2 * r, 2 * r); g.restore();
     g.globalCompositeOperation = 'source-atop'; g.strokeStyle = 'rgba(10,8,7,0.75)'; g.lineWidth = r * 0.16; g.stroke();
     const [x, y] = this.at(s, u - 0.5, v - 0.5), a = out + (R() - 0.5) * 1.1, sp = 30 + R() * 80, k = s.size / src.width;
     this.plates.push({ cv, x, y, vx: s.vx * 0.7 + Math.cos(a) * sp, vy: s.vy * 0.7 + Math.sin(a) * sp, rot: s.ang + Math.PI / 2, vr: (R() - 0.5) * 3, w: cv.width * k, h: cv.height * k, t: 0 });
@@ -493,15 +496,26 @@ export class DuelGame implements MiniGame {
     const t = now / 1000, s = this.sim, screen = ctx.getTransform();
     this.sprites();
     if (!this.camInit) this.updateCam(0);
+    // Lichtbilder der Wracks vor dem Gefecht berechnen (Startkarte, Anflug), sonst stockt es mittendrin
+    if (!s.open) warmLights(s.cover);
     this.backdrop ??= new BattleBackdrop('heg', this.seed);
-    const bg = (c: CanvasRenderingContext2D) => this.backdrop!.draw(c, this.w, this.h, this.camX, this.camY, this.zoom, t);
+    const wrecks = s.cover.filter((w) => this.sees(w.x, w.y, w.size * 2.6));
+    // Wracks stehen still: Schatten und Körper liegen fertig belichtet auf der WebGL-Ebene unter der Spielwelt. Feste
+    // Auflösung (WZ), damit die ruhig zoomende Kamera sie nicht laufend neu belichten lässt
+    const bg = (c: CanvasRenderingContext2D) => {
+      this.backdrop!.draw(c, this.w, this.h, this.camX, this.camY, this.zoom, t);
+      c.save(); c.translate(this.w / 2 + this.kickX, this.h / 2 + this.kickY); c.scale(this.zoom, this.zoom); c.translate(-this.camX, -this.camY);
+      for (const w of wrecks) drawWreck(c, w, LIGHT, WZ, ['shade', 'body']);
+      c.restore();
+    };
     if (!drawBelow(ctx, bg)) bg(ctx);
     ctx.save();
     const calm = document.documentElement.classList.contains('calm'), sh = calm ? 0 : this.shake;
     ctx.translate(this.w / 2 + (calm ? 0 : this.kickX) + (Math.random() - 0.5) * 13 * sh, this.h / 2 + (calm ? 0 : this.kickY) + (Math.random() - 0.5) * 13 * sh);
     ctx.scale(this.zoom, this.zoom); ctx.translate(-this.camX, -this.camY);
     const world = ctx.getTransform(), hullEnd = this.beginHull(ctx);
-    for (const w of s.cover) if (this.sees(w.x, w.y, w.size * 2.6)) drawWreck(ctx, w, LIGHT, this.zoom);
+    if (hullEnd && this.hullCv) { const m = this.hullCv.getContext('2d')!, f = this.hullCv.width / ctx.canvas.width; m.setTransform(world.a * f, world.b * f, world.c * f, world.d * f, world.e * f, world.f * f); for (const w of wrecks) drawWreck(m, w, LIGHT, WZ, ['body']); }
+    for (const w of wrecks) drawWreck(ctx, w, LIGHT, WZ, ['fx']);
     for (const w of this.halves) drawWreck(ctx, w, LIGHT, this.zoom);
     for (const q of this.plates) { ctx.save(); ctx.globalAlpha = Math.min(1, (26 - q.t) / 4); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.drawImage(q.cv, -q.w / 2, -q.h / 2, q.w, q.h); ctx.restore(); }
     this.drawTorps(ctx, t);

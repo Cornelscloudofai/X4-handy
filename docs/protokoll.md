@@ -27,6 +27,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0c. **Licht nie ungebremst addieren.** Viele schwache Lichter ergeben zusammen eine weiße Fläche. Kerne und Höfe getrennt
    sammeln und am Ende belichten (weiche Obergrenze, Farbton bleibt); dasselbe für Licht auf Rümpfen und im Nebel.
    Immer auch mit Schnellfeuer, im Nebel und auf kleinen Schiffen prüfen, nicht nur am Einzelschuss.
+0d. **Bemalte Fläche zählen, nicht nur Zeit messen.** Der Testbrowser zeigte 6 ms je Bild, auf dem Handy war das Duell
+   unspielbar. `node scripts/zeichenlast.mjs <spiel>` zählt die bemalten Bildpunkte je Bild; neue Kämpfe vor der Abgabe
+   mit dem Welleneinsatz vergleichen (3 bis 4 Millionen) und über das ganze Gefecht messen, nicht an einer Stelle.
 0. **Offene Punkte gegen den Code prüfen.** `ideen.md` wird nicht laufend nachgeführt; was dort „vorgemerkt“ heißt,
    kann längst umgesetzt sein (Roadmap Dezember 2026).
 
@@ -47,6 +50,16 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-22 – Duell ruckelte: Wrackschatten auf die Grafikkarte
+**Was:** Das Schwere Gefecht läuft flüssig, der normale Kampf mit Wracks im Bild wird ebenfalls entlastet.
+**Warum:** Nutzer: „extrem ruckelig“, nicht testbar.
+**Weg:** Zeichenlast beider Kämpfe verglichen: Duell 165 Millionen bemalte Bildpunkte je Bild, Welleneinsatz 3,4. Ursache
+waren die Schattenkeile der drei Wracks, je rund 7 000 Bildpunkte breit und in 2D gezeichnet. Sie liegen jetzt auf der
+WebGL-Ebene unter der Spielwelt, im Duell auch die stillstehenden Wracks selbst: 0,85 Millionen. Dazu Aussetzer von rund
+100 ms, weil die Lichtbilder brennender Wracks mitten im Gefecht berechnet wurden: Berechnung beschleunigt und auf
+Startkarte und Anflug vorgezogen. Testbrowser: 80 bis 200 ms je Bild, wenn ein Schatten im Bild lag, danach 2 bis 13.
+**Gelernt:** Die Zeit stand scheinbar beim Zeichnen der Schiffe – dort wartete der Browser nur auf die Schatten (Erkenntnis 3).
 
 ## 2026-12-22 – Prototyp „Schweres Gefecht“: Duell mit der Richtmaß
 **Was:** Eigener Eintrag im Simulator, Reiter Kampf: Dragon gegen eine einzelne Korvette der Hegemonie. Vier Schildseiten je

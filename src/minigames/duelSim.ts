@@ -190,6 +190,8 @@ export class DuelSim {
       const x = Math.cos(a) * 900, y = Math.sin(a) * 860, sx = Math.abs(x) < 460 ? (x < 0 ? -1 : 1) * 460 : x;
       let w = makeWreck(sx, y, this.r);
       for (let k = 0; k < 12 && w.size > 640; k++) w = makeWreck(sx, y, this.r);
+      // steht still: so muss es nie neu belichtet werden
+      w.vr = 0;
       this.cover.push(w);
     }
   }

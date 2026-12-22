@@ -2,6 +2,7 @@
 // Wracks liegen auf der Spielebene: gestochen scharf, mit einer beleuchteten Seite, einem feinen Lichtsaum zur Lichtquelle
 // hin und einem echten Schlagschatten, den sie von der Lichtquelle weg in den Raum werfen. Getroffen wird genau dort, wo
 // man das Wrack sieht (Form aus dem Bild, siehe hullMask). Geschosse und Strahlen bleiben hängen, Raketen steuern herum.
+import { touchTexture } from './bgGL';
 import { hullGap, hullMaskOf, type HullMask } from './hullMask';
 import { drawBlurred } from '../render/canvasFx';
 // Deckungswracks: eigene KI-Bilder; animierte Wracks haben mehrere Bilder derselben Ansicht (Bild 1 dunkel, die weiteren
@@ -268,9 +269,13 @@ const SHADE_LEN = 2.2, SHADE_OPEN = 0.45;
 
 /**
  * Wrack zeichnen (im Weltmaßstab). light: Richtung, aus der das Licht kommt (rad, Welt); z: Zoom (für die Auflösung der
- * Belichtung).
+ * Belichtung). part: nur einen Teil zeichnen – der Schattenkeil (shade) ist riesig und gehört auf die WebGL-Ebene unter der
+ * Spielwelt (Safari malt solche Flächen auf dem Prozessor), ebenso der Körper (body) stillstehender Wracks; fx sind die
+ * Lichter und Einschläge darauf
  */
-export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number, z: number): void {
+export type WreckPart = 'shade' | 'body' | 'fx';
+const ALL: readonly WreckPart[] = ['shade', 'body', 'fx'];
+export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number, z: number, parts: readonly WreckPart[] = ALL): void {
   const src = source(w);
   const rot = w.rot;
   const lx = Math.cos(light), ly = Math.sin(light);
@@ -284,7 +289,7 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
   // 1. Schattenkeil im Raum: das Wrack verdeckt das Licht, dahinter läuft ein dunkler Streifen vom Licht weg, leicht
   //    auseinander (Trichter), nach hinten weicher und schwächer – in derselben Ebene wie das Wrack, nicht darunter
   //    (Bruchstücke ohne: ein zerstörtes Schiff hinterlässt bis zu acht davon, so viele große Schattenflächen bremsen)
-  const sil = pc ? null : silhouette(src, '#000', 6);
+  const sil = pc || !parts.includes('shade') ? null : silhouette(src, '#000', 6);
   if (sil) {
     const K = 128 / S; // Schatten ist weich: geringe Auflösung genügt
     if (!c.shade || Math.abs(c.shadeRot - rot) > 0.03 || c.shadeK !== K) {
@@ -304,16 +309,18 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
         g.drawImage(sil, (-sil.width * q) / 2, (-sil.height * q) / 2, sil.width * q, sil.height * q);
         g.restore();
       }
-      c.shade = cv; c.shadeRot = rot; c.shadeK = K;
+      c.shade = cv; c.shadeRot = rot; c.shadeK = K; touchTexture(cv);
     }
     const m = c.shade.width / K;
     ctx.drawImage(c.shade, w.x - m / 2, w.y - m / 2, m, m);
   }
+  const body = parts.includes('body'), fx = parts.includes('fx');
+  if (!body && !fx) return;
   // 2. das Wrack selbst, belichtet: Lichtseite etwas wärmer, abgewandte Seite dunkel; insgesamt in den Ton des Raums
   //    gedämpft, damit es zwischen Staub und Nebel liegt und nicht aufgeklebt wirkt
   const want = Math.min(1400, Math.max(64, Math.ceil(S * z * 2)));
   const px = Math.pow(2, Math.ceil(Math.log2(want) * 2) / 2) | 0; // Stufen (Faktor √2), damit Zoomen nicht ständig neu rechnet
-  if (c.litPx !== px || Math.abs(c.litRot - rot) > (pc ? 0.04 : 0.01)) {
+  if (body && (c.litPx !== px || Math.abs(c.litRot - rot) > (pc ? 0.04 : 0.01))) {
     const cv = c.lit;
     cv.width = px; cv.height = px;
     const g = cv.getContext('2d')!;
@@ -334,13 +341,13 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
     // Dämpfung: etwas dunkler und kühler, wie aus der Entfernung im Restlicht
     g.fillStyle = pc ? 'rgba(14,18,34,0.12)' : 'rgba(14,18,34,0.3)';
     g.fillRect(-px / 2, -px / 2, px, px);
-    c.litPx = px; c.litRot = rot;
+    c.litPx = px; c.litRot = rot; touchTexture(cv);
   }
   ctx.save();
   ctx.translate(w.x, w.y);
   ctx.rotate(rot);
   // Lichtsaum (vor dem Wrack gezeichnet, ragt nur auf der Lichtseite als feine Kante hervor)
-  const rim = silhouette(src, '#ffe2bc', 1.5);
+  const rim = body ? silhouette(src, '#ffe2bc', 1.5) : null;
   if (rim) {
     const off = Math.max(1, 1.2 / z), q = S / 512, la = light - rot;
     ctx.save();
@@ -350,10 +357,13 @@ export function drawWreck(ctx: CanvasRenderingContext2D, w: Wreck, light: number
     ctx.restore();
   }
   // gedreht wird das zwischengespeicherte Bild um den kleinen Rest seit dem letzten Belichten
-  ctx.save();
-  ctx.rotate(c.litRot - rot);
-  ctx.drawImage(c.lit, -S / 2, -S / 2, S, S);
-  ctx.restore();
+  if (body) {
+    ctx.save();
+    ctx.rotate(c.litRot - rot);
+    ctx.drawImage(c.lit, -S / 2, -S / 2, S, S);
+    ctx.restore();
+  }
+  if (!fx) { ctx.restore(); return; }
   const s = S;
   if (w.fx) drawWreckLights(ctx, w, s);
   // glühende Bruchkanten: kühlen ab, flackern leicht
@@ -428,8 +438,10 @@ function emission(art: WreckArt, j: number, part: 'glut' | 'blitz'): HTMLCanvasE
   let any = false;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const o = (y * W + x) * 4;
-    const inSpot = spots.some((l) => Math.hypot(x / W - l.x, y / H - l.y) < l.r * 1.5);
     const dr = p[o] - db[o], dg = p[o + 1] - db[o + 1], dbl = p[o + 2] - db[o + 2], d = Math.max(dr, dg, dbl);
+    // der größte Teil des Bilds leuchtet nicht: dort gleich weiter (die Stellensuche ist der teure Teil)
+    if (d <= 22) { p[o] = p[o + 1] = p[o + 2] = p[o + 3] = 0; continue; }
+    const inSpot = spots.some((l) => Math.hypot(x / W - l.x, y / H - l.y) < l.r * 1.5);
     const k = (part === 'blitz') === inSpot ? Math.max(0, Math.min(1, (d - 22) / 50)) : 0;
     if (k > 0) any = true;
     p[o] = Math.max(0, dr) * 1.5 * k; p[o + 1] = Math.max(0, dg) * 1.5 * k; p[o + 2] = Math.max(0, dbl) * 1.5 * k; p[o + 3] = 255 * k;
@@ -438,6 +450,20 @@ function emission(art: WreckArt, j: number, part: 'glut' | 'blitz'): HTMLCanvasE
   ga.putImageData(da, 0, 0);
   EMIT.set(key, ca);
   return ca;
+}
+
+/** Lichtbilder dieser Wracks im Voraus berechnen, je Aufruf höchstens eines; true: alle fertig (oder Bilder noch unterwegs) */
+export function warmLights(wrecks: Wreck[]): boolean {
+  for (const w of wrecks) {
+    const art = w.fx && WRECK_ART[w.art];
+    if (!art) continue;
+    for (let j = 1; j < art.frames.length; j++) for (const part of ['glut', 'blitz'] as const) {
+      if (EMIT.has(`${art.frames[j]}|${part}`) || !img(art.frames[j]) || !img(art.frames[0])) continue;
+      emitBudget = 1; emission(art, j, part);
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Lichtbogen: gezackte Linie zwischen zwei Punkten, mit kleinen Abzweigen */

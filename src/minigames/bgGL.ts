@@ -30,6 +30,10 @@ export interface BandSpec { sky: Img; x: number; y: number; w: number; h: number
 const DYNAMIC = new WeakSet<HTMLCanvasElement>();
 export function markDynamic(c: HTMLCanvasElement): void { DYNAMIC.add(c); }
 
+/** Zeichenflächen, die neu bemalt wurden: beim nächsten Zeichnen einmal neu hochladen */
+const FRESH = new WeakSet<object>();
+export function touchTexture(c: HTMLCanvasElement): void { FRESH.add(c); }
+
 const colCache = new Map<string, [number, number, number, number]>();
 /** CSS-Farbe (#rgb, #rrggbb, rgb(), rgba()) → 0–1 mit Deckkraft */
 function parseColor(s: string): [number, number, number, number] {
@@ -274,7 +278,7 @@ export class BgGL {
     const w = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
     if (!w) return null;
     const have = this.tex.get(img);
-    if (have && have.w === w && !(img instanceof HTMLCanvasElement && SNAP.has(img))) return have.t;
+    if (have && have.w === w && !FRESH.has(img) && !(img instanceof HTMLCanvasElement && SNAP.has(img))) return have.t;
     // Hochladen über eine eigene Texturstelle: die zum Zeichnen gebundene (Stelle 0) bleibt unberührt, solange noch
     // Vierecke mit der bisherigen Textur auf das Zeichnen warten
     const gl = this.gl, t = have?.t ?? gl.createTexture()!;
@@ -291,6 +295,7 @@ export class BgGL {
     if (this.anisoExt && this.aniso > 1) gl.texParameterf(gl.TEXTURE_2D, this.anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, this.aniso);
     gl.activeTexture(gl.TEXTURE0);
     this.tex.set(img, { t, w });
+    FRESH.delete(img);
     return t;
   }
 
