@@ -1,4 +1,4 @@
-import { DuelSim, MIN_CHARGE, alive, facing, wrap, type DInput } from '../src/minigames/duelSim';
+import { DuelSim, MIN_CHARGE, alive, facing, toLocal, toWorld, wrap, type DInput } from '../src/minigames/duelSim';
 import { DEFAULT_GEAR, GUNS, type DuelGear, type GunId } from '../src/minigames/duelGear';
 import type { Setup } from '../src/minigames/duelFoe';
 import { NO_PAST } from '../src/minigames/duelMemory';
@@ -25,6 +25,12 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
     // kleines Schiff: enger und ans Heck, wo keine Rohre hinzeigen
     const small = p.hl < 40, R = near ? 74 + p.hw + e.hw : small ? 130 + Math.hypot(Math.cos(brg - e.ang) * e.hl, Math.sin(brg - e.ang) * e.hw) : 330 + Math.max(0, p.hl - 86) * 0.9 + Math.max(0, e.hl - 90) * Math.abs(Math.cos(brg - e.ang)), k = Math.max(-1, Math.min(1, (d - R) / 140)), a = brg + (dir * Math.PI) / 2;
     let mx = Math.cos(a) * (1 - Math.abs(k) * 0.6) + Math.cos(brg) * k, my = Math.sin(a) * (1 - Math.abs(k) * 0.6) + Math.sin(brg) * k;
+    // treibend: von Hand in den Bereich neben der offenen Flanke, um Bug oder Heck herum, dort Fahrt raus
+    if (near && s.mayBoard && s.adrift && (e.shield[1] <= 0 || e.shield[3] <= 0)) {
+      const [f, r] = toLocal(e, p.x, p.y), L = s.lane, sd = (e.shield[1] <= 0) === (e.shield[3] <= 0) ? (r >= 0 ? 1 : -1) : e.shield[1] <= 0 ? 1 : -1, mid = (L.r0 + L.r1) / 2 + 12, out = e.hl + p.hl * 0.8 + 40;
+      const to: [number, number] = r * sd > L.r0 ? [Math.max(-L.f * 0.6, Math.min(L.f * 0.6, f)), sd * mid] : Math.abs(f) > out * 0.9 ? [Math.sign(f) * out, sd * mid] : [(f >= 0 ? 1 : -1) * out, (r >= 0 ? 1 : -1) * Math.max(Math.abs(r), mid)], [x, y] = toWorld(e, ...to);
+      const ax = (x - p.x) * 0.7 - (p.vx - e.vx), ay = (y - p.y) * 0.7 - (p.vy - e.vy), l = Math.max(60, Math.hypot(ax, ay)); mx = ax / l; my = ay / l;
+    }
     if (s.act && s.act !== seenAct) { seenAct = s.act; will = r() < skill; }
     if (s.act?.locked && will && s.act.t > s.act.dur - 0.25 + 0.15 * r()) {
       const w = s.act.aim + (Math.PI / 2) * (wrap(brg + Math.PI - s.act.aim) >= 0 ? 1 : -1);

@@ -18,7 +18,7 @@ import { camSettings } from './camSettings';
 import { ScarSheet, hullContour, scheme, sysIcon, type SysKind } from './capital';
 import { buzz, clamp, drawButton, drawStick, fmtTime, Particles, rgba, rng, setGoal, TOP, type GameCfg, type GameResult, type Goal, type HudItem, type Level, type MiniGame, type Rules } from './common';
 import { drawWreck, makePiece, preloadCover, updateWrecks, warmLights, warmWreck, type Wreck } from './cover';
-import { ACT_NAME, DuelSim, ENERGY_NAME, MIN_CHARGE, SYS_NAME, alive, facing, shipStick, sideAt, sysOf, toLocal, toWorld, walzeAt, WALZE_R, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
+import { ACT_NAME, DuelSim, ENERGY_NAME, MIN_CHARGE, SYS_NAME, alive, facing, shipStick, sideAt, sysOf, toWorld, walzeAt, WALZE_R, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
 import { DATA, GOALS, JOBS, JOB_COLOR, JOB_NAME, type Job } from './duelCrew';
 import { DuelFilm, type Cam } from './duelFilm';
 import { X4_LENGTH } from './loadout';
@@ -76,7 +76,8 @@ export class DuelGame implements MiniGame {
     'Waffen (Taste über dem rechten Stick): wechselt zwischen deinen Bugwaffen. Eingebaut werden sie im Gefechtshangar auf der Spielseite. Mit der Grundausstattung: Pulslaser öffnet die Seite, Bolzen reißt den Rumpf auf, Störblitz legt durch die offene Seite Systeme lahm.',
     'Tasten rechts am Rand: Raketen und die Fähigkeit deines Schiffs. Dragon: Torpedo. Mamba: Nachbrenner. Cobra: Feuerleitung. Waran: Durchbrand. Der Vorrat an Raketen und Torpedos ist begrenzt. Die Störrakete hält fest, wer sich absetzen oder wegspringen will.',
     'Türme (Taste neben dem Ausweichstoß): Abwehr schießt Torpedos ab, Niederhalten hindert ihre Schildseite am Nachladen, Systeme beschießt Bauteile durch die offene Seite. Auf seiner eigenen Seite schießt ein Turm schneller.',
-    'Entern in drei Schritten, der Wegweiser steht unten in der Mitte (Taste E). 1. „Antrieb ins Ziel nehmen“ antippen: Zielhilfe und Türme halten auf den Antrieb am Heck. Solange er läuft, dreht der Gegner dir immer die volle Schildseite zu. 2. Fällt der Antrieb aus, treibt er nur noch. Schieß eine Schildseite auf, falls keine offen ist. Der Balken im Knopf zeigt, wie lange der Gegner für seinen Notantrieb braucht (einmal je Gefecht). 3. „Anlegen“ antippen: Dein Schiff geht von selbst längsseits, der linke Stick bricht ab. Dann wählst du Ziel und Kommando. Ein Ausweichstoß legt wieder ab.',
+    'Entern: Solange ihr Antrieb läuft, dreht dir der Gegner immer die volle Schildseite zu. Zerstör den Antrieb am Heck, am besten tippst du ihn an, dann halten Zielhilfe und Türme darauf. Danach treibt der Gegner, bis der Notantrieb zündet. Neben dem Rumpf sind zwei Bereiche markiert: Flieg selbst in den Bereich an der offenen Seite und nimm Fahrt raus, dann erscheint „Entern“ (Taste E).',
+    'Im fremden Schiff: Je heiler die Hülle, desto mehr Leute wehren sich. Elf gehen rüber, bei drei ist Schluss und das Kommando kommt zurück. Wer fällt, fehlt beim nächsten Versuch. Ein Ausweichstoß holt alle sofort zurück.',
     'Schlachtfeld: Ein Treffer setzt Wracks in Bewegung. Im Ionenschleier verliert sie dich aus den Augen, dafür laden keine Schilde.',
     'Besatzung: Zum Flicken und Entern schickst du jemanden, der Platz bleibt so lange leer. Verletzte arbeiten langsamer.',
     'Schilde, Waffen, Antrieb: antippen gibt einem System mehr Energie, die anderen bekommen weniger.',
@@ -373,45 +374,7 @@ export class DuelGame implements MiniGame {
   private swap(): void { this.sim.nextGun(); }
   private command(): void { this.sim.setOrder(); }
   private launch(what: 'missile' | 'torpedo'): void { if (what === 'torpedo' ? this.sim.special() : this.sim.launch(what)) buzz(what === 'torpedo' ? 45 : 25); else sfx.deny(); }
-  /** Entern, Schritt für Schritt: Antrieb anvisieren, anlegen (oder abbrechen), Kommando schicken */
-  private board(): void {
-    const s = this.sim, k = s.boardStep;
-    if (k === 'ziel') this.give({ kind: 'system', sys: 'antrieb', note: 'Antrieb' });
-    else if (k === 'antrieb') { s.focus = null; sfx.toggle(false); }
-    else if (k === 'entern' ? s.startBoard() : (k === 'anlegen' || k === 'fahrt') && s.tie()) { sfx.accept(); buzz(30); } else sfx.deny();
-  }
-  private offerT = -9; private dockFrom = 1;
-  /** Taste und Wegweiser zum Entern: klein, solange noch etwas fehlt, groß, sobald angelegt werden kann */
-  private drawBoardStep(ctx: CanvasRenderingContext2D, t: number): void {
-    const s = this.sim, k = s.boardStep, e = s.e, y0 = this.quer ? this.h - 58 : this.h - this.stickR * 2 - 192;
-    if (!k || s.ask || !s.open || this.cmd) return;
-    // das Angebot kommt erst, wenn Entern naheliegt: eine Seite ist offen oder man sucht ihre Nähe
-    if (k === 'ziel') { if (e.shield.some((q) => q <= 0) || Math.hypot(s.p.x - e.x, s.p.y - e.y) < 190 + s.p.hw + e.hw) this.offerT = this.t; if (this.t - this.offerT > 3) return; }
-    ctx.save(); ctx.textAlign = 'center';
-    if (k === 'anlegen' || k === 'entern') {
-      const W = 136, x = this.w / 2 - W / 2, a = 0.75 + 0.25 * Math.sin(t * 6);
-      ctx.fillStyle = 'rgba(8,30,32,0.88)'; ctx.strokeStyle = rgba(TEAL, a); ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x, y0, W, 40, 10); ctx.fill(); ctx.stroke();
-      // Frist bis zu ihrem Notantrieb
-      if (s.spare > 0) { const f = clamp(s.spare / s.spareMax, 0, 1); ctx.fillStyle = f < 0.35 ? RED : AMBER; ctx.fillRect(x + 12, y0 + 34, (W - 24) * f, 2.5); }
-      ctx.font = `700 16px ${FONT}`; ctx.fillStyle = '#e6fff9'; ctx.fillText(k === 'entern' ? 'ENTERN' : 'ANLEGEN', this.w / 2, y0 + 26);
-      this.btns.push({ x: x - 8, y: y0 - 8, w: W + 16, h: 56, go: () => this.board() });
-    } else {
-      const q = e.sys.find((o) => o.id === 'antrieb')!, go = k === 'fahrt', step = k === 'seite' ? 1 : go ? 2 : 0;
-      if (go) this.dockFrom = Math.max(this.dockFrom, s.dockGap); else this.dockFrom = 1;
-      const f = k === 'antrieb' ? 1 - q.hp / q.max : go ? 1 - s.dockGap / this.dockFrom : k === 'seite' ? 1 - Math.min(...e.shield) / e.shMax : 0;
-      const text = { ziel: 'Entern: Antrieb ins Ziel', antrieb: 'Entern: Antrieb zerstören', seite: 'Entern: Seite öffnen', fahrt: 'Legt an, tippen bricht ab' }[k];
-      ctx.font = `600 12.5px ${TEXT}`;
-      const W = ctx.measureText(text).width + 53, x = this.w / 2 - W / 2, y = y0 + 8, H = 27;
-      ctx.fillStyle = 'rgba(6,20,24,0.55)'; ctx.beginPath(); ctx.roundRect(x, y, W, H, 8); ctx.fill();
-      if (f > 0) { ctx.save(); ctx.clip(); ctx.fillStyle = rgba(TEAL, 0.24); ctx.fillRect(x, y, W * clamp(f, 0, 1), H); ctx.restore(); }
-      ctx.strokeStyle = rgba(TEAL, k === 'ziel' ? 0.55 + 0.25 * Math.sin(t * 4) : 0.35); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(x, y, W, H, 8); ctx.stroke();
-      // drei Schritte: Antrieb, Schildseite, anlegen
-      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + 13 + i * 9, y + H / 2, 2.8, 0, 7); ctx.fillStyle = i < step ? TEAL : 'rgba(150,190,190,0.25)'; ctx.fill(); if (i === step) { ctx.strokeStyle = rgba(TEAL, 0.95); ctx.stroke(); } }
-      ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(230,255,249,0.95)'; ctx.fillText(text, x + 41, y + H / 2 + 4.5);
-      if (k !== 'seite') this.btns.push({ x: x - 4, y: y - 8, w: W + 8, h: H + 16, go: () => this.board() });
-    }
-    ctx.restore();
-  }
+  private board(): void { if (this.sim.startBoard()) { sfx.accept(); buzz(30); } }
   private bridge(): void { if (this.sim.switchBridge()) { sfx.accept(); buzz(60); } else sfx.deny(); }
   private setEnergy(e: Energy): void { this.sim.setEnergy(e); sfx.toggle(this.sim.energy === e); }
 
@@ -744,8 +707,17 @@ export class DuelGame implements MiniGame {
         const q = e.who === 'p' ? s.p : s.e, d = sysOf(q, e.id), [x, y] = this.at(q, d.u - 0.5, d.v - 0.5);
         this.boomFx(e.who, x, y, 34 * this.ks(e.who), q.vx, q.vy); this.looks[e.who].burns.push({ u: d.u - 0.5, v: d.v - 0.5, s: 1.3, t: 0 });
         this.looks[e.who].sheet?.stamp(d.u, d.v, 0.03, R() * 6);
+        if (e.who === 'e' && e.id === 'antrieb') this.engineGone(x, y);
         sfx.explosion(2.2, this.pan(x)); if (e.who === 'p') { sfx.warn(); buzz(90); }
         return;
+      }
+      case 'sysUp': {
+        if (e.who !== 'e' || e.id !== 'antrieb' || this.deadT < 0) return;
+        // Notantrieb: die Düsen zünden, der Rauch reißt ab
+        this.deadT = -9; this.looks.e.burns = this.looks.e.burns.filter((b) => b.s < 2);
+        const d = sysOf(s.e, 'antrieb'), [x, y] = this.at(s.e, d.u - 0.5, d.v - 0.5), col = this.looks.e.engines.color;
+        for (let i = 0; i < 30; i++) this.fx.add({ x, y, vx: s.e.vx - Math.cos(s.e.ang) * (80 + R() * 260) + (R() - 0.5) * 70, vy: s.e.vy - Math.sin(s.e.ang) * (80 + R() * 260) + (R() - 0.5) * 70, kind: i % 3 ? 'spark' : 'fire', color: col, size: i % 3 ? 1.8 : 11 * this.ks('e'), max: 0.3 + R() * 0.5, drag: 1.8 });
+        this.flare(x, y, 360 * this.ks('e'), col, 0.6, 0.9); this.floats.push({ x: s.e.x, y: s.e.y - s.e.hw, t: 0, text: 'NOTANTRIEB', col: AMBER }); sfx.boost(); sfx.warn(); buzz(60); return;
       }
       case 'windup':
         if (e.act === 'torpedo') sfx.alarm(); else if (e.act === 'rammen') sfx.boss(); else sfx.phase(this.pan(s.e.x));
@@ -791,7 +763,8 @@ export class DuelGame implements MiniGame {
       case 'fortHit': for (let i = 0; i < 10; i++) { const a = R() * 6.28, v = 40 + R() * 160; this.fx.add({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, kind: 'spark', color: '#ffc890', size: 1.8, max: 0.3 + R() * 0.4 }); } sfx.hull(); return;
       case 'fortDead': this.boomFx('e', e.x, e.y, 60, 0, 0); sfx.explosion(3, this.pan(e.x)); this.shake = Math.max(this.shake, 0.4); buzz(60); return;
       case 'helm': return;
-      case 'rope': sfx.dock(); this.shake = Math.max(this.shake, 0.18); buzz(35); return;
+      case 'fallen': sfx.hull(); buzz(20 + 15 * e.n); return;
+      case 'repelled': sfx.warn(); this.shake = Math.max(this.shake, 0.35); buzz(120); return;
       case 'bridge': {
         const f = s.flag, name = e.to === 'a' ? s.ally!.name : s.me.name; this.bridgeT = this.t;
         for (const k of [0.7, 1.15]) this.fx.add({ x: f.x, y: f.y, vx: f.vx, vy: f.vy, kind: 'ring', color: TEAL, size: f.hl * k, max: 0.5 + 0.3 * k }); this.flare(f.x, f.y, 380, TEAL, 0.5, 0.6); this.banner = { text: `Brücke: ${name}`, col: '#dffff8', t: this.t, max: 2 }; sfx.radioStatic(); sfx.dock(); return;
@@ -1079,7 +1052,7 @@ export class DuelGame implements MiniGame {
     for (const w of this.halves) drawWreck(ctx, w, LIGHT, this.zoom);
     for (const q of this.plates) { ctx.save(); ctx.globalAlpha = Math.min(1, (26 - q.t) / 4); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.drawImage(q.cv, -q.w / 2, -q.h / 2, q.w, q.h); ctx.restore(); }
     this.drawField(ctx, t);
-    this.drawTorps(ctx, t); this.drawBerth(ctx, t); this.drawTube(ctx, t);
+    this.drawTorps(ctx, t); this.drawLanes(ctx, t); this.drawArcs(ctx, t); this.drawTube(ctx, t);
     this.drawShip(ctx, 'e', t); this.drawWings(ctx, t); if (s.ally) this.drawShip(ctx, 'a', t); this.drawPods(ctx, t); this.drawShip(ctx, 'p', t);
     hullEnd?.();
     if (s.on('feuerleitung') && !s.over) { ctx.save(); ctx.translate(s.e.x, s.e.y); ctx.rotate(t * 0.8); ctx.strokeStyle = rgba(SPECIAL.feuerleitung.color, 0.85); ctx.lineWidth = 2.5; const q = s.e.hl * 1.12; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, q, i * 1.571 - 0.28, i * 1.571 + 0.28); ctx.stroke(); } ctx.restore(); }
@@ -1121,7 +1094,9 @@ export class DuelGame implements MiniGame {
     ctx.save();
     ctx.translate(s.x, s.y); ctx.rotate(s.ang + Math.PI / 2);
     const dead = (who !== 'a' && this.sim.outcome === (who === 'p' ? 'verloren' : 'zerstoert')) || (who === 'e' && this.sim.mode === 'ergeben'), eng = alive(s, 'antrieb');
-    const pw = dead ? 0 : (who === 'p' && this.sim.on('nachbrenner') ? 1.7 : 1) * s.push * (eng ? 1 : 0.35 + 0.35 * Math.max(0, Math.sin(t * 23) * Math.sin(t * 7.3)));
+    // Düsen des Gegners nach dem Ausfall: stottern, verlöschen; kurz vor dem Notantrieb zünden sie einzeln
+    const since = this.t - this.deadT, cough = who === 'e' && !eng && this.deadT >= 0 ? (since < 1 ? (1 - since) * Math.abs(Math.sin(t * 41)) : this.sim.spare > 0 && this.sim.spare < 9 && Math.sin(t * 3.1) * Math.sin(t * 17) > 0.45 ? 0.55 : 0) : null;
+    const pw = dead ? 0 : cough !== null ? cough : (who === 'p' && this.sim.on('nachbrenner') ? 1.7 : 1) * s.push * (eng ? 1 : 0.35 + 0.35 * Math.max(0, Math.sin(t * 23) * Math.sin(t * 7.3)));
     if (pw > 0.03) for (const x of l.engines.xs) drawJet(ctx, x * S, l.engines.y * S, S * (who === 'p' ? 0.042 : 0.024), S * 0.42, l.engines.color, pw, t, x * 40 + (who === 'p' ? 0 : 5));
     if (img && img.complete && img.naturalWidth) {
       const im = l.sheet ? l.sheet.pick(S * Math.hypot(ctx.getTransform().a, ctx.getTransform().b)) : img;
@@ -1236,30 +1211,50 @@ export class DuelGame implements MiniGame {
   private way: number | undefined;
   private gateAt: { x: number; y: number } | null = null;
 
-  /** Liegeplatz neben ihr: Umriss des eigenen Schiffs, Pfeile zum Rumpf, beim Anlegen die Enterseile */
-  private drawBerth(ctx: CanvasRenderingContext2D, t: number): void {
-    const s = this.sim, k = s.boardStep, img = this.looks.p.img, { p, e } = s;
-    if (s.over || s.board || !s.open || (k !== 'anlegen' && k !== 'fahrt') || !img?.complete || !img.naturalWidth) return;
-    const B = s.berth(s.helm?.kind === 'entern' ? s.helm.dir : undefined), z = 1 / this.zoom, pts = hullContour(img), S = p.size, along = Math.abs(wrap(p.ang - e.ang)) < Math.PI / 2 ? e.ang : e.ang + Math.PI, a = 0.55 + 0.3 * Math.sin(t * 5);
-    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.save(); ctx.translate(B.x, B.y); ctx.rotate(along + Math.PI / 2);
-    ctx.beginPath(); pts.forEach(([u, v], i) => (i ? ctx.lineTo(u * S, v * S) : ctx.moveTo(u * S, v * S))); ctx.closePath();
-    ctx.fillStyle = rgba(TEAL, 0.07 + 0.05 * a); ctx.fill(); ctx.setLineDash([9 * z, 7 * z]); ctx.lineDashOffset = -t * 18 * z; ctx.strokeStyle = rgba(TEAL, a); ctx.lineWidth = 1.8 * z; ctx.stroke(); ctx.restore();
-    if (k === 'fahrt' && s.roped) {
-      // zwei Seile, erst durchhängend, dann straff
-      const sag = clamp(s.dockGap / 200, 0, 1) * 26, side = toLocal(p, e.x, e.y)[1] >= 0 ? 1 : -1;
-      for (const o of [-0.34, 0.34]) {
-        const [x1, y1] = toWorld(p, p.hl * o, side * p.hw * 0.7), f = clamp(toLocal(e, x1, y1)[0], -e.hl * 0.7, e.hl * 0.7), [x2, y2] = toWorld(e, f, B.sd * e.hw * 0.6), mx = (x1 + x2) / 2 + Math.cos(e.ang) * sag * Math.sign(o), my = (y1 + y2) / 2 + Math.sin(e.ang) * sag * Math.sign(o);
-        for (const [w, c] of [[3.4, 'rgba(8,16,20,0.8)'], [1.5, '#ffd69a']] as const) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(mx, my, x2, y2); ctx.stroke(); }
-        ctx.fillStyle = '#ffe9c4'; ctx.beginPath(); ctx.arc(x2, y2, 2.6, 0, 7); ctx.fill();
-      }
-    } else for (let i = 0; i < 3; i++) {
-      // Pfeile vom eigenen Schiff zum Liegeplatz
-      const u = (t * 0.55 + i / 3) % 1, x = p.x + (B.x - p.x) * u, y = p.y + (B.y - p.y) * u, q = Math.atan2(B.y - p.y, B.x - p.x), r = 8 * z;
-      if (Math.hypot(B.x - p.x, B.y - p.y) * (1 - u) < 20) continue;
-      ctx.strokeStyle = rgba(TEAL, Math.sin(u * Math.PI) * 0.8); ctx.lineWidth = 2.2 * z; ctx.beginPath(); ctx.moveTo(x + Math.cos(q + 2.5) * r, y + Math.sin(q + 2.5) * r); ctx.lineTo(x, y); ctx.lineTo(x + Math.cos(q - 2.5) * r, y + Math.sin(q - 2.5) * r); ctx.stroke();
+  /** Treibt sie, sind neben ihrem Rumpf die beiden Enterbereiche markiert: hell, wo die Seite offen ist; bernstein bei zu viel Fahrt */
+  private drawLanes(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim, { p, e } = s;
+    if (!s.open || !s.mayBoard || !s.adrift) return;
+    const near = clamp(2 - Math.hypot(p.x - e.x, p.y - e.y) / (330 + e.hl), 0, 1) * clamp((this.t - this.deadT - 0.9) * 1.5, 0, 1);
+    if (near <= 0) return;
+    const L = s.lane, z = 1 / this.zoom, at = s.inLane, end = s.spare > 0 && s.spare < 10 ? 0.45 + 0.55 * Math.abs(Math.sin(t * (9 - s.spare * 0.5))) : 1;
+    ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.ang); ctx.lineCap = 'round';
+    for (const side of [1, 3] as const) {
+      const sd = side === 1 ? 1 : -1, open = e.shield[side] <= 0, inside = at === side, ok = inside && open && !s.tooFast, r0 = (e.hw + 10) * sd, r1 = (L.r1 + p.hw * 0.4) * sd, y = Math.min(r0, r1), h = Math.abs(r1 - r0);
+      const col = !open ? RED : inside && s.tooFast ? AMBER : TEAL, a = near * end * (open ? (ok ? 0.95 : 0.7) : 0.3);
+      if (open) { ctx.fillStyle = rgba(col, near * end * (ok ? 0.2 + 0.06 * Math.sin(t * 7) : 0.07)); ctx.beginPath(); ctx.roundRect(-L.f, y, L.f * 2, h, 12); ctx.fill(); }
+      // nur die vier Ecken: der Blick auf Schiff und Schüsse bleibt frei
+      ctx.strokeStyle = rgba(col, a); ctx.lineWidth = (ok ? 3 : 2) * z;
+      const k = Math.min(22, h * 0.4);
+      for (const fx of [-1, 1]) for (const fy of [0, 1]) { const cx = fx * L.f, cy = y + fy * h, dy = fy ? -k : k; ctx.beginPath(); ctx.moveTo(cx - fx * k, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy); ctx.stroke(); }
     }
     ctx.restore();
+  }
+  /** zerstörter Antrieb: Lichtbögen über dem Heck, bis der Notantrieb zündet */
+  private drawArcs(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim, e = s.e, l = this.looks.e, q = e.sys.find((o) => o.id === 'antrieb');
+    if (!q || q.hp > 0 || l.hidden || s.mode === 'tot' || !this.sees(e.x, e.y, e.size)) return;
+    const since = this.t - this.deadT, n = since < 1.5 ? 6 : 2, seed = Math.floor(t * 16), h = (k: number) => { const v = Math.sin(seed * 12.99 + k * 78.23) * 43758.55; return v - Math.floor(v); };
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 0; i < n; i++) {
+      if (since > 1.5 && h(i * 7) < 0.45) continue;
+      let [x, y] = this.at(e, q.u - 0.5 + (h(i + 1) - 0.5) * 0.2, q.v - 0.5 - h(i + 2) * 0.1); const [x2, y2] = this.at(e, q.u - 0.5 + (h(i + 3) - 0.5) * 0.34, q.v - 0.5 + (h(i + 4) - 0.6) * 0.3);
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (let k = 1; k <= 5; k++) { const w = k < 5 ? e.size * 0.035 : 0; x += (x2 - x) / (6 - k); y += (y2 - y) / (6 - k); ctx.lineTo(x + (h(i * 9 + k) - 0.5) * w, y + (h(i * 5 + k + 40) - 0.5) * w); }
+      ctx.strokeStyle = 'rgba(120,180,255,0.3)'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = 'rgba(232,244,255,0.95)'; ctx.lineWidth = 1.3; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  private deadT = -9;
+  /** Ihr Antrieb fliegt auseinander: drei Schläge entlang des Hecks, Düsenteile, Druckwelle; danach qualmt und blitzt es, solange sie treibt */
+  private engineGone(x: number, y: number): void {
+    const s = this.sim, e = s.e, K = this.ks('e'), R = this.rnd, bx = -Math.cos(e.ang), by = -Math.sin(e.ang);
+    this.deadT = this.t; this.looks.e.burns.push({ u: sysOf(e, 'antrieb').u - 0.5, v: sysOf(e, 'antrieb').v - 0.5, s: 2.6, t: 0 });
+    for (const [o, r] of [[-0.09, 40], [0.09, 46], [0, 64]] as const) this.boomFx('e', x - by * e.size * o, y + bx * e.size * o, r * K, e.vx + bx * 40, e.vy + by * 40);
+    for (const [size, max, col] of [[60, 0.55, '#fff0d0'], [72, 0.8, '#ff9a4a']] as const) this.fx.add({ x, y, vx: e.vx, vy: e.vy, kind: 'ring', color: col, size: size * K, max });
+    for (let i = 0; i < 34; i++) { const a = e.ang + Math.PI + (R() - 0.5) * 2.4, v = 50 + R() * 260; this.fx.add({ x, y, vx: e.vx + Math.cos(a) * v, vy: e.vy + Math.sin(a) * v, kind: i % 4 === 0 ? 'chunk' : i % 4 === 1 ? 'ember' : 'spark', color: i % 4 === 0 ? '#5d626c' : '#ffb870', size: (i % 4 === 0 ? 4 + R() * 6 : 2) * K, max: 0.8 + R() * 1.6, drag: 0.7 }); }
+    this.flare(x, y, 620 * K, '#ffb060', 0.7, 1.2); this.floats.push({ x: e.x, y: e.y - e.hw, t: -0.5, text: 'ANTRIEB ZERSTÖRT', col: '#ffd9a0' });
+    this.shake = Math.max(this.shake, 0.75); sfx.explosion(3.4, this.pan(x)); sfx.zap(1, this.pan(x)); buzz(140);
   }
 
   /** Entersteg zwischen den Schiffen */
@@ -1545,7 +1540,7 @@ export class DuelGame implements MiniGame {
     ctx.strokeStyle = 'rgba(169,200,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y + 16.5, W + 1, 7);
     const out = e.sys.filter((q) => q.hp <= 0).map((q) => SYS_NAME[q.id]), off = e.sys.filter((q) => q.hp > 0 && q.off > 0).map((q) => `${SYS_NAME[q.id]} ${Math.ceil(q.off)} s`), bd = s.board;
     let line = '', col = 'rgba(200,214,232,0.75)';
-    if (bd) { line = `${bd.who.name}: ${bd.goal === 'daten' ? this.foe.loot.name : GOALS.find((q) => q.id === bd.goal)!.name} ${Math.round((bd.t / bd.dur) * 100)} %`; col = TEAL; }
+    if (bd) { line = `${bd.who.name}: ${bd.goal === 'daten' ? this.foe.loot.name : GOALS.find((q) => q.id === bd.goal)!.name} ${Math.round((bd.t / bd.dur) * 100)} % · ${bd.men} von ${bd.start}`; col = bd.men < 6 ? AMBER : TEAL; }
     else if (s.gate) {
       const km = Math.hypot(s.gate.x - e.x, s.gate.y - e.y) / 1000, dr = sysOf(e, 'antrieb');
       line = `Tor in ${km.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km · Antrieb ${Math.max(0, Math.round((100 * dr.hp) / dr.max))} %${dr.off > 0 ? ' · steht' : ''}`; col = km < 2.2 ? RED : AMBER;
@@ -1554,7 +1549,7 @@ export class DuelGame implements MiniGame {
     else if (s.jump > 0) { line = `Sprungantrieb ${Math.round(s.jump * 100)} %`; col = AMBER; }
     else if (a && !a.run) { line = s.mark === 'a' && s.ally ? `${a.locked ? 'feuert auf' : 'zielt auf'} die ${s.ally.name}` : a.locked ? 'AUSWEICHEN!' : s.intel ? ACT_NAME[a.kind] : 'bereitet einen Angriff vor'; col = a.locked ? RED : AMBER; }
     else if (off.length > 2) { line = `alles lahmgelegt, Antrieb noch ${Math.ceil(Math.max(...e.sys.map((q) => q.off)))} s`; col = FISH.stoer.color; } else if (off.length) { line = `lahmgelegt: ${off.join(', ')}`; col = ION; }
-    else if (s.mode === 'taumeln') { line = 'aus dem Tritt'; col = TEAL; } else if (s.mode === 'loesen') line = 'löst sich, lädt Schilde'; else if (s.mode === 'ergeben') { line = 'hat das Feuer eingestellt'; col = TEAL; } else if (s.pincer) { line = 'in der Zange, Schilde laden kaum'; col = TEAL; } else if (out.length) line = `ausgefallen: ${out.join(', ')}`;
+    else if (s.mode === 'taumeln') { line = 'aus dem Tritt'; col = TEAL; } else if (s.mode === 'loesen') line = 'löst sich, lädt Schilde'; else if (s.mode === 'ergeben') { line = 'hat das Feuer eingestellt'; col = TEAL; } else if (s.pincer) { line = 'in der Zange, Schilde laden kaum'; col = TEAL; } else if (s.adrift && out.length && s.mayBoard) { line = s.spare > 0 ? `treibt · Notantrieb in ${Math.ceil(s.spare)} s` : 'treibt ohne Antrieb'; col = s.spare > 0 && s.spare < 10 ? RED : AMBER; } else if (out.length) line = `ausgefallen: ${out.join(', ')}`;
     ctx.font = `600 13px ${TEXT}`; ctx.fillStyle = col;
     if (line) { const w = ctx.measureText(line).width; if (w > this.w - 24) ctx.font = `600 ${Math.floor((13 * (this.w - 24)) / w)}px ${TEXT}`; ctx.fillText(line, this.w / 2, y + 40); }
     // Weg zum Tor: ihr Schiff rückt auf der Leiste vor, der Balken darunter ist ihr Antrieb
@@ -1586,7 +1581,7 @@ export class DuelGame implements MiniGame {
     drawFace(ctx, f, x + 5, y + 5, P, { t, state: over ? st.state : a.who?.state });
     const tx = x + P + 12, bw = W - P - 20; ctx.textAlign = 'left'; ctx.font = `700 12px ${FONT}`; ctx.fillStyle = 'rgba(232,244,242,0.95)'; const nw = ctx.measureText(label).width; if (nw > bw) ctx.font = `700 ${(12 * bw) / nw}px ${FONT}`; ctx.fillText(label, tx, y + 15);
     for (const [k, v, col] of [[0, sh, TEAL], [1, h, h < 0.3 ? RED : '#cfe0ea']] as const) { ctx.fillStyle = 'rgba(120,150,160,0.25)'; ctx.fillRect(tx, y + 20 + k * 5, bw, 3); ctx.fillStyle = col; ctx.fillRect(tx, y + 20 + k * 5, bw * v, 3); }
-    ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = hot ? '#eafff8' : AMBER; ctx.fillText(over ? (s.wreck ? 'treibt' : s.pincer ? 'Zange!' : s.helm ? (s.helm.kind === 'kurs' ? 'fliegt Kurs' : s.helm.kind === 'entern' ? 'legt an' : 'umkreist ihn') : 'neben dir') : a.leave !== null ? 'setzt sich ab' : s.pincer ? 'Zange!' : s.lee ? 'Windschatten' : a.man ? MAN_LABEL[a.man.kind] : ALLY_ORDER[a.order].name, tx, y + 42); ctx.restore();
+    ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = hot ? '#eafff8' : AMBER; ctx.fillText(over ? (s.wreck ? 'treibt' : s.pincer ? 'Zange!' : s.helm ? (s.helm.kind === 'kurs' ? 'fliegt Kurs' : 'umkreist ihn') : 'neben dir') : a.leave !== null ? 'setzt sich ab' : s.pincer ? 'Zange!' : s.lee ? 'Windschatten' : a.man ? MAN_LABEL[a.man.kind] : ALLY_ORDER[a.order].name, tx, y + 42); ctx.restore();
     this.card = { x, y, w: W, h: H };
     // Taste daneben: hinüber auf die andere Brücke
     if (!a.loan && !s.wreck && a.leave === null) {
@@ -1608,7 +1603,7 @@ export class DuelGame implements MiniGame {
         ctx.fillStyle = g; ctx.fillRect(this.w / 2 - w / 2, y - 27, w, 40); ctx.fillStyle = B.col; ctx.fillText(B.text, this.w / 2, y, this.w - 40); ctx.fillRect(this.w / 2 - 40 * Math.min(1, k * 5), y + 11, 80 * Math.min(1, k * 5), 2); ctx.restore();
       }
     }
-    for (const q of this.floats) { const [x, y] = this.toScreen(q.x, q.y), k = q.t / 1.3; ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 2.2); ctx.textAlign = 'center'; ctx.font = `700 ${15 + 5 * Math.max(0, 1 - q.t * 6)}px ${FONT}`; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(4,8,12,0.75)'; const X = clamp(x, 70, this.w - 70), Y = clamp(y - 24 - 26 * k, this.topBar + 90, this.h - 60); ctx.strokeText(q.text, X, Y); ctx.fillStyle = q.col; ctx.fillText(q.text, X, Y); ctx.restore(); }
+    for (const q of this.floats) { const [x0, y] = this.toScreen(q.x, q.y), rim = q.text.length * 6 + 8, x = x0 > -40 && x0 < this.w + 40 ? clamp(x0, rim, this.w - rim) : x0, k = q.t / 1.3; ctx.save(); ctx.globalAlpha = Math.min(1, (1 - k) * 2.2); ctx.textAlign = 'center'; ctx.font = `700 ${15 + 5 * clamp(1 - q.t * 6, 0, 1)}px ${FONT}`; ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(4,8,12,0.75)'; const X = clamp(x, 70, this.w - 70), Y = clamp(y - 24 - 26 * k, this.topBar + 90, this.h - 60); ctx.strokeText(q.text, X, Y); ctx.fillStyle = q.col; ctx.fillText(q.text, X, Y); ctx.restore(); }
     // Kapsel: im Bild Name und Restzeit daneben, außerhalb ein Pfeil am Rand
     for (const q of this.sim.pods) { const [x, y] = this.toScreen(q.x, q.y); if (x > 16 && x < this.w - 16 && y > this.topBar && y < this.h - 30) { ctx.save(); ctx.textAlign = 'center'; ctx.font = `700 13px ${TEXT}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(4,8,12,0.8)'; const n = `${q.crate ? 'Vorräte' : q.mate ? q.mate.name.split(' ')[0] : 'Kapsel'} ${Math.max(0, Math.ceil(q.t))} s`; ctx.strokeText(n, clamp(x, 50, this.w - 50), y + 34); ctx.fillStyle = q.crate ? AMBER : q.t < 8 ? RED : '#dffff8'; ctx.fillText(n, clamp(x, 50, this.w - 50), y + 34); ctx.restore(); continue; } const cx = this.w / 2, cy = this.h * 0.45, a = Math.atan2(y - cy, x - cx), k = Math.min((this.w / 2 - 34) / Math.max(0.01, Math.abs(Math.cos(a))), (this.h * 0.28) / Math.max(0.01, Math.abs(Math.sin(a)))), X = cx + Math.cos(a) * k, Y = cy + Math.sin(a) * k, col = q.crate ? AMBER : RED; ctx.save(); ctx.translate(X, Y); ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.font = `700 12px ${TEXT}`; ctx.fillText(`${q.crate ? 'Kiste' : 'Kapsel'} ${Math.ceil(q.t)} s`, 0, 24); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-7, 8); ctx.lineTo(-7, -8); ctx.closePath(); ctx.fill(); ctx.restore(); }
   }
@@ -1730,7 +1725,13 @@ export class DuelGame implements MiniGame {
       ctx.save(); ctx.textAlign = 'left'; ctx.font = `600 12px ${TEXT}`; ctx.fillStyle = rgba(col, 0.9); if (this.quer || !this.hinting) ctx.fillText(`Türme: ${ORDER_NAME[s.order]}`, bx - 25, by - 34 - (this.quer ? 14 : 0)); ctx.restore();
       if (!s.ask && !told && this.t - this.orderT < 2.6) { told = true; this.hint(ctx, ORDER_TEXT[s.order]); }
       this.btns.push({ x: x - 26, y: y - 26, w: 52, h: 52, go: () => this.command() }); }
-    this.drawBoardStep(ctx, t);
+    // Entern: nur, wenn es gerade geht; in der Tastenreihe, damit das Schlachtfeld frei bleibt
+    if (s.canBoard) {
+      const W = this.quer ? 128 : 88, x = this.w / 2 - W / 2 + (this.quer ? 0 : 10), y = this.quer ? this.h - 58 : this.h - this.stickR * 2 - 104, a = 0.75 + 0.25 * Math.sin(t * 6);
+      ctx.save(); ctx.fillStyle = 'rgba(8,30,32,0.88)'; ctx.strokeStyle = rgba(TEAL, a); ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x, y, W, 40, 10); ctx.fill(); ctx.stroke();
+      ctx.textAlign = 'center'; ctx.font = `700 16px ${FONT}`; ctx.fillStyle = '#e6fff9'; ctx.fillText('ENTERN', x + W / 2, y + 26); ctx.restore();
+      this.btns.push({ x, y: y - 4, w: W, h: 48, go: () => this.board() });
+    }
     // Notreparatur: nur wenn etwas ausgefallen ist
     const br = s.broken;
     if (!over && (br || s.repairT >= 0)) {

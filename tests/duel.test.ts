@@ -10,6 +10,7 @@ import { LTURRET_IDS, MISSILE_IDS, TURRET_IDS, WEAPON_IDS, X4_LENGTH } from '../
 import { ENEMY_X4 } from '../src/minigames/shooterData';
 import type { ModStats } from '../src/minigames/mods';
 import { DuelFilm, setFilmOff } from '../src/minigames/duelFilm';
+import { rng } from '../src/minigames/common';
 import { slug } from '../src/render/portraits';
 import { bot, play } from './duelBot';
 
@@ -550,7 +551,7 @@ describe('Schweres Gefecht', () => {
   });
   it('Entern: Generator nimmt die Schilde, Datenkern bringt einen Fund, Ausweichstoß bricht ab', () => {
     for (const [i, id] of [[1, 'generator'], [2, 'daten']] as const) {
-      const s = beside(); s.startBoard(); s.answer(i); s.answer(0); (s.board as { asked: boolean }).asked = true;
+      const s = beside(); s.startBoard(); s.answer(i); s.answer(0); s.board!.step = 2; s.board!.heat = 0;
       expect(s.board!.goal).toBe(id);
       run(s, 15);
       expect(s.board).toBeNull();
@@ -561,31 +562,25 @@ describe('Schweres Gefecht', () => {
     expect(s.board).toBeNull(); expect(s.mode).toBe('taumeln');
   });
 
-  it('Entern, Schritt für Schritt: Antrieb ins Ziel, sie treibt, „Anlegen“ fliegt selbst längsseits und fragt nach dem Kommando', () => {
-    const s = setup(); s.open = true; s.mode = 'lauern'; s.cover = []; s.p.shield = [9e9, 9e9, 9e9, 9e9]; s.e.x = 330; s.e.y = 0; s.e.ang = Math.PI / 2;
-    expect(s.boardStep).toBe('ziel'); expect(s.tie()).toBe(false);
-    s.command({ kind: 'system', sys: 'antrieb', note: '' }); expect(s.boardStep).toBe('antrieb');
-    sysOf(s.e, 'antrieb').hp = 0; run(s, 0.1); expect(s.boardStep).toBe('seite');
-    // die abgewandte Seite ist offen: Liegeplatz liegt dort, der Weg führt um den Rumpf
-    const away = facing(s.e, 2 * s.e.x - s.p.x, s.e.y) as 1 | 3; s.e.shield[away] = 0;
-    expect(s.boardStep).toBe('anlegen'); expect(s.tie()).toBe(true); expect(s.berth().sd).toBe(away === 1 ? 1 : -1);
-    const from = s.p.x; let turned = 0;
-    for (let i = 0; i < 60 * 25 && !s.ask; i++) { s.e.shield[away] = 0; const w = s.e.ang; s.update(1 / 60, still); turned = Math.max(turned, Math.abs(wrap(s.e.ang - w)) * 60); }
-    expect(s.ask?.id).toBe('entern'); expect(s.p.x).toBeGreaterThan(from + 300); expect(turned).toBeLessThan(0.5);
-    s.answer(0); s.answer(0); expect(s.mode).toBe('geentert');
+  /** treibender Gegner mit offener Backbordseite, eigenes Schiff ruht an der Stelle (f, r) neben ihm */
+  const drifting = (f: number, r: number): DuelSim => { const s = setup(); s.open = true; s.mode = 'lauern'; s.cover = []; s.p.shield = [9e9, 9e9, 9e9, 9e9]; s.p.hull = s.p.hullMax = 9e9; s.e.x = s.e.y = 0; s.e.ang = 0.4; sysOf(s.e, 'antrieb').hp = 0; s.e.shield[3] = 0; s.e.down[3] = 0; [s.p.x, s.p.y] = toWorld(s.e, f, r); return s; };
+  it('Entern von Hand: nur im Bereich neben der offenen Seite und langsam; der Gegner dreht nicht mehr, das Loch bleibt offen', () => {
+    const r = drifting(0, 0).lane.r1 - 20, s = drifting(0, -r);
+    expect(s.inLane).toBe(3); expect(s.canBoard).toBe(true);
+    s.p.vx = 130; expect(s.canBoard).toBe(false);
+    expect(drifting(0, r).canBoard).toBe(false); expect(drifting(0, -r - 60).canBoard).toBe(false); expect(drifting(s.e.hl, -r).canBoard).toBe(false);
+    const q = drifting(-60, -r - 120); run(q, 0.5); const ang = q.e.ang; run(q, 20);
+    expect(Math.abs(wrap(q.e.ang - ang))).toBeLessThan(0.02); expect(q.e.shield[3]).toBe(0);
   });
-  it('Notantrieb: einmal je Gefecht springt er an, auf hohen Stufen früher; beim Anlegen steht die Frist still', () => {
-    const s = setup(); s.open = true; s.mode = 'lauern'; s.cover = []; s.p.shield = [9e9, 9e9, 9e9, 9e9]; s.p.hull = s.p.hullMax = 9e9; s.e.x = 900; s.e.y = 0;
-    sysOf(s.e, 'antrieb').hp = 0; run(s, 5); expect(alive(s.e, 'antrieb')).toBe(false); expect(s.spare).toBeLessThan(s.spareMax);
-    s.e.shield = [0, 0, 0, 0]; s.tie(); const left = s.spare; run(s, 1); expect(s.spare).toBe(left); s.tie();
-    run(s, left + 1); expect(alive(s.e, 'antrieb')).toBe(true);
-    sysOf(s.e, 'antrieb').hp = 0; run(s, 40); expect(alive(s.e, 'antrieb')).toBe(false);
+  it('Notantrieb: einmal je Gefecht springt er nach der Frist an', () => {
+    const s = drifting(0, -700); run(s, 5); expect(s.adrift).toBe(true); expect(s.spare).toBeLessThan(s.spareMax);
+    run(s, s.spare + 1); expect(s.adrift).toBe(false);
+    sysOf(s.e, 'antrieb').hp = 0; run(s, 60); expect(s.adrift).toBe(true);
   });
-  it('Anlegen: der gehaltene Stick stört nicht, erst ein neuer Griff übernimmt; nochmal antippen bricht ab; ihr Antrieb kommt solange nicht zurück', () => {
-    const near = (): DuelSim => { const s = setup(); s.open = true; s.mode = 'lauern'; s.cover = []; s.p.shield = [9e9, 9e9, 9e9, 9e9]; s.e.x = 700; s.e.y = 0; s.e.ang = Math.PI / 2; sysOf(s.e, 'antrieb').off = 1; s.e.shield = [0, 0, 0, 0]; s.e.down = [0, 0, 0, 0]; return s; };
-    const push = { ...still, mx: -1 }, s = near(); s.tie(); run(s, 2, push); expect(s.tied).toBe(true); expect(alive(s.e, 'antrieb')).toBe(false);
-    run(s, 0.2); run(s, 0.5, push); expect(s.tied).toBe(false);
-    const q = near(); q.tie(); expect(q.tie()).toBe(true); expect(q.tied).toBe(false); run(q, 2.5); expect(alive(q.e, 'antrieb')).toBe(true);
+  it('Gegenwehr: eine heile Besatzung wirft das Kommando oft hinaus, eine zerschossene selten; der sichere Weg schont Leute', () => {
+    const go = (hull: number, how: 0 | 1) => { let won = 0, men = 0; for (let i = 0; i < 40; i++) { const s = beside(); (s as unknown as { r: () => number }).r = rng(900 + i); s.e.hull = s.e.hullMax * hull; s.p.hull = s.p.hullMax = 9e9; s.startBoard(); s.answer(0); s.answer(0); run(s, 45, (q) => { if (q.ask?.id === 'weiter') q.answer(how); return still; }); if (s.mode === 'ergeben' || s.outcome === 'aufgebracht') won++; men += s.marines; } return { won, men: men / 40 }; };
+    const full = go(1, 0), half = go(0.5, 0), low = go(0.2, 0), calm = go(0.5, 1);
+    expect(full.won).toBeLessThan(24); expect(full.won).toBeGreaterThan(4); expect(half.won).toBeGreaterThan(full.won); expect(low.won).toBeGreaterThan(35); expect(calm.men).toBeGreaterThan(half.men);
   });
 
   it('Wracks: eine Salve setzt sie in Bewegung, sie treffen wie ein Rammstoß', () => {

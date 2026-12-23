@@ -18,7 +18,6 @@ import { PRIZES, type Prize, type PrizeId } from './duelFleet';
 import { NO_PAST, type DuelPast } from './duelMemory';
 import { DATA, GOALS, ION_OFF, JOBS, JOB_NAME, SYS_NAME, type Goal3, type Job, type Mate, jobOf } from './duelCrew';
 import { coverHit, makeWreck, pushOut, wreckAt, wreckGap, type Wreck } from './cover';
-import { routeTo } from './duelRoute';
 
 /** p: eigenes Schiff, e: Gegner, a: Bundesgenosse */
 export type Who = 'p' | 'e' | 'a';
@@ -82,7 +81,7 @@ export type DEvent =
   | { t: 'feint' }
   | { t: 'sysOff'; id: SysId }
   | { t: 'mineArm' | 'mineBoom' | 'fortHit' | 'fortDead' | 'fortAim'; x: number; y: number }
-  | { t: 'bridge'; to: 'p' | 'a' } | { t: 'abandon'; x: number; y: number } | { t: 'trick'; id: PrizeId } | { t: 'stopped' } | { t: 'helm' } | { t: 'rope' }
+  | { t: 'bridge'; to: 'p' | 'a' } | { t: 'abandon'; x: number; y: number } | { t: 'trick'; id: PrizeId } | { t: 'stopped' } | { t: 'helm' } | { t: 'fallen'; n: number } | { t: 'repelled' }
   /** Bundesgenosse: verloren, weggesprungen, hereingesprungen; Doppeltreffer; Kapsel oder Kiste treibt, wird geborgen oder ist weg */
   | { t: 'allyDead' | 'allyJump' | 'allyIn'; x: number; y: number } | { t: 'combo'; x: number; y: number } | { t: 'pod'; x: number; y: number } | { t: 'podGot'; x: number; y: number; crate: boolean } | { t: 'podLost'; x: number; y: number }
   | { t: 'friendIn' | 'friendHit'; x: number; y: number }
@@ -116,7 +115,7 @@ export type AskId = 'anruf' | 'ergeben' | 'loesegeld' | 'flicken' | 'entern' | '
 /** from crew: Frage der eigenen Besatzung – solange sie offen ist, läuft die Zeit stark verlangsamt */
 export interface Ask { id: AskId; from: 'e' | 'crew'; left: number; max: number; text: string; opts: string[]; /** wer fragt */ job?: Job; /** fremde Stimme */ as?: { name: string; ship: string; id: string } }
 /** laufendes Entern: Ziel, wer führt, Fortschritt; f, r: Lage der Dragon am Rumpf der Richtmaß */
-export interface Board { goal: Goal3; who: Mate; t: number; dur: number; asked: boolean; f: number; r: number; shot: number }
+export interface Board { goal: Goal3; who: Mate; t: number; dur: number; /** gestellte Fragen */ step: number; f: number; r: number; shot: number; /** Leute noch auf den Beinen, zu Beginn */ men: number; start: number; /** Gegenwehr: Ausfälle je 1,45 s */ heat: number; lossT: number }
 /** Mine: liegt still, zündet kurz nach dem Annähern; fuse: Rest bis zur Zündung (−1 = scharf, nicht ausgelöst) */
 export interface Mine { x: number; y: number; hp: number; fuse: number; seed: number }
 /** Geleitjäger: fliegt Angriffe auf das eigene Schiff, bricht ab und kommt wieder; run: Rest des Abdrehens (0 = greift an) */
@@ -155,7 +154,10 @@ const LV: Record<Level, { warn: number; dmg: number; hull: number; pause: number
   5: { warn: 0.78, dmg: 1.85, hull: 1.25, pause: 0.7, dodge: 0.56, torps: 5, feint: 0.55 },
 };
 /** Sekunden, bis nach dem Ausfall des Antriebs der Notantrieb anspringt */
-const SPARE: Record<Level, number> = { 1: 45, 2: 36, 3: 28, 4: 22, 5: 18 };
+const SPARE: Record<Level, number> = { 1: 60, 2: 52, 3: 44, 4: 36, 5: 30 };
+/** Härte der Gegenwehr beim Entern */
+const BOARD_LV: Record<Level, number> = { 1: 0.6, 2: 0.8, 3: 1, 4: 1.15, 5: 1.3 };
+const COUNT = ['niemand', 'einer', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf'];
 const WARN: Record<ActKind, number> = { speer: 1.7, breitseite: 1.6, torpedo: 1.4, rammen: 2, walze: 2, strahl: 1.5, schere: 1.6 };
 /** letzter Teil der Vorwarnung: das Ziel steht fest – jetzt ausweichen */
 const LOCK: Record<ActKind, number> = { speer: 0.42, breitseite: 0.5, torpedo: 0, rammen: 0.5, walze: 0.55, strahl: 0.4, schere: 0.45 };
@@ -169,8 +171,6 @@ const COLD = 14, MINE_R = 78, MINE_FUSE = 0.6, FORT_WIND = 0.95;
 
 export const CHARGE_T = 1.8, RELOAD_T = 2.1, MIN_CHARGE = 0.35, REPAIR_T = 4.5;
 /** Zielhilfe: halbe Breite (rad) und größter Zug auf den Vorhaltepunkt (Anteil) */
-/** ab dieser Entfernung zum Liegeplatz ziehen beim Anlegen die Enterseile */
-export const ROPE = 230;
 const AIM_CONE = 0.15, AIM_PULL = 0.65;
 const GUN_DMG = 22, FULL_BONUS = 1.25, SPEER_V = 600, PLASMA_V = 330, /** Tempo der Seitenbatterie */ BAT_V = 430;
 export const ARENA = 1500;
@@ -226,9 +226,9 @@ const CREW_SAY = {
   jaegerOhne: 'Jäger kommen auf uns zu. Wir haben keine Türme: Bug auf sie oder Raketen.',
   jaeger: 'Jäger lösen sich von ihr. Türme auf Abwehr halten sie fern.',
   weg: 'Sie setzt sich ab. Störrakete ist klar.',
-  dreht: 'So kommen wir nicht längsseits, sie dreht uns immer die volle Seite zu. Erst muss ihr Antrieb aus, der sitzt am Heck.',
-  treibt: 'Ihr Antrieb ist aus, sie treibt. Eine Seite ist offen: „Anlegen“, bevor drüben jemand den Notantrieb findet.',
-  treibtZu: 'Ihr Antrieb ist aus, sie treibt. Schießt noch eine Schildseite auf, dann können wir anlegen.',
+  dreht: 'So kommen wir nicht längsseits, sie dreht uns immer die volle Seite zu. Erst muss ihr Antrieb weg, der sitzt am Heck.',
+  treibt: 'Ihr Antrieb ist hin, sie treibt. An die offene Seite und Fahrt raus, dann gehen wir rüber.',
+  treibtZu: 'Ihr Antrieb ist hin, sie treibt. Jetzt noch Backbord oder Steuerbord aufschießen.',
   schlaeft: 'Sie hat uns nicht gesehen. Schilde unten, Antrieb kalt. Der erste Schuss gehört uns.',
   minen: 'Minen, und dahinter ein Geschützturm. Das ist einer von ihren, Steuerbord hat sie keinen mehr.',
   heck: 'Sie hat alles auf den Antrieb gelegt, das Heck lädt nicht nach. Schießt ihr die Düsen weg.',
@@ -531,87 +531,30 @@ export class DuelSim {
 
   /** Entern kommt in diesem Gefecht überhaupt in Frage (Leute drüben, Kommando hier) */
   get mayBoard(): boolean {
-    return this.bridge === 'p' && this.foe.crew && this.me.board && !this.over && !this.board && !this.gate && this.repairT < 0 && this.free.length > 0 && !['anflug', 'ergeben', 'geentert', 'tot'].includes(this.mode);
+    return this.bridge === 'p' && this.foe.crew && this.me.board && !this.over && !this.board && !this.gate && this.repairT < 0 && this.free.length > 0 && this.marines > 4 && !['anflug', 'ergeben', 'geentert', 'tot'].includes(this.mode);
   }
-  /** Längsseits, langsam, ihre Seite offen und ihr Antrieb still: jetzt lässt sich entern */
+  /** Enterbereich neben ihrem Rumpf: halbe Länge, innerer und äußerer Abstand der Schiffsmitten */
+  get lane(): { f: number; r0: number; r1: number } { const w = this.p.hw + this.e.hw; return { f: this.e.hl * 0.62, r0: w * 0.8, r1: w + 88 + Math.max(0, this.p.hl - 86) * 0.75 }; }
+  /** in welchem der beiden Enterbereiche das eigene Schiff liegt (1 Steuerbord, 3 Backbord), sonst null */
+  get inLane(): 1 | 3 | null {
+    const [f, r] = toLocal(this.e, this.p.x, this.p.y), L = this.lane;
+    return Math.abs(f) < L.f && Math.abs(r) > L.r0 && Math.abs(r) < L.r1 ? (r > 0 ? 1 : 3) : null;
+  }
+  get tooFast(): boolean { return Math.hypot(this.p.vx - this.e.vx, this.p.vy - this.e.vy) > 75; }
+  /** Im Enterbereich, langsam, ihre Seite offen und ihr Antrieb still: jetzt lässt sich entern */
   get canBoard(): boolean {
-    const { p, e } = this;
-    if (!this.mayBoard || this.ask || this.boardCd > 0 || alive(e, 'antrieb')) return false;
-    const [f, r] = toLocal(e, p.x, p.y), R = 124 + p.hw + e.hw;
-    return (Math.hypot(f, r) < R || (Math.abs(r) < R && Math.abs(f) < e.hl * 0.6)) && Math.hypot(p.vx - e.vx, p.vy - e.vy) < 95 && (this.tied || e.shield[facing(e, p.x, p.y)] <= 0);
+    if (!this.mayBoard || this.ask || this.boardCd > 0 || alive(this.e, 'antrieb')) return false;
+    const side = this.inLane;
+    return side !== null && !this.tooFast && this.e.shield[side] <= 0;
   }
-  /**
-   * Der nächste Schritt zum Entern, für die Anzeige: Antrieb anvisieren, Antrieb zerschießen, Schildseite öffnen,
-   * anlegen, Anlegen läuft, Kommando schicken
-   */
-  get boardStep(): 'ziel' | 'antrieb' | 'seite' | 'anlegen' | 'fahrt' | 'entern' | null {
-    if (!this.mayBoard || this.boardCd > 0) return null;
-    if (this.tied) return 'fahrt';
-    if (alive(this.e, 'antrieb')) return this.mode === 'flucht' ? null : this.focus === 'antrieb' ? 'antrieb' : 'ziel';
-    return this.canBoard ? 'entern' : this.e.shield.some((s) => s <= 0) ? 'anlegen' : 'seite';
-  }
-  /** das Anlegen läuft: die Brücke fliegt selbst längsseits */
-  get tied(): boolean { return this.helm?.kind === 'entern'; }
-  /** Rest des Weges beim Anlegen (Karteneinheiten) */ dockGap = 0; /** Enterseile sind fest */ roped = false;
-  private dockT = 0; private dockFree = false; private dockPull = 0; private asked = false; private dockSeek = 0; private dockTo: Pt | null = null; private turnedT = 0; private driftT = 0; private dt = 0;
-  /** Liegeplatz an ihrem Rumpf: offene Flanke zuerst, sonst die nähere; sd: Seite (1 Steuerbord, −1 Backbord), f: Höhe am Rumpf */
-  berth(sd: 1 | -1 = this.berthSide()): { x: number; y: number; f: number; r: number; sd: 1 | -1 } {
-    const { p, e } = this, f = clamp(toLocal(e, p.x, p.y)[0], -e.hl * 0.4, e.hl * 0.4), r = sd * ((p.hw + e.hw) * 1.15 + 16), [x, y] = toWorld(e, f, r);
-    return { x, y, f, r, sd };
-  }
-  private berthSide(): 1 | -1 {
-    const { p, e } = this, near = toLocal(e, p.x, p.y)[1] >= 0 ? 1 : -1, R = e.shield[1] <= 0, L = e.shield[3] <= 0;
-    return R === L ? near : R ? 1 : -1;
-  }
-  /** „Anlegen“: die Brücke bringt das Schiff längsseits, gezielt und geschossen wird weiter von Hand; noch einmal: abbrechen */
-  tie(): boolean {
-    if (this.tied) { this.helm = null; this.boardCd = 1; return true; }
-    if (this.boardStep !== 'anlegen' && this.boardStep !== 'entern') return false;
-    this.helm = { kind: 'entern', path: [], i: 0, dir: this.berthSide(), R: 0 };
-    this.dockT = 0; this.dockFree = false; this.dockPull = 0; this.asked = false; this.dockSeek = 0; this.dockTo = null; this.roped = false; this.dockGap = Math.hypot(this.berth(this.helm.dir).x - this.p.x, this.berth(this.helm.dir).y - this.p.y);
-    this.crew('Enterkommando an die Schleuse. Wir gehen längsseits.');
-    return true;
-  }
-  /** Weg zum Liegeplatz: liegt der Rumpf dazwischen, erst um Bug oder Heck herum; auf den letzten Metern ziehen Enterseile */
-  private steerDock(inp: DInput): DInput {
-    const h = this.helm!, { p, e } = this, dt = this.dt, stick = Math.hypot(inp.mx, inp.my), B = this.berth(h.dir);
-    // der linke Stick übernimmt erst, wenn er seit dem Antippen einmal losgelassen wurde
-    if (stick < 0.2) { this.dockFree = true; this.dockPull = 0; } else if (this.dockFree && stick > 0.45) this.dockPull += dt;
-    this.dockT += dt;
-    const off = this.over || !!this.board || this.mode === 'ergeben' || alive(e, 'antrieb'), late = this.dockT > 40;
-    if (off || late || this.dockPull > 0.25 || (this.asked && !this.ask)) {
-      this.helm = null; if (!this.over && !this.board) { this.boardCd = 1.2; if (late) this.crew('Da liegt zu viel im Weg. Wir brechen das Anlegen ab.'); }
-      this.events.push({ t: 'helm' }); return inp;
-    }
-    // Weg zum Liegeplatz um Wracks, Minen und ihren Rumpf herum, zweimal je Sekunde neu gesucht
-    this.dockGap = Math.hypot(B.x - p.x, B.y - p.y);
-    if (this.dockT >= this.dockSeek) {
-      this.dockSeek = this.dockT + 0.5;
-      const wide = p.hw * 1.6 + 14, [gf, gr] = [B.f, B.r];
-      const to = routeTo(p.x, p.y, B.x, B.y, (x, y) => {
-        const [lf, lr] = toLocal(e, x, y);
-        if (Math.abs(lf) < e.hl + p.hl * 0.8 + 16 && Math.abs(lr) < Math.min(e.hw + p.hw + 14, Math.abs(gr) - 4)) return 40;
-        if (this.mines.some((m) => Math.hypot(m.x - x, m.y - y) < 100 + p.hw)) return 14;
-        return this.cover.some((w) => !w.ghost && Math.hypot(w.x - x, w.y - y) < w.size * 0.75 + wide && wreckGap(w, x, y, true) < wide) ? 14 : 0;
-      }), l = toLocal(e, ...to);
-      this.dockTo = Math.hypot(l[0] - gf, l[1] - gr) < 1 ? null : l;
-    }
-    const last = !this.dockTo, [x, y] = last ? [B.x, B.y] : toWorld(e, ...this.dockTo!), dx = x - p.x, dy = y - p.y, d = Math.hypot(dx, dy) || 1;
-    const v = Math.min(p.vmax * 1.05, last ? d * 0.8 : 1e9), ax = (dx / d) * v + e.vx - p.vx, ay = (dy / d) * v + e.vy - p.vy, a = Math.hypot(ax, ay) || 1;
-    // Seile sind fest: sie holen auch ein schweres Schiff heran und nehmen ihm die Restfahrt
-    if (last && d < ROPE) { if (!this.roped) { this.roped = true; this.events.push({ t: 'rope' }); } const k = Math.min(1, dt * 1.6); p.vx += ax * k; p.vy += ay * k; }
-    if (last && !this.asked && this.canBoard && d < 34 + p.hw * 0.3) { this.asked = true; this.startBoard(); }
-    // zuletzt legt sich das Schiff parallel: quer passt kein Rumpf an den Liegeplatz
-    const along = Math.abs(wrap(p.ang - e.ang)) < Math.PI / 2 ? e.ang : e.ang + Math.PI;
-    const m = Math.max(a, 40);
-    return { ...inp, mx: ax / m, my: ay / m, ...((last || this.dockGap < ROPE + p.hl) && d < ROPE + p.hl ? { aim: along, turn: 1 } : inp.aim == null ? { aim: Math.atan2(e.y - p.y, e.x - p.x), turn: 0.8 } : {}) };
-  }
+  /** Leute im Enterkommando; wer fällt, fehlt auch beim nächsten Versuch */ marines = 11;
+  private turnedT = 0; private driftT = 0;
   /** Hinweise der Besatzung auf dem Weg zum Entern, je einmal */
   private coachBoard(dt: number): void {
     if (!this.mayBoard || !this.open) return;
     const { p, e } = this, out = !alive(e, 'antrieb');
     this.driftT = out ? this.driftT + dt : 0;
-    if (this.driftT > 1.4 && !this.tied) this.say(e.shield.some((s) => s <= 0) ? 'treibt' : 'treibtZu', 'crew', true);
+    if (this.driftT > 1.8) this.say(e.shield[1] <= 0 || e.shield[3] <= 0 ? 'treibt' : 'treibtZu', 'crew', true);
     // wer neben sie will, solange sie noch fliegt, erfährt, warum es nicht klappt
     this.turnedT = !out && Math.hypot(p.x - e.x, p.y - e.y) < 200 + p.hw + e.hw ? this.turnedT + dt : 0;
     if (this.turnedT > 2.5) this.say('dreht', 'crew');
@@ -660,12 +603,14 @@ export class DuelSim {
     else if (a.id === 'weiter') {
       const b = this.board;
       if (!b) return;
-      if (i === 1) { this.crew(`${b.who.name}: Wir kommen zurück.`); this.undock(); return; }
-      // Sprengen: es kann jemanden treffen; Erfahrung und der richtige Platz helfen
+      if (i === 2) { this.crew(`${b.who.name}: Wir kommen zurück.`); this.undock(); return; }
+      // der sichere Weg dauert, solange feuern ihre Türme auf den liegenden Rumpf
+      if (i === 1) { b.dur *= 1.3; b.heat *= 0.72; return; }
+      // mit Gewalt: es geht schneller, kostet Leute und kann den treffen, der vorangeht
       const fit = GOALS.find((g) => g.id === b.goal)!.job === b.who.job;
-      // eine kampffähige Besatzung verteidigt ihre Brücke zäh
-      const tough = b.goal === 'bruecke' ? 0.25 * (this.e.hull / this.e.hullMax) : 0;
-      if (this.r() < 0.42 + tough - 0.08 * b.who.xp - (fit ? 0.12 : 0)) { this.wound(b.who, true); if (this.lost(b.who)) { this.crew('Das Kommando ist ohne Führung. Rückzug.'); this.undock(); } }
+      b.t += b.dur * 0.1;
+      if (this.r() < 0.3 + 0.35 * b.heat - 0.08 * b.who.xp - (fit ? 0.12 : 0)) { this.wound(b.who, true); if (this.lost(b.who)) { this.crew('Das Kommando ist ohne Führung. Rückzug.'); this.undock(); return; } }
+      this.fall(1 + Math.floor(this.r() * (1 + 2 * b.heat)));
     }
   }
 
@@ -689,9 +634,21 @@ export class DuelSim {
     const { p, e } = this, [f, r] = toLocal(e, p.x, p.y), g = GOALS.find((q) => q.id === this.boardGoal)!;
     if (!this.open) { this.open = true; this.openAt = this.t; }
     who.away = true; this.stats.boards++; this.act = null; this.charge = 0; this.queue = [];
-    this.board = { goal: g.id, who, t: 0, dur: (g.job === who.job ? 9 : 12) * (who.state === 'verletzt' ? 1.25 : 1) * (1 - 0.05 * who.xp) * (g.id === 'bruecke' ? 1 + (this.scene === 'ruhe' ? 1.7 : 0.7) * (e.hull / e.hullMax) : 1), asked: false, f: clamp(f, -e.hl * 0.45, e.hl * 0.45), r: (r < 0 ? -1 : 1) * (p.hw + e.hw) * 0.98, shot: 2 };
+    this.board = { goal: g.id, who, t: 0, dur: (g.job === who.job ? 9 : 12) * (who.state === 'verletzt' ? 1.25 : 1) * (1 - 0.05 * who.xp) * (g.id === 'bruecke' ? 1 + (this.scene === 'ruhe' ? 1.7 : 0.7) * (e.hull / e.hullMax) : 1), step: 0, men: this.marines, start: this.marines, heat: this.guard(g.id, g.job === who.job, who.xp), lossT: 2.2, f: clamp(f, -e.hl * 0.45, e.hl * 0.45), r: (r < 0 ? -1 : 1) * (p.hw + e.hw) * 0.98, shot: 2 };
     this.set('geentert'); this.events.push({ t: 'dock' });
-    this.crew(`Fest. ${who.name} geht mit elf Leuten rüber.`);
+    this.crew(`Fest. ${who.name} geht mit ${COUNT[this.marines] ?? this.marines} Leuten rüber.`);
+  }
+  /** Gegenwehr an Bord: eine heile Hülle heißt eine heile Besatzung; wer sie vorher weichschießt, trifft auf weniger */
+  private guard(goal: Goal3, fit: boolean, xp: number): number {
+    return BOARD_LV[this.level] * { bruecke: 1, generator: 0.8, daten: 0.75 }[goal] * (0.08 + 0.42 * (this.e.hull / this.e.hullMax)) * (fit ? 0.88 : 1) * (1 - 0.04 * xp) * (this.scene === 'ruhe' ? 0.55 : 1);
+  }
+  /** Ausfälle im Kommando; zu wenige halten den Gang nicht mehr und werden hinausgeworfen */
+  private fall(n: number): void {
+    const b = this.board!;
+    b.men = Math.max(0, b.men - n); this.marines = b.men; this.events.push({ t: 'fallen', n });
+    if (b.men > 3) return;
+    this.crew(`${b.who.name}: Zu viele. Wir sind noch ${COUNT[b.men] ?? b.men}, wir kommen raus!`);
+    this.wound(b.who, true); this.events.push({ t: 'repelled' }); this.undock();
   }
   private undock(): void {
     const b = this.board, { p, e } = this;
@@ -719,9 +676,18 @@ export class DuelSim {
       const ts = this.foe.turrets.filter((q) => q.sys === (b.r > 0 ? 'turmR' : 'turmL'));
       if (ts.length && alive(e, ts[0].sys)) { const q = ts[Math.floor(this.r() * ts.length)]; this.fireMount(this.mounts.e.findIndex((m) => m.def === q), 'plasma', PLASMA_V, 26, 1, 0.12); }
     }
-    if (!b.asked && b.t > b.dur * 0.5) {
-      b.asked = true;
-      this.question('weiter', `${b.who.name}: Schott verriegelt, dahinter mindestens sechs. ${b.who.state === 'verletzt' ? 'Ich blute, geht aber noch. ' : ''}Sprengen?`, ['Sprengen', 'Zurück an Bord']);
+    // Gegenwehr in den Gängen
+    b.lossT -= dt * b.heat;
+    if (b.lossT <= 0) { b.lossT = 1.1 + this.r() * 1.4; this.fall(this.r() < 0.25 ? 2 : 1); if (!this.board) return; }
+    const left = COUNT[b.men] ?? `${b.men}`;
+    if (b.step === 0 && b.t > b.dur * 0.38) {
+      b.step = 1;
+      this.question('weiter', `${b.who.name}: Schott verriegelt, dahinter ${b.heat > 0.5 ? 'mindestens zehn' : b.heat > 0.3 ? 'mindestens sechs' : 'zwei, drei Leute'}. Wir sind ${left}. ${b.who.state === 'verletzt' ? 'Ich blute, geht aber noch. ' : ''}Sprengen oder durch den Wartungsgang?`, ['Sprengen: schnell, kostet Leute', 'Wartungsgang: langsamer, sicherer', 'Zurück an Bord']);
+      return;
+    }
+    if (b.step === 1 && b.t > b.dur * 0.74 && b.heat > 0.24) {
+      b.step = 2;
+      this.question('weiter', `${b.who.name}: Sie kommen von hinten, wir sitzen zwischen zwei Türen. Noch ${left} von uns stehen.`, ['Durchbrechen: schnell, kostet Leute', 'Stellung halten, dann weiter', 'Zurück an Bord']);
       return;
     }
     if (b.t < b.dur) return;
@@ -838,7 +804,7 @@ export class DuelSim {
   // ---------- Gezeichnete Befehle (Deutung in duelOrders.ts) ----------
 
   /** Kurs der eigenen Brücke: gezeichnete Bahn oder Kreis um den Gegner; endet, sobald der linke Stick greift */
-  helm: { kind: 'kurs' | 'bogen' | 'entern'; path: Pt[]; i: number; dir: 1 | -1; R: number } | null = null;
+  helm: { kind: 'kurs' | 'bogen'; path: Pt[]; i: number; dir: 1 | -1; R: number } | null = null;
   /** angetipptes System: Türme und Prise schießen zuerst darauf */ focus: SysId | null = null;
   focusAt(): [number, number] | null { const k = this.focus && this.e.sys.find((q) => q.id === this.focus && q.hp > 0); return k ? toWorld(this.e, (0.5 - k.v) * this.e.size, (k.u - 0.5) * this.e.size) : null; }
   /** gezeichneten Befehl ausführen; falsch: geht gerade nicht */
@@ -866,7 +832,6 @@ export class DuelSim {
   private steerHelm(inp: DInput): DInput {
     const h = this.helm, { p, e } = this;
     if (!h) return inp;
-    if (h.kind === 'entern') return this.steerDock(inp);
     if (this.over || this.board || this.mode === 'ergeben' || Math.hypot(inp.mx, inp.my) > 0.25) { this.helm = null; if (!this.over) this.events.push({ t: 'helm' }); return inp; }
     let tx: number, ty: number, m = 0.95;
     if (h.kind === 'kurs') {
@@ -1013,7 +978,7 @@ export class DuelSim {
     else if (this.slow > 0) { this.slow -= real; dt = real * 0.4; }
     // Fragen der eigenen Besatzung: Zeit zum Überlegen
     if (this.ask?.from === 'crew') dt *= 0.12;
-    this.t += dt; this.dt = dt;
+    this.t += dt;
     if (this.over) { this.endT += real; if (this.endT > (this.outcome === 'zerstoert' || this.outcome === 'verloren' ? 6.2 : 4)) this.done = true; }
     this.updateAsk(real); this.inp = inp; if (this.bridgeCd > 0) this.bridgeCd -= dt; if (this.survey > 0) this.survey -= dt; inp = this.bridge === 'a' && this.ally ? (this.wreck ? { mx: 0, my: 0, aim: null, charge: false } : this.crewInput()) : this.steerHelm(inp); if (this.focus && !this.focusAt()) { this.focus = null; }
     for (const s of this.wreck ? [this.e] : [this.p, this.e]) this.regen(s, dt);
@@ -1061,7 +1026,7 @@ export class DuelSim {
   private regen(s: DuelShip, dt: number): void {
     const me = s.who === 'p', gen = alive(s, 'schild'), f = me ? this.energy : null;
     const S0 = SHIELD_K[this.gear.shield], K = me ? { wait: S0.wait * this.k('delay', true), regen: S0.regen * this.k('regen') * (this.me.body.shMax / 150) } : { wait: 1, regen: 1 }, wait = (f === 'schild' ? 2.8 : 4.8) * K.wait, back = s.who === 'e' ? (this.mode === 'loesen' ? 2.6 : 1) * (this.pincer ? 0.35 : 1) : me && this.lee ? 1.7 : 1;
-    for (const q of s.sys) if (q.off > 0 && !(this.tied && s.who === 'e' && q.id === 'antrieb')) { q.off -= dt; if (q.off <= 0) { q.off = 0; if (q.hp > 0) this.events.push({ t: 'sysUp', who: s.who, id: q.id }); } }
+    for (const q of s.sys) if (q.off > 0) { q.off -= dt; if (q.off <= 0) { q.off = 0; if (q.hp > 0) this.events.push({ t: 'sysUp', who: s.who, id: q.id }); } }
     // im Ionenschleier lädt nichts, der Schild blutet langsam aus
     const veil = this.veilAt(s.x, s.y);
     const rate = (gen && !veil ? 11 : 0) * (me ? this.man('maschine') : 1) * K.regen * (f === 'schild' ? 2 : f === 'waffen' ? 0.5 : f ? 0.7 : 1) * back;
@@ -1074,7 +1039,7 @@ export class DuelSim {
       // auf der Flucht zum Tor geht alle Energie in ihren Antrieb
       if (this.over || s.shT[i] < wait / back || !rate || (s.who === 'e' && this.gate)) continue;
       // zusammengebrochene Seite: erst nach längerer Ruhe wieder da
-      if (s.down[i] >= 0 && s.down[i] < 9 / back) continue;
+      if (s.down[i] >= 0 && (s.down[i] < 9 / back || (s.who === 'e' && this.adrift))) continue; // ohne Antrieb reicht der Strom nicht, um ein Loch zu schließen
       if (s.down[i] >= 0) s.down[i] = -1;
       s.shield[i] = Math.max(s.shield[i], Math.min(s.shMax * s.wear[i], s.shield[i] + rate * dt));
     }
@@ -1803,7 +1768,7 @@ export class DuelSim {
     if (s.who === 'p') this.crew({ bug: 'Bugkanonen halb tot. Drei Rohre schießen noch.', turmL: 'Backbordturm weg. Links fängt uns keiner mehr Torpedos ab.', turmR: 'Steuerbordturm weg. Rechts fängt uns keiner mehr Torpedos ab.', antrieb: 'Antrieb auf halber Kraft, mehr gibt er nicht her.', schild: 'Schildgenerator steht. Es lädt nichts mehr nach.' }[q.id]);
     else {
       this.stats.broken++;
-      if (q.id === 'antrieb') { this.say('antrieb', 'e', true); if (this.mode === 'flucht') { this.jump = 0; this.stranded(); this.set('lauern'); } }
+      if (q.id === 'antrieb') { this.freeze = Math.max(this.freeze, 0.1); this.slow = Math.max(this.slow, 0.9); this.say('antrieb', 'e', true); if (this.mode === 'flucht') { this.jump = 0; this.stranded(); this.set('lauern'); } }
       if (q.id === 'bug') this.say('bug', 'e', true);
       if (this.act && !this.act.run && ((q.id === 'bug' && this.act.kind === 'speer') || (q.id === 'antrieb' && this.act.kind === 'rammen') || ((q.id === 'turmL' || q.id === 'turmR') && this.act.kind === 'breitseite'))) this.stagger();
     }
@@ -1837,10 +1802,12 @@ export class DuelSim {
   }
 
   /** Welche Seite soll zum Spieler zeigen? Die stärkste, mit Trägheit in der Wahl; eine offene Seite bleibt abgewandt */
+  /** ihr Antrieb steht: sie treibt, kann weder drehen noch ausweichen */
+  get adrift(): boolean { return !alive(this.e, 'antrieb'); }
   /** Antrieb tot: sie treibt aus, die Drehung verliert sich */
   private wallow(dt: number): void {
     const e = this.e, k = 1 - Math.min(1, dt * 0.45);
-    this.steer(e, null, 0.3, dt); e.vx *= k; e.vy *= k; e.push *= 1 - Math.min(1, dt * 3); e.lat = 0; e.rev = 0;
+    e.spin *= 1 - Math.min(1, dt * 2.4); e.vx *= k; e.vy *= k; e.push *= 1 - Math.min(1, dt * 3); e.lat = 0; e.rev = 0;
   }
   private pickSide(brg: number): Side {
     const e = this.e;
@@ -1863,13 +1830,13 @@ export class DuelSim {
     const seen = this.spots();
     this.blind = seen ? 0 : this.blind + dt;
     if (this.board) return;
-    const adrift = !alive(e, 'antrieb');
+    const adrift = this.adrift;
     if (adrift && this.mode === 'loesen') { this.set('lauern'); this.pause = 1; }
     this.coachBoard(dt);
     // Notantrieb: wer sie jetzt noch entern will, muss schnell sein
     // einmal je Gefecht bekommt ihre Maschine den Notantrieb in Gang; wer trödelt, darf noch einmal schießen
     if (!this.spared && this.mayBoard && this.open && sysOf(e, 'antrieb').hp <= 0) { this.spared = true; this.spare = this.spareMax = SPARE[this.level]; }
-    if (this.spare > 0 && !this.tied) { this.spare -= dt; const q = sysOf(e, 'antrieb'); if (this.spare <= 0 && q.hp <= 0) { q.hp = q.max * 0.45; this.events.push({ t: 'sysUp', who: 'e', id: 'antrieb' }); this.say('notantrieb', 'e', true); } }
+    if (this.spare > 0) { this.spare -= dt; const q = sysOf(e, 'antrieb'); if (this.spare <= 0 && q.hp <= 0) { q.hp = q.max * 0.45; this.events.push({ t: 'sysUp', who: 'e', id: 'antrieb' }); this.say('notantrieb', 'e', true); } }
     if (this.gate) { if (sysOf(e, 'antrieb').hp <= 0) this.halt(); else if (this.mode === 'lauern' || this.mode === 'erholen') this.set('tor'); }
     this.looseCd -= dt; this.orbitT -= dt;
     if (this.orbitT <= 0) { this.orbitT = 7 + this.r() * 6; if (this.r() < 0.5) this.orbit *= -1; }
@@ -2000,8 +1967,10 @@ export class DuelSim {
     const d = d0 - this.span;
     const e = this.e, list: [ActKind, number][] = [];
     const seen = this.blind < 0.2;
-    if (alive(e, 'bug') && seen && d < 620) list.push(['speer', 3]);
-    if (seen && d < 470 && (alive(e, 'turmL') || alive(e, 'turmR'))) list.push(['breitseite', d < 320 ? 3 : 1.8]);
+    // treibend kann sie nicht mehr zielen, indem sie sich dreht: nur, was ohnehin in ihre Richtung zeigt
+    const stuck = this.adrift && this.foe.crew, rel0 = Math.abs(wrap(brg - e.ang)), ahead = !stuck || rel0 < 0.45, abeam = !stuck || Math.abs(Math.sin(rel0)) > 0.55;
+    if (alive(e, 'bug') && seen && d < 620 && ahead) list.push(['speer', 3]);
+    if (seen && d < 470 && abeam && (alive(e, 'turmL') || alive(e, 'turmR'))) list.push(['breitseite', d < 320 ? 3 : 1.8]);
     if (this.torpLeft > 0 && d > 200) list.push(['torpedo', seen ? 1.6 : 4]);
     if (this.mark === 'p' && alive(e, 'antrieb') && seen && d > 230 && d < 560 && (this.sureT > 0 || this.mood === 'gereizt' || e.hull < e.hullMax * 0.5)) list.push(['rammen', this.sureT > 0 ? 4 : 0.9]);
     if (this.foe.beam) { list.length = 0; if (alive(e, 'bug') && seen) { if (d < 540) list.push(['strahl', 3]); if (d < 430) list.push(['schere', 2.2]); } }
@@ -2037,7 +2006,7 @@ export class DuelSim {
   }
 
   private runAct(dt: number, d: number, brg: number): void {
-    const e = this.e, p = this.prey, a = this.act, eng = alive(e, 'antrieb') ? 1 : this.tied ? 0.12 : 0.3;
+    const e = this.e, p = this.prey, a = this.act, eng = alive(e, 'antrieb') ? 1 : this.foe.crew ? 0 : 0.3;
     if (!a) { this.set('erholen'); return; }
     if (!a.run) {
       // Ankündigung: Schiff und Rohre richten sich ein; ein schwerer Treffer bringt sie aus dem Tritt

@@ -63,6 +63,22 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Entern von Hand, gefährlicher an Bord
+**Was:** Autopilot, Enterseile, Wegweiser und Balken sind wieder weg. Fliegt der Antrieb des Gegners auseinander, ist es nicht zu
+übersehen: drei Schläge am Heck, Druckwelle, Zeitlupe, „ANTRIEB ZERSTÖRT“, danach Qualm und Lichtbögen, solange er treibt. Er
+kann dann weder drehen noch ausweichen, ein Loch im Schild bleibt offen. Neben dem Rumpf sind zwei Enterbereiche an den Ecken
+markiert. Wer selbst hineinfliegt und Fahrt herausnimmt, bekommt „Entern“ (jetzt in der Tastenreihe). Frist bis zum Notantrieb
+60, 52, 44, 36, 30 s; kurz davor stottern die Düsen. An Bord wehrt sich die Besatzung: Je heiler die Hülle, desto mehr der elf
+Leute fallen, bei drei wird das Kommando hinausgeworfen. Zwei Entscheidungen: mit Gewalt (schnell, kostet Leute) oder
+vorsichtig (dauert länger, ihre Türme feuern weiter).
+**Warum:** Nutzer: „Ich will nicht zu viele Hilfen. Es soll ein Erfolgserlebnis sein.“ Der Balken verdeckte das Bild.
+**Weg:** Gegenwehr je 40 Kommandos auf Stufe 3 ausgezählt (Brücke, mit Gewalt): bei voller Hülle 14 Erfolge, bei halber 38, bei einem
+Fünftel 40. Erster Ansatz mit 60 % mehr Gegenwehr ließ bei voller Hülle niemanden durch. Testspieler von Hand geflogen, 16
+Gefechte, Stufe 3: Dragon und Cobra gegen Richtmaß entern je 11 (vorher mit Autopilot 15), Waran gegen Senkblei 15. Der Waran braucht einen
+tieferen Bereich, sonst stößt sein langer Bug an, bevor er drin ist. Gelöscht: `duelRoute.ts`.
+**Gelernt:** Verständlich machen heißt zeigen, was passiert ist, nicht das Fliegen abnehmen. Erst die Rückmeldung stärken, dann
+über Hilfen nachdenken.
+
 ## 2026-12-23 – Entern ein wenig schwerer
 **Was:** Der Antrieb hält länger, und nach seinem Ausfall läuft eine Frist: Einmal je Gefecht bringt die Maschine drüben den
 Notantrieb in Gang (Stufe 1 bis 5: 45, 36, 28, 22, 18 s). Der Balken im Knopf „Anlegen“ zeigt die Zeit. Während des
