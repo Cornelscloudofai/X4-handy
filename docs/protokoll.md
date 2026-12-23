@@ -63,6 +63,25 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Entern verständlich und machbar
+**Was:** Unten in der Mitte steht jetzt ein Wegweiser mit drei Schritten: „Antrieb ins Ziel“ (Zielhilfe und Türme halten auf
+den Antrieb am Heck), „Seite öffnen“, „Anlegen“. Fällt der Antrieb aus, treibt der Gegner und dreht sich nicht mehr weg.
+„Anlegen“ fliegt das Schiff selbst längsseits, auf den letzten Metern ziehen Enterseile; der Liegeplatz ist als Umriss
+zu sehen. Danach kommt die Frage nach Ziel und Kommando von allein. Die Besatzung sagt, warum es vorher nicht geht.
+**Warum:** Nutzer: „sehr schwer einzuleiten … Der Gegner scheint sich die ganze Zeit wegzudrehen“. Er hatte recht: Solange
+der Antrieb läuft, hält jeder Gegner Abstand und dreht die volle Seite zu, auch danach noch mit Viertelkraft. Dass der
+Antrieb zuerst ausfallen muss, stand nur in der Hilfe.
+**Weg:** Gemessen mit dem Testspieler, 16 Gefechte, Stufe 3, Antrieb als Ziel, geentert vorher → nachher: Dragon gegen Richtmaß
+3 → 16, Cobra gegen Richtmaß 6 → 16, Waran gegen Senkblei 0 → 16. Das Gefecht wird damit kürzer (Dragon 172 → 118 s). Ohne
+angesagtes Ziel fällt der Antrieb wie bisher selten aus (2 von 16). Treffer abseits des Antriebs zählen beim angesagten Ziel
+nur zu 55 %, mit vollem Anteil war es zu schnell vorbei (98 s). Anlegen erst mit festen Wegpunkten um Bug und Heck, dann mit
+Ausweichwinkeln: beides blieb an Wracks hängen. Jetzt sucht `duelRoute.ts` den Weg über ein Raster. Der gehaltene linke Stick
+bricht das Anlegen nicht ab, erst ein neuer Griff, sonst wäre es mit zwei Sticks sofort wieder vorbei. Notantrieb nach 20
+statt 14 s und nie während des Anlegens.
+**Nebenbei behoben:** Um jedes Wrack lag für große Schiffe eine unsichtbare Schale, in der der Waran hängen blieb: Aus der Entfernung
+rechnete `wreckGap` mit dem Umkreis, nah dran mit der Form. Beim Wegdrücken zählt jetzt immer die Form.
+**Gelernt:** Eine Taste, die erst erscheint, wenn alles erfüllt ist, erklärt nichts. Den Weg dorthin zeigen, von Anfang an.
+
 ## 2026-12-23 – Funk im Gefecht klein und durchscheinend
 **Was:** Im laufenden Schweren Gefecht steht ein Funkspruch nur noch als schmale Zeile links oben (kleines Gesicht, Vorname, höchstens zwei Zeilen,
 kein Kasten), etwa ein Drittel der bisherigen Fläche. Lange Sprüche blättern weiter. Fliegt etwas darunter, sinkt die Deckkraft auf die Hälfte.

@@ -134,9 +134,10 @@ export function makeWreck(x: number, y: number, r: () => number): Wreck {
 }
 
 /** Abstand eines Punkts zur sichtbaren Hülle des Wracks (0 = darauf bzw. darin); ohne Bild: Kreis */
-export function wreckGap(w: Wreck, x: number, y: number): number {
+export function wreckGap(w: Wreck, x: number, y: number, exact = false): number {
   const dx = x - w.x, dy = y - w.y, d = Math.hypot(dx, dy);
-  if (d > w.size * 0.75) return d - w.size * 0.5;
+  // aus der Entfernung reicht der Umkreis; für große Schiffe (exact) zählt auch dort die Form, sonst hängt um das Wrack eine unsichtbare Schale
+  if (d > w.size * 0.75 && !exact) return d - w.size * 0.5;
   const m = mask(w);
   if (!m) return Math.max(0, d - w.size * 0.32);
   const c = Math.cos(-w.rot), s = Math.sin(-w.rot), [sw, sh] = dims(w);
@@ -180,10 +181,10 @@ export function wreckAt(wrecks: Wreck[], x: number, y: number, pad = 0): Wreck |
 export function pushOut(wrecks: Wreck[], x: number, y: number, vx: number, vy: number, r: number): { x: number; y: number; vx: number; vy: number } | null {
   for (const w of wrecks) {
     if (w.ghost || Math.hypot(x - w.x, y - w.y) > w.size * 0.75 + r) continue;
-    const g = wreckGap(w, x, y);
+    const g = wreckGap(w, x, y, true);
     if (g >= r) continue;
     // Richtung nach außen aus dem Abstandsgefälle (nahe der Mitte: vom Mittelpunkt weg)
-    const e = 4, gx = wreckGap(w, x + e, y) - wreckGap(w, x - e, y), gy = wreckGap(w, x, y + e) - wreckGap(w, x, y - e);
+    const e = 4, gx = wreckGap(w, x + e, y, true) - wreckGap(w, x - e, y, true), gy = wreckGap(w, x, y + e, true) - wreckGap(w, x, y - e, true);
     let nx = gx, ny = gy, l = Math.hypot(nx, ny);
     if (l < 1e-3) { nx = x - w.x; ny = y - w.y; l = Math.hypot(nx, ny) || 1; }
     nx /= l; ny /= l;

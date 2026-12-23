@@ -52,7 +52,7 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 
 1. **Sie liest dich:** Ausweichseite, Finten, Gedächtnis über Gefechte hinweg. Gebaut.
 2. **Entern:** Sind Antrieb und Schildseite ausgefallen, anlegen und ein Kommando übersetzen: Brücke (Übergabe), Generator
-   oder Datenkern (Spur zur Hegemonie). Der eigene Rumpf liegt solange still. Verbindet sich mit der Kampagne.
+   oder Datenkern (Spur zur Hegemonie). Der eigene Rumpf liegt solange still. Wegweiser in drei Schritten (`boardStep`), „Anlegen“ fliegt selbst (`steerDock`, Weg in `duelRoute.ts`). Verbindet sich mit der Kampagne.
 3. **Eigene Besatzung:** vier Leute mit Namen an Geschützen, Maschine, Steuer, Funk. Ein Rumpftreffer kann jemanden
    ausfallen lassen; wer bleibt, wird besser. Notreparatur heißt dann: wen schickst du hin?
 4. **Munition für die Salve:** Plasma (Schild), Panzerbrecher (Rumpf, schwach gegen Schild), Ionen (System setzt aus).

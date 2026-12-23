@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alive, BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, toWorld, type DEvent, type DInput } from '../src/minigames/duelSim';
+import { alive, BREAK_DMG, DuelSim, RELOAD_T, facing, shipStick, sideAt, sysOf, toWorld, wrap, type DEvent, type DInput } from '../src/minigames/duelSim';
 import { NEW_CREW as CREW, crewAfter } from '../src/minigames/duelCrew';
 import { DEFAULT_GEAR, FISH, GUNS, GUN_IDS, MIS_IDS, TURS, TUR_IDS, duelGear, gunsFor, homeK, tursFor, type GunId } from '../src/minigames/duelGear';
 import { NO_PAST, remember } from '../src/minigames/duelMemory';
@@ -327,7 +327,7 @@ describe('Schweres Gefecht', () => {
     const n = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { scene: 'tor' }), slow = new DuelSim(3, 7, NO_PAST, DEFAULT_GEAR, { scene: 'tor' });
     sysOf(slow.e, 'antrieb').hp *= 0.3; run(n, 12); run(slow, 12); expect(slow.e.y).toBeGreaterThan(n.e.y + 150);
     sysOf(n.e, 'antrieb').hp = 0; run(n, 1); expect([n.gate, n.through, n.over]).toEqual([null, false, false]);
-    run(n, 16); expect(alive(n.e, 'antrieb')).toBe(true);
+    run(n, 21); expect(alive(n.e, 'antrieb')).toBe(true);
   });
 
   it('auch ein ungeübter Spieler hält sie auf Stufe 3 meist vor dem Tor auf, ohne Störrakete', () => {
@@ -559,6 +559,26 @@ describe('Schweres Gefecht', () => {
     const s = beside(); s.startBoard(); s.answer(0); s.answer(0); run(s, 1);
     expect(s.dodge(1, 0)).toBe(true);
     expect(s.board).toBeNull(); expect(s.mode).toBe('taumeln');
+  });
+
+  it('Entern, Schritt für Schritt: Antrieb ins Ziel, sie treibt, „Anlegen“ fliegt selbst längsseits und fragt nach dem Kommando', () => {
+    const s = setup(); s.open = true; s.mode = 'lauern'; s.cover = []; s.p.shield = [9e9, 9e9, 9e9, 9e9]; s.e.x = 330; s.e.y = 0; s.e.ang = Math.PI / 2;
+    expect(s.boardStep).toBe('ziel'); expect(s.tie()).toBe(false);
+    s.command({ kind: 'system', sys: 'antrieb', note: '' }); expect(s.boardStep).toBe('antrieb');
+    sysOf(s.e, 'antrieb').hp = 0; run(s, 0.1); expect(s.boardStep).toBe('seite');
+    // die abgewandte Seite ist offen: Liegeplatz liegt dort, der Weg führt um den Rumpf
+    const away = facing(s.e, 2 * s.e.x - s.p.x, s.e.y) as 1 | 3; s.e.shield[away] = 0;
+    expect(s.boardStep).toBe('anlegen'); expect(s.tie()).toBe(true); expect(s.berth().sd).toBe(away === 1 ? 1 : -1);
+    const from = s.p.x; let turned = 0;
+    for (let i = 0; i < 60 * 25 && !s.ask; i++) { s.e.shield[away] = 0; const w = s.e.ang; s.update(1 / 60, still); turned = Math.max(turned, Math.abs(wrap(s.e.ang - w)) * 60); }
+    expect(s.ask?.id).toBe('entern'); expect(s.p.x).toBeGreaterThan(from + 300); expect(turned).toBeLessThan(0.5);
+    s.answer(0); s.answer(0); expect(s.mode).toBe('geentert');
+  });
+  it('Anlegen: der gehaltene Stick stört nicht, erst ein neuer Griff übernimmt; nochmal antippen bricht ab; ihr Antrieb kommt solange nicht zurück', () => {
+    const near = (): DuelSim => { const s = setup(); s.open = true; s.mode = 'lauern'; s.cover = []; s.p.shield = [9e9, 9e9, 9e9, 9e9]; s.e.x = 700; s.e.y = 0; s.e.ang = Math.PI / 2; sysOf(s.e, 'antrieb').off = 1; s.e.shield = [0, 0, 0, 0]; s.e.down = [0, 0, 0, 0]; return s; };
+    const push = { ...still, mx: -1 }, s = near(); s.tie(); run(s, 2, push); expect(s.tied).toBe(true); expect(alive(s.e, 'antrieb')).toBe(false);
+    run(s, 0.2); run(s, 0.5, push); expect(s.tied).toBe(false);
+    const q = near(); q.tie(); expect(q.tie()).toBe(true); expect(q.tied).toBe(false); run(q, 2.5); expect(alive(q.e, 'antrieb')).toBe(true);
   });
 
   it('Wracks: eine Salve setzt sie in Bewegung, sie treffen wie ein Rammstoß', () => {
