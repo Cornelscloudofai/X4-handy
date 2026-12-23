@@ -19,6 +19,7 @@ import { FOES, GROUP, canScene, oddsOf, squadOf, type FoeId, type Group } from '
 import { NO_PAST, type DuelPast } from '../minigames/duelMemory';
 import type { DuelShipId } from '../minigames/duelShip';
 import type { SysId } from '../minigames/duelSim';
+import type { TaleId } from '../data/tales';
 import type { DuelReport, DuelWorld } from '../minigames/duelWorld';
 import { FIGHT_R, addWreck, hostileHp, hullOf, shipDown } from './battle';
 import { addWare, freeUnits } from './economy';
@@ -42,6 +43,7 @@ export interface Big {
   /** Zeit bis zur nächsten Handlung (s) */ tick: number;
   /** kassiert oder beschlagnahmt: Wert in Credits und Ware */ took: number; goods: Record<string, number>; hits: number;
   /** wann ein Schiff zuletzt dran war */ seen: Record<string, number>;
+  /** Folgen der Szene: Messung geblendet (halbes Tempo), Kopfgeld (Faktor) */ slow?: boolean; purse?: number;
   /** die eigenen Kapitäne dürfen angreifen */ free?: boolean; /** eigene Schiffe sind in Schussweite (Meldung schon erfolgt) */ met?: boolean;
 }
 export interface HeavyState {
@@ -50,7 +52,10 @@ export interface HeavyState {
   /** Besatzung und Gedächtnis der Richtmaß im großen Spiel (der Simulator hat seine eigene) */ past: DuelPast;
   /** wer uns etwas schuldet */ debts: PrizeId[];
   /** bis dahin lässt er sich nicht blicken */ away: Partial<Record<FoeId, number>>;
+  /** Erzählung: was noch zu sehen ist, was schon lief (mit Zeitpunkt und Lage), was gewählt wurde */ tale?: TaleState;
 }
+export interface TaleSeen { t: number; station: string; name: string; work: number }
+export interface TaleState { queue: { id: TaleId; s: TaleSeen }[]; seen: Partial<Record<TaleId, TaleSeen>>; picks: Partial<Record<TaleId, string>> }
 
 /** Zeit bis zum ersten Großschiff und danach zwischen zweien (s Spielzeit) */
 export const FIRST_BIG = 40 * 60;
@@ -109,6 +114,42 @@ export function sleepBigs<T>(state: GameState, seconds: number, run: () => T): T
     asleep = false; const v = heavyState(state); v.next += seconds; if (v.due) v.due.at += seconds;
     for (const h of bigs(state)) { h.until += seconds; for (const k in h.big!.seen) h.big!.seen[k] += seconds; }
   }
+}
+
+// ---------- Erzählung ----------
+
+export function taleState(state: GameState): TaleState { return (heavyState(state).tale ??= { queue: [], seen: {}, picks: {} }); }
+/** Teil der Geschichte vormerken: jeder läuft höchstens einmal, die Oberfläche spielt ihn ab, sobald nichts offen ist */
+function tell(state: GameState, id: TaleId, h: Hostile): void {
+  const t = taleState(state), st = stationById(state, h.big!.at.station ?? '') ?? state.stations[0];
+  if (!st || t.seen[id] || t.queue.some((q) => q.id === id)) return;
+  t.queue.push({ id, s: { t: state.time, station: st.id, name: st.name, work: h.big!.work } });
+}
+/** nächster Teil; gilt damit als gesehen */
+export function takeTale(state: GameState): { id: TaleId; s: TaleSeen } | null {
+  const t = heavyState(state).tale, q = t?.queue.shift(); if (!t || !q) return null;
+  t.seen[q.id] = q.s; return q;
+}
+/** Wahl in einer Szene: gilt einmal und wirkt auf das Spiel. Liefert den Satz für die Meldung */
+export function talePick(state: GameState, id: TaleId, pick: string): string {
+  const t = taleState(state), v = heavyState(state); if (t.picks[id]) return '';
+  t.picks[id] = pick;
+  const h = bigs(state).find((q) => q.big!.id === 'richtmass'), b = h?.big, st = stationById(state, t.seen[id]?.station ?? '') ?? state.stations[0];
+  if (id === 'messung' && b) {
+    if (pick === 'anruf') { b.purse = 1.5; b.work = Math.min(0.95, b.work + 0.1); return 'Kerra zahlt für die Richtmaß das Anderthalbfache.'; }
+    if (pick === 'blenden') { b.slow = true; b.wing[0] += 2; return 'Die Vermessung dauert doppelt so lange. Zwei Jäger decken die Richtmaß.'; }
+    b.scars = [...new Set<SysId>([...b.scars, 'schild'])]; return 'Der Takt ihres Schildgenerators ist bekannt.';
+  }
+  if (id === 'gemessen') {
+    if (pick === 'schweissen') return 'Die Lagertore sind zu. Die Senkblei bekommt nur halb so viel.';
+    if (st) for (let i = 1; i <= 2; i++) { const s = newShip(state, 'mamba', st); s.name = `Zhin ${i}`; state.ships.push(s); }
+    return `Zhin 1 und Zhin 2 warten bei ${st?.name ?? 'der Station'}.`;
+  }
+  if (id === 'aufgehalten') {
+    if (pick === 'antworten') { if (st) v.due = { at: state.time + 8 * 3600, station: st.id }; return 'HG-1 schickt jemanden nachsehen.'; }
+    v.away.richtmass = Math.max(v.away.richtmass ?? 0, state.time + 16 * 3600); return 'HG-1 sucht die Richtmaß.';
+  }
+  return '';
 }
 
 // ---------- Auftauchen ----------
@@ -268,7 +309,7 @@ function act(state: GameState, h: Hostile, dt: number): void {
       surveyDone(state, h); hostileState(state).list.splice(hostileState(state).list.indexOf(h), 1); return;
     }
     if (!st) { sendAway(h); return; }
-    h.heading = Math.atan2(st.z - h.z, st.x - h.x); b.work = Math.min(1, b.work + dt / SURVEY);
+    h.heading = Math.atan2(st.z - h.z, st.x - h.x); b.work = Math.min(1, b.work + (dt / SURVEY) * (b.slow ? 0.5 : 1));
     if (b.work < 1) return;
     b.run = true; leaveBy(h); normalSpeed(state);
     log(state, `Die Richtmaß hat ${st.name} vermessen und nimmt Kurs auf das nächste Tor. Kommt sie durch, sind die Daten weg.`, 'warn', true, linkOf(h));
@@ -277,8 +318,8 @@ function act(state: GameState, h: Hostile, dt: number): void {
     h.heading = Math.atan2(st.z - h.z, st.x - h.x);
     if (b.tick > 0) return;
     b.tick = 20 * 60;
-    const top = Object.entries(st.inventory).filter(([w, n]) => n >= 20 && WARES[w]).sort((p, q) => value(q[0], q[1]) - value(p[0], p[1])).slice(0, 2), txt: string[] = [];
-    for (const [w, n] of top) { const k = Math.floor(n * SEIZE); if (!k) continue; addWare(st, w, -k); b.goods[w] = (b.goods[w] ?? 0) + k; b.took += value(w, k); txt.push(`${k.toLocaleString('de-DE')} ${WARES[w].name}`); }
+    const v = heavyState(state), top = Object.entries(st.inventory).filter(([w, n]) => n >= 20 && WARES[w]).sort((p, q) => value(q[0], q[1]) - value(p[0], p[1])).slice(0, 2), txt: string[] = [];
+    for (const [w, n] of top) { const k = Math.floor(n * SEIZE * (v.tale?.picks.gemessen === 'schweissen' ? 0.5 : 1)); if (!k) continue; addWare(st, w, -k); b.goods[w] = (b.goods[w] ?? 0) + k; b.took += value(w, k); txt.push(`${k.toLocaleString('de-DE')} ${WARES[w].name}`); }
     if (txt.length) { b.hits++; log(state, `Senkblei beschlagnahmt in ${st.name}: ${txt.join(' und ')}. Eine Quittung liegt bei.`, 'bad', true, linkOf(h)); }
   }
 }
@@ -286,6 +327,7 @@ function act(state: GameState, h: Hostile, dt: number): void {
 function surveyDone(state: GameState, h: Hostile): void {
   const v = heavyState(state), st = stationById(state, h.big!.at.station ?? ''); if (!st) return;
   v.due = { at: state.time + (2 + 2 * hash(h.id, state.seed)) * 3600, station: st.id };
+  tell(state, 'gemessen', h);
   log(state, `Die Richtmaß ist mit den Maßen von ${st.name} durchs Tor. Auf Kanal 9 fällt zum ersten Mal ein anderer Name: Senkblei.`, 'bad', true, { kind: 'station', id: st.id });
 }
 
@@ -305,6 +347,7 @@ export function stepBig(state: GameState, h: Hostile, dt: number): void {
     moveAlong(h, BIG_SPEED[b.id], dt);
     if (h.path.length) return;
     h.phase = 'attack'; b.tick = b.id === 'senkblei' ? 6 * 60 : 0;
+    if (b.id === 'richtmass') tell(state, 'messung', h); else if (b.id === 'senkblei') tell(state, 'depot', h);
     const st = stationById(state, b.at.station ?? '')?.name ?? '';
     log(state, { rate: `Kantor liegt vor ${spot(b.at, 'dem')}. Jeder Frachter zahlt, solange er dort liegt.`, xenon: `Der Xenon P sucht in ${secName(h.sector)} nach Zielen.`, khaak: 'Die Kha’ak-Korvette liegt im Feld. Der Vorrat schwindet, solange sie dort ist.', richtmass: `Die Richtmaß liegt fünfzehn Kilometer vor ${st} und tastet sie mit Messstrahlen ab.`, senkblei: `Die Senkblei liegt vor ${st}. In sechs Minuten holt sie die erste Ladung.` }[b.id], 'warn', true, linkOf(h));
     return;
@@ -390,11 +433,12 @@ function recover(state: GameState, h: Hostile): [string, string][] {
   return out;
 }
 function drop(state: GameState, h: Hostile): void { const l = hostileState(state).list, i = l.indexOf(h); if (i >= 0) l.splice(i, 1); h.fighting = false; }
-export function bountyOf(h: Hostile): number { return Math.round((BIG_BOUNTY[h.big!.id] * (1 + 0.2 * (h.big!.level - 1))) / 1000) * 1000; }
+export function bountyOf(h: Hostile): number { return Math.round((BIG_BOUNTY[h.big!.id] * (h.big!.purse ?? 1) * (1 + 0.2 * (h.big!.level - 1))) / 1000) * 1000; }
 /** besiegt: Kopfgeld, Dank der Familie, Rückgabe */
 function beaten(state: GameState, h: Hostile, share: number): [string, string][] {
   const v = heavyState(state), n = Math.round(bountyOf(h) * share), fac = SECTOR_MAP[h.sector]?.faction, out: [string, string][] = [];
   v.won++;
+  if (h.big!.id === 'richtmass') tell(state, 'aufgehalten', h); else if (h.big!.id === 'senkblei') tell(state, 'depotfrei', h);
   if (n) { book(state, n, 'reward', `Kopfgeld: ${bigName(h.big!.id)}`, { kind: 'sector', id: h.sector }); out.push(['Kopfgeld', cr(n)]); }
   if (fac && state.rep[fac] < 30) { state.rep[fac] = Math.min(30, state.rep[fac] + 1); out.push(['Ruf', `+1 in ${secName(h.sector)}`]); }
   return [...out, ...recover(state, h)];
@@ -442,7 +486,7 @@ export function settleBig(state: GameState, id: number, ids: { me: string; ally?
   if (r.through || r.how === 'entkommen') {
     drop(state, h);
     if (b.id === 'richtmass' && b.run) { surveyDone(state, h); out.push(['Die Maße deiner Station', 'sind mit ihr entkommen. Die Senkblei wird kommen']); }
-    else { v.won++; v.away[b.id] = state.time + 6 * 3600; if (b.id === 'richtmass') out.push(['Vermessung', `bei ${Math.round(b.work * 100)} % abgebrochen, die Daten sind wertlos`]); else if (b.took && b.id === 'rate') out.push(['Zollkasse', `${cr(b.took)} sind mit ihm weg`]); log(state, `${theBig(b.id, true)} ist aus ${S} geflohen.`, 'good', true, { kind: 'sector', id: h.sector }); }
+    else { v.won++; v.away[b.id] = state.time + 6 * 3600; if (b.id === 'richtmass') { tell(state, 'abgebrochen', h); out.push(['Vermessung', `bei ${Math.round(b.work * 100)} % abgebrochen, die Daten sind wertlos`]); } else if (b.took && b.id === 'rate') out.push(['Zollkasse', `${cr(b.took)} sind mit ihm weg`]); log(state, `${theBig(b.id, true)} ist aus ${S} geflohen.`, 'good', true, { kind: 'sector', id: h.sector }); }
   } else if (r.how === 'loesegeld') {
     drop(state, h); v.won++; v.away.rate = state.time + 8 * 3600; const n = 25_000 * b.level;
     book(state, n, 'reward', 'Lösegeld von Bo Kantor', { kind: 'sector', id: h.sector }); out.push(['Lösegeld', cr(n)], ...recover(state, h));

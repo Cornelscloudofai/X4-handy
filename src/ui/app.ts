@@ -16,7 +16,7 @@ import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
 import { GUNS, duelGear, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
-import { bigById, duelWorld, freeFire, heavyState, payOff, spawnBig } from '../engine/heavy';
+import { bigById, bigs, takeTale, talePick, taleState, type TaleSeen, duelWorld, freeFire, heavyState, payOff, spawnBig } from '../engine/heavy';
 import { setFilmOff } from '../minigames/duelFilm';
 import { GRADE, PARTS, salvage, togglePart, type PartId } from '../minigames/duelLoot';
 import { mendPrize, scrapPrize, setCaptain, setSail, type PrizeId } from '../minigames/duelFleet';
@@ -48,7 +48,9 @@ import { initInstall, installApp } from './install';
 import { openFeedback } from './feedback';
 import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstStep } from './intro';
 import { initFullscreen, toggleFullscreen } from './fullscreen';
-import { playScene } from './scene';
+import { playScene, sceneActive, sceneShot } from './scene';
+import { tale, type TaleCtx, type TaleId } from '../data/tales';
+import { coreBoxes, moduleShape, placedModules, tubeCurve } from '../render/stationLayout';
 import { cineActive, cineAfterDraw, cineInit, cineStart, cineStop, cineTick } from './cine';
 import { hideMapFx } from '../render/effects';
 import { litEnabled, setLitEnabled } from '../render/litBake';
@@ -243,7 +245,7 @@ export function start(): void {
   fitSector();
   // Zugriff für automatisierte Tests
   (window as unknown as { __audio: unknown }).__audio = { names: SOUND_DEMO.map((x) => x[0]), render: (i: number, sec: number) => renderOffline(SOUND_DEMO[i][1], sec), meterPeak, ready: () => preloadSamples(new OfflineAudioContext(2, 1, 44100)), mood: (i: number, sec: number) => renderMood(i, sec) };
-  (window as unknown as { __game: unknown }).__game = { get state() { return state; }, cam, galaxyCam, ui, refresh, step: (sec: number) => step(state, sec), actions: A, yard: Y, claim: () => claimMission(state), discover: (id: string) => discover(state, id), openPanel, gotoSector, renderer, setSimGear, heavy: { spawnBig, heavyState }, newShip: (cls: string) => { const s = newShip(state, cls, state.stations[0]); state.ships.push(s); return s; } };
+  (window as unknown as { __game: unknown }).__game = { get state() { return state; }, cam, galaxyCam, ui, refresh, step: (sec: number) => step(state, sec), actions: A, yard: Y, claim: () => claimMission(state), discover: (id: string) => discover(state, id), openPanel, gotoSector, renderer, setSimGear, heavy: { spawnBig, heavyState, taleState }, newShip: (cls: string) => { const s = newShip(state, cls, state.stations[0]); state.ships.push(s); return s; } };
   requestAnimationFrame(frame);
   // Intro beim echten Start (App-Version): Startschirm und Trailer, danach Karrierewahl bzw. Karte mit Titelmusik
   if (startScreenDue()) {
@@ -336,10 +338,12 @@ function frame(now: number): void {
   // Stationsbrummen: je näher herangezoomt, desto deutlicher
   const nearV = ui.view === 'sector' ? Math.max(0, Math.min(1, (cam.zoom / (cam.fitZoom || 1) - 3) / 10)) : 0;
   if (Math.abs(nearV - lastNear) > 0.03) { lastNear = nearV; setNear(nearV); }
-  if (!ui.paused && !(ui.modal && (ui.modal.type === 'welcome' || ui.modal.type === 'offline'))) step(state, dt * state.speed);
+  if (!ui.paused && !(ui.modal && (ui.modal.type === 'welcome' || ui.modal.type === 'offline')) && !sceneActive()) step(state, dt * state.speed);
+  runTales();
   cinePos = cineTick(dt);
   followShip();
   zoomTick(dt);
+  sceneCamera(now);
   const c = ui.view === 'galaxy' ? galaxyCam : cam;
   c.update(dt, ui.view === 'galaxy' ? GALAXY_HEX * 14 : SECTOR_RADIUS * 1.1);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -376,6 +380,42 @@ function frame(now: number): void {
     uiTimer = 0.33;
   }
   requestAnimationFrame(frame);
+}
+
+// ---------- Erzählung ----------
+
+/** Lage für eine Szene der Hegemonie: Station, Uhrzeit, Kamerapunkte und Bauzeichnung aus dem laufenden Spiel */
+function taleCtx(id: TaleId, s: TaleSeen): TaleCtx {
+  const st = stationById(state, s.station), t = taleState(state), big = bigs(state).find((h) => h.big!.id === (id === 'depot' ? 'senkblei' : 'richtmass')), parts = st ? placedModules(st) : [];
+  return {
+    station: st?.name ?? s.name, sector: SECTOR_MAP[st?.sector ?? '']?.name ?? 'Familie Zhin', clock: fmtClock(s.t), mods: parts.length || 1, funk: heavyState(state).past.crew.mates[3].name, work: s.work, first: t.picks.messung, help: t.picks.gemessen,
+    ...(st ? { home: { sector: st.sector, x: st.x, z: st.z } } : {}), ...(big && st && big.sector === st.sector ? { foe: { sector: big.sector, x: big.x, z: big.z } } : {}),
+    plan: [...(st ? coreBoxes(st.id).map((q) => ({ ...q, c: 0, dock: false, core: true })) : []), ...parts.map(({ m, p }) => { const q = moduleShape(MODULE_MAP[m.def]); return { x: p.x, y: p.y, ang: p.ang, c: q.c, a: q.a, b: q.b, dock: MODULE_MAP[m.def]?.kind === 'dock', tube: tubeCurve(p, MODULE_MAP[m.def]) ?? undefined }; })],
+  };
+}
+function playTale(id: TaleId, s: TaleSeen, live: boolean): void {
+  ui.modal = null; ui.panel = null; ui.selection = null; ui.follow = undefined; refresh();
+  let msg = '';
+  playScene(tale(id, taleCtx(id, s)), () => {
+    if (msg) toast(msg, 'info');
+    // danach gleich zur Lage: jetzt wird entschieden, wer hinfliegt
+    const h = live && (id === 'messung' || id === 'depot') ? bigs(state).find((q) => q.big!.id === (id === 'depot' ? 'senkblei' : 'richtmass')) : undefined;
+    const st = stationById(state, s.station);
+    if (h) { focusOn(h.x, h.z, h.sector); ui.modal = { type: 'heavy', id: h.id }; } else if (st) focusOn(st.x, st.z, st.sector);
+    if (live) save();
+    refresh();
+  }, live ? (pick) => { msg = talePick(state, id, pick) || msg; } : undefined);
+}
+/** Vorgemerkte Szene abspielen, sobald nichts anderes offen ist */
+function runTales(): void {
+  if (!state.heavy?.tale?.queue.length || sceneActive() || ui.modal || ui.panel || ui.placing || ui.order || cineActive() || pointerInUI || document.getElementById('intro') || document.getElementById('reveal')) return;
+  const q = takeTale(state); if (q) playTale(q.id, q.s, true);
+}
+/** Kamerafahrt einer Szene: führt die Karte, solange die Szene sie zeigt */
+function sceneCamera(now: number): void {
+  const p = sceneShot(now); if (!p) { if (ui.cine && !cineActive()) ui.cine = false; return; }
+  ui.view = 'sector'; ui.sector = p.sector; ui.cine = true;
+  cam.followPos = null; cam.cancelFlight(); cam.vx = cam.vz = 0; cam.x = p.x; cam.z = p.z; cam.zoom = Math.max(cam.minZoom, Math.min(cam.maxZoom, p.zoom * Math.max(0.8, Math.min(1.6, Math.min(cam.w, cam.h) / 390))));
 }
 
 /** Kamera bleibt auf dem verfolgten Schiff – auch über Sprungtore; Verschieben der Karte beendet das Folgen */
@@ -1473,7 +1513,7 @@ function onClick(e: MouseEvent): void {
       case 'follow-stop': ui.follow = undefined; cam.followPos = null; refresh(); break;
       case 'follow': ui.follow = d.id; if (ui.panel) ui.panel = null; refresh(); break;
       case 'cine': if (d.id) cineStart(d.id); break;
-      case 'scene': if (d.id) playScene(d.id); break;
+      case 'scene': if (d.id?.startsWith('tale:')) { const id = d.id.slice(5) as TaleId, s = taleState(state).seen[id]; if (s) playTale(id, s, false); } else if (d.id) playScene(d.id); break;
       case 'focus': {
         const kind = d.kind, id = d.id!;
         if (kind === 'station') { const st = stationById(state, id); if (st) { focusOn(st.x, st.z, st.sector); ui.selection = { kind: 'station', id }; } }

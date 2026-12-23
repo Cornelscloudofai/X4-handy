@@ -7,7 +7,8 @@ import { INCIDENT_CHAPTER, pauseIncidents } from '../src/engine/incidents';
 import { hostileState, stepHostiles, type Hostile } from '../src/engine/hostiles';
 import { fightersAt, repairAtHome, stepBattles, wrecksOf } from '../src/engine/battle';
 import { catchUp } from '../src/engine/sim';
-import { SURVEY, bigDoing, bigs, bindWings, duelWorld, freeFire, heavyState, payOff, ransomOf, spawnBig, stepBigSpawn } from '../src/engine/heavy';
+import { SURVEY, bigDoing, bigs, bindWings, duelWorld, freeFire, heavyState, payOff, ransomOf, spawnBig, stepBigSpawn, takeTale, talePick, taleState, bountyOf } from '../src/engine/heavy';
+import { TALE_NAME, tale, type TaleCtx, type TaleId } from '../src/data/tales';
 import { NO_PAST } from '../src/minigames/duelMemory';
 import type { DuelReport } from '../src/minigames/duelWorld';
 import type { FoeId } from '../src/minigames/duelFoe';
@@ -128,6 +129,30 @@ describe('Großschiffe auf der Karte', () => {
   it('Abwesenheit: ein Großschiff ruht, seine Frist verschiebt sich', () => {
     const { s } = setup(); const h = spawnBig(s, 'senkblei', 'zhin')!, st = s.stations[0]; run(s, 600, [], 2); st.modules = []; st.inventory = { hullparts: 1000 }; const until = h.until;
     catchUp(s, 5 * 3600); expect(bigs(s)[0]).toBe(h); expect(h.until).toBe(until + 5 * 3600); expect(h.big!.hits).toBe(0);
+  });
+  it('Erzählung: jeder Teil läuft einmal, zur richtigen Zeit', () => {
+    const { s } = setup(); const h = spawnBig(s, 'richtmass', 'zhin')!; run(s, 400, [], 2);
+    expect(takeTale(s)!.id).toBe('messung'); expect(takeTale(s)).toBeNull();
+    h.big!.work = 1; run(s, 700, [], 2); expect(bigs(s).length).toBe(0); expect(takeTale(s)!.id).toBe('gemessen');
+    const n = s.ships.length; expect(talePick(s, 'gemessen', 'mambas')).toMatch(/Zhin 1/); expect(s.ships.length).toBe(n + 2); expect(talePick(s, 'gemessen', 'mambas')).toBe(''); expect(s.ships.length).toBe(n + 2);
+    s.time = heavyState(s).due!.at + 1; run(s, 600, [], 2); expect(takeTale(s)!.id).toBe('depot');
+    hostileState(s).list = []; const h2 = spawnBig(s, 'richtmass', 'zhin')!; run(s, 400, [], 2); expect(h2.phase).toBe('attack'); expect(takeTale(s)).toBeNull();
+  });
+  it('Wahl in der Szene wirkt: Kopfgeld, Tempo, Schildgenerator, Beschlagnahme, Nachspiel', () => {
+    const go = (pick: string) => { const { s, me } = setup(); const h = spawnBig(s, 'richtmass', 'zhin')!; run(s, 400, [], 2); takeTale(s); talePick(s, 'messung', pick); return { s, me, h }; };
+    expect(bountyOf(go('anruf').h)).toBe(135_000);
+    const b = go('blenden'), w = b.h.big!.work; run(b.s, 600, [], 2); expect(b.h.big!.work - w).toBeCloseTo(600 / SURVEY / 2, 2); expect(b.h.big!.wing[0]).toBe(2);
+    const m = go('mitschreiben'); meet(m.s, m.h, m.me); expect(duelWorld(m.s, m.h, m.me).setup.foeScars).toEqual(['schild']);
+    duelWorld(m.s, m.h, m.me).done(report({ how: 'zerstoert' })); expect(takeTale(m.s)!.id).toBe('aufgehalten'); expect(heavyState(m.s).due).toBeUndefined();
+    talePick(m.s, 'aufgehalten', 'antworten'); expect(heavyState(m.s).due!.at).toBeGreaterThan(m.s.time + 7 * 3600);
+    const q = setup(); taleState(q.s).picks.gemessen = 'schweissen'; q.s.stations[0].inventory = { energycells: 10000 }; spawnBig(q.s, 'senkblei', 'zhin'); run(q.s, 700, [], 2); expect(bigs(q.s)[0].big!.goods.energycells).toBe(400);
+  });
+  it('Texte: jeder Teil lässt sich mit und ohne Schiff auf der Karte bauen, jede Wahl hat eine Folge', () => {
+    const c: TaleCtx = { station: 'Station Alpha', sector: 'Familie Zhin', clock: 'Tag 3 · 14:06', mods: 4, funk: 'Nilai Rhy', work: 0.4, plan: [] };
+    for (const id of Object.keys(TALE_NAME) as TaleId[]) for (const q of [c, { ...c, mods: 31, foe: { sector: 'zhin', x: 1, z: 2 }, home: { sector: 'zhin', x: 5, z: 5 } }]) {
+      const sc = tale(id, q); expect(sc.steps.length).toBeGreaterThan(3); expect(JSON.stringify(sc)).not.toMatch(/undefined|NaN/);
+      for (const st of sc.steps) if (st.kind === 'choice') for (const o of st.options) { const { s } = setup(); if (id === 'messung') spawnBig(s, 'richtmass', 'zhin'); expect(talePick(s, id, o.id!)).not.toBe(''); expect(o.hint).toBeTruthy(); }
+    }
   });
   it('Waran ist zu bauen, Beuteschiffe nicht; ein Beuteschiff wird zu Hause repariert', () => {
     expect(SHIP_CLASSES.some((c) => c.id === 'sturmfregatte')).toBe(true); expect(SHIP_CLASSES.some((c) => c.id.startsWith('beute_'))).toBe(false);

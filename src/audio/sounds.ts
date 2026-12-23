@@ -30,6 +30,17 @@ function tap(): void {
   });
 }
 
+/** Silbe einer Figur: Kerra tief und rau, Sae höher und schneller, die Stimme schmal wie über Funk */
+const SPEAK: Record<string, { f: number; form: number; type: OscillatorType; d: number; gain: number; radio?: boolean }> = { kerra: { f: 118, form: 620, type: 'sawtooth', d: 0.11, gain: 0.05 }, sae: { f: 186, form: 980, type: 'sawtooth', d: 0.075, gain: 0.045 }, stimme: { f: 92, form: 1250, type: 'square', d: 0.1, gain: 0.03, radio: true } };
+function voice(who: string): void {
+  const v = SPEAK[who]; if (!v || !gate('voice', 90)) return;
+  play('ui', { verb: v.radio ? 0.02 : 0.16, gain: 2 }, (g, o, t) => {
+    const flt = g.ctx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = vary(v.form, 0.22); flt.Q.value = v.radio ? 5 : 2.2; flt.connect(o);
+    const f = vary(v.f, 0.1); tone(g, flt, { type: v.type, f, to: f * (Math.random() < 0.3 ? 1.08 : 0.92), t, a: 0.012, d: v.d, gain: v.gain * 4 });
+    if (v.radio) noise(g, o, { t, type: 'bandpass', f: 2100, q: 1.2, a: 0.004, d: v.d, gain: 0.02 });
+  });
+}
+
 /** Öffnen: kurzer Luftzug nach oben und ein heller Zweiklang */
 function open(): void {
   if (!gate('open', 80)) return;
@@ -651,7 +662,7 @@ function place(): void {
 }
 
 export const sfx = {
-  tap, open, close, toggle, deny, tick,
+  tap, voice, open, close, toggle, deny, tick,
   coin, build, buildDone, success, chapter, warn, ping, launch, dock, accept,
   shot, turretShot, heavyShot, heartbeat, radioStatic, flesh, hiveAmb, enemyShot, splitterShot, splitterBurst, missile, missileWarn, hit, zap, kyon, phase, explosion, thunder, shield, hull, alarm, boss, pickup, fail,
   crack, crystal, valve, flow, boost, chime, thrust, place,

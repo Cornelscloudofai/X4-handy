@@ -7,6 +7,7 @@ import { introAvailable, introEnabled } from './intro';
 import { fullscreenSupported, isFullscreen, isStandalone } from './fullscreen';
 import { litEnabled } from '../render/litBake';
 import { camPanelHtml } from '../minigames/camPanel';
+import { TALE_NAME, type TaleId } from '../data/tales';
 import { hasScene as hasStoryScene, sceneList as storySceneList } from './scene';
 import { tunePanel } from '../minigames/tunePanel';
 import { lageBody, zentraleHtml } from './zentrale';
@@ -587,6 +588,9 @@ function sectorGeneral(state: GameState, id: string): string {
     ${taskList(state, id)}`;
 }
 
+/** Knöpfe zum Ausprobieren gibt es nur in der Artifact-Fassung (scripts/artifact-pack.mjs setzt die Klangpakete), nicht auf Netlify */
+const TRY = typeof window !== 'undefined' && '__SOUND_PACKS' in window;
+
 /** Sicherheit des Sektors mit Aufschlüsselung und den Gegnern, die gerade dort sind */
 function securityBox(state: GameState, id: string): string {
   const sec = sectorSecurity(state, id);
@@ -596,8 +600,8 @@ function securityBox(state: GameState, id: string): string {
   return `<div class="box sec-security"><div class="row"><span class="ware-tile" style="--c:${sec.value >= 65 ? '#5ff0d8' : sec.value >= 40 ? '#ffc45e' : '#ff7a66'}">${icon('fighter', 18)}</span>
     <div class="grow"><div class="title">Sicherheit <b class="${tone}">${sec.value}</b> / 100 ${helpBtn('fighters')}</div><div class="sub wrap">${esc(parts)}. Je niedriger, desto öfter tauchen Gegner auf.</div>
     ${foes.length ? `<div class="sub wrap warn-text">${foes.map((h) => esc(hostileText(state, h).title + ': ' + hostileText(state, h).sub)).join('<br>')}</div>` : ''}
-    <button class="linkish" style="margin-top:6px" ${act('test-attack', { id })}>Test: Angriff auslösen (1 min Vorwarnung)</button><br>
-    <button class="linkish" style="margin-top:6px" ${act('test-big', { id })}>Test: Großschiff rufen</button> · <button class="linkish" ${act('test-dragon', { id })}>Test-Dragon dazustellen</button></div></div></div>`;
+    <button class="linkish" style="margin-top:6px" ${act('test-attack', { id })}>Test: Angriff auslösen (1 min Vorwarnung)</button>${TRY ? `<br>
+    <button class="linkish" style="margin-top:6px" ${act('test-big', { id })}>Test: Großschiff rufen</button> · <button class="linkish" ${act('test-dragon', { id })}>Test-Dragon dazustellen</button>` : ''}</div></div></div>`;
 }
 
 /** Karte einer Gegnerrotte: Stärke, Ziel, was zur Abschreckung nötig ist */
@@ -1627,7 +1631,7 @@ function missionsPanel(state: GameState): string {
     story = `<div class="story-card done"><div class="eyebrow">Kampagne abgeschlossen</div><h2>Freies Spiel</h2><p>Die Familien stehen in deiner Schuld. Erweitere dein Imperium und erfülle weiter Aufträge.</p></div>`;
   }
   // Erzählte Szenen zum Ansehen (Entwurf: auch Szenen späterer Kapitel)
-  story += `<div class="section"><h3>Szenen</h3><div class="sc-preview">${storySceneList().map((x) => `<button class="btn outline-teal" ${act('scene', { id: x.id })}>${icon('play', 16)}${esc(x.title)}</button>`).join('')}</div></div>`;
+  story += `<div class="section"><h3>Szenen</h3><div class="sc-preview">${storySceneList().map((x) => `<button class="btn outline-teal" ${act('scene', { id: x.id })}>${icon('play', 16)}${esc(x.title)}</button>`).join('')}${(Object.keys(state.heavy?.tale?.seen ?? {}) as TaleId[]).map((id) => `<button class="btn outline-teal" ${act('scene', { id: `tale:${id}` })}>${icon('play', 16)}${esc(TALE_NAME[id])}</button>`).join('')}</div></div>`;
   const active = state.contracts.filter((c) => c.status === 'active' && !c.story);
   const offers = state.contracts.filter((c) => c.status === 'offer');
   const contractRow = (c: typeof active[number], offer: boolean) => {

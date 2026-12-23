@@ -26,7 +26,7 @@
     Browserprüfungen aus, die die seit dem letzten erfolgreichen Lauf geänderten Dateien betreffen (Zuordnung in
     `scripts/e2e-changed.mjs`; `-- --list` zeigt nur die Auswahl). Reine Kampfwerte und -logik ohne Oberfläche: kein e2e.
     Im Hintergrund laufen lassen und weiterarbeiten; schlägt er fehl, sofort beheben.
-  - **Vor jedem `[live]`-Release immer** die volle Reihe `npm run e2e`.
+  - **Vor jedem `[live]`-Release immer** die volle Reihe: `npm run e2e` oder dasselbe schneller mit `npm run e2e:changed -- --all` (zwei gleichzeitig).
   - Achtung: `npm run build` prüft auch die Tests auf Typfehler – schlägt er fehl, ist `dist/` veraltet.
 - Kampf-Tests und -Messungen im Überlebensmodus (Einsatz `ueberleben`), nicht in den Frachter-Einsätzen.
 - Waffen-Ausgleich messen mit `node scripts/balance.mjs` (feste Testlagen, 12 Zufallsstarts parallel auf allen Kernen,

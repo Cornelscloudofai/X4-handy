@@ -2548,3 +2548,21 @@ body.cine-on .cine-bar { transform: none; }
   .modal.welcome:is(.wl-0, .wl-2) > .welcome-hero { grid-row: 1 / -1; grid-column: 1; height: 100%; max-height: none; min-height: 0; margin: 0; aspect-ratio: auto; }
   .modal.welcome:is(.wl-0, .wl-2) > :not(.welcome-hero) { grid-column: 2; min-height: 0; }
 }
+
+/* Szenen: Kamerafahrt auf der echten Karte, Bauzeichnung, Funkbild, Folgen einer Wahl */
+#scene.map { background: none; }
+body.sc-map :is(#hud, #bottom, #panel, #toasts, #banner, #cmd, .coach-bubble, .fb-layer) { opacity: 0 !important; pointer-events: none !important; }
+.sc-bars::before, .sc-bars::after { content: ""; position: absolute; left: 0; right: 0; height: 7vh; background: #000; animation: sc-bar 0.8s ease both; }
+.sc-bars::before { top: 0; --o: -100%; } .sc-bars::after { bottom: 0; --o: 100%; }
+@keyframes sc-bar { from { transform: translateY(var(--o)); } }
+#scene.map .sc-cap { padding-bottom: calc(7vh + 16px + env(safe-area-inset-bottom)); } #scene.map .sc-cap p, .sc-plan + .sc-cap p { text-shadow: 0 1px 8px #000; }
+.sc-plan { position: absolute; inset: 0; width: 100%; height: 100%; } .sc-plan + .sc-cap small { color: #cfe3ff; }
+.sc-radio { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px); }
+.sc-radio::before { content: ""; position: absolute; left: 0; right: 0; height: 18%; background: linear-gradient(180deg, transparent, rgba(255, 120, 120, 0.09), transparent); animation: sc-roll 5s linear infinite; }
+.sc-radio::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.5) 0 1px, rgba(0, 0, 0, 0.7) 1px 2px, rgba(255, 90, 90, 0.35) 2px 4px); animation: sc-static 0.45s steps(5) both; }
+@keyframes sc-roll { from { top: -18%; } to { top: 100%; } }
+@keyframes sc-static { 0% { opacity: 0.95; transform: translateY(0); } 40% { opacity: 0.6; transform: translateY(-3px); } 100% { opacity: 0; transform: translateY(2px); } }
+.sc-ask { font-size: 16.5px; } .sc-opt small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; color: #9fc4bf; } .sc-opt:active { background: rgba(63, 224, 197, 0.2); }
+#scene .sc-box2 { max-height: calc(100dvh - 60px); overflow-y: auto; }
+@media (orientation: landscape) and (max-height: 560px) { .sc-box2 { margin: 0 auto 10px; width: min(94vw, 720px); min-height: 0; padding: 10px 14px 12px; } .sc-opts { flex-direction: row; } .sc-opt { flex: 1; padding: 8px 10px; font-size: 14px; } .sc-opt small { font-size: 12px; } .sc-cap p { min-height: 0; font-size: 15.5px; } }
+@media (prefers-reduced-motion: reduce) { .sc-radio::before, .sc-radio::after, .sc-bars::before, .sc-bars::after { animation: none; } .sc-radio::after { opacity: 0; } }

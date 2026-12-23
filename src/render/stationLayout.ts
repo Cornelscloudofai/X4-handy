@@ -150,6 +150,9 @@ function coreBody(style: LayoutStyle): Body {
   return { x: 0, y: 0, ang: 0, shape: { half: 0, hw: 0, base: false, c: 0, a: 0, b: 0 }, group: 'core', seed: false, boxes, ports };
 }
 
+/** Rechtecke des Kerns je Bauform, für Zeichnungen der Station */
+export const coreBoxes = (id: string): { x: number; y: number; ang: number; a: number; b: number }[] => coreBody(stationStyle(id)).boxes.map((q) => ({ x: q.x, y: q.y, ang: Math.atan2(q.uy, q.ux), a: q.a, b: q.b }));
+
 /** Kontrollpunkte des Verbindungsrohrs von link bis zum unteren Anschluss des Moduls (kubische Bézierkurve) */
 export function tubeCurve(p: ModulePlace, d: ModuleDef | undefined): [number, number][] | null {
   if (!p.link) return null;

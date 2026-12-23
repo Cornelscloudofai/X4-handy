@@ -2194,7 +2194,8 @@ export class SectorRenderer {
    */
   private drawBig(ctx: CanvasRenderingContext2D, cam: Camera, state: GameState, h: Hostile, x: number, y: number, sel: boolean, shipS: number, now: number): void {
     const b = h.big!, F = FOES[b.id], col = F.shield, z = cam.zoom, work = h.phase === 'attack', t = now / 1000;
-    const L = Math.max(34 * shipS + 6 * Math.sqrt(F.m / 60), shipLength(b.id === 'senkblei' ? 'L' : 'M', z) * 1.1), pulse = now ? 0.5 + 0.5 * Math.sin(t * 2.2 + h.id) : 0.6;
+    // in der Szene ist es Hauptdarsteller: groß, ohne Marken und Balken
+    const L = this.cine ? Math.min(cam.w, cam.h) * (F.m > 200 ? 0.62 : 0.4) : Math.max(34 * shipS + 6 * Math.sqrt(F.m / 60), shipLength(b.id === 'senkblei' ? 'L' : 'M', z) * 1.1), pulse = now ? 0.5 + 0.5 * Math.sin(t * 2.2 + h.id) : 0.6;
     ctx.save();
     // Wirkungskreis
     const R = (b.id === 'rate' ? TOLL.r : b.id === 'khaak' ? 15 : 0) * z;
@@ -2223,9 +2224,11 @@ export class SectorRenderer {
     if (tgt) { const [tx, ty] = cam.toScreen(tgt.x, tgt.z); ctx.setLineDash([4, 6]); ctx.lineDashOffset = -now / 40; ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]); }
     // Warnring: Winkelmarken statt Kreis, damit man ihn nicht für eine Rotte hält
     const q = L * 0.62 + 3 * pulse, k = q * 0.34;
+    if (!this.cine) {
     ctx.strokeStyle = rgba(sel ? '#ffffff' : col, sel ? 0.95 : 0.55 + 0.35 * pulse); ctx.lineWidth = sel ? 2.2 : 1.7; ctx.beginPath();
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(x + i * q, y + j * (q - k)); ctx.lineTo(x + i * q, y + j * q); ctx.lineTo(x + i * (q - k), y + j * q); }
     ctx.stroke();
+    }
     const sp = enemySprite(F.art, F.side);
     if (sp) {
       ctx.save(); ctx.translate(x, y); ctx.rotate(h.heading + Math.PI / 2);
@@ -2235,7 +2238,7 @@ export class SectorRenderer {
     // Begleitung
     for (let i = 0; i < b.wing[0] + b.wing[1] + b.wing[2]; i++) { const a = h.heading + Math.PI + (i % 2 ? 1 : -1) * (0.5 + 0.28 * (i >> 1)), d = L * 0.72; this.drawShipGlyph(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, h.heading, (i < b.wing[0] ? 2.4 : 3.4) * shipS, col, true); }
     const hull = hostileHp(h) / h.power;
-    if (hull < 0.995) { const w = L * 0.8; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - w / 2, y + q + 4, w, 3.4); ctx.fillStyle = hull > 0.5 ? '#ff9a6a' : '#ff5a46'; ctx.fillRect(x - w / 2, y + q + 4, w * hull, 3.4); }
+    if (hull < 0.995 && !this.cine) { const w = L * 0.8; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - w / 2, y + q + 4, w, 3.4); ctx.fillStyle = hull > 0.5 ? '#ff9a6a' : '#ff5a46'; ctx.fillRect(x - w / 2, y + q + 4, w * hull, 3.4); }
     ctx.restore();
     this.labels.push({ text: `${bigName(b.id)} · ${bigDoing(state, h)}`, x, ys: [y + q + 16, y - q - 10], size: 12, color: rgba(col, 1), weight: 700, prio: 6, minRel: 0, force: true });
   }

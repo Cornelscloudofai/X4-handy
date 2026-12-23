@@ -18,7 +18,7 @@ export type Mood = string;
 
 /** Bildausschnitt für Bilder im Querformat auf hochkant gehaltenem Gerät (Gesicht im Bild halten), Anteile x, y */
 export const FOCUS: Record<string, [number, number]> = {
-  'stimme-befehl': [0.4, 0.3], 'stimme-befehl-hell': [0.4, 0.3], 'stimme-wuetend': [0.3, 0.3], 'stimme-ruhig': [0.33, 0.35],
+  'stimme-befehl': [0.49, 0.3], 'stimme-befehl-hell': [0.49, 0.3], 'stimme-wuetend': [0.3, 0.3], 'stimme-ruhig': [0.33, 0.35],
   'stimme-zufrieden': [0.56, 0.3], 'kerra-nachdenklich': [0.55, 0.3], 'kerra-wuetend': [0.45, 0.3], 'stimme-lage': [0.6, 0.3], 'stimme-ernst': [0.5, 0.28], 'stimme-frueher': [0.5, 0.25], 'stimme-pilot': [0.45, 0.25],
 };
 
@@ -32,11 +32,20 @@ export const FIGURES: Record<string, Figure> = {
 /** Ein Feld einer Comic-Seite: Lage in Anteilen der Seite (x, y, Breite, Höhe), Bild, Erzähltext und Sprechblase */
 export interface Panel { at: [number, number, number, number]; img: string; focus?: [number, number]; text?: string; say?: { who: string; text: string } }
 
+/** Kamerapunkt auf der Sektorkarte (Zoom in Bildpunkten je Kilometer) */
+export interface Shot { sector: string; x: number; z: number; zoom: number }
+/** Modul der eigenen Station für die Bauzeichnung: Lage in Moduleinheiten, Richtung, belegtes Rechteck (moduleShape) */
+export interface PlanPart { x: number; y: number; ang: number; c: number; a: number; b: number; dock: boolean; /** Teil des Stationskerns */ core?: boolean; /** Verbindungsrohr (Bézier) */ tube?: [number, number][] }
+
 export type Step =
+  /** Kamerafahrt auf der echten Sektorkarte */
+  | { kind: 'map'; from: Shot; to: Shot; sec: number; title?: string; text?: string }
+  /** Bauzeichnung der eigenen Station, zeichnet sich selbst; in Rot der geplante Anbau */
+  | { kind: 'plan'; parts: PlanPart[]; station: string; title?: string; text?: string }
   | { kind: 'image'; img: string; title?: string; text?: string; /** Kamerafahrt: von (x, y, Zoom) nach (x, y, Zoom) */ move?: [[number, number, number], [number, number, number]] }
   | { kind: 'page'; title?: string; panels: Panel[] }
   | { kind: 'say'; who: string; mood: Mood; text: string }
-  | { kind: 'choice'; who: string; mood: Mood; options: { text: string; then: Step[] }[] };
+  | { kind: 'choice'; who: string; mood: Mood; /** Frage über der Auswahl */ ask?: string; options: { text: string; then: Step[]; /** Kennung: diese Wahl hat Folgen im Spiel */ id?: string; hint?: string }[] };
 
 export interface Scene { id: string; title: string; steps: Step[] }
 

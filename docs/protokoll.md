@@ -63,6 +63,21 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Erster Auftritt der Hegemonie als Szene
+**Was:** Kerra, Sae und die Stimme begleiten Richtmaß und Senkblei in sechs kurzen Teilen, je nachdem, was geschieht: Vermessung beginnt,
+Maße entkommen, Richtmaß gestellt, vor der Zeit vertrieben, Senkblei vor der Station, Senkblei besiegt. Drei Entscheidungen mit Folgen im Spiel.
+Nachzusehen unter Aufträge → Szenen.
+**Warum:** Wunsch des Nutzers; Zeitpunkt „nach der eigenen Werft“ ist entschieden.
+**Weg:** Texte in `src/data/tales.ts`, sie bauen sich aus dem Spielstand (Stationsname, Modulzahl, Uhrzeit, Funker, frühere Wahl). Neue Schrittarten in
+`src/ui/scene.ts`: Kamerafahrt auf der echten Sektorkarte (`map`) und eine Bauzeichnung der eigenen Station (`plan`), die sich selbst
+zeichnet und in Rot den Anbau zeigt, den es nicht gibt. Dazu Stimmen als Silben je Figur und Funkrauschen. Das Spiel steht, solange
+eine Szene läuft; danach öffnet sich gleich das Lagebild.
+Verworfen: gemalte Einzelbilder für das Schiff vor der Station, weil die eigene Station glaubwürdiger ist als jedes Ersatzbild; ein Sechseck
+als Kern in der Zeichnung, weil es nicht zur echten Bauform passte.
+**Gelernt:** Bilder einer Szene beim Start vorausladen, sonst beginnt ein Schritt schwarz. Der Entwurf „Die Stimme“ (Ultimatum an die Familien)
+bleibt für später; dort kennt man HG-1 dann schon.
+**Offen:** Von Sae gibt es erst ein Porträt (ungeduldig). Der rote Faden „Depot 8, also sieben andere“ schließt an Depot 7 aus dem Datenkern an.
+
 ## 2026-12-23 – Jagd: untere Auswahl war nicht erreichbar
 **Was:** Karten der Jagd zeigen wieder ihren ganzen Inhalt und lassen sich scrollen. Beim Halt zeigt die Sternkarte nur noch Standort,
 Ziel und offene Halte, vorher lagen sie übereinander. Startbildschirm im Querformat: Bild links, Auswahl daneben (es blieb ein Spalt von 32 px).
@@ -95,8 +110,8 @@ Karten in einem Raster mit begrenzter Höhe werden gestaucht statt gescrollt, we
 (`grid-auto-rows: max-content`). Mehrere Testseiten nie im selben Browser-Kontext öffnen: Sie teilen den Spielstand und lösen sich ab.
 **Offen:** Wie oft Großschiffe kommen (alle 2,5 bis 4,5 h Spielzeit) und wie hoch Zoll, Beschlagnahme und Kopfgeld sind, ist gesetzt,
 nicht im echten Spielverlauf geprüft. Die Hegemonie zeigt sich erst nach dem Kapitel „Die eigene Werft“ (vom Nutzer am 23.12.2026
-bestätigt). Preis und Material des Warans sind eigene Annahmen. In der Sektorinfo stehen zwei Testknöpfe
-(Großschiff rufen, Test-Dragon), vor einem Release entfernen.
+bestätigt). Preis und Material des Warans sind eigene Annahmen. Zwei Testknöpfe in der Sektorinfo
+(Großschiff rufen, Test-Dragon) erscheinen nur im Artifact, nicht auf Netlify.
 
 ## 2026-12-23 – „Prise“ heißt im Spiel jetzt „Beuteschiff“
 **Was:** Alle Texte des Schweren Gefechts und der Jagd umgestellt; im Code und in den Entwurfsnotizen bleibt „Prise“.

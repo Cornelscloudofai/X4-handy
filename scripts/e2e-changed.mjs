@@ -32,7 +32,7 @@ const S = {
   buyorder: 'buyorder-shot.mjs /tmp', news: 'news-shot.mjs /tmp', tips: 'tips-shot.mjs /tmp', map: 'map-shot.mjs /tmp',
   flow: 'flow-shot.mjs /tmp', hud: 'hud-shot.mjs /tmp', sectorinfo: 'sectorinfo-shot.mjs /tmp',
   sectortabs: 'sectortabs-shot.mjs /tmp', incident: 'incident-shot.mjs /tmp', command: 'command-shot.mjs /tmp',
-  guide: 'guide-shot.mjs /tmp', tow: 'tow-shot.mjs /tmp', gross: 'grossschiff-shot.mjs /tmp', jagd: 'jagd-shot.mjs /tmp', clip: 'clip-audit.mjs', raptor: 'raptor-shot.mjs /tmp',
+  guide: 'guide-shot.mjs /tmp', tow: 'tow-shot.mjs /tmp', gross: 'grossschiff-shot.mjs /tmp', jagd: 'jagd-shot.mjs /tmp', szene: 'szene-shot.mjs /tmp', clip: 'clip-audit.mjs', raptor: 'raptor-shot.mjs /tmp',
   hangar: 'hangar-size-shot.mjs /tmp', battleBg: 'battle-bg-shot.mjs /tmp', quer: 'quer-shot.mjs /tmp',
   sound: 'sound-demo-shot.mjs /tmp', pack: 'artifact-pack-shot.mjs /tmp/x4-artifact-pack',
   mg390: 'minigame-shot.mjs /tmp 390', mg360: 'minigame-shot.mjs /tmp 360',
@@ -55,6 +55,7 @@ const RULES = [
   // Karte, Sektor, Spielwelt
   [/^src\/render\/(galaxyView|sectorView|effects|fields|camera|sectorTheme|stationLayout|sprites|glyphs|noise|screenFx)\.ts$/, ['galaxy', 'map', 'sectorinfo', 'sectortabs', 'flow']],
   [/^src\/engine\/(heavy|battle|hostiles)\.ts$|^src\/ui\/heavyView\.ts$|^src\/minigames\/(duel|duelWorld|duelSim|duelFoe)\.ts$/, ['gross']],
+  [/^src\/data\/(scenes|tales)\.ts$|^src\/ui\/scene\.ts$|^src\/engine\/heavy\.ts$/, ['szene']],
   [/^src\/ui\/duelHuntView\.ts$|^src\/minigames\/duelHunt\.ts$|^src\/styles\.css$/, ['jagd']],
   [/^src\/engine\//, ['flow', 'incident', 'command', 'tow', 'discovery', 'buyorder']],
   [/^src\/ui\/(coach|help|intro)\.ts$/, ['coach390', 'coachTrade', 'intro', 'guide', 'tips']],
@@ -78,6 +79,8 @@ for (const f of changed) {
 // unbekannte Quelle: Rauchtest
 if (unknown.length) ['app', 'flow', 'mg390'].forEach((k) => want.add(k));
 // Reihenfolge wie in der vollen Reihe
+// --all: die volle Reihe wie `npm run e2e` (vor jedem [live]-Release), nur zwei Prüfungen gleichzeitig
+if (args.includes('--all')) Object.keys(S).forEach((k) => want.add(k));
 const steps = Object.keys(S).filter((k) => want.has(k));
 
 console.log(`Stand: ${base} · geändert: ${changed.length} Dateien${unknown.length ? ` (ohne Zuordnung, Rauchtest: ${unknown.join(', ')})` : ''}`);

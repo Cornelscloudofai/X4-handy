@@ -61,6 +61,8 @@ Frachtbriefe, Wrackdaten, Notizen. Nüchtern, genau, mit Zahlen und Namen.
 
 **Entschieden (Nutzer, 23.12.2026):** Die Hegemonie tritt zum ersten Mal nach dem Kapitel „Die eigene Werft“ auf. Auf der Sektorkarte ist
 das gebaut: Die Richtmaß vermisst eine Station, entkommt sie, folgt die Senkblei (`src/engine/heavy.ts`). Die Kapitel unten bauen darauf auf.
+Erzählt wird das in sechs Teilen (`src/data/tales.ts`). Neu gesetzt: Die Hegemonie führt die Station als „Depot 8“, ihre Andockringe messen 31 Meter,
+unsere 30; die Stimme heißt nur HG-1.
 
 6. **Die Stimme.** Abgefangener Funkspruch auf allen Kanälen: Die Hegemonie bietet den Familien „Schutz vor den Xenon“
    gegen Anschluss. Kerra lehnt ab. Tkr zögert. Rhak lacht.
