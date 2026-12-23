@@ -14,7 +14,7 @@ import { hostileState, hostilesIn, sendDefense, spawnHostile } from '../engine/h
 import { FLAGSHIP_GAME, applyWingLosses, battleLevel, buyWingFighter, launchWingFighter, restockWing, setWingAuto, flagshipIn, resolveBattle, salvageWreck, wrecksOf } from '../engine/battle';
 import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
-import { GUNS, duelGear, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
+import { GUNS, duelGear, duelShip, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
 import { bigById, bigs, takeTale, talePick, taleState, type TaleSeen, duelWorld, freeFire, heavyState, payOff, spawnBig } from '../engine/heavy';
 import { setFilmOff } from '../minigames/duelFilm';
@@ -57,7 +57,9 @@ import { litEnabled, setLitEnabled } from '../render/litBake';
 import { initCamPanel } from '../minigames/camPanel';
 import { applyBackup, autoBackup, collect, getBackup, listBackups, parseBackup, saveBackup } from './backup';
 import { dailyOpts, minigameBack, minigameOpen, openMinigame, preloadMinigames, setMinigameFeedback, type MiniKind, type MiniOpts } from '../minigames/host';
-import { unlocked } from '../minigames/records';
+import { today, unlocked } from '../minigames/records';
+import { flight, logFlight } from '../minigames/logbook';
+import { parseKey, type Flugbuch } from './logbookView';
 import type { Mission } from '../minigames/missions';
 import { setShipArt, shipArt, type FighterKind, type ShipArt } from '../render/shipArt';
 import { MODS, QUALITY, ackRefund, craft, fmtStat, remove as removeMod, type ModQuality, type ModSlot } from '../minigames/mods';
@@ -642,6 +644,8 @@ function refresh(): void {
 /** Ende einer Jagd: Bestwert, Modteile, der große Kristall aus dem Nest */
 function endHunt(h: Hunt): void {
   countHunt(h); const c = cargoOf(h); if (c) earnParts(c.parts);
+  // Flugbuch: ein Stern fürs Ziel, dazu bis zu zwei für das, was geborgen wurde
+  logFlight(h.with ?? 'dragon', `duell@jagd-${goalOf(h)}`, h.level, 'normal', { success: h.won, stars: !h.won ? 0 : h.cargo === 'ganz' ? 3 : h.cargo === 'halb' ? 2 : 1, points: 0, how: h.won ? c?.name ?? 'geschafft' : 'Ziel entkommen' }, today());
   if (has(h, 'kristall')) { const q = salvage('khaak', 'aufgebracht', Math.random); h.gains.push(q ? `${PARTS[q.id].name} (${GRADE[q.grade - 1].name}) geborgen` : '4 Modteile aus dem Kristall'); if (!q) earnParts(4); saveHunt(h); }
 }
 function toast(text: string, kind: 'info' | 'good' | 'warn' | 'bad' = 'info'): void {
@@ -1041,6 +1045,7 @@ function goBack(): boolean {
     else if (ui.modal.type === 'duelHangar') ui.modal = ui.modal.slot ? { ...ui.modal, slot: undefined, prev: undefined } : ui.modal.big ? { type: 'heavy', id: ui.modal.big } : ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level };
     else if (ui.modal.type === 'duelHunt') ui.modal = { type: 'mgGame', kind: 'duell', level: hunt()?.level ?? 1 };
     else if (ui.modal.type === 'mgGame') ui.modal = simHome();
+    else if (ui.modal.type === 'flugbuch') ui.modal = ui.modal.back ?? { type: 'minigames', tab: 'combat' };
     else ui.modal = toZentrale();
   } else if (ui.placing) ui.placing = null;
   else if (ui.order) ui.order = null;
@@ -1774,6 +1779,27 @@ function onClick(e: MouseEvent): void {
         break;
       }
       case 'mg-home': ui.modal = simHome(); refresh(); break;
+      // Flugbuch: öffnen (auch gezielt bei Schiff und Einsatz), umschalten, von dort aus fliegen
+      case 'fb-open': {
+        const m = ui.modal, back = m?.type === 'minigames' || m?.type === 'mgGame' ? m : m?.type === 'flugbuch' ? m.back : undefined;
+        ui.modal = { type: 'flugbuch', view: 'schiff', ship: (d.ship as ShipId | undefined) ?? (back?.type === 'mgGame' && back.kind === 'duell' ? duelShip() : loadout().ship), row: d.key, back };
+        sfx.open(); refresh();
+        if (d.key) document.querySelector('.fb-row.on')?.scrollIntoView({ block: 'center' });
+        break;
+      }
+      case 'fb-back': goBack(); break;
+      case 'fb-view': if (ui.modal?.type === 'flugbuch') { ui.modal = { ...ui.modal, view: d.view as Flugbuch['view'] }; refresh(); } break;
+      case 'fb-ship': if (ui.modal?.type === 'flugbuch') { ui.modal = { ...ui.modal, ship: d.ship as ShipId, row: undefined }; sfx.tick(); refresh(); } break;
+      case 'fb-row': if (ui.modal?.type === 'flugbuch') { ui.modal = { ...ui.modal, row: ui.modal.row === d.key ? undefined : d.key }; refresh(); } break;
+      case 'fb-all': if (ui.modal?.type === 'flugbuch') { ui.modal = { ...ui.modal, all: !ui.modal.all }; refresh(); } break;
+      case 'fb-fly': {
+        const ship = d.ship as ShipId, q = parseKey(d.key!), kind = q.kind as MiniKind, ls = ([1, 2, 3, 4, 5] as Level[]).filter((l) => unlocked(kind, l));
+        if (kind === 'duell') { setDuelShip(ship as DuelShipId); if (q.foe) setDuelFoe(q.foe); }
+        else if (loadout().ship !== ship) { setLoadout({ ship }); setShipArt(shipArt(), ship === 'argon' ? 'argon' : 'split'); }
+        ui.modal = { type: 'mgGame', kind, mission: q.mission, level: ls.find((l) => (flight(ship, d.key!, l)?.stars ?? 0) < 3) ?? ls[ls.length - 1] ?? 1 };
+        sfx.dock(); refresh();
+        break;
+      }
       case 'mg-side': if (ui.modal?.type === 'mgGame') { const kind = d.kind as MiniKind; ui.modal = { ...ui.modal, kind, level: unlocked(kind, ui.modal.level) ? ui.modal.level : nextLevel(kind, ui.modal.mission) }; refresh(); } break;
       case 'mg-level': if (ui.modal?.type === 'mgGame') { ui.modal.level = Number(d.level) as Level; refresh(); } break;
       // Gefechtshangar des Duells: Platz öffnen, einbauen (mit Probeschuss zu hören), zurück zur Spielseite, starten

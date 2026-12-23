@@ -10,6 +10,7 @@ import { daySeed, rng, type GameCfg, type GameResult, type Gear, type GoalDef, t
 import { DUEL_GOALS, CARGO_GOALS, CARGO_MUTATORS, GAS_GOALS, GAS_MUTATORS, HIGHWAY_GOALS, HIGHWAY_MUTATORS, ORBIT_GOALS, ORBIT_MUTATORS, ORE_GOALS, ORE_MUTATORS, PIPES_GOALS, PIPES_MUTATORS, SHOOTER_GOALS, SHOOTER_MUTATORS } from './menuInfo';
 import { earnParts, modStats, partsFor } from './mods';
 import { recordKey, type Mission } from './missions';
+import { logFlight } from './logbook';
 import { ROLES, SHIPS, applyLoadout, controlMode, fogTest, modsOff, setModsOff, loadout, loadoutChanged, loadoutLabel, savedLoadouts, setControlMode, setEnemyTune, setFogTest, type ControlMode, type Loadout } from './loadout';
 import { refreshTunePanel, tuneFromSlider, tunePanel, tuneToSlider } from './tunePanel';
 import { artPic } from '../ui/menuArt';
@@ -174,6 +175,8 @@ interface Session {
   /** gutgeschriebene Modteile dieser Runde */
   parts?: number;
   outcome: RecordOutcome | null;
+  /** Zeile auf dem Endbildschirm, wenn im Flugbuch etwas Neues steht */
+  book?: string;
   onDone?: (r: GameResult | null) => void;
   /** Wiederholen erlaubt (Vorschau) */
   replay: boolean;
@@ -538,7 +541,19 @@ function finish(s: Session, r: GameResult): void {
   if (s.cfg.hunt) { s.outcome = null; s.parts = earnParts(partsFor(r.stars, 'normal')); setPhase('end'); return; }
   s.outcome = recordResult(recordKey(s.kind, s.cfg.mission), s.cfg.level, s.cfg.mode ?? 'normal', r);
   s.parts = earnParts(partsFor(r.stars, s.cfg.mode ?? 'normal'));
+  s.book = bookLine(s, r);
   setPhase('end');
+}
+
+/** Eintrag ins Flugbuch (nur Kampf); liefert einen Satz, wenn es für dieses Schiff etwas Neues gibt */
+function bookLine(s: Session, r: GameResult): string | undefined {
+  const q = r.duel;
+  if (!q && !combat(s.kind)) return undefined;
+  const ship = q?.ship ?? s.cfg.loadout?.ship ?? loadout().ship, name = SHIPS[ship as keyof typeof SHIPS]?.name ?? ship, lv = s.cfg.level, mode = s.cfg.mode ?? 'normal';
+  const n = logFlight(ship, q ? `duell@${q.foe}` : recordKey(s.kind, s.cfg.mission), lv, mode, { ...r, how: q?.how, hullLeft: q?.hull ?? r.hullLeft }, today());
+  if (mode !== 'normal') return undefined;
+  const what = n.first ? `Stufe ${lv} zum ersten Mal mit ${name} geschafft` : n.better ? `${name} auf Stufe ${lv} jetzt mit ${r.stars} von 3 Sternen` : '';
+  return [what, n.rank ? `${name} gilt jetzt als „${n.rank}“` : ''].filter(Boolean).join(' · ') || undefined;
 }
 
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.2l-5.8 3.2 1.2-6.5L2.6 9.4l6.5-.8z"/></svg>';
@@ -666,6 +681,7 @@ function setPhase(p: Phase): void {
     layer.innerHTML = `<div class="mg-card end ${r.success ? 'win' : 'lose'}"><small class="eyebrow">${r.success ? 'Geschafft' : 'Nicht geschafft'}</small><h2>${esc(r.headline)}</h2>
       <div class="mg-stars">${[1, 2, 3].map((i) => `<span class="${i <= r.stars ? 'on' : ''}" style="--d:${i * 0.18}s">${STAR}</span>`).join('')}</div>
       <div class="mg-points"><b class="num">${fmtPts(r.points)}</b><span>Punkte</span>${o?.newRecord ? '<em>Neuer Rekord!</em>' : o?.previous ? `<small>Rekord ${fmtPts(o.previous)}</small>` : ''}</div>
+      ${s.book ? `<div class="mg-book"><small>Flugbuch</small>${esc(s.book)}</div>` : ''}
       ${s.parts ? `<div class="mg-parts"><i></i>+${s.parts} Modteil${s.parts > 1 ? 'e' : ''} für Schiffsmodifikationen</div>` : ''}
       ${resultDetail(r)}
       <div class="mg-lines">${r.lines.map(([k, v]) => `<div><small>${esc(k)}</small><b class="num">${esc(v)}</b></div>`).join('')}</div>

@@ -16,6 +16,10 @@ import { modState } from '../minigames/mods';
 import { SCHOOL_CTRLS, SCHOOL_NAME, SCHOOL_SUB, fmtTime, schoolBest, schoolDone } from '../minigames/flightSchool';
 import { musicFx } from '../audio/rhythm';
 import { UNLOCK, best, bestPoints, dailyBest, hasBadge, totalStars, unlocked } from '../minigames/records';
+import { champion, flight, starsOf } from '../minigames/logbook';
+import { duelShip } from '../minigames/duelGear';
+import { duelFoe, FOES } from '../minigames/duelFoe';
+import { chips, flugbuchTeaser } from './logbookView';
 import { esc } from './dom';
 import { icon } from './icons';
 import { artPic, artStyle } from './menuArt';
@@ -59,6 +63,9 @@ export const setSimGear = (g: 1 | 2 | 3) => { gear = g; };
 
 const pts = (n: number) => Math.round(n).toLocaleString('de-DE');
 const starRow = (n: number) => `<span class="mg-best" aria-label="${Math.max(0, n)} von 3 Sternen">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</span>`;
+
+/** Sterne des gewählten Schiffs voll, darüber hinaus Erreichtes (anderes Schiff oder vor dem Flugbuch) nur als Umriss */
+const shipStars = (n: number, all: number) => `<span class="mg-best" aria-label="${n} von 3 Sternen mit diesem Schiff${all > n ? `, insgesamt ${all}` : ''}">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : i <= all ? 'alt' : ''}">${i > n && i <= all ? '☆' : '★'}</i>`).join('')}</span>`;
 
 /** Geleitschutz ist der Grundeinsatz (eigene Rekorde je Gegnerseite) und steht als erster in der Liste */
 const GELEIT: { name: string; sub: string; sides: typeof COMBAT_KINDS; only?: 'S' } = { name: 'Geleitschutz', sub: 'Den Frachter bis zum Sprungtor bringen – die Gegner greifen in Wellen an', sides: COMBAT_KINDS };
@@ -106,6 +113,7 @@ export function simHomeHtml(m: SimHome): string {
     <p class="small muted" style="margin:10px 0 0">Antippen öffnet die Spielseite mit Stufe, Rekorden und Abzeichen. Mit Sternen schaltest du je Spiel Stufe 4 und 5 frei.</p></div>`;
   const ship = SHIPS[loadout().ship];
   const combat = `<div class="section"><h3>Dein Schiff</h3><div class="box rows"><div class="row tap" ${act('loadout-open')}>${icon('fighter', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(ship.name)} – ${esc(ship.role)}</div><div class="sub wrap">${esc(loadoutLabel())}</div></div><span class="small muted">Hangar</span>${icon('chev', 20, 'chev')}</div></div></div>
+    ${flugbuchTeaser()}
     <div class="section"><h3>Schweres Gefecht</h3><div class="box rows"><div class="row tap sim-duel" ${act('mg-game', { kind: 'duell' })}>${artPic('duell', 'mg-thumb')}<div class="grow"><div class="title" style="font-weight:500">Duelle und die Jagd</div><div class="sub wrap">Mamba, Dragon, Cobra oder Waran gegen einen einzelnen Gegner: wenige schwere Salven, zwei bis drei Minuten. In der Jagd gehen Schäden und Vorräte von Gefecht zu Gefecht mit.</div>${duelLine()}</div><span class="small muted">★ ${totalStars('duell')}/15</span></div></div></div>
     <div class="section"><h3>Flugschule</h3><div class="box rows">${SCHOOL_CTRLS.map((c) => {
       const b = schoolBest(c), done = schoolDone(c);
@@ -114,11 +122,19 @@ export function simHomeHtml(m: SimHome): string {
       <p class="small muted" style="margin:10px 0 0">Reine Übung ohne Wertung. Die Steuerung stellst du in den Einstellungen um.</p></div>
     <div class="section"><h3>Einsätze</h3><div class="box rows">${MISSION_LIST.map((id) => {
       const mi = missionInfo(id), max = mi.sides.length * 15;
-      return `<div class="row tap mg-mission" ${act('mg-game', { kind: mi.sides[0], mission: id })}>${artPic(MISSION_ART[id], 'mg-thumb')}<div class="grow"><div class="title" style="font-weight:500">${esc(mi.name)}</div><div class="sub wrap">${esc(mi.sub)}</div><div class="sub">${mi.sides.map((k) => SIDE_NAME[k]).join(' · ')} · ★ ${missionStars(id)}/${max}</div></div>${icon('chev', 20, 'chev')}</div>`;
+      return `<div class="row tap mg-mission" ${act('mg-game', { kind: mi.sides[0], mission: id })}>${artPic(MISSION_ART[id], 'mg-thumb')}<div class="grow"><div class="title" style="font-weight:500">${esc(mi.name)}</div><div class="sub wrap">${esc(mi.sub)}</div><div class="sub">${mi.sides.map((k) => SIDE_NAME[k]).join(' · ')} · ★ ${mi.sides.reduce((n, k) => n + starsOf(loadout().ship, recordKey(k, id)), 0)}/${max} mit ${esc(ship.name)}${missionStars(id) ? ` · ${missionStars(id)} insgesamt` : ''}</div></div>${icon('chev', 20, 'chev')}</div>`;
     }).join('')}</div></div>
     <div class="section"><h3>Endlos</h3><div class="box rows">${ENDLESS.map(([mission, name, sub]) => `<div class="row sim-endless"><div class="grow"><div class="title" style="font-weight:500">${name}</div><div class="sub wrap">${sub}</div>
       <div class="mg-sides">${COMBAT_KINDS.map((k) => { const bp = bestPoints(recordKey(k, mission), 'endless'); return `<button class="mg-side ${k}" ${act('mg-mode', { kind: k, mode: 'endless', mission })}><b>${SIDE_NAME[k]}</b><small>${bp ? `Rekord ${pts(bp)}` : 'kein Rekord'}</small></button>`; }).join('')}</div></div></div>`).join('')}</div></div>`;
   return hero + heute + tabs + (tab === 'combat' ? combat : work);
+}
+
+/** Zeile unter den Stufen: was das gewählte Schiff hier geschafft hat und wer vorn liegt */
+function shipLine(me: string, key: string, l: Level, b: { stars: number; points: number } | null | undefined, duel: boolean): string {
+  const f = flight(me, key, l), c = champion(key, l), nm = (id: string) => esc(SHIPS[id as keyof typeof SHIPS]?.name ?? id), on = duel ? ` gegen ${esc(FOES[duelFoe()].name)}` : '';
+  const mine = f ? `<b>${nm(me)}</b>${on}: ${f.stars} von 3 Sternen · ${pts(f.points)} Punkte · ${f.n === 1 ? '1 Flug' : `${f.n} Flüge`}` : `Mit <b>${nm(me)}</b>${on} noch nicht geflogen`;
+  const lead = c && c.ship !== me && (!f || c.stars > f.stars || c.points > f.points) ? `Vorn: ${nm(c.ship)} mit ${c.stars} von 3 Sternen, ${pts(c.points)} Punkte` : !c && b?.stars && !duel ? `Vor dem Flugbuch: ${b.stars} von 3 Sternen, ${pts(b.points)} Punkte (Schiff nicht vermerkt)` : '';
+  return mine + (lead ? `<br>${lead}` : '');
 }
 
 export function simGameHtml(m: SimGame): { title: string; eyebrow: string; body: string } {
@@ -126,13 +142,18 @@ export function simGameHtml(m: SimGame): { title: string; eyebrow: string; body:
   const key = recordKey(kind, mission), lvl = m.level, open = unlocked(kind, lvl), b = best(key, lvl);
   const mi = mission ? missionInfo(mission) : null, escort = !mission || mission === 'geleit';
   const title = mi ? mi.name : info.name;
+  // Kampf und Gefecht: Sterne gelten je Schiff (Flugbuch), beim Gefecht zusätzlich je Gegner
+  const duel = kind === 'duell', byShip = combat || duel, me = duel ? duelShip() : loadout().ship, bk = duel ? `duell@${duelFoe()}` : key;
   const hero = `<div class="page-hero sim-page-hero" style="${artStyle(kind)}">${artPic(kind, 'page-hero-art')}<div><b>${esc(title)}</b><span>${esc(mi && mission !== 'geleit' ? mi.sub : info.sub.replace(/^Kampf: /, ''))}</span></div></div>`;
   const sides = mi && mi.sides.length > 1 ? `<div class="section"><h3>Gegner</h3><div class="segment">${mi.sides.map((k) => `<button class="${k === kind ? 'on' : ''}" ${act('mg-side', { kind: k })}>${SIDE_NAME[k]}</button>`).join('')}</div></div>` : '';
   const levels = `<div class="section"><h3>Stufe</h3><div class="sim-levels">${LEVELS.map((l) => {
     const ok = unlocked(kind, l), s = best(key, l)?.stars ?? 0;
-    return `<button class="sim-lv ${l === lvl ? 'on' : ''} ${ok ? '' : 'locked'}" ${act('mg-level', { level: l })} aria-pressed="${l === lvl}"><b>${l}</b>${ok ? starRow(s) : icon('lock', 13)}</button>`;
+    const row = byShip ? shipStars(flight(me, bk, l)?.stars ?? 0, duel ? champion(bk, l)?.stars ?? 0 : Math.max(s, champion(bk, l)?.stars ?? 0)) : starRow(s);
+    return `<button class="sim-lv ${l === lvl ? 'on' : ''} ${ok ? '' : 'locked'}" ${act('mg-level', { level: l })} aria-pressed="${l === lvl}"><b>${l}</b>${ok ? row : icon('lock', 13)}</button>`;
   }).join('')}</div>
-    <p class="small muted sim-lv-info">${open ? (b ? `Rekord ${pts(b.points)} Punkte · ${b.stars} von 3 Sternen` : 'Noch nicht gespielt') : `Gesperrt: ab ${UNLOCK[lvl]} Sternen in ${esc(info.name)} – noch ${UNLOCK[lvl] - totalStars(kind)}`}</p></div>`;
+    <p class="small muted sim-lv-info">${open ? (byShip ? shipLine(me, bk, lvl, b, duel) : b ? `Rekord ${pts(b.points)} Punkte · ${b.stars} von 3 Sternen` : 'Noch nicht gespielt') : `Gesperrt: ab ${UNLOCK[lvl]} Sternen in ${esc(info.name)} – noch ${UNLOCK[lvl] - totalStars(kind)}`}</p></div>`;
+  const flew = byShip ? chips(bk, me) : '';
+  const book = flew ? `<div class="section"><h3>Flugbuch${duel ? ` · gegen ${esc(FOES[duelFoe()].name)}` : ''}</h3><div class="fb-chips">${flew}</div></div>` : '';
   // Hive: nur S-Jäger passen in den Schlauch
   const shipOk = !mi?.only || SHIPS[loadout().ship].cls === mi.only;
   const start = `<button class="btn primary sim-start" ${open && shipOk ? act('mg-play', { kind, ...(mission && mission !== 'geleit' ? { mission } : {}) }) : 'disabled'}>${icon('play', 18)}${!shipOk ? 'Nur mit einem S-Jäger' : open ? `Starten · Stufe ${lvl}` : 'Stufe gesperrt'}</button>${shipOk ? '' : `<p class="small muted" style="margin:6px 0 0">Der Schlauch ist zu eng für ${esc(SHIPS[loadout().ship].name)} – wähle unten einen S-Jäger (Mamba, Asp, Jaguar …).</p>`}`;
@@ -149,5 +170,5 @@ export function simGameHtml(m: SimGame): { title: string; eyebrow: string; body:
   const goals = !escort ? '' : `<div class="section"><h3>Abzeichen</h3><div class="box rows">${goalsOf(kind).map((g) => `<div class="row sim-goal ${hasBadge(kind, g.id) ? 'got' : ''}">${icon(hasBadge(kind, g.id) ? 'check' : 'star', 18)}<div class="grow"><div class="sub wrap">${esc(g.text)}</div></div></div>`).join('')}</div></div>`;
   const music = kind === 'gas' ? `<div class="section"><h3>Musik-Effekte</h3><div class="segment">${([true, false] as const).map((on) => `<button class="${musicFx() === on ? 'on' : ''}" ${act('mg-musicfx', { on: on ? '1' : '0' })}>${on ? 'An' : 'Aus'}</button>`).join('')}</div>
     <p class="small muted" style="margin:8px 0 0">Gasflocken glitzern auf dem Schlag, der Nebel atmet mit dem Bass, im kräftigen Teil ein Lichtschauer.</p></div>` : '';
-  return { title, eyebrow: `Simulator · ${kind === 'duell' ? 'Schweres Gefecht' : combat ? 'Einsatz' : 'Arbeit'}`, body: hero + sides + levels + start + (kind === 'duell' ? duelHtml() : '') + ship + modes + music + goals };
+  return { title, eyebrow: `Simulator · ${kind === 'duell' ? 'Schweres Gefecht' : combat ? 'Einsatz' : 'Arbeit'}`, body: hero + sides + levels + start + (duel ? duelHtml() : '') + ship + book + modes + music + goals };
 }

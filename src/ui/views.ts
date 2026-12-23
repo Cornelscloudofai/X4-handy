@@ -12,6 +12,7 @@ import { hasScene as hasStoryScene, sceneList as storySceneList } from './scene'
 import { tunePanel } from '../minigames/tunePanel';
 import { lageBody, zentraleHtml } from './zentrale';
 import { simGameHtml, simGear, simHomeHtml } from './simView';
+import { flugbuchHtml } from './logbookView';
 import { FRAME_STYLES, MENU_STYLES, frameStyle, menuStyle } from './hudStyle';
 import { loadoutView } from './loadoutView';
 import { duelHangarView } from './duelHangar';
@@ -1992,6 +1993,7 @@ export function modalHtml(state: GameState, ui: UIState): string {
       const g = simGameHtml(m);
       return modalShell(g.title, g.body, `<button class="btn" ${act('mg-home')}>Zurück</button>`, g.eyebrow);
     }
+    case 'flugbuch': return modalShell('Flugbuch', flugbuchHtml(m), `<button class="btn" ${act('fb-back')}>Zurück</button>`, 'Simulator · Kampf');
     case 'duelHangar': return duelHangarView(m);
     case 'duelHunt': return duelHuntView(m);
     case 'heavy': return heavyView(state, m);

@@ -63,6 +63,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Flugbuch und Sterne je Schiff
+**Was:** Neues Flugbuch (Simulator, Reiter Kampf): je Schiff Rang, Sterne, Flüge und jeder Einsatz, jedes Schwere Gefecht
+und jede Jagd Stufe für Stufe, mit Ausgang (aufgebracht, zerstört, freigekauft …), Resthülle und Datum. Umschaltbar auf
+„Nach Einsatz“. Die Sterne an den Stufenknöpfen gelten für das gewählte Schiff, beim Schweren Gefecht auch für den
+gewählten Gegner. Hat ein anderes Schiff mehr geschafft, stehen dessen Sterne als Umriss da. Der Endbildschirm nennt den
+ersten Erfolg, mehr Sterne und einen neuen Rang.
+**Warum:** Wunsch des Nutzers („mit welchem Schiff wir welche Mission wie abgeschlossen haben“).
+**Weg:** Eigener Speicher (`logbook.ts`) neben den Bestwerten: `records.ts` kennt weder Schiff noch Gegner und schaltet weiter
+für alle Schiffe zusammen Stufe 4 und 5 frei, sonst müsste man sie mit jedem Schiff neu verdienen. Alte Ergebnisse lassen sich
+keinem Schiff zuordnen; sie erscheinen als Umriss mit „Vor dem Flugbuch“ statt erfundener Einträge. Die Schiffe stehen als
+Raster, nicht als Wischleiste (in der Jagd war dort die Klapperschlange versteckt).
+**Gelernt:** Ergebnisse gleich mit allem speichern, wonach man später fragen könnte (Schiff, Gegner, Ausgang). Nachträglich
+ist es verloren.
+
 ## 2026-12-23 – Türme und Module einzeln zerstörbar, Reparaturtrupps
 **Was:** Im Schweren Gefecht hat jeder Turm eine eigene Hülle und fällt für sich aus, bei großen Schiffen auch jedes Triebwerk, jede
 Startbucht, jeder Schildgenerator und jeder Drillingsturm. Ein gesprengtes Teil reißt den Rumpf mit auf (40 % seiner Hülle).

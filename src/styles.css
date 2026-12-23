@@ -2573,3 +2573,43 @@ body.sc-map :is(#hud, #bottom, #panel, #toasts, #banner, #cmd, .coach-bubble, .f
 /* Funk im Pausenmenü: Größe einstellen, letzte Meldungen nachlesen */
 .mg-funk { margin: 10px 0 12px; text-align: left; } .mg-funk .eyebrow { display: block; margin-bottom: 6px; } .mg-funk .segment button { min-height: 44px; padding: 8px 4px; font-size: 13.5px; } .mg-funk .segment .on { background: rgba(63, 224, 197, 0.16); color: var(--teal); } .mg-funk > p { margin: 6px 0 0; }
 .mg-funklog { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; max-height: 190px; overflow-y: auto; border-radius: 12px; background: rgba(5, 13, 20, 0.6); border: 1px solid var(--line); } .mg-funklog p { margin: 0; font-size: 13.5px; line-height: 1.4; }
+
+/* ---------- Flugbuch: je Schiff und Einsatz die Ergebnisse Stufe für Stufe ---------- */
+.mg-best i.alt { color: rgba(255, 181, 71, 0.62); }
+.sim-lv-info b { color: var(--text); font-weight: 600; }
+.dh-foes .dh-st { grid-column: 2; color: var(--amber); }
+.mg-book { margin: 0 0 12px; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(255, 181, 71, 0.35); background: rgba(255, 181, 71, 0.07); text-align: center; font-size: 14px; }
+.mg-book small { display: block; color: var(--amber); font-family: var(--font-display); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; }
+.fb-tease { width: 44px; height: 44px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7)); }
+.fb-tabs { margin-bottom: 14px; }
+.fb-ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; margin-bottom: 14px; }
+.fb-ships button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 3px 7px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.025); color: var(--text-2); }
+.fb-ships img { width: 46px; height: 46px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7)); }
+.fb-ships b { max-width: 100%; font-size: 12px; font-weight: 600; line-height: 1.15; } .fb-ships small { margin-top: auto; }
+.fb-ships small { font-size: 11.5px; color: var(--amber); }
+.fb-ships .neu small { color: var(--muted); } .fb-ships .neu img { opacity: 0.55; }
+.fb-ships .on { color: var(--text); border-color: var(--teal); background: rgba(63, 224, 197, 0.1); box-shadow: 0 0 14px var(--teal-glow); } .fb-ships .on img { opacity: 1; }
+.fb-hero { display: grid; grid-template-columns: 124px 1fr; gap: 14px; align-items: center; margin-bottom: 18px; padding: 14px; border-radius: 16px; border: 1px solid var(--line-2); background: radial-gradient(circle at 74px 50%, rgba(63, 224, 197, 0.16), transparent 62%), rgba(6, 18, 29, 0.8); }
+.fb-hero > img { width: 124px; height: 124px; object-fit: contain; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.75)); }
+.fb-hero > div { display: flex; flex-direction: column; min-width: 0; }
+.fb-hero > div > small { color: var(--text-2); } .fb-hero > div > b { font-family: var(--font-display); font-size: 23px; line-height: 1.15; }
+.fb-hero em { font-style: normal; font-weight: 600; color: var(--amber); }
+.fb-hero > div > span { font-size: 12.5px; color: var(--text-2); }
+.fb-rank { display: block; height: 5px; margin: 6px 0 4px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; text-decoration: none; } .fb-rank i { display: block; height: 100%; border-radius: 3px; background: var(--amber); }
+.fb-nums { display: flex; gap: 16px; margin-top: 8px; } .fb-nums span { display: flex; flex-direction: column; font-size: 11.5px; color: var(--muted); } .fb-nums b { font-size: 17px; color: var(--text); line-height: 1.1; }
+.fb-row > button { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: 100%; padding: 11px 12px; color: inherit; text-align: left; }
+.fb-row + .fb-row, .fb-task + .fb-task { border-top: 1px solid var(--line); } .fb-row.on { background: rgba(63, 224, 197, 0.05); }
+.fb-name { flex: 1 1 120px; min-width: 0; } .fb-name b { display: block; font-weight: 600; font-size: 15px; } .fb-name small { color: var(--text-2); font-size: 12.5px; }
+.fb-cells { display: grid; grid-template-columns: repeat(5, 36px); gap: 4px; }
+.fb-c { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; height: 38px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); }
+.fb-c b { font-size: 13px; line-height: 1; } .fb-c em { font-style: normal; font-size: 10px; line-height: 1; }
+.fb-c.teil { color: var(--text); border-color: rgba(255, 181, 71, 0.35); background: rgba(255, 181, 71, 0.07); } .fb-c.voll { color: #ffe2b0; border-color: rgba(255, 181, 71, 0.8); background: rgba(255, 181, 71, 0.2); } .fb-c.null { border-color: rgba(255, 92, 108, 0.4); }
+.fb-st { display: inline-flex; font-size: 10px; line-height: 1; } .fb-st i { font-style: normal; color: rgba(125, 151, 157, 0.4); } .fb-st i.on { color: var(--amber); }
+.fb-more { padding: 0 12px 12px; } .fb-line { display: grid; grid-template-columns: 56px 42px 1fr; gap: 8px; align-items: baseline; padding: 6px 0; font-size: 13px; color: var(--text-2); } .fb-line b { color: var(--text); font-weight: 600; } .fb-line .fb-st { font-size: 13px; }
+.fb-more .btn { margin-top: 6px; gap: 6px; }
+.fb-task { padding: 11px 12px; } .fb-task > .fb-name { display: block; margin-bottom: 8px; }
+.fb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fb-chip { display: flex; align-items: center; gap: 7px; min-height: 46px; padding: 4px 11px 4px 6px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--text); text-align: left; }
+.fb-chip img { width: 36px; height: 36px; object-fit: contain; } .fb-chip b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.15; } .fb-chip small { font-size: 11.5px; color: var(--text-2); } .fb-chip .fb-st { font-size: 11px; }
+.fb-chip.top { border-color: rgba(255, 181, 71, 0.6); background: rgba(255, 181, 71, 0.08); } .fb-chip.on { box-shadow: 0 0 0 1px var(--teal); }
+.fb-none { margin: 4px 0 16px; color: var(--text-2); } .fb-all { width: 100%; }

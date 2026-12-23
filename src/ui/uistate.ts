@@ -34,6 +34,7 @@ export type Modal =
   | { type: 'devtools'; level: 1 | 2 | 3 | 4 | 5 }
   | import('./simView').SimHome
   | import('./simView').SimGame
+  | import('./logbookView').Flugbuch
   | { type: 'chart'; spec: ChartSpec; hours: number }
   | { type: 'alerts' }
   | { type: 'akte' }

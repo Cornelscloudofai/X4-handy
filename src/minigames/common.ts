@@ -90,6 +90,8 @@ export interface GameResult {
   report?: ReportRow[];
   /** Kampf: Hülle des eigenen Schiffs am Ende (Anteil 0–1) – fürs Schiff im Sektor */
   hullLeft?: number;
+  /** Schweres Gefecht, fürs Flugbuch: Schiff, Gegner, Ausgang in einem Wort, Resthülle (Anteil 0–1) */
+  duel?: { ship: string; foe: string; how: string; hull: number };
   /** Kampf: gefallene Begleitschiffe je Schiffstyp – fehlen danach auch dem Träger im Sektor */
   wingLost?: Partial<Record<string, number>>;
 }
