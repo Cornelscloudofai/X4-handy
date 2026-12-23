@@ -21,12 +21,15 @@
   - Während der Arbeit: `npx tsc --noEmit -p .` und nur die betroffenen Testdateien (`npx vitest run tests/<datei>`).
   - Vor einem Commit genügen die betroffenen Testdateien. `npx vitest run` komplett nur bei Änderungen mit breiter
     Wirkung (Ausgleich und Werte, die viele Tests berühren, gemeinsame Kernteile wie Spielzustand, Speichern, Loadout,
-    Gegnerverhalten) und **vor jedem `[live]`-Release**.
+    Gegnerverhalten) und vor einem großen `[live]`-Release (siehe unten).
   - Bei Änderungen an Oberfläche, Menüs, Speichern/Laden oder Spielstart: `npm run e2e:changed` – führt nur die
     Browserprüfungen aus, die die seit dem letzten erfolgreichen Lauf geänderten Dateien betreffen (Zuordnung in
     `scripts/e2e-changed.mjs`; `-- --list` zeigt nur die Auswahl). Reine Kampfwerte und -logik ohne Oberfläche: kein e2e.
     Im Hintergrund laufen lassen und weiterarbeiten; schlägt er fehl, sofort beheben.
-  - **Vor jedem `[live]`-Release immer** die volle Reihe: `npm run e2e` oder dasselbe schneller mit `npm run e2e:changed -- --all` (zwei gleichzeitig).
+  - **Vor einem `[live]`-Release** nach Umfang der Änderungen seit dem letzten Release: Bei kleinen (Anzeige, Texte, einzelne Werte)
+    genügen `npm run build` und die betroffenen Testdateien, dann gleich veröffentlichen (Wunsch des Nutzers, 23.12.2026). Bei
+    großen (neue Spielteile, Speichern, Spielzustand, breite Wirkung) die volle Reihe: `npx vitest run` und
+    `npm run e2e:changed -- --all` (zwei gleichzeitig). Im Ergebnis sagen, was geprüft wurde.
   - Achtung: `npm run build` prüft auch die Tests auf Typfehler – schlägt er fehl, ist `dist/` veraltet.
 - Kampf-Tests und -Messungen im Überlebensmodus (Einsatz `ueberleben`), nicht in den Frachter-Einsätzen.
 - Waffen-Ausgleich messen mit `node scripts/balance.mjs` (feste Testlagen, 12 Zufallsstarts parallel auf allen Kernen,
