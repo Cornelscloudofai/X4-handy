@@ -21,7 +21,7 @@ import { drawWreck, makePiece, preloadCover, updateWrecks, warmLights, warmWreck
 import { ACT_NAME, DuelSim, ENERGY_NAME, MIN_CHARGE, alive, facing, shipStick, sideAt, sysOf, toWorld, walzeAt, WALZE_R, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
 import { DATA, GOALS, JOBS, JOB_COLOR, JOB_NAME, type Job } from './duelCrew';
 import { DuelFilm, type Cam } from './duelFilm';
-import { X4_LENGTH } from './loadout';
+import { LTURRETS, X4_LENGTH } from './loadout';
 import { drawFace, slug, type Face } from '../render/portraits';
 import { FOES, SCENES, oddsOf, canScene, duelFoe, duelScene, duelWing, wingSetup, type Foe } from './duelFoe';
 import { CMD_DT, CMD_SLOW, recognize, type Pt } from './gestures';
@@ -29,7 +29,7 @@ import { ARMS, bears, mountAng, muzzle, newMounts, type ArmId, type Mount } from
 import { BRIDGE, BRIDGE_CD } from './duelBridge';
 import { HELP_ALLY, HELP_OVER, HELP_SOLO, ORDER_INFO, hullGap, SLOW_REGEN, orderIcon, readOrder, type Drawn } from './duelOrders';
 import { afterFight, foeAt, hunt, saveHunt, setupOf, stopAt, type Hunt } from './duelHunt';
-import { DUEL_SHIPS, ODDS_K, SPECIAL } from './duelShip';
+import { DUEL_SHIPS, ODDS_K, ROHR, SPECIAL } from './duelShip';
 import { GRADE, PARTS, duelMods, salvage } from './duelLoot';
 import { ALLY_ORDER, HOLD_T } from './duelAlly';
 import type { DuelWorld } from './duelWorld';
@@ -1112,11 +1112,12 @@ export class DuelGame implements MiniGame {
     const since = this.t - this.deadT, cough = who === 'e' && !eng && this.deadT >= 0 ? (since < 1 ? (1 - since) * Math.abs(Math.sin(t * 41)) : this.sim.spare > 0 && this.sim.spare < 9 && Math.sin(t * 3.1) * Math.sin(t * 17) > 0.45 ? 0.55 : 0) : null;
     const pw = dead ? 0 : cough !== null ? cough : (who === 'p' && this.sim.on('nachbrenner') ? 1.7 : 1) * s.push * (eng ? 1 : 0.35 + 0.35 * Math.max(0, Math.sin(t * 23) * Math.sin(t * 7.3)));
     if (pw > 0.03) for (const x of l.engines.xs) drawJet(ctx, x * S, l.engines.y * S, S * (who === 'p' ? 0.042 : 0.024), S * 0.42, l.engines.color, pw, t, x * 40 + (who === 'p' ? 0 : 5));
+    let im: CanvasImageSource | null = null;
     if (img && img.complete && img.naturalWidth) {
-      const im = l.sheet ? l.sheet.pick(S * Math.hypot(ctx.getTransform().a, ctx.getTransform().b)) : img;
+      im = l.sheet ? l.sheet.pick(S * Math.hypot(ctx.getTransform().a, ctx.getTransform().b)) : img;
       ctx.drawImage(im, -S / 2, -S / 2, S, S);
     } else { ctx.strokeStyle = who === 'p' ? TEAL : STEEL; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, s.hw, s.hl, 0, 0, Math.PI * 2); ctx.stroke(); }
-    this.drawTurrets(ctx, who, s);
+    this.drawTurrets(ctx, who, s, im);
     ctx.restore();
     // sie hat aufgegeben: Positionslichter blinken im Wechsel
     if (who === 'e' && this.sim.mode === 'ergeben') for (const k of [-1, 1]) { const [x, y] = toWorld(s, s.hl * 0.1, k * s.hw), a = Math.max(0, Math.sin(t * 5 + (k > 0 ? Math.PI : 0))); ctx.fillStyle = `rgba(255,245,225,${0.9 * a})`; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 7); ctx.fill(); }
@@ -1142,10 +1143,12 @@ export class DuelGame implements MiniGame {
     }
   }
 
-  private drawTurrets(ctx: CanvasRenderingContext2D, who: Who, s: DuelShip): void {
+  private drawTurrets(ctx: CanvasRenderingContext2D, who: Who, s: DuelShip, hull: CanvasImageSource | null): void {
     const S = s.size;
     if (who === 'p') {
-      this.sim.me.tur.forEach(({ u, v, g, big }, i) => {
+      this.drawWingBarrels(ctx, s, hull);
+      this.sim.me.tur.forEach(({ u, v, g, big, wing }, i) => {
+        if (wing) return;
         const ts = turretSprite(this.gear.tur[g], this.sim.me.art);
         if (!ts || !ts.img.complete || !ts.img.naturalWidth) return;
         const w = (S * this.sim.me.turD * (big ? 1.75 : 1)) / ts.d, dead = !alive(s, u > 0 ? 'turmR' : 'turmL');
@@ -1158,6 +1161,25 @@ export class DuelGame implements MiniGame {
     }
     const G = who === 'a' && this.allyF ? this.allyF : this.foe;
     this.sim.mounts[who].forEach((m) => this.drawMount(ctx, G.side, S, m, !alive(s, m.def.sys)));
+  }
+  /** Schultertürme wie im Welleneinsatz: Rohre über dem tieferen Rumpf, darüber noch einmal die erhöhten Platten aus dem Schiffsbild */
+  private drawWingBarrels(ctx: CanvasRenderingContext2D, s: DuelShip, hull: CanvasImageSource | null): void {
+    const S = s.size, L = S * ROHR.len, T = this.sim.me.tur.flatMap((q, i) => (q.wing ? [{ q, i, wing: q.wing }] : []));
+    if (!T.length || !hull) return;
+    const cover = (pts: [number, number][], d = 0) => { ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(x * S + d * 0.7, y * S + d) : ctx.moveTo(x * S + d * 0.7, y * S + d))); ctx.closePath(); };
+    for (const { q, i, wing } of T) {
+      const im = projectileSprite(LTURRETS[this.gear.tur[q.g] as keyof typeof LTURRETS]?.barrel ?? LTURRETS.boson.barrel), dead = !alive(s, q.u > 0 ? 'turmR' : 'turmL'), rel = dead ? Math.sign(q.u) * 0.9 : wrap(this.sim.tur[i].ang - s.ang), back = dead ? 0 : this.tRec[i] * L * 0.14;
+      if (!im?.complete || !im.naturalWidth) continue;
+      const w = ((L * im.naturalWidth) / im.naturalHeight) * ROHR.wide, y0 = -L * (1 - ROHR.root);
+      ctx.save(); ctx.translate(q.u * S, q.v * S); ctx.rotate(rel); ctx.translate(0, back);
+      // Schatten aufs tiefere Deck, dann der Schatten der Plattenkante nur auf dem Rohr
+      ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 4; ctx.shadowOffsetX = 2; ctx.shadowOffsetY = 3; ctx.drawImage(im, -w / 2, y0, w, L); ctx.shadowColor = 'transparent';
+      ctx.beginPath(); ctx.rect(-w / 2, y0, w, L); ctx.clip(); ctx.translate(0, -back); ctx.rotate(-rel); ctx.translate(-q.u * S, -q.v * S);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)'; for (const d of [S * 0.009, S * 0.018]) { cover(wing.cover, d); ctx.fill(); }
+      if (dead) { ctx.fillStyle = 'rgba(8,6,5,0.6)'; ctx.fillRect(-S, -S, S * 2, S * 2); }
+      ctx.restore();
+    }
+    for (const { wing } of T) { ctx.save(); cover(wing.cover); ctx.clip(); ctx.drawImage(hull, -S / 2, -S / 2, S, S); ctx.restore(); }
   }
   /** Turm auf seinem Sockel, gedreht wie im Gefecht, mit Rückstoß entlang des Rohrs */
   private drawMount(ctx: CanvasRenderingContext2D, side: 'pirat' | 'xenon' | 'heg' | 'khaak', S: number, m: Mount, dead = false): void {

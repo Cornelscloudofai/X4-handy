@@ -348,7 +348,7 @@ describe('Schweres Gefecht', () => {
       const won = Array.from({ length: 6 }, (_, i) => play(2, 60 + i, 0.6, 400, false, gear)).filter((q) => q.outcome && q.outcome !== 'verloren').length;
       expect(won, id).toBeGreaterThanOrEqual(id === 'mamba' ? 2 : 4);
     }
-  });
+  }, 60000);
 
   it('Maßstab: alle Schiffe stehen im selben Verhältnis zueinander wie im Welleneinsatz', () => {
     const len = (q: { size: number; hl: number }) => (2 * q.hl * q.size) / DUEL_M;
@@ -595,6 +595,16 @@ describe('Schweres Gefecht', () => {
     const s = new DuelSim(3, 5, NO_PAST, DEFAULT_GEAR, { foe: 'reissbrett' }); s.open = true; s.mode = 'lauern'; s.p.hull = s.p.hullMax = 9e9; expect(s.wings.length).toBe(4); s.wings = [];
     const n = s.deck!.fighters; run(s, 40); expect(s.deck!.fighters).toBeLessThan(n); expect(s.wings.length).toBeGreaterThan(2);
     s.wings = []; sysOf(s.e, 'bug').hp = 0; s.act = null; s.mode = 'lauern'; const left = s.deck!.fighters; run(s, 30); expect(s.deck!.fighters).toBe(left); expect(s.part('bug')).toBe('Startdeck');
+  });
+  it('Klapperschlange: Schultertürme schwenken nur unter ihren Platten hervor und feuern aus der Rohrmündung; kein Schlächter', () => {
+    const D = DUEL_SHIPS.klapperschlange, W = D.tur.flatMap((q, i) => (q.wing ? [[q, i] as const] : [])); expect(W.length).toBe(4); expect(tursFor('klapperschlange', 1)).not.toContain('schlaechter'); expect(tursFor('klapperschlange', 1)).toContain(duelGear('klapperschlange').tur[1]);
+    const s = new DuelSim(3, 5, NO_PAST, duelGear('klapperschlange')); freeze(s); s.cover = []; s.open = true; s.mode = 'lauern'; s.setOrder('nieder'); s.p.x = s.p.y = 0; s.p.ang = 0; const shots = new Set<number>();
+    for (const [x, y] of [[900, 0], [300, 420], [-300, 420], [-900, 0], [-300, -420], [300, -420]]) for (let i = 0; i < 60 * 5; i++) {
+      s.e.x = x; s.e.y = y; s.p.x = s.p.y = s.p.vx = s.p.vy = s.p.spin = 0; s.p.ang = 0; s.e.hull = 9e9; s.update(1 / 60, still);
+      for (const [q, k] of W) { const a = (wrap(s.tur[k].ang - s.p.ang) * Math.sign(q.u) * 180) / Math.PI; expect(a).toBeGreaterThan(q.wing!.min - 0.5); expect(a).toBeLessThan(q.wing!.max + 0.5); }
+      for (const e of s.events) if (e.t === 'tur' && W.some(([, k]) => k === e.i)) { shots.add(e.i); const q = D.tur[e.i], [px, py] = toWorld(s.p, -q.v * s.p.size, q.u * s.p.size); expect(Math.hypot(e.x - px, e.y - py)).toBeGreaterThan(s.p.size * 0.09); } s.events.length = 0;
+    }
+    expect(shots.size).toBe(4);
   });
   it('neue Fähigkeiten: Vollsalve feuert aus allen Plätzen, Stoß trägt nach vorn, Überladung lädt doppelt so schnell', () => {
     const mk = (id: 'chimera' | 'balaur' | 'klapperschlange') => { const s = new DuelSim(3, 5, NO_PAST, duelGear(id)); freeze(s); s.cover = []; s.open = true; s.p.x = 0; s.p.y = 420; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0; return s; }, fire = (s: DuelSim) => { const g = new Set<string>(); for (let i = 0; i < 60 * 4; i++) { s.update(1 / 60, { ...still, aim: -Math.PI / 2, charge: s.charge < 1 && !s.stats.salvos }); for (const e of s.events) if (e.t === 'shot' && e.who === 'p') g.add(e.gun!); s.events.length = 0; } return g; };

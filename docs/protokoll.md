@@ -63,6 +63,17 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Klapperschlange: Schultertürme wie im Welleneinsatz
+**Was:** Die vier L-Türme der Klapperschlange sitzen im Schweren Gefecht nicht mehr obenauf. Ihre Rohre drehen sich wie im
+Welleneinsatz unter den Schulterplatten hervor, nur in ihrem Bereich (25° nach innen bis 130 bzw. 140° nach außen), und feuern
+aus der Rohrmündung. Im Hangar schwenken sie genauso. Der Schlächter passt dort nicht mehr hinein, er hat ein ganzes Gehäuse;
+eingebaut ist jetzt die Bosonenlanze.
+**Warum:** Nutzer: „Da hatten wir schon was gutes in unserem bisherigen Simulator ausgearbeitet.“
+**Weg:** Lage, Schwenkbereich und Plattenumriss kommen aus derselben Quelle (`lMounts` in loadout.ts), nichts abgeschrieben. Stärke
+unverändert (gegen Urmeter 12 von 12, 53 % Resthülle). Die beiden Riesen bleiben bis zum Finale im Simulator (kampagne.md).
+**Gelernt:** Vor dem Übernehmen eines Schiffs nachsehen, was der Welleneinsatz für dieses Schiff schon Besonderes hat, nicht nur die
+Sockelpunkte abschreiben.
+
 ## 2026-12-23 – Zwei Riesen der Hegemonie, drei eigene Schiffe
 **Was:** Neue Gegner im Schweren Gefecht: der Zerstörer Urmeter (950 m, drei XL-Drillingstürme) und der Träger Reißbrett (1 050 m, das
 größte Schiff der Hegemonie). Der Urmeter lädt seine Hauptsalve sichtbar in den Rohren und feuert neun Granaten auf drei

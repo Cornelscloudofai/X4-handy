@@ -2240,6 +2240,9 @@ body.cine-on .cine-bar { transform: none; }
 .dh-mount.on { width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; box-shadow: 0 0 18px 5px color-mix(in srgb, var(--c) 85%, transparent); }
 @keyframes dh-glow { 50% { opacity: 0.55; } }
 .hgr-ship .dh-tur { position: absolute; height: auto; object-fit: initial; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8)); animation: dh-scan 9s ease-in-out infinite; }
+.hgr-ship .dh-rohr { position: absolute; width: auto; object-fit: initial; translate: -50% 0; scale: 1.6 1; filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, 0.85)); animation: dh-schwenk 8s ease-in-out infinite; }
+.hgr-ship .dh-rohr.on { filter: drop-shadow(0 0 4px #ffd9a0) drop-shadow(0 0 9px #ffb547); } .hgr-ship .dh-platte { position: absolute; inset: 0; width: 100%; height: 100%; filter: none; }
+@keyframes dh-schwenk { 0%, 12%, 100% { transform: rotate(var(--a)); } 45%, 70% { transform: rotate(var(--b)); } }
 .hgr-ship .dh-tur.on { filter: drop-shadow(0 0 5px #ffd9a0) drop-shadow(0 0 10px #ffb547); }
 @keyframes dh-scan { 0%, 100% { transform: rotate(-16deg); } 45% { transform: rotate(18deg); } 60% { transform: rotate(18deg); } }
 .dh-hull { position: absolute; left: 25%; right: 25%; top: 3%; bottom: 3%; border-radius: 50%; border: 1.5px solid rgba(111, 224, 208, 0.32); box-shadow: 0 0 18px rgba(111, 224, 208, 0.12) inset; animation: dh-breathe 5s ease-in-out infinite; }
@@ -2294,8 +2297,8 @@ body.cine-on .cine-bar { transform: none; }
 .dh-tguns { display: flex; gap: 6px; margin: 5px 0 2px; }
 .dh-tguns i { width: 46px; height: 38px; display: grid; place-items: center; overflow: hidden; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--c) 60%, transparent); background: radial-gradient(70% 80% at 50% 45%, color-mix(in srgb, var(--c) 34%, transparent), transparent 80%), #050d15; }
 .dh-tguns img { width: 58px; height: 58px; object-fit: contain; }
-.calm .dh-shot, .calm .dh-tur, .calm .dh-light, .calm .dh-rig { animation: none; }
-@media (prefers-reduced-motion: reduce) { .dh-shot, .hgr-ship .dh-tur, .dh-light, .dh-rig, .dh-mount, .dh-hull { animation: none; } }
+.calm .dh-shot, .calm .dh-tur, .calm .dh-rohr, .calm .dh-light, .calm .dh-rig { animation: none; }
+@media (prefers-reduced-motion: reduce) { .dh-shot, .hgr-ship .dh-tur, .hgr-ship .dh-rohr, .dh-light, .dh-rig, .dh-mount, .dh-hull { animation: none; } }
 
 /* ---------- Die Jagd: Sternkarte des Schweren Gefechts ---------- */
 .modal.jd { overflow: hidden; background: #03070d; display: flex; flex-direction: column; padding-top: calc(var(--safe-top) + 60px); --cold: #8fb8ff; }

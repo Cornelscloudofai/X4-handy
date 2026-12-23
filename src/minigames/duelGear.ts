@@ -71,7 +71,9 @@ export const TURS: Record<TurId, Tur> = {
 export const TUR_IDS = Object.keys(TURS) as TurId[];
 /** Türme für eine Turmgruppe: schwere Plätze (L) nehmen die L-Türme des Welleneinsatzes, die übrigen die M-Türme */
 export const bigGroup = (ship: DuelShipId, g: number): boolean => DUEL_SHIPS[ship].tur.some((t) => t.g === g && t.big);
-export const tursFor = (ship: DuelShipId, g: number): TurId[] => (bigGroup(ship, g) ? ['schlaechter', 'plasma', 'boson', 'tau', 'neutron'] : TUR_IDS.filter((id) => id !== 'schlaechter'));
+/** Rohre unter Panzerplatten: der Schlächter hat ein ganzes Gehäuse und passt dort nicht hinein */
+export const wingGroup = (ship: DuelShipId, g: number): boolean => DUEL_SHIPS[ship].tur.some((t) => t.g === g && t.wing);
+export const tursFor = (ship: DuelShipId, g: number): TurId[] => (wingGroup(ship, g) ? ['plasma', 'boson', 'tau', 'neutron'] : bigGroup(ship, g) ? ['schlaechter', 'plasma', 'boson', 'tau', 'neutron'] : TUR_IDS.filter((id) => id !== 'schlaechter'));
 export const turName = (ship: DuelShipId, g: number, id: TurId): string => (bigGroup(ship, g) && id in LTURRETS ? LTURRETS[id as keyof typeof LTURRETS].name : TURS[id].name);
 // ---------- Raketen und Torpedos ----------
 
@@ -108,7 +110,7 @@ export const START: Record<DuelShipId, DuelGear> = {
   mamba: { ship: 'mamba', guns: ['puls', 'bolzen'], tur: [], shield: 'leicht', missile: 'lenk' },
   balaur: { ship: 'balaur', guns: ['puls', 'bolzen'], tur: [], shield: 'leicht', missile: 'lenk' },
   chimera: { ship: 'chimera', guns: ['puls', 'plasma', 'bolzen'], tur: [], shield: 'leicht', missile: 'lenk' },
-  klapperschlange: { ship: 'klapperschlange', guns: ['massdriver', 'plasmasalve'], tur: ['hetzer', 'schlaechter', 'puls', 'flak'], shield: 'schwer', missile: 'lenk' },
+  klapperschlange: { ship: 'klapperschlange', guns: ['massdriver', 'plasmasalve'], tur: ['hetzer', 'boson', 'puls', 'flak'], shield: 'schwer', missile: 'lenk' },
   cobra: { ship: 'cobra', guns: ['puls', 'plasma', 'bolzen'], tur: ['flak', 'puls'], shield: 'schwer', missile: 'lenk' },
   sturmfregatte: { ship: 'sturmfregatte', guns: ['reisszahn', 'plasmasalve'], tur: ['hetzer', 'schlaechter', 'flak'], shield: 'schwer', missile: 'lenk' },
 };

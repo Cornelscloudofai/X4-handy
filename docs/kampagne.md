@@ -72,6 +72,8 @@ unsere 30; die Stimme heißt nur HG-1.
    Spiel]** Tkr-Händler weiter beliefern (Handel bleibt, Ruf bei Zhin fällt) oder Embargo (Lage mit Preis).
 9. **Riese vom Stapel** wird zum Wettlauf: Das erste Großschiff muss fertig sein, bevor der Zerstörer kommt.
    Finale des Akts: Großkampf gegen den Hegemonie-Zerstörer (ausgebaute Großkampfschiff-Kämpfe).
+   **Vorgemerkt (Nutzer, 23.12.2026):** Zerstörer Urmeter und Träger Reißbrett sind im Schweren Gefecht fertig, bleiben aber bis zu
+   diesem Finale im Simulator und tauchen vorher nicht auf der Karte auf (`RoamId` in `duelFoe.ts` schließt sie aus).
 
 ## Akt IV – Das Stille Tor (Ausblick)
 

@@ -2,15 +2,16 @@
 // Rohrpaare in der Farbe ihrer Waffe, echte Türme auf den Sockeln, der Schild als Hülle. Die Bugpaare feuern der Reihe
 // nach zur Probe. Plaketten führen zu den Plätzen, antippen öffnet die Schublade mit Karten (Aufbau und Stil wie der
 // Hangar des Welleneinsatzes, siehe loadoutView.ts)
-import { DUEL_SHIPS, DUEL_SHIP_IDS, SPECIAL, type DuelShipDef, type DuelShipId } from '../minigames/duelShip';
+import { DUEL_SHIPS, DUEL_SHIP_IDS, ROHR, SPECIAL, type DuelShipDef, type DuelShipId } from '../minigames/duelShip';
 import { hunt, huntShip } from '../minigames/duelHunt';
 import { fmtStat, modStats, type ModStat } from '../minigames/mods';
 import { FOES } from '../minigames/duelFoe';
 import { GRADE, PARTS, PART_IDS, duelMods, fitted, loot, lootSlots, partFits, partStats } from '../minigames/duelLoot';
-import { FISH, GUNS, MIS_IDS, SHIELD_K, TURS, duelGear, duelShip, gunsFor, homeK, turName, tursFor, twin, type DuelGear, type DuelShield, type GearSlot, type Gun, type GunId, type TurId } from '../minigames/duelGear';
+import { FISH, GUNS, MIS_IDS, SHIELD_K, TURS, duelGear, duelShip, gunsFor, homeK, turName, wingGroup, tursFor, twin, type DuelGear, type DuelShield, type GearSlot, type Gun, type GunId, type TurId } from '../minigames/duelGear';
 import { spriteUrl, turretSprite } from '../render/shipArt';
 import hall from '../assets/hangar/hangar-deck-2.jpg';
 import { esc } from './dom';
+import { LTURRETS } from '../minigames/loadout';
 import { icon } from './icons';
 import { HULL_FRAC, hallZoom, hullCqh } from './loadoutView';
 
@@ -19,6 +20,8 @@ const act = (a: string, data: Record<string, string | number> = {}) => `data-act
 
 /** Bild einer Waffe; ohne eigenes Bild das der nächstverwandten */
 const gunImg = (id: GunId): string | undefined => spriteUrl(`waffe-${id === 'stoerblitz' ? 'blitz' : id === 'massdriver' ? 'boson' : id === 'reisszahn' ? 'plasmasalve' : id}-ki`);
+/** Rohr eines Schulterturms (nur das Rohr ist zu sehen) */
+const rohrImg = (id: TurId): string | undefined => (id in LTURRETS ? spriteUrl(LTURRETS[id as keyof typeof LTURRETS].barrel) : undefined);
 const turImg = (id: TurId, art = 'split-dragon'): string | undefined => turretSprite(id, art)?.img.src;
 const misImg = (): string | undefined => spriteUrl('split-rakete-ki');
 const shieldSvg = (heavy: boolean): string => `<svg class="dh-shieldpic" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M32 5l21 8v17c0 14-9 24-21 29C20 54 11 44 11 30V13z" stroke-width="${heavy ? 4.5 : 2}"/><path d="M32 14l13 5v12c0 9-5.5 15-13 19-7.5-4-13-10-13-19V19z" stroke-width="${heavy ? 2.5 : 1}" opacity=".55"/></svg>`;
@@ -66,7 +69,12 @@ function rig(g: DuelGear, slot?: GearSlot): string {
     const solo = slot === `g${i}`, quiet = !!slot && !solo;
     return D.slots[i].us.map((u) => `<i class="dh-mount ${solo ? 'on' : ''}" style="left:${pct(0.5 + u)};top:${pct(D.slots[i].v)};--c:${GUNS[id].color}"></i>`).join('') + (quiet ? '' : shots(D, id, i, solo));
   }).join('');
-  const turs = D.tur.map(({ u, v, g: grp, big }, i) => {
+  // Schultertürme: Rohre über dem Rumpf, darüber noch einmal die Panzerplatten
+  const wings = D.tur.flatMap((q, i) => (q.wing ? [{ q, i, wing: q.wing }] : []));
+  const rohre = wings.map(({ q, i }) => { const on = slot === `t${q.g}`, sd = q.u < 0 ? -1 : 1; return `<img class="dh-rohr ${on ? 'on' : ''}" src="${rohrImg(g.tur[q.g]) ?? ''}" alt="" style="left:${pct(0.5 + q.u)};top:${pct(0.5 + q.v - ROHR.len * (1 - ROHR.root))};height:${pct(ROHR.len)};transform-origin:50% ${pct(1 - ROHR.root)};--a:${sd * 8}deg;--b:${sd * 62}deg;animation-delay:${i * -1.7}s">`; }).join('')
+    + wings.map(({ wing }) => `<img class="dh-platte" src="${spriteUrl(`${D.art}-ki`) ?? ''}" alt="" style="clip-path:polygon(${wing.cover.map(([x, y]) => `${pct(0.5 + x)} ${pct(0.5 + y)}`).join(',')})">`).join('');
+  const turs = rohre + D.tur.map(({ u, v, g: grp, big, wing }, i) => {
+    if (wing) return '';
     const id = g.tur[grp], t = turretSprite(id, D.art);
     if (!t) return '';
     const w = (D.turD * (big ? 1.75 : 1)) / t.d;
@@ -101,7 +109,7 @@ function drawer(slot: GearSlot, g: DuelGear): { title: string; sub: string; body
     const i = Number(slot[1]), cur = g.tur[i];
     return {
       title: D.groups[i], sub: 'Schießt von selbst nach deinem Auftrag, auf seiner Seite schneller',
-      body: cards(tursFor(D.id, i).map((id) => { const q = TURS[id]; return card({ slot, id, on: id === cur, name: turName(D.id, i, id), text: `${homeK(D.id, id) > 1 ? 'Werftwaffe, +15 %: ' : ''}${q.text}`, color: q.color, img: turImg(id, D.art), cls: 'dh-tall', native: homeK(D.id, id) > 1, bars: bar('Abwehr', q.guard, 100) + bar('Schild', turRate(q) * q.sh, 9) + bar('System', turRate(q) * q.hu * q.sys, 13) }); }))
+      body: cards(tursFor(D.id, i).map((id) => { const q = TURS[id]; return card({ slot, id, on: id === cur, name: turName(D.id, i, id), text: `${homeK(D.id, id) > 1 ? 'Werftwaffe, +15 %: ' : ''}${q.text}`, color: q.color, img: wingGroup(D.id, i) ? rohrImg(id) : turImg(id, D.art), cls: 'dh-tall', native: homeK(D.id, id) > 1, bars: bar('Abwehr', q.guard, 100) + bar('Schild', turRate(q) * q.sh, 9) + bar('System', turRate(q) * q.hu * q.sys, 13) }); }))
         + note(turName(D.id, i, cur), 'Aufträge im Gefecht: <b>Abwehr</b> schießt Torpedos ab, <b>Niederhalten</b> lässt ihre Schildseite nicht nachladen, <b>Systeme</b> zerlegt Bauteile durch die offene Seite.'),
     };
   }
@@ -143,7 +151,7 @@ export function duelHangarView(m: DuelHangarModal): string {
   const hots: { slot: GearSlot; at: [number, number]; place: string; name: string; color: string; img?: string; svg?: string; cls?: string }[] = [
     ...g.guns.map((id, i) => ({ slot: `g${i}` as GearSlot, at: [0.5 + D.slots[i].us[i === 1 ? D.slots[i].us.length - 1 : 0], D.slots[i].v] as [number, number], place: D.slots[i].name, name: GUNS[id].name, color: GUNS[id].color, img: gunImg(id) })),
     ...(D.missiles ? [{ slot: 'missile' as const, at: [0.5, 0.27] as [number, number], place: D.torps ? 'Werfer · Torpedos' : 'Werfer', name: FISH[g.missile].name, color: FISH[g.missile].color, img: misImg(), cls: 'dh-mis' }] : []),
-    ...g.tur.map((id, i) => ({ slot: `t${i}` as GearSlot, at: turAt(D, i), place: D.groups[i], name: turName(D.id, i, id), color: TURS[id].color, img: turImg(id, D.art), cls: 'dh-tall' })),
+    ...g.tur.map((id, i) => ({ slot: `t${i}` as GearSlot, at: turAt(D, i), place: D.groups[i], name: turName(D.id, i, id), color: TURS[id].color, img: wingGroup(D.id, i) ? rohrImg(id) : (wingGroup(D.id, i) ? rohrImg(id) : turImg(id, D.art)), cls: 'dh-tall' })),
     { slot: 'beute' as const, at: [0.5, 0.6], place: 'Beute', name: fitted(id).map((q) => PARTS[q].name).join(', ') || (Object.keys(loot().have).length ? 'nichts eingebaut' : 'noch keine'), color: '#ffd27a', svg: '<svg class="dh-shieldpic" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M10 24l22-12 22 12v20L32 56 10 44z"/><path d="M10 24l22 12 22-12M32 36v20"/></svg>' },
     { slot: 'shield', at: [0.5, 0.72], place: 'Schild', name: SHIELD_K[g.shield].name, color: '#6fe0d0', svg: shieldSvg(g.shield === 'schwer'), cls: 'dh-wide' },
   ];

@@ -7,7 +7,7 @@
 import { clamp, rng, type Level } from './common';
 import { DEFAULT_GEAR, FISH, GUNS, homeK, ORDERS, PLAIN, SHIELD_K, TURS, twin, type DuelGear, type GunId, type MisId, type Mod, type Order, type TurId } from './duelGear';
 import { FOES, TURNCOAT, type Carry, type Foe, type FoeSay, type Scene, type Setup, type Wing } from './duelFoe';
-import { DUEL_M, DUEL_SHIPS, SPECIAL, sizeOf, type DuelShipDef } from './duelShip';
+import { DUEL_M, DUEL_SHIPS, ROHR, SPECIAL, sizeOf, type DuelShipDef } from './duelShip';
 import type { ModStat, ModStats } from './mods';
 import { ALLY_ORDERS, drawChance, newAlly, newMan, updateAlly, type Ally, type AllyMan, type AllyOrder } from './duelAlly';
 import { ARMS, bears, fanOut, mountAng, muzzle, newMounts, onTarget, turnMounts, type ArmId, type Mount } from './duelArms';
@@ -1586,16 +1586,18 @@ export class DuelSim {
       const T0 = this.me.tur[i], id = this.gear.tur[T0.g] ?? 'flak', K = TURS[id], sd = Math.sign(T0.u), [x, y] = toWorld(p, -T0.v * p.size, T0.u * p.size), range = K.range * rk * (T0.big ? BIG_RANGE : 1), H = this.hullAt(x, y);
       q.ang = wrap(q.ang + p.spin * dt); q.cd -= dt * fast;
       if (idle || !alive(p, sd > 0 ? 'turmR' : 'turmL')) { q.left = 0; q.tgt = null; return; }
-      const bears = (tx: number, ty: number): number => { const [f, r] = toLocal(p, tx, ty), a = Math.abs(Math.atan2(r, f)); return a < 0.26 ? 1 : a > 2.7 || Math.sign(r) !== sd ? 0 : 1.6; };
+      // Rohr unter der Platte: Winkel ab geradeaus, positiv nach außen, nur im freien Bereich
+      const Wg = T0.wing, lo = Wg ? (Wg.min * Math.PI) / 180 : 0, hi = Wg ? (Wg.max * Math.PI) / 180 : 0, relOf = (tx: number, ty: number) => wrap(Math.atan2(ty - y, tx - x) - p.ang) * sd, free = (tx: number, ty: number): boolean => { if (!Wg) return true; const a = relOf(tx, ty); return a >= lo && a <= hi; };
+      const bears = (tx: number, ty: number): number => { if (Wg) return free(tx, ty) ? 1.6 : 0; const [f, r] = toLocal(p, tx, ty), a = Math.abs(Math.atan2(r, f)); return a < 0.26 ? 1 : a > 2.7 || Math.sign(r) !== sd ? 0 : 1.6; };
       const far = (this.order === 'abwehr' ? Math.max(K.range, 560) : 300) * rk, busy = (k: unknown) => this.tur.filter((z, n) => n !== i && z.tgt === k).length;
       // Ziel wählen: der Torpedo, der zuerst einschlägt; hat ihn der andere Turm schon, lieber den nächsten
       const threat = (k: Torpedo) => Math.hypot(k.x - p.x, k.y - p.y) / Math.max(60, k.v) + 0.7 * busy(k);
       if (!q.left || (q.tgt && q.tgt !== 'ship' && q.tgt.hp <= 0)) {
         let best: TurState['tgt'] = null, bs = Infinity;
-        for (const k of this.torps) if (k.t > 0.25 && k.hp > 0 && Math.hypot(k.x - x, k.y - y) < far && threat(k) < bs) { best = k; bs = threat(k); }
+        for (const k of this.torps) if (k.t > 0.25 && k.hp > 0 && Math.hypot(k.x - x, k.y - y) < far && free(k.x, k.y) && threat(k) < bs) { best = k; bs = threat(k); }
         // danach das Geleit, mit „Abwehr“ schon weit draußen
-        if (!best) for (const w of this.wings) { const d = Math.hypot(w.x - x, w.y - y) + 160 * busy(w); if (d < Math.min(this.order === 'abwehr' ? 470 : 230, bs)) { best = w; bs = d; } }
-        if (!best && this.order === 'abwehr') for (const m of this.mines) { const d = Math.hypot(m.x - x, m.y - y) + 150 * busy(m); if (m.fuse < 0 && d < Math.min(330, bs)) { best = m; bs = d; } }
+        if (!best) for (const w of this.wings) { const d = Math.hypot(w.x - x, w.y - y) + 160 * busy(w); if (d < Math.min(this.order === 'abwehr' ? 470 : 230, bs) && free(w.x, w.y)) { best = w; bs = d; } }
+        if (!best && this.order === 'abwehr') for (const m of this.mines) { const d = Math.hypot(m.x - x, m.y - y) + 150 * busy(m); if (m.fuse < 0 && d < Math.min(330, bs) && free(m.x, m.y)) { best = m; bs = d; } }
         const shut = this.order === 'system' && e.shield[facing(e, p.x, p.y)] > 0;
         if (!best && !shut && this.open && !this.board && this.mode !== 'ergeben' && this.mode !== 'tot' && bears(H.x, H.y) && Math.hypot(H.x - x, H.y - y) < range + e.hw && coverHit(this.cover, x, y, H.x, H.y) == null) best = 'ship';
         q.tgt = best;
@@ -1614,7 +1616,9 @@ export class DuelSim {
         tx += vx * dist; ty += vy * dist; dist = Math.hypot(tx - x, ty - y); want = Math.atan2(ty - y, tx - x);
         reach = dist < (g === 'ship' ? range + e.hw : far);
       }
-      const off = wrap(want - q.ang), turn = K.turn * sw * dt; q.ang = wrap(q.ang + clamp(off, -turn, turn));
+      let off = wrap(want - q.ang); const turn = K.turn * sw * dt;
+      if (Wg) { const now = clamp(wrap(q.ang - p.ang) * sd, lo, hi), to = clamp(wrap(want - p.ang) * sd, lo, hi), d = to - now; q.ang = wrap(p.ang + sd * (now + clamp(d, -turn, turn))); off = wrap(want - q.ang); }
+      else q.ang = wrap(q.ang + clamp(off, -turn, turn));
       if (q.left) {
         q.at -= dt;
         while (q.left > 0 && q.at <= 0) {
@@ -1628,7 +1632,7 @@ export class DuelSim {
   private turShot(i: number, id: TurId, x: number, y: number, a: number, dist: number, g: TurState['tgt']): void {
     const K = TURS[id], p = this.p, q = this.tur[i], big = this.me.tur[i].big ? 2.1 : 1, dm = K.dmg * big * this.me.tdmg * this.k('tdmg') * homeK(this.me.id, id) * (K.cutter ? 0.5 + (K.n - q.left) / K.n : 1), df = K.def * (big > 1 ? 1.3 : 1) * (this.me.tur.length > 2 ? 0.7 : 1), n = K.n - q.left, c = Math.cos(a), s = Math.sin(a);
     // abwechselnd aus den Rohren
-    const lat = K.look === 'granate' ? [-0.012, 0.004, -0.004, 0.012][n % 4] : n % 2 ? 0.006 : -0.006, x0 = x + c * p.size * 0.045 - s * lat * p.size, y0 = y + s * p.size * 0.045 + c * lat * p.size;
+    const lat = K.look === 'granate' ? [-0.012, 0.004, -0.004, 0.012][n % 4] : n % 2 ? 0.006 : -0.006, out = this.me.tur[i].wing ? ROHR.len * (1 - ROHR.root) : 0.045, x0 = x + c * p.size * out - s * lat * p.size, y0 = y + s * p.size * out + c * lat * p.size;
     this.count(K.name, 0, 0, 1);
     this.events.push({ t: 'tur', i, x: x0, y: y0, ang: a, id });
     // „Niederhalten“ zielt auf den Schild, nur „Systeme“ zerlegt Bauteile
