@@ -106,6 +106,9 @@ export const DEFAULT_GEAR: DuelGear = { ship: 'dragon', guns: ['puls', 'bolzen',
 export const START: Record<DuelShipId, DuelGear> = {
   dragon: DEFAULT_GEAR,
   mamba: { ship: 'mamba', guns: ['puls', 'bolzen'], tur: [], shield: 'leicht', missile: 'lenk' },
+  balaur: { ship: 'balaur', guns: ['puls', 'bolzen'], tur: [], shield: 'leicht', missile: 'lenk' },
+  chimera: { ship: 'chimera', guns: ['puls', 'plasma', 'bolzen'], tur: [], shield: 'leicht', missile: 'lenk' },
+  klapperschlange: { ship: 'klapperschlange', guns: ['massdriver', 'plasmasalve'], tur: ['hetzer', 'schlaechter', 'puls', 'flak'], shield: 'schwer', missile: 'lenk' },
   cobra: { ship: 'cobra', guns: ['puls', 'plasma', 'bolzen'], tur: ['flak', 'puls'], shield: 'schwer', missile: 'lenk' },
   sturmfregatte: { ship: 'sturmfregatte', guns: ['reisszahn', 'plasmasalve'], tur: ['hetzer', 'schlaechter', 'flak'], shield: 'schwer', missile: 'lenk' },
 };

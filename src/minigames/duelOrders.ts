@@ -6,7 +6,6 @@
  * Brücke, jeder andere gilt dem Verbündeten. Ohne Verbündeten gelten alle Striche dem eigenen Schiff.
  */
 import { distTo, inside, manIcon, recognize, resample, smooth, type Pt } from './gestures';
-import { SYS_NAME } from './duelCrew';
 import type { DuelSim, Escort, SysId } from './duelSim';
 
 export type OrderKind = 'kurs' | 'bogen' | 'bahn' | 'zange' | 'flanke' | 'deckung' | 'seite' | 'sturm' | 'ramme' | 'holen' | 'jagd' | 'system' | 'bruecke';
@@ -60,7 +59,7 @@ export function readOrder(st: Stroke[], sim: DuelSim, px: number): Drawn | null 
       if (hullGap(e, ex, ey) < 22 * px) {
         let best: SysId | undefined, bd = Math.max(34 * px, e.size * 0.09);
         for (const k of e.sys) { if (k.hp <= 0) continue; const [x, y] = sim.world(e, (0.5 - k.v) * e.size, (k.u - 0.5) * e.size), d = Math.hypot(x - ex, y - ey); if (d < bd) { bd = d; best = k.id; } }
-        if (best) return { kind: 'system', sys: best, note: SYS_NAME[best] };
+        if (best) return { kind: 'system', sys: best, note: sim.part(best) };
       }
       if (w) return { kind: 'jagd', wings: [w], note: w.W.name };
       if (a && me(ex, ey)) return { kind: 'seite', note: 'neben dir, feuert mit deiner Salve' };

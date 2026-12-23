@@ -15,7 +15,7 @@ import { SHIP_MAP } from '../data/ships';
 import { WARES } from '../data/wares';
 import type { Job } from '../minigames/duelCrew';
 import { PRIZES, type Prize, type PrizeId } from '../minigames/duelFleet';
-import { FOES, GROUP, canScene, oddsOf, squadOf, type FoeId, type Group } from '../minigames/duelFoe';
+import { FOES, GROUP, canScene, oddsOf, squadOf, type RoamId as FoeId, type Group } from '../minigames/duelFoe';
 import { NO_PAST, type DuelPast } from '../minigames/duelMemory';
 import type { DuelShipId } from '../minigames/duelShip';
 import type { SysId } from '../minigames/duelSim';
@@ -79,7 +79,7 @@ const BIG_SPEED: Record<FoeId, number> = { rate: 1.7, khaak: 2.6, xenon: 1.8, ri
 const BERTH = 15;
 
 /** eigene Schiffsklassen, die man im Schweren Gefecht selbst fliegt */
-export const DUEL_CLS: Record<string, DuelShipId> = { mamba: 'mamba', dragon: 'dragon', cobra: 'cobra', sturmfregatte: 'sturmfregatte' };
+export const DUEL_CLS: Record<string, DuelShipId> = { mamba: 'mamba', dragon: 'dragon', cobra: 'cobra', sturmfregatte: 'sturmfregatte', balaur: 'balaur', chimera: 'chimera', rattlesnake: 'klapperschlange' };
 export const PRIZE_CLS: Record<PrizeId, string> = { rate: 'beute_rate', richtmass: 'beute_richtmass', senkblei: 'beute_senkblei' };
 
 export function heavyState(state: GameState): HeavyState {

@@ -355,7 +355,7 @@ describe('Schweres Gefecht', () => {
     for (const id of DUEL_SHIP_IDS) expect(len(DUEL_SHIPS[id].body) / X4_LENGTH[id], id).toBeCloseTo(1, 1);
     for (const id of FOE_IDS) expect(len(FOES[id].ship) / FOES[id].m, id).toBeCloseTo(1, 1);
     expect([FOES.rate.m, FOES.xenon.m, FOES.khaak.m]).toEqual([ENEMY_X4['pirate:boss-mini'].m, ENEMY_X4.p.m, ENEMY_X4.kk.m]);
-    for (const id of FOE_IDS) { const s = new DuelSim(3, 1, NO_PAST, DEFAULT_GEAR, { foe: id, wing: 2 }), W = FOES[id].wing; expect(s.wings).toHaveLength(2); expect((2 * W.hl * s.wings[0].size) / DUEL_M / W.m, id).toBeCloseTo(1, 1); }
+    for (const id of FOE_IDS) { const s = new DuelSim(3, 1, NO_PAST, DEFAULT_GEAR, { foe: id, wing: 2 }), W = FOES[id].wing; expect(s.wings).toHaveLength(FOES[id].deck?.first ?? 2); expect((2 * W.hl * s.wings[0].size) / DUEL_M / W.m, id).toBeCloseTo(1, 1); }
     // der Gegner ist derselbe, gleich womit man kommt
     const e = DUEL_SHIP_IDS.map((id) => { const s = new DuelSim(3, 1, NO_PAST, duelGear(id)); return [s.e.hullMax, s.e.shMax, s.e.size]; });
     for (const q of e) expect(q).toEqual(e[0]);
@@ -403,7 +403,7 @@ describe('Schweres Gefecht', () => {
       const set = wingSetup(GROUP, id), n = FOES[id].group, s = new DuelSim(3, 11, NO_PAST, DEFAULT_GEAR, { foe: id, ...set }); s.cover = []; s.veils = [];
       expect(s.wings.map((w) => w.W.kind)).toEqual([...Array(n[0]).fill('jaeger'), ...Array(n[1]).fill(FOES[id].bomber.kind), ...Array(n[2]).fill('boot')]); expect(groupText(id)).not.toMatch(/undefined|0 /);
       (s as unknown as { think: () => void }).think = () => {}; hush(s); s.open = true; s.ask = null; s.mode = 'lauern'; s.p.x = 0; s.p.y = 380; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0; for (const w of s.wings) w.hp = w.max = 1e6;
-      let torps = 0, aims = 0, plasma = 0; for (let i = 0; i < 60 * 30; i++) { s.p.hull = s.p.hullMax; s.update(1 / 60, still); s.ask = null; for (const e of s.events) { if (e.t === 'launch' && !e.kind) torps++; if (e.t === 'fortAim') aims++; if (e.t === 'shot' && e.kind === 'plasma') plasma++; } s.events.length = 0; }
+      let torps = 0, aims = 0, plasma = 0; for (let i = 0; i < 60 * (s.vast ? 55 : 30); i++) { s.p.hull = s.p.hullMax; s.update(1 / 60, still); s.ask = null; for (const e of s.events) { if (e.t === 'launch' && !e.kind) torps++; if (e.t === 'fortAim') aims++; if (e.t === 'shot' && e.kind === 'plasma') plasma++; } s.events.length = 0; }
       if (n[1] && FOES[id].bomber.kind === 'bomber') expect(torps, id).toBeGreaterThan(0);
       if (n[2]) { expect(aims, id).toBeGreaterThan(1); expect(plasma, id).toBeGreaterThanOrEqual(4); const w = s.wings.find((k) => k.W.kind === 'boot')!; expect(Math.hypot(w.x - s.p.x, w.y - s.p.y), id).toBeGreaterThan(150); expect(Math.hypot(w.x - s.e.x, w.y - s.e.y), id).toBeGreaterThan(120); }
     }
@@ -581,6 +581,26 @@ describe('Schweres Gefecht', () => {
     const go = (hull: number, how: 0 | 1) => { let won = 0, men = 0; for (let i = 0; i < 40; i++) { const s = beside(); (s as unknown as { r: () => number }).r = rng(900 + i); s.e.hull = s.e.hullMax * hull; s.p.hull = s.p.hullMax = 9e9; s.startBoard(); s.answer(0); s.answer(0); run(s, 45, (q) => { if (q.ask?.id === 'weiter') q.answer(how); return still; }); if (s.mode === 'ergeben' || s.outcome === 'aufgebracht') won++; men += s.marines; } return { won, men: men / 40 }; };
     const full = go(1, 0), half = go(0.5, 0), low = go(0.2, 0), calm = go(0.5, 1);
     expect(full.won).toBeLessThan(24); expect(full.won).toBeGreaterThan(4); expect(half.won).toBeGreaterThan(full.won); expect(low.won).toBeGreaterThan(35); expect(calm.men).toBeGreaterThan(half.men);
+  });
+
+  it('Urmeter: die Hauptsalve lädt sichtbar, zielt auf drei Punkte und trifft nur, wer den Kurs hält', () => {
+    const go = (dodge: boolean) => { const s = new DuelSim(3, 5, NO_PAST, DEFAULT_GEAR, { foe: 'urmeter' }); s.open = true; s.mode = 'lauern'; s.cover = []; s.veils = []; s.e.x = 0; s.e.y = 0; s.e.ang = 0; s.p.x = 0; s.p.y = 560; s.p.ang = -Math.PI / 2; s.p.vx = 60; s.p.hull = s.p.hullMax = 9e9; (s as unknown as { batT: number }).batT = 99; (s as unknown as { begin: (...a: unknown[]) => void }).begin('haupt', 0, 1, 1);
+      const pts = s.mainAim(s.act!); expect(pts.length).toBe(3); expect(new Set(pts.map((q) => Math.round(q.tx))).size).toBe(3);
+      const h = s.p.hull + s.p.shield.reduce((x, y) => x + y, 0); s.p.shield = [0, 0, 0, 0]; s.p.down = [0, 0, 0, 0]; const h0 = 9e9; void h; let hits = 0;
+      for (let i = 0; i < 60 * 6; i++) { if (dodge && s.act?.locked) { s.p.vx = -150; s.p.vy = 90; } else if (!dodge) s.p.vx = 60; (s as unknown as { batT: number }).batT = 99; (s as unknown as { pause: number }).pause = 99; s.update(1 / 60, still); for (const e of s.events) if (e.t === 'impact' && e.who === 'p' && e.kind === 'speer') hits++; s.events.length = 0; }
+      expect(s.p.hull).toBeLessThanOrEqual(h0); return hits; };
+    const stay = go(false), away = go(true); expect(stay).toBeGreaterThan(2); expect(away).toBeLessThan(stay);
+  });
+  it('Reißbrett: startet Rotten aus den Buchten, bis das Startdeck ausfällt oder leer ist', () => {
+    const s = new DuelSim(3, 5, NO_PAST, DEFAULT_GEAR, { foe: 'reissbrett' }); s.open = true; s.mode = 'lauern'; s.p.hull = s.p.hullMax = 9e9; expect(s.wings.length).toBe(4); s.wings = [];
+    const n = s.deck!.fighters; run(s, 40); expect(s.deck!.fighters).toBeLessThan(n); expect(s.wings.length).toBeGreaterThan(2);
+    s.wings = []; sysOf(s.e, 'bug').hp = 0; s.act = null; s.mode = 'lauern'; const left = s.deck!.fighters; run(s, 30); expect(s.deck!.fighters).toBe(left); expect(s.part('bug')).toBe('Startdeck');
+  });
+  it('neue Fähigkeiten: Vollsalve feuert aus allen Plätzen, Stoß trägt nach vorn, Überladung lädt doppelt so schnell', () => {
+    const mk = (id: 'chimera' | 'balaur' | 'klapperschlange') => { const s = new DuelSim(3, 5, NO_PAST, duelGear(id)); freeze(s); s.cover = []; s.open = true; s.p.x = 0; s.p.y = 420; s.p.ang = -Math.PI / 2; s.e.x = s.e.y = 0; return s; }, fire = (s: DuelSim) => { const g = new Set<string>(); for (let i = 0; i < 60 * 4; i++) { s.update(1 / 60, { ...still, aim: -Math.PI / 2, charge: s.charge < 1 && !s.stats.salvos }); for (const e of s.events) if (e.t === 'shot' && e.who === 'p') g.add(e.gun!); s.events.length = 0; } return g; };
+    expect(fire(mk('chimera')).size).toBe(1); const c = mk('chimera'); expect(c.special()).toBe(true); expect(fire(c).size).toBe(3);
+    const b = mk('balaur'), y = b.p.y; b.special(); expect(b.charge).toBe(1); run(b, 0.6); expect(b.p.y).toBeLessThan(y - 120);
+    const k = mk('klapperschlange'), r = k.chargeRate, t = k.reloadT(); k.special(); expect(k.chargeRate).toBeCloseTo(r * 2); expect(k.reloadT()).toBeCloseTo(t / 2);
   });
 
   it('Wracks: eine Salve setzt sie in Bewegung, sie treffen wie ein Rammstoß', () => {

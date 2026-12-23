@@ -39,6 +39,18 @@ Realistisches, filmisches Porträt eines menschlichen Kommandanten einer strenge
 Realistisches, filmisches Porträt einer menschlichen Kommandantin einer strengen Militärmacht, um die sechzig, massig, breites unbewegtes Gesicht, stahlgraues Haar streng zurückgebunden, tiefe Falten, alte Narbe am Kinn. Schwerer schwarzer Uniformmantel mit dunkelroten Aufschlägen, hoher Kragen, Messingspangen, Stoff abgewetzt. Hintergrund unscharf: große dunkle Fregattenbrücke, Reihen roter Lampen, kaltes blaues Licht von oben. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch, hohe Detailtiefe, kein Text.
 ```
 
+## Kapitän der Urmeter (`kapitaen-urmeter`)
+
+```text
+Realistisches, filmisches Porträt eines menschlichen Kapitäns einer strengen Militärmacht, Anfang siebzig, schmal, aufrecht, kahlrasierter Schädel, eingefallene Wangen, sehr helle Augen, ein Messschieber aus Messing an einer Kette am Kragen. Schwerer schwarzer Uniformmantel mit dunkelrotem Mittelstreifen, hoher Kragen, abgenutzte Messingspangen. Hintergrund unscharf: hohe dunkle Zerstörerbrücke über mehrere Ebenen, Reihen roter Lampen, kaltes blaues Licht aus großen Fenstern. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch, hohe Detailtiefe, kein Text.
+```
+
+## Flugleitung der Reißbrett (`flugleitung-reissbrett`)
+
+```text
+Realistisches, filmisches Porträt einer menschlichen Fluglotsin einer strengen Militärmacht, Mitte vierzig, übernächtigt, dunkles Haar unter einem schweren Kopfhörer mit Bügelmikrofon, Fettstift hinter dem Ohr, konzentrierter Blick. Dunkelgraue Decksuniform mit dunkelroten Schulterstreifen, Ärmel hochgekrempelt, Leuchtweste offen. Hintergrund unscharf: enger Leitstand über einem Flugdeck, bernsteinfarbene Anzeigen, blaue Landelichter hinter Glas. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch, hohe Detailtiefe, kein Text.
+```
+
 ## Bo Kantor, Letzte Rate (`bo-kantor`)
 
 ```text

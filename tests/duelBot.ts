@@ -51,11 +51,12 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
     const order = s.torps.length || s.mines.length || s.wings.length ? 'abwehr' : up ? 'nieder' : 'system';
     if (s.order !== order) s.setOrder(order);
     if (s.broken && !s.act && (s.mode === 'loesen' || s.mode === 'taumeln')) s.repair();
-    const on = Math.abs(wrap(brg - p.ang)) < 0.2 && d < 620;
+    const far = s.vast ? s.span : 0, on = Math.abs(wrap(brg - p.ang)) < 0.2 && d < 620 + far;
     // laden, halten, bis der Bug steht, dann loslassen
     let charge = s.reload <= 0 && (!!s.open || s.scene === 'ruhe');
     // Minen voraus: seitlich vorbei
     for (const m of s.mines) { const q = Math.hypot(m.x - p.x, m.y - p.y), a2 = Math.atan2(m.y - p.y, m.x - p.x); if (q < 210 && Math.abs(wrap(a2 - Math.atan2(my, mx))) < 0.9) { const sd = wrap(Math.atan2(my, mx) - a2) >= 0 ? 1 : -1; mx = Math.cos(a2 + sd * 1.6); my = Math.sin(a2 + sd * 1.6); } }
+    if (s.vast) { const k9 = Math.max(-1, Math.min(1, (d - far - 300) / 160)); mx = Math.cos(a) * (1 - Math.abs(k9) * 0.6) + Math.cos(brg) * k9; my = Math.sin(a) * (1 - Math.abs(k9) * 0.6) + Math.sin(brg) * k9; }
     if (s.mode === 'anflug') charge = false;
     if (s.mode === 'ergeben') charge = false;
     if (s.charge >= 1 && on) { holdT += dt; if (holdT > 0.15 + 0.3 * (1 - skill)) { charge = false; holdT = 0; } } else holdT = 0;

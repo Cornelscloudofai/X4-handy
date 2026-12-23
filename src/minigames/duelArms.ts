@@ -6,7 +6,7 @@
 import type { DuelShip, SysId } from './duelSim';
 
 const wrapAng = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
-export type ArmId = 'zwilling' | 'lkanone' | 'drehturm' | 'repeater' | 'kristall' | 'drilling' | 'bugkanone' | 'gatling' | 'bugrohr' | 'spitze';
+export type ArmId = 'xl' | 'zwilling' | 'lkanone' | 'drehturm' | 'repeater' | 'kristall' | 'drilling' | 'bugkanone' | 'gatling' | 'bugrohr' | 'spitze';
 export interface Arm {
   name: string; color: string;
   /** Turmbild (shipArt), Rohre quer, Mündung vor dem Drehpunkt (Anteile der gezeichneten Turmgröße), Schwenk (rad/s) */
@@ -18,6 +18,8 @@ export const ARMS: Record<ArmId, Arm> = {
   // Hegemonie: M-Zwillingsgeschütz und L-Zwillingskanone (Maße wie HEG_M_LAT … LG_FWD in shooter.ts)
   zwilling: { name: 'Zwillingsgeschütz', color: '#ffd27a', sprite: 'turret-splitter', scale: 2 / 0.628, lat: [-0.044, 0.044], fwd: 0.658, turn: 1.7, v: 1, dmg: 1, L: 34, core: 3, halo: 6.5, form: 0, flash: 15, sound: 'hetzer' },
   lkanone: { name: 'L-Zwillingskanone', color: '#ff7a3a', sprite: 'turret-lgun', scale: 2 / (684 / 1402), lat: [-54.5 / 1402, 54.5 / 1402], fwd: 982 / 1402, turn: 0.95, v: 1.12, dmg: 1.7, L: 58, core: 4.6, halo: 10, form: 0, flash: 27, sound: 'massdriver' },
+  // XL-Drillingsturm des Zerstörers (Maße wie XL_LAT, XL_FWD in shooter.ts): feuert nur als angekündigte Hauptsalve
+  xl: { name: 'XL-Drillingsturm', color: '#a8dcff', sprite: 'turret-xl', scale: 2 / 0.636, lat: [-0.1445, 0, 0.1445], fwd: 0.737, turn: 0.55, v: 1, dmg: 1, L: 120, core: 7, halo: 18, form: 0, flash: 46, sound: 'massdriver' },
   drehturm: { name: 'Drehturm', color: '#ffb84a', sprite: 'turret', scale: 2.4, lat: [-0.1, 0.1], fwd: 0.47, turn: 1.5, v: 0.95, dmg: 1, L: 28, core: 4, halo: 7.5, form: 0, flash: 19, sound: 'bolzen' },
   repeater: { name: 'Laser-Repeater', color: '#ff3b4a', sprite: 'turret-m', scale: 5, lat: [-0.027, 0.027], fwd: 0.585, turn: 2.3, v: 1.2, dmg: 1, L: 46, core: 2.6, halo: 7, form: 0, flash: 12, sound: 'puls' },
   // Kha’ak: der Kristall selbst, nichts dreht sich

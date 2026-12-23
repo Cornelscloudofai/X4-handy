@@ -10,7 +10,7 @@ import { pathLength, planPath, stationById } from '../engine/logistics';
 import type { GameState, Ship } from '../engine/types';
 import { JOB_COLOR, JOB_NAME, JOBS } from '../minigames/duelCrew';
 import { CAPTAIN, PRIZES } from '../minigames/duelFleet';
-import { FOES, type FoeId } from '../minigames/duelFoe';
+import { FOES, type RoamId as FoeId } from '../minigames/duelFoe';
 import type { Odds } from '../minigames/duelShip';
 import { faceHtml, slug } from '../render/portraits';
 import { classSpriteUrl, spriteUrl } from '../render/shipArt';

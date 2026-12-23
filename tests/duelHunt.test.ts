@@ -127,7 +127,7 @@ describe('Die Jagd', () => {
 
   it('jedes Schiff jagt anders: die Mamba holt auf und überrascht, den Waran erwarten Geleit und die Senkblei', () => {
     const at = (id: (typeof DUEL_SHIP_IDS)[number], lead: number): Hunt => ({ ...newHunt(3, 5, id), lead, route: [0, 0, 0, 0], phase: 'halt' }), way = { kind: 'funk', name: '', way: 2 } as const;
-    expect(DUEL_SHIP_IDS.map((id) => gainOf(at(id, 5), way))).toEqual(DUEL_SHIP_IDS.map((id) => ({ mamba: 2, dragon: 1, cobra: 1, sturmfregatte: 0 })[id]));
+    expect(DUEL_SHIP_IDS.map((id) => gainOf(at(id, 5), way))).toEqual(DUEL_SHIP_IDS.map((id) => ({ mamba: 2, balaur: 2, chimera: 2, dragon: 1, cobra: 1, sturmfregatte: 0, klapperschlange: -1 })[id]));
     expect([escortOf(at('mamba', 9)), escortOf(at('dragon', 5)), escortOf(at('sturmfregatte', 5))].map((q) => q + 0)).toEqual([0, 0, 4]);
     expect(setupOf(at('mamba', 5))).toMatchObject({ scene: 'offen', wing: 0 }); expect(setupOf(at('sturmfregatte', 5))).toMatchObject({ scene: 'falle', wing: 4 });
     for (let l = 0; l <= 12; l++) expect(setupOf(at('sturmfregatte', l))!.scene ?? 'offen').not.toBe('tor');

@@ -8,9 +8,11 @@ import type { Prize, PrizeId } from './duelFleet';
 import type { ActKind, Mood, SysId } from './duelSim';
 import type { ModStats } from './mods';
 import type { Face } from '../render/portraits';
-import { sizeOf, type DuelShipId, type Odds } from './duelShip';
+import { isHeavy, sizeOf, type DuelShipId, type Odds } from './duelShip';
 
-export type FoeId = 'richtmass' | 'rate' | 'xenon' | 'senkblei' | 'khaak';
+/** Gegner, die auch auf der Karte auftauchen; die beiden Riesen gibt es bisher nur im Simulator */
+export type RoamId = 'richtmass' | 'rate' | 'xenon' | 'senkblei' | 'khaak';
+export type FoeId = RoamId | 'urmeter' | 'reissbrett';
 /**
  * Begleitschiff: Bild (Art und Fraktion aus shipArt), Länge in Metern, Hülle, Tempo, Schaden je Schuss. Jäger fliegen
  * Angriffe, Bomber halten Abstand und werfen Torpedos, Boote legen sich auf die andere Seite und feuern angekündigte Salven
@@ -47,6 +49,9 @@ export interface Foe {
   end: { at: number; yield: (m: Mood, wrecked: number) => number; flee: (m: Mood) => number; jump: number; /** versucht den Sprung nach so vielen Sekunden noch einmal */ again: number; rams: boolean };
   crew: boolean; /** hat Leute an Bord (entern möglich) */
   opts: [string, string]; say: Partial<Record<FoeSay, string>>;
+  /** eigene Namen für Systeme (sonst SYS_NAME) */ parts?: Partial<Record<SysId, string>>;
+  /** Träger: Startbuchten (Bildanteile, Mitte = 0), Jäger zu Beginn, Vorrat an Jägern und Bombern */ deck?: { bays: [number, number][]; first: number; fighters: number; bombers: number };
+  /** Leute an Bord im Verhältnis zu einer Fregatte: so viel härter wird das Entern */ guard?: number;
   /** drittes Ziel beim Entern */ loot: { name: string; text: string };
 }
 
@@ -182,6 +187,66 @@ export const FOES: Record<FoeId, Foe> = {
     },
     loot: { name: 'Laderaum', text: 'Laderaum: Beute mitnehmen' },
   },
+  urmeter: {
+    cls: 'Zerstörer der Hegemonie', souls: '640 Leute', who: 'Kapitän', face: { id: 'kapitaen-urmeter', kind: 'mensch', color: '#8fb8ff' },
+    id: 'urmeter', name: 'Urmeter', der: 'der Urmeter', plate: 'URMETER', sub: 'Zerstörer der Hegemonie, 950 Meter. Drei XL-Drillingstürme, sechzehn weitere Geschütze',
+    intro: 'Nach ihr wird alles andere in der Hegemonie vermessen. Drei Drillingstürme auf der Mittelachse laden gemeinsam, das sieht man, und feuern dann neun Granaten auf drei Punkte: wo du bist, wo du hinfliegst und dahinter. Ihr Bug dreht in einer Minute kaum herum. Wer klein ist, bleibt dicht am Rumpf.',
+    side: 'heg', art: 'heg-zerstoerer', shield: '#8fb8ff', shot: '#dfe9ff', plasma: '#7fb0ff', scrap: '#8a909c',
+    m: 950, pow: 2.2, wing: { kind: 'jaeger', art: 'heg-jaeger', name: 'Hegemonie-Jäger', plural: 'Jäger', m: 30, hl: 0.44, hp: 115, v: 190, dmg: 10 },
+    bomber: H_BOMB, boot: H_BOOT, group: [4, 1, 1],
+    ship: { size: sizeOf(950, 0.498), hl: 0.498, hw: 0.15, mass: 18, accel: 20, vmax: 38, turn: 0.16, shMax: 900, hull: 23000, sysHp: 2500, at: { bug: [0.5, 0.3], turmL: [0.4, 0.38], turmR: [0.6, 0.38], antrieb: [0.5, 0.9], schild: [0.5, 0.52] } },
+    guns: [[-0.045, 0.48], [0.045, 0.48]], bow: { arm: 'bugkanone', n: 2, gap: 0.2, dmg: 20 }, tubes: [],
+    turrets: [{ u: 0.0000, v: -0.2892, sys: 'bug', arm: 'xl', r: 0.0617 }, { u: 0.0000, v: -0.1561, sys: 'bug', arm: 'xl', r: 0.0617 }, { u: 0.0000, v: 0.1707, sys: 'bug', arm: 'xl', r: 0.0617 }, { u: -0.1026, v: -0.1858, sys: 'turmL', arm: 'lkanone', r: 0.0225 }, { u: 0.1016, v: -0.1858, sys: 'turmR', arm: 'lkanone', r: 0.0225 }, { u: -0.1077, v: -0.1243, sys: 'turmL', arm: 'lkanone', r: 0.0225 }, { u: 0.1082, v: -0.1243, sys: 'turmR', arm: 'lkanone', r: 0.0225 }, { u: -0.1077, v: -0.0628, sys: 'turmL', arm: 'lkanone', r: 0.0225 }, { u: 0.1082, v: -0.0628, sys: 'turmR', arm: 'lkanone', r: 0.0225 }, { u: -0.0451, v: -0.3825, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0441, v: -0.3825, sys: 'turmR', arm: 'zwilling', r: 0.0095 }, { u: -0.0577, v: -0.3351, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0582, v: -0.3351, sys: 'turmR', arm: 'zwilling', r: 0.0095 }, { u: -0.0885, v: -0.2287, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0880, v: -0.2287, sys: 'turmR', arm: 'zwilling', r: 0.0095 }, { u: -0.0487, v: 0.1067, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0472, v: 0.1067, sys: 'turmR', arm: 'zwilling', r: 0.0095 }, { u: -0.0920, v: 0.1485, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0920, v: 0.1485, sys: 'turmR', arm: 'zwilling', r: 0.0095 }],
+    parts: { bug: 'Drillingstürme' }, guard: 1.5,
+    torps: 0, battery: { cd: 4.6, dmg: 2.2 }, dist: [640, 600], pause: 0.75, likes: { speer: 0, rammen: 0, torpedo: 0, haupt: 3.4, walze: 0.7, breitseite: 1 }, steady: true, learns: false, loose: null,
+    end: { at: 0.16, yield: (m, w) => (m === 'gereizt' ? 0.1 : 0.3 + 0.15 * w), flee: () => 0.4, jump: 26, again: 0, rams: false },
+    crew: true, opts: ['Kennung durchgeben', '„Wir messen selber nach.“'],
+    say: {
+      anruf: 'Zerstörer Urmeter. Sie haben unsere Vermessungsschiffe aufgehalten. Das war falsch, und ich korrigiere es jetzt. Haben Sie eine Kennung, oder soll ich eine Nummer vergeben?',
+      respekt: 'Danke. Dann steht im Protokoll wenigstens ein Name. Hauptbatterie laden.',
+      gereizt: 'Mit einem Ding, das man in unsere Schleuse stellen könnte. Hauptbatterie laden.',
+      offen: 'Also eine Nummer. 7741. Hauptbatterie laden.',
+      ersterTreffer: 'Treffer. Deck und Uhrzeit notieren, dann weiter.',
+      seite: 'Schildseite weg. Rolle einleiten, das dauert. Bis dahin Flak.',
+      unterbrochen: 'Zündkreis der Batterie gestört. Neu laden.',
+      antrieb: 'Maschinenraum brennt. Wir liegen fest. Die Türme brauchen keinen Antrieb.', bug: 'Drillingstürme ausgefallen. Alle drei. Das ist nicht vorgesehen.',
+      notantrieb: 'Notantrieb. Zwei Grad je Sekunde, mehr gibt er nicht her.',
+      flucht: 'Sprungantrieb laden. Dieses Schiff wird nicht verloren, es gibt nur das eine.', sprungWeg: 'Sprungladung weg. Wer hat das freigegeben?',
+      ergeben: 'Urmeter stellt das Feuer ein. Sechshundertvierzig Leute. Bitte holen Sie zuerst die aus dem Maschinenraum.',
+      verrat: 'Verstanden. Es gilt nur, was gemessen wird.', gestoert: 'Blind auf allen Decks. Türme auf Handrad!',
+    },
+    loot: { name: 'Kartenraum', text: 'Kartenraum: Fund mitnehmen' },
+  },
+  reissbrett: {
+    cls: 'Träger der Hegemonie', souls: '1.100 Leute', who: 'Flugleitung', face: { id: 'flugleitung-reissbrett', kind: 'mensch', color: '#8fb8ff' },
+    id: 'reissbrett', name: 'Reißbrett', der: 'der Reißbrett', plate: 'REISSBRETT', sub: 'Träger der Hegemonie, 1.050 Meter, ihr größtes Schiff. Startet Jäger und Bomber, bis das Deck brennt',
+    intro: 'Das größte Schiff, das die Hegemonie bisher gezeigt hat. Es trägt kaum Geschütze, nur Flak. Gefährlich ist, was aus den vier Buchten kommt: Jäger in Rotten, dazwischen Bomber mit Torpedos. Solange das Startdeck arbeitet, kommt Nachschub.',
+    side: 'heg', art: 'heg-traeger', shield: '#8fb8ff', shot: '#dfe9ff', plasma: '#7fb0ff', scrap: '#8a909c',
+    m: 1050, pow: 1.6, wing: { kind: 'jaeger', art: 'heg-jaeger', name: 'Hegemonie-Jäger', plural: 'Jäger', m: 30, hl: 0.44, hp: 125, v: 200, dmg: 12 },
+    bomber: H_BOMB, boot: H_BOOT, group: [5, 2, 1],
+    ship: { size: sizeOf(1050, 0.491), hl: 0.491, hw: 0.148, mass: 19, accel: 17, vmax: 33, turn: 0.13, shMax: 760, hull: 21000, sysHp: 2600, at: { bug: [0.5, 0.36], turmL: [0.4, 0.45], turmR: [0.6, 0.45], antrieb: [0.5, 0.9], schild: [0.5, 0.62] } },
+    guns: [[-0.045, 0.45], [0.045, 0.45]], bow: { arm: 'bugkanone', n: 2, gap: 0.2, dmg: 20 }, tubes: [],
+    turrets: [{ u: -0.0724, v: -0.3487, sys: 'turmL', arm: 'zwilling', r: 0.0115 }, { u: 0.0724, v: -0.3487, sys: 'turmR', arm: 'zwilling', r: 0.0115 }, { u: -0.1203, v: -0.2388, sys: 'turmL', arm: 'zwilling', r: 0.0115 }, { u: 0.1193, v: -0.2388, sys: 'turmR', arm: 'zwilling', r: 0.0115 }, { u: -0.1228, v: -0.0184, sys: 'turmL', arm: 'zwilling', r: 0.0115 }, { u: 0.1228, v: -0.0184, sys: 'turmR', arm: 'zwilling', r: 0.0115 }, { u: -0.1203, v: 0.2489, sys: 'turmL', arm: 'zwilling', r: 0.0115 }, { u: 0.1208, v: 0.2489, sys: 'turmR', arm: 'zwilling', r: 0.0115 }],
+    parts: { bug: 'Startdeck' }, guard: 1.6, deck: { bays: [[-0.1193, -0.1556], [0.1178, -0.1556], [-0.1233, 0.0976], [0.1228, 0.0976]], first: 4, fighters: 30, bombers: 12 },
+    torps: 0, battery: { cd: 3.6, dmg: 3.6 }, dist: [760, 720], pause: 0.9, likes: { speer: 0, rammen: 0, torpedo: 0, start: 4, walze: 0.8, breitseite: 1 }, steady: true, learns: false, loose: null,
+    end: { at: 0.2, yield: (m, w) => (m === 'gereizt' ? 0.15 : 0.35 + 0.15 * w), flee: () => 0.6, jump: 24, again: 0, rams: false },
+    crew: true, opts: ['Kennung durchgeben', '„Lassen Sie Ihre Leute drin.“'],
+    say: {
+      anruf: 'Hier Flugleitung Reißbrett. Sie befinden sich in unserem Landeanflug. Räumen Sie den Korridor, oder ich lasse ihn räumen.',
+      respekt: 'Kennung liegt vor. Staffel Zirkel startet in dreißig Sekunden. Sie hatten Gelegenheit.',
+      gereizt: 'Notiert. Zirkel eins bis drei, Start frei. Ziel ist das rote.',
+      offen: 'Keine Antwort im Korridor. Zirkel eins bis drei, Start frei.',
+      ersterTreffer: 'Einschlag. Deckmannschaft in Deckung, Starts laufen weiter.',
+      seite: 'Schild an dieser Seite ist weg. Alle Jäger dorthin.',
+      unterbrochen: 'Start abgebrochen, Trümmer in Bucht drei. Räumen!',
+      antrieb: 'Kein Schub mehr. Für die Starts brauchen wir keinen.', bug: 'Das Deck brennt. Kein Start, keine Landung. Alle Maschinen draußen: Ihr habt noch für neun Minuten Luft.',
+      notantrieb: 'Notantrieb läuft. Wir drehen das Deck weg.',
+      flucht: 'Alle Maschinen zurück an Deck, Sprung in zwanzig Sekunden. Wer nicht da ist, bleibt hier.', sprungWeg: 'Sprung abgebrochen. Sagt es denen draußen.',
+      ergeben: 'Reißbrett stellt die Starts ein. Hier sind elfhundert Leute, die meisten sind Mechaniker. Wir übergeben.',
+      verrat: 'Dann starten wir eben alles, was noch fliegt.', gestoert: 'Deckslicht aus, Leitstrahl aus. Niemand landet, bis ich es sage!',
+    },
+    loot: { name: 'Einsatzplan', text: 'Einsatzplan: Fund mitnehmen' },
+  },
 };
 FOES.xenon.mute = 'Keine Kennung, keine Antwort. Das ist ein P. Die reden nie.';
 /**
@@ -189,17 +254,23 @@ FOES.xenon.mute = 'Keine Kennung, keine Antwort. Das ist ein P. Die reden nie.';
  * Testspieler): kaum Schaden überlegen, um die Hälfte Niederlagen gewagt, ab drei Vierteln tollkühn
  */
 export const ODDS: Record<DuelShipId, Record<FoeId, Odds>> = {
-  mamba: { rate: 'gewagt', richtmass: 'gewagt', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'gewagt' },
-  dragon: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'gewagt', khaak: 'ausgeglichen' },
-  cobra: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'gewagt', khaak: 'ausgeglichen' },
-  sturmfregatte: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'ausgeglichen', khaak: 'überlegen' },
+  mamba: { rate: 'gewagt', richtmass: 'gewagt', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'gewagt', urmeter: 'tollkühn', reissbrett: 'tollkühn' },
+  balaur: { rate: 'ausgeglichen', richtmass: 'gewagt', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'ausgeglichen', urmeter: 'tollkühn', reissbrett: 'tollkühn' },
+  chimera: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'tollkühn', khaak: 'ausgeglichen', urmeter: 'tollkühn', reissbrett: 'tollkühn' },
+  dragon: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'gewagt', khaak: 'ausgeglichen', urmeter: 'tollkühn', reissbrett: 'tollkühn' },
+  cobra: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'ausgeglichen', senkblei: 'gewagt', khaak: 'ausgeglichen', urmeter: 'tollkühn', reissbrett: 'gewagt' },
+  klapperschlange: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'überlegen', khaak: 'überlegen', urmeter: 'ausgeglichen', reissbrett: 'überlegen' },
+  sturmfregatte: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'ausgeglichen', khaak: 'überlegen', urmeter: 'gewagt', reissbrett: 'überlegen' },
 };
 /** dasselbe gegen die gemischte Kampfgruppe des Gegners */
 const ODDS_GROUP: Record<DuelShipId, Record<FoeId, Odds>> = {
-  mamba: { rate: 'gewagt', richtmass: 'tollkühn', xenon: 'tollkühn', senkblei: 'tollkühn', khaak: 'tollkühn' },
-  dragon: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'gewagt' },
-  cobra: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'gewagt' },
-  sturmfregatte: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'gewagt', khaak: 'ausgeglichen' },
+  mamba: { rate: 'gewagt', richtmass: 'tollkühn', xenon: 'tollkühn', senkblei: 'tollkühn', khaak: 'tollkühn', urmeter: 'tollkühn', reissbrett: 'tollkühn' },
+  balaur: { rate: 'gewagt', richtmass: 'gewagt', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'gewagt', urmeter: 'tollkühn', reissbrett: 'tollkühn' },
+  chimera: { rate: 'gewagt', richtmass: 'gewagt', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'gewagt', urmeter: 'tollkühn', reissbrett: 'tollkühn' },
+  dragon: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'gewagt', urmeter: 'tollkühn', reissbrett: 'tollkühn' },
+  cobra: { rate: 'ausgeglichen', richtmass: 'ausgeglichen', xenon: 'gewagt', senkblei: 'tollkühn', khaak: 'gewagt', urmeter: 'tollkühn', reissbrett: 'tollkühn' },
+  klapperschlange: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'überlegen', khaak: 'überlegen', urmeter: 'gewagt', reissbrett: 'ausgeglichen' },
+  sturmfregatte: { rate: 'überlegen', richtmass: 'überlegen', xenon: 'überlegen', senkblei: 'gewagt', khaak: 'ausgeglichen', urmeter: 'tollkühn', reissbrett: 'ausgeglichen' },
 };
 const LADDER: Odds[] = ['überlegen', 'ausgeglichen', 'gewagt', 'tollkühn'];
 /** ein Geschwader ist eine Stufe härter als die Gruppe, eine Prise an der Seite eine leichter */
@@ -233,13 +304,13 @@ export const SCENES: { id: Scene; name: string; text: string }[] = [
   { id: 'tor', name: 'Vor dem Sprungtor', text: 'Sie flieht. Schieß ihr den Antrieb weg, bevor sie durch ist' },
 ];
 /** Zum Sprungtor kommt nur mit, wer schneller ist als sie */
-export const canScene = (ship: DuelShipId, scene: Scene): boolean => scene !== 'tor' || ship !== 'sturmfregatte';
+export const canScene = (ship: DuelShipId, scene: Scene): boolean => scene !== 'tor' || !isHeavy(ship);
 const KEY3 = 'x4-sektorbau-duell-geleit';
 /** Begleitung im einzelnen Gefecht: Zahl der Jäger, GROUP = gemischte Kampfgruppe des Gegners */
 export const GROUP = 9;
 /** Geschwader: doppelt so stark, mit zwei großen Schiffen. Gedacht für den eigenen Verband */
 export const SQUAD = 19;
-const SQUADS: Record<FoeId, Group> = { rate: [5, 2, 2], richtmass: [5, 2, 1], xenon: [6, 0, 1], khaak: [8, 4, 1], senkblei: [4, 1, 1] };
+const SQUADS: Record<FoeId, Group> = { rate: [5, 2, 2], richtmass: [5, 2, 1], xenon: [6, 0, 1], khaak: [8, 4, 1], senkblei: [4, 1, 1], urmeter: [6, 2, 1], reissbrett: [7, 3, 1] };
 export const squadOf = (id: FoeId): Group => SQUADS[id];
 export function duelWing(): number { try { const n = Number(globalThis.localStorage?.getItem(KEY3) ?? 0) || 0; return n === GROUP || n === SQUAD ? n : Math.min(4, Math.max(0, n)); } catch { return 0; } }
 export const wingSetup = (n: number, foe: FoeId): Pick<Setup, 'wing' | 'bombers' | 'boots'> => { if (n !== GROUP && n !== SQUAD) return { wing: n }; const [wing, bombers, boots] = n === SQUAD ? squadOf(foe) : FOES[foe].group; return { wing, bombers, boots }; };

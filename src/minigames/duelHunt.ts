@@ -13,7 +13,7 @@
 import { clamp, rng, type Level } from './common';
 import { FRESH, type Carry, type FoeId, type Scene, type Setup } from './duelFoe';
 import { FISH, duelShip } from './duelGear';
-import { DUEL_SHIPS, type DuelShipId } from './duelShip';
+import { DUEL_SHIPS, isHeavy, type DuelShipId } from './duelShip';
 import type { Outcome, SysId } from './duelSim';
 import { PRIZES, sailing } from './duelFleet';
 import { NAMES as MATES, JOBS } from './duelCrew';
@@ -97,6 +97,9 @@ export function newHunt(level: Level, seed: number, ship: DuelShipId = duelShip(
 /** wie ein Schiff jagt: kurz für die Auswahl, dazu die erste Zeile im Fahrtenbuch */
 export const HUNT_STYLE: Record<DuelShipId, { /** Vorsprung beim Abflug (h) */ lead: number; short: string; text: string; log: string }> = {
   mamba: { lead: 11, short: 'holt auf, trifft sie unvorbereitet', text: 'Startet später, holt aber je Etappe eine Stunde mehr auf und wird erst spät bemerkt. Zwei Flicksätze, keine Torpedos, niemand zum Entern.', log: 'Als letzte aus dem Dock: eine Mamba, vier Leute, zwei Flicksätze. Mehr passt nicht hinein. Auf dem Schirm der Richtmaß sind wir ein Fleck unter vielen.' },
+  balaur: { lead: 11, short: 'holt auf, schlägt zu und ist weg', text: 'Holt je Etappe eine Stunde mehr auf. Vier Kanonen statt Raketen, zwei Flicksätze, niemand zum Entern.', log: 'Balaur klar. Der Pilot hat einen Tankschlauch abgerissen, weil er nicht warten wollte. Auf dem Schirm der Richtmaß sind wir ein Fleck unter vielen.' },
+  chimera: { lead: 10, short: 'schnell, mit der schwersten Salve der Jäger', text: 'Holt je Etappe eine Stunde mehr auf. Fünf Kanonen, zwei Flicksätze, niemand zum Entern. Breit genug, dass man sie eher bemerkt.', log: 'Chimera, fünf Rohre, frisch gerichtet. Die Werft wollte das fünfte behalten. Auf dem Schirm der Richtmaß sind wir ein Fleck unter vielen.' },
+  klapperschlange: { lead: 8, short: 'ein Zerstörer, den jeder kommen sieht', text: 'Verliert je Etappe zwei Stunden, und jede Funkstelle meldet ihn. Ankommen ist das Schwierige, nicht das Gefecht.', log: 'Klapperschlange, 92 Leute, zehn Flicksätze. Zum Ablegen hat das Dock zwei Schlepper gebraucht.' },
   dragon: { lead: 8, short: 'ausgewogen, mit Torpedos', text: 'So schnell wie die Richtmaß, Torpedos an Bord, Platz für fünf Flicksätze. Wer zu viel Zeit lässt, trifft auf ein Geleit.', log: 'Dragon voll bestückt, fünf Torpedos. Ihre Abgasspur ist noch warm.' },
   cobra: { lead: 8, short: 'viel Vorrat, viele Türme', text: 'So schnell wie die Richtmaß. Sechs Flicksätze und vier Türme halten auch gegen Geleitjäger durch.', log: 'Cobra beladen bis unter die Decke. Der Koch hat gefragt, für wie viele Tage.' },
   sturmfregatte: { lead: 8, short: 'langsam, sie ruft Geleit', text: 'Verliert je Etappe eine Stunde und ist von weitem zu sehen: Die Richtmaß holt Verstärkung. Dafür hält er viel aus, und die Werkstatt repariert unterwegs.', log: 'Der Waran braucht elf Minuten, bis er Fahrt hat. Verstecken können wir 400 Meter Schiff nicht.' },
@@ -124,7 +127,7 @@ export function travel(h: Hunt, i: number): Hunt {
   const was = escortOf(n);
   n.route.push(i); n.hours += s.way; addLead(n, -gainOf(h, s)); n.phase = 'halt'; n.come = n.hours; n.note = ''; n.gains = [];
   // unterwegs arbeitet die Besatzung: etwas Hülle, angeschlagene Systeme (ausgefallene brauchen einen Flicksatz)
-  n.ship.hull = Math.min(1, n.ship.hull + ((huntShip(n).id === 'sturmfregatte' ? 0.16 : 0.08) + (has(n, 'schweisser') ? 0.08 : 0)));
+  n.ship.hull = Math.min(1, n.ship.hull + ((isHeavy(huntShip(n).id) ? 0.16 : 0.08) + (has(n, 'schweisser') ? 0.08 : 0)));
   const wing = escortOf(n);
   if (wing > was && goalOf(n) !== 'nest') n.log.push({ h: n.hours, text: `Funk mitgehört: Die ${HUNT_GOALS[goalOf(n)].name} fordert vom Träger Lotrecht Geleit an. Jetzt ${wing} Jäger.` });
   for (const id of Object.keys(n.ship.sys) as SysId[]) if (n.ship.sys[id] > 0) n.ship.sys[id] = Math.min(1, n.ship.sys[id] + 0.3);
@@ -451,7 +454,7 @@ export const READY: Ready[] = [
   { scene: 'tor', max: 12, name: 'kurz vor dem Tor', text: 'Sie wendet nicht. Volle Fahrt auf das Sprungtor, die Ladung an Bord. Zerstören müssen wir sie nicht: Ohne Antrieb kommt sie nirgendwo hin.', rule: 'Antrieb ausschalten, bevor sie durch ist', hull: 1, torps: 8, cargo: 'ganz', tone: 'knapp' },
 ];
 /** Vorsprung, bis zu dem die ersten drei Lagen gelten: kleine Schiffe kommen näher heran, große sieht sie früh */
-const NEAR: Partial<Record<DuelShipId, [number, number, number]>> = { mamba: [2, 6, 9], sturmfregatte: [0, 3, 6] };
+const NEAR: Partial<Record<DuelShipId, [number, number, number]>> = { mamba: [2, 6, 9], balaur: [2, 6, 9], chimera: [2, 5, 8], sturmfregatte: [0, 3, 6], klapperschlange: [0, 2, 5] };
 /** dem Waran läuft sie nicht davon, sie holt Verstärkung und stellt sich */
 const BACKED: Ready = { scene: 'offen', max: 12, name: 'hinter der Senkblei', text: 'Sie ist nicht mehr allein. Zwischen uns und ihr liegt quer die Senkblei, 420 Meter Fregatte, die Schotten schon dicht. Dahinter lädt die Richtmaß in aller Ruhe um.', rule: 'erst die Fregatte, dann die Richtmaß. Ein Teil der Ladung ist umgeladen', hull: 0.85, torps: 4, cargo: 'halb', tone: 'knapp' };
 /** steht die Senkblei zwischen uns und ihr? */
@@ -470,7 +473,7 @@ export function readyList(h: Hunt): Ready[] {
   if (goalOf(h) === 'senkblei') return READY_SENK;
   if (goalOf(h) === 'nest') return READY_NEST;
   const me = huntShip(h).id, m = NEAR[me];
-  return (me === 'sturmfregatte' ? [...READY.slice(0, 3), BACKED] : READY).map((q, i) => (m && i < 3 ? { ...q, max: m[i] } : q));
+  return (isHeavy(me) ? [...READY.slice(0, 3), BACKED] : READY).map((q, i) => (m && i < 3 ? { ...q, max: m[i] } : q));
 }
 export const readyOf = (h: Hunt): Ready => { const L = readyList(h); return L.find((q) => h.lead <= q.max) ?? L[L.length - 1]; };
 

@@ -21,7 +21,7 @@ import { setFilmOff } from '../minigames/duelFilm';
 import { GRADE, PARTS, salvage, togglePart, type PartId } from '../minigames/duelLoot';
 import { mendPrize, scrapPrize, setCaptain, setSail, type PrizeId } from '../minigames/duelFleet';
 import type { Job } from '../minigames/duelCrew';
-import { setDuelFoe, setDuelWing, setDuelScene, type FoeId, type Scene } from '../minigames/duelFoe';
+import { setDuelFoe, setDuelWing, setDuelScene, type FoeId, type RoamId, type Scene } from '../minigames/duelFoe';
 import { HUNT_GOALS, cargoOf, goalOf, has, countHunt, type GoalId, type Hunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
 import { duelStats, hangarShip } from './duelHangar';
 import { acceptContract } from '../engine/contracts';
@@ -579,9 +579,12 @@ function renderUI(): void {
   panel.classList.toggle('wide', ui.panel?.type === 'planner');
   const modal = $('modal');
   const modalContent = modalHtml(state, ui);
+  const strip = modal.querySelector('.dh-ships, .jd-ships');
   if (modal.dataset.key !== modalKey()) { modal.innerHTML = ''; modal.dataset.key = modalKey(); }
   morph(modal, modalContent);
   modal.hidden = !modalContent;
+  // Leiste der Gefechtsschiffe: beim Öffnen steht das gewählte in der Mitte
+  { const q = modal.querySelector<HTMLElement>('.dh-ships, .jd-ships'), on = q?.querySelector<HTMLElement>('.on'); if (q && on && q !== strip) q.scrollLeft = on.offsetLeft - (q.clientWidth - on.offsetWidth) / 2; }
   // Hangar: Leitlinien zu den Bauteilen, Wischen wechselt das Schiff
   if (!ui.modal) zBack = false;
   if (ui.modal?.type === 'zentrale') layoutZentrale(modal);
@@ -1448,7 +1451,7 @@ function onClick(e: MouseEvent): void {
       }
       // Zum Ausprobieren: nacheinander jedes Großschiff, dazu eine Dragon ohne Rechnung (später wieder entfernen)
       case 'test-big': {
-        const list: FoeId[] = ['rate', 'xenon', 'khaak', 'richtmass', 'senkblei'], v = heavyState(state), from = v.last ? list.indexOf(v.last) + 1 : 0;
+        const list: RoamId[] = ['rate', 'xenon', 'khaak', 'richtmass', 'senkblei'], v = heavyState(state), from = v.last ? list.indexOf(v.last) + 1 : 0;
         const h = list.map((_, i) => list[(from + i) % list.length]).reduce<ReturnType<typeof spawnBig>>((got, id) => got ?? spawnBig(state, id, d.id!), null);
         if (!h) { toast('Hier gibt es weder Tor noch Station.', 'info'); break; }
         gotoSector(d.id!); ui.panel = null; ui.modal = { type: 'heavy', id: h.id }; refresh();

@@ -3,11 +3,11 @@
  * Werte wie die Mods der Werkstatt. Ein Fund, den man schon hat, verbessert sein Stück (Vorteile bis zum Anderthalbfachen).
  */
 import type { FoeId } from './duelFoe';
-import { DUEL_SHIPS, type DuelShipId } from './duelShip';
+import { DUEL_SHIPS, isFighter, type DuelShipId } from './duelShip';
 import type { Outcome } from './duelSim';
 import { modStats, type ModStat, type ModStats } from './mods';
 
-export type PartId = 'kreisel' | 'spule' | 'panzer' | 'verschluss' | 'brenner' | 'lader' | 'kern' | 'keramik' | 'kristall' | 'splitter';
+export type PartId = 'kreisel' | 'spule' | 'panzer' | 'verschluss' | 'brenner' | 'lader' | 'kern' | 'keramik' | 'kristall' | 'splitter' | 'zuender' | 'eichplatte' | 'dampf' | 'leitstrahl';
 export interface Part { name: string; from: FoeId; text: string; plus: ModStats; minus: ModStats; /** nur für Schiffe mit */ needs?: 'tur' | 'missiles' }
 export const PARTS: Record<PartId, Part> = {
   kreisel: { name: 'Feuerleitkreisel 7', from: 'richtmass', text: 'Läuft auch ausgebaut noch elf Stunden nach.', plus: { velocity: 0.25, spread: 0.5 }, minus: { turn: -0.1 } },
@@ -20,12 +20,16 @@ export const PARTS: Record<PartId, Part> = {
   keramik: { name: 'Xenon-Keramik', from: 'xenon', text: 'Lässt sich nicht bohren. Wir haben sie geklebt.', plus: { hull: 0.16, shield: 0.1 }, minus: { speed: -0.08, turn: -0.1 } },
   kristall: { name: 'Strahlkristall', from: 'khaak', text: 'Warm, auch ohne Strom. Orrek fasst ihn nur mit Handschuhen an.', plus: { rate: 0.22 }, minus: { regen: -0.2 } },
   splitter: { name: 'Sprungsplitter', from: 'khaak', text: 'Liegt morgens manchmal in einem anderen Fach.', plus: { special: 0.35, speed: 0.08 }, minus: { hull: -0.1 } },
+  zuender: { name: 'Zündkreis B', from: 'urmeter', text: 'Drei gab es, einer davon war nur zur Prüfung der anderen da. Den haben wir.', plus: { dmg: 0.28 }, minus: { regen: -0.18, turn: -0.06 } },
+  eichplatte: { name: 'Eichplatte', from: 'urmeter', text: 'Genau ein Meter auf genau einen Meter. Dicker als alles, was wir sonst verbauen.', plus: { hull: 0.24, shield: 0.14 }, minus: { speed: -0.12 } },
+  dampf: { name: 'Katapultkessel', from: 'reissbrett', text: 'Hat Jäger in unter einer Sekunde von Deck geworfen. Jetzt schiebt er uns.', plus: { speed: 0.16, special: 0.3 }, minus: { shield: -0.12 } },
+  leitstrahl: { name: 'Leitstrahlsender', from: 'reissbrett', text: 'Meldet sich noch alle vier Minuten bei der Flugleitung. Wir haben ihm die Antenne gekürzt.', plus: { trate: 0.22, trange: 0.25 }, minus: { hull: -0.1 }, needs: 'tur' },
 };
 export const PART_IDS = Object.keys(PARTS) as PartId[];
 /** Zustand je Stufe: Name und Faktor der Vorteile */
 export const GRADE = [{ name: 'angeschlagen', k: 1 }, { name: 'instand gesetzt', k: 1.25 }, { name: 'wie neu', k: 1.5 }];
 /** Plätze für Beute */
-export const lootSlots = (ship: DuelShipId): number => (ship === 'mamba' ? 1 : 2);
+export const lootSlots = (ship: DuelShipId): number => (isFighter(ship) ? 1 : 2);
 export const partFits = (id: PartId, ship: DuelShipId): boolean => { const n = PARTS[id].needs, D = DUEL_SHIPS[ship]; return !n || (n === 'tur' ? D.tur.length > 0 : D.missiles); };
 
 const KEY = 'x4-sektorbau-duell-beute';

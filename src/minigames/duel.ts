@@ -18,7 +18,7 @@ import { camSettings } from './camSettings';
 import { ScarSheet, hullContour, scheme, sysIcon, type SysKind } from './capital';
 import { buzz, clamp, drawButton, drawStick, fmtTime, Particles, rgba, rng, setGoal, TOP, type GameCfg, type GameResult, type Goal, type HudItem, type Level, type MiniGame, type Rules } from './common';
 import { drawWreck, makePiece, preloadCover, updateWrecks, warmLights, warmWreck, type Wreck } from './cover';
-import { ACT_NAME, DuelSim, ENERGY_NAME, MIN_CHARGE, SYS_NAME, alive, facing, shipStick, sideAt, sysOf, toWorld, walzeAt, WALZE_R, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
+import { ACT_NAME, DuelSim, ENERGY_NAME, MIN_CHARGE, alive, facing, shipStick, sideAt, sysOf, toWorld, walzeAt, WALZE_R, wrap, type DEvent, type DInput, type DuelShip, type Energy, type Outcome, type Side, type SysId, type Who } from './duelSim';
 import { DATA, GOALS, JOBS, JOB_COLOR, JOB_NAME, type Job } from './duelCrew';
 import { DuelFilm, type Cam } from './duelFilm';
 import { X4_LENGTH } from './loadout';
@@ -413,7 +413,7 @@ export class DuelGame implements MiniGame {
     this.ions = this.ions.filter((q) => q.t < 2.5);
     for (const q of this.rails) q.t += wd;
     this.rails = this.rails.filter((q) => q.t < q.max);
-    for (let i = 0; i < 6; i++) this.tRec[i] = Math.max(0, this.tRec[i] - wd * 9);
+    for (let i = 0; i < this.tRec.length; i++) this.tRec[i] = Math.max(0, this.tRec[i] - wd * 9);
     this.shake = Math.max(0, this.shake - dt * 2.4); this.red = Math.max(0, this.red - dt * 1.4);
     this.kickX *= 1 - Math.min(1, dt * 7); this.kickY *= 1 - Math.min(1, dt * 7);
     this.meetAlly();
@@ -594,7 +594,10 @@ export class DuelGame implements MiniGame {
     ctx.restore();
   }
   private wantCam(): Cam {
-    const e = this.sim.e, p = this.sim.wreck && !this.sim.ally ? this.allyS ?? this.sim.p : this.sim.flag, q = this.quer, gone = this.looks.e.hidden && !this.halves.length;
+    const p = this.sim.wreck && !this.sim.ally ? this.allyS ?? this.sim.p : this.sim.flag, E0 = this.sim.e;
+    // ein Riese passt nicht ins Bild: Die Kamera hält sich an die nächste Stelle seines Rumpfs, der Rest ragt hinaus
+    const e = E0.hl > 300 && !this.sim.over && !this.sim.board ? { ...E0, ...this.sim.hullAt(p.x, p.y), hl: p.hl > 300 ? E0.hl * 0.5 : E0.hw + 70 } : E0;
+    const q = this.quer, gone = this.looks.e.hidden && !this.halves.length;
     const x0 = q ? 190 : 8, x1 = this.w - (q ? 190 : 8), y0 = q ? 58 : TOP + 56, y1 = this.h - (q && this.cmd?.full ? 118 : q || (this.sim.over && this.sim.outcome !== 'entkommen') ? 8 : this.cmd?.full ? 286 : this.stickR * 2 + 66);
     const A = this.sim.wreck ? undefined : this.sim.bridge === 'a' ? this.sim.p : this.sim.ally?.s, wide = (u: 'x' | 'y') => { const lo = Math.min(p[u], e[u]), hi = Math.max(p[u], e[u]); return hi - lo + (A ? Math.min(this.cmd?.full ? 420 : 130, Math.max(0, lo - A[u], A[u] - hi)) : 0); };
     const dx = wide('x'), dy = wide('y'), d = Math.hypot(p.x - e.x, p.y - e.y);
@@ -603,7 +606,8 @@ export class DuelGame implements MiniGame {
     let z = Math.min((x1 - x0) / (dx + ex(Math.cos) + 92), (y1 - y0) / (dy + ex(Math.sin) + (q ? 60 : 92))), f = 0.5;
     // weit weg: lieber dem eigenen Schiff folgen, als beide winzig zu zeigen
     if (gone) { z = 0.85; f = 0; }
-    const lo = (q ? 0.4 : 0.46) * clamp(172 / (p.hl + e.hl), 0.62, 1.35) * (this.cmd?.full ? 0.62 : 1);
+    // ein Riese darf über den Rand hinausreichen: lieber das eigene Schiff erkennbar halten
+    const lo = (q ? 0.4 : 0.46) * clamp(172 / (p.hl + E0.hl), E0.hl > 300 ? (p.hl > 300 ? 0.5 : p.hl < 40 ? 1 : 0.8) : 0.62, 1.35) * (this.cmd?.full ? 0.62 : 1);
     if (z < lo) { f = clamp(0.5 * (z / lo) ** 2, 0.12, 0.5); z = lo; }
     z = Math.min(z, p.hl < 40 ? 1.55 : 1.2) * (1 + 0.05 * this.sim.charge) * (d < 200 ? 0.95 : 1);
     if (this.sim.over && this.sim.outcome !== 'entkommen') { const who = this.sim.outcome === 'verloren' ? 0 : 1; f += (who - f) * Math.min(1, this.sim.endT / 1.6); const v = who ? e : p, near = clamp((this.h * 0.46) / (v.hl * 2), 0.8, 2.3), wrecked = !!this.broke[v.who], g = clamp(this.sim.endT / 0.9, 0, 1); z += (Math.max(z, near * (this.sim.outcome === 'aufgebracht' ? 0.8 : 1)) * (wrecked ? 0.62 : 1) - z) * g; }
@@ -633,7 +637,7 @@ export class DuelGame implements MiniGame {
 
   private cutT = -9;
   private turSound(id: Exclude<TurId, 'schlaechter'>): 'flak' | 'hetzer' | 'puls' | 'neutron' | 'tau' | 'plasma' | 'boson' { return id === 'strahl' ? 'puls' : id; }
-  /** Rückstoß und Mündungsblitz der Türme */ private tRec = [0, 0, 0, 0, 0, 0];
+  /** Rückstoß und Mündungsblitz der Türme */ private tRec: number[] = Array(16).fill(0) as number[];
   private pan(x: number): number { return clamp((this.toScreen(x, 0)[0] / this.w) * 2 - 1, -1, 1); }
   private at(s: DuelShip, u: number, v: number): [number, number] { return toWorld(s, -v * s.size, u * s.size); }
   private flare(x: number, y: number, r: number, color: string, max: number, k = 1): void { this.flares.push({ x, y, r, color, t: 0, max, k }); }
@@ -720,14 +724,23 @@ export class DuelGame implements MiniGame {
         this.flare(x, y, 360 * this.ks('e'), col, 0.6, 0.9); this.floats.push({ x: s.e.x, y: s.e.y - s.e.hw, t: 0, text: 'NOTANTRIEB', col: AMBER }); sfx.boost(); sfx.warn(); buzz(60); return;
       }
       case 'windup':
-        if (e.act === 'torpedo') sfx.alarm(); else if (e.act === 'rammen') sfx.boss(); else sfx.phase(this.pan(s.e.x));
+        if (e.act === 'torpedo' || e.act === 'start') sfx.alarm(); else if (e.act === 'haupt') { sfx.boss(); sfx.phase(this.pan(s.e.x)); buzz(40); }
+        else if (e.act === 'rammen') sfx.boss(); else sfx.phase(this.pan(s.e.x));
         return;
+      case 'scramble': {
+        // Katapult: Dampfstoß aus der Bucht, blaue Düsen
+        const c = Math.cos(e.ang), n = Math.sin(e.ang);
+        for (let i = 0; i < 14; i++) this.fx.add({ x: e.x + (R() - 0.5) * 26, y: e.y + (R() - 0.5) * 26, vx: s.e.vx + c * (30 + R() * 150) + (R() - 0.5) * 60, vy: s.e.vy + n * (30 + R() * 150) + (R() - 0.5) * 60, kind: i % 3 ? 'smoke' : 'spark', color: i % 3 ? '#8b95a2' : '#7fe8ff', size: i % 3 ? 10 + R() * 8 : 1.8, max: 0.5 + R() * 0.7, drag: 1.4, alpha: i % 3 ? 0.35 : 1, solid: i % 3 > 0 });
+        this.flare(e.x, e.y, 220, '#7fe8ff', 0.35, 0.8); sfx.boost(); return;
+      }
       case 'lock': sfx.missileWarn(); buzz(15); return;
       case 'gun': sfx.valve(); buzz(10); this.gunT = this.t; return;
       case 'special': {
         const c = SPECIAL[e.id].color, [bx, by] = toWorld(s.p, -s.p.hl * 0.8, 0);
         this.fx.add({ x: s.p.x, y: s.p.y, vx: s.p.vx, vy: s.p.vy, kind: 'ring', color: c, size: s.p.hl * 0.7, max: 0.5 }); this.flare(s.p.x, s.p.y, 320, c, 0.45, 0.7);
         if (e.id === 'nachbrenner') { for (let i = 0; i < 26; i++) this.fx.add({ x: bx, y: by, vx: -Math.cos(s.p.ang) * (120 + R() * 320) + (R() - 0.5) * 80, vy: -Math.sin(s.p.ang) * (120 + R() * 320) + (R() - 0.5) * 80, kind: i % 3 ? 'spark' : 'fire', color: i % 2 ? '#ffb070' : c, size: i % 3 ? 1.8 : 9, max: 0.3 + R() * 0.4, drag: 2 }); sfx.boost(); }
+        else if (e.id === 'stoss') { const a = s.p.ang; for (let i = 0; i < 34; i++) this.fx.add({ x: bx, y: by, vx: -Math.cos(a) * (160 + R() * 420) + (R() - 0.5) * 60, vy: -Math.sin(a) * (160 + R() * 420) + (R() - 0.5) * 60, kind: i % 3 ? 'spark' : 'fire', color: i % 2 ? '#ffd9a0' : c, size: i % 3 ? 1.7 : 8, max: 0.25 + R() * 0.4, drag: 2.2 }); this.shake = Math.max(this.shake, 0.3); sfx.boost(); buzz(40); }
+        else if (e.id === 'vollsalve') { sfx.heavyShot('reisszahn', this.pan(s.p.x)); sfx.toggle(true); }
         else if (e.id === 'durchbrand') { sfx.heavyShot('reisszahn', this.pan(s.p.x)); sfx.tick(); } else { sfx.accept(); sfx.toggle(true); }
         buzz(45); return;
       }
@@ -963,8 +976,9 @@ export class DuelGame implements MiniGame {
     if (this.boom < 2.1) return;
     this.broke[s.who] = true; l.hidden = true; this.boom = 0; this.slo = 1.1;
     // der Schlussknall in der Machart ihrer Fraktion, so groß wie das Schiff
-    this.boomFx(s.who, s.x, s.y, s.hl * 1.15, s.vx, s.vy);
-    for (const v of [-0.3, 0.3]) { const [x, y] = this.at(s, 0, v); this.boomFx(s.who, x, y, s.hl * 0.6, s.vx, s.vy); }
+    const H = Math.min(s.hl, 280);
+    this.boomFx(s.who, s.x, s.y, H * 1.15, s.vx, s.vy);
+    for (const v of s.hl > 300 ? [-0.4, -0.26, -0.13, 0.13, 0.26, 0.4] : [-0.3, 0.3]) { const [x, y] = this.at(s, 0, v); this.boomFx(s.who, x, y, H * 0.6, s.vx, s.vy); }
     for (let i = 0; i < 46; i++) { const a = R() * 6.28, v = 40 + R() * 220; this.fx.add({ x: s.x, y: s.y, vx: s.vx + Math.cos(a) * v, vy: s.vy + Math.sin(a) * v, kind: 'chunk', color: s.who === 'p' ? '#7a4438' : this.foe.scrap, size: 3 + R() * 6, max: 2 + R() * 3, vr: (R() - 0.5) * 7, drag: 0.3, solid: true, trail: R() < 0.5, tone: s.who === 'p' ? 0 : this.foeTone }); }
     this.flare(s.x, s.y, 900, s.who === 'p' ? '#ffc890' : this.foeStyle === 'heg' ? '#a8ccff' : this.foeStyle === 'xenon' ? '#ff7a60' : '#ffc890', 1.1); this.shake = 1.4; buzz(320);
     sfx.explosion(4, this.pan(s.x)); sfx.thunder(1, this.pan(s.x));
@@ -1149,7 +1163,15 @@ export class DuelGame implements MiniGame {
   private drawMount(ctx: CanvasRenderingContext2D, side: 'pirat' | 'xenon' | 'heg' | 'khaak', S: number, m: Mount, dead = false): void {
     const d = m.def, A = ARMS[d.arm], spr = A.sprite ? enemySprite(A.sprite, side) : null; if (!spr || !spr.img.complete || !spr.img.naturalWidth) return;
     const w = d.r * S * A.scale;
-    ctx.save(); ctx.translate(d.u * S, d.v * S); ctx.rotate(dead ? m.rel + 0.35 : m.rel); ctx.drawImage(spr.img, -w / 2, -w / 2 - spr.oy * w + (dead ? 0 : m.rec * w * 0.045), w, w); if (dead) this.sootDisc(ctx, d.r * S * 1.1); ctx.restore();
+    ctx.save(); ctx.translate(d.u * S, d.v * S); ctx.rotate(dead ? m.rel + 0.35 : m.rel); ctx.drawImage(spr.img, -w / 2, -w / 2 - spr.oy * w + (dead ? 0 : m.rec * w * 0.045), w, w); if (d.arm === 'xl' && !dead) this.xlGlow(ctx, w, spr.oy, m.rec); if (dead) this.sootDisc(ctx, d.r * S * 1.1); ctx.restore();
+  }
+  /** Drillingstürme: das Licht wächst beim Laden in den Rohren und flackert kurz vor dem Schuss */
+  private xlGlow(ctx: CanvasRenderingContext2D, w: number, oy: number, rec: number): void {
+    const a = this.sim.act, k = a?.kind === 'haupt' ? (a.run ? Math.max(0, 1 - a.run) : clamp(a.t / a.dur, 0, 1)) : 0, im = projectileSprite('heg-turm-xl-glow');
+    if ((k <= 0.02 && rec <= 0.02) || !im?.complete || !im.naturalWidth) return;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = clamp(k * k * (k > 0.8 ? 0.8 + 0.2 * Math.sin(this.t * 60) : 1) + rec * 0.6, 0, 1);
+    for (let i = 0; i < (k > 0.6 ? 2 : 1); i++) ctx.drawImage(im, -w / 2, -w / 2 - oy * w, w, w);
+    ctx.restore();
   }
   private sootDisc(ctx: CanvasRenderingContext2D, r: number): void {
     const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
@@ -1348,6 +1370,19 @@ export class DuelGame implements MiniGame {
         ctx.fillStyle = rgba(col, al * 0.16); ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, L * 0.8, a.aim - 0.86, a.aim + 0.86); ctx.closePath(); ctx.fill();
         for (const d of [-0.86, 0.86]) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a.aim + d) * L, y + Math.sin(a.aim + d) * L); ctx.stroke(); }
       }
+    } else if (a.kind === 'haupt') {
+      // je Turm eine Bahn bis zu ihrem Punkt; die Punkte liegen auf dem Kurs und wandern mit, bis sie feststehen
+      for (const q of s.mainAim(a)) {
+        const c = Math.cos(q.ang), n = Math.sin(q.ang), W = 20 + 26 * (1 - k), L = Math.hypot(q.tx - q.x, q.ty - q.y) + 260, g = ctx.createLinearGradient(q.x, q.y, q.x + c * L, q.y + n * L);
+        g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.25, rgba(col, al * 0.3)); g.addColorStop(1, rgba(col, 0)); ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(q.x - n * W, q.y + c * W); ctx.lineTo(q.x + n * W, q.y - c * W); ctx.lineTo(q.x + c * L + n * W, q.y + n * L - c * W); ctx.lineTo(q.x + c * L - n * W, q.y + n * L + c * W); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = rgba(col, al * 1.3); ctx.lineWidth = a.locked ? 2.6 : 1.5; const r = 44 - 14 * k;
+        for (let i = 0; i < 4; i++) { const w = i * 1.571 + (a.locked ? 0.785 : t * 0.9); ctx.beginPath(); ctx.arc(q.tx, q.ty, r, w - 0.42, w + 0.42); ctx.stroke(); }
+      }
+    } else if (a.kind === 'start') {
+      // Decklichter laufen zu den Buchten, aus denen gleich gestartet wird
+      const sd = Math.sin(Math.atan2(s.prey.y - e.y, s.prey.x - e.x) - e.ang) >= 0 ? 1 : -1;
+      for (const [u, v] of this.foe.deck?.bays ?? []) if (u * sd > 0) for (let i = 0; i < 5; i++) { const o = u * (0.35 + 0.16 * i), [x, y] = toWorld(e, -v * e.size, o * e.size), on = Math.max(0, Math.sin(t * 9 - i * 1.1)); ctx.fillStyle = rgba(AMBER, 0.25 + 0.7 * on * k); ctx.beginPath(); ctx.arc(x, y, 3.2 + 1.6 * on, 0, 7); ctx.fill(); }
     } else if (a.kind === 'walze') {
       // Ziffernblatt aus Kreisen auf dem Kurs: wandert mit, bis es steht
       ctx.strokeStyle = rgba(col, al); ctx.lineWidth = a.locked ? 2.2 : 1.3; ctx.setLineDash(a.locked ? [] : [7, 9]);
@@ -1538,7 +1573,7 @@ export class DuelGame implements MiniGame {
     ctx.fillStyle = 'rgba(6,14,22,0.6)'; ctx.fillRect(x, y + 17, W, 6);
     ctx.fillStyle = f < 0.3 ? RED : STEEL; ctx.fillRect(x, y + 17, W * f, 6);
     ctx.strokeStyle = 'rgba(169,200,255,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y + 16.5, W + 1, 7);
-    const out = e.sys.filter((q) => q.hp <= 0).map((q) => SYS_NAME[q.id]), off = e.sys.filter((q) => q.hp > 0 && q.off > 0).map((q) => `${SYS_NAME[q.id]} ${Math.ceil(q.off)} s`), bd = s.board;
+    const out = e.sys.filter((q) => q.hp <= 0).map((q) => s.part(q.id)), off = e.sys.filter((q) => q.hp > 0 && q.off > 0).map((q) => `${s.part(q.id)} ${Math.ceil(q.off)} s`), bd = s.board;
     let line = '', col = 'rgba(200,214,232,0.75)';
     if (bd) { line = `${bd.who.name}: ${bd.goal === 'daten' ? this.foe.loot.name : GOALS.find((q) => q.id === bd.goal)!.name} ${Math.round((bd.t / bd.dur) * 100)} % · ${bd.men} von ${bd.start}`; col = bd.men < 6 ? AMBER : TEAL; }
     else if (s.gate) {
@@ -1906,6 +1941,9 @@ function gunIcon(ctx: CanvasRenderingContext2D, kind: Gun['icon'], cx: number, c
 function specialIcon(ctx: CanvasRenderingContext2D, id: string, x: number, y: number, r: number, col: string): void {
   ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   if (id === 'nachbrenner') for (const d of [-0.38, 0.38]) { ctx.beginPath(); ctx.moveTo(x + (d - 0.28) * r, y - r * 0.65); ctx.lineTo(x + (d + 0.28) * r, y - r * 0.65); ctx.quadraticCurveTo(x + (d + 0.3) * r, y + r * 0.1, x + d * r, y + r * 0.85); ctx.quadraticCurveTo(x + (d - 0.3) * r, y + r * 0.1, x + (d - 0.28) * r, y - r * 0.65); ctx.stroke(); }
+  else if (id === 'stoss') for (const d of [-0.5, 0, 0.5]) { ctx.beginPath(); ctx.moveTo(x - r * 0.55, y + (d + 0.35) * r); ctx.lineTo(x, y + (d - 0.2) * r); ctx.lineTo(x + r * 0.55, y + (d + 0.35) * r); ctx.stroke(); }
+  else if (id === 'vollsalve') for (const [d, h] of [[-0.75, 0.25], [-0.38, 0.55], [0, 0.95], [0.38, 0.55], [0.75, 0.25]]) { ctx.beginPath(); ctx.moveTo(x + d * r, y + r * 0.8); ctx.lineTo(x + d * r, y + r * 0.1 - h * r); ctx.stroke(); }
+  else if (id === 'ueberladung') { ctx.beginPath(); ctx.moveTo(x + r * 0.2, y - r * 0.9); ctx.lineTo(x - r * 0.45, y + r * 0.12); ctx.lineTo(x + r * 0.05, y + r * 0.12); ctx.lineTo(x - r * 0.2, y + r * 0.9); ctx.lineTo(x + r * 0.45, y - r * 0.12); ctx.lineTo(x - r * 0.05, y - r * 0.12); ctx.closePath(); ctx.stroke(); }
   else if (id === 'feuerleitung') { ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, 7); ctx.stroke(); for (let i = 0; i < 4; i++) { const a = i * 1.571; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.35, y + Math.sin(a) * r * 0.35); ctx.lineTo(x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95); ctx.stroke(); } ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.fill(); }
   else { ctx.beginPath(); ctx.arc(x, y + r * 0.35, r * 0.75, -2.7, -1.95); ctx.moveTo(x + r * 0.28, y - r * 0.35); ctx.arc(x, y + r * 0.35, r * 0.75, -1.2, -0.45); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y + r * 0.85); ctx.lineTo(x, y - r * 0.7); ctx.moveTo(x - r * 0.26, y - r * 0.4); ctx.lineTo(x, y - r * 0.8); ctx.lineTo(x + r * 0.26, y - r * 0.4); ctx.stroke(); }
 }

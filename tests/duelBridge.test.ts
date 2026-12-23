@@ -64,7 +64,7 @@ describe('Brückenwechsel', () => {
   it('ganze Gefechte mit Wechseln laufen ohne Fehler zu Ende, gegen jeden Gegner', () => {
     let wrecks = 0; for (const foe of FOE_IDS) for (let g = 0; g < 4; g++) {
       const s = new DuelSim(4, 20 + g * 9, NO_PAST, START.dragon, { foe, ...wingSetup(g % 2 ? 9 : 0, foe), ally: { id: (['rate', 'richtmass', 'senkblei'] as const)[g % 3], hull: 0.8, xp: 0 } }), b = bot(20 + g, 0.6), v = view(s);
-      for (let i = 0; i < 400 * 60 && !s.done; i++) { if (i % 900 === 899) s.switchBridge(); if (s.bridge === 'a' && i % 200 === 0) s.special(); s.update(1 / 60, b(v)); s.events.length = 0; for (const q of [s.p, s.e, s.flag]) if (![q.x, q.y, q.ang, q.hull].every(Number.isFinite)) throw new Error(`${foe} ${g} ${i}`); }
+      for (let i = 0; i < (s.vast ? 700 : 400) * 60 && !s.done; i++) { if (i % 900 === 899) s.switchBridge(); if (s.bridge === 'a' && i % 200 === 0) s.special(); s.update(1 / 60, b(v)); s.events.length = 0; for (const q of [s.p, s.e, s.flag]) if (![q.x, q.y, q.ang, q.hull].every(Number.isFinite)) throw new Error(`${foe} ${g} ${i}`); }
       expect(s.outcome, `${foe} ${g}`).toBeTruthy(); if (s.wreck) wrecks++;
     }
     expect(wrecks).toBeGreaterThan(0);

@@ -89,7 +89,7 @@ Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eig
 - **Mods** aus der Werkstatt wirken voll (`Setup.mods`, Faktor `k()` in `duelSim.ts`); ohne Wirkung: Staffel und Erfassung.
 - **Schiffe** (`duelShip.ts`): Mamba (klein, schnell, keine Türme, Nachbrenner), Dragon (Torpedos), Cobra (vier Türme, Feuerleitung),
   Waran (sechs Türme, zwei davon schwer, Durchbrand). Ausrüstung je Schiff gespeichert. Der Gegner ist immer
-  derselbe, siehe Maßstab. Entern nur mit Dragon, Cobra und Waran.
+  derselbe, siehe Maßstab. Entern nur mit Dragon, Cobra, Waran und Klapperschlange.
 
 ## Maßstab und Ausgleich (gebaut 22.12.2026)
 

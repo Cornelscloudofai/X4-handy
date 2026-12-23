@@ -63,6 +63,26 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Zwei Riesen der Hegemonie, drei eigene Schiffe
+**Was:** Neue Gegner im Schweren Gefecht: der Zerstörer Urmeter (950 m, drei XL-Drillingstürme) und der Träger Reißbrett (1 050 m, das
+größte Schiff der Hegemonie). Der Urmeter lädt seine Hauptsalve sichtbar in den Rohren und feuert neun Granaten auf drei
+Punkte des Kurses. Der Träger startet Rotten aus den vier Buchten, bis das Startdeck ausfällt oder leer ist. Neue eigene
+Schiffe: Balaur (Stoßangriff), Chimera (Vollsalve aus fünf Rohren), Klapperschlange (906 m, sechzehn Türme, Überladung).
+Alle drei fliegen auch auf der Karte in Gefechte gegen Großschiffe und in der Jagd. Vier neue Beuteteile.
+**Warum:** Nutzer: „mehr Schiffe … das größte der Hegemonie, und auch mehr eigene“. Bilder und Sockelmaße lagen aus dem Welleneinsatz
+schon bereit.
+**Weg:** Reichweiten zählten bisher von Mitte zu Mitte. Bei einem Kilometer Schiff liegt man damit neben der Bordwand außer
+Reichweite, deshalb rechnet `span` bei Riesen mit dem Umriss in Blickrichtung, und Zielhilfe und Türme halten auf die
+nächste Stelle des Rumpfs (`hullAt`). Die Kamera folgt derselben Stelle, der Rest ragt aus dem Bild. Gemessen (Stufe 3, je 8
+bis 12 Gefechte, Testspieler): Klapperschlange gegen Urmeter 11 von 12 mit 48 % Resthülle, Waran 9 von 12, Dragon und Cobra 0 von 8;
+gegen Reißbrett Klapperschlange und Waran immer, Cobra 9 von 12, Dragon 3 von 12. Der Träger war zuerst zu harmlos (drei
+Jäger je Start), jetzt vier Maschinen mit Bomber. Danach wurde die Hauptsalve noch um ein Zehntel, die Seitenbatterie um ein Siebtel
+gesenkt, weil die Klapperschlange auf Stufe 4 kaum gewann (1 von 12, jetzt 3 von 12).
+**Gelernt:** Der Testspieler schoss mit der Klapperschlange keine einzige Salve, weil er feste Entfernungen kannte. Null Salven sind
+ein Fehler im Messgerät, nicht im Schiff: immer auch Salven und Treffer mit ansehen.
+**Offen:** Die Riesen gibt es nur im Simulator. Auf der Karte sind sie für das Finale von Akt III vorgemerkt („Riese vom Stapel“).
+Porträts für Kapitän (`kapitaen-urmeter`) und Flugleitung (`flugleitung-reissbrett`) fehlen.
+
 ## 2026-12-23 – Entern von Hand, gefährlicher an Bord
 **Was:** Autopilot, Enterseile, Wegweiser und Balken sind wieder weg. Fliegt der Antrieb des Gegners auseinander, ist es nicht zu
 übersehen: drei Schläge am Heck, Druckwelle, Zeitlupe, „ANTRIEB ZERSTÖRT“, danach Qualm und Lichtbögen, solange er treibt. Er
