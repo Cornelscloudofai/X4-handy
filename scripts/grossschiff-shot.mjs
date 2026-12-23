@@ -1,17 +1,18 @@
 // Großschiffe im großen Spiel: auf der Karte, im Lagebild, im Gefecht und die Folgen danach in der Flotte.
-//   node scripts/grossschiff-shot.mjs <ordner> [gegner …] [--quer]     (vorher npx vite build)
+//   node scripts/grossschiff-shot.mjs <ordner> [gegner …] [--quer] [--fein: doppelte Auflösung]     (vorher npx vite build)
 import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
 import { distUrl } from './serve.mjs';
 const args = process.argv.slice(2), out = args[0] ?? '.', quer = args.includes('--quer'), ALL = ['rate', 'xenon', 'khaak', 'richtmass', 'senkblei'];
 const foes = args.filter((a) => ALL.includes(a)), list = foes.length ? foes : ALL;
 const browser = await chromium.launch(launchOpts()), url = await distUrl(), errors = [], fail = (m) => errors.push(m);
-await Promise.all(list.map(async (foe) => {
+// zwei Bahnen: mehr Seiten zugleich überlasten den Testrechner
+await Promise.all([0, 1].map(async (lane) => { for (const foe of list.filter((_, i) => i % 2 === lane)) {
   // eigener Spielstand je Seite, sonst lösen sie sich gegenseitig ab
-  const ctx = await browser.newContext({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const ctx = await browser.newContext({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: args.includes('--fein') ? 2 : 1, hasTouch: true, isMobile: true });
   await ctx.addInitScript(() => { localStorage.setItem('x4-sektorbau-steuerwahl', 'nie'); });
   const page = await ctx.newPage(), shot = (n) => page.screenshot({ path: `${out}/gross-${foe}-${n}.png` });
-  page.setDefaultTimeout(12000);
+  page.setDefaultTimeout(30000);
   page.on('pageerror', (e) => fail(`${foe}: ${e}`));
   await page.goto(url); await page.waitForTimeout(600);
   await page.click('.start-card[data-kind="trading"]'); await page.waitForTimeout(1200);
@@ -24,7 +25,9 @@ await Promise.all(list.map(async (foe) => {
     const me = g.newShip('dragon'), mate = g.newShip('beute_rate'), wing = g.newShip('mamba'); mate.name = 'Bezahlt'; mate.prize = { id: 'rate', captain: 'steuer', xp: 1 }; if (foe === 'rate') s.ships.splice(s.ships.indexOf(mate), 1);
     const h = H.spawnBig(s, foe, 'zhin', { level: 3, at }); g.step(300);
     for (const [i, q] of [me, mate, wing].entries()) { q.x = h.x + 3 - i; q.z = h.z + 3.5; q.path = []; q.combat = i || foe !== 'xenon' ? { kind: 'attack', hostile: h.id } : q.combat; }
-    me.hp = 0.9; g.step(1); g.cam.zoom = 5; g.cam.x = h.x; g.cam.z = h.z; g.ui.selection = { kind: 'hostile', id: String(h.id) }; window.__h = h; window.__me = me; g.refresh();
+    me.hp = 0.9; g.step(1);
+    // die Szenen der Hegemonie prüft szene-shot.mjs, hier geht es um Karte und Lagebild
+    H.taleState(s).queue = []; g.cam.zoom = 5; g.cam.x = h.x; g.cam.z = h.z; g.ui.selection = { kind: 'hostile', id: String(h.id) }; window.__h = h; window.__me = me; g.refresh();
   }, foe);
   await page.waitForTimeout(1700); await shot('karte');
   if (!(await act('[data-act="gs-open"]'))) fail(`${foe}: Karte bietet kein Lagebild`);
@@ -49,7 +52,7 @@ await Promise.all(list.map(async (foe) => {
     await page.evaluate(() => { const g = window.__game; g.openPanel('fleet'); }); await page.waitForTimeout(700); await shot('flotte');
   }
   await ctx.close();
-}));
+} }));
 await browser.close();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('Großschiffe: Karte, Lagebild, Gefecht und Folgen in Ordnung');

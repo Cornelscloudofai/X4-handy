@@ -51,7 +51,7 @@ const RULES = [
   // Speichern und Laden
   [/^src\/engine\/state\.ts$|^src\/ui\/(backup|saveGuard|undo)\.ts$/, ['oldsave', 'backup', 'save']],
   // Werft und Schiffe
-  [/^src\/engine\/yard\.ts$|^src\/ui\/shipyardView\.ts$/, ['yard390', 'yard360', 'shipyard', 'hull']],
+  [/^src\/engine\/yard\.ts$|^src\/data\/ships\.ts$|^src\/ui\/shipyardView\.ts$/, ['yard390', 'yard360', 'shipyard', 'hull']],
   // Karte, Sektor, Spielwelt
   [/^src\/render\/(galaxyView|sectorView|effects|fields|camera|sectorTheme|stationLayout|sprites|glyphs|noise|screenFx)\.ts$/, ['galaxy', 'map', 'sectorinfo', 'sectortabs', 'flow']],
   [/^src\/engine\/(heavy|battle|hostiles)\.ts$|^src\/ui\/heavyView\.ts$|^src\/minigames\/(duel|duelWorld|duelSim|duelFoe)\.ts$/, ['gross']],

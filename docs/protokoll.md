@@ -74,7 +74,8 @@ zeichnet und in Rot den Anbau zeigt, den es nicht gibt. Dazu Stimmen als Silben 
 eine Szene läuft; danach öffnet sich gleich das Lagebild.
 Verworfen: gemalte Einzelbilder für das Schiff vor der Station, weil die eigene Station glaubwürdiger ist als jedes Ersatzbild; ein Sechseck
 als Kern in der Zeichnung, weil es nicht zur echten Bauform passte.
-**Gelernt:** Bilder einer Szene beim Start vorausladen, sonst beginnt ein Schritt schwarz. Der Entwurf „Die Stimme“ (Ultimatum an die Familien)
+**Gelernt:** Neue Schiffsklassen ändern die erwartete Zahl im Schauraum (`shipyard-shot`), die Zuordnung in `e2e-changed` kennt das jetzt. Höchstens zwei
+Testseiten zugleich. Beim Hintergrundlauf zählt der Exit-Code in der Ausgabe, nicht der in der Meldung. Bilder einer Szene beim Start vorausladen, sonst beginnt ein Schritt schwarz. Der Entwurf „Die Stimme“ (Ultimatum an die Familien)
 bleibt für später; dort kennt man HG-1 dann schon.
 **Offen:** Von Sae gibt es erst ein Porträt (ungeduldig). Der rote Faden „Depot 8, also sieben andere“ schließt an Depot 7 aus dem Datenkern an.
 

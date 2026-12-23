@@ -7,7 +7,7 @@ const args = process.argv.slice(2), out = args[0] ?? '.', quer = args.includes('
 const browser = await chromium.launch(launchOpts()), url = await distUrl(process.env.DIST), errors = [];
 const RUN = [['messung', 'mitschreiben'], ['gemessen', 'mambas'], ['aufgehalten', 'antworten'], ['depot', ''], ['abgebrochen', ''], ['depotfrei', '']];
 await Promise.all([0, 1].map(async (lane) => { for (const [id, pick] of RUN.filter((_, i) => i % 2 === lane)) {
-  const ctx = await browser.newContext({ viewport: quer ? { width: 844, height: 390 } : { width: 412, height: 758 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), page = await ctx.newPage(), fail = (m) => errors.push(`${id}: ${m}`);
+  const ctx = await browser.newContext({ viewport: quer ? { width: 844, height: 390 } : { width: 412, height: 758 }, deviceScaleFactor: alle ? 2 : 1, hasTouch: true, isMobile: true }), page = await ctx.newPage(), fail = (m) => errors.push(`${id}: ${m}`);
   page.setDefaultTimeout(30000); page.on('pageerror', (e) => fail(String(e)));
   await page.goto(url); await page.waitForTimeout(600); await page.evaluate(() => document.querySelector('.start-card[data-kind="trading"]').click()); await page.waitForTimeout(1000);
   await page.evaluate((id) => {
