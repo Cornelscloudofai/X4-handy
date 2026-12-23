@@ -80,6 +80,8 @@ Jäger je Start), jetzt vier Maschinen mit Bomber. Danach wurde die Hauptsalve n
 gesenkt, weil die Klapperschlange auf Stufe 4 kaum gewann (1 von 12, jetzt 3 von 12).
 **Gelernt:** Der Testspieler schoss mit der Klapperschlange keine einzige Salve, weil er feste Entfernungen kannte. Null Salven sind
 ein Fehler im Messgerät, nicht im Schiff: immer auch Salven und Treffer mit ansehen.
+Eine Wischleiste versteckt Auswahl: In der Jagd war die Klapperschlange nicht zu sehen (gefunden von `jagd-shot.mjs`), dort stehen
+jetzt alle Schiffe in Reihen. Die Leiste bleibt nur im Hangar, wo das Schiffsbild den Platz braucht.
 **Offen:** Die Riesen gibt es nur im Simulator. Auf der Karte sind sie für das Finale von Akt III vorgemerkt („Riese vom Stapel“).
 Porträts für Kapitän (`kapitaen-urmeter`) und Flugleitung (`flugleitung-reissbrett`) fehlen.
 

@@ -2418,7 +2418,7 @@ body.cine-on .cine-bar { transform: none; }
 
 /* Gefechtshangar: Schiffswahl, Eigenart, Mods aus der Werkstatt */
 .dh-ships { position: absolute; z-index: 6; top: calc(var(--safe-top) + 62px); left: 12px; right: 0; display: flex; gap: 6px; padding-right: 12px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; transition: opacity 0.2s; }
-.dh-ships::-webkit-scrollbar, .jd-ships::-webkit-scrollbar { display: none; }
+.dh-ships::-webkit-scrollbar { display: none; }
 .dh-ships button { flex: 0 0 auto; display: grid; grid-template-columns: 30px auto; align-items: center; gap: 4px; min-width: 0; min-height: 44px; padding: 3px 11px 3px 6px; color: var(--text-2); border-radius: 11px; border: 1px solid var(--line); background: rgba(6, 16, 24, 0.78); backdrop-filter: blur(4px); }
 .dh-ships img { width: 32px; height: 32px; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7)); } .dh-ships b { font-size: 13px; font-weight: 600; text-align: left; }
 .dh-ships .on { color: var(--text); border-color: var(--teal); box-shadow: 0 0 12px var(--teal-glow); background: rgba(16, 52, 58, 0.82); }
@@ -2439,8 +2439,8 @@ body.cine-on .cine-bar { transform: none; }
 .dh-wing span { display: grid; } .dh-wing b { font-size: 15px; } .dh-wing small { font-size: 12.5px; color: var(--text-2); }
 .dh-wing button { min-height: 44px; color: var(--text); border-radius: 10px; border: 1px solid var(--line); background: rgba(6, 16, 24, 0.7); font-weight: 600; } .dh-wing .on { border-color: var(--teal); background: rgba(63, 224, 197, 0.14); }
 .dh-scenes button:disabled { opacity: 0.5; }
-.jd-ships { display: flex; gap: 6px; margin-bottom: 8px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-.jd-ships button { flex: 0 0 auto; display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 84px; min-height: 60px; padding: 4px; color: var(--text); text-align: center; border-radius: 12px; border: 1px solid var(--line); background: rgba(6, 16, 24, 0.7); }
+.jd-ships { display: grid; grid-template-columns: repeat(auto-fit, minmax(98px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.jd-ships button { display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; min-height: 60px; padding: 4px; color: var(--text); text-align: center; border-radius: 12px; border: 1px solid var(--line); background: rgba(6, 16, 24, 0.7); }
 .jd-ships img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7)); } .jd-ships b { font-size: 13.5px; }
 .jd-ships .on { border-color: var(--teal); background: rgba(63, 224, 197, 0.12); box-shadow: 0 0 12px var(--teal-glow); }
 .jd-lead b { white-space: nowrap; }

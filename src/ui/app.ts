@@ -579,12 +579,12 @@ function renderUI(): void {
   panel.classList.toggle('wide', ui.panel?.type === 'planner');
   const modal = $('modal');
   const modalContent = modalHtml(state, ui);
-  const strip = modal.querySelector('.dh-ships, .jd-ships');
+  const strip = modal.querySelector('.dh-ships');
   if (modal.dataset.key !== modalKey()) { modal.innerHTML = ''; modal.dataset.key = modalKey(); }
   morph(modal, modalContent);
   modal.hidden = !modalContent;
   // Leiste der Gefechtsschiffe: beim Öffnen steht das gewählte in der Mitte
-  { const q = modal.querySelector<HTMLElement>('.dh-ships, .jd-ships'), on = q?.querySelector<HTMLElement>('.on'); if (q && on && q !== strip) q.scrollLeft = on.offsetLeft - (q.clientWidth - on.offsetWidth) / 2; }
+  { const q = modal.querySelector<HTMLElement>('.dh-ships'), on = q?.querySelector<HTMLElement>('.on'); if (q && on && q !== strip) q.scrollLeft = on.offsetLeft - (q.clientWidth - on.offsetWidth) / 2; }
   // Hangar: Leitlinien zu den Bauteilen, Wischen wechselt das Schiff
   if (!ui.modal) zBack = false;
   if (ui.modal?.type === 'zentrale') layoutZentrale(modal);
