@@ -53,6 +53,8 @@ geprüft: wie es sich auf dem Gerät anfühlt (Tempo, Drehrate, Ladezeit, Länge
 1. **Sie liest dich:** Ausweichseite, Finten, Gedächtnis über Gefechte hinweg. Gebaut.
 2. **Entern:** Sind Antrieb und Schildseite ausgefallen, anlegen und ein Kommando übersetzen: Brücke (Übergabe), Generator
    oder Datenkern (Spur zur Hegemonie). Der eigene Rumpf liegt solange still. Annähern von Hand in einen der beiden Bereiche neben dem treibenden Gegner (`lane`, `inLane`); Gegenwehr an Bord nach Hülle (`guard`, `fall`). Verbindet sich mit der Kampagne.
+   **Teile (23.12.2026):** Türme und Module fallen einzeln aus und werden geflickt, jedes Mal langsamer (`duelParts.ts`, Trupps `fixers`, mehrere Module
+   je System `mods` in `duelFoe.ts`).
 3. **Eigene Besatzung:** vier Leute mit Namen an Geschützen, Maschine, Steuer, Funk. Ein Rumpftreffer kann jemanden
    ausfallen lassen; wer bleibt, wird besser. Notreparatur heißt dann: wen schickst du hin?
 4. **Munition für die Salve:** Plasma (Schild), Panzerbrecher (Rumpf, schwach gegen Schild), Ionen (System setzt aus).

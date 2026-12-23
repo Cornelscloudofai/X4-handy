@@ -6,7 +6,7 @@
  * Brücke, jeder andere gilt dem Verbündeten. Ohne Verbündeten gelten alle Striche dem eigenen Schiff.
  */
 import { distTo, inside, manIcon, recognize, resample, smooth, type Pt } from './gestures';
-import type { DuelSim, Escort, SysId } from './duelSim';
+import type { DuelSim, Escort, Part, SysId } from './duelSim';
 
 export type OrderKind = 'kurs' | 'bogen' | 'bahn' | 'zange' | 'flanke' | 'deckung' | 'seite' | 'sturm' | 'ramme' | 'holen' | 'jagd' | 'system' | 'bruecke';
 export const ORDER_INFO: Record<OrderKind, { name: string; how: string }> = {
@@ -27,7 +27,7 @@ export const STUNT_CD = 30, SLOW_REGEN = 0.2;
 
 export interface Drawn {
   kind: OrderKind; /** Bahn des Verbündeten, Kurs des eigenen Schiffs (Welt) */ path?: Pt[]; own?: Pt[]; dir?: 1 | -1;
-  sys?: SysId; wings?: Escort[]; pod?: { x: number; y: number }; /** Zeile unter dem Namen */ note: string; /** geht gerade nicht */ bad?: boolean;
+  sys?: SysId; /** Nummer des Teils im System */ part?: number; wings?: Escort[]; pod?: { x: number; y: number }; /** Zeile unter dem Namen */ note: string; /** geht gerade nicht */ bad?: boolean;
 }
 export interface Stroke { /** Bildschirm, Welt */ s: Pt[]; w: Pt[] }
 
@@ -57,9 +57,9 @@ export function readOrder(st: Stroke[], sim: DuelSim, px: number): Drawn | null 
       const w = a ? wingAt(ex, ey) : undefined, pod = a ? podAt(ex, ey) : undefined;
       if (pod) return { kind: 'holen', pod, note: 'das Beuteschiff holt sie' };
       if (hullGap(e, ex, ey) < 22 * px) {
-        let best: SysId | undefined, bd = Math.max(34 * px, e.size * 0.09);
-        for (const k of e.sys) { if (k.hp <= 0) continue; const [x, y] = sim.world(e, (0.5 - k.v) * e.size, (k.u - 0.5) * e.size), d = Math.hypot(x - ex, y - ey); if (d < bd) { bd = d; best = k.id; } }
-        if (best) return { kind: 'system', sys: best, note: sim.part(best) };
+        let best: Part | undefined, bd = Math.max(34 * px, e.size * 0.09);
+        for (const k of e.sys.flatMap((q) => q.parts)) { if (k.hp <= 0) continue; const [x, y] = sim.world(e, (0.5 - k.v) * e.size, (k.u - 0.5) * e.size), d = Math.hypot(x - ex, y - ey); if (d < bd) { bd = d; best = k; } }
+        if (best) { const P = e.sys.find((q) => q.id === best.sys)!.parts; return { kind: 'system', sys: best.sys, part: P.indexOf(best), note: P.length > 1 ? best.name : sim.part(best.sys) }; }
       }
       if (w) return { kind: 'jagd', wings: [w], note: w.W.name };
       if (a && me(ex, ey)) return { kind: 'seite', note: 'neben dir, feuert mit deiner Salve' };

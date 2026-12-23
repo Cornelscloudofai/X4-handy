@@ -96,7 +96,7 @@ describe('Schweres Gefecht', () => {
   it('zusammengebrochene Seite kommt nach Ruhe schwächer wieder; ohne Generator gar nicht', () => {
     for (const gen of [true, false]) {
       const s = setup(); freeze(s);
-      s.e.shield[1] = 1; if (!gen) sysOf(s.e, 'schild').hp = 0;
+      s.e.shield[1] = 1; if (!gen) { sysOf(s.e, 'schild').hp = 0; sysOf(s.e, 'schild').parts[0].gone = true; }
       (s as unknown as { hurt: (a: unknown, x: number, y: number, d: number, k: string) => void }).hurt(s.e, ...toWorld(s.e, 0, s.e.hw), 20, 'salve');
       expect(s.e.shield[1]).toBe(0);
       run(s, 8);
@@ -572,10 +572,28 @@ describe('Schweres Gefecht', () => {
     const q = drifting(-60, -r - 120); run(q, 0.5); const ang = q.e.ang; run(q, 20);
     expect(Math.abs(wrap(q.e.ang - ang))).toBeLessThan(0.02); expect(q.e.shield[3]).toBe(0);
   });
-  it('Notantrieb: einmal je Gefecht springt er nach der Frist an', () => {
-    const s = drifting(0, -700); run(s, 5); expect(s.adrift).toBe(true); expect(s.spare).toBeLessThan(s.spareMax);
+  it('Notantrieb: springt nach der Frist an, nach jedem weiteren Ausfall später', () => {
+    const s = drifting(0, -700); s.e.hull = s.e.hullMax = 9e9; run(s, 5); expect(s.adrift).toBe(true); expect(s.spare).toBeLessThan(s.spareMax); const first = s.spareMax;
     run(s, s.spare + 1); expect(s.adrift).toBe(false);
-    sysOf(s.e, 'antrieb').hp = 0; run(s, 60); expect(s.adrift).toBe(true);
+    hitPart(s, 'antrieb', 0); run(s, 1); hitPart(s, 'antrieb', 0); expect(s.adrift).toBe(true); run(s, 0.1); expect(s.spareMax).toBeGreaterThan(first * 1.4);
+  });
+  /** ein bestimmtes Teil des Gegners mit einem Schlag zerstören */
+  const hitPart = (s: DuelSim, id: 'antrieb' | 'turmL' | 'turmR' | 'bug' | 'schild', i: number): void => { const p = sysOf(s.e, id).parts[i]; if (p.hp > 0) (s as unknown as { damageSys: (...a: unknown[]) => void }).damageSys(s.e, p.u, p.v, 99999); };
+  it('Türme fallen einzeln aus: nur dieser schweigt, der Rumpf reißt mit auf; Trupps flicken nacheinander und jedes Mal langsamer', () => {
+    const s = new DuelSim(3, 5, NO_PAST, DEFAULT_GEAR, { foe: 'richtmass' }); freeze(s); s.cover = []; s.open = true; s.mode = 'lauern'; s.p.x = 0; s.p.y = 700; s.p.hull = s.p.hullMax = 9e9; s.e.x = s.e.y = 0; s.setOrder('abwehr');
+    const L = sysOf(s.e, 'turmL').parts, T = FOES.richtmass.turrets, at = (k: number) => T[L[k].tur], hull = s.e.hull; expect(L.length).toBe(2);
+    hitPart(s, 'turmL', 0); expect([s.up(at(0)), s.up(at(1)), alive(s.e, 'turmL')]).toEqual([false, true, true]); expect(s.e.hull).toBeLessThan(hull); expect(s.events.some((e) => e.t === 'partDown')).toBe(true);
+    hitPart(s, 'turmL', 1); expect(alive(s.e, 'turmL')).toBe(false); expect(s.events.some((e) => e.t === 'sysDown' && e.id === 'turmL')).toBe(true);
+    run(s, 0.1); expect(L.filter((p) => p.work).length).toBe(1); const one = L[0].repMax; expect(L[1].rep).toBe(L[1].repMax);
+    run(s, one + 1); expect(L.filter((p) => p.hp > 0).length).toBe(1); expect(L.find((p) => p.hp > 0)!.hp).toBeLessThan(L[0].max * 0.7); run(s, one + 1); expect(L.every((p) => p.hp > 0)).toBe(true);
+    hitPart(s, 'turmL', 0); run(s, 0.1); expect(L[0].repMax).toBeGreaterThan(one * 1.4);
+    // große Schiffe flicken mehreres zugleich, ein Triebwerk von dreien bremst nur
+    const u = new DuelSim(3, 5, NO_PAST, DEFAULT_GEAR, { foe: 'urmeter' }); freeze(u); u.open = true; u.mode = 'lauern'; u.p.hull = u.p.hullMax = 9e9; for (const i of [0, 1, 2, 3, 4]) hitPart(u, 'turmL', i); hitPart(u, 'antrieb', 0); run(u, 0.1);
+    expect(u.adrift).toBe(false); expect(sysOf(u.e, 'turmL').parts.filter((p) => p.work).length).toBe(3); expect(sysOf(u.e, 'antrieb').parts[0].work).toBe(true);
+  });
+  it('eigene Türme: jeder für sich, die Maschine flickt einen nach dem anderen, das Bugrohr nicht', () => {
+    const s = new DuelSim(3, 5, NO_PAST, duelGear('cobra')); freeze(s); s.cover = []; s.open = true; s.mode = 'lauern'; s.e.y = -5000; const hit = (id: 'turmL' | 'bug') => { const p = sysOf(s.p, id).parts[0]; (s as unknown as { damageSys: (...a: unknown[]) => void }).damageSys(s.p, p.u, p.v, 99999); };
+    hit('turmL'); hit('bug'); expect(s.mine(sysOf(s.p, 'turmL').parts[0].tur)).toBe(false); expect(s.mine(sysOf(s.p, 'turmL').parts[1].tur)).toBe(true); run(s, 45); expect(s.mine(sysOf(s.p, 'turmL').parts[0].tur)).toBe(true); expect(alive(s.p, 'bug')).toBe(false); expect(s.broken).toBe('bug');
   });
   it('Gegenwehr: eine heile Besatzung wirft das Kommando oft hinaus, eine zerschossene selten; der sichere Weg schont Leute', () => {
     const go = (hull: number, how: 0 | 1) => { let won = 0, men = 0; for (let i = 0; i < 40; i++) { const s = beside(); (s as unknown as { r: () => number }).r = rng(900 + i); s.e.hull = s.e.hullMax * hull; s.p.hull = s.p.hullMax = 9e9; s.startBoard(); s.answer(0); s.answer(0); run(s, 45, (q) => { if (q.ask?.id === 'weiter') q.answer(how); return still; }); if (s.mode === 'ergeben' || s.outcome === 'aufgebracht') won++; men += s.marines; } return { won, men: men / 40 }; };

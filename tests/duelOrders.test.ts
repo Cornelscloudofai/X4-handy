@@ -43,7 +43,7 @@ describe('Gezeichnete Befehle: Deutung', () => {
     expect(read(s, [[600, 600]])).toBeNull(); expect(world().command(read(world(), ring(800, 600, 90))!)).toBe(false);
   });
   it('System antippen: jedes ist zu treffen, ausgefallene nicht', () => {
-    const s = world(); for (const q of s.e.sys) { const p = s.world(s.e, (0.5 - q.v) * s.e.size, (q.u - 0.5) * s.e.size); expect(read(s, [p])).toMatchObject({ kind: 'system', sys: q.id }); }
+    const s = world(); for (const q of s.e.sys) q.parts.forEach((k, i) => { const p = s.world(s.e, (0.5 - k.v) * s.e.size, (k.u - 0.5) * s.e.size); expect(read(s, [p])).toMatchObject({ kind: 'system', sys: q.id, part: i }); });
     const q = s.e.sys.find((k) => k.id === 'antrieb')!, p = s.world(s.e, (0.5 - q.v) * s.e.size, (q.u - 0.5) * s.e.size); q.hp = 0; expect(read(s, [p])?.sys).not.toBe('antrieb');
   });
 });

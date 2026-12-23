@@ -63,6 +63,25 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Türme und Module einzeln zerstörbar, Reparaturtrupps
+**Was:** Im Schweren Gefecht hat jeder Turm eine eigene Hülle und fällt für sich aus, bei großen Schiffen auch jedes Triebwerk, jede
+Startbucht, jeder Schildgenerator und jeder Drillingsturm. Ein gesprengtes Teil reißt den Rumpf mit auf (40 % seiner Hülle).
+Der Gegner flickt: Korvetten einen Schaden zugleich, die Senkblei zwei, Zerstörer und Träger drei, der Antrieb bekommt immer
+einen eigenen Trupp. Erste Reparatur eines Turms 28 s, eines Moduls 40 s (Stufe 3), jede weitere desselben Teils dauert
+1,55-mal so lang, und es hält danach weniger. Eigene Türme flickt die Maschine nebenher, einen nach dem anderen, eigene Module brauchen
+weiter Flicksätze. Mit jedem Turm fehlt auch sein Feuer: Breitseite und Feuerwalze bekommen Lücken.
+**Warum:** Nutzer: „Kämpfe vertiefen, zerstörbare Module und Türme wie im Wellenmodus … werden nach einer Zeit wieder repariert,
+möglicherweise immer länger.“
+**Weg:** Neue Datei `duelParts.ts`: Ein System ist die Summe seiner Teile (Hülle als Getter und Setter), dadurch blieb alles, was nach ganzen
+Systemen fragt (Entern, Jagd, Gedächtnis), unverändert. Notantrieb, einmaliges Flicken beim Absetzen und das Nachwachsen der Kha’ak sind
+jetzt dieselbe Regel. Vorher/nachher gemessen (12 Gefechte je Paarung, Stufe 3): Dragon gegen Richtmaß 160 → 151 s, Waran gegen
+Senkblei 113 → 128 s mit 70 → 76 % Resthülle, Klapperschlange gegen Urmeter 53 → 66 %. Erster Stand war 30 bis 60 % länger, weil Teile
+zu zäh waren und den Rumpf nicht mitrissen.
+**Gelernt:** Erst die Messung „mit und ohne gezieltes Ausschalten“ zeigte, dass sich das Zielen nicht lohnte: Die Angriffe verteilten ihre
+Schüsse einfach auf die übrigen Türme. Eine neue Mechanik immer mit einem Testspieler prüfen, der sie nutzt, und einem, der es
+nicht tut. Jetzt: Waran gegen Senkblei 2 272 → 1 618 erlittener Schaden, wenn er auf die Türme zielt.
+**Nebenbei behoben:** Die Lichtbögen am zerstörten Antrieb lagen unter dem Schiffsbild und waren nie zu sehen.
+
 ## 2026-12-23 – Klapperschlange: Schultertürme wie im Welleneinsatz
 **Was:** Die vier L-Türme der Klapperschlange sitzen im Schweren Gefecht nicht mehr obenauf. Ihre Rohre drehen sich wie im
 Welleneinsatz unter den Schulterplatten hervor, nur in ihrem Bereich (25° nach innen bis 130 bzw. 140° nach außen), und feuern

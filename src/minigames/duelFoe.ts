@@ -49,6 +49,7 @@ export interface Foe {
   end: { at: number; yield: (m: Mood, wrecked: number) => number; flee: (m: Mood) => number; jump: number; /** versucht den Sprung nach so vielen Sekunden noch einmal */ again: number; rams: boolean };
   crew: boolean; /** hat Leute an Bord (entern möglich) */
   opts: [string, string]; say: Partial<Record<FoeSay, string>>;
+  /** Systeme aus mehreren Modulen (Bildanteile, Bug oben): Triebwerke, Startbuchten, Generatoren; Reparaturtrupps an Bord */ mods?: Partial<Record<SysId, [number, number][]>>; fixers: number;
   /** eigene Namen für Systeme (sonst SYS_NAME) */ parts?: Partial<Record<SysId, string>>;
   /** Träger: Startbuchten (Bildanteile, Mitte = 0), Jäger zu Beginn, Vorrat an Jägern und Bombern */ deck?: { bays: [number, number][]; first: number; fighters: number; bombers: number };
   /** Leute an Bord im Verhältnis zu einer Fregatte: so viel härter wird das Entern */ guard?: number;
@@ -68,6 +69,7 @@ export const FOES: Record<FoeId, Foe> = {
     turrets: KORV,
     torps: 6, battery: { cd: 5.6, dmg: 3 }, dist: [345, 300], pause: 1, likes: {}, steady: false, learns: true, loose: { holes: 2, cd: 30 },
     end: { at: 0.3, yield: (m, w) => (m === 'respekt' ? 0.35 + 0.2 * w : m === 'offen' ? 0.15 + 0.12 * w : 0), flee: (m) => (m === 'gereizt' ? 0 : 0.6), jump: 15, again: 0, rams: true },
+    fixers: 1,
     crew: true, opts: ['Kennung durchgeben', '„Räumen Sie den Kurs.“'],
     say: {
       anruf: 'Split-Korvette, hier Hegemonie-Korvette Richtmaß. Sie stehen drei Kilometer in gesperrtem Raum. Kennung und Ladung, sofort.',
@@ -106,6 +108,7 @@ export const FOES: Record<FoeId, Foe> = {
     turrets: [{ u: -0.408, v: 0.033, sys: 'turmL', arm: 'drehturm', r: 0.052 }, { u: 0.415, v: 0.033, sys: 'turmR', arm: 'drehturm', r: 0.052 }, { u: 0, v: 0.25, sys: 'turmR', arm: 'drehturm', r: 0.052 }],
     torps: 4, battery: { cd: 6.5, dmg: 2.6 }, dist: [375, 330], pause: 0.95, likes: { breitseite: 1.6, torpedo: 1.2, rammen: 0 }, steady: false, learns: false, loose: { holes: 1, cd: 21 },
     end: { at: 0.52, yield: (_, w) => (w >= 3 ? 0.6 : 0), flee: () => 1, jump: 12, again: 16, rams: false },
+    fixers: 1,
     crew: true, opts: ['„Wir haben nichts übrig.“', '„Komm und hol es dir.“'],
     say: {
       anruf: 'Hier Letzte Rate, Kantor am Apparat. Ihr fliegt durch mein Zollgebiet. Ein Flicksatz an den Haken, und ich habe nichts gesehen.',
@@ -139,6 +142,7 @@ export const FOES: Record<FoeId, Foe> = {
     turrets: P_TUR,
     torps: 0, battery: { cd: 5.5, dmg: 2.6 }, dist: [320, 320], pause: 0.8, likes: { speer: 1.2, breitseite: 1.1 }, steady: true, learns: false, loose: null,
     end: { at: 0.3, yield: () => 0, flee: () => 0, jump: 15, again: 0, rams: true },
+    fixers: 1,
     crew: false, opts: ['', ''], say: {}, loot: { name: '', text: '' },
   },
   khaak: {
@@ -154,6 +158,7 @@ export const FOES: Record<FoeId, Foe> = {
     guns: [[0, 0.34], [-0.108, 0.205], [0.108, 0.205]], bow: { arm: 'kristall', n: 3, gap: 0.16, dmg: 66 }, tubes: [], turrets: [],
     torps: 0, dist: [270, 250], pause: 0.5, likes: { rammen: 0 }, steady: false, learns: false, loose: null,
     end: { at: 0, yield: () => 0, flee: () => 0, jump: 20, again: 0, rams: false },
+    fixers: 9,
     crew: false, opts: ['', ''], say: {}, loot: { name: '', text: '' },
   },
   senkblei: {
@@ -167,8 +172,9 @@ export const FOES: Record<FoeId, Foe> = {
     // wie im Welleneinsatz: zwei L-Gatlings im Bug, vier M-Zwillingsgeschütze, dazwischen zwei L-Zwillingskanonen auf den großen Sockeln
     guns: [[-0.067, 0.49], [0.067, 0.49]], bow: { arm: 'gatling', n: 20, gap: 0.045, dmg: 11 }, tubes: [[-0.0205, 0.315], [0.0205, 0.315], [-0.094, 0.155], [0.094, 0.155]],
     turrets: [{ u: -0.0709, v: -0.22, sys: 'turmL', arm: 'zwilling', r: 0.0185 }, { u: -0.096, v: 0.008, sys: 'turmL', arm: 'lkanone', r: 0.037 }, { u: -0.0754, v: 0.162, sys: 'turmL', arm: 'zwilling', r: 0.0185 }, { u: 0.0698, v: -0.22, sys: 'turmR', arm: 'zwilling', r: 0.0185 }, { u: 0.097, v: 0.008, sys: 'turmR', arm: 'lkanone', r: 0.037 }, { u: 0.0754, v: 0.162, sys: 'turmR', arm: 'zwilling', r: 0.0185 }],
-    torps: 9, battery: { cd: 3.4, dmg: 3.5 }, dist: [430, 400], pause: 0.8, likes: { rammen: 0, breitseite: 1.5 }, steady: true, learns: false, loose: { holes: 2, cd: 40 },
+    torps: 9, battery: { cd: 3.4, dmg: 3.9 }, dist: [430, 400], pause: 0.8, likes: { rammen: 0, breitseite: 1.5 }, steady: true, learns: false, loose: { holes: 2, cd: 40 },
     end: { at: 0.22, yield: (m, w) => (m === 'gereizt' ? 0 : 0.25 + 0.15 * w), flee: () => 0.5, jump: 20, again: 0, rams: false },
+    fixers: 2, mods: { antrieb: [[0.403, 0.88], [0.597, 0.88]] },
     crew: true, opts: ['Kennung durchgeben', '„Machen Sie Platz.“'],
     say: {
       anruf: 'Fregatte Senkblei an unbekanntes Schiff. Dieser Raum ist vermessen und vergeben. Umkehren. Eine zweite Durchsage ist nicht vorgesehen.',
@@ -197,8 +203,8 @@ export const FOES: Record<FoeId, Foe> = {
     ship: { size: sizeOf(950, 0.498), hl: 0.498, hw: 0.15, mass: 18, accel: 20, vmax: 38, turn: 0.16, shMax: 900, hull: 23000, sysHp: 2500, at: { bug: [0.5, 0.3], turmL: [0.4, 0.38], turmR: [0.6, 0.38], antrieb: [0.5, 0.9], schild: [0.5, 0.52] } },
     guns: [[-0.045, 0.48], [0.045, 0.48]], bow: { arm: 'bugkanone', n: 2, gap: 0.2, dmg: 20 }, tubes: [],
     turrets: [{ u: 0.0000, v: -0.2892, sys: 'bug', arm: 'xl', r: 0.0617 }, { u: 0.0000, v: -0.1561, sys: 'bug', arm: 'xl', r: 0.0617 }, { u: 0.0000, v: 0.1707, sys: 'bug', arm: 'xl', r: 0.0617 }, { u: -0.1026, v: -0.1858, sys: 'turmL', arm: 'lkanone', r: 0.0225 }, { u: 0.1016, v: -0.1858, sys: 'turmR', arm: 'lkanone', r: 0.0225 }, { u: -0.1077, v: -0.1243, sys: 'turmL', arm: 'lkanone', r: 0.0225 }, { u: 0.1082, v: -0.1243, sys: 'turmR', arm: 'lkanone', r: 0.0225 }, { u: -0.1077, v: -0.0628, sys: 'turmL', arm: 'lkanone', r: 0.0225 }, { u: 0.1082, v: -0.0628, sys: 'turmR', arm: 'lkanone', r: 0.0225 }, { u: -0.0451, v: -0.3825, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0441, v: -0.3825, sys: 'turmR', arm: 'zwilling', r: 0.0095 }, { u: -0.0577, v: -0.3351, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0582, v: -0.3351, sys: 'turmR', arm: 'zwilling', r: 0.0095 }, { u: -0.0885, v: -0.2287, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0880, v: -0.2287, sys: 'turmR', arm: 'zwilling', r: 0.0095 }, { u: -0.0487, v: 0.1067, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0472, v: 0.1067, sys: 'turmR', arm: 'zwilling', r: 0.0095 }, { u: -0.0920, v: 0.1485, sys: 'turmL', arm: 'zwilling', r: 0.0095 }, { u: 0.0920, v: 0.1485, sys: 'turmR', arm: 'zwilling', r: 0.0095 }],
-    parts: { bug: 'Drillingstürme' }, guard: 1.5,
-    torps: 0, battery: { cd: 4.6, dmg: 2.2 }, dist: [640, 600], pause: 0.75, likes: { speer: 0, rammen: 0, torpedo: 0, haupt: 3.4, walze: 0.7, breitseite: 1 }, steady: true, learns: false, loose: null,
+    parts: { bug: 'Drillingstürme' }, guard: 1.5, fixers: 3, mods: { antrieb: [[0.4236, 0.9], [0.5, 0.93], [0.5764, 0.9]], schild: [[0.389, 0.553], [0.611, 0.553]] },
+    torps: 0, battery: { cd: 4.3, dmg: 3.1 }, dist: [640, 600], pause: 0.75, likes: { speer: 0, rammen: 0, torpedo: 0, haupt: 3.4, walze: 0.7, breitseite: 1 }, steady: true, learns: false, loose: null,
     end: { at: 0.16, yield: (m, w) => (m === 'gereizt' ? 0.1 : 0.3 + 0.15 * w), flee: () => 0.4, jump: 26, again: 0, rams: false },
     crew: true, opts: ['Kennung durchgeben', '„Wir messen selber nach.“'],
     say: {
@@ -227,7 +233,7 @@ export const FOES: Record<FoeId, Foe> = {
     ship: { size: sizeOf(1050, 0.491), hl: 0.491, hw: 0.148, mass: 19, accel: 17, vmax: 33, turn: 0.13, shMax: 760, hull: 21000, sysHp: 2600, at: { bug: [0.5, 0.36], turmL: [0.4, 0.45], turmR: [0.6, 0.45], antrieb: [0.5, 0.9], schild: [0.5, 0.62] } },
     guns: [[-0.045, 0.45], [0.045, 0.45]], bow: { arm: 'bugkanone', n: 2, gap: 0.2, dmg: 20 }, tubes: [],
     turrets: [{ u: -0.0724, v: -0.3487, sys: 'turmL', arm: 'zwilling', r: 0.0115 }, { u: 0.0724, v: -0.3487, sys: 'turmR', arm: 'zwilling', r: 0.0115 }, { u: -0.1203, v: -0.2388, sys: 'turmL', arm: 'zwilling', r: 0.0115 }, { u: 0.1193, v: -0.2388, sys: 'turmR', arm: 'zwilling', r: 0.0115 }, { u: -0.1228, v: -0.0184, sys: 'turmL', arm: 'zwilling', r: 0.0115 }, { u: 0.1228, v: -0.0184, sys: 'turmR', arm: 'zwilling', r: 0.0115 }, { u: -0.1203, v: 0.2489, sys: 'turmL', arm: 'zwilling', r: 0.0115 }, { u: 0.1208, v: 0.2489, sys: 'turmR', arm: 'zwilling', r: 0.0115 }],
-    parts: { bug: 'Startdeck' }, guard: 1.6, deck: { bays: [[-0.1193, -0.1556], [0.1178, -0.1556], [-0.1233, 0.0976], [0.1228, 0.0976]], first: 4, fighters: 30, bombers: 12 },
+    parts: { bug: 'Startdeck' }, guard: 1.6, fixers: 3, mods: { antrieb: [[0.422, 0.9], [0.5, 0.9], [0.58, 0.9]], bug: [[0.3807, 0.3444], [0.6177, 0.3444], [0.3767, 0.5976], [0.6228, 0.5976]] }, deck: { bays: [[-0.1193, -0.1556], [0.1178, -0.1556], [-0.1233, 0.0976], [0.1228, 0.0976]], first: 4, fighters: 30, bombers: 12 },
     torps: 0, battery: { cd: 3.6, dmg: 3.6 }, dist: [760, 720], pause: 0.9, likes: { speer: 0, rammen: 0, torpedo: 0, start: 4, walze: 0.8, breitseite: 1 }, steady: true, learns: false, loose: null,
     end: { at: 0.2, yield: (m, w) => (m === 'gereizt' ? 0.15 : 0.35 + 0.15 * w), flee: () => 0.6, jump: 24, again: 0, rams: false },
     crew: true, opts: ['Kennung durchgeben', '„Lassen Sie Ihre Leute drin.“'],
