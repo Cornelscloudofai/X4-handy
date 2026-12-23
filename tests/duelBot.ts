@@ -44,7 +44,12 @@ export function bot(seed: number, skill = 0.6, ionen = false): (s: DuelSim) => D
     const worth = (id: GunId): number => { const g = GUNS[id]; if (g.ion) return !up && ionen && alive(e, 'antrieb') ? 9 : 0.1; return ((up ? g.sh * (1 - g.pierce) * 1.3 + g.hu * g.pierce * 1.6 : g.hu) * g.tot) / (0.55 * g.charge + 0.45 * g.reload); };
     // Torpedo und Raketen: gegen die offene Seite (Störraketen gegen den Schild), mit etwas Zögern
     const line = (s.open || s.scene === 'ruhe') && Math.abs(wrap(brg - p.ang)) < 0.5 && d < 520 && r() < skill * dt * 2.5;
-    if (s.me.special === 'torpedo' ? line && !up : s.me.special === 'nachbrenner' ? s.torps.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 260) || d > 620 : s.open && d < 560 && Math.abs(wrap(brg - p.ang)) < 0.5) s.special();
+    const faced = s.open && d < 560 + (s.vast ? s.span : 0) && Math.abs(wrap(brg - p.ang)) < 0.5, inc = s.bolts.filter((q) => q.from === 'e' && Math.hypot(q.x - p.x, q.y - p.y) < 220).length, id = s.spc;
+    if (id === 'torpedo' || id === 'streu' ? line && (!up || id === 'streu') : id === 'bohrer' ? line
+      : id === 'nachbrenner' ? s.torps.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 260) || d > 620
+      : id === 'stille' ? s.open && (s.act?.locked || s.charge >= 1) : id === 'trugbild' || id === 'spiegel' || id === 'sperrfeuer' ? s.open && (!!s.act || inc > 1)
+      : id === 'fang' ? inc > 1 || !!s.act?.locked : id === 'sporn' ? s.open && d < 260 + e.hw && Math.abs(wrap(brg - p.ang)) < 0.25 && !s.act?.locked
+      : id === 'kehre' ? s.open && s.reload > 0.5 && d < 480 : id === 'welle' ? s.open && (d < 420 + p.hl + e.hw || s.torps.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 380)) : faced) s.special();
     if (s.gear.missile === 'stoer' ? (s.mode === 'loesen' || s.mode === 'flucht') && Math.abs(wrap(brg - p.ang)) < 0.9 && r() < skill * dt * 3 : line && (!up || s.gear.missile === 'lenk')) s.launch('missile');
     const want = s.gear.guns.map((_, i) => i).sort((a, b) => worth(s.gear.guns[b]) - worth(s.gear.guns[a]))[0];
     if (s.charge < 0.1 && s.pair !== want && s.gun !== s.gear.guns[want]) s.nextGun(want);

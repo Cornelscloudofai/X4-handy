@@ -63,6 +63,23 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Aufgaben je Schiff, 14 neue Fähigkeiten, Bemalung
+**Was:** Jedes der sieben Schiffe des Schweren Gefechts hat zwei Aufgaben. Jede geschaffte Aufgabe bringt eine neue Fähigkeit,
+die man im Gefechtshangar statt der bisherigen einbaut: Mamba Trugbild und Antrieb aus, Balaur Kehrtwende und Rammsporn,
+Chimera Auffangen und Brandladung, Dragon Bohr- und Streutorpedo, Cobra Punktfeuer und Sperrfeuer, Waran Fanghaken und
+Abpraller, Klapperschlange Druckwelle und Bugstrahl. Mit den Sternen eines Schiffs kommen Bemalungen (10, 25, 50, 90 Sterne)
+samt eigener Farbe des Triebwerksfeuers; für jedes besiegte Großschiff steht ein Strich am Rumpf.
+**Warum:** Wunsch des Nutzers: freischaltbare Inhalte auf Grundlage des Flugbuchs, Fähigkeiten und Aussehen, auch auf der Karte.
+**Weg:** Nichts Bisheriges wird gesperrt. Aufgaben in `duelQuests.ts`, Wirkung in `duelTricks.ts` (fest eingehängt in `duelSim.ts`),
+Bild und Ton in `duelTrickView.ts`. Die Wahl steht in der Ausrüstung des Schiffs (`DuelGear.special`), dadurch gilt sie ohne
+weiteres auch in der Jagd und in Schweren Gefechten auf der Karte. Bemalt wird das Schiffsbild selbst (`shipLook.ts`, einmal
+je Aussehen, Licht und Schatten bleiben), `shipArt.ts` gibt es an Karte, Hangar und alle Kämpfe weiter.
+Mit dem Testspieler eingestellt: Senkblei mit der Mamba ging auf Stufe 2 nie, deshalb ab Stufe 1. „Nur mit den Türmen gewinnen“
+(Cobra) war in 24 Versuchen nicht zu schaffen und ist ersetzt. „Auffangen“ brauchte zuerst mehr Wucht für die Folgesalve.
+**Gelernt:** Aufgaben vor dem Einbau mit dem Testspieler durchspielen: Vier von vierzehn schaffte er in der ersten Fassung kein einziges Mal, obwohl sie machbar klangen.
+**Offen:** Im Welleneinsatz gelten die neuen Fähigkeiten nicht, dort haben die Schiffe andere. Starke Einzelgegner mit Namen und
+Schiffsgeschichten sind besprochen, aber noch nicht gebaut.
+
 ## 2026-12-23 – Verständlicher schreiben
 **Was:** Schwer verständliche Wörter im Flugbuch und in der Jagd ersetzt („aufgebracht“ → „Gegner hat aufgegeben“, „Vorn:“ →
 „Bestes Schiff:“). Regel für verständliches Deutsch in `CLAUDE.md`.

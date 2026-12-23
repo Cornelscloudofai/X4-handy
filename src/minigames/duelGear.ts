@@ -3,7 +3,8 @@
  * stammen aus dem Welleneinsatz (loadout.ts), die Zahlen gelten nur hier: eine geladene Salve statt Dauerfeuer.
  */
 import { LTURRETS, SHIPS, WEAPONS, loadout, nativeK } from './loadout';
-import { DUEL_SHIPS, type DuelShipId } from './duelShip';
+import { DUEL_SHIPS, type DuelShipId, type Special } from './duelShip';
+import { specialsOf } from './duelQuests';
 
 /** Wirkung eines Treffers: Schild, Rumpf, Systeme; pierce: Anteil am Schild vorbei; arc: greift auf Nachbarseiten über; ion: legt das getroffene System lahm */
 export interface Mod { sh: number; hu: number; sys: number; pierce: number; arc: number; ion?: boolean }
@@ -102,7 +103,7 @@ export const SHIELD_K: Record<DuelShield, { name: string; text: string; cap: num
   schwer: { name: 'Schwerer Schild', text: 'hält die Hälfte mehr aus, lädt spät und langsam', cap: 1.5, regen: 0.6, wait: 1.45 },
 };
 
-export interface DuelGear { /** fehlt: Dragon */ ship?: DuelShipId; /** je Waffenplatz */ guns: GunId[]; /** je Turmgruppe */ tur: TurId[]; shield: DuelShield; missile: MisId }
+export interface DuelGear { /** fehlt: Dragon */ ship?: DuelShipId; /** je Waffenplatz */ guns: GunId[]; /** je Turmgruppe */ tur: TurId[]; shield: DuelShield; missile: MisId; /** gewählte Fähigkeit (fehlt: die des Schiffs) */ special?: Special }
 export const DEFAULT_GEAR: DuelGear = { ship: 'dragon', guns: ['puls', 'bolzen', 'stoerblitz'], tur: ['flak', 'flak'], shield: 'leicht', missile: 'lenk' };
 /** Grundausstattung je Schiff */
 export const START: Record<DuelShipId, DuelGear> = {
@@ -136,17 +137,19 @@ export function duelGear(ship: DuelShipId = duelShip()): DuelGear {
     q.tur?.forEach((g, i) => { if (i < base.tur.length && tursFor(ship, i).includes(g)) base.tur[i] = g; });
     if (q.shield && q.shield in SHIELD_K) base.shield = q.shield;
     if (q.missile && MIS_IDS.includes(q.missile)) base.missile = q.missile;
+    if (q.special && specialsOf(ship).includes(q.special)) base.special = q.special;
   } catch { /* Voreinstellung */ }
   return base;
 }
 /** Plätze: g… Waffenplatz, t… Turmgruppe */
-export type GearSlot = `g${number}` | `t${number}` | 'shield' | 'missile' | 'beute';
+export type GearSlot = `g${number}` | `t${number}` | 'shield' | 'missile' | 'beute' | 'special';
 export function setDuelGear(slot: GearSlot, id: string, ship: DuelShipId = duelShip()): DuelGear {
   const g = duelGear(ship), i = Number(slot[1]);
   if (/^g\d$/.test(slot) && i < g.guns.length && gunsFor(ship).includes(id as GunId)) g.guns[i] = id as GunId;
   else if (/^t\d$/.test(slot) && i < g.tur.length && tursFor(ship, i).includes(id as TurId)) g.tur[i] = id as TurId;
   else if (slot === 'shield' && id in SHIELD_K) g.shield = id as DuelShield;
   else if (slot === 'missile' && MIS_IDS.includes(id as MisId)) g.missile = id as MisId;
+  else if (slot === 'special' && specialsOf(ship).includes(id as Special)) g.special = id as Special;
   try { globalThis.localStorage?.setItem(keyOf(ship), JSON.stringify(g)); } catch { /* Speicher nicht verfügbar */ }
   return g;
 }

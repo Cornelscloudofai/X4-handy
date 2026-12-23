@@ -41,4 +41,13 @@ await p.click('#modal [data-act="fb-back"]'); ok((await p.locator('#modal .sim-l
 // Schweres Gefecht: Sterne je Gegner
 await p.evaluate(() => { localStorage.setItem('x4-sektorbau-duell-schiff', 'dragon'); localStorage.setItem('x4-sektorbau-duell-gegner', 'senkblei'); const g = window.__game; g.ui.modal = { type: 'mgGame', kind: 'duell', level: 1 }; g.refresh(); });
 ok((await stars()).split(' ')[0] === '0/0' && (await txt('#modal .sim-lv-info')).includes('gegen Senkblei'), `Gefecht: Sterne gegen den gewählten Gegner (${await stars()})`); await shot('gefecht');
+// Aufgabe: vom Kärtchen aus losfliegen, gewinnen, neue Fähigkeit bekommen, einbauen, Strich am Rumpf
+await p.evaluate(() => { localStorage.setItem('x4-sektorbau-duell-film', 'aus'); const g = window.__game; g.ui.modal = { type: 'flugbuch', view: 'schiff', ship: 'mamba' }; g.refresh(); });
+await p.click('#modal [data-act="dq-fly"][data-id="mamba2"]'); ok((await txt('#modal .dh-foes .on')).includes('Senkblei'), 'Aufgabe stellt Schiff, Gegner und Stufe ein');
+await p.click('#modal .sim-start'); await p.click('[data-mg="start"]'); await p.waitForFunction(() => window.__mg?.game?.sim, null, { timeout: 30000 }); await p.waitForTimeout(400);
+await p.evaluate(() => { const g = window.__mg.game, s = g.sim; g.film = null; s.open = true; s.ask = null; s.openAt = s.t; s.kill(s.e); for (let i = 0; i < 480; i++) g.update(1 / 60); });
+await p.waitForSelector('.mg-card.end', { timeout: 20000 }); ok((await txt('.mg-card.end')).includes('Neue Fähigkeit für Mamba: Antrieb aus'), 'Endbildschirm zeigt die neue Fähigkeit'); await shot('aufgabe');
+await p.click('[data-mg="quit"]'); await p.evaluate(() => { const g = window.__game; g.ui.modal = { type: 'flugbuch', view: 'schiff', ship: 'mamba' }; g.refresh(); });
+await p.click('#modal [data-act="dq-use"]'); ok(await p.evaluate(() => JSON.parse(localStorage.getItem('x4-sektorbau-duell-waffen-mamba')).special === 'stille'), 'Fähigkeit eingebaut');
+await p.waitForFunction(() => document.querySelector('#modal .fb-hero img')?.src.startsWith('data:'), null, { timeout: 10000 }).then(() => ok(true, 'Schiffsbild trägt Striche und Bemalung'), () => ok(false, 'Schiffsbild trägt Striche und Bemalung')); await shot('strich');
 console.log(err.length ? `FEHLER: ${err.join(' | ')}` : 'alles in Ordnung'); await b.close(); process.exit(err.length ? 1 : 0);

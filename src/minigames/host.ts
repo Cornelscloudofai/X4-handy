@@ -681,6 +681,7 @@ function setPhase(p: Phase): void {
     layer.innerHTML = `<div class="mg-card end ${r.success ? 'win' : 'lose'}"><small class="eyebrow">${r.success ? 'Geschafft' : 'Nicht geschafft'}</small><h2>${esc(r.headline)}</h2>
       <div class="mg-stars">${[1, 2, 3].map((i) => `<span class="${i <= r.stars ? 'on' : ''}" style="--d:${i * 0.18}s">${STAR}</span>`).join('')}</div>
       <div class="mg-points"><b class="num">${fmtPts(r.points)}</b><span>Punkte</span>${o?.newRecord ? '<em>Neuer Rekord!</em>' : o?.previous ? `<small>Rekord ${fmtPts(o.previous)}</small>` : ''}</div>
+      ${(r.quests ?? []).map((q) => `<div class="mg-quest" style="--c:${q.color}"><small>Aufgabe geschafft: ${esc(q.title)}</small><b>Neue Fähigkeit für ${esc(q.ship)}: ${esc(q.name)}</b><span>${esc(q.text.charAt(0).toUpperCase() + q.text.slice(1))}.</span><em>Im Gefechtshangar kannst du sie auswählen.</em></div>`).join('')}
       ${s.book ? `<div class="mg-book"><small>Flugbuch</small>${esc(s.book)}</div>` : ''}
       ${s.parts ? `<div class="mg-parts"><i></i>+${s.parts} Modteil${s.parts > 1 ? 'e' : ''} für Schiffsmodifikationen</div>` : ''}
       ${resultDetail(r)}

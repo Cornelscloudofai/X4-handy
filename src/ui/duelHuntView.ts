@@ -80,7 +80,7 @@ function ship(h: Hunt): string {
   const s = h.ship, hull = Math.round(s.hull * 100), me = huntShip(h), K = FISH[duelGear(me.id).missile], bad = (Object.entries(s.sys) as [SysId, number][]).filter(([, v]) => v < 0.6), crew = duelPast().crew.mates;
   const cell = (k: string, v: string, cls = '') => `<span class="${cls}"><small>${k}</small><b>${v}</b></span>`;
   return `<div class="jd-ship"><div class="jd-hull ${hull < 35 ? 'low' : hull < 70 ? 'mid' : ''}"><small>Hülle</small><div><b style="width:${hull}%"></b></div><em>${hull} %</em></div>
-    <div class="jd-cells">${cell('Flicksätze', String(s.kits))}${me.missiles ? cell(K.short, String(Math.round(s.mis * K.stock))) : ''}${me.torps ? cell('Torpedos', String(s.torp)) : cell('Fähigkeit', SPECIAL[me.special].short)}
+    <div class="jd-cells">${cell('Flicksätze', String(s.kits))}${me.missiles ? cell(K.short, String(Math.round(s.mis * K.stock))) : ''}${me.torps ? cell('Torpedos', String(s.torp)) : cell('Fähigkeit', SPECIAL[duelGear(me.id).special ?? me.special].short)}
       <span><small>Besatzung</small><b class="jd-crew">${JOBS.map((j, i) => faceHtml({ id: slug(crew[i].name), kind: 'split', color: JOB_COLOR[j] }, esc(`${crew[i].name}, ${JOB_NAME[j]}${s.hurt[i] ? ', verletzt' : ''}`), s.hurt[i] ? 'hurt' : '')).join('')}</b></span></div>
     ${bad.length || canPatch(h) ? `<div class="jd-bad"><span>${bad.length ? bad.map(([id, v]) => `${SYS_NAME[id]} ${v <= 0 ? 'ausgefallen' : 'angeschlagen'}`).join(', ') : 'Hülle beschädigt'}</span>${canPatch(h) ? `<button class="btn small" ${act('jagd-patch')}>${icon('wrench', 15)}Flicken</button>` : ''}</div>` : ''}${fleetLine()}</div>`;
 }

@@ -21,7 +21,7 @@ import { setFilmOff } from '../minigames/duelFilm';
 import { GRADE, PARTS, salvage, togglePart, type PartId } from '../minigames/duelLoot';
 import { mendPrize, scrapPrize, setCaptain, setSail, type PrizeId } from '../minigames/duelFleet';
 import type { Job } from '../minigames/duelCrew';
-import { setDuelFoe, setDuelWing, setDuelScene, type FoeId, type RoamId, type Scene } from '../minigames/duelFoe';
+import { duelWing, setDuelFoe, setDuelWing, setDuelScene, type FoeId, type RoamId, type Scene } from '../minigames/duelFoe';
 import { HUNT_GOALS, cargoOf, goalOf, has, countHunt, type GoalId, type Hunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
 import { duelStats, hangarShip } from './duelHangar';
 import { acceptContract } from '../engine/contracts';
@@ -60,6 +60,8 @@ import { dailyOpts, minigameBack, minigameOpen, openMinigame, preloadMinigames, 
 import { today, unlocked } from '../minigames/records';
 import { flight, logFlight } from '../minigames/logbook';
 import { parseKey, type Flugbuch } from './logbookView';
+import { QUESTS } from '../minigames/duelQuests';
+import { initLooks, setPaint, type PaintId } from '../render/shipLook';
 import type { Mission } from '../minigames/missions';
 import { setShipArt, shipArt, type FighterKind, type ShipArt } from '../render/shipArt';
 import { MODS, QUALITY, ackRefund, craft, fmtStat, remove as removeMod, type ModQuality, type ModSlot } from '../minigames/mods';
@@ -176,6 +178,7 @@ export function start(): void {
   let coachRaf = 0;
   document.addEventListener('scroll', () => { if (!coachRaf) coachRaf = requestAnimationFrame(() => { coachRaf = 0; renderCoach(state, ui); }); }, true);
   initBackButton();
+  initLooks(() => { if (ui.modal) refresh(); });
   document.addEventListener('change', onChange);
   // Mischpult: Regler wirken sofort, ein kurzer Klang zeigt die neue Lautstärke
   document.addEventListener('input', (e) => {
@@ -1788,6 +1791,10 @@ function onClick(e: MouseEvent): void {
         break;
       }
       case 'fb-back': goBack(); break;
+      case 'fb-paint': setPaint(d.ship as ShipId, d.id as PaintId); sfx.build(); refresh(); break;
+      // Aufgaben des Schweren Gefechts: Gegner und Stufe einstellen, verdiente Fähigkeit einbauen
+      case 'dq-fly': { const q = QUESTS.find((k) => k.id === d.id); if (!q) break; setDuelShip(q.ship); setDuelFoe(q.foe); if (q.id === 'cobra2' && duelWing() < 3) setDuelWing(3); ui.modal = { type: 'mgGame', kind: 'duell', level: q.min }; sfx.dock(); refresh(); document.querySelector('#modal .sheet-body')?.scrollTo(0, 0); break; }
+      case 'dq-use': setDuelGear('special', d.id!, d.ship as DuelShipId); sfx.build(); refresh(); break;
       case 'fb-view': if (ui.modal?.type === 'flugbuch') { ui.modal = { ...ui.modal, view: d.view as Flugbuch['view'] }; refresh(); } break;
       case 'fb-ship': if (ui.modal?.type === 'flugbuch') { ui.modal = { ...ui.modal, ship: d.ship as ShipId, row: undefined }; sfx.tick(); refresh(); } break;
       case 'fb-row': if (ui.modal?.type === 'flugbuch') { ui.modal = { ...ui.modal, row: ui.modal.row === d.key ? undefined : d.key }; refresh(); } break;

@@ -61,14 +61,14 @@ it('Gefechtshangar: jeder Platz öffnet Karten für alles, was dort hineinpasst,
   const { duelHangarView, duelStats, duelTeaser } = await import('../src/ui/duelHangar');
   localStorage.setItem('x4-sektorbau-duell-waffen', JSON.stringify(DEFAULT_GEAR)); localStorage.setItem('x4-sektorbau-duell-schiff', 'dragon');
   const home = duelHangarView({ level: 3 });
-  expect(home.match(/data-act="duel-slot" data-slot=/g)).toHaveLength(8);
+  expect(home.match(/data-act="duel-slot" data-slot=/g)).toHaveLength(9);
   for (const [slot, n] of [['g0', gunsFor('dragon').length], ['g2', gunsFor('dragon').length], ['t1', tursFor('dragon', 1).length], ['beute', PART_IDS.length], ['missile', MIS_IDS.length], ['shield', 2]] as const) {
     const html = duelHangarView({ level: 3, slot });
     expect(html.match(/class="hgr-card[ "]/g), slot).toHaveLength(n);
     if (slot !== 'beute') expect(html.match(/hgr-badge/g), slot).toHaveLength(1);
     expect(html).not.toMatch(/undefined|NaN|\[object/);
   }
-  for (const [ship, hots] of [['mamba', 5], ['cobra', 7], ['sturmfregatte', 7], ['balaur', 4], ['chimera', 5], ['klapperschlange', 8], ['dragon', 8]] as const) {
+  for (const [ship, hots] of [['mamba', 6], ['cobra', 8], ['sturmfregatte', 8], ['balaur', 5], ['chimera', 6], ['klapperschlange', 9], ['dragon', 9]] as const) {
     localStorage.setItem('x4-sektorbau-duell-schiff', ship);
     for (const slot of [undefined, 'g0', 'g1', 'shield'] as const) { const h = duelHangarView({ level: 3, slot }); expect(h, ship).not.toMatch(/undefined|NaN|\[object|src=""/); if (!slot) expect(h.match(/data-act="duel-slot" data-slot=/g), ship).toHaveLength(hots); }
   }
@@ -108,3 +108,16 @@ it('Verband im Dock: leer, belegt, mit Schulden, Rückfrage vor dem Zerlegen', a
   saveFleet({ ships: [{ id: 'rate', hull: 0.5, xp: 1 }, { id: 'senkblei', hull: 0.2, xp: 0 }, { id: 'richtmass', hull: 1, xp: 3 }], sail: 'senkblei', captain: 'maschine', debts: [], lost: 0 });
   const html = fleetHtml('rate'); expect(html).not.toMatch(/undefined|NaN|\[object|src=""/); expect(html.match(/fl-card /g)).toHaveLength(3); expect(html).toContain('Wirklich zerlegen?'); expect(html).toContain('Schwerenot'); expect(fleetLine()).toContain('20 %'); saveFleet(was);
 });
+
+it('verdiente Fähigkeiten zeichnen: alle vierzehn, solange sie wirken und danach', async () => {
+  globalThis.Path2D ??= class {} as any; if (globalThis.window && !globalThis.window.setInterval) globalThis.window.setInterval = () => 0;
+  const { DuelGame } = await import('../src/minigames/duel'), { QUESTS, resetQuests } = await import('../src/minigames/duelQuests'), [, ctx] = mk(); resetQuests(QUESTS.map((q) => q.id)); texts.length = 0;
+  localStorage.setItem('x4-sektorbau-duell-lage', 'offen'); localStorage.setItem('x4-sektorbau-duell-geleit', '2'); localStorage.setItem('x4-sektorbau-duell-verband', 'null');
+  for (const [n, q] of QUESTS.entries()) {
+    localStorage.setItem('x4-sektorbau-duell-schiff', q.ship); localStorage.setItem('x4-sektorbau-duell-gegner', q.foe); setDuelGear('special', q.gives, q.ship);
+    const g: any = new DuelGame({ level: 3, seed: 60 + n } as any); let used = 0; expect(g.sim.spc).toBe(q.gives); g.resize(n % 2 ? 844 : 390, n % 2 ? 390 : 844); g.auto = bot(60 + n, 0.7);
+    for (let i = 0; i < 60 * 150 && !g.result() && used < 3; i++) { if (g.sim.open && i % 40 === 0 && g.sim.special()) used++; g.update(1 / 60); if (i % 9 === 0) g.draw(ctx, i * 16); const b = g.bolts(); for (let z = 0; z < b.n * 12; z++) if (!Number.isFinite(b.data[z])) throw new Error(q.gives); }
+    expect(used, q.gives).toBeGreaterThan(0); expect(Number.isFinite(g.sim.p.x + g.sim.e.x + g.sim.e.hull), q.gives).toBe(true);
+  }
+  expect(texts).toEqual([]); resetQuests();
+}, 120000);

@@ -92,6 +92,8 @@ export interface GameResult {
   hullLeft?: number;
   /** Schweres Gefecht, fürs Flugbuch: Schiff, Gegner, Ausgang in einem Wort, Resthülle (Anteil 0–1) */
   duel?: { ship: string; foe: string; how: string; hull: number };
+  /** Aufgabe geschafft: neue Fähigkeit */
+  quests?: { title: string; ship: string; name: string; text: string; color: string }[];
   /** Kampf: gefallene Begleitschiffe je Schiffstyp – fehlen danach auch dem Träger im Sektor */
   wingLost?: Partial<Record<string, number>>;
 }

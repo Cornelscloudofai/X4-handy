@@ -8,6 +8,8 @@ import { SHIPS, SHIP_IDS, type ShipId } from '../minigames/loadout';
 import { MISSIONS, MISSION_IDS, recordKey, type CombatKind, type Mission } from '../minigames/missions';
 import { flight, flights, rankOf, starsOf, type Flight, type Row } from '../minigames/logbook';
 import { spriteUrl } from '../render/shipArt';
+import { PAINTS, bigKills, paintOf } from '../render/shipLook';
+import { hasQuests, questsHtml } from './duelQuestView';
 import { esc } from './dom';
 import { icon } from './icons';
 
@@ -43,6 +45,12 @@ function detail(ship: string, t: Task): string {
     <button class="btn small" ${act('fb-fly', { ship, key: t.key })}>${icon('play', 14)}Mit ${esc(SHIPS[ship as ShipId].name)} fliegen</button></div>`;
 }
 
+/** Aussehen: Bemalungen nach Sternen, Striche für besiegte Großschiffe */
+function looks(id: ShipId): string {
+  const s = starsOf(id), cur = paintOf(id), n = bigKills(id);
+  return `<div class="section"><h3>Aussehen</h3><div class="fb-paints">${PAINTS.map((p) => { const ok = s >= p.at; return `<button class="p-${p.id} ${p.id === cur.id ? 'on' : ''}" ${ok ? act('fb-paint', { ship: id, id: p.id }) : 'disabled'} aria-pressed="${p.id === cur.id}"><i></i><b>${esc(p.name)}</b><small>${ok ? (p.id === cur.id ? 'gewählt' : 'wählen') : `ab ${p.at} ★`}</small></button>`; }).join('')}</div>
+    <p class="small muted" style="margin:8px 0 0">${esc(cur.name)}: ${esc(cur.text)}. ${hasQuests(id) ? (n ? `${n === 1 ? 'Der Strich' : `Die ${n} Striche`} am Rumpf ${n === 1 ? 'steht' : 'stehen'} für ${n === 1 ? 'das Großschiff' : `die ${n} Großschiffe`}, ${n === 1 ? 'das' : 'die'} du mit diesem Schiff besiegt hast.` : 'Für jedes Großschiff, das du damit besiegst, kommt ein Strich an den Rumpf.') : ''}</p></div>`;
+}
 function byShip(m: Flugbuch): string {
   const S = SHIPS[m.ship], R = rankOf(m.ship), F = flights({ ship: m.ship }), n = F.reduce((a, q) => a + q.n, 0), w = F.reduce((a, q) => a + q.wins, 0), done = R.next ? (R.stars - R.from) / (R.next.at - R.from) : 1;
   const strip = `<div class="fb-ships" data-key="fb-ships">${SHIP_IDS.map((id) => { const s = starsOf(id); return `<button class="${id === m.ship ? 'on' : ''} ${flights({ ship: id }).length ? '' : 'neu'}" ${act('fb-ship', { ship: id })} aria-pressed="${id === m.ship}"><img src="${shipPic(id)}" alt=""><b>${esc(SHIPS[id].name.replace('perschl', 'per\u00adschl'))}</b><small>★ ${s}</small></button>`; }).join('')}</div>`;
@@ -58,7 +66,7 @@ function byShip(m: Flugbuch): string {
   }).join('');
   const E = F.filter((q) => q.mode === 'endless' || q.mode === 'chain').sort((a, b) => b.points - a.points), endless = E.length ? `<div class="section"><h3>Endlos</h3><div class="box rows">${E.map((q) => { const t = TASKS.find((k) => k.key === q.key); return `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${esc(t?.name ?? q.key)}</div><div class="sub">${esc(t?.sub ?? '')} · ${q.n === 1 ? '1 Flug' : `${q.n} Flüge`}</div></div><b class="num">${pts(q.points)}</b></div>`; }).join('')}</div></div>` : '';
   const none = !F.length && !m.all ? `<p class="fb-none">Mit ${esc(S.name)} ist noch nichts eingetragen. Ab jetzt steht jeder Einsatz hier, mit Stufe, Sternen und Ausgang.</p>` : '';
-  return strip + hero + none + body + endless + (open || m.all ? `<button class="btn fb-all" ${act('fb-all')}>${m.all ? 'Nur geflogene zeigen' : `Auch die ${open} noch nicht geflogenen zeigen`}</button>` : '');
+  return strip + hero + looks(m.ship) + (hasQuests(m.ship) ? questsHtml(m.ship) : '') + none + body + endless + (open || m.all ? `<button class="btn fb-all" ${act('fb-all')}>${m.all ? 'Nur geflogene zeigen' : `Auch die ${open} noch nicht geflogenen zeigen`}</button>` : '');
 }
 
 /** je Schiff die höchste Stufe mit den meisten Sternen */

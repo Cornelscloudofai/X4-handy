@@ -15,7 +15,9 @@ export const DUEL_M = 1.15;
 export const sizeOf = (m: number, hl: number): number => Math.round((m * DUEL_M) / (2 * hl));
 
 export type DuelShipId = 'mamba' | 'balaur' | 'chimera' | 'dragon' | 'cobra' | 'sturmfregatte' | 'klapperschlange';
-export type Special = 'torpedo' | 'nachbrenner' | 'feuerleitung' | 'durchbrand' | 'stoss' | 'vollsalve' | 'ueberladung';
+export type Special = 'torpedo' | 'nachbrenner' | 'feuerleitung' | 'durchbrand' | 'stoss' | 'vollsalve' | 'ueberladung'
+  // verdient (duelQuests.ts), Wirkung in duelTricks.ts
+  | 'stille' | 'trugbild' | 'kehre' | 'sporn' | 'fang' | 'brand' | 'bohrer' | 'streu' | 'punkt' | 'sperrfeuer' | 'haken' | 'spiegel' | 'welle' | 'strahl';
 export interface WingTur { min: number; max: number; cover: [number, number][] }
 export interface DuelShipDef {
   id: DuelShipId; name: string; role: string; text: string; /** Bildname ohne Endung (shipArt) */ art: string;
@@ -38,6 +40,20 @@ export const SPECIAL: Record<Special, { name: string; short: string; text: strin
   stoss: { name: 'Stoßangriff', short: 'Stoß', text: 'schießt nach vorn, die Salve ist geladen und trifft zwei Sekunden lang die Hälfte härter', color: '#ffb84a', cd: 11, dur: 2 },
   vollsalve: { name: 'Vollsalve', short: 'Vollsalve', text: 'die nächste volle Salve kommt aus allen fünf Rohren, mit allen eingebauten Waffen zugleich', color: '#ff6a4a', cd: 20, dur: 7 },
   ueberladung: { name: 'Überladung', short: 'Überladen', text: 'zehn Sekunden lang laden die Hauptkanonen doppelt so schnell', color: '#ffd27a', cd: 30, dur: 10 },
+  stille: { name: 'Antrieb aus', short: 'Stille', text: 'fünf Sekunden ohne Antrieb weitergleiten: Der Gegner sieht dich nicht. Dein erster Schuss daraus trifft doppelt so hart, danach sieht er dich wieder', color: '#9fc3ff', cd: 18, dur: 5 },
+  trugbild: { name: 'Trugbild', short: 'Trugbild', text: 'sieben Sekunden fliegt ein Bild deines Schiffs neben dir her, und der Gegner schießt auf das Bild', color: '#8ff0e0', cd: 22, dur: 7 },
+  kehre: { name: 'Kehrtwende', short: 'Wende', text: 'dreht den Bug blitzschnell zum Gegner, die Salve ist geladen und trifft ein Drittel härter', color: '#ffd27a', cd: 10, dur: 0.36 },
+  sporn: { name: 'Rammsporn', short: 'Rammen', text: 'schießt nach vorn und rammt: Der Gegner nimmt schweren Schaden, dein Schiff keinen', color: '#ff7a4a', cd: 15, dur: 2.2 },
+  fang: { name: 'Auffangen', short: 'Fangen', text: 'vier Sekunden richten Treffer keinen Schaden an. Ihre Wucht geht in deine nächste Salve, die dadurch mehr als doppelt so stark werden kann', color: '#8fd0ff', cd: 17, dur: 4 },
+  brand: { name: 'Brandladung', short: 'Brand', text: 'die nächste volle Salve setzt den Gegner zehn Sekunden in Brand. Das Feuer schadet dem Rumpf auch durch den Schild', color: '#ff7a3a', cd: 22, dur: 8 },
+  bohrer: { name: 'Bohrtorpedo', short: 'Bohrer', text: 'ein Torpedo, der durch den Schild geht und erst im Rumpf explodiert', color: '#ff9a5a', cd: 20, dur: 0 },
+  streu: { name: 'Streutorpedo', short: 'Streuer', text: 'zerfällt kurz vor dem Ziel in sechs Raketen. Jede fliegt auf einen anderen Turm oder ein Modul zu, auch durch den Schild', color: '#ffd27a', cd: 20, dur: 0 },
+  punkt: { name: 'Punktfeuer', short: 'Punkt', text: 'acht Sekunden schießen alle Türme auf ein und denselben Turm oder dasselbe Modul des Gegners, auch durch den Schild', color: '#ff9ad0', cd: 24, dur: 8 },
+  sperrfeuer: { name: 'Sperrfeuer', short: 'Sperre', text: 'acht Sekunden schießen deine Türme anfliegende Geschosse und Torpedos ab', color: '#9ff0c0', cd: 24, dur: 8 },
+  haken: { name: 'Fanghaken', short: 'Haken', text: 'ein Seil hält den Gegner sechs Sekunden fest: Er kann kaum drehen und nicht fliehen. Deine Salve ist sofort geladen', color: '#ffc27a', cd: 20, dur: 6 },
+  spiegel: { name: 'Abpraller', short: 'Panzer', text: 'sieben Sekunden prallen Geschosse von deinem Bug ab und fliegen zum Gegner zurück', color: '#bfe8ff', cd: 24, dur: 7 },
+  welle: { name: 'Druckwelle', short: 'Welle', text: 'zerstört Torpedos und Geschosse rundum, wirft Jäger zurück und nimmt dem Gegner auf jeder Seite fast die Hälfte seines Schilds', color: '#9fd8ff', cd: 18, dur: 0.9 },
+  strahl: { name: 'Bugstrahl', short: 'Strahl', text: 'vier Sekunden lang schießen alle vier Hauptkanonen einen einzigen Strahl. Er folgt deinem Bug', color: '#ffb46b', cd: 34, dur: 4 },
 };
 /** Länge des Rohrs unter der Platte (Anteil des Schiffsbilds), Anteil hinter dem Drehpunkt, Breite; wie im Welleneinsatz */
 export const ROHR = { len: 0.12, root: 0.12, wide: 1.6 };

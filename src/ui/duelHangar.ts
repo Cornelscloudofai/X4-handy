@@ -10,6 +10,8 @@ import { GRADE, PARTS, PART_IDS, duelMods, fitted, loot, lootSlots, partFits, pa
 import { FISH, GUNS, MIS_IDS, SHIELD_K, TURS, duelGear, duelShip, gunsFor, homeK, turName, wingGroup, tursFor, twin, type DuelGear, type DuelShield, type GearSlot, type Gun, type GunId, type TurId } from '../minigames/duelGear';
 import { spriteUrl, turretSprite } from '../render/shipArt';
 import hall from '../assets/hangar/hangar-deck-2.jpg';
+import { trickSvg } from '../minigames/duelTrickView';
+import { specialCards } from './duelQuestView';
 import { esc } from './dom';
 import { LTURRETS } from '../minigames/loadout';
 import { icon } from './icons';
@@ -97,6 +99,7 @@ function card(o: { slot: GearSlot; id: string; on: boolean; name: string; text: 
 function drawer(slot: GearSlot, g: DuelGear): { title: string; sub: string; body: string } {
   const D = DUEL_SHIPS[g.ship ?? 'dragon'];
   const cards = (list: string[]) => `<div class="hgr-cards" data-key="cards-${slot}">${list.join('')}</div>`, note = (b: string, t: string) => `<div class="hgr-desc"><b>${esc(b)}:</b> ${t}</div>`;
+  if (slot === 'special') return { title: 'Fähigkeit', sub: 'Eine davon nimmst du mit ins Gefecht. Neue bekommst du für Aufgaben', body: specialCards(D.id) };
   if (slot[0] === 'g') {
     const i = Number(slot[1]), cur = g.guns[i], W = GUNS[cur], sec = (v: number) => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} s`;
     return {
@@ -147,11 +150,12 @@ function modLine(id: DuelShipId): string {
 }
 
 export function duelHangarView(m: DuelHangarModal): string {
-  const id = hangarShip(m), D = DUEL_SHIPS[id], g = duelGear(id), open = !!m.slot, st = duelStats(g), ship = spriteUrl(`${D.art}-ki`), X = SPECIAL[D.special];
+  const id = hangarShip(m), D = DUEL_SHIPS[id], g = duelGear(id), open = !!m.slot, st = duelStats(g), ship = spriteUrl(`${D.art}-ki`), spc = g.special ?? D.special, X = SPECIAL[spc];
   const hots: { slot: GearSlot; at: [number, number]; place: string; name: string; color: string; img?: string; svg?: string; cls?: string }[] = [
     ...g.guns.map((id, i) => ({ slot: `g${i}` as GearSlot, at: [0.5 + D.slots[i].us[i === 1 ? D.slots[i].us.length - 1 : 0], D.slots[i].v] as [number, number], place: D.slots[i].name, name: GUNS[id].name, color: GUNS[id].color, img: gunImg(id) })),
     ...(D.missiles ? [{ slot: 'missile' as const, at: [0.5, 0.27] as [number, number], place: D.torps ? 'Werfer · Torpedos' : 'Werfer', name: FISH[g.missile].name, color: FISH[g.missile].color, img: misImg(), cls: 'dh-mis' }] : []),
     ...g.tur.map((id, i) => ({ slot: `t${i}` as GearSlot, at: turAt(D, i), place: D.groups[i], name: turName(D.id, i, id), color: TURS[id].color, img: wingGroup(D.id, i) ? rohrImg(id) : (wingGroup(D.id, i) ? rohrImg(id) : turImg(id, D.art)), cls: 'dh-tall' })),
+    { slot: 'special' as const, at: [0.5, 0.42], place: 'Fähigkeit', name: X.name, color: X.color, svg: trickSvg(spc) },
     { slot: 'beute' as const, at: [0.5, 0.6], place: 'Beute', name: fitted(id).map((q) => PARTS[q].name).join(', ') || (Object.keys(loot().have).length ? 'nichts eingebaut' : 'noch keine'), color: '#ffd27a', svg: '<svg class="dh-shieldpic" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M10 24l22-12 22 12v20L32 56 10 44z"/><path d="M10 24l22 12 22-12M32 36v20"/></svg>' },
     { slot: 'shield', at: [0.5, 0.72], place: 'Schild', name: SHIELD_K[g.shield].name, color: '#6fe0d0', svg: shieldSvg(g.shield === 'schwer'), cls: 'dh-wide' },
   ];

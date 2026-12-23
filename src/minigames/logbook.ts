@@ -32,10 +32,13 @@ export function logFlight(ship: string, key: string, level: Level, mode: Mode, r
     n: (q?.n ?? 0) + 1, wins: (q?.wins ?? 0) + (r.success ? 1 : 0), how: { ...q?.how, [how]: (q?.how[how] ?? 0) + 1 },
     first: q?.first ?? (r.success ? day : null), last: day,
   };
-  save();
+  save(); version++;
   const now = rankOf(ship).name;
   return { first, better, rank: now !== was ? now : null };
 }
+let version = 0;
+/** steigt mit jedem Eintrag */
+export const bookVersion = (): number => version;
 export const flight = (ship: string, key: string, level: Level, mode: Mode = 'normal'): Flight | null => load()[id(ship, key, level, mode)] ?? null;
 export interface Row extends Flight { ship: string; key: string; level: Level; mode: Mode }
 export function flights(of: { ship?: string; key?: string } = {}): Row[] {
@@ -55,4 +58,4 @@ export function rankOf(ship: string): { name: string; stars: number; next: { at:
   return { name: RANKS[i].name, stars, next: RANKS[i + 1] ?? null, from: RANKS[i].at };
 }
 /** Nur für Tests */
-export function resetLogbook(): void { mem = {}; }
+export function resetLogbook(): void { mem = {}; version++; }

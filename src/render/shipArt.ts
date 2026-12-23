@@ -87,7 +87,28 @@ const ENGINES: Record<string, EngineDef> = {
   'split-tuatara-min-ki': { xs: [-0.125, 0.125], y: 0.43, color: '#ff9a4a' },
 };
 
+/** Aussehen eines eigenen Schiffs (shipLook.ts): Schlüssel, Farbe des Triebwerksfeuers, bemalt das Bild */
+export interface Look { key: string; jet?: string; paint: (img: HTMLImageElement) => HTMLCanvasElement; /** Türme im selben Farbton (fehlt: unverändert) */ turret?: (img: HTMLImageElement) => HTMLCanvasElement }
+let lookOf: (name: string) => Look | null = () => null, lookReady: () => void = () => {};
+export function setLooks(of: (name: string) => Look | null, ready: () => void): void { lookOf = of; lookReady = ready; }
+const dressed = new Map<string, { key: string; img: HTMLImageElement; done: boolean }>();
+/** bemaltes Bild, sobald es fertig ist; vorher das Bild ab Werk mit pending */
+function dress(name: string, img: HTMLImageElement, L = lookOf(name)): { img: HTMLImageElement; pending: boolean; jet?: string } {
+  if (!L) return { img, pending: false };
+  let q = dressed.get(name);
+  if (q?.key !== L.key) {
+    const old = q?.done ? q.img : img, im = new Image(), n = { key: L.key, img: im, done: false }, plain = () => { n.img = img; n.done = true; };
+    im.onload = () => { n.done = true; lookReady(); }; im.onerror = plain; dressed.set(name, (q = n));
+    // lässt sich das Bild nicht bemalen (Speicher, Sicherheitsregeln), bleibt es wie ab Werk
+    try { im.src = L.paint(img).toDataURL('image/png'); } catch { plain(); }
+    if (!n.done) return { img: old, pending: true, jet: L.jet };
+  }
+  return q.done ? { img: q.img, pending: false, jet: L.jet } : { img, pending: true, jet: L.jet };
+}
+function engines(name: string, jet: string | undefined, def: EngineDef): EngineDef { const e = ENGINES[name] ?? def; return jet ? { ...e, color: jet } : e; }
+
 export function spriteUrl(id: string): string | undefined {
+  if (lookOf(id)) { const im = load(id), q = im && dress(id, im); if (q && !q.pending) return q.img.src; }
   return URLS.get(id);
 }
 
@@ -172,11 +193,11 @@ export function fighterSprite(): FighterSprite | null {
  * Bild eines eigenen Schiffs (Name ohne Endung, z. B. „split-chimera“) in der gewählten Darstellung;
  * fehlt es, das Ersatzbild – und fehlt auch das, null (dann per Code zeichnen).
  */
-export function shipSprite(base: string, fallback: string): (FighterSprite & { fallback: boolean }) | null {
+export function shipSprite(base: string, fallback: string): (FighterSprite & { fallback: boolean; /** Bemalung wird noch vorbereitet */ pending?: boolean }) | null {
   if (art === 'vector') return null;
   for (const [name, fb] of [[base + SUFFIX[art], false], [base + '-ki', false], [fallback + SUFFIX[art], true], [fallback + '-ki', true]] as const) {
     const img = load(name);
-    if (img) return { img, fallback: fb, engines: ENGINES[name] ?? { xs: [0], y: 0.42, color: '#ffb070' } };
+    if (img) { const q = dress(name, img); return { img: q.img, pending: q.pending, fallback: fb, engines: engines(name, q.jet, { xs: [0], y: 0.42, color: '#ffb070' }) }; }
   }
   return null;
 }
@@ -321,7 +342,8 @@ export function turretSprite(type: string, shipBase: string): { img: HTMLImageEl
   if (art === 'vector') return null;
   const name = turretArtName(type, shipBase);
   const def = TURRET_ART.find((t) => t.name === name);
-  const img = name ? load(name) : null;
+  const raw = name ? load(name) : null, L = raw && lookOf(`${shipBase}-ki`);
+  const img = raw && L?.turret ? dress(`${name}|${shipBase}`, raw, { key: L.key.split('-')[0], paint: L.turret }).img : raw;
   return img && def ? { img, px: def.px, py: def.py, d: def.d } : null;
 }
 
@@ -356,7 +378,7 @@ const MAP_SHIPS: Record<string, string> = {
 /** Bild-URL einer Schiffsklasse (für Listen und Kopfbilder), sonst undefined */
 export function classSpriteUrl(cls: string): string | undefined {
   const name = MAP_SHIPS[cls];
-  return name ? URLS.get(name) : undefined;
+  return name ? spriteUrl(name) : undefined;
 }
 
 /** Bild einer Schiffsklasse für die Karte, sonst null */
@@ -364,7 +386,9 @@ export function mapShipSprite(cls: string): FighterSprite | null {
   const name = MAP_SHIPS[cls];
   if (!name || art === 'vector') return null;
   const img = load(name);
-  return img ? { img, engines: ENGINES[name] ?? { xs: [0], y: 0.42, color: '#ff9a4a' } } : null;
+  if (!img) return null;
+  const q = dress(name, img);
+  return { img: q.img, engines: engines(name, q.jet, { xs: [0], y: 0.42, color: '#ff9a4a' }) };
 }
 
 // ---- Stationen: Modulbilder ----
