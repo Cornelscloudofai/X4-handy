@@ -94,8 +94,8 @@ halben Stunde sechs Schiffe (jetzt höchstens vier, mit 14 Minuten Pause).
 Karten in einem Raster mit begrenzter Höhe werden gestaucht statt gescrollt, wenn sie `overflow: hidden` haben
 (`grid-auto-rows: max-content`). Mehrere Testseiten nie im selben Browser-Kontext öffnen: Sie teilen den Spielstand und lösen sich ab.
 **Offen:** Wie oft Großschiffe kommen (alle 2,5 bis 4,5 h Spielzeit) und wie hoch Zoll, Beschlagnahme und Kopfgeld sind, ist gesetzt,
-nicht im echten Spielverlauf geprüft. Die Hegemonie zeigt sich erst nach dem Kapitel „Die eigene Werft“; ob das zur Kampagne passt,
-entscheidet der Nutzer. Preis und Material des Warans sind eigene Annahmen. In der Sektorinfo stehen zwei Testknöpfe
+nicht im echten Spielverlauf geprüft. Die Hegemonie zeigt sich erst nach dem Kapitel „Die eigene Werft“ (vom Nutzer am 23.12.2026
+bestätigt). Preis und Material des Warans sind eigene Annahmen. In der Sektorinfo stehen zwei Testknöpfe
 (Großschiff rufen, Test-Dragon), vor einem Release entfernen.
 
 ## 2026-12-23 – „Prise“ heißt im Spiel jetzt „Beuteschiff“

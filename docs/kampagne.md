@@ -59,6 +59,9 @@ Frachtbriefe, Wrackdaten, Notizen. Nüchtern, genau, mit Zahlen und Namen.
 
 ## Akt III – Die Hegemonie (neu, während Werft und Großschiffe)
 
+**Entschieden (Nutzer, 23.12.2026):** Die Hegemonie tritt zum ersten Mal nach dem Kapitel „Die eigene Werft“ auf. Auf der Sektorkarte ist
+das gebaut: Die Richtmaß vermisst eine Station, entkommt sie, folgt die Senkblei (`src/engine/heavy.ts`). Die Kapitel unten bauen darauf auf.
+
 6. **Die Stimme.** Abgefangener Funkspruch auf allen Kanälen: Die Hegemonie bietet den Familien „Schutz vor den Xenon“
    gegen Anschluss. Kerra lehnt ab. Tkr zögert. Rhak lacht.
 7. **Stapellauf unter Beobachtung.** Bei ZHN-001 kreuzt eine Hegemonie-Korvette am Tor, sendet nichts, fliegt wieder.
