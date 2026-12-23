@@ -116,7 +116,8 @@ it('verdiente Fähigkeiten zeichnen: alle vierzehn, solange sie wirken und danac
   for (const [n, q] of QUESTS.entries()) {
     localStorage.setItem('x4-sektorbau-duell-schiff', q.ship); localStorage.setItem('x4-sektorbau-duell-gegner', q.foe); setDuelGear('special', q.gives, q.ship);
     const g: any = new DuelGame({ level: 3, seed: 60 + n } as any); let used = 0; expect(g.sim.spc).toBe(q.gives); g.resize(n % 2 ? 844 : 390, n % 2 ? 390 : 844); g.auto = bot(60 + n, 0.7);
-    for (let i = 0; i < 60 * 150 && !g.result() && used < 3; i++) { if (g.sim.open && i % 40 === 0 && g.sim.special()) used++; g.update(1 / 60); if (i % 9 === 0) g.draw(ctx, i * 16); const b = g.bolts(); for (let z = 0; z < b.n * 12; z++) if (!Number.isFinite(b.data[z])) throw new Error(q.gives); }
+    // der Testspieler löst sie auch selbst aus: gezählt wird jedes Mal, wenn die Abklingzeit neu beginnt
+    for (let i = 0, cd = 0; i < 60 * 150 && !g.result() && used < 3; i++) { if (g.sim.open && i % 40 === 0) g.sim.special(); const now = Math.max(g.sim.spec.cd, g.sim.torp.cd); if (now > cd + 1) used++; cd = now; g.update(1 / 60); if (i % 9 === 0) g.draw(ctx, i * 16); const b = g.bolts(); for (let z = 0; z < b.n * 12; z++) if (!Number.isFinite(b.data[z])) throw new Error(q.gives); }
     expect(used, q.gives).toBeGreaterThan(0); expect(Number.isFinite(g.sim.p.x + g.sim.e.x + g.sim.e.hull), q.gives).toBe(true);
   }
   expect(texts).toEqual([]); resetQuests();
