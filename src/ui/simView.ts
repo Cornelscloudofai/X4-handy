@@ -23,7 +23,7 @@ import { artPic, artStyle } from './menuArt';
 /** Seite des Duells: Besatzung mit Erfahrung, Gefallene, Funde aus den Datenkernen */
 function duelHtml(scrap?: PrizeId): string {
   const q = duelPast(), xp = (n: number) => (n ? `${n} ${n === 1 ? 'Gefecht' : 'Gefechte'} überstanden${n >= 3 ? ' (eingespielt)' : ''}` : 'neu an Bord');
-  const arms = `<div class="section"><h3>Gegner im Einzelgefecht</h3>${foePicker()}</div><div class="section"><h3>Mehrere Gefechte</h3>${huntTeaser()}</div><div class="section"><h3>Bewaffnung</h3>${duelTeaser()}</div><div class="section"><h3>Verband</h3>${fleetHtml(scrap)}</div>`;
+  const arms = `<div class="section"><h3>Gegner im Einzelgefecht</h3>${foePicker()}</div><div class="section"><h3>Mehrere Gefechte</h3>${huntTeaser()}</div><div class="section"><h3>Bewaffnung</h3>${duelTeaser()}</div><div class="section"><h3>Verband: deine Beuteschiffe</h3>${fleetHtml(scrap)}</div>`;
   const crew = arms + `<div class="section"><h3>Besatzung</h3><div class="crew-cards">${q.crew.mates.map((m) => `<div class="crew-card">${faceHtml({ id: slug(m.name), kind: 'split', color: JOB_COLOR[m.job] }, m.name)}<b>${esc(m.name)}</b><em style="color:${JOB_COLOR[m.job]}">${JOB_NAME[m.job]}</em><small>${JOB_DOES[m.job]}</small><small class="muted">${xp(m.xp)}</small></div>`).join('')}</div>
     ${q.crew.fallen.length ? `<p class="small muted" style="margin:8px 0 0">Gefallen: ${q.crew.fallen.map(esc).join(', ')}</p>` : ''}</div>`;
   const n = Math.min(q.data, DATA.length);

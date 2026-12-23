@@ -565,7 +565,7 @@ function fought(h: Hunt, e: FightEnd): Hunt {
   }
   if (foe === 'rate') {
     if (e.how === 'entkommen') { flag(n, 'kantorWeg'); wait(n, 2); n.note = 'Sie ist gesprungen. Keine Beute, und Kantor hat auf dem offenen Kanal gleich erzählt, wer da kommt.'; line('Letzte Rate entkommen, die Richtmaß ist gewarnt.'); return n; }
-    if (e.deal === 'prise') { n.note = 'Neunzehn Mann im Beiboot, ein Hund, der nicht mitwollte. Die Bezahlt fliegt jetzt hinter uns, noch nach Hund riechend, aber mit unserer Kennung.'; give(n, { kits: 1 }); line('Letzte Rate als Prise genommen.'); return n; }
+    if (e.deal === 'prise') { n.note = 'Neunzehn Mann im Beiboot, ein Hund, der nicht mitwollte. Die Bezahlt fliegt jetzt hinter uns, noch nach Hund riechend, aber mit unserer Kennung.'; give(n, { kits: 1 }); line('Letzte Rate als Beuteschiff genommen.'); return n; }
     if (e.deal === 'frei') { flag(n, 'zoll'); give(n, { kits: 1 }); n.note = 'Kantor hat lange nichts gesagt. Dann: „Das schreibe ich mir auf.“ Einen Flicksatz hat er trotzdem dagelassen.'; line('Letzte Rate ziehen lassen.'); return n; }
     if (e.how === 'loesegeld') { give(n, { kits: 1, torp: 2 }); n.note = 'Alles lag wie versprochen vor der Schleuse. Auf dem Flicksatz klebte noch das Preisschild.'; line('Letzte Rate hat sich freigekauft.'); return n; }
     give(n, { kits: 1, torp: 2, mis: 0.5 }); if (e.loot) give(n, { kits: 1, mis: 0.3 });

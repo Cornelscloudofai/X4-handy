@@ -63,6 +63,11 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – „Prise“ heißt im Spiel jetzt „Beuteschiff“
+**Was:** Alle Texte des Schweren Gefechts und der Jagd umgestellt; im Code und in den Entwurfsnotizen bleibt „Prise“.
+**Warum:** Der Begriff war dem Nutzer unklar und wurde im Spiel nirgends erklärt.
+**Gelernt:** Fachwörter nur verwenden, wenn sie ohne Erklärung verständlich sind, sonst das einfache Wort nehmen.
+
 ## 2026-12-22 – Schweres Gefecht: Brückenwechsel
 **Was:** Man kann im Gefecht auf die Prise wechseln und sie selbst steuern. Geht das eigene Schiff verloren, kämpft man dort weiter.
 **Warum:** Idee des Nutzers, nach dem Vorschlag (Brücke wechseln statt Rumpf tauschen) so bestätigt.

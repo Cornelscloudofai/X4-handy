@@ -543,7 +543,7 @@ export class DuelSim {
     else if (a.id === 'ergeben') { if (i === 0) this.takeOver(); else this.betray(); }
     else if (a.id === 'prise') {
       const keep = a.opts.length > 2;
-      if (keep && i === 0) this.question('kapitaen', `Prisenkommando für die ${PRIZES[this.foe.id as PrizeId].name}. Wer übernimmt? Der Platz bei uns bleibt leer, solange sie mitfliegt.`, this.hands.map(label));
+      if (keep && i === 0) this.question('kapitaen', `Unser Beuteschiff heißt jetzt „${PRIZES[this.foe.id as PrizeId].name}“. Wer übernimmt? Der Platz bei uns bleibt leer, solange es mitfliegt.`, this.hands.map(label));
       else { this.deal = i === (keep ? 1 : 0) ? 'teil' : 'frei'; if (this.deal === 'frei') this.crew('Leinen los. Drüben steht jemand an der Schleuse und grüßt.'); this.end('aufgebracht'); }
     } else if (a.id === 'kapitaen') { const m = this.hands[i]; this.deal = m ? 'prise' : 'teil'; this.prizeBy = m?.job ?? null; if (m) this.crew(`${m.name}: Übernehme. Als Erstes kommt der Name ab.`); this.end('aufgebracht'); }
     else if (a.id === 'absetzen') { const q = this.ally; if (q) { if (i === 0) { q.leave = 3.5; this.crew(`${q.who!.name}: Verstanden. Wir sehen uns im Dock.`); } else { q.k *= 1.2; this.crew(`${q.who!.name}: Dann bleiben wir. Alles auf die Rohre.`); } } }

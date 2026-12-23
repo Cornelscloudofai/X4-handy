@@ -1,4 +1,5 @@
 /**
+ * Im Spiel heißen sie „Beuteschiff“, im Code Prise/Prize.
  * Der eigene Verband: Prisen (gekaperte Schiffe unter eigener Flagge) und Schulden (wen man ziehen ließ, der kommt
  * vielleicht zurück). Nur Angaben und Speicher; wie eine Prise kämpft, steht in duelAlly.ts.
  */

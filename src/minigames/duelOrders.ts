@@ -47,16 +47,16 @@ export function readOrder(st: Stroke[], sim: DuelSim, px: number): Drawn | null 
   if (there && !sim.wreck && st.length === 1 && recognize(st[0].s) === 'linie') {
     const q = st[0].w, near = (s: typeof p, [x, y]: Pt) => hullGap(s, x, y) < Math.max(12, 26 * px), from = over ? there.s : p, to = over ? p : there.s;
     if (near(from, q[0]) && near(to, q[q.length - 1])) return { kind: 'bruecke', note: there.loan ? 'dort hat jemand anderes das Kommando' : sim.bridgeCd > 0 ? `in ${Math.ceil(sim.bridgeCd)} s wieder` : over ? `zurück auf die ${sim.me.name}` : `du führst die ${there.name}`, ...(there.loan || sim.bridgeCd > 0 ? { bad: true } : {}) };
-    if (over && near(there.s, q[0])) return { kind: 'bahn', path: clean(q), note: 'die Prise fliegt sie, bis du steuerst' };
+    if (over && near(there.s, q[0])) return { kind: 'bahn', path: clean(q), note: 'das Beuteschiff fliegt sie, bis du steuerst' };
   }
-  if (over && sim.wreck && st.length === 1 && recognize(st[0].s) !== 'tipp') return recognize(st[0].s) === 'linie' ? { kind: 'bahn', path: clean(st[0].w), note: 'die Prise fliegt sie, bis du steuerst' } : null;
+  if (over && sim.wreck && st.length === 1 && recognize(st[0].s) !== 'tipp') return recognize(st[0].s) === 'linie' ? { kind: 'bahn', path: clean(st[0].w), note: 'das Beuteschiff fliegt sie, bis du steuerst' } : null;
   const wingAt = (x: number, y: number) => sim.wings.find((w) => Math.hypot(w.x - x, w.y - y) < Math.max(w.size * 0.5, 30 * px)), podAt = (x: number, y: number) => sim.pods.find((q) => Math.hypot(q.x - x, q.y - y) < 40 * px + 20);
   const stunt = a && a.stunt > 0 ? { note: `lädt noch ${Math.ceil(a.stunt)} s`, bad: true } : null, lines: Pt[][] = [];
   for (const q of st) {
     const shape = recognize(q.s), [x0, y0] = q.w[0], [ex, ey] = q.w[q.w.length - 1], own = !a || me(x0, y0);
     if (shape === 'tipp') {
       const w = a ? wingAt(ex, ey) : undefined, pod = a ? podAt(ex, ey) : undefined;
-      if (pod) return { kind: 'holen', pod, note: 'die Prise holt sie' };
+      if (pod) return { kind: 'holen', pod, note: 'das Beuteschiff holt sie' };
       if (hullGap(e, ex, ey) < 22 * px) {
         let best: SysId | undefined, bd = Math.max(34 * px, e.size * 0.09);
         for (const k of e.sys) { if (k.hp <= 0) continue; const [x, y] = sim.world(e, (0.5 - k.v) * e.size, (k.u - 0.5) * e.size), d = Math.hypot(x - ex, y - ey); if (d < bd) { bd = d; best = k.id; } }
@@ -77,7 +77,7 @@ export function readOrder(st: Stroke[], sim: DuelSim, px: number): Drawn | null 
       if (a && inE) return { kind: 'flanke', note: 'auf die Gegenseite, in die Zange' };
       if (a && ws.length) return { kind: 'jagd', wings: ws, note: ws.length === 1 ? ws[0].W.name : `${ws.length} Schiffe` };
       const pod = a ? sim.pods.find((k) => inside(q.w, k.x, k.y)) : undefined;
-      if (pod) return { kind: 'holen', pod, note: 'die Prise holt sie' };
+      if (pod) return { kind: 'holen', pod, note: 'das Beuteschiff holt sie' };
       return { kind: a ? 'flanke' : 'bogen', note: 'kein Ziel im Kreis', bad: true };
     }
     if (shape === 'zickzack') {
@@ -88,7 +88,7 @@ export function readOrder(st: Stroke[], sim: DuelSim, px: number): Drawn | null 
     else if (st.length === 1) {
       const pod = podAt(ex, ey);
       if (me(ex, ey)) return { kind: 'seite', note: 'neben dir, feuert mit deiner Salve' };
-      if (pod) return { kind: 'holen', pod, note: 'die Prise holt sie' };
+      if (pod) return { kind: 'holen', pod, note: 'das Beuteschiff holt sie' };
       if (foe(ex, ey)) return { kind: 'ramme', path: clean(q.w), note: 'bringt ihn aus dem Tritt, kostet Hülle', ...(stunt ?? {}) };
     }
     lines.push(q.w);

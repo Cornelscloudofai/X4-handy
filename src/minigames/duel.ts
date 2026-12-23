@@ -76,16 +76,16 @@ export class DuelGame implements MiniGame {
     'Schlachtfeld: Ein Treffer setzt Wracks in Bewegung. Im Ionenschleier verliert sie dich aus den Augen, dafür laden keine Schilde.',
     'Besatzung: Zum Flicken und Entern schickst du jemanden, der Platz bleibt so lange leer. Verletzte arbeiten langsamer.',
     'Schilde, Waffen, Antrieb: antippen gibt einem System mehr Energie, die anderen bekommen weniger.',
-    'Befehle zeichnen: Streich ins freie Feld (hochkant die obere Hälfte, quer die Mitte), tippe auf die Karte der Prise oder drück G. Die Zeit läuft solange langsamer. Eine Linie ab deinem Schiff ist dein eigener Kurs, die Brücke fliegt ihn, bis du den linken Stick nimmst. Um den Gegner gezogen kreist dein Schiff um ihn. Ein System antippen: Türme zuerst dorthin.',
-    'Zeichnen für die Prise: Linie = Angriffsbahn, zwei Linien = beide Schiffe, Linie in den Gegner = Rammstoß, Zickzack = Sturmangriff, Gegner umkreisen = Flanke, dich umkreisen = Deckung, Linie zu dir = Mein Ziel, Geleit umkreisen oder antippen = Geleit jagen. Taste V wechselt die Dauerbefehle.',
-    'Brücke wechseln: Taste neben der Karte der Prise, eine Linie von Schiff zu Schiff oder Taste B, alle acht Sekunden. Du steuerst dann die Prise, lädst ihre Bugwaffe und hast ihren eigenen Griff. Dein Schiff bleibt neben dir und feuert nur aus den Türmen. Geht dein eigenes Schiff verloren, kämpfst du auf der Prise weiter. Verloren ist das Gefecht erst, wenn beide weg sind.',
-    'Verband: Ergibt sich der Gegner, kannst du sein Schiff behalten. Es fliegt danach neben dir. Trifft es mit dir dieselbe Schildseite, zählt der Treffer doppelt. Wird es zerstört, treibt sein Kommandant 24 Sekunden in einer Kapsel, fahr hin und hol ihn.',
+    'Befehle zeichnen: Streich ins freie Feld (hochkant die obere Hälfte, quer die Mitte), tippe auf die Karte des Beuteschiffs oder drück G. Die Zeit läuft solange langsamer. Eine Linie ab deinem Schiff ist dein eigener Kurs, die Brücke fliegt ihn, bis du den linken Stick nimmst. Um den Gegner gezogen kreist dein Schiff um ihn. Ein System antippen: Türme zuerst dorthin.',
+    'Zeichnen für das Beuteschiff: Linie = Angriffsbahn, zwei Linien = beide Schiffe, Linie in den Gegner = Rammstoß, Zickzack = Sturmangriff, Gegner umkreisen = Flanke, dich umkreisen = Deckung, Linie zu dir = Mein Ziel, Geleit umkreisen oder antippen = Geleit jagen. Taste V wechselt die Dauerbefehle.',
+    'Brücke wechseln: Taste neben der Karte des Beuteschiffs, eine Linie von Schiff zu Schiff oder Taste B, alle acht Sekunden. Du steuerst dann das Beuteschiff, lädst seine Bugwaffe und hast seine eigene Fähigkeit. Dein Schiff bleibt neben dir und feuert nur aus den Türmen. Geht dein eigenes Schiff verloren, kämpfst du auf dem Beuteschiff weiter. Verloren ist das Gefecht erst, wenn beide weg sind.',
+    'Verband: Ergibt sich der Gegner, kannst du sein Schiff als Beuteschiff behalten. Es fliegt danach neben dir. Trifft es mit dir dieselbe Schildseite, zählt der Treffer doppelt. Wird es zerstört, treibt sein Kommandant 24 Sekunden in einer Kapsel, fahr hin und hol ihn.',
   ];
   readonly mutator = null;
   readonly goals: Goal[] = DUEL_GOALS.map((g) => ({ ...g, done: false }));
   readonly rules: Rules = {
     stars: ['Den Gegner besiegen oder in die Flucht schlagen', 'Ihn zerstören oder zur Übergabe bringen', 'Dazu mindestens die halbe eigene Hülle behalten'],
-    points: ['Übergabe 3 000, Zerstörung 2 400, Flucht 1 000', 'Bis 1 500 für die eigene Hülle', '100 je unterbrochenem Angriff, 500 je Stufe', '150 je Jäger, 300 je Bomber, 700 je Boot, 300 für eine gemeisterte Notlage', '60 je Doppeltreffer, 150 je Rammstoß, 400 für eine geborgene Kapsel; mit Prise im Verband drei Viertel der Punkte', 'Mit dem kleineren Schiff mehr: gewagt +40 %, tollkühn +120 %, überlegen −30 %'],
+    points: ['Übergabe 3 000, Zerstörung 2 400, Flucht 1 000', 'Bis 1 500 für die eigene Hülle', '100 je unterbrochenem Angriff, 500 je Stufe', '150 je Jäger, 300 je Bomber, 700 je Boot, 300 für eine gemeisterte Notlage', '60 je Doppeltreffer, 150 je Rammstoß, 400 für eine geborgene Kapsel; mit Beuteschiff im Verband drei Viertel der Punkte', 'Mit dem kleineren Schiff mehr: gewagt +40 %, tollkühn +120 %, überlegen −30 %'],
   };
   /** keine Punkte- und Kombozeile während des Gefechts */
   readonly quiet = true;
@@ -191,11 +191,11 @@ export class DuelGame implements MiniGame {
     if (own && s.through) q.won = this.past.won;
     savePast(q); this.report(s.outcome!);
     // Beute: ein Teil aus dem besiegten Schiff
-    if (s.deal === 'prise' && isPrize(this.foe.id)) { takePrize(this.foe.id, s.prizeBy ?? 'steuer'); const P = PRIZES[this.foe.id]; L.unshift([`Prise: ${P.name}, früher ${P.was}`, `${P.text} Sie fliegt ab jetzt mit, der Platz des Kommandanten bei uns bleibt solange leer. Verband auf der Spielseite.`]); }
+    if (s.deal === 'prise' && isPrize(this.foe.id)) { takePrize(this.foe.id, s.prizeBy ?? 'steuer'); const P = PRIZES[this.foe.id]; L.unshift([`Beuteschiff: ${P.name}, früher ${P.was}`, `${P.text} Sie fliegt ab jetzt mit, der Platz des Kommandanten bei uns bleibt solange leer. Verband auf der Spielseite.`]); }
     else if (s.deal === 'frei' && isPrize(this.foe.id)) { oweUs(this.foe.id); L.unshift(['Ziehen lassen', `${this.foe.souls} fliegen nach Hause. So etwas spricht sich herum.`]); }
     if (this.fleetIn || s.paid) fleetAfter({ hull: s.allyHull, lost: s.allyLost, paid: s.paid }); else if (fleet().ships.length) fleetAfter({ hull: null, lost: false, paid: null });
     if (s.wreck && s.outcome !== 'verloren') L.push([`${s.me.name} aufgegeben`, 'Sie treibt noch, der Rumpf hält. Wir haben sie ins Schlepp genommen, mit 12 Prozent Hülle und kalten Systemen.']);
-    if (s.allyLost && this.fleetIn) L.push(['Prise verloren', `Die ${PRIZES[this.fleetIn.id].name} ist zerstört. ${s.stats.rescued ? 'Der Kommandant ist geborgen.' : ''}`]);
+    if (s.allyLost && this.fleetIn) L.push(['Beuteschiff verloren', `Die ${PRIZES[this.fleetIn.id].name} ist zerstört. ${s.stats.rescued ? 'Der Kommandant ist geborgen.' : ''}`]);
     const part = s.through || (s.deal && s.deal !== 'teil') ? null : salvage(this.foe.id, s.outcome!, Math.random);
     if (part) { const P = PARTS[part.id]; L.unshift([part.isNew ? 'Beute, neu' : 'Beute, verbessert', `${P.name} (${GRADE[part.grade - 1].name}). ${P.text}${part.isNew ? ' Einbauen im Gefechtshangar.' : ''}`]); }
     const dead = s.mates.filter((m, i) => q.crew.mates[i].name !== m.name), hurt = s.mates.filter((m) => m.state === 'verletzt' && !dead.includes(m));
@@ -232,8 +232,8 @@ export class DuelGame implements MiniGame {
     const st: [string, number][] = win ? [[{ aufgebracht: 'Übergabe', zerstoert: 'Zerstört', loesegeld: 'Lösegeld', entkommen: 'In die Flucht geschlagen', verloren: '' }[how], { aufgebracht: 3000, zerstoert: 2400, loesegeld: 2000, entkommen: 1000, verloren: 0 }[how]], ['Eigene Hülle', Math.round(hull * 1500)], ['Unterbrochene Angriffe', s.stats.breaks * 100], ...(s.stats.caught ? [['Auf der Flucht festgehalten', s.stats.caught * 200] as [string, number]] : []), ...(s.data ? [['Datenkern geborgen', 1200] as [string, number]] : []), ...(s.stats.shoved ? [['Mit Wracks gerammt', s.stats.shoved * 400] as [string, number]] : []), ['Stufe', this.level * 500]] : [];
     if (win && s.stats.wings) st.push([`Begleitschiffe abgeschossen: ${s.stats.wings}`, s.stats.bounty]);
     if (win && s.stats.combos) st.push([`Doppeltreffer: ${s.stats.combos}`, 60 * s.stats.combos]);
-    if (win && s.wreck) st.push(['Von der Prise aus gewonnen', 800]);
-    if (win && s.stats.rams) st.push([`Rammstöße der Prise: ${s.stats.rams}`, 150 * s.stats.rams]);
+    if (win && s.wreck) st.push(['Vom Beuteschiff aus gewonnen', 800]);
+    if (win && s.stats.rams) st.push([`Rammstöße des Beuteschiffs: ${s.stats.rams}`, 150 * s.stats.rams]);
     if (s.stats.rescued) st.push(['Kapsel geborgen', 400]);
     if (win && s.stats.saved) st.push(['Notlage gemeistert', 300]);
     // wer mit dem kleineren Schiff gewinnt, bekommt mehr
@@ -559,7 +559,7 @@ export class DuelGame implements MiniGame {
     } else {
       const L = s.wreck ? HELP_OVER.slice(2, 4) : s.bridge === 'a' ? HELP_OVER : s.ally ? HELP_ALLY : HELP_SOLO, cols = q ? L.length : 3, rows = Math.ceil(L.length / cols), cw = Math.min(122, (W - 24) / cols), ch = L.length > 9 && !q ? 56 : 60, x0 = (W - cw * cols) / 2, y0 = H - rows * ch - (q ? 20 : 34);
       ctx.fillStyle = 'rgba(5,14,22,0.88)'; ctx.strokeStyle = rgba(TEAL, 0.4); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(x0 - 6, y0 - 34, cw * cols + 12, rows * ch + 40, 13); ctx.fill(); ctx.stroke();
-      ctx.font = `600 13px ${TEXT}`; ctx.fillStyle = '#d9fff7'; ctx.fillText(s.wreck ? 'Zeichne ins Gefecht' : s.bridge === 'a' ? `Du führst die ${s.ally?.name ?? 'Prise'}. Striche lenken die ${s.me.name}` : s.ally ? 'Zeichne ins Gefecht. Ab deinem Schiff: dein Kurs' : 'Zeichne ins Gefecht', W / 2, y0 - 14, cw * cols - 6);
+      ctx.font = `600 13px ${TEXT}`; ctx.fillStyle = '#d9fff7'; ctx.fillText(s.wreck ? 'Zeichne ins Gefecht' : s.bridge === 'a' ? `Du führst die ${s.ally?.name ?? 'andere Brücke'}. Striche lenken die ${s.me.name}` : s.ally ? 'Zeichne ins Gefecht. Ab deinem Schiff: dein Kurs' : 'Zeichne ins Gefecht', W / 2, y0 - 14, cw * cols - 6);
       ctx.fillStyle = rgba(TEAL, 0.25); ctx.fillRect(x0 + 6, y0 - 6, cw * cols - 12, 2); ctx.fillStyle = TEAL; ctx.fillRect(x0 + 6, y0 - 6, (cw * cols - 12) * k, 2);
       L.forEach((o, i) => {
         const x = x0 + cw * ((i % cols) + 0.5), y = y0 + ch * Math.floor(i / cols), cd = (o === 'sturm' || o === 'ramme') && s.ally!.stunt > 0, me = o === 'kurs' || o === 'bogen' || o === 'bruecke';
@@ -1659,7 +1659,7 @@ export class DuelGame implements MiniGame {
     if (s.scene !== 'offen' && !s.over && s.t < 9 && !s.ask) { this.hint(ctx, { ruhe: s.open ? 'Alarm läuft: so viel anrichten, wie geht' : 'Erste Salve ganz voll laden, dann loslassen', falle: 'Türme auf Abwehr räumen Minen, du schießt den Geschützturm ab', tor: 'Aufs Heck zielen: Der Antrieb bremst sie, die Hülle ist egal', offen: '' }[s.scene]); return; }
     if (!s.ask && !s.stats.salvos && s.mode !== 'anflug' && !this.radio) this.hint(ctx, this.pc ? 'Linke Maustaste halten lädt die Salve, loslassen feuert' : 'Rechten Stick bis in den Ring: lädt. Loslassen: feuert');
     else if (!s.ask && s.act && !s.act.run && s.stats.salvos < 6 && !this.radio) this.hint(ctx, s.act.kind === 'strahl' ? 'Dauerstrahl: hinter ein Wrack, seitlich weg oder hart treffen, dann reißt er ab' : s.act.kind === 'schere' ? 'Schere: seitlich hinaus, bevor sich die Strahlen schließen' : s.act.kind === 'walze' ? 'Feuerwalze: quer aus den Kreisen herausfahren' : s.act.kind === 'torpedo' ? 'Torpedos: hinter ein Wrack, spät ausweichen oder abschießen' : 'Ausweichen, wenn die Linie rot wird – oder mit voller Salve unterbrechen');
-    else if (!this.drew && !this.pc && !s.ask && !s.act && s.stats.salvos > 1 && !this.radio && this.canDraw && !this.cmd) this.hint(ctx, s.ally ? 'Zeichne ins Feld: Kreis um den Gegner, Linie für die Prise' : 'Streich vom eigenen Schiff ins Feld: Die Brücke fliegt den Kurs');
+    else if (!this.drew && !this.pc && !s.ask && !s.act && s.stats.salvos > 1 && !this.radio && this.canDraw && !this.cmd) this.hint(ctx, s.ally ? 'Zeichne ins Feld: Kreis um den Gegner, Linie für das Beuteschiff' : 'Streich vom eigenen Schiff ins Feld: Die Brücke fliegt den Kurs');
   }
   /** Tasten auf der Prise: Bugwaffe (nur Anzeige) und Griff */
   private drawPrizeBtns(ctx: CanvasRenderingContext2D, id: PrizeId, rx: number, y: number, t: number): boolean {
