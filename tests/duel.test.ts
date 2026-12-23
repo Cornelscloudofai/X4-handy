@@ -574,6 +574,13 @@ describe('Schweres Gefecht', () => {
     expect(s.ask?.id).toBe('entern'); expect(s.p.x).toBeGreaterThan(from + 300); expect(turned).toBeLessThan(0.5);
     s.answer(0); s.answer(0); expect(s.mode).toBe('geentert');
   });
+  it('Notantrieb: einmal je Gefecht springt er an, auf hohen Stufen früher; beim Anlegen steht die Frist still', () => {
+    const s = setup(); s.open = true; s.mode = 'lauern'; s.cover = []; s.p.shield = [9e9, 9e9, 9e9, 9e9]; s.p.hull = s.p.hullMax = 9e9; s.e.x = 900; s.e.y = 0;
+    sysOf(s.e, 'antrieb').hp = 0; run(s, 5); expect(alive(s.e, 'antrieb')).toBe(false); expect(s.spare).toBeLessThan(s.spareMax);
+    s.e.shield = [0, 0, 0, 0]; s.tie(); const left = s.spare; run(s, 1); expect(s.spare).toBe(left); s.tie();
+    run(s, left + 1); expect(alive(s.e, 'antrieb')).toBe(true);
+    sysOf(s.e, 'antrieb').hp = 0; run(s, 40); expect(alive(s.e, 'antrieb')).toBe(false);
+  });
   it('Anlegen: der gehaltene Stick stört nicht, erst ein neuer Griff übernimmt; nochmal antippen bricht ab; ihr Antrieb kommt solange nicht zurück', () => {
     const near = (): DuelSim => { const s = setup(); s.open = true; s.mode = 'lauern'; s.cover = []; s.p.shield = [9e9, 9e9, 9e9, 9e9]; s.e.x = 700; s.e.y = 0; s.e.ang = Math.PI / 2; sysOf(s.e, 'antrieb').off = 1; s.e.shield = [0, 0, 0, 0]; s.e.down = [0, 0, 0, 0]; return s; };
     const push = { ...still, mx: -1 }, s = near(); s.tie(); run(s, 2, push); expect(s.tied).toBe(true); expect(alive(s.e, 'antrieb')).toBe(false);

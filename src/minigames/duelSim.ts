@@ -154,6 +154,8 @@ const LV: Record<Level, { warn: number; dmg: number; hull: number; pause: number
   4: { warn: 0.88, dmg: 1.45, hull: 1.12, pause: 0.85, dodge: 0.46, torps: 4, feint: 0.45 },
   5: { warn: 0.78, dmg: 1.85, hull: 1.25, pause: 0.7, dodge: 0.56, torps: 5, feint: 0.55 },
 };
+/** Sekunden, bis nach dem Ausfall des Antriebs der Notantrieb anspringt */
+const SPARE: Record<Level, number> = { 1: 45, 2: 36, 3: 28, 4: 22, 5: 18 };
 const WARN: Record<ActKind, number> = { speer: 1.7, breitseite: 1.6, torpedo: 1.4, rammen: 2, walze: 2, strahl: 1.5, schere: 1.6 };
 /** letzter Teil der Vorwarnung: das Ziel steht fest – jetzt ausweichen */
 const LOCK: Record<ActKind, number> = { speer: 0.42, breitseite: 0.5, torpedo: 0, rammen: 0.5, walze: 0.55, strahl: 0.4, schere: 0.45 };
@@ -225,7 +227,7 @@ const CREW_SAY = {
   jaeger: 'Jäger lösen sich von ihr. Türme auf Abwehr halten sie fern.',
   weg: 'Sie setzt sich ab. Störrakete ist klar.',
   dreht: 'So kommen wir nicht längsseits, sie dreht uns immer die volle Seite zu. Erst muss ihr Antrieb aus, der sitzt am Heck.',
-  treibt: 'Ihr Antrieb ist aus, sie treibt. Eine Seite ist offen: „Anlegen“ bringt uns längsseits.',
+  treibt: 'Ihr Antrieb ist aus, sie treibt. Eine Seite ist offen: „Anlegen“, bevor drüben jemand den Notantrieb findet.',
   treibtZu: 'Ihr Antrieb ist aus, sie treibt. Schießt noch eine Schildseite auf, dann können wir anlegen.',
   schlaeft: 'Sie hat uns nicht gesehen. Schilde unten, Antrieb kalt. Der erste Schuss gehört uns.',
   minen: 'Minen, und dahinter ein Geschützturm. Das ist einer von ihren, Steuerbord hat sie keinen mehr.',
@@ -272,7 +274,7 @@ export class DuelSim {
   private setup: Setup = {}; private friendDue = 0; private lastHit = { side: -1, t: -9, ally: false }; private combos = 0;
   crisis: Crisis | null = null; private due: { id: Crisis['id']; u: number; v: number } | null = null; private hadCrisis = false;
   cold = 0; shells: Shell[] = []; /** Seitenbatterie: Zeit bis zur nächsten Runde, Türme, die noch dran sind */ private batT = 2; private batQ: number[] = []; private batAim: { at: number; off: number; t: number } | null = null; wings: Escort[] = []; mines: Mine[] = []; forts: Fort[] = []; gate: { x: number; y: number } | null = null; tanker: { x: number; y: number; ang: number; v: number } | null = null;
-  /** sie ist durchs Tor */ through = false; /** Zeitpunkt, zu dem ihr Antrieb ausfiel (−1: fliegt noch) */ stopAt = -1; private mid = { x: 0, y: 0 }; private sternI = 0; private stern = 1.5; private spare = 0; private dropCd = 6;
+  /** sie ist durchs Tor */ through = false; /** Zeitpunkt, zu dem ihr Antrieb ausfiel (−1: fliegt noch) */ stopAt = -1; private mid = { x: 0, y: 0 }; private sternI = 0; private stern = 1.5; /** Notantrieb: Rest, bis er anspringt, Gesamtzeit, schon verbraucht */ spare = 0; spareMax = 1; private spared = false; private dropCd = 6;
   /** Besatzung, gewählte Munition, laufendes Entern, Datenkern geborgen */
   mates: Mate[] = [];
   /** gewähltes Waffenpaar, Auftrag der Türme; eigene Raketen und Torpedos unterwegs, ihr Vorrat und Nachladen */
@@ -1569,7 +1571,7 @@ export class DuelSim {
     const e = this.e;
     this.gate = null; this.mid = { x: e.x, y: e.y }; this.jump = 0; this.pause = 3; this.stopAt = this.t;
     // was in den Antrieb ging, geht jetzt in die Schilde: ab hier ein volles Gefecht, nur ohne Uhr
-    e.shield = e.shield.map(() => e.shMax * 0.75) as DuelShip['shield']; e.down = [-1, -1, -1, -1]; e.wear = [1, 1, 1, 1]; this.spare = 20;
+    e.shield = e.shield.map(() => e.shMax * 0.75) as DuelShip['shield']; e.down = [-1, -1, -1, -1]; e.wear = [1, 1, 1, 1]; this.spare = this.spareMax = 20; this.spared = true;
     this.events.push({ t: 'stopped' }); this.say('steht', 'crew', true); this.say('liegt', 'e', true);
     if (this.mode === 'tor') this.set('lauern');
   }
@@ -1794,7 +1796,7 @@ export class DuelSim {
     const aim = s.who === 'e' && this.focus ? by.find(([q, d]) => q.id === this.focus && d < 0.62) : undefined, near = aim ?? by[0];
     if (!near || (!aim && near[1] > 0.3)) return;
     const q = near[0];
-    q.hp -= dmg * 0.62 * (aim && aim[1] > 0.3 ? 0.55 : 1);
+    q.hp -= dmg * 0.62 * (aim && aim[1] > 0.3 ? 0.35 : 1);
     if (q.hp > 0) return;
     q.hp = 0;
     this.events.push({ t: 'sysDown', who: s.who, id: q.id });
@@ -1865,6 +1867,8 @@ export class DuelSim {
     if (adrift && this.mode === 'loesen') { this.set('lauern'); this.pause = 1; }
     this.coachBoard(dt);
     // Notantrieb: wer sie jetzt noch entern will, muss schnell sein
+    // einmal je Gefecht bekommt ihre Maschine den Notantrieb in Gang; wer trödelt, darf noch einmal schießen
+    if (!this.spared && this.mayBoard && this.open && sysOf(e, 'antrieb').hp <= 0) { this.spared = true; this.spare = this.spareMax = SPARE[this.level]; }
     if (this.spare > 0 && !this.tied) { this.spare -= dt; const q = sysOf(e, 'antrieb'); if (this.spare <= 0 && q.hp <= 0) { q.hp = q.max * 0.45; this.events.push({ t: 'sysUp', who: 'e', id: 'antrieb' }); this.say('notantrieb', 'e', true); } }
     if (this.gate) { if (sysOf(e, 'antrieb').hp <= 0) this.halt(); else if (this.mode === 'lauern' || this.mode === 'erholen') this.set('tor'); }
     this.looseCd -= dt; this.orbitT -= dt;

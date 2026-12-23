@@ -63,6 +63,16 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Entern ein wenig schwerer
+**Was:** Der Antrieb hält länger, und nach seinem Ausfall läuft eine Frist: Einmal je Gefecht bringt die Maschine drüben den
+Notantrieb in Gang (Stufe 1 bis 5: 45, 36, 28, 22, 18 s). Der Balken im Knopf „Anlegen“ zeigt die Zeit. Während des
+Anlegens und Enterns steht sie still.
+**Warum:** Nutzer: „fast ein klein wenig zu leicht“.
+**Weg:** Treffer abseits des angesagten Antriebs zählen 35 statt 55 %. Testspieler, 16 Gefechte, Stufe 3, Dragon gegen Richtmaß:
+Antrieb fällt nach 109 statt 93 s, geentert 15 statt 16. Der Testspieler legt sofort an, die Frist trifft ihn kaum; sie
+drängt vor allem Menschen, die noch eine Seite öffnen oder zögern. Mit der Mamba (kein Enterkommando) gibt es keinen
+Notantrieb, sonst wäre sie grundlos im Nachteil.
+
 ## 2026-12-23 – Entern verständlich und machbar
 **Was:** Unten in der Mitte steht jetzt ein Wegweiser mit drei Schritten: „Antrieb ins Ziel“ (Zielhilfe und Türme halten auf
 den Antrieb am Heck), „Seite öffnen“, „Anlegen“. Fällt der Antrieb aus, treibt der Gegner und dreht sich nicht mehr weg.

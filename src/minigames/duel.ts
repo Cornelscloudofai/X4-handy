@@ -76,7 +76,7 @@ export class DuelGame implements MiniGame {
     'Waffen (Taste über dem rechten Stick): wechselt zwischen deinen Bugwaffen. Eingebaut werden sie im Gefechtshangar auf der Spielseite. Mit der Grundausstattung: Pulslaser öffnet die Seite, Bolzen reißt den Rumpf auf, Störblitz legt durch die offene Seite Systeme lahm.',
     'Tasten rechts am Rand: Raketen und die Fähigkeit deines Schiffs. Dragon: Torpedo. Mamba: Nachbrenner. Cobra: Feuerleitung. Waran: Durchbrand. Der Vorrat an Raketen und Torpedos ist begrenzt. Die Störrakete hält fest, wer sich absetzen oder wegspringen will.',
     'Türme (Taste neben dem Ausweichstoß): Abwehr schießt Torpedos ab, Niederhalten hindert ihre Schildseite am Nachladen, Systeme beschießt Bauteile durch die offene Seite. Auf seiner eigenen Seite schießt ein Turm schneller.',
-    'Entern in drei Schritten, der Wegweiser steht unten in der Mitte (Taste E). 1. „Antrieb ins Ziel nehmen“ antippen: Zielhilfe und Türme halten auf den Antrieb am Heck. Solange er läuft, dreht der Gegner dir immer die volle Schildseite zu. 2. Fällt der Antrieb aus, treibt er nur noch. Schieß eine Schildseite auf, falls keine offen ist. 3. „Anlegen“ antippen: Dein Schiff geht von selbst längsseits, der linke Stick bricht ab. Dann wählst du Ziel und Kommando. Ein Ausweichstoß legt wieder ab.',
+    'Entern in drei Schritten, der Wegweiser steht unten in der Mitte (Taste E). 1. „Antrieb ins Ziel nehmen“ antippen: Zielhilfe und Türme halten auf den Antrieb am Heck. Solange er läuft, dreht der Gegner dir immer die volle Schildseite zu. 2. Fällt der Antrieb aus, treibt er nur noch. Schieß eine Schildseite auf, falls keine offen ist. Der Balken im Knopf zeigt, wie lange der Gegner für seinen Notantrieb braucht (einmal je Gefecht). 3. „Anlegen“ antippen: Dein Schiff geht von selbst längsseits, der linke Stick bricht ab. Dann wählst du Ziel und Kommando. Ein Ausweichstoß legt wieder ab.',
     'Schlachtfeld: Ein Treffer setzt Wracks in Bewegung. Im Ionenschleier verliert sie dich aus den Augen, dafür laden keine Schilde.',
     'Besatzung: Zum Flicken und Entern schickst du jemanden, der Platz bleibt so lange leer. Verletzte arbeiten langsamer.',
     'Schilde, Waffen, Antrieb: antippen gibt einem System mehr Energie, die anderen bekommen weniger.',
@@ -391,6 +391,8 @@ export class DuelGame implements MiniGame {
     if (k === 'anlegen' || k === 'entern') {
       const W = 136, x = this.w / 2 - W / 2, a = 0.75 + 0.25 * Math.sin(t * 6);
       ctx.fillStyle = 'rgba(8,30,32,0.88)'; ctx.strokeStyle = rgba(TEAL, a); ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x, y0, W, 40, 10); ctx.fill(); ctx.stroke();
+      // Frist bis zu ihrem Notantrieb
+      if (s.spare > 0) { const f = clamp(s.spare / s.spareMax, 0, 1); ctx.fillStyle = f < 0.35 ? RED : AMBER; ctx.fillRect(x + 12, y0 + 34, (W - 24) * f, 2.5); }
       ctx.font = `700 16px ${FONT}`; ctx.fillStyle = '#e6fff9'; ctx.fillText(k === 'entern' ? 'ENTERN' : 'ANLEGEN', this.w / 2, y0 + 26);
       this.btns.push({ x: x - 8, y: y0 - 8, w: W + 16, h: 56, go: () => this.board() });
     } else {
