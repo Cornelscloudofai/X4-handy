@@ -31,6 +31,7 @@ await Promise.all(list.map(async (foe) => {
   await page.waitForTimeout(1500); await shot('lage');
   const txt = await page.evaluate(() => document.querySelector('.gs')?.textContent ?? ''); if (!/Kopfgeld/.test(txt)) fail(`${foe}: Lagebild leer`);
   const wide = await page.evaluate(() => { const r = document.querySelector('.gs-right'); return r ? r.scrollWidth - r.clientWidth : 0; }); if (wide > 1) fail(`${foe}: Lagebild ${wide} px zu breit`);
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.gs-right > *')].filter((c) => c.scrollHeight > c.clientHeight + 2).length); if (cut) fail(`${foe}: ${cut} Karten abgeschnitten`);
   await page.evaluate(() => { const r = document.querySelector('.gs-right'); if (r) r.scrollTop = 9999; }); await page.waitForTimeout(400); await shot('lage2');
   if (foe === 'rate') {
     if (!(await act('[data-act="gs-fly"]'))) fail('Kein Knopf „Fliegen“');

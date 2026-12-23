@@ -63,6 +63,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Jagd: untere Auswahl war nicht erreichbar
+**Was:** Karten der Jagd zeigen wieder ihren ganzen Inhalt und lassen sich scrollen. Beim Halt zeigt die Sternkarte nur noch Standort,
+Ziel und offene Halte, vorher lagen sie übereinander. Startbildschirm im Querformat: Bild links, Auswahl daneben (es blieb ein Spalt von 32 px).
+**Warum:** Zwei Bildschirmfotos des Nutzers (Ereignis und verminte Zufahrt, Handy mit etwa 412 × 758).
+**Weg:** Ursache war das gestauchte Raster (`.jd-right`), derselbe Fehler wie im Lagebild der Großschiffe. Neue Prüfung
+`scripts/jagd-shot.mjs` auf drei Größen: keine Karte abgeschnitten, letzte Taste antippbar. Am alten Stand schlägt sie an.
+**Gelernt:** Wer einen Darstellungsfehler findet, sucht sofort alle Stellen mit demselben Muster. Oberfläche auf der Höhe prüfen, die in der
+App übrig bleibt (gut 750), nicht nur auf 844.
+
 ## 2026-12-23 – Großschiffe auf der Sektorkarte: Schweres Gefecht im großen Spiel
 **Was:** Letzte Rate, Xenon P, Kha’ak-Korvette, Richtmaß und Senkblei tauchen als einzelne Schiffe auf der Karte auf und stören die
 Wirtschaft, jedes anders: Zoll am Tor, Jagd auf Frachter, leeres Rohstofffeld, Vermessung einer Station, Beschlagnahme von Ware.

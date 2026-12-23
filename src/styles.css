@@ -2305,7 +2305,8 @@ body.cine-on .cine-bar { transform: none; }
 .jd > * { position: relative; z-index: 1; }
 .jd > .hgr-top { position: absolute; z-index: 3; }
 .jd-left { flex: 1 1 auto; min-height: 250px; display: flex; flex-direction: column; }
-.jd-right { flex: none; max-height: 58%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px calc(var(--safe-bottom) + 14px); display: grid; gap: 10px; align-content: start; }
+/* grid-auto-rows: sonst staucht das Raster die Karten (overflow: hidden) auf die Resthöhe, statt zu scrollen */
+.jd-right { grid-auto-rows: max-content; overscroll-behavior: contain; flex: none; max-height: 58%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px calc(var(--safe-bottom) + 14px); display: grid; gap: 10px; align-content: start; }
 .jd.p-ende .jd-right { max-height: 66%; }
 
 .jd-lead { margin: 0 14px; display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; align-items: baseline; text-shadow: 0 1px 6px #000; --tone: var(--cold); }
@@ -2342,7 +2343,11 @@ body.cine-on .cine-bar { transform: none; }
 .jd-dragon img { position: absolute; width: 54px; height: 54px; left: -27px; top: -27px; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 9px rgba(255, 130, 60, 0.6)); transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* beim Halt zählt die Entscheidung: die Karte rückt zusammen, nur Standort und Ziel bleiben beschriftet */
 .jd.p-halt .jd-left, .jd.p-folge .jd-left { flex: 1 1 230px; min-height: 230px; }
-.jd.p-halt .jd-node:not(.was):not(.goal), .jd.p-folge .jd-node:not(.was):not(.goal), .jd.p-ende .jd-node:not(.was):not(.goal) { transform: scale(0.72); } .jd:not(.p-karte) .jd-node:not(.was):not(.goal) :is(b, small) { visibility: hidden; }
+.jd:not(.p-karte) .jd-node.gone { display: none; }
+.jd:not(.p-karte) .jd-node:not(.cur):not(.goal) > i { width: 28px; height: 28px; margin-top: 13px; } .jd:not(.p-karte) .jd-node:not(.cur):not(.goal) .jd-pic { width: 24px; height: 24px; }
+.jd:not(.p-karte) .jd-node.was:not(.cur) > i { width: 12px; height: 12px; margin-top: 21px; background: rgba(255, 150, 90, 0.9); } .jd:not(.p-karte) .jd-node.was:not(.cur) > i > * { display: none; } .jd:not(.p-karte) .jd-marks { display: none; }
+.jd:not(.p-karte) .jd-node.goal small { display: none; } .jd:not(.p-karte) .jd-node.cur { z-index: 2; }
+.jd:not(.p-karte) .jd-node:not(.was):not(.goal) :is(b, small) { visibility: hidden; }
 .jd:not(.p-karte) .jd-node.goal > i { width: 60px; height: 60px; margin-top: -6px; } .jd:not(.p-karte) .jd-node.goal .jd-pic { width: 56px; height: 56px; }
 .k-khaak { filter: brightness(1.5) drop-shadow(0 0 7px rgba(199, 125, 255, 0.65)) !important; } .k-xenon { filter: brightness(1.55) drop-shadow(0 0 6px rgba(255, 90, 70, 0.5)) !important; } .k-richtmass { filter: brightness(1.3) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.8)); }
 .jd-dragon.at img { left: 22px; top: -34px; width: 46px; height: 46px; }
@@ -2506,7 +2511,7 @@ body.cine-on .cine-bar { transform: none; }
 .gs::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3, 7, 13, 0.74) 0, rgba(3, 7, 13, 0.08) 20%, rgba(3, 7, 13, 0.1) 40%, rgba(3, 7, 13, 0.9) 74%); pointer-events: none; }
 .gs > * { position: relative; z-index: 1; } .gs > .hgr-top { position: absolute; z-index: 3; }
 .gs-stage { flex: 1 1 auto; min-height: 238px; }
-.gs-right { grid-auto-rows: max-content; flex: none; max-height: 62%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px calc(var(--safe-bottom) + 14px); display: grid; gap: 10px; align-content: start; }
+.gs-right { grid-auto-rows: max-content; overscroll-behavior: contain; flex: none; max-height: 62%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px calc(var(--safe-bottom) + 14px); display: grid; gap: 10px; align-content: start; }
 .gs-stage img { position: absolute; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.75)); }
 .gs-foe { width: calc(min(64vw, 330px) * var(--k)); height: calc(min(64vw, 330px) * var(--k)); left: 60%; top: 50%; transform: translate(-50%, -50%) rotate(-118deg); animation: gs-foe 11s ease-in-out infinite; }
 @keyframes gs-foe { 50% { transform: translate(-50%, calc(-50% - 7px)) rotate(-116.5deg); } }
@@ -2536,3 +2541,10 @@ body.cine-on .cine-bar { transform: none; }
   .gs::after { background: linear-gradient(90deg, rgba(3, 7, 13, 0.1) 30%, rgba(3, 7, 13, 0.85) 62%); } .gs-foe { width: calc(230px * var(--k)); height: calc(230px * var(--k)); }
 }
 @media (prefers-reduced-motion: reduce) { .gs-foe, .gs-own, .gs-scan, .gs::before { animation: none; } }
+
+/* Startbildschirm im Querformat: Bild links, Auswahl daneben (sonst bleibt für die Startkarten nur ein Spalt) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .modal.welcome:is(.wl-0, .wl-2) { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); grid-template-rows: minmax(0, 1fr) auto; width: min(100%, 820px); max-width: none; height: 100%; max-height: 100%; }
+  .modal.welcome:is(.wl-0, .wl-2) > .welcome-hero { grid-row: 1 / -1; grid-column: 1; height: 100%; max-height: none; min-height: 0; margin: 0; aspect-ratio: auto; }
+  .modal.welcome:is(.wl-0, .wl-2) > :not(.welcome-hero) { grid-column: 2; min-height: 0; }
+}
