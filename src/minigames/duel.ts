@@ -33,6 +33,7 @@ import { DUEL_SHIPS, ODDS_K, SPECIAL } from './duelShip';
 import { GRADE, PARTS, duelMods, salvage } from './duelLoot';
 import { ALLY_ORDER, HOLD_T } from './duelAlly';
 import type { DuelWorld } from './duelWorld';
+import { funkMode, type FunkLine } from './funk';
 import { PRIZES, fleet, fleetAfter, hasRoom, isPrize, oweUs, sailing, takePrize, type Prize, type PrizeId } from './duelFleet';
 import { FISH, GUNS, ORDER_NAME, ORDER_TEXT, TURS, duelGear, duelShip, type DuelGear, type Gun, type TurId } from './duelGear';
 import { crewOnly, duelPast, remember, savePast, strangerTo, type DuelPast } from './duelMemory';
@@ -60,6 +61,8 @@ interface Btn { x: number; y: number; w: number; h: number; go: () => void }
 interface Line { id: number; s: Pt[]; w: Pt[]; up: boolean }
 const DREW = 'x4-sektorbau-duell-zeichnen';
 const MAN_LABEL = { bahn: 'Angriffsbahn', halten: 'hält Stellung', sturm: 'Sturmangriff', ramme: 'Rammstoß', jagd: 'jagt Geleit', holen: 'birgt' } as const;
+/** Meldungen, die auch bei „Nur Wichtiges“ im Bild stehen */
+const WARN = /Torpedo|Sprung|springt|Rammkurs|Feuer an Bord|brennt|Reaktor|Druck|Kapsel|verletzt|gefallen|ausgefallen|Schild weg|offen|Achtung|Minen?\b|ergibt|gibt auf/i;
 export class DuelGame implements MiniGame {
   eyebrow = 'Schweres Gefecht · Prototyp';
   title = 'Die Richtmaß';
@@ -837,7 +840,11 @@ export class DuelGame implements MiniGame {
       case 'say':
         // Funk des Gegners hat Vorrang vor Meldungen der Besatzung
         if (this.radio && this.radio.from === 'e' && e.from === 'crew' && this.radio.t < 2) return;
-        this.radio = { from: e.from, text: e.text, t: 0, hot: !!e.hot, job: e.job, as: e.as };
+        { const M = e.from === 'crew' ? this.mateFace(e.job ?? 'funk') : null, who = M?.name ?? e.as?.name ?? (this.foe.crew ? this.foe.name : this.foe.plate);
+          this.funkLog.push({ who, text: M && e.text.startsWith(`${M.name}: `) ? e.text.slice(M.name.length + 2) : e.text, color: M?.face.color ?? (e.as ? '#ffc890' : this.foe.shield) }); if (this.funkLog.length > 12) this.funkLog.shift(); }
+        // „Nur Wichtiges“: der Gegner und Warnungen, alles andere steht im Pausenmenü
+        if (this.small && funkMode() === 'wichtig' && e.from === 'crew' && !WARN.test(e.text)) return;
+        this.radio = { from: e.from, text: e.text, t: 0, hot: !!e.hot || WARN.test(e.text), job: e.job, as: e.as };
         if (e.from === 'e') sfx.radioStatic();
         return;
       case 'jump': {
@@ -1495,7 +1502,7 @@ export class DuelGame implements MiniGame {
 
   /** Pfeil am Rand, wenn die Richtmaß außerhalb des Bilds steht */
   private drawPointer(ctx: CanvasRenderingContext2D): void {
-    const s = this.sim, [x, y] = this.toScreen(s.e.x, s.e.y), y0 = this.topBar + (this.radio ? 172 : 66), y1 = this.h - this.stickR * 2 - 70;
+    const s = this.sim, [x, y] = this.toScreen(s.e.x, s.e.y), y0 = this.topBar + (this.radio ? (this.small && !s.ask ? 116 : 172) : 66), y1 = this.h - this.stickR * 2 - 70;
     if (s.ask || (x > 10 && x < this.w - 10 && y > this.topBar && y < this.h)) return;
     const cx = this.w / 2, cy = (y0 + y1) / 2, a = Math.atan2(y - cy, x - cx), k = Math.min((this.w / 2 - 26) / Math.max(0.01, Math.abs(Math.cos(a))), (y1 - y0) / 2 / Math.max(0.01, Math.abs(Math.sin(a))));
     ctx.save(); ctx.translate(cx + Math.cos(a) * k, cy + Math.sin(a) * k);
@@ -1699,10 +1706,10 @@ export class DuelGame implements MiniGame {
   private hint(ctx: CanvasRenderingContext2D, text: string): void {
     if (this.cmd) return; this.hintAt = this.t;
     const y = this.quer ? this.h - 104 : this.h - this.stickR * 2 - 128;
-    ctx.save(); ctx.textAlign = 'center'; ctx.font = `600 13px ${TEXT}`;
-    const w = ctx.measureText(text).width; if (w > this.w - 40) ctx.font = `600 ${Math.max(10.5, (13 * (this.w - 40)) / w)}px ${TEXT}`;
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = `600 12px ${TEXT}`;
+    const w = ctx.measureText(text).width; if (w > this.w - 40) ctx.font = `600 ${Math.max(10.5, (12 * (this.w - 40)) / w)}px ${TEXT}`;
     const W = Math.min(this.w - 16, ctx.measureText(text).width + 22);
-    ctx.fillStyle = 'rgba(4,12,18,0.6)'; ctx.beginPath(); ctx.roundRect(this.w / 2 - W / 2, y - 15, W, 23, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(4,12,18,0.42)'; ctx.beginPath(); ctx.roundRect(this.w / 2 - W / 2, y - 14, W, 21, 7); ctx.fill();
     ctx.fillStyle = 'rgba(228,243,240,0.92)'; ctx.fillText(text, this.w / 2, y + 1); ctx.restore();
   }
 
@@ -1751,17 +1758,50 @@ export class DuelGame implements MiniGame {
   }
 
   /** Funk: Stimme der Richtmaß mit laufender Tonspur, bei Fragen zwei Antworten; Meldungen der Besatzung einzeilig darunter */
+  /** letzte Funksprüche fürs Pausenmenü */ private funkLog: FunkLine[] = [];
+  funk(): FunkLine[] { return this.funkLog; }
+  /** im laufenden Gefecht nur eine schmale Zeile; davor, danach und bei Fragen das große Funkbild */
+  private get small(): boolean { return this.sim.open && !this.sim.over && funkMode() !== 'gross'; }
+  /** Deckkraft der Zeile: sinkt, sobald etwas darunter fliegt */ private funkA = 1;
+  /**
+   * Funk im Gefecht: kleines Gesicht, Vorname und höchstens zwei Zeilen am linken Rand, ohne Kasten. Lange Sprüche blättern
+   * weiter. Fliegt ein Schiff, Torpedo oder Jäger darunter, wird die Zeile durchscheinend
+   */
+  private drawTicker(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim, r = this.radio!, M = r.from === 'crew' ? this.mateFace(r.job ?? 'funk') : null, col = M?.face.color ?? (r.as ? '#ffc890' : this.foe.shield);
+    const x = this.safeL + 8, y = this.quer ? this.topBar + (s.ally ? 62 : 4) : this.topBar + (s.gate ? 84 : 74), P = 24, W = this.quer ? 262 : Math.min(262, this.w * 0.66), tx = x + P + 8;
+    const who = M ? M.name.split(' ')[0] : r.as ? r.as.name : this.foe.crew ? this.foe.name : this.foe.plate, said = M && r.text.startsWith(`${M.name}: `) ? r.text.slice(M.name.length + 2).replace(/^„(.*)“$/, '$1') : r.text;
+    ctx.save(); ctx.font = `500 12px ${TEXT}`; ctx.textAlign = 'left';
+    const lines = wrapText(ctx, `${who}  ${said}`, W - P - 12), pages = Math.ceil(lines.length / 2), total = 2.4 + r.text.length * 0.045, page = Math.min(pages - 1, Math.floor((r.t / total) * pages)), show = lines.slice(page * 2, page * 2 + 2), H = Math.max(P, show.length * 15) + 8;
+    const under = (q: { x: number; y: number }, rad: number): boolean => { const [a, b] = this.toScreen(q.x, q.y), R = rad * this.zoom + 8; return a > x - R && a < x + W + R && b > y - R && b < y + H + R; };
+    const busy = under(s.e, s.e.hl * 0.75) || under(s.p, s.p.hl * 0.75) || (!!s.ally && under(s.ally.s, s.ally.s.hl * 0.75)) || s.torps.some((q) => under(q, 16)) || s.wings.some((q) => under(q, 20));
+    this.funkA += ((busy ? 0.5 : 1) - this.funkA) * 0.12;
+    ctx.globalAlpha = Math.min(1, r.t * 6, Math.max(0, (total - r.t) * 2.5)) * this.funkA;
+    // kein Kasten: ein Schatten, der nach rechts ausläuft
+    const g = ctx.createLinearGradient(x, 0, x + W, 0); g.addColorStop(0, 'rgba(4,10,17,0.5)'); g.addColorStop(0.6, 'rgba(4,10,17,0.3)'); g.addColorStop(1, 'rgba(4,10,17,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x - 3, y, W + 3, H, 7); ctx.fill();
+    if (r.hot) { ctx.fillStyle = rgba(r.from === 'e' ? col : AMBER, 0.9); ctx.fillRect(x - 3, y + 4, 2, H - 8); }
+    drawFace(ctx, M ? M.face : r.as ? { id: r.as.id, kind: 'mensch', color: r.as.id === 'bo-kantor' ? '#ffa04a' : r.as.id === 'frachter' ? '#9fd8a0' : STEEL } : this.foe.face, x + 2, y + 4, P, { t, talk: r.t < total - 1.2 ? 1 : 0.15, state: M?.state });
+    ctx.font = `500 12px ${TEXT}`; ctx.lineJoin = 'round'; ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(3,8,14,0.6)';
+    show.forEach((q, i) => {
+      const ly = y + (show.length === 1 ? H / 2 + 4 : 15 + i * 15); ctx.strokeText(q, tx, ly); ctx.fillStyle = 'rgba(232,240,248,0.95)'; ctx.fillText(q, tx, ly);
+      if (!page && !i) { ctx.fillStyle = col; ctx.fillText(who, tx, ly); }
+    });
+    ctx.restore();
+  }
+
   private drawRadio(ctx: CanvasRenderingContext2D, t: number): void {
     const s = this.sim, ask = s.ask, r = this.radio;
     if (!r && !ask) return;
+    if (!ask && this.small) { this.drawTicker(ctx, t); return; }
     const from = ask ? ask.from : r!.from, text = ask ? ask.text : r!.text, side = this.quer && !ask, by = side && s.ally && !s.over ? 200 : 0, W = Math.min(this.w - 20, side ? (by ? 232 : 300) : 430), x = side ? this.safeL + 10 + by : this.w / 2 - W / 2, rows = ask ? Math.ceil(ask.opts.length / 2) : 0, y = this.quer ? this.topBar + (side ? 4 : 30) : this.topBar + (s.open || s.scene !== 'offen' ? (s.gate ? 84 : 74) : 16), col = from === 'e' ? STEEL : TEAL;
     const a = ask ? 1 : Math.min(1, r!.t * 5);
     ctx.save(); ctx.globalAlpha = a; ctx.font = `500 14px ${TEXT}`;
 // wer spricht: Gesicht links, Name darüber; steht der Name schon im Text, fällt er dort weg
-    const as = ask ? ask.as : r!.as, M = from === 'crew' ? this.mateFace((ask ? ask.job : r!.job) ?? 'funk') : null, P = this.quer ? 46 : from === 'e' ? 66 : 56, tx = x + 12 + P + 10;
+    const as = ask ? ask.as : r!.as, M = from === 'crew' ? this.mateFace((ask ? ask.job : r!.job) ?? 'funk') : null, P = this.quer || (ask && s.open) ? 44 : from === 'e' ? 66 : 56, tx = x + 12 + P + 10;
     const said = M && text.startsWith(`${M.name}: `) ? text.slice(M.name.length + 2).replace(/^„(.*)“$/, '$1') : text;
     const lines = wrapText(ctx, said, W - (tx - x) - 12), hh = 24, H = Math.max(P + 18, hh + lines.length * 18 + 10) + (rows ? rows * 43 + 5 : 0), talk = ask ? (ask.max - ask.left < 5 ? 1 : 0.15) : r!.t < 1 + r!.text.length * 0.04 ? 1 : 0.15;
-    ctx.fillStyle = 'rgba(5,12,20,0.78)'; ctx.strokeStyle = rgba(col, 0.35); ctx.lineWidth = 1;
+    ctx.fillStyle = `rgba(5,12,20,${s.open && !s.over ? 0.6 : 0.74})`; ctx.strokeStyle = rgba(col, 0.35); ctx.lineWidth = 1;
     ctx.beginPath(); ctx.roundRect(x, y, W, H, 10); ctx.fill(); ctx.stroke();
     ctx.fillStyle = rgba(col, 0.9); ctx.fillRect(x, y + 10, 2.5, H - 20);
     drawFace(ctx, M ? M.face : as ? { id: as.id, kind: 'mensch', color: as.id === 'bo-kantor' ? '#ffa04a' : as.id === 'frachter' ? '#9fd8a0' : STEEL } : this.foe.face, x + 10, y + 9, P, { t, talk, state: M?.state });

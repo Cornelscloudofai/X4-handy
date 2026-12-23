@@ -12417,19 +12417,20 @@ export class ShooterGame implements MiniGame {
     if (this.banner > 0) {
       const a = Math.min(1, this.banner * 2) * Math.min(1, (this.bannerMax - this.banner) * 4);
       ctx.save();
-      ctx.globalAlpha = a;
+      // klein und durchscheinend: darunter wird gekämpft
+      ctx.globalAlpha = a * 0.78;
       ctx.textAlign = 'center';
-      ctx.font = '700 26px "Chakra Petch", Barlow, sans-serif';
+      ctx.font = `700 ${this.bannerText === 'BOSS' ? 22 : 18}px "Chakra Petch", Barlow, sans-serif`;
       ctx.fillStyle = this.bannerText === 'BOSS' ? '#ff9aa4' : this.side === 'xenon' ? '#ff8a96' : this.side === 'khaak' ? '#d9a6ff' : '#ffc77a';
       // unter dem Schiffsriss, falls der gerade zu sehen ist
       const cp = this.quer ? null : this.capPanel(), by = this.quer ? this.h - 84 : Math.max(TOP + 236, cp ? cp.y + cp.h + 30 : 0);
       ctx.fillText(this.bannerText, this.w / 2, by);
-      ctx.font = '500 14px Barlow, sans-serif';
+      ctx.font = '500 12px Barlow, sans-serif';
       // lange Zeilen verkleinern, damit sie aufs Handy passen
       const sw = ctx.measureText(this.bannerSub).width;
-      if (sw > this.w - 24) ctx.font = `500 ${Math.max(10, Math.floor((14 * (this.w - 24)) / sw))}px Barlow, sans-serif`;
+      if (sw > this.w - 24) ctx.font = `500 ${Math.max(10, Math.floor((12 * (this.w - 24)) / sw))}px Barlow, sans-serif`;
       ctx.fillStyle = 'rgba(228,243,240,0.85)';
-      ctx.fillText(this.bannerSub, this.w / 2, by + 24);
+      ctx.fillText(this.bannerSub, this.w / 2, by + 17);
       ctx.restore();
     }
     if (this.choosing) this.drawCards(ctx);

@@ -2,6 +2,7 @@
 // Einführung (Besonderheit der Runde, Nebenziele), Punktezeile mit Kombo, Pause, Auswertung mit Sternen,
 // Rekorden und Abzeichen. Das Hauptspiel ruht, solange ein Minispiel offen ist.
 import { camPanelHtml } from './camPanel';
+import { funkPanel, setFunkMode, type FunkMode } from './funk';
 import { sfx } from '../ui/sound';
 import { preloadSamples } from '../audio/engine';
 import { esc } from '../ui/dom';
@@ -374,6 +375,7 @@ function bindInput(s: Session): void {
         break;
       case 'resume': setPhase('play'); break;
       case 'layout': startLayout(s); break;
+      case 'funk': { setFunkMode(b.dataset.m as FunkMode); const box = b.closest('.mg-funk'); if (box && s.game.funk) box.outerHTML = funkPanel(s.game.funk()); break; }
       case 'ask-toggle': askChecked = (b as HTMLInputElement).checked; return;
       // Pause-Taste: nur anhalten (ohne Menü); nochmal tippen setzt fort
       case 'pause': if (s.phase === 'play') setPhase('hold'); else if (s.phase === 'hold') setPhase('play'); break;
@@ -645,6 +647,7 @@ function setPhase(p: Phase): void {
   } else if (p === 'pause') {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
       ${g.camCtrl ? `<div class="mg-cam"><small class="eyebrow">Kamera, Lenkung und Licht · wirkt sofort</small>${camPanelHtml(g.camCtrl())}</div>` : ''}
+      ${g.funk ? funkPanel(g.funk()) : ''}
       ${retunable(g) ? tunePanel(s.cfg.level, { reset: 'data-mg="tune-reset"', fog: 'data-mg="fog-test"', mods: 'data-mg="mods-test"', note: 'Wirkt sofort auf alle Gegner im Feld (angeschlagene bleiben anteilig angeschlagen) und auf alle, die noch kommen. Wird gemerkt.' }) : ''}
       ${g.goals.length ? `<div class="mg-goals">${g.goals.map((q) => `<div class="${q.done ? 'done' : ''}"><i></i>${esc(q.text)}</div>`).join('')}</div>` : ''}
       ${rulesBox(g.rules, s.kind, mode, true, !!s.cfg.mission && s.cfg.mission !== 'geleit')}

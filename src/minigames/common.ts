@@ -153,6 +153,8 @@ export interface MiniGame {
   lookStep?(dt: number): void;
   /** Messanzeige (Entwicklerschalter): zusätzliche Angaben des Spiels, z. B. Teilchen und Ebenen */
   perfInfo?(): string;
+  /** letzte Funksprüche (Pausenmenü: nachlesen und Größe einstellen) */
+  funk?(): import('./funk').FunkLine[];
   /** Kampf: gewählte Steuerung (Kamera-Bedienfeld im Pause-Menü) */
   camCtrl?(): 'eins' | 'zwei' | 'lenk';
 }

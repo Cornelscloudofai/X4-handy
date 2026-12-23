@@ -63,6 +63,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Funk im Gefecht klein und durchscheinend
+**Was:** Im laufenden Schweren Gefecht steht ein Funkspruch nur noch als schmale Zeile links oben (kleines Gesicht, Vorname, höchstens zwei Zeilen,
+kein Kasten), etwa ein Drittel der bisherigen Fläche. Lange Sprüche blättern weiter. Fliegt etwas darunter, sinkt die Deckkraft auf die Hälfte.
+Fragen mit Antworttasten, Vorspann und Ende behalten das größere Funkbild, etwas kompakter. Pausenmenü: Groß, Klein, Nur Wichtiges, dazu
+die letzten sechs Meldungen. Hinweise unten und die Wellen-Einblendung im Welleneinsatz sind ebenfalls kleiner.
+**Warum:** Nutzer: Meldungen oben zu groß, verdecken das Schlachtfeld.
+**Weg:** `drawTicker` in `duel.ts`, Einstellung und Nachlese in `funk.ts`. Verworfen: Text unten zwischen den Sticks, dort liegen Hülle und Energie.
+**Gelernt:** Was man im Gefecht nur überfliegt, braucht eine Stelle zum Nachlesen; dann darf es klein sein.
+
 ## 2026-12-23 – Erster Auftritt der Hegemonie als Szene
 **Was:** Kerra, Sae und die Stimme begleiten Richtmaß und Senkblei in sechs kurzen Teilen, je nachdem, was geschieht: Vermessung beginnt,
 Maße entkommen, Richtmaß gestellt, vor der Zeit vertrieben, Senkblei vor der Station, Senkblei besiegt. Drei Entscheidungen mit Folgen im Spiel.

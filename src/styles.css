@@ -2566,3 +2566,6 @@ body.sc-map :is(#hud, #bottom, #panel, #toasts, #banner, #cmd, .coach-bubble, .f
 #scene .sc-box2 { max-height: calc(100dvh - 60px); overflow-y: auto; }
 @media (orientation: landscape) and (max-height: 560px) { .sc-box2 { margin: 0 auto 10px; width: min(94vw, 720px); min-height: 0; padding: 10px 14px 12px; } .sc-opts { flex-direction: row; } .sc-opt { flex: 1; padding: 8px 10px; font-size: 14px; } .sc-opt small { font-size: 12px; } .sc-cap p { min-height: 0; font-size: 15.5px; } }
 @media (prefers-reduced-motion: reduce) { .sc-radio::before, .sc-radio::after, .sc-bars::before, .sc-bars::after { animation: none; } .sc-radio::after { opacity: 0; } }
+/* Funk im Pausenmenü: Größe einstellen, letzte Meldungen nachlesen */
+.mg-funk { margin: 10px 0 12px; text-align: left; } .mg-funk .eyebrow { display: block; margin-bottom: 6px; } .mg-funk .segment button { min-height: 44px; padding: 8px 4px; font-size: 13.5px; } .mg-funk .segment .on { background: rgba(63, 224, 197, 0.16); color: var(--teal); } .mg-funk > p { margin: 6px 0 0; }
+.mg-funklog { display: grid; gap: 6px; margin-top: 8px; padding: 10px 12px; max-height: 190px; overflow-y: auto; border-radius: 12px; background: rgba(5, 13, 20, 0.6); border: 1px solid var(--line); } .mg-funklog p { margin: 0; font-size: 13.5px; line-height: 1.4; }
