@@ -558,13 +558,13 @@ function fought(h: Hunt, e: FightEnd): Hunt {
   if (s.kind === 'senkblei') {
     n.phase = 'ende'; n.won = e.how !== 'entkommen'; n.cargo = !n.won ? 'weg' : h.alarm ? 'ganz' : readyOf(h).cargo;
     n.note = e.deal === 'prise' ? 'Hundertachtzig Leute in vier Reihen an Schleuse zwei. Elf von uns sind drüben geblieben und suchen seither den Lichtschalter.' : e.how === 'aufgebracht' ? 'Hundertachtzig Leute in vier Reihen an Schleuse zwei. Der Letzte hat das Licht ausgemacht.' : e.how === 'zerstoert' ? 'Sie ist zwischen Turm vier und fünf gebrochen. Beide Hälften haben noch eine Weile Kurs gehalten.' : 'Sie ist gesprungen. An der Stelle treibt ein Vermessungsstab, sauber beschriftet, mit unserem Kennzeichen.';
-    line({ aufgebracht: 'Senkblei aufgebracht.', zerstoert: 'Senkblei zerstört.', entkommen: 'Senkblei entkommen.' }[e.how as 'aufgebracht'] ?? 'Ende der Jagd.'); echo(n); return n;
+    line({ aufgebracht: 'Senkblei hat aufgegeben.', zerstoert: 'Senkblei zerstört.', entkommen: 'Senkblei entkommen.' }[e.how as 'aufgebracht'] ?? 'Ende der Jagd.'); echo(n); return n;
   }
   if (s.kind === 'nest') { n.beyond = true; n.phase = 'halt'; n.note = ''; line('Wächterin zerstört. Der Weg ins Nest ist frei.'); return n; }
   if (foe === 'senkblei') {
     // sie steht noch da, jetzt allein
     n.guard = true; n.alarm = false; n.phase = 'halt'; n.note = '';
-    line({ aufgebracht: 'Senkblei aufgebracht. Dahinter liegt die Richtmaß.', zerstoert: 'Senkblei zerstört. Dahinter liegt die Richtmaß.' }[e.how as 'aufgebracht'] ?? 'Senkblei ist gesprungen. Die Richtmaß hat sie zurückgelassen.'); return n;
+    line({ aufgebracht: 'Senkblei hat aufgegeben. Dahinter liegt die Richtmaß.', zerstoert: 'Senkblei zerstört. Dahinter liegt die Richtmaß.' }[e.how as 'aufgebracht'] ?? 'Senkblei ist gesprungen. Die Richtmaß hat sie zurückgelassen.'); return n;
   }
   if (foe === 'rate') {
     if (e.how === 'entkommen') { flag(n, 'kantorWeg'); wait(n, 2); n.note = 'Sie ist gesprungen. Keine Beute, und Kantor hat auf dem offenen Kanal gleich erzählt, wer da kommt.'; line('Letzte Rate entkommen, die Richtmaß ist gewarnt.'); return n; }
@@ -594,7 +594,7 @@ function fought(h: Hunt, e: FightEnd): Hunt {
   n.note = e.deal === 'prise' ? 'Einundvierzig Leute im Beiboot, ihr Schiff fliegt jetzt neben uns. Die Mütze des Kommandanten hat unser Mann drüben aufbehalten.' : e.how === 'aufgebracht' ? 'Einundvierzig Leute, ein Schiff mit laufendem Reaktor. Der Kommandant hat seine Mütze auf dem Pult liegen lassen.' : e.how === 'zerstoert' ? 'Von der Richtmaß ist ein Bugstück geblieben, vierzehn Meter, die Kennung noch lesbar.' : 'Beim zweiten Mal hat sie keine Spur hinterlassen. Elf Tage später steht sie wieder in der Meldeliste.';
   // abgeworfene Ladung zählt nur, wenn wir sie eingesammelt haben
   if (n.won && n.cargo && !n.beyond) n.cargo = h.crates ? 'ganz' : h.dropped && n.cargo === 'ganz' ? 'halb' : n.cargo;
-  line({ aufgebracht: 'Richtmaß aufgebracht.', zerstoert: 'Richtmaß zerstört.', entkommen: 'Richtmaß endgültig verloren.' }[e.how as 'aufgebracht' | 'zerstoert' | 'entkommen'] ?? 'Ende der Jagd.'); echo(n);
+  line({ aufgebracht: 'Richtmaß hat aufgegeben.', zerstoert: 'Richtmaß zerstört.', entkommen: 'Richtmaß endgültig verloren.' }[e.how as 'aufgebracht' | 'zerstoert' | 'entkommen'] ?? 'Ende der Jagd.'); echo(n);
   return n;
 }
 /** letzte Zeile im Fahrtenbuch: was aus unseren Entscheidungen wurde */

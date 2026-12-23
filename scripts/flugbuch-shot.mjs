@@ -24,7 +24,7 @@ const txt = (q) => p.locator(q).first().innerText();
 ok((await txt('#modal')).includes('Welches Schiff hat was geschafft?'), 'Einstieg auf dem Kampf-Reiter');
 await p.click('#modal .row[data-act="fb-open"]'); await p.click('#modal .fb-ships [data-ship="mamba"]');
 await p.click('#modal .fb-row [data-key="pirates@station"]');
-ok((await txt('#modal .fb-more')).includes('2× gescheitert'), 'Einzelheiten je Stufe mit Ausgängen'); await shot('schiff');
+ok((await txt('#modal .fb-more')).includes("2× gescheitert"), 'Einzelheiten je Stufe mit Ausgängen'); await shot('schiff');
 ok(await p.evaluate(() => { const m = document.querySelector('#modal .fb'); return m.scrollWidth <= m.clientWidth + 1; }), 'nichts ragt seitlich heraus');
 await p.click('#modal [data-act="fb-view"][data-view="einsatz"]'); ok((await p.locator('#modal .fb-chip.top').count()) >= 3, 'Nach Einsatz: bestes Schiff hervorgehoben'); await shot('einsatz');
 await p.click('#modal [data-act="fb-view"][data-view="schiff"]'); await p.click('#modal .fb-ships [data-ship="mamba"]'); await p.click('#modal .fb-row [data-key="pirates@station"]'); await p.click('#modal [data-act="fb-fly"]');

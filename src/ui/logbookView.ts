@@ -33,7 +33,9 @@ const pips = (n: number): string => `<span class="fb-st" aria-hidden="true">${[1
 function cells(ship: string, key: string): string {
   return `<span class="fb-cells">${LEVELS.map((l) => { const f = flight(ship, key, l), s = f?.stars ?? 0; return `<span class="fb-c ${!f ? 'leer' : s >= 3 ? 'voll' : s ? 'teil' : 'null'}" aria-label="Stufe ${l}: ${f ? `${s} von 3 Sternen` : 'nicht geflogen'}"><b>${l}</b>${f ? pips(s) : '<em>–</em>'}</span>`; }).join('')}</span>`;
 }
-const hows = (f: Flight): string => Object.entries(f.how).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n > 1 ? `${n}× ` : ''}${k}`).join(', ');
+/** Wortlaut der ersten Fassung, der schwer zu verstehen war */
+const PLAIN: Record<string, string> = { aufgebracht: 'Gegner hat aufgegeben', 'zerstört': 'Gegner zerstört', freigekauft: 'Lösegeld bekommen', vertrieben: 'Gegner ist geflohen', 'Schiff verloren': 'eigenes Schiff verloren' };
+const hows = (f: Flight): string => Object.entries(f.how).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n > 1 ? `${n}× ` : ''}${PLAIN[k] ?? k}`).join(', ');
 const facts = (f: Flight): string => [`${pts(f.points)} Punkte`, ...(f.hull != null && f.wins ? [`Hülle ${Math.round(f.hull * 100)} %`] : []), f.n === 1 ? '1 Flug' : `${f.n} Flüge`, hows(f), `zuletzt ${day(f.last)}`].join(' · ');
 function detail(ship: string, t: Task): string {
   const L = LEVELS.flatMap((l) => { const f = flight(ship, t.key, l); return f ? [[l, f] as const] : []; });
@@ -56,7 +58,7 @@ function byShip(m: Flugbuch): string {
   }).join('');
   const E = F.filter((q) => q.mode === 'endless' || q.mode === 'chain').sort((a, b) => b.points - a.points), endless = E.length ? `<div class="section"><h3>Endlos</h3><div class="box rows">${E.map((q) => { const t = TASKS.find((k) => k.key === q.key); return `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${esc(t?.name ?? q.key)}</div><div class="sub">${esc(t?.sub ?? '')} · ${q.n === 1 ? '1 Flug' : `${q.n} Flüge`}</div></div><b class="num">${pts(q.points)}</b></div>`; }).join('')}</div></div>` : '';
   const none = !F.length && !m.all ? `<p class="fb-none">Mit ${esc(S.name)} ist noch nichts eingetragen. Ab jetzt steht jeder Einsatz hier, mit Stufe, Sternen und Ausgang.</p>` : '';
-  return strip + hero + none + body + endless + (open || m.all ? `<button class="btn fb-all" ${act('fb-all')}>${m.all ? 'Nur geflogene zeigen' : `Noch ${open} offene zeigen`}</button>` : '');
+  return strip + hero + none + body + endless + (open || m.all ? `<button class="btn fb-all" ${act('fb-all')}>${m.all ? 'Nur geflogene zeigen' : `Auch die ${open} noch nicht geflogenen zeigen`}</button>` : '');
 }
 
 /** je Schiff die höchste Stufe mit den meisten Sternen */
@@ -73,7 +75,7 @@ function byTask(m: Flugbuch): string {
     const T = TASKS.filter((t) => t.group === g), flown = T.filter((t) => board(t.key).length), show = m.all ? T : flown; open += T.length - flown.length;
     return show.length ? `<div class="section"><h3>${title} · ${flown.length} von ${T.length}</h3><div class="box rows fb-rows">${show.map((t) => { const c = chips(t.key); return `<div class="fb-task"><span class="fb-name"><b>${esc(t.name)}</b><small>${esc(t.sub)}</small></span>${c ? `<div class="fb-chips">${c}</div>` : '<small class="muted">noch kein Eintrag</small>'}</div>`; }).join('')}</div></div>` : '';
   }).join('');
-  return (body || '<p class="fb-none">Noch kein Eintrag. Flieg einen Einsatz oder ein Schweres Gefecht, dann steht hier, welches Schiff ihn wie abgeschlossen hat.</p>') + (open || m.all ? `<button class="btn fb-all" ${act('fb-all')}>${m.all ? 'Nur geflogene zeigen' : `Noch ${open} offene zeigen`}</button>` : '');
+  return (body || '<p class="fb-none">Noch kein Eintrag. Flieg einen Einsatz oder ein Schweres Gefecht, dann steht hier, welches Schiff ihn wie abgeschlossen hat.</p>') + (open || m.all ? `<button class="btn fb-all" ${act('fb-all')}>${m.all ? 'Nur geflogene zeigen' : `Auch die ${open} noch nicht geflogenen zeigen`}</button>` : '');
 }
 export function flugbuchHtml(m: Flugbuch): string {
   const tabs = `<div class="segment fb-tabs">${([['schiff', 'Nach Schiff'], ['einsatz', 'Nach Einsatz']] as const).map(([v, l]) => `<button class="${m.view === v ? 'on' : ''}" ${act('fb-view', { view: v })}>${l}</button>`).join('')}</div>`;
@@ -82,6 +84,6 @@ export function flugbuchHtml(m: Flugbuch): string {
 /** Zeile für die Übersicht des Simulators */
 export function flugbuchTeaser(): string {
   const F = flights(), best = SHIP_IDS.map((s) => [s, starsOf(s)] as const).sort((a, b) => b[1] - a[1])[0], ships = new Set(F.map((q) => q.ship)).size;
-  return `<div class="section"><h3>Flugbuch</h3><div class="box rows"><div class="row tap" ${act('fb-open')}>${best[1] ? `<img class="fb-tease" src="${shipPic(best[0])}" alt="">` : icon('star', 20)}<div class="grow"><div class="title" style="font-weight:500">Welches Schiff hat was geschafft?</div><div class="sub wrap">${F.length ? `${ships} von ${SHIP_IDS.length} Schiffen eingetragen${best[1] ? ` · vorn: ${esc(SHIPS[best[0]].name)} mit ${best[1]} ★ (${rankOf(best[0]).name})` : ''}` : 'Jeder Einsatz wird ab jetzt mit Schiff, Stufe, Sternen und Ausgang eingetragen'}</div></div>${icon('chev', 20, 'chev')}</div></div></div>`;
+  return `<div class="section"><h3>Flugbuch</h3><div class="box rows"><div class="row tap" ${act('fb-open')}>${best[1] ? `<img class="fb-tease" src="${shipPic(best[0])}" alt="">` : icon('star', 20)}<div class="grow"><div class="title" style="font-weight:500">Welches Schiff hat was geschafft?</div><div class="sub wrap">${F.length ? `${ships} von ${SHIP_IDS.length} Schiffen eingetragen${best[1] ? ` · bestes Schiff: ${esc(SHIPS[best[0]].name)} mit ${best[1]} ★ (${rankOf(best[0]).name})` : ''}` : 'Jeder Einsatz wird ab jetzt mit Schiff, Stufe, Sternen und Ausgang eingetragen'}</div></div>${icon('chev', 20, 'chev')}</div></div></div>`;
 }
 export const parseKey = (key: string): { kind: string; mission?: Mission; foe?: FoeId; hunt?: GoalId } => { const [kind, m] = key.split('@'); return kind !== 'duell' ? { kind, mission: (m as Mission | undefined) ?? 'geleit' } : m?.startsWith('jagd-') ? { kind, hunt: m.slice(5) as GoalId } : { kind, foe: m as FoeId }; };

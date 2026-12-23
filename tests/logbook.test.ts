@@ -31,7 +31,7 @@ test('Ansicht: leer, mit Einträgen und in beiden Richtungen', () => {
   expect(flugbuchHtml({ type: 'flugbuch', view: 'schiff', ship: 'mamba' })).toContain('noch nichts eingetragen');
   logFlight('dragon', 'duell@senkblei', 3, 'normal', r(3, 4100, { hullLeft: 0.71, how: 'aufgebracht' }), '2026-12-05');
   const h = flugbuchHtml({ type: 'flugbuch', view: 'schiff', ship: 'dragon', row: 'duell@senkblei' });
-  for (const t of ['Senkblei', 'aufgebracht', 'Hülle 71 %', '5.12.2026', 'Eingeflogen']) expect(h).toContain(t);
+  for (const t of ['Senkblei', 'Gegner hat aufgegeben', 'Hülle 71 %', '5.12.2026', 'Eingeflogen']) expect(h).toContain(t);
   expect(flugbuchHtml({ type: 'flugbuch', view: 'einsatz', ship: 'dragon' })).toContain('Stufe 3');
 });
 test('Einsatzauswahl zeigt die Sterne des gewählten Schiffs', () => {
@@ -40,7 +40,7 @@ test('Einsatzauswahl zeigt die Sterne des gewählten Schiffs', () => {
   logFlight('dragon', 'pirates@station', 1, 'normal', r(3, 1200), '2026-12-03');
   const page = () => simGameHtml({ type: 'mgGame', kind: 'pirates', mission: 'station', level: 1 }).body;
   expect(page()).toContain('0 von 3 Sternen mit diesem Schiff, insgesamt 3');
-  expect(page()).toContain(`Vorn: ${SHIPS.dragon.name}`);
+  expect(page()).toContain(`Bestes Schiff: ${SHIPS.dragon.name}`);
   setLoadout({ ship: 'dragon' });
   expect(page()).toContain('3 von 3 Sternen mit diesem Schiff"');
   setLoadout({ ship: was });

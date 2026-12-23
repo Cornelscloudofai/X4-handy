@@ -51,6 +51,15 @@
 - **Geschichten groß erzählen.** Bruchstücke (Funksprüche, Logbücher, Fundstücke) nur als Einstieg. Wenn eine Geschichte
   sich aufbaut, wird sie gezeigt: echte Bilder, Animationen (Ebenen-Szenen, Kamerafahrten im Spiel), Comic-Tafeln und
   Dialoge mit Figuren (Porträt, Stimme/Ton, Antwortwahl). Gilt für die Kampagne und künftig für alle Fraktionen.
+- **Verständliches Deutsch – in Antworten und im Spiel** (ausdrückliche Rüge des Nutzers, 23.12.2026: „an vielen Stellen
+  schwer verständlich, manchmal weiß ich gar nicht, was du meinst“). Vor dem Absenden jeden Satz prüfen: Versteht ihn jemand,
+  der den Code und meine Gedanken nicht kennt?
+  - Kurze, vollständige Sätze mit alltäglichen Wörtern. Sagen, wer was tut und was man davon auf dem Bildschirm sieht.
+  - Keine Fachwörter ohne Erklärung („aufbringen“ → „so lange kämpfen, bis der Gegner aufgibt“), keine selbst erfundenen
+    Begriffe, keine Verkürzungen und Bilder, die man erst enträtseln muss.
+  - Mehrdeutiges ausschreiben („eine Seite schlagen“ → „gegen die Piraten gewinnen“). Schiff oder Gegner immer dazusagen:
+    „das gegnerische Schiff Senkblei“, nicht nur „die Senkblei“.
+  - Neue Ideen mit einem Beispiel erklären: Was mache ich als Spieler, was passiert dann, was bekomme ich?
 - **Texte glaubwürdig, nicht generisch.** Story, Beschreibungen, Kapitel, Fundstücke: konkret und aus der Spielwelt heraus
   (Logbucheinträge, Funksprüche, Notizen, Namen, Zahlen, kleine Details). Keine Werbe- und KI-Floskeln wie „am Rand des
   Bekannten“, „voller Geheimnisse“, „ein Abenteuer erwartet dich“. Lieber nüchtern und genau als pathetisch.

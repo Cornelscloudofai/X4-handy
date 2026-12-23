@@ -133,7 +133,7 @@ export function simHomeHtml(m: SimHome): string {
 function shipLine(me: string, key: string, l: Level, b: { stars: number; points: number } | null | undefined, duel: boolean): string {
   const f = flight(me, key, l), c = champion(key, l), nm = (id: string) => esc(SHIPS[id as keyof typeof SHIPS]?.name ?? id), on = duel ? ` gegen ${esc(FOES[duelFoe()].name)}` : '';
   const mine = f ? `<b>${nm(me)}</b>${on}: ${f.stars} von 3 Sternen · ${pts(f.points)} Punkte · ${f.n === 1 ? '1 Flug' : `${f.n} Flüge`}` : `Mit <b>${nm(me)}</b>${on} noch nicht geflogen`;
-  const lead = c && c.ship !== me && (!f || c.stars > f.stars || c.points > f.points) ? `Vorn: ${nm(c.ship)} mit ${c.stars} von 3 Sternen, ${pts(c.points)} Punkte` : !c && b?.stars && !duel ? `Vor dem Flugbuch: ${b.stars} von 3 Sternen, ${pts(b.points)} Punkte (Schiff nicht vermerkt)` : '';
+  const lead = c && c.ship !== me && (!f || c.stars > f.stars || c.points > f.points) ? `Bestes Schiff: ${nm(c.ship)} mit ${c.stars} von 3 Sternen, ${pts(c.points)} Punkte` : !c && b?.stars && !duel ? `Dein früheres Ergebnis: ${b.stars} von 3 Sternen, ${pts(b.points)} Punkte. Das Schiff wurde damals noch nicht gespeichert.` : '';
   return mine + (lead ? `<br>${lead}` : '');
 }
 

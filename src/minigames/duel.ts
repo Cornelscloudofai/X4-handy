@@ -269,7 +269,7 @@ export class DuelGame implements MiniGame {
       headline: aborted ? 'Gefecht abgebrochen' : { zerstoert: `${nom} ist zerbrochen`, aufgebracht: `${nom} gibt auf`, loesegeld: `${nom} hat sich freigekauft`, entkommen: s.through ? `${nom} ist durchs Tor` : `${nom} ist gesprungen`, verloren: `Deine ${this.sim.me.name} ist verloren` }[how],
       lines: [['Dauer des Gefechts', fmtTime(dur)], ['Salven getroffen', `${s.stats.hits} von ${s.stats.salvos}`], ['Angriffe unterbrochen', String(s.stats.breaks)], ['Türme und Module zerstört', `${s.stats.parts}${s.stats.mended ? `, ${s.stats.mended} davon geflickt` : ''}`], ...(s.stats.fooled ? [['Sie in die Irre geführt', String(s.stats.fooled)] as [string, string]] : []), ['Eigene Hülle', `${Math.round(hull * 100)} %`]],
       goals: this.goals, breakdown: st, starRules,
-      duel: { ship: s.me.id, foe: F.id, hull, how: aborted ? 'abgebrochen' : win ? { zerstoert: 'zerstört', aufgebracht: 'aufgebracht', loesegeld: 'freigekauft', entkommen: 'vertrieben', verloren: '' }[how] : how === 'verloren' ? 'Schiff verloren' : 'durchs Tor entkommen' },
+      duel: { ship: s.me.id, foe: F.id, hull, how: aborted ? 'abgebrochen' : win ? { zerstoert: 'Gegner zerstört', aufgebracht: 'Gegner hat aufgegeben', loesegeld: 'Lösegeld bekommen', entkommen: 'Gegner ist geflohen', verloren: '' }[how] : how === 'verloren' ? 'eigenes Schiff verloren' : 'Gegner ist durchs Tor entkommen' },
       // welche Waffe wie viel ausgerichtet hat
       report: [...s.by].map(([name, q]) => ({ name, dmg: Math.round(q.dmg), hits: q.hits, shots: q.shots, kills: 0 })).filter((q) => q.shots > 0).sort((a, b) => b.dmg - a.dmg),
     };

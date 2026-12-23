@@ -8,7 +8,7 @@ const KEY = 'x4-sektorbau-flugbuch';
 export interface Flight {
   /** beste Runde: Sterne, Punkte, Resthülle (0 … 1) */ stars: number; points: number; hull: number | null;
   /** Flüge, davon geschafft */ n: number; wins: number;
-  /** wie oft es wie ausging („zerstört“, „aufgebracht“, „geschafft“ …) */ how: Record<string, number>;
+  /** wie oft es wie ausging („Gegner zerstört“, „geschafft“ …) */ how: Record<string, number>;
   /** Tag des ersten Erfolgs und des letzten Flugs (JJJJ-MM-TT) */ first: string | null; last: string;
 }
 /** „mamba|pirates@station|3|normal“ → Eintrag */

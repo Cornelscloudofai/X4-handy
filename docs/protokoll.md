@@ -63,6 +63,13 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Verständlicher schreiben
+**Was:** Schwer verständliche Wörter im Flugbuch und in der Jagd ersetzt („aufgebracht“ → „Gegner hat aufgegeben“, „Vorn:“ →
+„Bestes Schiff:“). Regel für verständliches Deutsch in `CLAUDE.md`.
+**Warum:** Der Nutzer versteht viele Formulierungen nicht, Beispiele: „Bring die Senkblei auf“, „Wer eine Seite schlägt“.
+**Gelernt:** Seemannssprache und verkürzte Sätze klingen für den Schreiber genau, für den Leser nicht. Ausschreiben.
+**Offen:** Die übrigen Spieltexte sind noch nicht auf Verständlichkeit durchgesehen.
+
 ## 2026-12-23 – Flugbuch und Sterne je Schiff
 **Was:** Neues Flugbuch (Simulator, Reiter Kampf): je Schiff Rang, Sterne, Flüge und jeder Einsatz, jedes Schwere Gefecht
 und jede Jagd Stufe für Stufe, mit Ausgang (aufgebracht, zerstört, freigekauft …), Resthülle und Datum. Umschaltbar auf

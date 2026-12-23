@@ -553,7 +553,7 @@ function bookLine(s: Session, r: GameResult): string | undefined {
   const n = logFlight(ship, q ? `duell@${q.foe}` : recordKey(s.kind, s.cfg.mission), lv, mode, { ...r, how: q?.how, hullLeft: q?.hull ?? r.hullLeft }, today());
   if (mode !== 'normal') return undefined;
   const what = n.first ? `Stufe ${lv} zum ersten Mal mit ${name} geschafft` : n.better ? `${name} auf Stufe ${lv} jetzt mit ${r.stars} von 3 Sternen` : '';
-  return [what, n.rank ? `${name} gilt jetzt als „${n.rank}“` : ''].filter(Boolean).join(' · ') || undefined;
+  return [what, n.rank ? `Neuer Rang für ${name}: ${n.rank}` : ''].filter(Boolean).join(' · ') || undefined;
 }
 
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.5.8-4.8 4.5 1.2 6.5L12 17.2l-5.8 3.2 1.2-6.5L2.6 9.4l6.5-.8z"/></svg>';
