@@ -136,6 +136,8 @@ Klein, ohne Umbau der Welt. Kämpfe aus Vorfällen und Stationsaufgaben spielen 
   Sektorenkarte, Späher, Peilen, Tor-Baustelle und offenes Tor; kommen auch nach den Grundlagen (nur „Hilfe ausblenden“
   schaltet sie ab). Hilfeseite „Sektorenkarte und Erkundung“
 - [ ] Stufe 5 – Ausbau
+  - [x] Großschiffe auf der Karte (`src/engine/heavy.ts`, 23.12.2026): Gegner des Schweren Gefechts mit eigenem Vorhaben, Beuteschiffe in der
+    Flotte, Waran als baubares L-Schiff. Einzelheiten in `docs/schweres-gefecht.md`, Abschnitt „Anschluss an das große Spiel“
   - [x] Abschleppen (`src/engine/tow.ts`, `tests/tow.test.ts`, `scripts/tow-shot.mjs`): Zerstörer Rattlesnake (L, X4-Werte,
     Hauptbatterie gegen Jäger nur zu einem Viertel im Kampfwert); L-Kampfschiffe bleiben nach einem verlorenen Gefecht,
     große Frachter und Miner nach einem unbeantworteten Überfall (Frist abgelaufen oder 0 Sterne) kampfunfähig liegen.

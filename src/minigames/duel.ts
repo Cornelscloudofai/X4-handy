@@ -32,6 +32,7 @@ import { afterFight, foeAt, hunt, saveHunt, setupOf, stopAt, type Hunt } from '.
 import { DUEL_SHIPS, ODDS_K, SPECIAL } from './duelShip';
 import { GRADE, PARTS, duelMods, salvage } from './duelLoot';
 import { ALLY_ORDER, HOLD_T } from './duelAlly';
+import type { DuelWorld } from './duelWorld';
 import { PRIZES, fleet, fleetAfter, hasRoom, isPrize, oweUs, sailing, takePrize, type Prize, type PrizeId } from './duelFleet';
 import { FISH, GUNS, ORDER_NAME, ORDER_TEXT, TURS, duelGear, duelShip, type DuelGear, type Gun, type TurId } from './duelGear';
 import { crewOnly, duelPast, remember, savePast, strangerTo, type DuelPast } from './duelMemory';
@@ -94,7 +95,7 @@ export class DuelGame implements MiniGame {
 
   readonly sim: DuelSim;
   private past: DuelPast; private gear: DuelGear;
-  readonly foe: Foe; /** Gefecht als Halt der Jagd */ private hunt: Hunt | null;
+  readonly foe: Foe; /** Gefecht als Halt der Jagd */ private hunt: Hunt | null; /** Gefecht aus dem großen Spiel */ private world: DuelWorld | null;
   private level: Level;
   private seed: number; /** Prise, die mitfliegt */ private fleetIn: Prize | null = null;
   private w = 390; private h = 844; private t = 0;
@@ -121,16 +122,19 @@ export class DuelGame implements MiniGame {
 
   constructor(cfg: GameCfg) {
     this.level = cfg.level; this.seed = cfg.seed;
-    const H = (this.hunt = cfg.hunt ? hunt() : null), set = H && setupOf(H), id = set?.foe ?? duelFoe(), known = duelPast();
+    const W = (this.world = this.inWorld = cfg.world ?? null), H = (this.hunt = cfg.hunt && !W ? hunt() : null), set = W?.setup ?? (H && setupOf(H)), id = set?.foe ?? duelFoe(), known = W?.past ?? duelPast();
     // Gedächtnis hat nur die Richtmaß; den anderen ist man fremd
     const q = (this.past = id === 'richtmass' ? known : strangerTo(known)), F = (this.foe = FOES[id]), fl = fleet();
-    this.sim = new DuelSim(H?.level ?? cfg.level, cfg.seed, q, (this.gear = duelGear(H?.with)), { ...(set ?? { foe: id, scene: canScene(duelShip(), duelScene()) ? duelScene() : 'offen', ...wingSetup(duelWing(), id) }), mods: duelMods(H?.with ?? duelShip()), ally: (this.fleetIn = sailing(fl)), captain: fl.captain, room: hasRoom(id, fl), debts: fl.debts });
+    this.sim = new DuelSim(H?.level ?? cfg.level, cfg.seed, q, (this.gear = duelGear(W?.ship ?? H?.with)), { ...(set ?? { foe: id, scene: canScene(duelShip(), duelScene()) ? duelScene() : 'offen', ...wingSetup(duelWing(), id) }), mods: duelMods(W?.ship ?? H?.with ?? duelShip()), ally: (this.fleetIn = W ? W.ally : sailing(fl)), captain: W?.captain ?? fl.captain, room: W?.room ?? hasRoom(id, fl), debts: W?.debts ?? fl.debts });
     this.level = H?.level ?? cfg.level;
     this.title = id === 'xenon' ? F.name : `Die ${F.name}`; this.intro = this.named(F.intro);
     if (H) this.eyebrow = `Die Jagd · ${stopAt(H)?.name ?? ''}`;
+    if (W) this.eyebrow = `${W.place} · ${W.shipName}`;
     if (q.n) this.intro = `Begegnung ${q.n + 1} mit der Richtmaß, bisher ${q.won} zu ${q.n - q.won} für dich. ${{ zerstoert: `Sie fliegt mit Rumpf ${q.lost + 1}.`, aufgebracht: 'Beim letzten Mal hat sie dir das Schiff übergeben.', entkommen: 'Beim letzten Mal ist sie entkommen, die Schäden sind nur geflickt.', loesegeld: '', verloren: `Beim letzten Mal hat sie dein Schiff zerstört.` }[q.last ?? 'verloren']}${q.dishonor ? ' Du hast auf sie geschossen, als sie sich ergeben hatte. Eine Übergabe gibt es heute nicht.' : ''}${Math.abs(q.side) > 0.6 ? ' Sie weiß, zu welcher Seite du gern ausweichst.' : ''}`;
     const Z = SCENES.find((k) => k.id === this.sim.scene)!;
     if (Z.id !== 'offen') this.intro = `${Z.name}: ${{ ruhe: 'Ihre Schilde sind unten, der Antrieb ist kalt, niemand hat dich bemerkt. Mit deinem ersten Schuss geht der Alarm los, dann hast du 14 Sekunden, bis Geschütze und Schilde wieder laufen, und 20, bis sie fahren kann.', falle: 'Zwischen dir und ihr liegen Minen. Sie zünden kurz nach dem Annähern: ausweichen, abschießen oder den Türmen „Abwehr“ befehlen. Der Geschützturm in der Mitte zielt sichtbar, bevor er feuert. Ist der Weg frei, kommt sie selbst.', tor: 'Du musst sie nicht zerstören. Jeder Treffer ins Heck bremst sie. Steht der Antrieb, ist das Tor für sie erledigt und es geht ohne Uhr weiter. Ihr Heckschild lädt auf der Flucht nicht nach. Laden bremst dich: Energie auf „Antrieb“ hält dich dran.' }[Z.id]}`;
+    // echtes Schiff, echte Folgen: auf der Startkarte steht, womit man hineingeht
+    if (W) this.intro += ` Du fliegst ${W.shipName}, Hülle ${Math.round((W.setup.carry?.hull ?? 1) * 100)} %.${(W.setup.foeHull ?? 1) < 0.97 ? ` ${id === 'xenon' ? 'Er' : 'Sie'} ist angeschlagen, Hülle ${Math.round((W.setup.foeHull ?? 1) * 100)} %.` : ''}${W.ally ? ` An deiner Seite: ${PRIZES[W.ally.id].name}.` : ''}${W.note ? ` ${W.note}` : ''} Schäden bleiben. „Abdrehen“ im Pausenmenü beendet das Gefecht, dein Schiff behältst du.`;
     this.film = DuelFilm.start(id);
     this.fx.max = 4000;
     preloadCover(); this.sprites();
@@ -177,6 +181,7 @@ export class DuelGame implements MiniGame {
   abort(): GameResult {
     const r = this.sum('verloren', true);
     if (this.hunt) this.report('verloren');
+    if (this.world) { r.lines.push(...this.toWorld('abgebrochen', this.sim.outcome ? this.past : this.crewNow(false))); r.headline = 'Abgedreht'; }
     return r;
   }
   /** Ausgang an die Jagd melden: Schäden, Vorräte und Verletzte gehen mit */
@@ -185,15 +190,26 @@ export class DuelGame implements MiniGame {
     if (H && foeAt(H)) saveHunt(afterFight(H, { how, carry: s.carry, foe: s.foeState, loot: s.loot, through: s.through, deal: s.deal }));
     this.hunt = null;
   }
+  /** Ergebnis ins große Spiel melden (einmal); Zeilen über die Folgen */
+  private toWorld(how: Outcome | 'abgebrochen', past: DuelPast): [string, string][] {
+    const W = this.world, s = this.sim; this.world = null;
+    if (!W) return [];
+    return W.done({ how, hull: s.carry.hull, through: s.through, foe: s.foeState, deal: s.deal, captain: s.prizeBy, ally: this.fleetIn ? { hull: s.allyHull ?? (s.ally && !s.ally.loan ? s.ally.s.hull / s.ally.s.hullMax : this.fleetIn.hull), lost: s.allyLost } : null, paid: s.paid, past, wings: s.stats.wings });
+  }
+  /** Besatzung nach einem abgebrochenen Gefecht: Verletzte erholen sich, Gefallene werden ersetzt */
+  private crewNow(lost: boolean): DuelPast { return crewOnly(this.inWorld!.past, this.sim.mates, lost); }
+  private readonly inWorld: DuelWorld | null;
   private settle(): void {
-    const s = this.sim, L = this.res!.lines, known = duelPast(), own = this.foe.id === 'richtmass';
+    const s = this.sim, V = this.inWorld, L = this.res!.lines, known = V?.past ?? duelPast(), own = this.foe.id === 'richtmass';
     const q = own ? remember(this.past, { how: s.outcome!, dishonor: s.dishonor, side: s.habit.side, breaks: s.stats.breaks, broken: s.e.sys.filter((k) => k.hp <= 0).map((k) => k.id), mates: s.mates, data: s.data }) : crewOnly(known, s.mates, s.outcome === 'verloren');
     if (own && s.through) q.won = this.past.won;
-    savePast(q); this.report(s.outcome!);
+    if (!V) savePast(q); this.report(s.outcome!);
+    const conseq = this.toWorld(s.outcome!, q);
     // Beute: ein Teil aus dem besiegten Schiff
-    if (s.deal === 'prise' && isPrize(this.foe.id)) { takePrize(this.foe.id, s.prizeBy ?? 'steuer'); const P = PRIZES[this.foe.id]; L.unshift([`Beuteschiff: ${P.name}, früher ${P.was}`, `${P.text} Sie fliegt ab jetzt mit, der Platz des Kommandanten bei uns bleibt solange leer. Verband auf der Spielseite.`]); }
+    if (V) { if (s.deal === 'frei') L.unshift(['Ziehen lassen', `${this.foe.souls} fliegen nach Hause. So etwas spricht sich herum.`]); }
+    else if (s.deal === 'prise' && isPrize(this.foe.id)) { takePrize(this.foe.id, s.prizeBy ?? 'steuer'); const P = PRIZES[this.foe.id]; L.unshift([`Beuteschiff: ${P.name}, früher ${P.was}`, `${P.text} Sie fliegt ab jetzt mit, der Platz des Kommandanten bei uns bleibt solange leer. Verband auf der Spielseite.`]); }
     else if (s.deal === 'frei' && isPrize(this.foe.id)) { oweUs(this.foe.id); L.unshift(['Ziehen lassen', `${this.foe.souls} fliegen nach Hause. So etwas spricht sich herum.`]); }
-    if (this.fleetIn || s.paid) fleetAfter({ hull: s.allyHull, lost: s.allyLost, paid: s.paid }); else if (fleet().ships.length) fleetAfter({ hull: null, lost: false, paid: null });
+    if (V) { /* echte Schiffe: siehe toWorld */ } else if (this.fleetIn || s.paid) fleetAfter({ hull: s.allyHull, lost: s.allyLost, paid: s.paid }); else if (fleet().ships.length) fleetAfter({ hull: null, lost: false, paid: null });
     if (s.wreck && s.outcome !== 'verloren') L.push([`${s.me.name} aufgegeben`, 'Sie treibt noch, der Rumpf hält. Wir haben sie ins Schlepp genommen, mit 12 Prozent Hülle und kalten Systemen.']);
     if (s.allyLost && this.fleetIn) L.push(['Beuteschiff verloren', `Die ${PRIZES[this.fleetIn.id].name} ist zerstört. ${s.stats.rescued ? 'Der Kommandant ist geborgen.' : ''}`]);
     const part = s.through || (s.deal && s.deal !== 'teil') ? null : salvage(this.foe.id, s.outcome!, Math.random);
@@ -202,6 +218,8 @@ export class DuelGame implements MiniGame {
     L.push(['Besatzung', dead.length ? `gefallen: ${dead.map((m) => m.name).join(', ')}` : hurt.length ? `verletzt: ${hurt.map((m) => m.name).join(', ')}` : 'alle unverletzt']);
     if (dead.length) L.push([dead.length > 1 ? 'Es rücken nach' : 'Es rückt nach', s.mates.flatMap((m, i) => (dead.includes(m) ? [q.crew.mates[i].name] : [])).join(', ')]);
     if (s.data) { const d = DATA[this.past.data % DATA.length]; L.push([`Datenkern: ${d.title}`, d.text]); }
+    // Folgen im großen Spiel zuerst
+    if (conseq.length) L.unshift(...conseq);
     if (own) L.push(['Begegnungen mit der Richtmaß', `${q.n}, davon ${q.won} gewonnen`], ['Das weiß sie jetzt über dich', Math.abs(q.side) > 0.6 ? 'weicht meist zur selben Seite aus' : s.habit.n ? 'weicht mal hierhin, mal dorthin aus' : 'noch nichts Brauchbares']);
   }
   private named(t: string): string { return t.replace(/Dragon/g, DUEL_SHIPS[this.gear.ship ?? 'dragon'].name); }
@@ -237,7 +255,7 @@ export class DuelGame implements MiniGame {
     if (s.stats.rescued) st.push(['Kapsel geborgen', 400]);
     if (win && s.stats.saved) st.push(['Notlage gemeistert', 300]);
     // wer mit dem kleineren Schiff gewinnt, bekommt mehr
-    { const o = oddsOf(s.me.id, F.id, duelWing()), k = ODDS_K[o] * (this.fleetIn ? 0.75 : 1); if (win && !this.eyebrow.startsWith('Die Jagd') && k !== 1) st.push([`Kräfteverhältnis: ${o}${this.fleetIn ? ', mit Verband' : ''}`, Math.round((st.reduce((a, [, v]) => a + v, 0) * (k - 1)) / 10) * 10]); }
+    { const o = oddsOf(s.me.id, F.id, duelWing()), k = ODDS_K[o] * (this.fleetIn ? 0.75 : 1); if (win && !this.eyebrow.startsWith('Die Jagd') && !this.inWorld && k !== 1) st.push([`Kräfteverhältnis: ${o}${this.fleetIn ? ', mit Verband' : ''}`, Math.round((st.reduce((a, [, v]) => a + v, 0) * (k - 1)) / 10) * 10]); }
     if (s.dishonor) st.push(['Auf ein Schiff geschossen, das sich ergeben hat', -1500]);
     const points = Math.max(0, st.reduce((a, [, v]) => a + v, 0)), dur = s.open ? s.t - s.openAt : 0;
     const starRules = [{ text: this.rules.stars[0], ok: win }, { text: this.rules.stars[1], ok: beat }, { text: this.rules.stars[2], ok: beat && hull >= 0.5, got: `${Math.round(hull * 100)} %` }];
@@ -253,6 +271,8 @@ export class DuelGame implements MiniGame {
 
   phase(p: 'play' | 'pause' | 'end'): void {
     if (p === 'play') this.track?.resume(); else if (p === 'pause') this.track?.pause(); else { this.track?.stop(3); this.track = null; }
+    // aus dem laufenden Gefecht heraus geschlossen: gilt als Abdrehen
+    if (p === 'end' && this.world && !this.res && this.sim.t > 1) this.toWorld('abgebrochen', this.crewNow(false));
     if (p !== 'play') { this.keys.clear(); this.mouseDown = false; this.L = this.R = null; }
   }
 

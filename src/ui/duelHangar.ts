@@ -14,7 +14,7 @@ import { esc } from './dom';
 import { icon } from './icons';
 import { HULL_FRAC, hallZoom, hullCqh } from './loadoutView';
 
-export interface DuelHangarModal { level: 1 | 2 | 3 | 4 | 5; slot?: GearSlot; /** Werte vor dem letzten Einbau */ prev?: DuelStats; /** aus der Jagd geöffnet: dorthin zurück */ jagd?: boolean }
+export interface DuelHangarModal { level: 1 | 2 | 3 | 4 | 5; slot?: GearSlot; /** Werte vor dem letzten Einbau */ prev?: DuelStats; /** aus der Jagd geöffnet: dorthin zurück */ jagd?: boolean; /** vom Lagebild eines Großschiffs geöffnet */ big?: number }
 const act = (a: string, data: Record<string, string | number> = {}) => `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
 
 /** Bild einer Waffe; ohne eigenes Bild das der nächstverwandten */
@@ -157,14 +157,14 @@ export function duelHangarView(m: DuelHangarModal): string {
       <button class="hgr-back" ${act(open ? 'duel-slot' : 'duel-back')} aria-label="Zurück">${icon('back', 20)}</button>
       <div class="hgr-crumbs"><small>${esc(D.text)}</small><b>${D.name} <em>${D.role}</em></b></div>
     </div>
-    ${m.jagd ? '' : `<div class="dh-ships">${DUEL_SHIP_IDS.map((q) => `<button class="${q === id ? 'on' : ''}" ${act('duel-ship', { id: q })} aria-pressed="${q === id}"><img src="${spriteUrl(`${DUEL_SHIPS[q].art}-ki`) ?? ''}" alt=""><b>${DUEL_SHIPS[q].name}</b></button>`).join('')}</div>`}
+    ${m.jagd || m.big ? '' : `<div class="dh-ships">${DUEL_SHIP_IDS.map((q) => `<button class="${q === id ? 'on' : ''}" ${act('duel-ship', { id: q })} aria-pressed="${q === id}"><img src="${spriteUrl(`${DUEL_SHIPS[q].art}-ki`) ?? ''}" alt=""><b>${DUEL_SHIPS[q].name}</b></button>`).join('')}</div>`}
     <div class="hgr-stage">
       <div class="hgr-ship dh-ship">${ship ? `<img src="${ship}" alt="${D.name}">` : ''}${rig(g, m.slot)}</div>
       <svg class="hgr-lines" aria-hidden="true"></svg>
       <div class="hgr-hots">${hotHtml}</div>
     </div>
     <div class="hgr-stats"><p class="dh-role"><b style="color:${X.color}">${X.name}:</b> ${esc(X.text)}.</p>${gauges(st, m.prev)}${modLine(id)}</div>
-    <div class="hgr-foot"><button class="btn" ${act('duel-back')}>Zurück</button>${m.jagd ? '' : `<button class="btn primary" ${act('duel-launch')}>${icon('play', 16)}Ins Gefecht · Stufe ${m.level}</button>`}</div>
+    <div class="hgr-foot"><button class="btn" ${act('duel-back')}>Zurück</button>${m.jagd || m.big ? '' : `<button class="btn primary" ${act('duel-launch')}>${icon('play', 16)}Ins Gefecht · Stufe ${m.level}</button>`}</div>
     <div class="hgr-drawer" aria-hidden="${open ? 'false' : 'true'}">
       <div class="hgr-grip"></div>
       <div class="hgr-dhead"><div><b>${esc(d.title)}</b><small>${esc(d.sub)}</small></div><button class="btn small" ${act('duel-slot')}>Fertig</button></div>

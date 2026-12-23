@@ -5,7 +5,7 @@ import { SECTOR_MAP, SECTOR_RADIUS, insideHex } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
 import { moveAlong, planPath, stationById } from './logistics';
 import { CARRIER_WING_MAX, FIGHT_R, RETREAT_AT, WING_CLS, autoRestockWing, dockInCarrier, hullOf, repairAtHome, wingOf } from './battle';
-import { FOE_NAME, hostileState, hostilesIn, type Hostile } from './hostiles';
+import { foeName, hostileState, hostilesIn, type Hostile } from './hostiles';
 import type { CombatOrder, GameState, Ship } from './types';
 import { rand } from './util';
 import { stepDisabled } from './tow';
@@ -57,7 +57,8 @@ function engageTarget(state: GameState, s: Ship, o: CombatOrder): Hostile | unde
   if (!a || a.sector !== s.sector) return undefined;
   let best: Hostile | undefined, bd = Infinity;
   for (const h of hostilesIn(state, s.sector)) {
-    if (h.phase === 'leave' || Math.hypot(h.x - a.x, h.z - a.z) > a.r) continue;
+    // Großschiffe nur auf ausdrücklichen Befehl
+    if (h.big || h.phase === 'leave' || Math.hypot(h.x - a.x, h.z - a.z) > a.r) continue;
     const d = Math.hypot(h.x - s.x, h.z - s.z);
     if (d < bd) { bd = d; best = h; }
   }
@@ -111,7 +112,7 @@ export function stepFighter(state: GameState, s: Ship, dt: number): void {
       if (s.timer <= 0 || !s.path.length) { flyTo(s, h.sector, h.x, h.z); s.timer = 1.5; }
       moveAlong(s, cls.speed * 1.15, dt);
     } else s.path = [];
-    s.status = `${far ? 'Fliegt zum Angriff auf' : 'Gefecht mit'} ${FOE_NAME[h.foe]}${hullOf(s) < 1 ? ` · Hülle ${Math.round(hullOf(s) * 100)} %` : ''}`;
+    s.status = `${far ? 'Fliegt zum Angriff auf' : 'Gefecht mit'} ${foeName(h)}${hullOf(s) < 1 ? ` · Hülle ${Math.round(hullOf(s) * 100)} %` : ''}`;
     return;
   }
   // Gegner im Wachbereich: angreifen
@@ -123,7 +124,7 @@ export function stepFighter(state: GameState, s: Ship, dt: number): void {
       if (s.timer <= 0 || !s.path.length) { flyTo(s, foe.sector, foe.x, foe.z); s.timer = 1.5; }
       moveAlong(s, cls.speed * 1.15, dt);
     } else s.path = [];
-    s.status = `Gefecht mit ${FOE_NAME[foe.foe]}${hullOf(s) < 1 ? ` · Hülle ${Math.round(hullOf(s) * 100)} %` : ''}`;
+    s.status = `Gefecht mit ${foeName(foe)}${hullOf(s) < 1 ? ` · Hülle ${Math.round(hullOf(s) * 100)} %` : ''}`;
     return;
   }
   if (s.engage != null) { s.engage = undefined; s.path = []; s.timer = 0; }
@@ -187,7 +188,7 @@ export function setCombatOrder(state: GameState, shipId: string, order: CombatOr
     if (!h || h.phase === 'leave') return fail('Die Rotte ist schon weg.');
     s.combat = order;
     s.path = []; s.timer = 0;
-    return ok(`${s.name} greift ${FOE_NAME[h.foe]} an.`);
+    return ok(`${s.name} greift ${foeName(h)} an.`);
   }
   if (order.kind === 'dock') {
     const c = state.ships.find((x) => x.id === order.carrier);
@@ -254,7 +255,7 @@ export function combatOrderText(state: GameState, o: CombatOrder | undefined): s
   if (!o) return 'Kein Befehl';
   if (o.kind === 'guard') return `Wache bei ${stationById(state, o.station)?.name ?? 'Station'}`;
   if (o.kind === 'escort') return `Geleit für ${state.ships.find((x) => x.id === o.ship)?.name ?? 'Schiff'}`;
-  if (o.kind === 'attack') { const h = hostileState(state).list.find((x) => x.id === o.hostile); return h ? `Angriff auf ${FOE_NAME[h.foe]}` : 'Angriff'; }
+  if (o.kind === 'attack') { const h = hostileState(state).list.find((x) => x.id === o.hostile); return h ? `Angriff auf ${foeName(h)}` : 'Angriff'; }
   if (o.kind === 'dock') return `Landet in ${state.ships.find((x) => x.id === o.carrier)?.name ?? 'Träger'}`;
   if (o.kind === 'patrol') return `Patrouille in ${SECTOR_MAP[o.sector]?.name ?? o.sector} (${Math.round(o.r)} km)`;
   return `Flug nach ${SECTOR_MAP[o.sector]?.name ?? o.sector}`;

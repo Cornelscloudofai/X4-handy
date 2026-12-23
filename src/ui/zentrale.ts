@@ -2,7 +2,8 @@
 // (Minispiele), Lagewand (echte Lage im Sektor), Hangartor (Schiffe und Ausrüstung), Wartungsklappe (Entwicklung).
 // Pfeile am Rand nennen Orte außerhalb des Bildausschnitts, die Leiste unten führt ohne Suchen zu jedem Ort.
 import raum from '../assets/zentrale/raum.jpg';
-import { FOE_NAME, hostileState } from '../engine/hostiles';
+import { foeName, hostileState } from '../engine/hostiles';
+import { bigDoing } from '../engine/heavy';
 import { incidentText } from '../engine/incidents';
 import { SECTOR_MAP } from '../data/sectors';
 import type { GameState } from '../engine/types';
@@ -64,11 +65,11 @@ export function lageBody(state: GameState): string {
     return `<div class="row">${icon(['vein', 'tide', 'freight', 'rush'].includes(i.kind) ? 'miner' : 'warn', 20, ['vein', 'tide', 'freight', 'rush'].includes(i.kind) ? 'pos' : 'warn-text')}<div class="grow"><div class="title">${esc(t.title)}</div><div class="sub wrap">${esc(t.text)} · noch ${left(Math.max(0, i.expires - state.time))}</div></div>
       <button class="btn small primary" ${act('incident-play', { id: i.id })}>Übernehmen</button></div>`;
   }).join('');
-  const hRows = hs.map((h) => `<div class="row">${icon('target', 20, 'neg')}<div class="grow"><div class="title">${esc(FOE_NAME[h.foe])}</div><div class="sub">${esc(SECTOR_MAP[h.sector]?.name ?? h.sector)} · Stärke ${Math.round(h.power)}${h.fighting ? ' · im Gefecht' : ''}</div></div>
-      <button class="btn small" ${act('focus', { kind: 'hostile', id: h.id })}>Auf Karte</button></div>`).join('');
+  const hRows = hs.map((h) => `<div class="row">${icon('target', 20, 'neg')}<div class="grow"><div class="title">${esc(foeName(h))}</div><div class="sub">${esc(SECTOR_MAP[h.sector]?.name ?? h.sector)} · ${h.big ? esc(bigDoing(state, h)) : `Stärke ${Math.round(h.power)}${h.fighting ? ' · im Gefecht' : ''}`}</div></div>
+      <button class="btn small ${h.big ? 'primary' : ''}" ${h.big ? act('gs-open', { id: h.id }) : act('focus', { kind: 'hostile', id: h.id })}>${h.big ? 'Zur Lage' : 'Auf Karte'}</button></div>`).join('');
   return `<p class="lead">Was im Sektor gerade los ist. Echte Einsätze haben Folgen: Credits, Schäden, verlorene Schiffe.</p>
     <div class="section"><h3>Vorfälle</h3><div class="box rows">${incRows || '<div class="row"><div class="grow"><div class="sub">Keine offenen Vorfälle.</div></div></div>'}</div></div>
-    <div class="section"><h3>Gegnerrotten</h3><div class="box rows">${hRows || '<div class="row"><div class="grow"><div class="sub">Keine Gegner in deinen Sektoren.</div></div></div>'}</div></div>`;
+    <div class="section"><h3>Gegner auf der Karte</h3><div class="box rows">${hRows || '<div class="row"><div class="grow"><div class="sub">Keine Gegner in deinen Sektoren.</div></div></div>'}</div></div>`;
 }
 
 /**

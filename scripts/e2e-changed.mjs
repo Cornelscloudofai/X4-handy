@@ -32,7 +32,7 @@ const S = {
   buyorder: 'buyorder-shot.mjs /tmp', news: 'news-shot.mjs /tmp', tips: 'tips-shot.mjs /tmp', map: 'map-shot.mjs /tmp',
   flow: 'flow-shot.mjs /tmp', hud: 'hud-shot.mjs /tmp', sectorinfo: 'sectorinfo-shot.mjs /tmp',
   sectortabs: 'sectortabs-shot.mjs /tmp', incident: 'incident-shot.mjs /tmp', command: 'command-shot.mjs /tmp',
-  guide: 'guide-shot.mjs /tmp', tow: 'tow-shot.mjs /tmp', clip: 'clip-audit.mjs', raptor: 'raptor-shot.mjs /tmp',
+  guide: 'guide-shot.mjs /tmp', tow: 'tow-shot.mjs /tmp', gross: 'grossschiff-shot.mjs /tmp', clip: 'clip-audit.mjs', raptor: 'raptor-shot.mjs /tmp',
   hangar: 'hangar-size-shot.mjs /tmp', battleBg: 'battle-bg-shot.mjs /tmp', quer: 'quer-shot.mjs /tmp',
   sound: 'sound-demo-shot.mjs /tmp', pack: 'artifact-pack-shot.mjs /tmp/x4-artifact-pack',
   mg390: 'minigame-shot.mjs /tmp 390', mg360: 'minigame-shot.mjs /tmp 360',
@@ -54,6 +54,7 @@ const RULES = [
   [/^src\/engine\/yard\.ts$|^src\/ui\/shipyardView\.ts$/, ['yard390', 'yard360', 'shipyard', 'hull']],
   // Karte, Sektor, Spielwelt
   [/^src\/render\/(galaxyView|sectorView|effects|fields|camera|sectorTheme|stationLayout|sprites|glyphs|noise|screenFx)\.ts$/, ['galaxy', 'map', 'sectorinfo', 'sectortabs', 'flow']],
+  [/^src\/engine\/(heavy|battle|hostiles)\.ts$|^src\/ui\/heavyView\.ts$|^src\/minigames\/(duel|duelWorld|duelSim|duelFoe)\.ts$/, ['gross']],
   [/^src\/engine\//, ['flow', 'incident', 'command', 'tow', 'discovery', 'buyorder']],
   [/^src\/ui\/(coach|help|intro)\.ts$/, ['coach390', 'coachTrade', 'intro', 'guide', 'tips']],
   [/^src\/ui\/(newsView|peilung|zentrale|feedback|buyView|sellView|tradeView|deliveryView|plannerView)\.ts$/, ['news', 'peil', 'command', 'feedback', 'buyorder', 'flow']],

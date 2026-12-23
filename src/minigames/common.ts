@@ -28,6 +28,8 @@ export interface GameCfg {
   gear?: Gear;
   /** Schweres Gefecht: Halt der laufenden Jagd (duelHunt.ts) */
   hunt?: boolean;
+  /** Schweres Gefecht aus dem großen Spiel: Schiff, Gegner, Lage und wohin das Ergebnis geht (duelWorld.ts) */
+  world?: import('./duelWorld').DuelWorld;
   /** Kennung der Besonderheit (null = keine) */
   mutator?: string | null;
   mode?: Mode;

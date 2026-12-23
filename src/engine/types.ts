@@ -385,6 +385,8 @@ export interface Ship {
   status: string;
   /** Kampfschiff: aktueller Befehl */
   combat?: CombatOrder;
+  /** Beuteschiff: früherer Name, wer es führt, Gefechte unter unserer Flagge */
+  prize?: { id: import('../minigames/duelFleet').PrizeId; captain: import('../minigames/duelCrew').Job; xp: number };
   /** Kampfschiff: Zustand der Hülle 0 … 1 (fehlt = unbeschädigt) */
   hp?: number;
   /** Träger (Raptor): Mambas im Hangar, die bei Gefechten ausschwärmen */
@@ -495,6 +497,7 @@ export type LogLink =
   | { kind: 'market'; key: string }
   | { kind: 'sector'; id: string }
   | { kind: 'incident'; id: number }
+  | { kind: 'hostile'; id: number }
   | { kind: 'contract'; id: number }
   | { kind: 'opp'; id: number; key: string; ware: string }
   | { kind: 'shipOrder'; id: number }
@@ -552,6 +555,8 @@ export interface GameState {
   incidents?: import('./incidents').IncidentState;
   /** Gegnerrotten auf der Karte (Kampf, Stufe 3) */
   hostiles?: import('./hostiles').HostileState;
+  /** Großschiffe auf der Karte und die eigene Besatzung des Schweren Gefechts */
+  heavy?: import('./heavy').HeavyState;
   /** Wracks auf der Karte (Schrott zum Bergen) */
   wrecks?: import('./battle').Wreck[];
   /** Erkundung des unbekannten Raums: gefundene Torsignaturen („von>nach“) und entdeckte neue Sektoren */

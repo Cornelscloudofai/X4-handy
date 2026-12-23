@@ -34,6 +34,8 @@ export interface MiniOpts {
   mission?: Mission;
   /** Schweres Gefecht: Halt der laufenden Jagd */
   hunt?: boolean;
+  /** Schweres Gefecht mit einem Großschiff von der Sektorkarte */
+  world?: import('./duelWorld').DuelWorld;
   /** Kampf aus der Spielwelt: Schauplatz */
   place?: Place;
   /** Kampf mit einem bestimmten eigenen Schiff (Großkampfschiff aus dem Sektor) und seiner Hülle beim Start */
@@ -87,7 +89,7 @@ function resolve(kind: MiniKind, o: MiniOpts): GameCfg {
   // eigenes Schiff aus dem Sektor: Steuerung und Werkstatt-Mods wie gespeichert
   const own = o.loadout ? { loadout: o.loadout, controls: controlMode(), mods: modStats(o.loadout.ship), startHull: o.startHull } : {};
   if (o.school) return { level: 1, seed, gear: o.gear, mutator: null, mode: 'normal', mission: 'ueberleben', school: o.school, fog: false };
-  return { level: o.level, seed, ware: o.ware, gear: o.gear, mutator, mode: o.mode ?? 'normal', mission: o.mission, place: o.place, ...(o.hunt ? { hunt: true } : {}), ...own };
+  return { level: o.level, seed, ware: o.ware, gear: o.gear, mutator, mode: o.mode ?? 'normal', mission: o.mission, place: o.place, ...(o.hunt ? { hunt: true } : {}), ...(o.world ? { world: o.world } : {}), ...own };
 }
 
 /** Feedback aus dem Pausenmenü (setzt die App; Ort im Spiel und Leinwand fürs Bildschirmfoto) */
@@ -646,7 +648,7 @@ function setPhase(p: Phase): void {
       ${retunable(g) ? tunePanel(s.cfg.level, { reset: 'data-mg="tune-reset"', fog: 'data-mg="fog-test"', mods: 'data-mg="mods-test"', note: 'Wirkt sofort auf alle Gegner im Feld (angeschlagene bleiben anteilig angeschlagen) und auf alle, die noch kommen. Wird gemerkt.' }) : ''}
       ${g.goals.length ? `<div class="mg-goals">${g.goals.map((q) => `<div class="${q.done ? 'done' : ''}"><i></i>${esc(q.text)}</div>`).join('')}</div>` : ''}
       ${rulesBox(g.rules, s.kind, mode, true, !!s.cfg.mission && s.cfg.mission !== 'geleit')}
-      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button>${layoutable(g) ? '<button class="btn ghost" data-mg="layout">Tasten und Sticks</button>' : ''}<button class="btn ghost" data-mg="abort">Aufgeben</button>${feedbackHook ? '<button class="btn ghost" data-mg="feedback">Feedback geben</button>' : ''}</div></div>`;
+      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button>${layoutable(g) ? '<button class="btn ghost" data-mg="layout">Tasten und Sticks</button>' : ''}<button class="btn ghost" data-mg="abort">${s.cfg.world ? 'Abdrehen' : 'Aufgeben'}</button>${feedbackHook ? '<button class="btn ghost" data-mg="feedback">Feedback geben</button>' : ''}</div></div>`;
   } else {
     const r = s.result!;
     const o = s.outcome;

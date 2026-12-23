@@ -197,3 +197,23 @@ Gemeinsam mit dem Welleneinsatz ist alles, was man sieht, hört und besitzt; eig
 
 - Wie viel machen Türme und Staffel selbst, wie viel der Spieler? (Prototyp: Türme schießen nur Torpedos ab, keine Staffel.)
 - Wird es später die Hauptspielweise oder bleibt es daneben?
+
+## Anschluss an das große Spiel (gebaut 23.12.2026)
+
+- **Regeln** in `src/engine/heavy.ts`, **Lagebild** in `src/ui/heavyView.ts`, **Übergabe** in `src/minigames/duelWorld.ts`, Prüfung `scripts/grossschiff-shot.mjs`, Tests `tests/heavy.test.ts`.
+
+| Gegner | Vorhaben auf der Karte | Bleibt | Ab | Kopfgeld |
+|---|---|---|---|---|
+| Letzte Rate | 6 % Zoll je Schiff im Umkreis von 20 km (400 bis 15.000 Cr), Ablöse möglich | 2,5 h | Kapitel 5 | 30.000 |
+| Xenon P | trifft alle 14 min einen Frachter oder Miner, höchstens vier, L bleibt liegen | 1,6 h | eigenes Kampfschiff | 45.000 |
+| Kha’ak | Feld verliert 75 % Vorrat je Stunde, Miner verlieren Ladung | 3 h | eigenes Kampfschiff | 45.000 |
+| Richtmaß | vermisst eine Station (100 min), flieht dann zum Tor | bis fertig | nach „Die eigene Werft“ | 90.000 |
+| Senkblei | kommt 2 bis 4 h nach einer geglückten Vermessung, holt alle 20 min 8 % der zwei wertvollsten Waren | 2,5 h | nur als Folge | 260.000 |
+
+- **Stufe:** 1 plus eine je zwei Siege, höchstens 5; Begleitung wächst mit (`wingFor`), Kopfgeld +20 % je Stufe.
+- **Eigene Schiffe:** fliegen kann man Mamba, Dragon, Cobra, Waran. Weitere Kampfschiffe in Schussweite binden Begleiter (S einen Jäger, M ein
+  Boot oder zwei Jäger, L alle), das stärkste Beuteschiff fliegt als Bundesgenosse mit.
+- **Folgen:** Hülle bleibt; S und M zerstört (Wrack), L kampfunfähig; „Abdrehen“ rettet das Schiff, der Gegner behält Schäden und lädt langsam
+  nach. Zerstört: Wrack. Übergabe: behalten, ausschlachten (40 % der Bauteile in die eigene Werft), ziehen lassen (Schuld statt Kopfgeld).
+  Zollkasse und beschlagnahmte Ware kommen zurück, Ruf +1 im Sektor.
+- **Richtmaß auf der Flucht** ist die Ausgangslage „Vor dem Sprungtor“.

@@ -348,6 +348,9 @@ const MAP_SHIPS: Record<string, string> = {
   // Großkampfschiffe: dieselben Bilder wie im Kampf (der Raptor ist ein schmales Hochformat-Bild)
   rattlesnake: 'split-klapperschlange-ki',
   raptor: 'split-raptor-ki',
+  sturmfregatte: 'split-sturmfregatte-ki',
+  // Beuteschiffe des Schweren Gefechts
+  beute_rate: 'pirat-fregatte-ki', beute_richtmass: 'heg-korvette-ki', beute_senkblei: 'heg-fregatte-ki',
 };
 
 /** Bild-URL einer Schiffsklasse (für Listen und Kopfbilder), sonst undefined */

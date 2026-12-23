@@ -15,6 +15,7 @@ import { stepScouts } from './explore';
 import { resetPhenomena, stepPhenomena } from './phenomena';
 import { stepIncidents } from './incidents';
 import { stepHostiles } from './hostiles';
+import { sleepBigs } from './heavy';
 import { stepBattles } from './battle';
 import type { GameState } from './types';
 import { log, muteEvents, rand } from './util';
@@ -84,14 +85,14 @@ export function catchUp(state: GameState, seconds: number): OfflineReport {
   const credits0 = state.credits;
   const produced0 = { ...state.totals.produced };
   const modules0 = state.stations.reduce((n, s) => n + s.modules.length, 0);
-  muteEvents(() => {
+  sleepBigs(state, seconds, () => muteEvents(() => {
     let left = seconds;
     while (left > 0) {
       const d = Math.min(5, left);
       substep(state, d);
       left -= d;
     }
-  });
+  }));
   const produced: Record<string, number> = {};
   for (const [id, n] of Object.entries(state.totals.produced)) {
     const diff = n - (produced0[id] ?? 0);

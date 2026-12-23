@@ -15,6 +15,7 @@ import { FRAME_STYLES, MENU_STYLES, frameStyle, menuStyle } from './hudStyle';
 import { loadoutView } from './loadoutView';
 import { duelHangarView } from './duelHangar';
 import { duelHuntView } from './duelHuntView';
+import { heavyCardBody, heavyView } from './heavyView';
 import { FIGHTER_NAME, classSpriteUrl, moduleSpriteUrl, fighterKind, shipArt, spriteName, spriteUrl, type FighterKind, type ShipArt } from '../render/shipArt';
 import { artPic, artStyle, CAREER, PANEL_HERO } from './menuArt';
 import { modState } from '../minigames/mods';
@@ -595,7 +596,8 @@ function securityBox(state: GameState, id: string): string {
   return `<div class="box sec-security"><div class="row"><span class="ware-tile" style="--c:${sec.value >= 65 ? '#5ff0d8' : sec.value >= 40 ? '#ffc45e' : '#ff7a66'}">${icon('fighter', 18)}</span>
     <div class="grow"><div class="title">Sicherheit <b class="${tone}">${sec.value}</b> / 100 ${helpBtn('fighters')}</div><div class="sub wrap">${esc(parts)}. Je niedriger, desto öfter tauchen Gegner auf.</div>
     ${foes.length ? `<div class="sub wrap warn-text">${foes.map((h) => esc(hostileText(state, h).title + ': ' + hostileText(state, h).sub)).join('<br>')}</div>` : ''}
-    <button class="linkish" style="margin-top:6px" ${act('test-attack', { id })}>Test: Angriff auslösen (1 min Vorwarnung)</button></div></div></div>`;
+    <button class="linkish" style="margin-top:6px" ${act('test-attack', { id })}>Test: Angriff auslösen (1 min Vorwarnung)</button><br>
+    <button class="linkish" style="margin-top:6px" ${act('test-big', { id })}>Test: Großschiff rufen</button> · <button class="linkish" ${act('test-dragon', { id })}>Test-Dragon dazustellen</button></div></div></div>`;
 }
 
 /** Karte einer Gegnerrotte: Stärke, Ziel, was zur Abschreckung nötig ist */
@@ -603,6 +605,7 @@ function hostileCard(state: GameState, id: number): string {
   const h = hostileState(state).list.find((x) => x.id === id);
   if (!h) return '';
   const t = hostileText(state, h);
+  if (h.big) return cardShell(icon('warn', 24), t.title, esc(t.sub), heavyCardBody(state, h), false);
   const own = h.fighting ? fightersAt(state, h) : [];
   const ownPower = own.reduce((a, s) => a + powerOf(s), 0);
   const arty = artilleryAt(state, h);
@@ -1987,6 +1990,7 @@ export function modalHtml(state: GameState, ui: UIState): string {
     }
     case 'duelHangar': return duelHangarView(m);
     case 'duelHunt': return duelHuntView(m);
+    case 'heavy': return heavyView(state, m);
     case 'loadout': {
       // Hangar: Platzliste und Auswahl je Platz (siehe loadoutView.ts)
       return loadoutView(m);

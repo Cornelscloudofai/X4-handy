@@ -16,6 +16,7 @@ import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
 import { GUNS, duelGear, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
+import { bigById, duelWorld, freeFire, heavyState, payOff, spawnBig } from '../engine/heavy';
 import { setFilmOff } from '../minigames/duelFilm';
 import { GRADE, PARTS, salvage, togglePart, type PartId } from '../minigames/duelLoot';
 import { mendPrize, scrapPrize, setCaptain, setSail, type PrizeId } from '../minigames/duelFleet';
@@ -27,7 +28,7 @@ import { acceptContract } from '../engine/contracts';
 import { defaultTradeRule } from '../engine/economy';
 import { fieldById, stationById } from '../engine/logistics';
 import { catchUp, step } from '../engine/sim';
-import { deserialize, loadLocal, newGame, saveLocal, clearLocal, serialize, SAVE_KEY } from '../engine/state';
+import { deserialize, loadLocal, newGame, newShip, saveLocal, clearLocal, serialize, SAVE_KEY } from '../engine/state';
 import { SaveGuard } from './saveGuard';
 import { claimMission } from '../engine/story';
 import type { CombatOrder, RestAction, GameState, LogLink, Ship, TradeEndpoint } from '../engine/types';
@@ -242,7 +243,7 @@ export function start(): void {
   fitSector();
   // Zugriff für automatisierte Tests
   (window as unknown as { __audio: unknown }).__audio = { names: SOUND_DEMO.map((x) => x[0]), render: (i: number, sec: number) => renderOffline(SOUND_DEMO[i][1], sec), meterPeak, ready: () => preloadSamples(new OfflineAudioContext(2, 1, 44100)), mood: (i: number, sec: number) => renderMood(i, sec) };
-  (window as unknown as { __game: unknown }).__game = { get state() { return state; }, cam, galaxyCam, ui, refresh, step: (sec: number) => step(state, sec), actions: A, yard: Y, claim: () => claimMission(state), discover: (id: string) => discover(state, id), openPanel, gotoSector, renderer, setSimGear };
+  (window as unknown as { __game: unknown }).__game = { get state() { return state; }, cam, galaxyCam, ui, refresh, step: (sec: number) => step(state, sec), actions: A, yard: Y, claim: () => claimMission(state), discover: (id: string) => discover(state, id), openPanel, gotoSector, renderer, setSimGear, heavy: { spawnBig, heavyState }, newShip: (cls: string) => { const s = newShip(state, cls, state.stations[0]); state.ships.push(s); return s; } };
   requestAnimationFrame(frame);
   // Intro beim echten Start (App-Version): Startschirm und Trailer, danach Karrierewahl bzw. Karte mit Titelmusik
   if (startScreenDue()) {
@@ -667,6 +668,14 @@ function followLink(l: LogLink): void {
     }
     case 'shipOrder': case 'story': openPanel('missions', undefined, undefined, back); break;
     case 'incident': playIncident(l.id); break;
+    case 'hostile': {
+      const h = hostileState(state).list.find((x) => x.id === l.id);
+      if (!h) { toast('Er ist nicht mehr da.', 'info'); break; }
+      ui.panel = null; focusOn(h.x, h.z, h.sector); ui.selection = { kind: 'hostile', id: String(h.id) };
+      if (h.big) ui.modal = { type: 'heavy', id: h.id };
+      refresh();
+      break;
+    }
   }
 }
 
@@ -986,7 +995,7 @@ function goBack(): boolean {
     else if (ui.modal.type === 'loadout' && ui.modal.view && ui.modal.view !== 'home') ui.modal = { ...ui.modal, view: 'home' };
     else if ((ui.modal.type === 'loadout' || ui.modal.type === 'shipArt') && lastMg) ui.modal = lastMg;
     // Gefechtshangar: erst die Schublade zu, dann zurück zur Spielseite
-    else if (ui.modal.type === 'duelHangar') ui.modal = ui.modal.slot ? { ...ui.modal, slot: undefined, prev: undefined } : ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level };
+    else if (ui.modal.type === 'duelHangar') ui.modal = ui.modal.slot ? { ...ui.modal, slot: undefined, prev: undefined } : ui.modal.big ? { type: 'heavy', id: ui.modal.big } : ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level };
     else if (ui.modal.type === 'duelHunt') ui.modal = { type: 'mgGame', kind: 'duell', level: hunt()?.level ?? 1 };
     else if (ui.modal.type === 'mgGame') ui.modal = simHome();
     else ui.modal = toZentrale();
@@ -1372,6 +1381,44 @@ function onClick(e: MouseEvent): void {
         refresh();
         break;
       }
+      // Großschiff: Lagebild, Schiffe schicken, selbst fliegen oder die Kapitäne machen lassen
+      case 'gs-open': ui.modal = { type: 'heavy', id: Number(d.id) }; sfx.open(); refresh(); break;
+      case 'gs-close': ui.modal = toZentrale(); refresh(); break;
+      case 'gs-send': case 'gs-back': {
+        const s = state.ships.find((x) => x.id === d.ship); if (!s) break;
+        if (a === 'gs-send') result(setCombatOrder(state, s.id, { kind: 'attack', hostile: Number(d.id) }));
+        else result(setCombatOrder(state, s.id, s.home ? { kind: 'guard', station: s.home } : { kind: 'move', sector: s.sector, x: s.x, z: s.z }));
+        break;
+      }
+      case 'gs-captain': { const s = state.ships.find((x) => x.id === d.ship); if (s?.prize) { s.prize.captain = d.job as Job; sfx.accept(); refresh(); } break; }
+      case 'gs-pay': result(payOff(state, Number(d.id))); break;
+      case 'gs-free': result(freeFire(state, Number(d.id))); ui.modal = null; refresh(); break;
+      case 'gs-gear': { const h = bigById(state, Number(d.id)); if (h) { setDuelShip(d.cls as DuelShipId); ui.modal = { type: 'duelHangar', level: h.big!.level, big: h.id }; refresh(); } break; }
+      case 'gs-fly': {
+        const h = bigById(state, Number(d.id)), me = state.ships.find((x) => x.id === d.ship);
+        if (!h || !me) { toast('Es ist nicht mehr da.', 'info'); refresh(); break; }
+        ui.panel = null;
+        openMinigame('duell', { level: h.big!.level, world: duelWorld(state, h, me) }, () => {
+          // steht er noch da, zurück zum Lagebild; sonst zur Karte
+          ui.modal = bigById(state, h.id) ? { type: 'heavy', id: h.id } : null;
+          if (!ui.modal) ui.selection = null;
+          save(); refresh();
+        });
+        break;
+      }
+      // Zum Ausprobieren: nacheinander jedes Großschiff, dazu eine Dragon ohne Rechnung (später wieder entfernen)
+      case 'test-big': {
+        const list: FoeId[] = ['rate', 'xenon', 'khaak', 'richtmass', 'senkblei'], v = heavyState(state), from = v.last ? list.indexOf(v.last) + 1 : 0;
+        const h = list.map((_, i) => list[(from + i) % list.length]).reduce<ReturnType<typeof spawnBig>>((got, id) => got ?? spawnBig(state, id, d.id!), null);
+        if (!h) { toast('Hier gibt es weder Tor noch Station.', 'info'); break; }
+        gotoSector(d.id!); ui.panel = null; ui.modal = { type: 'heavy', id: h.id }; refresh();
+        break;
+      }
+      case 'test-dragon': {
+        const home = state.stations.find((x) => x.sector === d.id) ?? state.stations[0]; if (!home) { toast('Dafür braucht es eine eigene Station.', 'info'); break; }
+        const s = newShip(state, 'dragon', home); state.ships.push(s); toast(`${s.name} wartet bei ${home.name}.`, 'good'); refresh();
+        break;
+      }
       case 'battle-play': {
         const h = hostileState(state).list.find((x) => x.id === Number(d.id));
         if (!h) { toast('Das Gefecht ist schon vorbei.', 'info'); break; }
@@ -1697,7 +1744,7 @@ function onClick(e: MouseEvent): void {
         refresh();
       } break;
       case 'duel-part': if (ui.modal?.type === 'duelHangar') { const who = hangarShip(ui.modal), before = duelStats(duelGear(who)); togglePart(who, d.id as PartId); ui.modal = { ...ui.modal, prev: before }; sfx.build(); refresh(); } break;
-      case 'duel-back': if (ui.modal?.type === 'duelHangar') { ui.modal = ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level }; refresh(); } break;
+      case 'duel-back': if (ui.modal?.type === 'duelHangar') { ui.modal = ui.modal.big ? { type: 'heavy', id: ui.modal.big } : ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level }; refresh(); } break;
       case 'duel-launch': if (ui.modal?.type === 'duelHangar') {
         const level = ui.modal.level;
         ui.modal = { type: 'mgGame', kind: 'duell', level }; refresh();

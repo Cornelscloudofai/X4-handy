@@ -5,7 +5,8 @@
 import { SECTOR_MAP } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
 import { addWare, freeUnits } from './economy';
-import { FOE_NAME, hostileState, type Hostile } from './hostiles';
+import { FOE_NAME, foeName, hostileState, type Hostile } from './hostiles';
+import { attackersAt, bigDown } from './heavy';
 import { RAID_BOUNTY, incidentById, repelRaid } from './incidents';
 import { book } from './ledger';
 import type { GameState, Ship } from './types';
@@ -18,7 +19,7 @@ export const FIGHT_R = 6;
 /** Schaden je Sekunde in Kampfwert-Einheiten: jede Seite verliert Gegner-Kampfwert × K */
 export const K = 1 / 40;
 /** Rückzug: Piraten fliehen unter 40 % ihrer Stärke, Xenon und Kha'ak erst unter 15 % */
-export const FLEE_AT = { pirates: 0.4, xenon: 0.15, khaak: 0.15 } as const;
+export const FLEE_AT = { pirates: 0.4, xenon: 0.15, khaak: 0.15, heg: 0.15 } as const;
 /** Vorerst aus (zum Ausprobieren der Gefechte): Rotten kämpfen bis zum letzten Schiff, statt zu fliehen */
 export const FLEE_ON = false;
 /** Eigene Kampfschiffe kehren unter 25 % Hülle zur Reparatur heim */
@@ -154,13 +155,15 @@ export const aliveOf = (h: Hostile): number => Math.max(1, Math.ceil((h.n * host
 
 /** Eigene Kampfschiffe im Gefecht mit dieser Rotte */
 export function fightersAt(state: GameState, h: Hostile): Ship[] {
+  // ein Großschiff greift nur an, wer den Befehl dazu hat
+  if (h.big) return attackersAt(state, h);
   return state.ships.filter((s) => SHIP_MAP[s.cls].combat && !s.disabled && hullOf(s) > 0 && s.sector === h.sector && Math.hypot(s.x - h.x, s.z - h.z) <= FIGHT_R);
 }
 
 /**
  * Großkampfschiffe, die man im Minispiel selbst fliegen kann (Schiffsklasse im Sektor → Schiff im Kampf-Minispiel)
  */
-export const FLAGSHIP_GAME: Record<string, 'raptor' | 'klapperschlange'> = { raptor: 'raptor', rattlesnake: 'klapperschlange' };
+export const FLAGSHIP_GAME: Record<string, 'raptor' | 'klapperschlange' | 'sturmfregatte'> = { raptor: 'raptor', rattlesnake: 'klapperschlange', sturmfregatte: 'sturmfregatte' };
 
 /** Eigenes Großkampfschiff in diesem Gefecht (der Träger vor dem Zerstörer, sonst das stärkste), sonst undefined */
 export function flagshipIn(state: GameState, h: Hostile): Ship | undefined {
@@ -174,36 +177,37 @@ function jitter(a: number, b: number): number {
   return x - Math.floor(x);
 }
 
-function addWreck(state: GameState, sector: string, x: number, z: number, name: string, scrap: number): void {
+export function addWreck(state: GameState, sector: string, x: number, z: number, name: string, scrap: number): void {
   if (scrap <= 0) return;
   wrecksOf(state).push({ id: state.nextId++, sector, x, z, name, scrap: Math.round(scrap), until: state.time + WRECK_TTL });
 }
 
 /** Eigenes Kampfschiff verloren: S/M zerstört (Wrack), L/XL kampfunfähig */
-function shipDown(state: GameState, s: Ship, h: Hostile): void {
+export function shipDown(state: GameState, s: Ship, h: Hostile): void {
   const c = SHIP_MAP[s.cls];
   emit({ type: 'boom', sector: s.sector, x: s.x, z: s.z, big: c.size !== 'S' });
   if (c.size === 'S' || c.size === 'M') {
     state.ships.splice(state.ships.indexOf(s), 1);
     addWreck(state, s.sector, s.x, s.z, s.name, (c.materials.hullparts ?? 0) * WRECK_SHARE);
     // wer es begleitet hat oder von ihm begleitet wurde, verliert den Bezug von selbst (combat.ts)
-    log(state, `${s.name} (${c.name}) wurde im Gefecht mit ${FOE_NAME[h.foe]} in ${SECTOR_MAP[s.sector].name} zerstört. Das Wrack lässt sich bergen.`, 'bad', true, { kind: 'sector', id: s.sector });
+    log(state, `${s.name} (${c.name}) wurde im Gefecht mit ${foeName(h)} in ${SECTOR_MAP[s.sector].name} zerstört. Das Wrack lässt sich bergen.`, 'bad', true, { kind: 'sector', id: s.sector });
   } else {
-    disableShip(state, s, `hat das Gefecht mit ${FOE_NAME[h.foe]} verloren`);
+    disableShip(state, s, `hat das Gefecht mit ${foeName(h)} verloren`);
   }
 }
 
 /** Rotte vernichtet: Kopfgeld, Piratenwracks, ein laufender Überfall ist abgewehrt */
 function hostileDown(state: GameState, h: Hostile, by: string): void {
+  if (h.big) { bigDown(state, h, by); return; }
   const hs = hostileState(state);
   hs.list.splice(hs.list.indexOf(h), 1);
   emit({ type: 'boom', sector: h.sector, x: h.x, z: h.z, big: true });
-  addWreck(state, h.sector, h.x, h.z, `${FOE_NAME[h.foe]} (Wracks)`, FOE_SCRAP * h.n);
+  addWreck(state, h.sector, h.x, h.z, `${foeName(h)} (Wracks)`, FOE_SCRAP * h.n);
   const inc = h.incident != null ? incidentById(state, h.incident) : undefined;
   if (inc) repelRaid(state, inc.id);
   const bounty = KILL_BOUNTY * h.n;
-  book(state, bounty, 'other', `Kopfgeld: ${FOE_NAME[h.foe]} vernichtet`, { kind: 'sector', id: h.sector });
-  log(state, `${FOE_NAME[h.foe]} in ${SECTOR_MAP[h.sector].name} vernichtet${by ? ` von ${by}` : ''} – ${bounty.toLocaleString('de-DE')} Cr Kopfgeld${inc ? ` und ${RAID_BOUNTY.toLocaleString('de-DE')} Cr für den abgewehrten Überfall` : ''}. Die Wracks lassen sich bergen.`, 'good', true, { kind: 'sector', id: h.sector });
+  book(state, bounty, 'other', `Kopfgeld: ${foeName(h)} vernichtet`, { kind: 'sector', id: h.sector });
+  log(state, `${foeName(h)} in ${SECTOR_MAP[h.sector].name} vernichtet${by ? ` von ${by}` : ''} – ${bounty.toLocaleString('de-DE')} Cr Kopfgeld${inc ? ` und ${RAID_BOUNTY.toLocaleString('de-DE')} Cr für den abgewehrten Überfall` : ''}. Die Wracks lassen sich bergen.`, 'good', true, { kind: 'sector', id: h.sector });
 }
 
 /** Zerstörer, die diese Rotte aus der Ferne beschießen (im Sektor, in Reichweite der Hauptbatterie, außerhalb des Nahkampfs) */
@@ -229,11 +233,13 @@ export function stepBattles(state: GameState, dt: number): void {
   const hs = hostileState(state);
   for (const h of [...hs.list]) {
     if (h.phase === 'leave') { h.fighting = false; continue; }
+    // Großschiff: erst wenn der Spieler den Angriff freigibt (sonst fliegt er selbst)
+    if (h.big && !h.big.free) { h.fighting = false; continue; }
     const own = fightersAt(state, h);
     // Fernfeuer der Zerstörer: Salven auf große Entfernung, bevor die Rotte herankommt
     if (artillery(state, h, dt)) continue;
     // Gefecht beginnt: Zeit auf normal, damit man zusehen oder eingreifen kann
-    if (own.length && !h.fighting) { normalSpeed(state); log(state, `Gefecht in ${SECTOR_MAP[h.sector].name}: ${own.map((x) => x.name).join(', ')} gegen ${FOE_NAME[h.foe]}.`, 'warn', true, { kind: 'sector', id: h.sector }); }
+    if (own.length && !h.fighting) { normalSpeed(state); log(state, `Gefecht in ${SECTOR_MAP[h.sector].name}: ${own.map((x) => x.name).join(', ')} gegen ${foeName(h)}.`, 'warn', true, { kind: 'sector', id: h.sector }); }
     h.fighting = own.length > 0;
     if (!own.length) continue;
     // Träger kämpfen mit ihrer Staffel
@@ -258,7 +264,7 @@ export function stepBattles(state: GameState, dt: number): void {
         pick.wing = wingOf(pick) - 1;
         pick.wingLost = (pick.wingLost ?? 0) + 1;
         emit({ type: 'boom', sector: h.sector, x: h.x, z: h.z, big: false });
-        log(state, `${pick.name}: eine Mamba im Gefecht mit ${FOE_NAME[h.foe]} verloren – noch ${pick.wing} im Hangar.`, 'bad', false, { kind: 'sector', id: h.sector });
+        log(state, `${pick.name}: eine Mamba im Gefecht mit ${foeName(h)} verloren – noch ${pick.wing} im Hangar.`, 'bad', false, { kind: 'sector', id: h.sector });
       }
     }
     pick.hp = hullOf(pick) - toHull / p;
@@ -272,7 +278,7 @@ export function stepBattles(state: GameState, dt: number): void {
       h.fighting = false;
       h.target = undefined;
       h.path = [{ sector: h.sector, x: h.x * 1.6, z: h.z * 1.6 }];
-      log(state, `${FOE_NAME[h.foe]} in ${SECTOR_MAP[h.sector].name} flieht – noch ${aliveOf(h)} von ${h.n} Schiffen.`, 'good', false, { kind: 'sector', id: h.sector });
+      log(state, `${foeName(h)} in ${SECTOR_MAP[h.sector].name} flieht – noch ${aliveOf(h)} von ${h.n} Schiffen.`, 'good', false, { kind: 'sector', id: h.sector });
     }
   }
   const w = wrecksOf(state);
@@ -312,7 +318,7 @@ export function resolveBattle(state: GameState, hostileId: number, stars: number
     s.hp = Math.max(0.05, hullOf(s) - hit);
   }
   hostileDown(state, h, 'dir');
-  return `${FOE_NAME[h.foe]} vernichtet${hit ? ` – deine Kampfschiffe haben ${Math.round(hit * 100)} % Hülle verloren` : ' – ohne eigenen Schaden'}.`;
+  return `${foeName(h)} vernichtet${hit ? ` – deine Kampfschiffe haben ${Math.round(hit * 100)} % Hülle verloren` : ' – ohne eigenen Schaden'}.`;
 }
 
 /**

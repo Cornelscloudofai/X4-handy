@@ -2499,3 +2499,40 @@ body.cine-on .cine-bar { transform: none; }
 .dh-wing:not(.dh-film) { grid-template-columns: 1.1fr 0.65fr 0.65fr 1.2fr 1.7fr; } .dh-wing:not(.dh-film) > span { grid-column: 1 / -1; }
 @media (orientation: landscape) and (max-height: 560px) { .jd-goals button { min-height: 72px; } .jd-goals img { width: 44px; height: 44px; } .jd-caller { grid-template-columns: 68px 1fr; } }
 @media (prefers-reduced-motion: reduce) { .jd-node.hit > i::before, .jd-wave u, .jd-pulse::before, .jd-pulse::after, .face.crys path, .jd-caller .face::after, .jd-news .face::after { animation: none; } }
+
+/* ---------- Großschiff auf der Sektorkarte: Lagebild ---------- */
+.modal.gs { overflow: hidden; background: #03070d; display: flex; flex-direction: column; padding-top: calc(var(--safe-top) + 58px); --cold: #8fb8ff; }
+.gs::before { content: ""; position: absolute; inset: -4%; background: var(--sky) center / cover; animation: jd-drift 60s ease-in-out infinite alternate; }
+.gs::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3, 7, 13, 0.74) 0, rgba(3, 7, 13, 0.08) 20%, rgba(3, 7, 13, 0.1) 40%, rgba(3, 7, 13, 0.9) 74%); pointer-events: none; }
+.gs > * { position: relative; z-index: 1; } .gs > .hgr-top { position: absolute; z-index: 3; }
+.gs-stage { flex: 1 1 auto; min-height: 238px; }
+.gs-right { grid-auto-rows: max-content; flex: none; max-height: 62%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px calc(var(--safe-bottom) + 14px); display: grid; gap: 10px; align-content: start; }
+.gs-stage img { position: absolute; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.75)); }
+.gs-foe { width: calc(min(64vw, 330px) * var(--k)); height: calc(min(64vw, 330px) * var(--k)); left: 60%; top: 50%; transform: translate(-50%, -50%) rotate(-118deg); animation: gs-foe 11s ease-in-out infinite; }
+@keyframes gs-foe { 50% { transform: translate(-50%, calc(-50% - 7px)) rotate(-116.5deg); } }
+.gs.p-an .gs-foe { left: 70%; top: 40%; } .gs.p-run .gs-foe { transform: translate(-50%, -50%) rotate(62deg); animation: none; }
+.gs-point { width: 120px; height: 120px; left: 5%; top: 6%; opacity: 0.92; } .gs.f-rate .gs-point { width: 150px; height: 150px; }
+.gs-own { width: 78px; height: 78px; left: 4%; bottom: 14px; transform: rotate(56deg); animation: gs-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gs-own.n1 { left: 19%; bottom: -8px; width: 64px; height: 64px; } .gs-own.n2 { left: 0; bottom: 74px; width: 56px; height: 56px; } .gs-own.n3 { left: 32%; bottom: -14px; width: 54px; height: 54px; }
+@keyframes gs-in { from { opacity: 0; transform: translate(-60px, 40px) rotate(56deg); } }
+.gs-scan { position: absolute; left: 20%; top: 26%; width: 40%; height: 74px; transform-origin: 100% 50%; transform: rotate(24deg); background: linear-gradient(270deg, color-mix(in srgb, var(--c) 75%, transparent), transparent 96%); clip-path: polygon(100% 48%, 100% 52%, 0 100%, 0 0); mix-blend-mode: screen; animation: gs-scan 4s linear infinite; }
+@keyframes gs-scan { 0% { transform: rotate(32deg); opacity: 0; } 12%, 80% { opacity: 0.85; } 100% { transform: rotate(14deg); opacity: 0; } }
+.gs-meter { position: absolute; right: 14px; bottom: 10px; width: min(56%, 260px); padding: 8px 12px; border-radius: 12px; background: rgba(4, 11, 18, 0.78); border: 1px solid var(--line-2); --m: var(--teal); }
+.gs-meter.bad { --m: #ff9a6a; } .gs-meter span { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; } .gs-meter small { font-size: 12.5px; color: var(--text-2); } .gs-meter b { font-family: var(--font-display); font-size: 16px; color: var(--m); font-variant-numeric: tabular-nums; }
+.gs-meter u { display: block; height: 5px; margin-top: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; } .gs-meter u i { display: block; height: 100%; background: var(--m); transition: width 0.4s; }
+.gs .jd-gains { margin-bottom: 10px; } .gs .jd-gains span { background: rgba(143, 184, 255, 0.12); color: #cfe0ff; font-weight: 500; }
+.gs .gs-cost { margin-bottom: 12px; color: #ffd9bf; } .gs .jd-voice .gs-cost:last-child { margin-bottom: 0; }
+.gs .gs-note { font-size: 14px; color: var(--text-2); margin: 0 0 10px; } .gs .gs-note.good { color: #a9f5e6; } .gs .jd-go + .gs-note { margin: 8px 0 0; }
+.gs h4 { margin: 12px 0 8px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.gs-list { display: grid; gap: 8px; margin-bottom: 10px; }
+.gs-ship { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 13px; border: 1px solid var(--line); background: rgba(8, 20, 30, 0.72); }
+.gs-ship.here { border-color: var(--teal); box-shadow: inset 0 0 18px rgba(63, 224, 197, 0.12); } .gs-ship.sent { border-color: rgba(143, 184, 255, 0.5); }
+.gs-ship img { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.8)); } .gs-ship > div { min-width: 0; display: grid; gap: 3px; }
+.gs-ship b { font-size: 15px; font-weight: 600; } .gs-ship small { font-size: 12.5px; line-height: 1.3; color: var(--text-2); } .gs-ship .btn { min-height: 44px; padding: 0 12px; }
+.gs-hull { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; } .gs-hull u { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; } .gs-hull u b { display: block; height: 100%; background: var(--teal); } .gs-hull.mid u b { background: var(--amber); } .gs-hull.low u b { background: #ff6a5a; } .gs-hull em { font-style: normal; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.gs-cap { margin: 0 0 10px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .modal.gs { flex-direction: row; } .gs-stage { flex: 1 1 46%; min-height: 0; } .gs-right { flex: 1 1 54%; max-height: 100%; padding-right: calc(env(safe-area-inset-right, 0px) + 12px); }
+  .gs::after { background: linear-gradient(90deg, rgba(3, 7, 13, 0.1) 30%, rgba(3, 7, 13, 0.85) 62%); } .gs-foe { width: calc(230px * var(--k)); height: calc(230px * var(--k)); }
+}
+@media (prefers-reduced-motion: reduce) { .gs-foe, .gs-own, .gs-scan, .gs::before { animation: none; } }

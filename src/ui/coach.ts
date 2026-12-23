@@ -142,7 +142,11 @@ function combatTip(state: GameState, ui: UIState): CoachStep | null {
   if (ui.group.length && !ui.orbOpen && document.querySelector('#cmd .orb')) {
     return once(state, 'tip-orb', '#cmd .orb', 'Die Kugel gehört zu deiner Auswahl. Antippen zeigt die Befehle: Flieg zu, Patrouille, Wache, Geleit, Angreifen. Danach tippst du das Ziel auf der Karte an.');
   }
-  if (hostilesIn(state, ui.sector).some((h) => h.phase !== 'leave')) {
+  if (hostilesIn(state, ui.sector).some((h) => h.big && h.phase !== 'leave')) {
+    const t = once(state, 'tip-big', null, 'Ein Großschiff, zu erkennen an den Winkelmarken. Antippen und „Lage ansehen“ zeigt, was es vorhat und welche deiner Schiffe es stellen können. Hingeschickte Schiffe warten auf dich: selbst fliegen oder die Kapitäne kämpfen lassen.');
+    if (t) return t;
+  }
+  if (hostilesIn(state, ui.sector).some((h) => !h.big && h.phase !== 'leave')) {
     const t = once(state, 'tip-hostile', null, 'Gegner im Sektor: Die rote Rotte antippen zeigt Stärke, Ziel und „Kampfschiffe schicken“. Neue Rotten sammeln sich erst zehn Minuten am Rand – Zeit genug, Kampfschiffe hinzuschicken oder Frachter umzuleiten.');
     if (t) return t;
   }

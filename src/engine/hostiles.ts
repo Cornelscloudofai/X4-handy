@@ -9,8 +9,11 @@ import { moveAlong } from './logistics';
 import { xenonClock } from './phenomena';
 import type { GameState, Ship } from './types';
 import { log, normalSpeed } from './util';
+import { bigDoing, stepBig, stepBigSpawn, type Big } from './heavy';
+import { FOES } from '../minigames/duelFoe';
 
-export type Foe = 'pirates' | 'xenon' | 'khaak';
+/** heg nur als Großschiff (heavy.ts) */
+export type Foe = 'pirates' | 'xenon' | 'khaak' | 'heg';
 
 export interface Hostile {
   id: number;
@@ -38,6 +41,8 @@ export interface Hostile {
   hp?: number;
   /** steht gerade im Gefecht mit eigenen Kampfschiffen */
   fighting?: boolean;
+  /** Großschiff: ein einzelner Gegner des Schweren Gefechts mit eigenem Vorhaben (heavy.ts) */
+  big?: Big;
 }
 
 export interface HostileState {
@@ -63,9 +68,11 @@ export const DETER_ON = false;
 /** In dieser Entfernung stellt sich eine Rotte eigenen Kampfschiffen (statt weiter zu jagen) */
 export const ENGAGE_SIGHT = 15;
 /** Tempo (km/s): schneller als Frachter, sonst holen sie keinen ein */
-const SPEED: Record<Foe, number> = { pirates: 3.0, xenon: 3.4, khaak: 3.6 };
-export const FOE_NAME: Record<Foe, string> = { pirates: 'Piratenrotte', xenon: 'Xenon-Streife', khaak: 'Kha’ak-Schwarm' };
-const FOE_SHIPS: Record<Foe, [string, string]> = { pirates: ['Piratenschiff', 'Piratenschiffe'], xenon: ['Xenon-Jäger', 'Xenon-Jäger'], khaak: ['Kha’ak-Späher', 'Kha’ak-Späher'] };
+const SPEED: Record<Foe, number> = { pirates: 3.0, xenon: 3.4, khaak: 3.6, heg: 3.2 };
+export const FOE_NAME: Record<Foe, string> = { pirates: 'Piratenrotte', xenon: 'Xenon-Streife', khaak: 'Kha’ak-Schwarm', heg: 'Hegemonie-Verband' };
+/** Name für Meldungen und Karte: ein Großschiff hat seinen eigenen */
+export const foeName = (h: Hostile): string => (h.big ? FOES[h.big.id].name : FOE_NAME[h.foe]);
+const FOE_SHIPS: Record<Foe, [string, string]> = { pirates: ['Piratenschiff', 'Piratenschiffe'], xenon: ['Xenon-Jäger', 'Xenon-Jäger'], khaak: ['Kha’ak-Späher', 'Kha’ak-Späher'], heg: ['Hegemonie-Jäger', 'Hegemonie-Jäger'] };
 
 /**
  * Grundsicherheit je Sektor (0–100): Zyarth und der Patrouillenkorridor von Rhy gut bewacht, die Schlucht und die
@@ -186,13 +193,13 @@ export function stepHostiles(state: GameState, dt: number): void {
   const hs = hostileState(state);
   const early = (state.story?.index ?? 99) < INCIDENT_CHAPTER;
   // Xenon-Streife in der Schlucht: kommt mit dem Ereignis durch die Lücke im Nordosten, geht mit ihm
-  if (!early && state.sectors.includes('ravine') && xenonClock(state.time).active && !hs.list.some((h) => h.foe === 'xenon' && h.sector === 'ravine')) {
+  if (!early && state.sectors.includes('ravine') && xenonClock(state.time).active && !hs.list.some((h) => h.foe === 'xenon' && !h.big && h.sector === 'ravine')) {
     const h = spawnHostile(state, 'ravine', 'xenon', -Math.PI / 4);
     h.until = state.time + xenonClock(state.time).left;
   }
   if (state.time >= hs.next) {
     hs.next = state.time + HOSTILE_CHECK;
-    if (!early && hs.list.length < MAX_HOSTILES) {
+    if (!early && hs.list.filter((h) => !h.big).length < MAX_HOSTILES) {
       // nur in Sektoren, in denen eigene Frachter oder Miner unterwegs sind
       const secs = [...new Set(state.ships.filter(isCargoShip).map((s) => s.sector))].filter((id) => SECTOR_MAP[id] && !hs.list.some((h) => h.sector === id));
       for (const [i, id] of secs.entries()) {
@@ -201,7 +208,8 @@ export function stepHostiles(state: GameState, dt: number): void {
       }
     }
   }
-  for (const h of [...hs.list]) stepOne(state, h, dt);
+  stepBigSpawn(state);
+  for (const h of [...hs.list]) if (h.big) stepBig(state, h, dt); else stepOne(state, h, dt);
 }
 
 function stepOne(state: GameState, h: Hostile, dt: number): void {
@@ -264,7 +272,7 @@ function stepOne(state: GameState, h: Hostile, dt: number): void {
   h.target = t?.id;
   if (t) {
     if (Math.hypot(t.x - h.x, t.z - h.z) <= ATTACK_R) {
-      const inc = startRaid(state, t, h.foe);
+      const inc = startRaid(state, t, h.foe as 'pirates' | 'xenon' | 'khaak');
       if (inc) { h.incident = inc.id; h.phase = 'attack'; h.path = []; return; }
       leave(state, h, '');
       return;
@@ -282,6 +290,7 @@ function stepOne(state: GameState, h: Hostile, dt: number): void {
 
 /** Rotte in Worten (Karte und Karten-Hinweis) */
 export function hostileText(state: GameState, h: Hostile): { title: string; sub: string } {
+  if (h.big) return { title: foeName(h), sub: bigDoing(state, h) };
   const t = h.target ? state.ships.find((x) => x.id === h.target) : undefined;
   const what = h.phase === 'leave' ? 'zieht ab' : h.fighting ? 'im Gefecht' : h.phase === 'gather' ? `sammelt sich am Rand – Angriff in ${Math.max(1, Math.ceil(((h.ready ?? 0) - state.time) / 60))} min` : h.phase === 'attack' ? `greift ${t?.name ?? 'ein Schiff'} an` : t ? `hält auf ${t.name} zu` : 'streift durch den Sektor';
   return { title: FOE_NAME[h.foe], sub: `${crew(h)} · Kampfwert ${Math.round(h.hp ?? h.power)}${h.hp != null && h.hp < h.power ? ` von ${h.power}` : ''} · ${what}` };

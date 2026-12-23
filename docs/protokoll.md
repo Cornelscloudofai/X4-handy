@@ -63,6 +63,32 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-23 – Großschiffe auf der Sektorkarte: Schweres Gefecht im großen Spiel
+**Was:** Letzte Rate, Xenon P, Kha’ak-Korvette, Richtmaß und Senkblei tauchen als einzelne Schiffe auf der Karte auf und stören die
+Wirtschaft, jedes anders: Zoll am Tor, Jagd auf Frachter, leeres Rohstofffeld, Vermessung einer Station, Beschlagnahme von Ware.
+Lagebild mit Funk, Folgen und eigenen Schiffen; gekämpft wird mit dem echten Schiff und seiner Hülle. Beuteschiffe stehen danach in
+der Flotte, nehmen Befehle an, werden zu Hause repariert und fliegen im nächsten Gefecht mit. Der Waran lässt sich in der L-Werft
+bauen. Dazu ein Titelbild für die Galeriekarte (`scripts/titelbild.mjs`).
+**Warum:** Punkt 3 der Ausbauliste (Nutzer: „mach ein Titelbild und dann den Anschluss ans große Spiel“).
+**Weg:** Großschiff = `Hostile` mit Feld `big`, so gelten Karte, Auswahl, Angriffsbefehl, Lagewand und Abrechnung weiter; alles Eigene
+in `src/engine/heavy.ts`. Übergabe an das Gefecht über `DuelWorld` (`src/minigames/duelWorld.ts`): Das Gefecht kennt nur Aufstellung
+und Bericht, die Folgen rechnet die Engine. Simulator und großes Spiel haben getrennte Besatzung und getrennte Schiffe (Grundsatz 1
+in `docs/design/kampf.md`), gemeinsam bleiben Ausrüstung, Beuteteile und Modteile.
+Verworfen: (a) Überfälle über das vorhandene Vorfall-System, weil dann alle fünf dasselbe getan hätten; (b) nach drei Minuten in
+Schussweite von selbst schießen, weil man beim Wegsehen eine Dragon für 1,5 Mio. Cr verliert; (c) Wachen greifen von selbst an, aus
+demselben Grund. Jetzt fällt kein Schuss ohne Befehl. Während der Abwesenheit ruhen Großschiffe, sonst wäre nach einer Nacht das
+Lager leer.
+Ein Probelauf über 40 Spielstunden fand drei Fehler, die kein Einzeltest zeigte: Kantor lag an einem Tor ohne Verkehr und nahm nichts
+ein (jetzt auch vor Handelsposten und eigener Station), ohne Kampfschiff kam nach der zweiten Letzten Rate nie wieder etwas, und der Xenon P traf in einer
+halben Stunde sechs Schiffe (jetzt höchstens vier, mit 14 Minuten Pause).
+**Gelernt:** Neue Ereignisse der Spielwelt immer über viele Spielstunden laufen lassen und das Protokoll lesen, nicht nur einzeln testen.
+Karten in einem Raster mit begrenzter Höhe werden gestaucht statt gescrollt, wenn sie `overflow: hidden` haben
+(`grid-auto-rows: max-content`). Mehrere Testseiten nie im selben Browser-Kontext öffnen: Sie teilen den Spielstand und lösen sich ab.
+**Offen:** Wie oft Großschiffe kommen (alle 2,5 bis 4,5 h Spielzeit) und wie hoch Zoll, Beschlagnahme und Kopfgeld sind, ist gesetzt,
+nicht im echten Spielverlauf geprüft. Die Hegemonie zeigt sich erst nach dem Kapitel „Die eigene Werft“; ob das zur Kampagne passt,
+entscheidet der Nutzer. Preis und Material des Warans sind eigene Annahmen. In der Sektorinfo stehen zwei Testknöpfe
+(Großschiff rufen, Test-Dragon), vor einem Release entfernen.
+
 ## 2026-12-23 – „Prise“ heißt im Spiel jetzt „Beuteschiff“
 **Was:** Alle Texte des Schweren Gefechts und der Jagd umgestellt; im Code und in den Entwurfsnotizen bleibt „Prise“.
 **Warum:** Der Begriff war dem Nutzer unklar und wurde im Spiel nirgends erklärt.

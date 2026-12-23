@@ -11,7 +11,9 @@ import { fieldById } from '../engine/logistics';
 import { buildProgress, storageCap, usedVolume } from '../engine/economy';
 import type { GameState, ModuleDef, NpcStationDef, Ship, Station } from '../engine/types';
 import { hashStr } from '../engine/util';
-import { FOE_NAME, hostilesIn, type Foe } from '../engine/hostiles';
+import { FOE_NAME, hostilesIn, type Foe, type Hostile } from '../engine/hostiles';
+import { bigDoing, bigName, TOLL } from '../engine/heavy';
+import { FOES } from '../minigames/duelFoe';
 import { FIGHT_R, aliveOf, hostileHp, wrecksOf } from '../engine/battle';
 import { HOLD_FILL } from './camera';
 import type { Selection, UIState } from '../ui/uistate';
@@ -26,7 +28,7 @@ import { drawScene, hasScene } from './sceneBg';
 import { paintSun, nebulaLayer, sectorTheme, starParams } from './sectorTheme';
 import { backgroundSprite, fieldSprite, hexToRgb, isGas, rgba } from './sprites';
 import { litEnabled, litFrame, litSprite, type SunLight } from './litBake';
-import { mapShipSprite, moduleSprite, stationCoreSprite } from './shipArt';
+import { enemySprite, mapShipSprite, moduleSprite, stationCoreSprite } from './shipArt';
 
 const C = {
   teal: '#3fe0c5',
@@ -65,7 +67,7 @@ interface Float { sector: string; x: number; z: number; value: number; life: num
  * Regler „Beschriftung“. force = immer zeigen (ausgewählt).
  */
 /** Farben der Gegner: Piraten rot, Xenon karminrot, Kha’ak violett */
-const FOE_COLOR: Record<Foe, string> = { pirates: '#ff5a46', xenon: '#ff3d6e', khaak: '#c58cff' };
+const FOE_COLOR: Record<Foe, string> = { pirates: '#ff5a46', xenon: '#ff3d6e', khaak: '#c58cff', heg: '#8fb8ff' };
 
 interface QLabel { text: string; x: number; ys: number[]; size: number; color: string; weight: number; prio: number; minRel: number; force?: boolean; sub?: { text: string; color: string } }
 
@@ -604,6 +606,7 @@ export class SectorRenderer {
     for (const h of hostilesIn(state, sec.id)) {
       const [hx, hy] = cam.toScreen(h.x, h.z);
       if (hx < -80 || hx > W + 80 || hy < -80 || hy > H + 80) continue;
+      if (h.big) { this.drawBig(ctx, cam, state, h, hx, hy, ui.selection?.kind === 'hostile' && ui.selection.id === String(h.id), shipS, motion ? now : 0); continue; }
       const col = FOE_COLOR[h.foe];
       const sel = ui.selection?.kind === 'hostile' && ui.selection.id === String(h.id);
       const tgt = h.target ? state.ships.find((x) => x.id === h.target) : undefined;
@@ -2185,6 +2188,58 @@ export class SectorRenderer {
 
   /** Eigene Schiffe: Umriss je Klasse im Neon-Stil, flackerndes Triebwerk im Flug */
   /** Zeichnet ein eigenes Schiff; Rückgabe: Halbmesser des Gezeichneten (für Auswahlring und Ladungspunkt) */
+  /**
+   * Großschiff: echtes Schiffsbild in erkennbarer Größe, sein Wirkungskreis und was es gerade tut (Zoll, Messstrahl,
+   * Beschlagnahme, Fraß am Feld)
+   */
+  private drawBig(ctx: CanvasRenderingContext2D, cam: Camera, state: GameState, h: Hostile, x: number, y: number, sel: boolean, shipS: number, now: number): void {
+    const b = h.big!, F = FOES[b.id], col = F.shield, z = cam.zoom, work = h.phase === 'attack', t = now / 1000;
+    const L = Math.max(34 * shipS + 6 * Math.sqrt(F.m / 60), shipLength(b.id === 'senkblei' ? 'L' : 'M', z) * 1.1), pulse = now ? 0.5 + 0.5 * Math.sin(t * 2.2 + h.id) : 0.6;
+    ctx.save();
+    // Wirkungskreis
+    const R = (b.id === 'rate' ? TOLL.r : b.id === 'khaak' ? 15 : 0) * z;
+    if (R && work) {
+      const g = ctx.createRadialGradient(x, y, R * 0.55, x, y, R); g.addColorStop(0, rgba(col, 0)); g.addColorStop(1, rgba(col, 0.13));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = rgba(col, 0.5); ctx.lineWidth = 1.2; ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 9; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
+    const st = b.at.station ? state.stations.find((q) => q.id === b.at.station) : undefined;
+    if (st && work && !b.run) {
+      const [sx, sy] = cam.toScreen(st.x, st.z), a = Math.atan2(sy - y, sx - x), d = Math.hypot(sx - x, sy - y);
+      ctx.globalCompositeOperation = 'lighter';
+      if (b.id === 'richtmass') {
+        // Messstrahl: ein Fächer, der die Station Handbreit für Handbreit abtastet
+        const w = 0.34 * Math.sin(t * 0.8), g = ctx.createLinearGradient(x, y, sx, sy); g.addColorStop(0, rgba(col, 0.75)); g.addColorStop(1, rgba(col, 0.08));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a + w - 0.03) * d * 1.2, y + Math.sin(a + w - 0.03) * d * 1.2); ctx.lineTo(x + Math.cos(a + w + 0.03) * d * 1.2, y + Math.sin(a + w + 0.03) * d * 1.2); ctx.fill();
+        ctx.strokeStyle = rgba('#dfe9ff', 0.6); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a + w) * d * 1.15, y + Math.sin(a + w) * d * 1.15); ctx.stroke();
+      } else for (let i = 0; i < 5; i++) {
+        // Frachtkapseln auf dem Weg von der Station zur Fregatte
+        const f = (t * 0.09 + i / 5) % 1, px = sx + (x - sx) * f, py = sy + (y - sy) * f, r = 1.7 * shipS + 0.6;
+        ctx.fillStyle = rgba('#ffd9a0', 0.9 * Math.sin(f * Math.PI)); ctx.fillRect(px - r, py - r, r * 2, r * 2);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    const tgt = h.target ? state.ships.find((q) => q.id === h.target && q.sector === h.sector) : undefined;
+    if (tgt) { const [tx, ty] = cam.toScreen(tgt.x, tgt.z); ctx.setLineDash([4, 6]); ctx.lineDashOffset = -now / 40; ctx.strokeStyle = rgba(col, 0.75); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]); }
+    // Warnring: Winkelmarken statt Kreis, damit man ihn nicht für eine Rotte hält
+    const q = L * 0.62 + 3 * pulse, k = q * 0.34;
+    ctx.strokeStyle = rgba(sel ? '#ffffff' : col, sel ? 0.95 : 0.55 + 0.35 * pulse); ctx.lineWidth = sel ? 2.2 : 1.7; ctx.beginPath();
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(x + i * q, y + j * (q - k)); ctx.lineTo(x + i * q, y + j * q); ctx.lineTo(x + i * (q - k), y + j * q); }
+    ctx.stroke();
+    const sp = enemySprite(F.art, F.side);
+    if (sp) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(h.heading + Math.PI / 2);
+      if (h.path.length && now) { ctx.fillStyle = rgba(sp.engines.color, 0.75); const fl = 0.75 + 0.25 * Math.sin(now / 45); for (const fx of sp.engines.xs) { ctx.beginPath(); ctx.moveTo((fx - 0.03) * L, sp.engines.y * L); ctx.lineTo((fx + 0.03) * L, sp.engines.y * L); ctx.lineTo(fx * L, (sp.engines.y + 0.24 * fl) * L); ctx.fill(); } }
+      ctx.imageSmoothingQuality = 'high'; ctx.drawImage(sp.img, -L / 2, -L / 2, L, L); ctx.restore();
+    } else this.drawShipGlyph(ctx, x, y, h.heading, 6 * shipS, col, true);
+    // Begleitung
+    for (let i = 0; i < b.wing[0] + b.wing[1] + b.wing[2]; i++) { const a = h.heading + Math.PI + (i % 2 ? 1 : -1) * (0.5 + 0.28 * (i >> 1)), d = L * 0.72; this.drawShipGlyph(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, h.heading, (i < b.wing[0] ? 2.4 : 3.4) * shipS, col, true); }
+    const hull = hostileHp(h) / h.power;
+    if (hull < 0.995) { const w = L * 0.8; ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - w / 2, y + q + 4, w, 3.4); ctx.fillStyle = hull > 0.5 ? '#ff9a6a' : '#ff5a46'; ctx.fillRect(x - w / 2, y + q + 4, w * hull, 3.4); }
+    ctx.restore();
+    this.labels.push({ text: `${bigName(b.id)} · ${bigDoing(state, h)}`, x, ys: [y + q + 16, y - q - 10], size: 12, color: rgba(col, 1), weight: 700, prio: 6, minRel: 0, force: true });
+  }
+
   private drawShip(ctx: CanvasRenderingContext2D, cls: string, x: number, y: number, heading: number, size: number, color: string, alpha: number, moving: boolean, now: number, seed: number): number {
     const sprite = mapShipSprite(cls);
     // KI-Bild im selben Maßstab wie die Stationsmodule: ein S-Schiff passt auf einen S-Landeplatz des Andockmoduls,
