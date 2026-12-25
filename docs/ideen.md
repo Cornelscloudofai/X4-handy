@@ -2,6 +2,33 @@
 
 Gesammelte Wünsche, die noch umgesetzt werden sollen (neueste oben).
 
+## Hier geht es weiter (vorgemerkt, 25.12.2026)
+
+Stand: Flugbuch, Aufgaben mit neuen Fähigkeiten, Bemalungen und die Türme sind fertig und auf Netlify (42336b4). Danach besprochen:
+
+1. **Starke Einzelgegner mit Namen:** Wer mit mehreren Schiffen gegen dieselben Gegner gewinnt, zum Beispiel gegen die Piraten, bekommt es
+   mitten in einem Einsatz mit einem besonders starken Piloten zu tun. Er hat einen Namen, meldet sich per Funk und kämpft auf seine
+   eigene Art. Besiegt man ihn, gibt es ein Einzelstück als Beute.
+2. **Geschichten zu den Schiffen:** Einträge vom Vorbesitzer, die am Ende zu einem besonderen Gefecht führen. Zusammen mit der Kampagne.
+3. **Texte im Spiel auf Verständlichkeit durchsehen** (Regel in `CLAUDE.md`), bisher nur Flugbuch und Jagd.
+4. **Kampagne:** offene Fragen in `docs/kampagne.md`; Zerstörer Urmeter und Träger Reißbrett als Finale von Akt III.
+5. **Bilder:** Porträts und Reißzahn-Bild, Prompts in `docs/bild-prompts.md`.
+
+## Neuer Modus nach dem Vorbild von Falling Frontier (Idee, 25.12.2026, noch nichts gebaut)
+
+Wunsch des Nutzers: ein Modus, der sich ein wenig wie Falling Frontier spielt. Offen ist, ob auf der Sektorkarte oder getrennt.
+
+- **Vorschlag:** eigene Einsatzkarte, die man von der Sektorkarte aus betritt. Die Folgen gelten auf der Sektorkarte. Dort selbst passt
+  es schlecht: Handel und Bau laufen über Stunden, ein solcher Einsatz braucht volle Aufmerksamkeit für etwa 15 bis 20 Minuten.
+- **Kern:** Man sieht den Gegner nicht von Anfang an. Lauschen verrät einen nicht, zeigt aber wenig. Scannen zeigt viel, verrät aber den
+  eigenen Ort. Der Gegner sucht nach denselben Regeln.
+- **Verstecken:** Antrieb aus, Asteroidenfelder, Ionenwolken, hinter einem Mond.
+- **Nachschub:** Treibstoff und Torpedos kommen von einem Versorgungsschiff. Auch der Gegner hat eines, das man angreifen kann.
+- **Kampf:** Treffen Schiffe aufeinander, spielt man das Schwere Gefecht. Was man vorher herausgefunden hat, entscheidet über die Ausgangslage.
+- **Erster Versuch:** ein Einsatz im Simulator mit drei bis vier eigenen Schiffen auf einer Karte. Er soll zeigen, ob das Suchen Spaß macht.
+- **Schon da:** Befehle für Kampfschiffe, Großschiffe mit Schäden, Schweres Gefecht mit Ausgangslagen (überrascht, Hinterhalt), die Jagd mit
+  Schäden und Vorräten über mehrere Gefechte, Beuteschiffe. **Fehlt:** Sichtweiten, unbekannte Kontakte, ein suchender Gegner, Treibstoff.
+
 ## Schweres Gefecht: gesetztere, brachialere Spielweise (Prototyp gebaut, 22.12.2026)
 
 - Zweite Spielweise neben dem heutigen Kampf: ein bis drei Gegner, schwere Salven, Schildseiten, Schäden auf beiden Seiten.
