@@ -1650,13 +1650,14 @@ export class DuelSim {
   private turrets(dt: number): void {
     const { p, e } = this, lead8 = this.on('feuerleitung'), spot = this.on('punkt') ? this.tr.spot : null, fast = (this.energy === 'waffen' ? 1.25 : 1) * this.k('trate') * (lead8 ? 2 : spot ? 1.6 : 1), sw = this.k('tturn') * (lead8 || spot ? 2 : 1), rk = this.k('trange'), idle = this.outcome === 'verloren' || this.over;
     this.tur.forEach((q, i) => {
-      const T0 = this.me.tur[i], id = this.gear.tur[T0.g] ?? 'flak', K = TURS[id], sd = Math.sign(T0.u), [x, y] = toWorld(p, -T0.v * p.size, T0.u * p.size), range = K.range * rk * (T0.big ? BIG_RANGE : 1), H = this.hullAt(x, y);
+      const T0 = this.me.tur[i], id = this.gear.tur[T0.g] ?? 'flak', K = TURS[id], sd = Math.sign(T0.u), [x, y] = toWorld(p, -T0.v * p.size, T0.u * p.size), range = this.turRange(i), tv = K.v * this.turV(i), H = this.hullAt(x, y);
       q.ang = wrap(q.ang + p.spin * dt); q.cd -= dt * fast;
       if (idle || !this.mine(i)) { q.left = 0; q.tgt = null; return; }
       // Rohr unter der Platte: Winkel ab geradeaus, positiv nach außen, nur im freien Bereich
       const Wg = T0.wing, lo = Wg ? (Wg.min * Math.PI) / 180 : 0, hi = Wg ? (Wg.max * Math.PI) / 180 : 0, relOf = (tx: number, ty: number) => wrap(Math.atan2(ty - y, tx - x) - p.ang) * sd, free = (tx: number, ty: number): boolean => { if (!Wg) return true; const a = relOf(tx, ty); return a >= lo && a <= hi; };
       const bears = (tx: number, ty: number): number => { if (Wg) return free(tx, ty) ? 1.6 : 0; const [f, r] = toLocal(p, tx, ty), a = Math.abs(Math.atan2(r, f)); return a < 0.26 ? 1 : a > 2.7 || Math.sign(r) !== sd ? 0 : 1.6; };
-      const far = (this.order === 'abwehr' ? Math.max(K.range, 560) : 300) * rk, busy = (k: unknown) => this.tur.filter((z, n) => n !== i && z.tgt === k).length;
+      // lange Schiffe: auch die Türme am anderen Ende helfen gegen Torpedos und Jäger
+      const more = Math.max(0, p.hl - 86) * 0.6, far = (this.order === 'abwehr' ? Math.max(K.range, 560) : 300) * rk + more, busy = (k: unknown) => this.tur.filter((z, n) => n !== i && z.tgt === k).length;
       // Ziel wählen: der Torpedo, der zuerst einschlägt; hat ihn der andere Turm schon, lieber den nächsten
       const threat = (k: Torpedo) => Math.hypot(k.x - p.x, k.y - p.y) / Math.max(60, k.v) + 0.7 * busy(k);
       if (!q.left || (q.tgt && q.tgt !== 'ship' && q.tgt.hp <= 0)) {
@@ -1664,7 +1665,7 @@ export class DuelSim {
         if (spot && this.mode !== 'ergeben' && this.mode !== 'tot' && bears(H.x, H.y) && Math.hypot(H.x - x, H.y - y) < range + e.hw) best = 'ship';
         if (!best) for (const k of this.torps) if (k.t > 0.25 && k.hp > 0 && Math.hypot(k.x - x, k.y - y) < far && free(k.x, k.y) && threat(k) < bs) { best = k; bs = threat(k); }
         // danach das Geleit, mit „Abwehr“ schon weit draußen
-        if (!best) for (const w of this.wings) { const d = Math.hypot(w.x - x, w.y - y) + 160 * busy(w); if (d < Math.min(this.order === 'abwehr' ? 470 : 230, bs) && free(w.x, w.y)) { best = w; bs = d; } }
+        if (!best) for (const w of this.wings) { const d = Math.hypot(w.x - x, w.y - y) + 160 * busy(w); if (d < Math.min((this.order === 'abwehr' ? 470 : 230) + more, bs) && free(w.x, w.y)) { best = w; bs = d; } }
         if (!best && this.order === 'abwehr') for (const m of this.mines) { const d = Math.hypot(m.x - x, m.y - y) + 150 * busy(m); if (m.fuse < 0 && d < Math.min(330, bs) && free(m.x, m.y)) { best = m; bs = d; } }
         const shut = this.order === 'system' && e.shield[facing(e, p.x, p.y)] > 0;
         if (!best && !shut && this.open && !this.board && this.mode !== 'ergeben' && this.mode !== 'tot' && bears(H.x, H.y) && Math.hypot(H.x - x, H.y - y) < range + e.hw && coverHit(this.cover, x, y, H.x, H.y) == null) best = 'ship';
@@ -1680,7 +1681,7 @@ export class DuelSim {
           const k = spot ?? (this.order === 'system' ? (this.focusPart?.hp ? this.focusPart : e.sys.flatMap((z) => z.parts).filter((z) => z.hp > 0 && (!this.focus || z.sys === this.focus)).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]) : null);
           if (k) [tx, ty] = toWorld(e, (0.5 - k.v) * e.size, (k.u - 0.5) * e.size);
         } else { tx = g.x; ty = g.y; [vx, vy] = 'esc' in g ? [g.vx, g.vy] : 'v' in g ? [Math.cos(g.ang) * g.v, Math.sin(g.ang) * g.v] : [0, 0]; }
-        if (!K.beam) for (let k = 0; k < 2; k++) { const t = Math.hypot(tx + vx * (k ? dist : 0) - x, ty + vy * (k ? dist : 0) - y) / K.v; dist = t; }
+        if (!K.beam) for (let k = 0; k < 2; k++) { const t = Math.hypot(tx + vx * (k ? dist : 0) - x, ty + vy * (k ? dist : 0) - y) / tv; dist = t; }
         tx += vx * dist; ty += vy * dist; dist = Math.hypot(tx - x, ty - y); want = Math.atan2(ty - y, tx - x);
         reach = dist < (g === 'ship' ? range + e.hw : far);
       }
@@ -1697,6 +1698,13 @@ export class DuelSim {
       } else if (g && reach && q.cd <= 0 && Math.abs(off) < 0.1) { q.left = K.n; q.at = 0; }
     });
   }
+  /**
+   * Reichweite eines eigenen Turms gegen das Schiff. Sie wächst mit beiden Schiffen: Je länger sie sind, desto weiter liegen
+   * ihre Mitten im Gefecht auseinander. Mit einem festen Wert kamen die Hecktürme großer Schiffe nie zum Schuss
+   */
+  turRange(i: number): number { const T0 = this.me.tur[i]; return TURS[this.gear.tur[T0.g] ?? 'flak'].range * this.k('trange') * (T0.big ? BIG_RANGE : 1) + this.p.hl * 1.25 + Math.max(0, this.e.hl - 90) * 0.6; }
+  /** auf die größere Entfernung fliegen die Geschosse schneller, sonst wären sie sekundenlang unterwegs */
+  private turV(i: number): number { return Math.min(1.6, Math.sqrt(this.turRange(i) / (TURS[this.gear.tur[this.me.tur[i].g] ?? 'flak'].range + 90))); }
   private turShot(i: number, id: TurId, x: number, y: number, a: number, dist: number, g: TurState['tgt']): void {
     const K = TURS[id], p = this.p, q = this.tur[i], big = this.me.tur[i].big ? 2.1 : 1, dm = K.dmg * big * this.me.tdmg * this.k('tdmg') * homeK(this.me.id, id) * (K.cutter ? 0.5 + (K.n - q.left) / K.n : 1), df = K.def * (big > 1 ? 1.3 : 1) * (this.me.tur.length > 2 ? 0.7 : 1), n = K.n - q.left, c = Math.cos(a), s = Math.sin(a);
     // abwechselnd aus den Rohren
@@ -1707,10 +1715,10 @@ export class DuelSim {
     const mod: Mod = { ...K, sys: this.order === 'system' ? K.sys : 1 };
     if (K.beam) {
       if (g && g !== 'ship') { if ('esc' in g) this.strike(g, g.W.kind === 'jaeger' ? df * 0.8 : df * 0.3); else g.hp -= df; if ('fuse' in g && g.hp <= 0) g.fuse = 0; this.count(K.name, 0, 1, 0); this.events.push({ t: 'beam', x: x0, y: y0, x2: g.x, y2: g.y, col: K.color, small: true, hit: true }); return; }
-      this.beam(x0, y0, a, K.range * this.k('trange') * (big > 1 ? BIG_RANGE : 1) + 80, 0.06, dm, mod, K.color, K.name, false); return;
+      this.beam(x0, y0, a, this.turRange(i) + this.e.hw + 80, 0.06, dm, mod, K.color, K.name, false); return;
     }
-    const life = K.fuse ? (dist + 14) / K.v : (Math.max(K.range * this.k('trange') * (big > 1 ? BIG_RANGE : 1), dist) + 90) / K.v;
-    this.bolts.push({ x: x0, y: y0, vx: c * K.v + p.vx * 0.3, vy: s * K.v + p.vy * 0.3, dmg: dm, from: 'p', kind: 'turm', life, l0: life, seed: this.r(), volley: 0, mod, col: K.color, src: K.name, tid: id, def: df, fuse: K.fuse });
+    const V = K.v * this.turV(i), life = K.fuse ? (dist + 14) / V : (Math.max(this.turRange(i), dist) + 90) / V;
+    this.bolts.push({ x: x0, y: y0, vx: c * V + p.vx * 0.3, vy: s * V + p.vy * 0.3, dmg: dm, from: 'p', kind: 'turm', life, l0: life, seed: this.r(), volley: 0, mod, col: K.color, src: K.name, tid: id, def: df, fuse: K.fuse });
   }
   /** Flakgranate zerplatzt: trifft alles im Umkreis, zum Rand hin schwächer; am Rumpf nur Splitter */
   private flakPop(b: DBolt, hull: boolean): void {

@@ -63,6 +63,16 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-25 – Türme reichen bis zum Gegner
+**Was:** Im Schweren Gefecht wächst die Reichweite der eigenen Türme mit der Größe beider Schiffe, ihre Geschosse fliegen dafür
+schneller. Bei langen Schiffen helfen auch die Türme am anderen Ende gegen Torpedos und Jäger.
+**Warum:** Rückmeldung des Nutzers: „Die Türme feuern zu kurz. Besonders bei größeren Schiffen fällt das auf.“
+**Weg:** Gemessen: Die Reichweite war fest (480 Punkte), der Abstand der Schiffe wuchs aber mit ihrer Länge. Hecktürme der
+Klapperschlange waren 100 % der Zeit außer Reichweite, die des Waran 96 %, Türme der Dragon 24 %. Jetzt 15 %, 0 % und 9 %. Im
+Wellenmodus sind die Reichweiten eigenständig und groß genug, dort nichts geändert.
+**Gelernt:** Bei jedem neuen, größeren Schiff nachmessen, ob feste Entfernungen noch passen. Beim Testspieler war das schon einmal
+der Fehler, bei den Türmen ist es niemandem aufgefallen.
+
 ## 2026-12-23 – Aufgaben je Schiff, 14 neue Fähigkeiten, Bemalung
 **Was:** Jedes der sieben Schiffe des Schweren Gefechts hat zwei Aufgaben. Jede geschaffte Aufgabe bringt eine neue Fähigkeit,
 die man im Gefechtshangar statt der bisherigen einbaut: Mamba Trugbild und Antrieb aus, Balaur Kehrtwende und Rammsporn,

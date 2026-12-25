@@ -78,3 +78,13 @@ describe('Aufgaben', () => {
   });
   it('eigene Verluste werden mitgezählt', () => { const s = mk('dragon', 'torpedo'); s.damageSys(s.p, 0.5, 0.2, 9999); expect(s.stats.own).toBe(1); expect(alive(s.p, 'bug') && sysOf(s.p, 'bug').hp > 0).toBe(false); });
 });
+
+describe('Reichweite der Türme', () => {
+  it('auf Gefechtsabstand kommt jede Turmgruppe zum Schuss, auch die am Heck großer Schiffe', () => {
+    for (const [ship, foe] of [['dragon', 'richtmass'], ['cobra', 'senkblei'], ['sturmfregatte', 'senkblei'], ['klapperschlange', 'senkblei'], ['klapperschlange', 'urmeter']] as [DuelShipId, FoeId][]) {
+      const s = mk(ship, DUEL_SHIPS[ship].special, foe), shot = new Set<number>(); s.setOrder('nieder'); s.p.y = s.foe.dist[0] + Math.max(0, s.p.hl - 86) * 0.9; s.p.x = 0; s.p.ang = -Math.PI / 2 + 0.7;
+      for (const d of [0.7, -0.7]) { s.p.ang = -Math.PI / 2 + d; s.p.spin = 0; for (let i = 0; i < 60 * 6; i++) { s.e.hull = s.e.hullMax; s.p.y = s.foe.dist[0] + Math.max(0, s.p.hl - 86) * 0.9; s.p.ang = -Math.PI / 2 + d; s.update(1 / 60, idle); for (const e of s.events) if (e.t === 'tur') shot.add(s.me.tur[e.i].g); s.events.length = 0; } }
+      expect([...shot].sort(), ship).toEqual(s.me.groups.map((_, i) => i));
+    }
+  });
+});
