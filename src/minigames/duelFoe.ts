@@ -106,7 +106,7 @@ export const FOES: Record<FoeId, Foe> = {
     ship: { size: sizeOf(149.5, 0.482), hl: 0.482, hw: 0.33, mass: 1.15, accel: 118, vmax: 132, turn: 1.15, shMax: 175, hull: 2500, sysHp: 330, at: { bug: [0.5, 0.22], turmL: [0.092, 0.533], turmR: [0.913, 0.533], antrieb: [0.5, 0.88], schild: [0.5, 0.55] } },
     guns: [[0, 0.485]], bow: { arm: 'bugrohr', n: 4, gap: 0.16, dmg: 50 }, tubes: [[0, 0.355], [0, 0.31]],
     turrets: [{ u: -0.408, v: 0.033, sys: 'turmL', arm: 'drehturm', r: 0.052 }, { u: 0.415, v: 0.033, sys: 'turmR', arm: 'drehturm', r: 0.052 }, { u: 0, v: 0.25, sys: 'turmR', arm: 'drehturm', r: 0.052 }],
-    torps: 4, battery: { cd: 6.5, dmg: 2.6 }, dist: [375, 330], pause: 0.95, likes: { breitseite: 1.6, torpedo: 1.2, rammen: 0 }, steady: false, learns: false, loose: { holes: 1, cd: 21 },
+    torps: 4, battery: { cd: 6.5, dmg: 1.7 }, dist: [375, 330], pause: 0.95, likes: { breitseite: 1.6, torpedo: 1.2, rammen: 0 }, steady: false, learns: false, loose: { holes: 1, cd: 21 },
     end: { at: 0.52, yield: (_, w) => (w >= 3 ? 0.6 : 0), flee: () => 1, jump: 12, again: 16, rams: false },
     fixers: 1,
     crew: true, opts: ['„Wir haben nichts übrig.“', '„Komm und hol es dir.“'],

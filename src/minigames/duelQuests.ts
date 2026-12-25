@@ -28,7 +28,7 @@ export const QUESTS: Quest[] = [
   q('dragon2', 'dragon', 'senkblei', 2, 'streu', 'Schwere Beute', 'Besiege die Fregatte Senkblei mit der Dragon.'),
   q('cobra1', 'cobra', 'khaak', 3, 'punkt', 'Ins Nest', 'Besiege den Gegner der Kha’ak mit der Cobra.'),
   q('cobra2', 'cobra', 'richtmass', 4, 'sperrfeuer', 'Vier Türme, vier Jäger', 'Kämpfe gegen die Korvette Richtmaß mit drei oder mehr Begleitjägern (Auswahl „Begleitung“). Schieße mindestens drei Jäger ab und besiege sie.', (f) => f.wings >= 3),
-  q('waran1', 'sturmfregatte', 'senkblei', 3, 'haken', 'Dicke Haut', 'Besiege die Fregatte Senkblei. Am Ende muss der Waran noch mindestens 75 % Hülle haben.', (f) => f.hull >= 0.75),
+  q('waran1', 'sturmfregatte', 'senkblei', 3, 'haken', 'Dicke Haut', 'Besiege die Fregatte Senkblei. Am Ende muss der Waran noch mindestens 60 % Hülle haben.', (f) => f.hull >= 0.6),
   q('waran2', 'sturmfregatte', 'urmeter', 3, 'spiegel', 'Gegen den Riesen', 'Besiege den 950 Meter langen Zerstörer Urmeter mit dem Waran.'),
   q('klapper1', 'klapperschlange', 'urmeter', 3, 'welle', 'Zerstörer gegen Zerstörer', 'Besiege den Zerstörer Urmeter mit der Klapperschlange.'),
   q('klapper2', 'klapperschlange', 'reissbrett', 4, 'strahl', 'Kein Jäger entkommt', 'Schieße mindestens zwölf Jäger oder Bomber des Trägers Reißbrett ab und besiege ihn.', (f) => f.wings >= 12),

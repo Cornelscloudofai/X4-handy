@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DuelSim, alive, sysOf, type DInput } from '../src/minigames/duelSim';
 import { NO_PAST } from '../src/minigames/duelMemory';
-import { START, duelGear, setDuelGear } from '../src/minigames/duelGear';
+import { START, TURS, duelGear, setDuelGear } from '../src/minigames/duelGear';
 import { DUEL_SHIPS, DUEL_SHIP_IDS, SPECIAL, type DuelShipId, type Special } from '../src/minigames/duelShip';
 import { QUESTS, fulfils, questsOf, resetQuests, settleQuests, specialsOf, type DuelFacts } from '../src/minigames/duelQuests';
 import type { FoeId } from '../src/minigames/duelFoe';
@@ -83,8 +83,17 @@ describe('Reichweite der Türme', () => {
   it('auf Gefechtsabstand kommt jede Turmgruppe zum Schuss, auch die am Heck großer Schiffe', () => {
     for (const [ship, foe] of [['dragon', 'richtmass'], ['cobra', 'senkblei'], ['sturmfregatte', 'senkblei'], ['klapperschlange', 'senkblei'], ['klapperschlange', 'urmeter']] as [DuelShipId, FoeId][]) {
       const s = mk(ship, DUEL_SHIPS[ship].special, foe), shot = new Set<number>(); s.setOrder('nieder'); s.p.y = s.foe.dist[0] + Math.max(0, s.p.hl - 86) * 0.9; s.p.x = 0; s.p.ang = -Math.PI / 2 + 0.7;
-      for (const d of [0.7, -0.7]) { s.p.ang = -Math.PI / 2 + d; s.p.spin = 0; for (let i = 0; i < 60 * 6; i++) { s.e.hull = s.e.hullMax; s.p.y = s.foe.dist[0] + Math.max(0, s.p.hl - 86) * 0.9; s.p.ang = -Math.PI / 2 + d; s.update(1 / 60, idle); for (const e of s.events) if (e.t === 'tur') shot.add(s.me.tur[e.i].g); s.events.length = 0; } }
+      for (const d of [0.7, -0.7]) { s.p.ang = -Math.PI / 2 + d; s.p.spin = 0; for (let i = 0; i < 60 * 6; i++) { s.e.x = s.e.y = 0; s.e.hull = s.e.hullMax; s.p.hull = s.p.hullMax; s.p.shield = s.p.shield.map(() => s.p.shMax) as typeof s.p.shield; for (const q of s.p.sys) q.hp = q.max; s.p.y = s.foe.dist[0] + Math.max(0, s.p.hl - 86) * 0.9; s.p.ang = -Math.PI / 2 + d; s.update(1 / 60, idle); for (const e of s.events) if (e.t === 'tur') shot.add(s.me.tur[e.i].g); s.events.length = 0; } }
       expect([...shot].sort(), ship).toEqual(s.me.groups.map((_, i) => i));
+    }
+  });
+});
+describe('Gleiches Recht für den Gegner', () => {
+  it('seine Türme und seine Breitseite reichen bis zu großen Schiffen auf Gefechtsabstand, die Geschosse behalten ihr Tempo', () => {
+    for (const [ship, foe] of [['dragon', 'richtmass'], ['sturmfregatte', 'senkblei'], ['klapperschlange', 'urmeter']] as [DuelShipId, FoeId][]) {
+      const s = mk(ship, DUEL_SHIPS[ship].special, foe); s.setOrder('nieder'); const speeds = new Set<number>(); let shots = 0;
+      for (let i = 0; i < 60 * 14; i++) { s.p.hull = s.p.hullMax; s.e.hull = s.e.hullMax; s.p.y = s.foe.dist[0] + 110 + Math.max(0, s.p.hl - 86) * 0.9; s.p.x = 0; s.p.vx = s.p.vy = 0; s.p.ang = -Math.PI / 2 + 0.7; s.update(1 / 60, idle); for (const b of s.bolts) if (b.from === 'p' && b.tid === s.gear.tur[0]) speeds.add(Math.round(Math.hypot(b.vx, b.vy))); shots += s.events.filter((e) => e.t === 'shot' && e.who === 'e' && e.kind === 'batterie').length; s.events.length = 0; }
+      expect(shots, ship).toBeGreaterThan(3); expect(s.batRange).toBeGreaterThan(s.p.y); expect([...speeds].every((v) => v === TURS[s.gear.tur[0]].v), `${ship} ${[...speeds]}`).toBe(true);
     }
   });
 });

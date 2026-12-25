@@ -63,9 +63,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-25 – Gegnerische Türme feuern durchgehend und weiter, Geschosse bleiben langsam
+**Was:** Die Türme der Gegner schießen jetzt das ganze Gefecht hindurch und so weit wie die eigenen, Breitseiten kommen auch aus
+größerer Entfernung. Gegen große Schiffe feuert jeder ihrer Türme zweimal. Das höhere Geschosstempo vom selben Tag ist wieder weg.
+**Warum:** Wunsch des Nutzers: Langsame Geschosse über weite Strecken lassen die Schiffe größer wirken, und es soll ausgeglichen sein.
+**Weg:** Beim Nachmessen fiel auf, dass gegnerische Türme kaum schossen (18 Geschosse je Gefecht). Ursache war ein doppeltes
+Ausrufezeichen in `battery()`: Sie feuerten nur in den Pausen nach einem Angriff statt während des Gefechts, seit dem 22.12. Nach der
+Korrektur gewann der Testspieler mit Dragon und Cobra nur noch halb so oft gegen die Senkblei. Weniger Schaden half kaum, denn schuld
+war der Schild: Jeder kleine Treffer setzte die Wartezeit bis zum Nachladen zurück. Turmtreffer der Gegner tun das jetzt nicht mehr.
+Danach Siege und Resthülle wie vorher (Dragon–Senkblei 17 von 20, Waran–Senkblei 18 von 20 bei 58 %).
+**Gelernt:** Das Protokoll sagte „feuert durchgehend“, der Test zählte aber nur Angriffe. Was im Protokoll steht, auch im Test prüfen:
+Es gibt jetzt einen für die Turmschüsse der Gegner. Viele kleine Treffer wirken anders als wenige große, sie halten den Schild unten.
+
 ## 2026-12-25 – Türme reichen bis zum Gegner
-**Was:** Im Schweren Gefecht wächst die Reichweite der eigenen Türme mit der Größe beider Schiffe, ihre Geschosse fliegen dafür
-schneller. Bei langen Schiffen helfen auch die Türme am anderen Ende gegen Torpedos und Jäger.
+**Was:** Im Schweren Gefecht wächst die Reichweite der eigenen Türme mit der Größe beider Schiffe. Bei langen Schiffen helfen auch die Türme am anderen Ende gegen Torpedos und Jäger.
 **Warum:** Rückmeldung des Nutzers: „Die Türme feuern zu kurz. Besonders bei größeren Schiffen fällt das auf.“
 **Weg:** Gemessen: Die Reichweite war fest (480 Punkte), der Abstand der Schiffe wuchs aber mit ihrer Länge. Hecktürme der
 Klapperschlange waren 100 % der Zeit außer Reichweite, die des Waran 96 %, Türme der Dragon 24 %. Jetzt 15 %, 0 % und 9 %. Im
