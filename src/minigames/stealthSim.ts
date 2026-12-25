@@ -19,10 +19,10 @@ const THR = [0, 0.32, 0.62, 1], HEAR = [1, 0.9, 0.7, 0.45];
 export interface Hull4 { /** nur eigene Schiffe: so weit reichen die Hauptkanonen im Fernkampf (m) */ reach?: number; v: number; acc: number; turn: number; loud: number; m: number }
 export type HeavyId = Extract<DuelShipId, 'dragon' | 'cobra' | 'sturmfregatte' | 'klapperschlange'>;
 export const HEAVIES: Record<HeavyId, Hull4 & { text: string }> = {
-  dragon: { v: 175, acc: 18, turn: 0.16, loud: 0.8, m: 120, reach: 3000, text: 'schnell und leise, im Kampf die schwächste der vier' },
+  dragon: { v: 175, acc: 18, turn: 0.16, loud: 0.8, m: 120, reach: 3000, text: 'schnell und schwer zu entdecken, im Kampf die schwächste der vier' },
   cobra: { v: 155, acc: 22, turn: 0.13, loud: 0.88, m: 160, reach: 3400, text: 'etwas langsamer als die Dragon, dafür mit starkem Schild' },
-  sturmfregatte: { v: 130, acc: 30, turn: 0.085, loud: 1.05, m: 400, reach: 4300, text: 'schwer und besser zu hören, ihre Kanonen reichen aber weiter' },
-  klapperschlange: { v: 100, acc: 42, turn: 0.05, loud: 1.3, m: 906, reach: 5600, text: 'sehr laut und sehr langsam, trifft dafür aus der größten Entfernung' },
+  sturmfregatte: { v: 130, acc: 30, turn: 0.085, loud: 1.05, m: 400, reach: 4300, text: 'schwer und leichter zu entdecken, ihre Kanonen reichen aber weiter' },
+  klapperschlange: { v: 100, acc: 42, turn: 0.05, loud: 1.3, m: 906, reach: 5600, text: 'sehr langsam und weithin zu entdecken, trifft dafür aus der größten Entfernung' },
 };
 export const isHeavyId = (id: string): id is HeavyId => id in HEAVIES;
 

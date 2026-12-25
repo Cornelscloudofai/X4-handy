@@ -41,7 +41,7 @@ function duelHtml(scrap?: PrizeId): string {
 function stilleHtml(): string {
   const cur = stealthShip(), H = HEAVIES[cur], cell = (k: string, v: string) => `<div class="row"><div class="grow"><div class="sub">${k}</div></div><b class="num">${v}</b></div>`;
   return `<div class="section"><h3>Dein Schiff</h3><div class="fb-ships">${(Object.keys(HEAVIES) as HeavyId[]).map((id) => `<button class="${id === cur ? 'on' : ''}" ${act('stille-ship', { id })} aria-pressed="${id === cur}"><img src="${shipPic(id)}" alt=""><b>${esc(SHIPS[id].name.replace('perschl', 'per\u00adschl'))}</b></button>`).join('')}</div>
-    <p class="small muted" style="margin:0 0 8px">${esc(SHIPS[cur].name)}: ${esc(H.text)}.</p><div class="box rows">${cell('Höchste Fahrt', `${H.v} m/s`)}${cell('Reichweite der Kanonen', `${(H.reach! / 1000).toLocaleString('de-DE')} km`)}${cell('Lautstärke', H.loud < 0.85 ? 'leise' : H.loud < 1 ? 'mittel' : H.loud < 1.2 ? 'laut' : 'sehr laut')}</div></div>`;
+    <p class="small muted" style="margin:0 0 8px">${esc(SHIPS[cur].name)}: ${esc(H.text)}.</p><div class="box rows">${cell('Höchste Fahrt', `${H.v} m/s`)}${cell('Reichweite der Kanonen', `${(H.reach! / 1000).toLocaleString('de-DE')} km`)}${cell('Eigenes Signal', H.loud < 0.85 ? 'schwach' : H.loud < 1 ? 'mittel' : H.loud < 1.2 ? 'stark' : 'sehr stark')}</div></div>`;
 }
 
 /** Bilanz gegen die Richtmaß, sobald es eine gibt */

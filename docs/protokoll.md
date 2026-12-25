@@ -76,6 +76,10 @@ ein Echo; die still liegende Senkblei war praktisch nicht zu erkennen, jetzt hö
 laut, dafür schießen sie weiter. Stand: Schleicher auf Stufe 1 in 5 (Klapperschlange) bis 16 (Dragon) von 20 Runden, Stürmer fast nie.
 Verworfen: das Bild „Finsternis“ als Himmel, weil seine Asteroiden wie echte Felder aussahen.
 **Gelernt:** Bei Schleichspielen zuerst prüfen, ob man nach dem Entdecken wieder entkommen kann.
+**Nachtrag (gleicher Tag):** Beim Aussetzen einer Sonde blieb das Spiel stehen: Der Pulsring bekam bei negativen Koordinaten einen negativen Radius,
+das wirft im Browser einen Fehler. Die Browserprüfung hatte nie eine Sonde ausgesetzt. Jetzt tut sie es, und `tests/stealth-zeichnen.test.ts`
+spielt zwölf Einsätze und prüft jede gezeichnete Form. Regel: Bei jedem neuen Modus muss die Prüfung jeden Knopf einmal drücken.
+Wortwahl auf Wunsch des Nutzers: „Signal“ statt „Geräusch“, entsprechend auch „starkes Signal“ statt „laut“.
 **Offen:** Ob es Spaß macht, entscheidet der Nutzer am Gerät. Danach Fernkampf mit Befehlen, dann mehrere Schiffe.
 
 ## 2026-12-25 – Gegnerische Türme feuern durchgehend und weiter, Geschosse bleiben langsam

@@ -30,9 +30,9 @@ const ART: Record<Mover['kind'], { art: string; side: 'heg' | 'pirat'; what: str
   versorger: { art: 'cargo', side: 'pirat', what: 'Versorgungsschiff der Hegemonie', size: 'Großes Schiff' },
   streife: { art: 'heg-korvette', side: 'heg', what: 'Wachboot der Hegemonie. Es sucht nach Eindringlingen', size: 'Kleines, schnelles Schiff' },
   haendler: { art: 'cargo', side: 'pirat', what: 'Ein Händler auf der Durchreise. Er beachtet dich nicht', size: 'Großes Schiff' },
-  wrack: { art: 'wrack', side: 'pirat', what: 'Ein verlassener Rumpf. Das Metall knackt beim Abkühlen', size: 'Großer Körper, bewegt sich nicht' },
+  wrack: { art: 'wrack', side: 'pirat', what: 'Ein verlassener Rumpf. Er gibt nur noch Restwärme ab', size: 'Großer Körper, bewegt sich nicht' },
 };
-const MOOD: Partial<Record<Mover['mood'], [string, string]>> = { horcht: ['horcht', AMBER], sucht: ['sucht dich', RED], verfolgt: ['verfolgt dich', RED], tankt: ['wird betankt', ICE], legtab: ['legt ab', RED], wartet: ['wartet', GREY], faehrt: ['fährt', GREY], runde: ['auf Rundfahrt', GREY] };
+const MOOD: Partial<Record<Mover['mood'], [string, string]>> = { horcht: ['aufmerksam', AMBER], sucht: ['sucht dich', RED], verfolgt: ['verfolgt dich', RED], tankt: ['wird betankt', ICE], legtab: ['legt ab', RED], wartet: ['wartet', GREY], faehrt: ['fährt', GREY], runde: ['auf Rundfahrt', GREY] };
 
 /** kleine Fassungen großer Bilder, damit hunderte Felsen flüssig bleiben */
 const small = new Map<string, HTMLCanvasElement>();
@@ -68,7 +68,7 @@ function moonImg(seed: number): HTMLCanvasElement | null {
 
 interface Btn { x: number; y: number; w: number; h: number; go: () => void }
 interface Radio { job: Job | null; text: string; t: number; hot: boolean }
-const HINTS = ['Tippe auf die Karte: Das Schiff fährt dorthin', 'Ziehe von deinem Schiff aus eine Linie: Es fährt genau diese Strecke', 'Unten bestimmst du, wie schnell und wie laut ihr fahrt'];
+const HINTS = ['Tippe auf die Karte: Das Schiff fährt dorthin', 'Ziehe von deinem Schiff aus eine Linie: Es fährt genau diese Strecke', 'Unten bestimmst du, wie schnell ihr fahrt und wie stark euer Signal ist'];
 
 export class StealthGame implements MiniGame {
   readonly eyebrow = 'Stille Fahrt'; readonly title = 'Die Senkblei finden'; readonly quiet = true; readonly mutator = null; readonly goals: Goal[] = [];
@@ -86,11 +86,11 @@ export class StealthGame implements MiniGame {
 
   constructor(cfg: GameCfg) {
     this.level = cfg.level; this.shipId = stealthShip(); this.sim = new StealthSim(cfg.level, cfg.seed, this.shipId); const n = DUEL_SHIPS[this.shipId].name;
-    this.intro = `Die Fregatte Senkblei liegt irgendwo in diesem Raum und wartet mit abgeschaltetem Antrieb auf ihren Versorger. Der ist laut. Findet ihn, folgt ihm leise und bringt ${n === 'Waran' ? 'den Waran' : `die ${n}`} auf ${km(HEAVIES[this.shipId].reach!)} heran, bevor sie auftankt und verschwindet. Der Ring um euer Schiff zeigt, wie weit man euch bemerken kann. Kommt ein Wachboot in den Ring, wird es aufmerksam.`;
+    this.intro = `Die Fregatte Senkblei liegt irgendwo in diesem Raum und wartet mit abgeschaltetem Antrieb auf ihren Versorger. Dessen Antrieb sendet ein starkes Signal. Findet ihn, folgt ihm unbemerkt und bringt ${n === 'Waran' ? 'den Waran' : `die ${n}`} auf ${km(HEAVIES[this.shipId].reach!)} heran, bevor sie auftankt und verschwindet. Der Ring um euer Schiff zeigt, wie weit man euch bemerken kann. Kommt ein Wachboot in den Ring, wird es aufmerksam.`;
     const r = rng(cfg.seed ^ 0x77), names = ['asteroid-stein-1', 'asteroid-stein-2', 'asteroid-stein-3', 'asteroid-stein-4', 'asteroid-stein-5', 'asteroid-1-ki', 'asteroid-3-ki', 'asteroid-4-ki'];
     for (const z of this.sim.zones) if (z.kind === 'feld') this.rocks.push({ z, L: Array.from({ length: 92 }, () => { const a = r() * 6.283, q = Math.sqrt(r()) * z.r * (0.94 + r() * 0.12); return { x: z.x + Math.cos(a) * q, y: z.y + Math.sin(a) * q, s: 90 + 620 * r() ** 3.2, a: r() * 6.283, n: names[Math.floor(r() * names.length)] }; }).sort((a, b) => a.s - b.s) });
     this.cx = this.sim.p.x; this.cy = this.sim.p.y; this.fx.max = 1500;
-    this.say('funk', `Alle Maschinen aus. Ich lausche. Der Versorger der Senkblei muss bald auftauchen, der ist nicht zu überhören.`);
+    this.say('funk', `Alle Maschinen aus, ich suche nach Signalen. Der Versorger der Senkblei muss bald auftauchen, sein Antrieb ist nicht zu übersehen.`);
   }
   points(): number { return this.res?.points ?? 0; }
   combo(): number { return 1; }
@@ -122,10 +122,10 @@ export class StealthGame implements MiniGame {
   private on(e: SEvent): void {
     const s = this.sim, p = s.p, foe = 'id' in e ? s.foes[e.id] : null, c = foe && s.contacts.get(foe.id), where = c ? heading(c.x - p.x, c.y - p.y) : '';
     switch (e.t) {
-      case 'kontakt': this.slow(); sfx.ping(); buzz(15); this.say('funk', `Geräusch im ${where}, ungefähr ${km(Math.hypot(c!.x - p.x, c!.y - p.y))}. Mehr höre ich noch nicht.`); this.sel ??= e.id; return;
+      case 'kontakt': this.slow(); sfx.ping(); buzz(15); this.say('funk', `Signal im ${where}, ungefähr ${km(Math.hypot(c!.x - p.x, c!.y - p.y))}. Mehr erkenne ich noch nicht.`); this.sel ??= e.id; return;
       case 'stufe': {
         sfx.tick(); const k = foe!.kind;
-        if (e.k === 3) { this.slow(); sfx.accept(); this.say('funk', { senkblei: 'Das ist sie. Die Senkblei. Antrieb kalt, sie wartet.', versorger: 'Ein Versorger der Hegemonie. Der führt uns zu ihr. Abstand halten und hinterher.', streife: 'Ein Wachboot. Wenn das unseren Antrieb hört, sind wir gemeldet.', haendler: `${foe!.name}, ein Händler. Uninteressant.`, wrack: 'Nur ein Wrack. Der Rumpf kühlt aus, daher das Knacken.' }[k], k === 'senkblei'); }
+        if (e.k === 3) { this.slow(); sfx.accept(); this.say('funk', { senkblei: 'Das ist sie. Die Senkblei. Antrieb kalt, sie wartet.', versorger: 'Ein Versorger der Hegemonie. Der führt uns zu ihr. Abstand halten und hinterher.', streife: 'Ein Wachboot. Wenn das unser Signal auffängt, sind wir gemeldet.', haendler: `${foe!.name}, ein Händler. Uninteressant.`, wrack: 'Nur ein Wrack. Der Rumpf kühlt noch aus, daher das schwache Signal.' }[k], k === 'senkblei'); }
         return;
       }
       case 'scan': sfx.zap(1, 0); buzz(40); this.once('scan', 'funk', 'Scan ist raus. Jetzt wissen wir, wer hier ist. Alle anderen wissen es auch.'); return;
@@ -133,11 +133,11 @@ export class StealthGame implements MiniGame {
       case 'aufmerksam': this.slow(); sfx.missileWarn(); buzz(60); this.red = Math.max(this.red, 0.6); this.say('steuer', `${this.name(foe!)} im ${where || 'Dunkeln'} ist aufmerksam geworden. Bemerkt hat man ${e.why}.`, true); return;
       case 'alarm': this.slow(); sfx.alarm(); buzz(160); this.red = 1; this.say('steuer', `${this.name(foe!)} hat uns sicher bemerkt, und zwar ${e.why}. Sie kennen unseren Ort. Antrieb aus und weg von hier.`, true); return;
       case 'ruhig': this.say('funk', 'Sie geben die Suche auf.'); return;
-      case 'sonde': sfx.launch(); this.once('sonde', 'maschine', 'Sonde treibt voraus. Sie lauscht für uns, bis die Batterie leer ist. Etwa sieben Minuten.'); return;
-      case 'stein': sfx.hull(); buzz(90); this.shake = 0.6; this.say('maschine', 'Ein Brocken am Rumpf! Das hört man kilometerweit. Im Feld langsamer fahren.', true); return;
-      case 'mond': sfx.hull(); this.shake = 0.5; this.say('steuer', 'Zu nah am Mond, ich musste abfangen. Das war laut.', true); return;
+      case 'sonde': sfx.launch(); this.once('sonde', 'maschine', 'Sonde treibt voraus. Sie fängt Signale für uns auf, bis die Batterie leer ist. Etwa sieben Minuten.'); return;
+      case 'stein': sfx.hull(); buzz(90); this.shake = 0.6; this.say('maschine', 'Ein Brocken am Rumpf! Das Signal davon reicht kilometerweit. Im Feld langsamer fahren.', true); return;
+      case 'mond': sfx.hull(); this.shake = 0.5; this.say('steuer', 'Zu nah am Mond, ich musste abfangen. Das hat uns verraten können.', true); return;
       case 'da': this.slow(); sfx.accept(); this.once('da', 'steuer', 'Angekommen. Antrieb ist aus.'); return;
-      case 'tankt': { const V = s.contacts.get(1); if (V && V.k >= 2) this.say('funk', 'Der Versorger hat angehalten. Ich höre Pumpen. Sie tanken.', true); return; }
+      case 'tankt': { const V = s.contacts.get(1); if (V && V.k >= 2) this.say('funk', 'Der Versorger hat angehalten, und Pumpen laufen. Sie tanken.', true); return; }
       case 'legtab': if (s.contacts.get(0)) this.say('funk', 'Die Senkblei legt ab. Sie weiß, dass jemand hier ist.', true); return;
       case 'faehrt': if (s.contacts.get(0)) this.say('funk', 'Die Senkblei fährt ab. Das ist die letzte Gelegenheit.', true); return;
       case 'ende': this.slow(); if (e.how === 'ueberfall') { this.strikeT = 0; this.say('geschuetz', 'Ziel liegt an. Volle Salve!', true); sfx.heavyShot('reisszahn', 0); this.shake = 1; this.zoomTo(s.target); } else this.finish(); return;
@@ -282,7 +282,7 @@ export class StealthGame implements MiniGame {
     ctx.strokeStyle = rgba(TEAL, this.line.length ? 0.95 : p.lever ? 0.65 : 0.25); ctx.lineWidth = 1.8; ctx.setLineDash([9, 7]); ctx.lineDashOffset = p.lever ? -t * 16 : 0; ctx.beginPath(); ctx.moveTo(...this.toScreen(p.x, p.y)); for (const q of L) ctx.lineTo(...this.toScreen(q.x, q.y)); ctx.stroke(); ctx.setLineDash([]);
     const [x, y] = this.toScreen(L[L.length - 1].x, L[L.length - 1].y); ctx.strokeStyle = TEAL; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.stroke(); ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill();
   }
-  private drawProbe(ctx: CanvasRenderingContext2D, q: { x: number; y: number; t: number }, t: number): void { const [x, y] = this.toScreen(q.x, q.y), k = (t * 0.4 + q.x) % 1; ctx.strokeStyle = rgba(ICE, 0.7 * (1 - k)); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, 4 + k * 20, 0, 7); ctx.stroke(); ctx.fillStyle = ICE; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill(); if (q.t < 60) { ctx.font = `500 11px ${TEXT}`; ctx.textAlign = 'center'; ctx.fillStyle = rgba(ICE, 0.8); ctx.fillText('Sonde', x, y + 18); } }
+  private drawProbe(ctx: CanvasRenderingContext2D, q: { x: number; y: number; t: number }, t: number): void { const [x, y] = this.toScreen(q.x, q.y), k = (t * 0.45) % 1; ctx.strokeStyle = rgba(ICE, 0.7 * (1 - k)); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x, y, 4 + k * 20, 0, 7); ctx.stroke(); ctx.fillStyle = ICE; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 4, y); ctx.closePath(); ctx.fill(); if (q.t < 60) { ctx.font = `500 11px ${TEXT}`; ctx.textAlign = 'center'; ctx.fillStyle = rgba(ICE, 0.8); ctx.fillText('Sonde', x, y + 18); } }
   private hull(ctx: CanvasRenderingContext2D, img: CanvasImageSource, x: number, y: number, ang: number, S: number, a: number): void { ctx.save(); ctx.translate(x, y); ctx.rotate(ang + Math.PI / 2); ctx.globalAlpha *= a; ctx.drawImage(img, -S / 2, -S / 2, S, S); ctx.restore(); }
   private wedge(ctx: CanvasRenderingContext2D, x: number, y: number, ang: number, r: number, col: string): void { ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.fillStyle = col; ctx.strokeStyle = 'rgba(3,8,14,0.9)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(-r * 0.75, r * 0.62); ctx.lineTo(-r * 0.4, 0); ctx.lineTo(-r * 0.75, -r * 0.62); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); }
   private drawContact(ctx: CanvasRenderingContext2D, c: Contact, t: number): void {
@@ -302,7 +302,7 @@ export class StealthGame implements MiniGame {
     if (k >= 2 && Math.hypot(c.vx, c.vy) > 5) { const [a, b] = this.toScreen(c.x + c.vx * 45, c.y + c.vy * 45); ctx.strokeStyle = rgba(col, 0.5); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(a, b); ctx.stroke(); }
     if (sel) { ctx.strokeStyle = '#eafffb'; ctx.lineWidth = 1.8; const r = Math.max(17, S * 0.55); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; ctx.beginPath(); ctx.arc(x, y, r, a - 0.3, a + 0.3); ctx.stroke(); } }
     // Name und, was es gerade tut (erst wenn man es kennt)
-    const lab = k >= 3 ? (q.kind === 'streife' ? 'Wachboot' : q.name) : k >= 2 ? A.size.split(',')[0] : 'Geräusch', mood = k >= 3 && c.now ? MOOD[q.mood] : undefined; ctx.textAlign = 'center'; ctx.font = `600 11.5px ${TEXT}`; ctx.fillStyle = rgba(col, 0.95); const ly = y + Math.max(20, S * 0.5 + 14); if (!pair) ctx.fillText(lab, x, ly); if (mood && !pair && (sel || mood[1] === RED || mood[1] === AMBER)) { ctx.fillStyle = mood[1]; ctx.font = `500 11px ${TEXT}`; ctx.fillText(mood[0], x, ly + 13); }
+    const lab = k >= 3 ? (q.kind === 'streife' ? 'Wachboot' : q.name) : k >= 2 ? A.size.split(',')[0] : 'Signal', mood = k >= 3 && c.now ? MOOD[q.mood] : undefined; ctx.textAlign = 'center'; ctx.font = `600 11.5px ${TEXT}`; ctx.fillStyle = rgba(col, 0.95); const ly = y + Math.max(20, S * 0.5 + 14); if (!pair) ctx.fillText(lab, x, ly); if (mood && !pair && (sel || mood[1] === RED || mood[1] === AMBER)) { ctx.fillStyle = mood[1]; ctx.font = `500 11px ${TEXT}`; ctx.fillText(mood[0], x, ly + 13); }
     // wie aufmerksam es ist: ein Bogen, der sich füllt
     if (foe && q.aware > 0.04 && k >= 2) { const r = Math.max(22, S * 0.5 + 8); ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(3,8,14,0.65)'; ctx.beginPath(); ctx.arc(x, y, r, -2.4, -0.74); ctx.stroke(); ctx.strokeStyle = q.aware >= 1 ? RED : q.aware > 0.4 ? '#ff9a5a' : AMBER; ctx.beginPath(); ctx.arc(x, y, r, -2.4, -2.4 + 1.66 * q.aware); ctx.stroke(); }
     ctx.restore();
@@ -369,9 +369,9 @@ export class StealthGame implements MiniGame {
     if (s.canStrike) { const k = 0.6 + 0.4 * Math.sin(t * 6); ctx.beginPath(); ctx.roundRect(x, y, w, 74, 13); ctx.fillStyle = rgba('#ff7a3a', 0.3 + 0.16 * k); ctx.fill(); ctx.strokeStyle = rgba('#ffc27a', 0.7 + 0.3 * k); ctx.lineWidth = 2; ctx.stroke(); ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = `700 21px ${FONT}`; ctx.fillText('Feuer frei!', x + w / 2, y + 33); ctx.font = `500 12.5px ${TEXT}`; ctx.fillStyle = '#ffe0bd'; ctx.fillText('Die Senkblei ist in Reichweite und ahnt nichts', x + w / 2, y + 54); this.btns.push({ x, y, w, h: 74, go: () => this.fire() }); return; }
     const c = this.sel != null ? s.contacts.get(this.sel) : undefined; if (!c) return;
     const q = s.foes[c.id], k = Math.floor(c.k), A = ART[q.kind], d = Math.hypot(c.x - p.x, c.y - p.y), v = Math.hypot(c.vx, c.vy);
-    this.box(ctx, x, y, w, 74); ctx.textAlign = 'left'; ctx.font = `600 15px ${FONT}`; ctx.fillStyle = '#eaf6f4'; ctx.fillText(k >= 3 ? (q.kind === 'streife' ? 'Wachboot' : q.name) : k >= 2 ? A.size : 'Unbekanntes Geräusch', x + 11, y + 21);
+    this.box(ctx, x, y, w, 74); ctx.textAlign = 'left'; ctx.font = `600 15px ${FONT}`; ctx.fillStyle = '#eaf6f4'; ctx.fillText(k >= 3 ? (q.kind === 'streife' ? 'Wachboot' : q.name) : k >= 2 ? A.size : 'Unbekanntes Signal', x + 11, y + 21);
     ctx.font = `500 12px ${TEXT}`; ctx.fillStyle = '#a9c3c6'; const line = k >= 3 ? A.what : k >= 2 ? (v > 5 ? `fährt nach ${heading(c.vx, c.vy)}, ${Math.round(v)} Meter je Sekunde` : 'bewegt sich nicht') : 'Näher heran, eine Sonde oder ein Scan zeigt mehr'; this.fit(ctx, line, x + 11, y + 39, w - 22);
-    ctx.fillStyle = c.now ? TEAL : AMBER; this.fit(ctx, `${c.err > 700 ? 'etwa ' : ''}${km(d)} im ${heading(c.x - p.x, c.y - p.y)} · ${c.now ? 'hörbar' : `vor ${fmtTime(s.t - c.at)}`}`, x + 11, y + 60, w - 104);
+    ctx.fillStyle = c.now ? TEAL : AMBER; this.fit(ctx, `${c.err > 700 ? 'etwa ' : ''}${km(d)} im ${heading(c.x - p.x, c.y - p.y)} · ${c.now ? 'Signal da' : `Signal weg seit ${fmtTime(s.t - c.at)}`}`, x + 11, y + 60, w - 104);
     const bw = 80, bx = x + w - bw - 8; this.box(ctx, bx, y + 42, bw, 26, true); ctx.textAlign = 'center'; ctx.font = `600 12px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText('Hinterher', bx + bw / 2, y + 59); this.btns.push({ x: bx - 6, y: y + 34, w: bw + 14, h: 42, go: () => { s.course(c.x + c.vx * 20, c.y + c.vy * 20); this.go(); } });
   }
   private fit(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, w: number): void { let s = text; if (ctx.measureText(s).width > w) { while (s.length > 4 && ctx.measureText(`${s}…`).width > w) s = s.slice(0, -1); s = `${s.trimEnd()}…`; } ctx.fillText(s, x, y); }
