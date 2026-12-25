@@ -16,6 +16,8 @@ Stand: Flugbuch, Aufgaben mit neuen Fähigkeiten, Bemalungen und die Türme sind
 
 ## Neuer Modus nach dem Vorbild von Falling Frontier (Idee, 25.12.2026, noch nichts gebaut)
 
+Ausgearbeitet in `docs/konzept-stille-fahrt.md` (Suchen und Anschleichen, selbst kämpfen, große Entfernungen). Dort steht der neuere Stand.
+
 Wunsch des Nutzers: ein Modus, der sich ein wenig wie Falling Frontier spielt. Offen ist, ob auf der Sektorkarte oder getrennt.
 
 - **Vorschlag:** eigene Einsatzkarte, die man von der Sektorkarte aus betritt. Die Folgen gelten auf der Sektorkarte. Dort selbst passt
