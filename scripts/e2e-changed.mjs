@@ -32,7 +32,7 @@ const S = {
   buyorder: 'buyorder-shot.mjs /tmp', news: 'news-shot.mjs /tmp', tips: 'tips-shot.mjs /tmp', map: 'map-shot.mjs /tmp',
   flow: 'flow-shot.mjs /tmp', hud: 'hud-shot.mjs /tmp', sectorinfo: 'sectorinfo-shot.mjs /tmp',
   sectortabs: 'sectortabs-shot.mjs /tmp', incident: 'incident-shot.mjs /tmp', command: 'command-shot.mjs /tmp',
-  guide: 'guide-shot.mjs /tmp', tow: 'tow-shot.mjs /tmp', gross: 'grossschiff-shot.mjs /tmp', jagd: 'jagd-shot.mjs /tmp', flugbuch: 'flugbuch-shot.mjs /tmp', szene: 'szene-shot.mjs /tmp', clip: 'clip-audit.mjs', raptor: 'raptor-shot.mjs /tmp',
+  guide: 'guide-shot.mjs /tmp', tow: 'tow-shot.mjs /tmp', gross: 'grossschiff-shot.mjs /tmp', jagd: 'jagd-shot.mjs /tmp', flugbuch: 'flugbuch-shot.mjs /tmp', stille: 'stille-shot.mjs /tmp', szene: 'szene-shot.mjs /tmp', clip: 'clip-audit.mjs', raptor: 'raptor-shot.mjs /tmp',
   hangar: 'hangar-size-shot.mjs /tmp', battleBg: 'battle-bg-shot.mjs /tmp', quer: 'quer-shot.mjs /tmp',
   sound: 'sound-demo-shot.mjs /tmp', pack: 'artifact-pack-shot.mjs /tmp/x4-artifact-pack',
   mg390: 'minigame-shot.mjs /tmp 390', mg360: 'minigame-shot.mjs /tmp 360',
@@ -44,6 +44,7 @@ const RULES = [
   [/^src\/minigames\/battleBg\.ts$|^src\/render\/(sceneBg|bgImages)\.ts$/, ['battleBg']],
   [/^src\/minigames\/(host|common|menuInfo)\.ts$|^src\/ui\/(simView|duelHangar|duelHuntView|duelFleetView)\.ts$/, ['mg390', 'mg360', 'quer']],
   [/^src\/(ui\/(logbookView|simView|duelQuestView)|render\/shipLook|minigames\/(logbook|host))\.ts$/, ['flugbuch']],
+  [/^src\/minigames\/stealth\w*\.ts$/, ['stille']],
   [/^src\/ui\/hudScale\.ts$/, ['quer']],
   [/^src\/minigames\/(gas|gasDance|ore|cargo|pipes|pipesLogic|orbit|highway)\.ts$/, ['mg390', 'mg360']],
   // Ausrüstung, Hangar, Mods, Loadouts

@@ -18,7 +18,7 @@ import { hudScale } from '../ui/hudScale';
 import { SCHOOL_CTRLS, SCHOOL_NAME, SCHOOL_SUB, type SchoolCtrl } from './flightSchool';
 import { best, bestPoints, dailyBest, hasBadge, recordResult, today, totalStars, UNLOCK, type RecordOutcome } from './records';
 
-export type MiniKind = 'pipes' | 'ore' | 'gas' | 'cargo' | 'highway' | 'orbit' | 'pirates' | 'xenon' | 'khaak' | 'heg' | 'duell';
+export type MiniKind = 'pipes' | 'ore' | 'gas' | 'cargo' | 'highway' | 'orbit' | 'pirates' | 'xenon' | 'khaak' | 'heg' | 'duell' | 'stille';
 
 export interface MiniOpts {
   level: Level;
@@ -59,17 +59,19 @@ export const MINI_INFO: Record<MiniKind, { name: string; sub: string; icon: stri
   khaak: { name: 'Kha’ak-Invasion', sub: 'Kampf: Späher-Cluster, Kyon-Strahlen und ein Brutschiff', icon: 'target', endless: 'Endlose Kha’ak-Invasion: Wie viele Wellen hältst du?' },
   heg: { name: 'Hegemonie-Vorstoß', sub: 'Kampf: Jägerstaffeln im Dreieck, Korvetten, Fregatten und ein Zerstörer', icon: 'target', endless: 'Endloser Hegemonie-Vorstoß: Wie viele Wellen hältst du?' },
   duell: { name: 'Schweres Gefecht', sub: 'Ein einziger Gegner: Schildseiten, geladene Salven, Angriffe lesen, Schäden auf beiden Seiten', icon: 'target' },
+  stille: { name: 'Stille Fahrt', sub: 'Suchen und Anschleichen: Du gibst die Befehle, die Mannschaft führt sie aus', icon: 'target' },
 };
 /** Spiele der Heute-Leiste und der Zählung (das Schwere Gefecht läuft als Prototyp daneben) */
-export const MINI_KINDS = (Object.keys(MINI_INFO) as MiniKind[]).filter((k) => k !== 'duell');
+export const MINI_KINDS = (Object.keys(MINI_INFO) as MiniKind[]).filter((k) => k !== 'duell' && k !== 'stille');
 
 export function mutatorsOf(kind: MiniKind): Mutator[] {
-  if (kind === 'duell') return [];
+  if (kind === 'duell' || kind === 'stille') return [];
   return kind === 'pipes' ? PIPES_MUTATORS : kind === 'ore' ? ORE_MUTATORS : kind === 'gas' ? GAS_MUTATORS : kind === 'cargo' ? CARGO_MUTATORS : kind === 'highway' ? HIGHWAY_MUTATORS : kind === 'orbit' ? ORBIT_MUTATORS : SHOOTER_MUTATORS;
 }
 
 export function goalsOf(kind: MiniKind): GoalDef[] {
   if (kind === 'duell') return DUEL_GOALS;
+  if (kind === 'stille') return [];
   return kind === 'pipes' ? PIPES_GOALS : kind === 'ore' ? ORE_GOALS : kind === 'gas' ? GAS_GOALS : kind === 'cargo' ? CARGO_GOALS : kind === 'highway' ? HIGHWAY_GOALS : kind === 'orbit' ? ORBIT_GOALS : SHOOTER_GOALS;
 }
 
@@ -114,6 +116,7 @@ const LOAD: Record<MiniKind, () => Promise<Factory>> = {
   khaak: () => import('./shooter').then((m) => (c) => new m.ShooterGame(c, 'khaak')),
   heg: () => import('./shooter').then((m) => (c) => new m.ShooterGame(c, 'heg')),
   duell: () => import('./duel').then((m) => (c) => new m.DuelGame(c)),
+  stille: () => import('./stealth').then((m) => (c) => new m.StealthGame(c)),
 };
 const ready: Partial<Record<MiniKind, Factory>> = {};
 const loading: Partial<Record<MiniKind, Promise<Factory>>> = {};
@@ -249,7 +252,7 @@ function allowTurn(on: boolean): void {
 }
 
 /** Spiele, die sich auch quer spielen lassen */
-const turnable = (kind: MiniKind) => combat(kind) || kind === 'duell';
+const turnable = (kind: MiniKind) => combat(kind) || kind === 'duell' || kind === 'stille';
 const combat = (kind: MiniKind) => kind === 'pirates' || kind === 'xenon' || kind === 'khaak' || kind === 'heg';
 
 /**
@@ -575,7 +578,7 @@ function rulesBox(r: Rules | undefined, kind: string, mode: Mode, open: boolean,
   return `<details class="mg-rules"${open ? ' open' : ''}><summary>Wertung: Sterne und Punkte</summary>
     <div class="mg-rule-list">${r.stars.map((t, i) => `<div>${STARS(i + 1)}<span>${esc(t)}</span></div>`).join('')}</div>
     <small>Punkte</small><ul>${r.points.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-    <p class="mg-rule-note">Jeder Stern bringt ${factor === 2 ? '2 Modteile' : '1 Modteil'}. ${mission ? 'Die Sterne zählen für den Einsatz; Stufe 4 und 5 schaltest du im Geleitschutz frei.' : kind === 'duell' ? 'Alle Stufen sind offen.' : mode === 'normal' ? `Die besten Sterne je Stufe zählen für die nächsten Stufen – bisher ${have} ★${next ? `, ${next}` : ''}.` : 'Punkte zählen für den Rekord.'}</p></details>`;
+    <p class="mg-rule-note">Jeder Stern bringt ${factor === 2 ? '2 Modteile' : '1 Modteil'}. ${mission ? 'Die Sterne zählen für den Einsatz; Stufe 4 und 5 schaltest du im Geleitschutz frei.' : kind === 'duell' || kind === 'stille' ? 'Alle Stufen sind offen.' : mode === 'normal' ? `Die besten Sterne je Stufe zählen für die nächsten Stufen – bisher ${have} ★${next ? `, ${next}` : ''}.` : 'Punkte zählen für den Rekord.'}</p></details>`;
 }
 
 /** Auswertung: welche Sterne erreicht sind (mit deinem Wert) und woraus sich die Punkte zusammensetzen */

@@ -57,6 +57,7 @@ const ART: Record<string, { bg: string; sprite?: string; art?: string }> = {
   khaak: { bg: 'asteroidenstrom-dunkel', sprite: 'khaak-jaeger-ki' },
   heg: { bg: 'planet-blau', sprite: 'heg-fregatte-ki' },
   duell: { bg: 'finsternis', sprite: 'heg-korvette-ki' },
+  stille: { bg: 'asteroidenstrom-dunkel', sprite: 'split-sturmfregatte-ki' },
 };
 
 export function menuArt(key: string): MenuArt | null {

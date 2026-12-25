@@ -61,6 +61,8 @@ import { today, unlocked } from '../minigames/records';
 import { flight, logFlight } from '../minigames/logbook';
 import { parseKey, type Flugbuch } from './logbookView';
 import { QUESTS } from '../minigames/duelQuests';
+import { setStealthShip } from '../minigames/stealthPick';
+import type { HeavyId } from '../minigames/stealthSim';
 import { initLooks, setPaint, type PaintId } from '../render/shipLook';
 import type { Mission } from '../minigames/missions';
 import { setShipArt, shipArt, type FighterKind, type ShipArt } from '../render/shipArt';
@@ -1827,6 +1829,7 @@ function onClick(e: MouseEvent): void {
         openMinigame('duell', { level }, () => refresh(), true);
       } break;
       case 'duel-ship': if (ui.modal?.type === 'duelHangar') { setDuelShip(d.id as DuelShipId); ui.modal = { ...ui.modal, slot: undefined, prev: undefined }; sfx.dock(); refresh(); } break;
+      case 'stille-ship': setStealthShip(d.id as HeavyId); sfx.dock(); refresh(); break;
       case 'duel-scene': setDuelScene(d.id as Scene); sfx.tick(); refresh(); break;
       case 'duel-wing': setDuelWing(Number(d.n)); sfx.tick(); refresh(); break;
       case 'duel-film': setFilmOff(d.n !== '1'); sfx.tick(); refresh(); break;

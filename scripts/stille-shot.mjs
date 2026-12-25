@@ -1,0 +1,19 @@
+// Stille Fahrt: node scripts/stille-shot.mjs <ordner>  – vom Menü bis zum Endbildschirm: Befehle antippen, Strecke zeichnen, Scan, Bericht
+import { chromium } from 'playwright'; import { distUrl } from './serve.mjs';
+const out = process.argv[2] ?? '.', b = await chromium.launch(), url = await distUrl(process.env.DIST), err = []; const ok = (q, t) => { if (!q) err.push(t); console.log(q ? 'ok  ' : 'FEHLT', t); };
+const c = await b.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); p.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && err.push(m.text()));
+await p.goto(url); await p.waitForFunction(() => window.__game, null, { timeout: 60000 });
+await p.evaluate(() => { const g = window.__game; g.ui.modal = { type: 'minigames', tab: 'combat' }; g.refresh(); }); const shot = (n) => p.waitForTimeout(350).then(() => p.screenshot({ path: `${out}/st-${n}.png` }));
+await p.click('#modal .sim-stille'); await p.click('#modal [data-act="stille-ship"][data-id="sturmfregatte"]'); await p.waitForTimeout(300); await shot('menue');
+await p.click('#modal .sim-start'); await p.waitForSelector('[data-mg="start"]'); await p.click('[data-mg="start"]'); await p.waitForFunction(() => window.__mg?.game?.sim, null, { timeout: 30000 }); await p.waitForTimeout(1500); await shot('beginn');
+const st = (f) => p.evaluate(`(() => { const g = window.__mg.game, s = g.sim; ${f} })()`);
+await p.touchscreen.tap(120, 300); ok(await st('return !!s.p.to && s.p.lever === 1'), 'Antippen befiehlt Kurs und Schleichfahrt');
+// Strecke vom Schiff aus ziehen
+const [sx, sy] = await st('g.follow = true; g.cx = s.p.x; g.cy = s.p.y; return g.toScreen(s.p.x, s.p.y)'); await p.mouse.move(sx, sy); await st(`g.pointerDown(7, ${sx}, ${sy}); for (let i = 1; i < 14; i++) g.pointerMove(7, ${sx} - i * 9, ${sy} - Math.sin(i / 3) * 70); g.pointerUp(7, ${sx} - 126, ${sy} - 60); return 1`); ok(await st('return s.p.route.length > 4'), 'Gezogene Linie wird zur Strecke');
+await st('g.lever(2); g.speed = 10; return 1'); await p.waitForTimeout(3500); await shot('fahrt'); ok(await st('return s.t > 15 && Math.hypot(s.p.vx, s.p.vy) > 20'), 'Schiff fährt, Zeitraffer läuft');
+// Lage bauen: Versorger tankt, Wachboot sucht, alles erkannt
+await st('while (s.target.mood !== "tankt" && s.t < 900) { s.p.lever = 0; s.p.thr = 0; s.update(0.1); s.events.length = 0; } const a = Math.atan2(-s.meet.y, -s.meet.x); s.p.x = s.meet.x + Math.cos(a) * 9000; s.p.y = s.meet.y + Math.sin(a) * 9000; s.p.vx = s.p.vy = 0; s.p.to = null; s.p.route = []; g.radio = null; g.queue = []; g.speed = 1; g.follow = true; g.cx = s.p.x; g.cy = s.p.y; g.zGo = g.z = 0.017; s.scanCd = 0; g.scan(); return 1'); await p.waitForTimeout(1300); await shot('scan');
+ok(await st('return s.contacts.get(0)?.k >= 3'), 'Scan erkennt die Senkblei');
+await st('s.alarm = null; s.alarms = 0; for (const q of s.foes) { q.aware = 0; if (q.kind === "streife") { q.x = s.p.x + 20000; q.mood = "runde"; } } s.target.mood = "tankt"; s.scanLoud = 0; const a = Math.atan2(-s.meet.y, -s.meet.x); s.p.x = s.target.x + Math.cos(a) * 3300; s.p.y = s.target.y + Math.sin(a) * 3300; s.p.lever = 0; s.p.thr = 0; g.sel = 0; g.cx = s.p.x; g.cy = s.p.y; g.zGo = g.z = 0.055; g.radio = null; g.queue = []; return 1'); await p.waitForTimeout(1200); await shot('nah'); ok(await st('return s.canStrike'), 'Feuerposition erkannt');
+await st('g.fire(); return 1'); await p.waitForTimeout(4300); await shot("salve"); await p.waitForSelector('.mg-card.end', { timeout: 20000 }); ok((await p.locator('.mg-card.end').innerText()).includes('Die erste Salve sitzt'), 'Auswertung nach der Salve'); await shot('ende');
+console.log(err.length ? `FEHLER: ${err.join(' | ')}` : 'alles in Ordnung'); await b.close(); process.exit(err.length ? 1 : 0);

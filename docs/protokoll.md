@@ -63,6 +63,21 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-25 – „Stille Fahrt“, Schritt 1: Suchen und Anschleichen
+**Was:** Neuer Modus im Simulator. Man kommandiert ein schweres Schiff (Dragon, Cobra, Waran, Klapperschlange) in einem Raum von 50 Kilometern:
+Kurs antippen oder Strecke zeichnen, vier Fahrstufen, Scan, drei Sonden, Zeitraffer. Ein Ring zeigt, wie weit man zu bemerken ist. Ziel
+ist, unbemerkt auf Kanonenreichweite an die Senkblei heranzukommen. Dann fliegt die erste Salve, zu sehen im Fernrohrbild.
+**Warum:** Wunsch des Nutzers nach einem Modus wie Falling Frontier: suchen, anschleichen, große Entfernungen, langsam und schwer. Während
+des Baus kam dazu: kommandieren statt selbst steuern. Der geplante Übergang ins Schwere Gefecht mit Sticks ist deshalb entfallen.
+**Weg:** Regeln ohne Bild in `stealthSim.ts`, Bild und Befehle in `stealth.ts`. Alle folgen derselben Regel: Wer im Ring eines Schiffs ist und
+freie Sicht hat, bemerkt es. Zwei Testspieler (`tests/stealthBot.ts`), einer schleicht, einer stürmt los. Gemessen und geändert:
+Streifen ließen einen nach dem ersten Echo nie wieder los (über 900 Alarme in 16 Runden), jetzt wirft ein kaltes Schiff nur halb so weit
+ein Echo; die still liegende Senkblei war praktisch nicht zu erkennen, jetzt hört man beim Betanken die Pumpen; schwere Schiffe waren zu
+laut, dafür schießen sie weiter. Stand: Schleicher auf Stufe 1 in 5 (Klapperschlange) bis 16 (Dragon) von 20 Runden, Stürmer fast nie.
+Verworfen: das Bild „Finsternis“ als Himmel, weil seine Asteroiden wie echte Felder aussahen.
+**Gelernt:** Bei Schleichspielen zuerst prüfen, ob man nach dem Entdecken wieder entkommen kann.
+**Offen:** Ob es Spaß macht, entscheidet der Nutzer am Gerät. Danach Fernkampf mit Befehlen, dann mehrere Schiffe.
+
 ## 2026-12-25 – Gegnerische Türme feuern durchgehend und weiter, Geschosse bleiben langsam
 **Was:** Die Türme der Gegner schießen jetzt das ganze Gefecht hindurch und so weit wie die eigenen, Breitseiten kommen auch aus
 größerer Entfernung. Gegen große Schiffe feuert jeder ihrer Türme zweimal. Das höhere Geschosstempo vom selben Tag ist wieder weg.

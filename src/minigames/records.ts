@@ -72,7 +72,7 @@ export const UNLOCK: Record<Level, number> = { 1: 0, 2: 0, 3: 0, 4: 6, 5: 10 };
 
 export function unlocked(kind: string, level: Level): boolean {
   // Prototyp: alle Stufen offen, damit sich jede gleich ausprobieren lässt
-  if (kind === 'duell') return true;
+  if (kind === 'duell' || kind === 'stille') return true;
   return totalStars(kind) >= UNLOCK[level];
 }
 
