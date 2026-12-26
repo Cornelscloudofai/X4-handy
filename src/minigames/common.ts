@@ -23,7 +23,7 @@ export interface Goal extends GoalDef { done: boolean }
 
 export interface StilleCfg {
   mission: import('./stille/missions').MissionId; squad: import('./stille/ships').OwnId[];
-  /** Feldzug: Schiffe mit Schäden und Ausbauten, Lage, wohin das Ergebnis geht */ feldzug?: import('./stille/feldzug').FzStart;
+  /** Feldzug: Schiffe mit Schäden und Ausbauten, Lage, wohin das Ergebnis geht */ feldzug?: import('./stille/feldzug').FzStart; /** gespeicherter Einsatz, der weitergeht */ weiter?: import('./stille/weiter').Weiter;
   /** aus dem großen Spiel: echte Schiffe mit Namen und Hülle, Gegner, wohin die Folgen gehen */
   lage?: { names: string[]; hulls: number[]; foe: { cls: 'korvette' | 'fregatte'; name: string; hull: number; scars: import('./duelSim').SysId[] }; guards: number; sky: import('./stille/missions').SkyId; place: string; after: (ships: { hull: number; lost: boolean }[]) => [string, string][] };
 }
@@ -171,6 +171,11 @@ export interface MiniGame {
   dispose?(): void;
   /** eigene Startkarte statt der üblichen (muss Knöpfe mit data-mg="start" und "quit" enthalten) */
   introHtml?(): string;
+  /** eigene Einstellungen im Pausenmenü, eigene Knöpfe auf der Auswertung */
+  pauseHtml?(): string;
+  endHtml?(): string;
+  /** Das laufende Spiel ist gespeichert und kann später weitergehen (Knopf im Pausenmenü) */
+  readonly later?: boolean;
   /** Bildschirmfoto für „Feedback geben“, wenn das Spiel mehr als die übergebene Fläche zeichnet */
   shot?(canvas: HTMLCanvasElement): HTMLCanvasElement;
   /** letzte Funksprüche (Pausenmenü: nachlesen und Größe einstellen) */

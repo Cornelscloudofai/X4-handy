@@ -16,7 +16,7 @@ export interface Feldzug {
   v: 1; seed: number; level: Level; day: number; /** nächster Einsatz: 0 … 5, 6 = alles vorbei */ at: number; ships: FzShip[]; parts: number; uids: number; stars: (number | null)[]; log: { day: number; text: string }[]; /** was bisher geschah und später zählt */ f: Partial<Record<'gehoert' | 'senkFlucht' | 'fahrplan' | 'versorger' | 'kante' | 'verraten' | 'spulen' | 'rohr' | 'normteile' | 'geborgen', number>>; hunts: number; tries: number; talk: Line[]; end: '' | 'gewonnen' | 'verloren';
 }
 /** gewählte Schiffe und Lage eines Einsatzes, für das Spiel */
-export interface FzStart { ships: FzShip[]; extra: Verstaerkung[]; hear: number; dock: number; xl: number; wings: number; senk: number; plan: boolean; kante: boolean; brief: Line[]; place?: string; done: (r: FzReport) => [string, string][] }
+export interface FzStart { /** Kennungen der Schiffe, für die Rückmeldung nach dem Fortsetzen */ uids: number[]; ships: FzShip[]; extra: Verstaerkung[]; hear: number; dock: number; xl: number; wings: number; senk: number; plan: boolean; kante: boolean; brief: Line[]; place?: string; done: (r: FzReport) => [string, string][] }
 export interface FzReport { win: boolean; how: string; stars: number; alarms: number; time: number; ships: { hull: number; torps: number; lost: boolean; kills: string[] }[]; beaten: { cls: string; name: string; how: string }[]; flags: Record<string, number>; saved: boolean }
 
 export const UPS: Record<UpId, { name: string; text: string; cost: number; /** halber Preis, wenn das erbeutet wurde */ loot?: 'rohr' | 'normteile' }> = {
@@ -79,7 +79,7 @@ const talkFor = (z: Feldzug, id: MissionId): Line[] => {
 };
 export function startOf(z: Feldzug, id: MissionId, uids: number[], done: FzStart['done']): FzStart {
   const f = z.f, d = delay(z), base: Verstaerkung[] = id === 'jagd' ? [] : (['korvette', 'wachboot', 'fregatte'] as const).slice(0, d.extra), near = id === 'versorger' || id === 'geleitzug';
-  return { ships: uids.map((u) => z.ships.find((s) => s.uid === u)!).filter(Boolean), extra: base, hear: (near ? (f.gehoert === 1 ? 0.88 : f.gehoert === -1 ? 1.14 : 1) : 1) * (id === 'heimweg' && f.verraten ? 1.12 : 1), dock: id === 'urmeter' ? (f.kante ? 30 : 0) - (f.verraten ? 20 : 0) : 0, xl: id === 'urmeter' ? ((f.versorger ?? 1) >= 3 ? 1.6 : f.versorger === 2 ? 1.2 : 1) : 1, wings: id === 'urmeter' && (f.versorger ?? 1) < 2 ? 1 : 0, senk: id === 'urmeter' && f.senkFlucht ? 0.85 : 0, plan: id === 'geleitzug' && !!f.fahrplan, kante: id === 'urmeter' && !!f.kante, brief: talkFor(z, id), done };
+  return { uids: [...uids], ships: uids.map((u) => z.ships.find((s) => s.uid === u)!).filter(Boolean), extra: base, hear: (near ? (f.gehoert === 1 ? 0.88 : f.gehoert === -1 ? 1.14 : 1) : 1) * (id === 'heimweg' && f.verraten ? 1.12 : 1), dock: id === 'urmeter' ? (f.kante ? 30 : 0) - (f.verraten ? 20 : 0) : 0, xl: id === 'urmeter' ? ((f.versorger ?? 1) >= 3 ? 1.6 : f.versorger === 2 ? 1.2 : 1) : 1, wings: id === 'urmeter' && (f.versorger ?? 1) < 2 ? 1 : 0, senk: id === 'urmeter' && f.senkFlucht ? 0.85 : 0, plan: id === 'geleitzug' && !!f.fahrplan, kante: id === 'urmeter' && !!f.kante, brief: talkFor(z, id), done };
 }
 /** Feldzug-Lage auf den fertig aufgebauten Einsatz anwenden */
 export function equip(s: Sim, z: FzStart, seed: number): void {

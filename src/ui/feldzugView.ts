@@ -9,7 +9,8 @@ import { WHO, portrait } from '../minigames/stille/who';
 import { esc } from './dom';
 import { icon } from './icons';
 import { shipPic } from './logbookView';
-import { LEVEL_TEXT, stillePic } from './stilleView';
+import { dropWeiter, weiter, type Slot } from '../minigames/stille/weiter';
+import { LEVEL_TEXT, resumeBox, stillePic } from './stilleView';
 
 const act = (a: string, data: Record<string, string | number> = {}): string => `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(String(v))}"`).join('');
 const st: { level: Level; start: OwnId[]; pick: number[]; key: string; open: number | null; build: boolean; stop: boolean; log: boolean } = { level: 2, start: ['sturmfregatte', 'cobra'], pick: [], key: '', open: null, build: false, stop: false, log: false };
@@ -24,11 +25,18 @@ function crew(z: Feldzug, id: MissionId): number[] {
   const k = `${z.seed}|${z.day}|${z.at}|${z.ships.length}|${id}`, n = slots(id), ok = z.ships.filter((s) => s.hull >= 0.15); if (st.key !== k) { st.key = k; st.pick = [...ok].sort((a, b) => tuned(b).hull * b.hull - tuned(a).hull * a.hull).slice(0, n).map((s) => s.uid); } st.pick = st.pick.filter((u) => ok.some((s) => s.uid === u)).slice(0, n); if (!st.pick.length && ok.length) st.pick = [ok[0].uid]; return st.pick;
 }
 
+/** angefangenen Einsatz fortsetzen oder beenden. Im Feldzug zählt das Beenden als Abbruch, mit den Folgen eines gescheiterten Einsatzes */
+export function resumeAct(a: string, k: Slot, play: (o: MiniOpts) => void): void {
+  const w = weiter(k); if (!w) return; const z = k === 'feldzug' ? feldzug() : null; if (k === 'feldzug' && (!z || z.end || !w.feld)) { dropWeiter(k); return; }
+  if (a === 'stille-weiter') { play({ level: w.level, seed: w.seed, stille: { mission: w.mission, squad: w.squad, weiter: w, ...(z && w.feld ? { feldzug: { ...w.feld, done: (r) => { const L = settle(z, w.mission, w.feld!.uids, r); saveFeldzug(z); return L; } } } : {}) } }); return; }
+  dropWeiter(k); if (z && w.feld) { settle(z, w.mission, w.feld.uids, { win: false, how: 'abgebrochen', stars: 0, alarms: 0, time: w.t, ships: w.own, beaten: [], flags: {}, saved: false }); saveFeldzug(z); }
+}
+
 /** Aktionen der Seite; play startet das Spiel */
 export function feldzugAct(a: string, d: DOMStringMap, play: (o: MiniOpts) => void): void {
   if (a === 'fz-view') { setStilleView(d.v === 'einzeln' ? 'einzeln' : 'feldzug'); return; } if (a === 'fz-level') { st.level = Number(d.level) as Level; return; }
   if (a === 'fz-first') { const id = d.id as OwnId; st.start = st.start.includes(id) ? st.start.filter((q) => q !== id) : [...st.start, id].slice(-2); return; } if (a === 'fz-new') { if (st.start.length === 2) saveFeldzug(newFeldzug(st.level, st.start, Math.floor(Math.random() * 1e9))); st.stop = false; st.open = null; return; }
-  const z = feldzug(); if (!z) return; if (a === 'fz-stop') { if (st.stop || z.end) { saveFeldzug(null); st.stop = false; } else st.stop = true; return; } if (a === 'fz-keep') { st.stop = false; return; } if (a === 'fz-log') { st.log = !st.log; return; } if (z.end) return;
+  const z = feldzug(); if (!z) return; if (a === 'fz-stop') { if (st.stop || z.end) { saveFeldzug(null); dropWeiter('feldzug'); st.stop = false; } else st.stop = true; return; } if (a === 'fz-keep') { st.stop = false; return; } if (a === 'fz-log') { st.log = !st.log; return; } if (z.end || weiter('feldzug')) return;
   if (a === 'fz-open') { st.open = st.open === Number(d.uid) ? null : Number(d.uid); return; } if (a === 'fz-build') { if (d.id) { if (buildShip(z, d.id as OwnId)) st.build = false; } else st.build = !st.build; } if (a === 'fz-buy') buyUp(z, Number(d.uid), d.id as UpId); if (a === 'fz-rest') { restDay(z); z.log.push({ day: z.day, text: 'Ein Tag im Dock.' }); z.talk = []; }
   if (a === 'fz-pick') { const u = Number(d.uid), n = slots(nextId(z)); crew(z, nextId(z)); st.pick = st.pick.includes(u) ? (st.pick.length > 1 ? st.pick.filter((q) => q !== u) : st.pick) : [...st.pick, u].slice(-n); return; }
   if (a === 'fz-go' || a === 'fz-hunt') { const id: MissionId = a === 'fz-hunt' ? 'jagd' : nextId(z), U = [...crew(z, nextId(z))]; if (!U.length) return; st.open = null; st.build = false; const S = startOf(z, id, U, (r) => { const L = settle(z, id, U, r); saveFeldzug(z); return L; }); play({ level: a === 'fz-hunt' ? (Math.max(1, z.level - 1) as Level) : z.level, stille: { mission: id, squad: S.ships.map((s) => s.id), feldzug: S } }); return; }
@@ -59,8 +67,10 @@ function ended(z: Feldzug): string {
   return `<div class="fz-hero"><img src="${stillePic('urmeter')}" alt=""><div><small>Feldzug · Stufe ${z.level}</small><b>${won ? 'Die Urmeter ist besiegt' : 'Die Urmeter ist ausgelaufen'}</b><p>${won ? `Nach ${days(z.day - 1)}, mit ${fzStars(z)} von 18 Sternen.` : `Nach ${days(z.day - 1)}. ${fzStars(z)} von 18 Sternen.`}</p></div></div>${talk(L)}${way(z)}
     <div class="section"><div class="sl-cells"><div><small>Schiffe übrig</small><b>${n}</b></div><div><small>Besiegt</small><b>${K}</b></div><div><small>Tage</small><b>${z.day - 1}</b></div></div></div>${book(z)}<button class="btn primary sim-start" ${act('fz-stop')}>${icon('play', 18)}Neuer Feldzug</button>`;
 }
+/** solange ein Einsatz läuft, ruht der Rest des Feldzugs */
+const running = (z: Feldzug): string => `${resumeBox('feldzug', 'Einsatz abbrechen', 'Abbrechen zählt wie ein gescheiterter Einsatz.')}${way(z)}${book(z)}`;
 export function feldzugHtml(): string {
-  const z = feldzug(); if (!z) return fresh(); if (z.end) return ended(z); const id = nextId(z), M = missionOf(id), P = crew(z, id), n = slots(id), d = delay(z), O = outlook(z, id), hurt = z.ships.some((s) => s.hull < 0.995 || s.torps < maxTorps(s)), time = d.next >= 90 ? 'Mehr Verstärkung kommt nicht mehr.' : d.next <= 1 ? 'Danach wartet dort ein weiteres Schiff der Hegemonie.' : `Noch ${days(d.next - 1)} Luft, bis Verstärkung eintrifft.`;
+  const z = feldzug(); if (!z) return fresh(); if (z.end) return ended(z); if (weiter('feldzug')) return running(z); const id = nextId(z), M = missionOf(id), P = crew(z, id), n = slots(id), d = delay(z), O = outlook(z, id), hurt = z.ships.some((s) => s.hull < 0.995 || s.torps < maxTorps(s)), time = d.next >= 90 ? 'Mehr Verstärkung kommt nicht mehr.' : d.next <= 1 ? 'Danach wartet dort ein weiteres Schiff der Hegemonie.' : `Noch ${days(d.next - 1)} Luft, bis Verstärkung eintrifft.`;
   return `<div class="fz-hero"><img src="${stillePic(id)}" alt=""><div><small>Feldzug · Stufe ${z.level}</small><b>Tag ${z.day}</b><p>${z.day < END ? `Die Urmeter ist an Tag ${END} fertig ausgerüstet.` : 'Die Urmeter ist fertig ausgerüstet und wartet auf den Befehl zum Auslaufen.'}</p></div><strong>${z.parts}<small>Teile</small></strong></div>${talk(z.talk)}${way(z)}
     <div class="section fz-next"><h3>Einsatz ${z.at + 1}: ${esc(M.name)}</h3><p class="sl-goal">${icon('target', 18)}<span>${esc(M.goal)}</span></p><p class="small muted">${esc(M.teaser)}</p>${O.length ? `<ul class="fz-out">${O.map((o) => `<li class="${o.good ? 'gut' : 'schlecht'}">${esc(o.text)}</li>`).join('')}</ul>` : ''}</div>
     <div class="section"><h3>Deine Schiffe</h3><p class="small muted">Antippen: fährt mit oder bleibt im Dock. Für diesen Einsatz höchstens ${n}. Mehr Schiffe schießen mehr, sind aber leichter zu bemerken. Wer im Dock bleibt, wird in der Zeit repariert.</p><div class="fz-fleet">${z.ships.map((s) => shipCard(z, s, P.includes(s.uid), n)).join('')}</div></div>

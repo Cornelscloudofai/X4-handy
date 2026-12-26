@@ -25,11 +25,14 @@ export type Sec = 0 | 1 | 2 | 3;
 export const SEC = ['Bug', 'Steuerbord', 'Heck', 'Backbord'] as const;
 export type Mood = 'runde' | 'wache' | 'folgt' | 'faehrt' | 'tankt' | 'horcht' | 'sucht' | 'kampf' | 'flucht' | 'liegt' | 'dock' | 'anflug' | 'zurueck' | 'ergeben';
 export interface P2 { x: number; y: number }
+/** Wegpunkt; mit Kennung n trägt er Befehle, die beim Erreichen gelten: Fahrstufe, klar zum Gefecht, Torpedos, gemeinsam losschlagen (Ziel) */
+export interface Way extends P2 { n?: number; lever?: Lever; war?: boolean; torp?: boolean; schlag?: number }
+export type Tell = 'lever' | 'war' | 'torp' | 'schlag' | 'weg';
 export interface Part4 { hp: number; max: number; out: boolean }
-export interface MountS { ang: number; cd: number; left: number; gap: number; rec: number; goal: number }
+export interface MountS { /** abgerissen, bleibt es bis zum Ende des Einsatzes */ off?: boolean; ang: number; cd: number; left: number; gap: number; rec: number; goal: number }
 export interface Unit {
   id: number; cls: Class4; side: Side; name: string; /** weiblich (die Senkblei) oder männlich (der Waran) */ fem: boolean;
-  x: number; y: number; vx: number; vy: number; ang: number; lever: Lever; /** Antrieb läuft hoch und aus (0 … 1) */ thr: number; to: P2 | null; route: P2[];
+  x: number; y: number; vx: number; vy: number; ang: number; lever: Lever; /** Antrieb läuft hoch und aus (0 … 1) */ thr: number; to: Way | null; route: Way[]; /** wartet am Wegpunkt auf den gemeinsamen Schlag gegen dieses Ziel; danach: wann Torpedos und Geschütze an der Reihe sind */ post: number | null; due: { torp: number; gun: number; tgt: number } | null;
   hull: number; hullMax: number; shield: number[]; shMax: number; /** Sekunden seit dem letzten Treffer je Seite */ calm: number[]; sys: Partial<Record<SysId, Part4>>; fires: number; fireT: number;
   /** Gefechtsbereit: Schilde und Geschütze unter Strom (befohlen; 0 … 1 wie weit) */ battle: boolean; ready: number; boost: boolean;
   energy: Energy; man: Man; dist: number; fire: boolean; use: { bug: boolean; tur: boolean }; target: number | null; aim: SysId | null; focus: SysId | 'feuer' | null;
@@ -62,6 +65,7 @@ export type SEvent =
   | { t: 'schildweg'; id: number; sec: Sec } | { t: 'ausfall'; id: number; sys: SysId } | { t: 'heil'; id: number; sys: SysId } | { t: 'feuer'; id: number } | { t: 'geloescht'; id: number }
   | { t: 'felsen'; x: number; y: number; big: number } | { t: 'torpstart'; id: number; n: number } | { t: 'torpwarn'; id: number } | { t: 'torptot'; x: number; y: number } | { t: 'boom'; x: number; y: number; big: number }
   | { t: 'neuziel'; id: number; to: number } | { t: 'tot'; id: number; x: number; y: number } | { t: 'ergeben'; id: number } | { t: 'flucht'; id: number } | { t: 'weg'; id: number } | { t: 'start'; id: number } | { t: 'bomber'; id: number; n: number }
+  | { t: 'abriss'; id: number; i: number } | { t: 'platz'; id: number; left: number } | { t: 'schlag'; sec: number; ids: number[]; tgt: number; found: boolean } | { t: 'punkt'; id: number; torp: boolean; miss: boolean }
   | { t: 'funk'; who: Who; text: string; hot?: boolean } | { t: 'frage'; q: Question } | { t: 'sprung'; x: number; y: number; id: number } | { t: 'ziel'; text: string } | { t: 'ende'; win: boolean };
 
 export const SIGHT = 2300, SCAN_R = 24000, SCAN_CD = 45, SCAN_LOUD = 8, WAVE_V = 7000, PING_R = 7000, COLD = 0.5, READY_T = 7, BEEP_R = 14000;
@@ -106,7 +110,7 @@ export class Sim {
     const c = CLASSES[id], k = side === 'heg' ? this.LV.hp : 1, hp = c.hull * k, sys: Unit['sys'] = {};
     for (const s of Object.keys(c.at) as SysId[]) sys[s] = { hp: c.sysHp * k, max: c.sysHp * k, out: false };
     const sm = c.shield * k, u: Unit = {
-      id: this.ids++, cls: c, side, name, fem: true, x, y, vx: 0, vy: 0, ang: this.r() * 6.28, lever: 0, thr: 0, to: null, route: [], hull: hp, hullMax: hp, shield: [0, 0, 0, 0].map(() => (side === 'own' ? 0 : sm * 0.3)), shMax: sm, calm: [99, 99, 99, 99], sys, fires: 0, fireT: 0,
+      id: this.ids++, cls: c, side, name, fem: true, x, y, vx: 0, vy: 0, ang: this.r() * 6.28, lever: 0, thr: 0, to: null, route: [], post: null, due: null, hull: hp, hullMax: hp, shield: [0, 0, 0, 0].map(() => (side === 'own' ? 0 : sm * 0.3)), shMax: sm, calm: [99, 99, 99, 99], sys, fires: 0, fireT: 0,
       battle: false, ready: 0, boost: false, energy: 'gleich', man: 'kurs', dist: c.pref, fire: true, use: { bug: true, tur: true }, target: null, aim: null, focus: null,
       mounts: c.mounts.map((m) => ({ ang: m.c * 0.7, cd: this.r() * GUNS4[m.size].reload, left: 0, gap: 0, rec: 0, goal: m.c * 0.7 })), bow: { cd: 1, left: 0, gap: 0, n: 0 }, torps: c.torps, torpCd: 0, turnDir: this.r() < 0.5 ? 1 : -1,
       scanCd: 0, scanLoud: 0, bang: 0, flash: 0, ping: this.LV.ping * (0.35 + this.r() * 0.65), knock: 0, mood: 'liegt', role: 'liegt', t: 0, loop: [], leg: 0, leader: null, slot: { x: 0, y: 0 }, aw: new Map(), hears: new Set(), n: id === 'staffel' ? 4 : 1, home: null,
@@ -196,11 +200,44 @@ export class Sim {
   /** gezeichnete Strecke entlang */
   follow(us: Unit[], pts: P2[]): void { if (!pts.length) return; const m = mid(us); this.together(us); for (const u of us) { const L = pts.map((q) => this.at(q.x + clamp((u.x - m.x) * 0.7, -1800, 1800), q.y + clamp((u.y - m.y) * 0.7, -1800, 1800))); u.to = L[0]; u.route = L.slice(1); u.man = 'kurs'; } }
   /** mehrere Schiffe mit demselben Kurs fahren so schnell wie das langsamste */
-  private together(us: Unit[]): void { const v = us.length > 1 ? Math.min(...us.map((u) => this.vmax(u))) : 1e9; for (const u of us) u.pace = v; }
-  halt(us: Unit[]): void { for (const u of us) { u.to = null; u.route = []; u.man = 'kurs'; } }
+  private together(us: Unit[]): void { this.leave(us); const v = us.length > 1 ? Math.min(...us.map((u) => this.vmax(u))) : 1e9; for (const u of us) u.pace = v; }
+  /** wartet nicht länger auf den gemeinsamen Schlag */
+  private leave(us: Unit[]): void { for (const u of us) { u.post = null; u.due = null; } }
+  // ---- Wegpunkte mit Befehlen ----
+  legs(u: Unit): Way[] { return u.to ? [u.to, ...u.route] : []; }
+  /** Punkt auf Abschnitt i der Strecke setzen (Anteil f; 1 = der Punkt am Ende des Abschnitts). Gibt seine Kennung zurück */
+  mark(us: Unit[], i: number, f: number): number { const n = ++this.wayN; for (const u of us) { const L = this.legs(u), b = L[i]; if (!b) continue; if (f >= 1) { b.n = n; continue; } const a = i ? L[i - 1] : u; L.splice(i, 0, { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, n }); u.to = L.shift()!; u.route = L; } return n; }
+  private wayN = 0;
+  wayOf(u: Unit, n: number): Way | undefined { return this.legs(u).find((w) => w.n === n); }
+  /** Befehl für einen Wegpunkt; noch einmal derselbe nimmt ihn zurück */
+  tell(us: Unit[], n: number, k: Tell, v: number): void {
+    const P = us.map((u) => [u, this.wayOf(u, n)] as const).filter((q): q is readonly [Unit, Way] => !!q[1]), W = P[0]?.[1]; if (!W) return; const on = k === 'lever' ? W.lever !== v : k === 'war' ? !W.war : k === 'torp' ? !W.torp : W.schlag == null;
+    for (const [u, w] of P) { if (k === 'weg') { delete w.n; delete w.lever; delete w.war; delete w.torp; delete w.schlag; } else if (k === 'lever') { if (on) w.lever = v as Lever; else delete w.lever; } else if (!armed(u)) continue; else if (k === 'schlag') { if (on) { w.schlag = v; const i = u.route.indexOf(w); if (u.to === w) u.route = []; else u.route.length = i + 1; } else delete w.schlag; } else if (on) w[k] = true; else delete w[k]; }
+  }
+  /** Schiffe, die noch zu ihrem Platz für den gemeinsamen Schlag unterwegs sind */
+  get coming(): Unit[] { return this.own.filter((u) => u.post == null && this.legs(u).some((w) => w.schlag != null)); }
+  get posted(): Unit[] { return this.own.filter((u) => u.post != null); }
+  /** ein Schiff erreicht einen Wegpunkt mit Befehlen */
+  private reached(u: Unit, w: Way): void {
+    const { lever, war, torp, schlag } = w; delete w.n; delete w.lever; delete w.war; delete w.torp; delete w.schlag; if (lever != null) { u.lever = lever; if (!lever && !u.route.length) u.to = null; } if (war) this.setBattle([u], true);
+    let miss = false; if (torp) { if (u.target == null) u.target = this.prey(u)?.id ?? null; miss = !this.torpedo(u); } if (schlag == null) this.events.push({ t: 'punkt', id: u.id, torp: !!torp, miss }); else { u.post = schlag; const C = this.coming; this.events.push({ t: 'platz', id: u.id, left: C.length }); if (!C.length) this.strikeAll(false); }
+  }
+  /** nächster erkannter Gegner */
+  private prey(u: Unit): Unit | null { let b: Unit | null = null, bd = 1e9; for (const c of this.contacts.values()) { const q = this.get(c.id); if (!q || q.side !== 'heg' || q.dead || q.gone || q.beaten || q.mute || c.k < 2) continue; const d = dist(u, c); if (d < bd) { bd = d; b = q; } } return b; }
+  /** gemeinsam losschlagen: Jeder beginnt so, dass Torpedos und Geschosse aller Schiffe zur selben Zeit einschlagen */
+  strikeAll(found: boolean): void {
+    for (const u of this.coming) { const w = this.legs(u).find((q) => q.schlag != null)!; u.post = w.schlag!; delete w.schlag; delete w.n; } const L: { u: Unit; T: Unit; tt: number; tg: number }[] = [];
+    for (const u of this.posted) { let T = this.get(u.post); u.post = null; if (!T || T.dead || T.gone || T.beaten || !this.contacts.has(T.id)) T = this.prey(u) ?? undefined; if (!T) continue; const c = this.contacts.get(T.id)!, d = dist(u, c), R = this.reach(u), v = u.cls.bow?.v ?? GUNS4[u.cls.mounts[0]?.size ?? 'm'].v; u.target = T.id; const tt = u.torps > 0 && u.torpCd <= 0 && d < TORP.range * 0.8 && c.err < 1500 ? d / TORP.v + (TORP.v - 80) ** 2 / (120 * TORP.v) : 0, tg = READY_T * (1 - u.ready) + Math.max(0, d - R * 0.92) / Math.max(20, this.vmax(u) * 0.8) + Math.min(d, R) / v + 1.5; L.push({ u, T, tt, tg }); }
+    if (!L.length) return; const T0 = Math.max(...L.flatMap((q) => [q.tt, q.tg])); for (const { u, T, tt, tg } of L) u.due = { torp: found || !tt ? (tt ? this.t : 1e9) : this.t + T0 - tt, gun: found ? this.t : this.t + T0 - tg, tgt: T.id }; this.events.push({ t: 'schlag', sec: T0, ids: L.map((q) => q.u.id), tgt: L[0].T.id, found });
+  }
+  private strikes(): void {
+    if (this.posted.some((u) => { const k = this.tracks.get(u.id); return !!k && this.t - k.t < 2; })) this.strikeAll(true);
+    for (const u of this.own) { const D = u.due; if (!D) continue; const T = this.get(D.tgt); if (!T || T.dead || T.gone || T.beaten) { u.due = null; continue; } if (this.t >= D.torp) { D.torp = 1e9; u.target ??= T.id; this.torpedo(u); } if (this.t >= D.gun) { const q = D.torp; this.attack([u], T.id); u.due = q < 1e9 ? { torp: q, gun: 1e9, tgt: T.id } : null; } }
+  }
+  halt(us: Unit[]): void { this.leave(us); for (const u of us) { u.to = null; u.route = []; u.man = 'kurs'; } }
   setBattle(us: Unit[], on: boolean): void { for (const u of us) { if (u.battle === on || !armed(u)) continue; u.battle = on; u.boost = on; u.hold = false; if (!on) { u.man = 'kurs'; u.target = null; } } }
   /** dieses Schiff angreifen: gefechtsbereit machen, passende Haltung einnehmen */
-  attack(us: Unit[], id: number): void { for (const u of us) { if (!armed(u)) continue; u.target = id; u.fire = true; u.hold = false; u.pace = 1e9; if (!u.battle) this.setBattle([u], true); if (u.man !== 'breit' && u.man !== 'heck') this.manoeuvre([u], 'bug'); } }
+  attack(us: Unit[], id: number): void { this.leave(us); for (const u of us) { if (!armed(u)) continue; u.target = id; u.fire = true; u.hold = false; u.pace = 1e9; if (!u.battle) this.setBattle([u], true); if (u.man !== 'breit' && u.man !== 'heck') this.manoeuvre([u], 'bug'); } }
   aimAt(us: Unit[], id: number, s: SysId | null): void { for (const u of us) { u.target = id; u.aim = s; } }
   /** Schilde auf eine Seite umleiten; dieselbe Seite noch einmal oder null: wieder rundum */
   bundle(us: Unit[], sec: Sec | null): void { for (const u of us) { if (!u.shMax || u.over > 0 || u.sys.schild?.out) continue; const n = u.foc === sec ? null : sec; if (n === u.foc) continue; u.foc = n; u.focT = 0; this.events.push({ t: 'buendeln', id: u.id, sec: n }); } }
@@ -219,10 +256,10 @@ export class Sim {
   aimed(u: Unit): Unit | null { let b: Unit | null = null; for (const q of this.units) if (q.charge && !q.dead && q.target === u.id && q.side !== u.side && (!b || (q.charge.at && !b.charge!.at))) b = q; return b; }
   private nearest(u: Unit): Unit | null { let b: Unit | null = null, bd = 12000; for (const q of this.units) { if (q.side === u.side || q.side === 'frei' || q.dead || q.gone || q.beaten || !armed(q)) continue; const d = dist(q, u); if (d < bd) { bd = d; b = q; } } return b; }
   /** anhalten: gegen die Fahrt schieben, bis das Schiff steht */
-  brake(us: Unit[]): void { for (const u of us) { u.to = null; u.route = []; u.man = 'kurs'; if (!u.lever) u.lever = 1; } }
+  brake(us: Unit[]): void { this.leave(us); for (const u of us) { u.to = null; u.route = []; u.man = 'kurs'; if (!u.lever) u.lever = 1; } }
   /** Angriff abbrechen: kein Ziel mehr, bis wieder eines befohlen wird */
-  cease(us: Unit[]): void { for (const u of us) { u.target = null; u.aim = null; u.hold = true; if (u.man !== 'kurs' && u.man !== 'ab') this.halt([u]); } }
-  manoeuvre(us: Unit[], m: Man): void { for (const u of us) { u.man = m; u.pace = 1e9; if (m !== 'kurs') { u.to = null; u.route = []; if (u.lever < 2) u.lever = 2; if (m === 'ab' || m === 'heck') u.lever = 3; } } }
+  cease(us: Unit[]): void { this.leave(us); for (const u of us) { u.target = null; u.aim = null; u.hold = true; if (u.man !== 'kurs' && u.man !== 'ab') this.halt([u]); } }
+  manoeuvre(us: Unit[], m: Man): void { this.leave(us); for (const u of us) { u.man = m; u.pace = 1e9; if (m !== 'kurs') { u.to = null; u.route = []; if (u.lever < 2) u.lever = 2; if (m === 'ab' || m === 'heck') u.lever = 3; } } }
   scan(u: Unit): boolean { if (u.scanCd > 0 || this.outcome || u.dead) return false; u.scanCd = SCAN_CD; u.scanLoud = SCAN_LOUD; this.scans++; this.waves.push({ x: u.x, y: u.y, r: 0, max: SCAN_R, own: true, by: u.id, done: new Set() }); this.events.push({ t: 'scan', id: u.id }); return true; }
   /** Sonde: treibt voraus, fängt Signale auf und sendet selbst keines */
   probe(u: Unit, to?: P2): boolean { if (!this.probesLeft || this.outcome) return false; const g = to ?? u.to, a = g ? Math.atan2(g.y - u.y, g.x - u.x) : u.ang; this.probesLeft--; this.probes.push({ x: u.x, y: u.y, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, t: 0 }); this.events.push({ t: 'sonde', id: u.id }); return true; }
@@ -255,7 +292,7 @@ export class Sim {
     }
     this.apart(dt); this.moveShells(dt); this.moveTorps(dt); this.notice(dt);
     for (const q of this.probes) { q.t += dt; if (q.t < 32) { q.x += q.vx * dt; q.y += q.vy * dt; const M = this.moon; if (M && dist(q, M) < M.r + 100) q.t = 32; } } this.probes = this.probes.filter((q) => q.t < 480);
-    this.moveWaves(dt); this.listen(dt); this.mission.tick(this, dt); this.regie.tick(dt);
+    this.moveWaves(dt); this.listen(dt); this.strikes(); this.mission.tick(this, dt); this.regie.tick(dt);
     if (!this.outcome && !this.units.some((u) => u.side === 'own' && !u.dead && armed(u))) this.end(false, 'verloren');
   }
   private tickUnit(u: Unit, dt: number): void {
@@ -284,7 +321,11 @@ export class Sim {
     const c = u.cls, V = this.vmax(u); if (!c.v) return; u.t += dt;
     if (u.beaten === 'ergeben') { u.thr = Math.max(0, u.thr - dt / 3); const k = Math.min(1, dt / 14); u.vx -= u.vx * k; u.vy -= u.vy * k; u.x += u.vx * dt; u.y += u.vy * dt; return; }
     // Wegpunkt erreicht: ohne anzuhalten zum nächsten
-    if (u.to && u.route.length && dist(u, u.to) < 420 + speedOf(u) * 2) u.to = u.route.shift()!;
+    if (u.to && (u.route.length || u.to.n != null)) {
+      // mit Befehlen gilt ein Punkt auch dann als erreicht, wenn das Schiff ohne Antrieb seitlich daran vorbeitreibt
+      const w = u.to, d = dist(u, w), more = u.route.length > 0, past = w.n != null && !u.lever && d < 2600 && speedOf(u) > 3 && (w.x - u.x) * u.vx + (w.y - u.y) * u.vy < 0;
+      if (past || d < 420 + speedOf(u) * 2) { if (more) u.to = u.route.shift()!; if (w.n != null) this.reached(u, w); }
+    }
     const G = u.man !== 'kurs' ? this.guess(u, u.target) ?? this.menace(u) : null;
     u.thr += clamp(THR[u.lever] - u.thr, -dt / 2.5, dt / 2);
     const acc = (c.v / c.acc) * (u.sys.antrieb?.out ? 0.35 : 1) * EN[u.energy].acc, turn = c.turn * EN[u.energy].turn * (u.sys.antrieb?.out ? 0.45 : 1);
@@ -358,7 +399,7 @@ export class Sim {
     }
     // Türme: erst anfliegende Torpedos, dann das befohlene Ziel, sonst was in Reichweite ist
     for (let i = 0; i < u.mounts.length; i++) {
-      const D = u.cls.mounts[i], m = u.mounts[i], g = GUNS4[D.size], sy = u.sys[D.sys], out = !!sy?.out, trio = D.size === 'xl' && !!u.cls.salvo?.xl; m.cd -= dt / (re * (sy && !out ? 1.5 - 0.5 * (sy.hp / sy.max) : 1)); m.rec = Math.max(0, m.rec - dt * 3); if (!live || out) continue;
+      const D = u.cls.mounts[i], m = u.mounts[i], g = GUNS4[D.size], sy = u.sys[D.sys], out = !!sy?.out, trio = D.size === 'xl' && !!u.cls.salvo?.xl; m.cd -= dt / (re * (sy && !out ? 1.5 - 0.5 * (sy.hp / sy.max) : 1)); m.rec = Math.max(0, m.rec - dt * 3); if (!live || out || m.off) continue;
       const p = spot(u, D.u, D.v); let A: { a: number; pd: number | null; q: number; id: number | null } | null = null;
       if (D.size === 's' || D.size === 'm') { let bd = 2500; for (const k of this.torps) { if (k.side === u.side || k.gone) continue; const e = dist(k, p); if (e < bd) { const L = this.lead({ ...u, x: p.x, y: p.y }, { x: k.x, y: k.y, vx: Math.cos(k.ang) * k.v, vy: Math.sin(k.ang) * k.v }, g.v), a = Math.atan2(L.y - p.y, L.x - p.x); if (Math.abs(wrap(a - u.ang - D.c)) < D.arc + 0.6) { bd = e; A = { a, pd: k.id, q: 0.4, id: null }; } } } }
       if (trio) { const L = u.charge?.at ?? (T ? this.lead(u, T, g.v) : null), a = L ? Math.atan2(L.y - p.y, L.x - p.x) : 0; if (L && Math.abs(wrap(a - u.ang - D.c)) < D.arc) A = { a, pd: null, q: 0.8, id: T?.id ?? u.target }; }
@@ -421,7 +462,7 @@ export class Sim {
     left *= sec === 0 ? 0.78 : sec === 2 ? 1.35 : 1; const at4 = u.cls.at, aimed = !!aim && !!at4[aim] && this.r() < 0.55, keys = Object.keys(at4) as SysId[];
     if (aimed) { const L = u.cls.mods?.[aim!]?.map(([a, b]): [number, number] => [a, b]) ?? [at4[aim!]!], q = L[Math.floor(this.r() * L.length)]; su = q[0] - 0.5 + (this.r() - 0.5) * 0.06; sv = q[1] - 0.5 + (this.r() - 0.5) * 0.06; }
     const hit = aimed ? aim! : keys.length ? keys.reduce((b, k) => (Math.hypot(at4[k]![0] - 0.5 - su, at4[k]![1] - 0.5 - sv) < Math.hypot(at4[b]![0] - 0.5 - su, at4[b]![1] - 0.5 - sv) ? k : b)) : null, p = hit ? u.sys[hit] : null;
-    if (p && hit && !p.out) { const bite = left * (aimed ? 0.75 : 0.36); p.hp -= bite; if (hit === 'bug' && u.charge) u.charge.hurt += bite; if (p.hp <= 0) { p.hp = 0; p.out = true; this.events.push({ t: 'ausfall', id: u.id, sys: hit }); } }
+    if (p && hit && !p.out) { const bite = left * (aimed ? 0.75 : 0.36); p.hp -= bite; if (hit === 'bug' && u.charge) u.charge.hurt += bite; if (p.hp <= 0) { p.hp = 0; p.out = true; this.events.push({ t: 'ausfall', id: u.id, sys: hit }); this.tear(u, hit); } }
     u.hull -= left * (aimed ? 0.75 : 1); if (u.charge && !u.volley && u.charge.hurt > (u.sys.bug?.max ?? 1e9) * 0.1) this.fizzle(u, true);
     this.events.push({ t: 'treffer', id: u.id, by, x: u.x + c * (-sv * S) - s * (su * S), y: u.y + s * (-sv * S) + c * (su * S), a: dir, dmg: left, shield: false, sec, u: 0.5 + su, v: 0.5 + sv, torp });
     if (u.cls.id === 'staffel') { const n = Math.max(0, Math.ceil((u.hull / u.hullMax) * 4)); if (n < u.n && n > 0) { u.n = n; u.torps = Math.min(u.torps, n); this.events.push({ t: 'bomber', id: u.id, n }); } }
@@ -439,8 +480,10 @@ export class Sim {
     const sh = u.shield[sec], k = load * (u.focT < 1 ? 1.3 : 1); if (sh <= 0) return dmg; const take = Math.min(sh, dmg * k); u.shield[sec] = sh - take;
     if (u.shield[sec] <= 0.01) { u.shield[sec] = 0; if (dmg > 5 && (sh > u.shMax * 0.12 || dmg > u.shMax * 0.05)) this.events.push({ t: 'schildweg', id: u.id, sec }); } return dmg - take / k;
   }
+  /** fällt eine Turmgruppe aus, reißt es einen ihrer Türme ganz ab; er kommt in diesem Einsatz nicht wieder. Der letzte bleibt immer stehen */
+  private tear(u: Unit, s: SysId): void { if (s !== 'turmL' && s !== 'turmR') return; const L = u.mounts.map((_, i) => i).filter((i) => u.cls.mounts[i].sys === s && !u.mounts[i].off); if (L.length < 2) return; const i = L[Math.floor(this.r() * L.length)]; u.mounts[i].off = true; u.mounts[i].left = 0; this.events.push({ t: 'abriss', id: u.id, i }); }
   /** erster Treffer auf ein ahnungsloses Schiff: Das gewählte Bauteil fällt aus, die Besatzung braucht lange, bis sie kämpfen kann */
-  private strike(u: Unit, aim: SysId | null): void { const s = aim && u.sys[aim] ? aim : u.sys.schild ? 'schild' : null, p = s ? u.sys[s]! : null; u.alerted = true; u.shock = SHOCK; if (p) { p.hp = 0; p.out = true; } if (armed(u)) { u.battle = true; u.boost = true; } this.events.push({ t: 'ueberrascht', id: u.id, sys: s }); }
+  private strike(u: Unit, aim: SysId | null): void { const s = aim && u.sys[aim] ? aim : u.sys.schild ? 'schild' : null, p = s ? u.sys[s]! : null; u.alerted = true; u.shock = SHOCK; if (p) { p.hp = 0; p.out = true; if (s) this.tear(u, s); } if (armed(u)) { u.battle = true; u.boost = true; } this.events.push({ t: 'ueberrascht', id: u.id, sys: s }); }
   /** angeschlagene Gegner geben auf oder fliehen; was genau, bestimmt die Klasse */
   private breaks(u: Unit): void {
     if (u.side !== 'heg' || u.beaten || u.cls.id === 'staffel' || u.cls.id === 'boje' || u.cls.id === 'depot' || u.tag.includes('stur') || u.tag === 'senk') return; const h = u.hull / u.hullMax;

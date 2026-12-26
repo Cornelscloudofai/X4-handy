@@ -373,6 +373,8 @@ function bindInput(s: Session): void {
     refreshTunePanel(s.root, s.cfg.level);
     e.stopPropagation();
   });
+  // Das Spiel möchte sich selbst neu starten (Rückblick: ab einer Stelle neu versuchen)
+  s.root.addEventListener('mg-again', (e) => { if (cur !== s) return; const { kind, opts, onDone, replay } = s, o = (e as CustomEvent<Partial<MiniOpts>>).detail; onDone?.(s.result); s.onDone = undefined; close(null); openMinigame(kind, { ...opts, ...o }, onDone, replay); });
   s.root.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-mg]');
     if (!b || cur !== s) return;
@@ -393,6 +395,8 @@ function bindInput(s: Session): void {
       case 'rot': cycleRot(s); break;
       case 'quit': close(s.phase === 'end' ? s.result : null); break;
       case 'abort': finish(s, s.game.abort()); break;
+      // Spiel ist gespeichert: ohne Wertung schließen
+      case 'park': close(null); break;
       case 'feedback': feedbackHook?.(`Minispiel: ${s.game.eyebrow} · ${s.game.title} · Stufe ${s.cfg.level}${s.cfg.mission && s.cfg.mission !== 'geleit' ? ` · Einsatz ${s.cfg.mission}` : ''}${s.cfg.stille ? ` · Einsatz ${s.cfg.stille.mission}` : ''}`, s.game.shot?.(s.canvas) ?? s.canvas); break;
       case 'fog-test': {
         const on = !fogTest();
@@ -430,7 +434,7 @@ function bindInput(s: Session): void {
         s.onDone = undefined;
         close(null);
         // Tagesaufgabe bleibt gleich, sonst neue Runde mit neuer Besonderheit
-        openMinigame(kind, opts.mode === 'daily' ? opts : { ...opts, seed: undefined, mutator: undefined }, onDone, replay);
+        openMinigame(kind, opts.mode === 'daily' ? opts : { ...opts, seed: undefined, mutator: undefined, ...(opts.stille ? { stille: { ...opts.stille, weiter: undefined } } : {}) }, onDone, replay);
         break;
       }
     }
@@ -547,6 +551,8 @@ function finish(s: Session, r: GameResult): void {
   s.result = r;
   // Flugschule: reine Übung – keine Rekorde, Abzeichen oder Modteile
   if (s.cfg.school) { s.outcome = null; s.parts = 0; setPhase('end'); return; }
+  // neuer Versuch aus dem Rückblick: weder Rekord noch Modteile
+  if (s.cfg.stille?.weiter?.probe) { s.outcome = null; s.parts = 0; setPhase('end'); return; }
   // Gefechte der Jagd: mitgebrachte Schäden, daher keine Rekorde, aber Modteile
   if (s.cfg.hunt || s.cfg.stille?.lage || s.cfg.stille?.feldzug) { s.outcome = null; s.parts = earnParts(partsFor(r.stars, 'normal')); setPhase('end'); return; }
   s.outcome = recordResult(keyOf(s), s.cfg.level, s.cfg.mode ?? 'normal', r);
@@ -674,11 +680,12 @@ function setPhase(p: Phase): void {
   } else if (p === 'pause') {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
       ${g.camCtrl ? `<div class="mg-cam"><small class="eyebrow">Kamera, Lenkung und Licht · wirkt sofort</small>${camPanelHtml(g.camCtrl())}</div>` : ''}
+      ${g.pauseHtml?.() ?? ''}
       ${g.funk ? funkPanel(g.funk()) : ''}
       ${retunable(g) ? tunePanel(s.cfg.level, { reset: 'data-mg="tune-reset"', fog: 'data-mg="fog-test"', mods: 'data-mg="mods-test"', note: 'Wirkt sofort auf alle Gegner im Feld (angeschlagene bleiben anteilig angeschlagen) und auf alle, die noch kommen. Wird gemerkt.' }) : ''}
       ${g.goals.length ? `<div class="mg-goals">${g.goals.map((q) => `<div class="${q.done ? 'done' : ''}"><i></i>${esc(q.text)}</div>`).join('')}</div>` : ''}
       ${rulesBox(g.rules, s.kind, mode, true, !!s.cfg.mission && s.cfg.mission !== 'geleit')}
-      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button>${layoutable(g) ? '<button class="btn ghost" data-mg="layout">Tasten und Sticks</button>' : ''}<button class="btn ghost" data-mg="abort">${s.cfg.world ? 'Abdrehen' : 'Aufgeben'}</button>${feedbackHook ? '<button class="btn ghost" data-mg="feedback">Feedback geben</button>' : ''}</div></div>`;
+      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button>${layoutable(g) ? '<button class="btn ghost" data-mg="layout">Tasten und Sticks</button>' : ''}${g.later ? '<button class="btn ghost" data-mg="park">Später weiterspielen</button>' : ''}<button class="btn ghost" data-mg="abort">${s.cfg.world ? 'Abdrehen' : 'Aufgeben'}</button>${feedbackHook ? '<button class="btn ghost" data-mg="feedback">Feedback geben</button>' : ''}</div></div>`;
   } else {
     const r = s.result!;
     const o = s.outcome;
@@ -700,7 +707,7 @@ function setPhase(p: Phase): void {
       <div class="mg-lines">${r.lines.map(([k, v]) => `<div><small>${esc(k)}</small><b class="num">${esc(v)}</b></div>`).join('')}</div>
       ${reportBox(r)}
       ${r.goals.length ? `<div class="mg-goals">${r.goals.map((q) => `<div class="${q.done ? 'done' : ''}"><i></i>${esc(q.text)}${o?.newBadges.includes(q.id) ? '<em>Neues Abzeichen</em>' : ''}</div>`).join('')}</div>` : ''}
-      <div class="mg-actions">${s.replay ? '<button class="btn ghost" data-mg="again">Nochmal</button>' : ''}<button class="btn primary" data-mg="quit">${s.cfg.hunt ? 'Weiter' : 'Fertig'}</button></div></div>`;
+      <div class="mg-actions">${s.replay && !s.cfg.stille?.weiter?.probe ? '<button class="btn ghost" data-mg="again">Nochmal</button>' : ''}${s.game.endHtml?.() ?? ''}<button class="btn primary" data-mg="quit">${s.cfg.hunt ? 'Weiter' : 'Fertig'}</button></div></div>`;
     if (r.success) sfx.success(); else sfx.fail();
   }
 }

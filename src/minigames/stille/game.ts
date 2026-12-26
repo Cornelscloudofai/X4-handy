@@ -13,14 +13,19 @@ import { sfx } from '../../ui/sound';
 import { TOP, buzz, clamp, fmtTime, rgba, type GameCfg, type GameResult, type Goal, type HudItem, type MiniGame, type Rules } from '../common';
 import type { SysId } from '../duelSim';
 import type { FunkLine } from '../funk';
+import { STEP, Replay, apply, checksum, type Entry, type Order } from './befehle';
 import { equip } from './feldzug';
 import { cut } from './funkzeile';
-import { SceneGL, type View } from './gl';
+import { SceneGL, type Scope, type View } from './gl';
+import { Kino, setKinoMode, type KinoMode, type Shot } from './kino';
 import { missionOf, type Line, type MissionDef } from './missions';
+import { firstTime } from './pick';
+import { openReview, type Review } from './rueckblick';
 import { CLASSES, type OwnId } from './ships';
-import { DASH, SEC, Sim, armed, dist, mid, speedOf, wrap, type Contact, type Energy, type Lever, type Man, type P2, type SEvent, type Sec, type Unit, type Who } from './sim';
+import { Sim, armed, dist, mid, speedOf, spot, type Contact, type Man, type P2, type SEvent, type Sec, type Tell, type Unit, type Way, type Who } from './sim';
 import { Stage, picOf, warm } from './stage';
 import { SYS4, StilleUI, WHO, km, portrait, storyPic, type Tab } from './ui';
+import { dropWeiter, keepWeiter, type Slot, type Weiter } from './weiter';
 
 const TEAL = '#3fe0c5', AMBER = '#ffb547', RED = '#ff5c6c', ICE = '#8fd8ff', GREY = '#a9c3c6', FONT = '"Chakra Petch", Barlow, sans-serif';
 const DIRS = ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'], heading = (dx: number, dy: number): string => DIRS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
@@ -30,11 +35,11 @@ const der = (u: Unit): string => (u.fem ? 'die' : 'der'), Der = (u: Unit): strin
 
 export class StilleGame implements MiniGame {
   readonly eyebrow = 'Stille Fahrt'; readonly title: string; readonly quiet = true; readonly mutator = null; readonly goals: Goal[] = []; readonly intro: string; readonly rules: Rules;
-  readonly controls = ['Karte antippen: Dein Schiff fährt dorthin', 'Vom Schiff aus eine Linie ziehen: Es fährt diese Strecke', 'Gegner antippen, dann „Angreifen“', 'Unten links auf die Geschwindigkeit tippen: Fahrstufe wählen', 'Haltung, Waffen, Technik, Signale: antippen und ein Feld wählen, oder gleich vom Knopf aufs Feld ziehen', 'Verschieben: ziehen. Näher heran: zwei Finger'];
-  safeL = 0; topBar = TOP; readonly mission: MissionDef; readonly sim: Sim; private readonly stage: Stage; private gl: SceneGL | null = null; private ui: StilleUI | null = null; private root: HTMLElement | null = null; private readonly squad: OwnId[]; private readonly brief4: Line[];
+  readonly controls = ['Karte antippen: Dein Schiff fährt dorthin', 'Vom Schiff aus eine Linie ziehen: Es fährt diese Strecke', 'Auf die Kurslinie tippen: Dort einen Befehl hinterlegen, etwa „Gemeinsam losschlagen“', 'Gegner antippen, dann „Angreifen“', 'Unten links auf die Geschwindigkeit tippen: Fahrstufe wählen', 'Haltung, Waffen, Technik, Signale: antippen und ein Feld wählen, oder gleich vom Knopf aufs Feld ziehen', 'Verschieben: ziehen. Näher heran: zwei Finger'];
+  safeL = 0; topBar = TOP; readonly mission: MissionDef; sim!: Sim; private stage!: Stage; private gl: SceneGL | null = null; private ui: StilleUI | null = null; private root: HTMLElement | null = null; private readonly squad: OwnId[]; private readonly brief4: Line[];
   private w = 390; private h = 800; private t = 0; private wall = 0; private lastDraw = 0; private playing = false; private started = false;
   // Kamera: Mitte (m), Bildpunkte je Meter; auto: rahmt Schiffe und Ziel selbst ein
-  private cx = 0; private cy = 0; private z = 0.05; private zUser = 0; private auto = true; private film: { x: number; y: number; z: number; t: number; id: number } | null = null; private shakeX = 0; private shakeY = 0;
+  private cx = 0; private cy = 0; private z = 0.05; private zUser = 0; private auto = true; private readonly kino = new Kino((id) => this.calm4(id)); private back: { x: number; y: number; z: number } | null = null; private shakeX = 0; private shakeY = 0;
   private picked: Set<number> = new Set(); private sel: number | null = null; private tab: Tab = null; private speed = 1; private arm: 'sonde' | 'koeder' | null = null;
   private ptr = new Map<number, { x: number; y: number; sx: number; sy: number; t: number }>(); private pinch: { d: number; z: number; mx: number; my: number } | null = null; private drag: 'karte' | 'strecke' | null = null; private line: P2[] = []; private lastTap = { t: -9, x: 0, y: 0 };
   private radio: Radio | null = null; private queue: Radio[] = []; private log: FunkLine[] = []; private told = new Set<string>(); private guideI = 0; private guideT = 0; private marks: { x: number; y: number; t: number; c: string }[] = []; private trails = new Map<number, P2[]>(); private trailT = 0;
@@ -42,8 +47,33 @@ export class StilleGame implements MiniGame {
 
   constructor(private readonly cfg: GameCfg) {
     const o = cfg.stille; this.mission = missionOf(o?.mission); this.squad = (o?.squad?.length ? o.squad : (['sturmfregatte'] as OwnId[])).slice(0, o?.feldzug ? 3 : this.mission.ships); this.title = this.mission.name; this.intro = this.mission.teaser;
-    this.sim = new Sim(this.mission, cfg.level, cfg.seed, this.squad, o?.lage); if (o?.feldzug) equip(this.sim, o.feldzug, cfg.seed); this.brief4 = [...(o?.feldzug?.brief ?? []), ...this.mission.brief]; this.gl = SceneGL.create(); this.stage = new Stage(this.sim, this.gl); this.gl?.setPlace(o?.lage?.sky ?? this.mission.sky, this.sim.zones, (z) => !!z.ice); this.rules = { stars: this.mission.stars, points: ['Einsatz geschafft: 2.000', 'Je weiterer Stern: 1.000', 'Rumpf aller Schiffe: bis 1.000', 'Je besiegter Gegner: 150 bis 1.200', 'Höhere Stufe: mehr Punkte'] };
-    for (const u of this.sim.own) if (armed(u)) this.picked.add(u.id); const c = mid(this.sim.own); this.cx = c.x; this.cy = c.y;
+    this.slot = o?.lage ? null : o?.feldzug ? 'feldzug' : 'einzeln'; this.probe = !!o?.weiter?.probe; this.gl = SceneGL.create(); this.build(); const W = o?.weiter; if (W) { this.back4 = W; this.load = new Replay(this.sim, W.log as Entry[], W.n); } this.brief4 = [...(o?.feldzug?.brief ?? []), ...this.mission.brief]; this.rules = { stars: this.mission.stars, points: ['Einsatz geschafft: 2.000', 'Je weiterer Stern: 1.000', 'Rumpf aller Schiffe: bis 1.000', 'Je besiegter Gegner: 150 bis 1.200', 'Höhere Stufe: mehr Punkte'] };
+    const c = mid(this.sim.own); this.cx = c.x; this.cy = c.y;
+  }
+  /** Einsatz neu aufbauen: Regeln, Lage des Feldzugs, Bühne */
+  private build(): void { this.sim = this.fresh(); this.stage = new Stage(this.sim, this.gl); this.gl?.setPlace(this.cfg.stille?.lage?.sky ?? this.mission.sky, this.sim.zones, (z) => !!z.ice); this.picked = new Set(this.sim.own.filter(armed).map((u) => u.id)); this.steps = 0; this.acc = 0; this.prot = []; }
+  private fresh(): Sim { const o = this.cfg.stille, s = new Sim(this.mission, this.cfg.level, this.cfg.seed, this.squad, o?.lage); if (o?.feldzug) equip(s, o.feldzug, this.cfg.seed); return s; }
+
+  // ---------- Mitschreiben, Weiterspielen, Rückblick ----------
+
+  /** alle Befehle seit Beginn, Zahl der Rechenschritte, noch nicht verrechnete Zeit */
+  private prot: Entry[] = []; private steps = 0; private acc = 0; private readonly slot: Slot | null; private readonly probe: boolean; private keptAt = -9; private load: Replay | null = null; private back4: Weiter | null = null; private lostLoad = false; private review: Review | null = null;
+  /** einziger Weg, auf dem der Spieler den Spielstand ändert */
+  private give(c: string, us: Unit[], ...v: (number | string | null | number[])[]): boolean { const o: Order = [c, us.map((u) => u.id), ...v]; this.prot.push([this.steps, ...o]); const { ok, events } = apply(this.sim, o); this.late.push(...events); this.keep(); return ok; }
+  /** von Befehlen ausgelöst, wird im nächsten Bild gemeldet */ private late: SEvent[] = [];
+  /** Stand zum Weiterspielen ablegen; Einsätze der Sektorkarte ausgenommen, dort hängt die ganze Lage im Sektor daran */
+  private keep(): void {
+    if (!this.slot || !this.started || this.res || this.aborted || this.load) return; this.keptAt = this.wall; const o = this.cfg.stille!, s = this.sim; let feld: Weiter['feld']; if (o.feldzug) { const { done, ...rest } = o.feldzug; void done; feld = rest; }
+    keepWeiter(this.slot, { v: 1, mission: this.mission.id, squad: this.squad, level: this.cfg.level, seed: this.cfg.seed, ...(feld ? { feld } : {}), log: this.prot, n: this.steps, sum: checksum(s), own: this.state4(), t: s.t, at: Date.now(), ui: { picked: [...this.picked], sel: this.sel, log: this.log.slice(-14), told: [...this.told], guide: this.guideI, lost: this.lost, goals: s.goals.map((g) => [g.text, g.done]) }, ...(this.probe ? { probe: true } : {}) });
+  }
+  private state4(): Weiter['own'] { return this.sim.units.filter((u) => u.side === 'own' && armed(u)).map((u) => ({ hull: u.dead ? 0 : u.hull / u.hullMax, torps: u.torps, lost: u.dead, kills: u.kills })); }
+  /** laufender Einsatz lässt sich ablegen (Knopf im Pausenmenü) */
+  get later(): boolean { return !!this.slot && this.started && !this.res; }
+  /** gespeicherten Einsatz nachrechnen, ein Stück je Bild; danach geht es genau dort weiter */
+  private loading(): void {
+    const L = this.load!, W = this.back4!, t0 = performance.now(), p0 = Math.floor((L.n / Math.max(1, L.end)) * 100); let more = true; while (more && performance.now() - t0 < 15) for (let i = 0; i < 20 && more; i++) { more = L.step(); for (const e of this.sim.events.splice(0)) this.stage.past(e); }
+    const bar = this.root?.querySelector<HTMLElement>('.sf-load i'), p = Math.floor((L.n / Math.max(1, L.end)) * 100); if (bar && p !== p0) bar.style.width = `${p}%`; if (more) return; this.load = null;
+    if (checksum(this.sim) !== W.sum) { this.lostLoad = true; this.build(); this.stage.gl = this.gl; } else { const u = W.ui; this.prot = W.log as Entry[]; this.steps = W.n; this.log = [...u.log]; this.told = new Set(u.told); this.guideI = u.guide; this.lost = [...u.lost]; this.sel = u.sel; const P = u.picked.filter((i) => this.own.some((q) => q.id === i)); if (P.length) this.picked = new Set(P); if (this.sim.outcome) this.endT = 0; } this.brief(this.page);
   }
   points(): number { return this.res?.points ?? 0; }
   combo(): number { return 1; }
@@ -66,19 +96,32 @@ export class StilleGame implements MiniGame {
   resize(w: number, h: number): void { this.w = w; this.h = h; this.ui?.el.style.setProperty('--k', String(hudScale())); this.ui?.el.classList.toggle('quer', w > h); this.ui?.el.classList.toggle('weit', w > 900 && h > 560); }
   phase(p: 'play' | 'pause' | 'end'): void {
     this.playing = p === 'play'; if (p === 'play') { if (!this.started) { this.started = true; this.zUser = 0; this.track?.stop(1.5); this.track = null; this.trackKind = ''; } this.music(); this.track?.resume(); } else if (p === 'pause') this.track?.pause(); else { this.track?.stop(3); this.track = null; }
-    if (p !== 'play') { this.ptr.clear(); this.pinch = null; this.drag = null; this.line = []; } this.root?.classList.toggle('sf-live', this.started && !this.res);
+    if (p === 'pause') this.keep(); if (p !== 'play') { this.ptr.clear(); this.pinch = null; this.drag = null; this.line = []; } this.root?.classList.toggle('sf-live', this.started && !this.res);
   }
-  dispose(): void { if (this.started && !this.res) { this.aborted = true; this.toWorld(); this.toFeldzug(0); } this.gl?.dispose(); this.gl = null; this.ui?.destroy(); }
+  dispose(): void { this.review?.close(); if (this.started && !this.res) { if (this.slot) this.keep(); else { this.aborted = true; this.toWorld(); } } this.gl?.dispose(); this.gl = null; this.ui?.destroy(); }
   private music(): void { const want = this.calmT < 24 ? 'kampf' : 'ruhe'; if (want === this.trackKind) return; this.trackKind = want; this.track = playGameTrack(want === 'kampf' ? armadaUrl : calmUrl, want === 'kampf' ? 0.42 : 0.36); }
   /** Bild für „Feedback geben“: beide Ebenen übereinander */
   shot(under: HTMLCanvasElement): HTMLCanvasElement { if (!this.gl) return under; const c = document.createElement('canvas'); c.width = under.width; c.height = under.height; const g = c.getContext('2d'); if (!g) return under; this.scene(); g.drawImage(this.gl.canvas, 0, 0, c.width, c.height); g.drawImage(under, 0, 0); return c; }
 
   /** Besprechung: Szene bleibt zu sehen, unten spricht jemand. Letzte Seite: Ziel, Sterne, Hinweise, Start */
   introHtml(): string {
-    const M = this.mission, L = this.brief4, i = Math.min(this.page, L.length), head = `<small class="eyebrow">Stille Fahrt · ${M.nr > 7 ? 'Sektorkarte' : M.nr === 7 ? 'Freie Jagd' : `${this.cfg.stille?.feldzug ? 'Feldzug, ' : ''}Einsatz ${M.nr}`} · Stufe ${this.cfg.level}</small><h2>${esc(M.name)}</h2><p class="place">${esc(this.cfg.stille?.lage?.place ?? M.place)}</p>`;
+    if (this.back4 && !this.lostLoad) return this.againHtml(); const M = this.mission, L = this.brief4, i = Math.min(this.page, L.length), head = `<small class="eyebrow">Stille Fahrt · ${M.nr > 7 ? 'Sektorkarte' : M.nr === 7 ? 'Freie Jagd' : `${this.cfg.stille?.feldzug ? 'Feldzug, ' : ''}Einsatz ${M.nr}`} · Stufe ${this.cfg.level}</small><h2>${esc(M.name)}</h2><p class="place">${esc(this.cfg.stille?.lage?.place ?? M.place)}</p>${this.lostLoad ? '<p class="neu">Das Spiel wurde inzwischen erneuert. Der angefangene Einsatz beginnt deshalb noch einmal von vorn.</p>' : ''}`;
     if (i < L.length) return `<div class="sf-brief"><div class="head">${head}</div>${this.speech(L[i])}<div class="sf-r"><button class="btn ghost" data-mg="quit">Zurück</button><span class="dots">${L.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</span><button class="btn ghost" data-sf="brief:${L.length}">Überspringen</button><button class="btn primary" data-sf="brief:${i + 1}">Weiter</button></div></div>`;
     return `<div class="sf-brief last"><div class="card"><div class="head">${head}</div><h4>Dein Auftrag</h4><p class="auftrag">${esc(M.goal)}</p><div class="squad">${this.squad.map((id, k) => { const q = this.sim.units.filter((u) => u.side === 'own')[k]; return `<span><img src="${q ? picOf(q.cls)?.img.src ?? '' : ''}" alt=""><b>${esc(q?.name ?? CLASSES[id].name)}</b></span>`; }).join('')}</div><h4>Gut zu wissen</h4><ul>${M.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><h4>Sterne</h4><div class="stars">${M.stars.map((t, k) => `<div><em>${'★'.repeat(k + 1)}</em>${esc(t)}</div>`).join('')}</div>
       <div class="sf-r"><button class="btn ghost" data-mg="quit">Zurück</button><button class="btn ghost" data-sf="brief:0">Besprechung noch einmal</button><button class="btn primary" data-mg="start">Einsatz beginnen</button></div></div></div>`;
+  }
+  /** Karte beim Fortsetzen: Stand der Ziele und Schiffe, letzte Funksprüche */
+  private againHtml(): string {
+    const M = this.mission, W = this.back4!, wait = !!this.load, own = this.sim.units.filter((u) => u.side === 'own' && u.cls.id !== 'koeder');
+    return `<div class="sf-brief last"><div class="card"><div class="head"><small class="eyebrow">${this.probe ? 'Neuer Versuch, ohne Wertung' : 'Weiterspielen'} · Stufe ${this.cfg.level}</small><h2>${esc(M.name)}</h2><p class="place">Nach ${fmtTime(W.t)} Minuten Einsatz</p></div><h4>Dein Auftrag</h4><ul class="ziele">${(W.ui.goals.length ? W.ui.goals : [[M.goal, false] as [string, boolean]]).map(([t, ok]) => `<li class="${ok ? 'ok' : ''}">${esc(t)}</li>`).join('')}</ul>${wait ? '' : `<h4>Deine Schiffe</h4><div class="squad">${own.map((u) => `<span class="${u.dead ? 'weg' : ''}"><img src="${picOf(u.cls)?.img.src ?? ''}" alt=""><b>${esc(u.name)}<small>${u.dead ? 'verloren' : `Rumpf ${Math.round((u.hull / u.hullMax) * 100)} %`}</small></b></span>`).join('')}</div>`}${W.ui.log.length ? `<h4>Zuletzt gefunkt</h4><div class="funk">${W.ui.log.slice(-3).map((l) => `<p><b style="color:${l.color}">${esc(l.who)}</b> ${esc(l.text)}</p>`).join('')}</div>` : ''}
+      ${wait ? '<div class="sf-load"><i></i></div>' : ''}<div class="sf-r"><button class="btn ghost" data-mg="quit">Zurück</button><button class="btn primary" data-mg="start" ${wait ? 'disabled' : ''}>${wait ? 'Einsatz wird geladen' : this.probe ? 'Ab hier spielen' : 'Weiterspielen'}</button></div></div></div>`;
+  }
+  /** Knöpfe des Rahmens: Kameramomente im Pausenmenü, Rückblick auf der Auswertung */
+  pauseHtml(): string { const m = this.kino.mode; return `<div class="sf-set"><small class="eyebrow">Kameramomente</small><div>${([['auto', 'Automatisch'], ['fenster', 'Nur Fenster'], ['aus', 'Aus']] as [KinoMode, string][]).map(([k, t]) => `<button class="${m === k ? 'on' : ''}" data-sf="kinomode:${k}">${t}</button>`).join('')}</div><p>${m === 'aus' ? 'Die Kamera bleibt immer auf der Karte.' : m === 'fenster' ? 'Einschläge und Salven laufen nur in einem kleinen Fenster. Die Karte bleibt sichtbar.' : 'Das ganze Bild gibt es nur, wenn dich gerade niemand bedroht. Sonst läuft der Moment in einem kleinen Fenster.'}</p></div>`; }
+  endHtml(): string { return this.prot.length ? '<button class="btn ghost" data-sf="rueck">Rückblick</button>' : ''; }
+  private openRueck(): void {
+    if (!this.root || this.review) return; const single = this.slot === 'einzeln'; this.review = openReview(this.root, { make: () => this.fresh(), log: this.prot, end: this.steps, title: this.mission.name, onClose: () => { this.review = null; },
+      retry: single ? (n) => { const log = this.prot.filter((e) => e[0] < n), s = this.fresh(), R = new Replay(s, log, n); while (R.step()) s.events.length = 0; const W: Weiter = { v: 1, mission: this.mission.id, squad: this.squad, level: this.cfg.level, seed: this.cfg.seed, log, n, sum: checksum(s), own: [], t: s.t, at: Date.now(), probe: true, ui: { picked: s.own.filter(armed).map((u) => u.id), sel: null, log: [], told: [...this.told], guide: 99, lost: s.units.filter((u) => u.side === 'own' && u.dead).map((u) => u.name), goals: s.goals.map((g) => [g.text, g.done]) } }; this.root!.dispatchEvent(new CustomEvent('mg-again', { detail: { level: this.cfg.level, seed: this.cfg.seed, stille: { ...this.cfg.stille!, weiter: W } } })); } : null });
   }
   private speech(l: Line): string { const w = WHO[l.who], big = storyPic(l.pic); return `<div class="talk ${big ? 'big' : ''}" style="--c:${w.color}">${portrait(l.who, l.pic, 'huge')}<div class="say"><b>${w.name}</b><p>${esc(l.text)}</p></div></div>`; }
   private brief(i: number): void { this.page = i; const q = this.root?.querySelector('.mg-layer'); if (q) q.innerHTML = this.introHtml(); sfx.radioStatic(); }
@@ -86,43 +129,50 @@ export class StilleGame implements MiniGame {
   // ---------- Befehle ----------
 
   private cmd(c: string, v: string): void {
-    const s = this.sim, P = this.pick, A = P.filter(armed), n = Number(v); if (c === 'brief') { this.brief(n); return; } if (c === 'film') { this.nextLine(); return; } if (!this.playing) return; sfx.tap();
-    if (c === 'ans') { s.answer(n); return; } if (s.question || this.outro) return;
+    const s = this.sim, P = this.pick, A = P.filter(armed), n = Number(v); if (c === 'brief') { this.brief(n); return; } if (c === 'film') { this.nextLine(); return; } if (c === 'rueck') { sfx.tap(); this.openRueck(); return; }
+    if (c === 'kinomode') { sfx.tap(); this.kino.mode = v as KinoMode; setKinoMode(this.kino.mode); const q = this.root?.querySelector('.sf-set'); if (q) q.outerHTML = this.pauseHtml(); return; } if (!this.playing) return; sfx.tap(); if (c === 'kino') { if (v) this.kino.enlarge(); else this.kino.stop(); return; }
+    if (c === 'ans') { this.give('ans', [], n); return; } if (s.question || this.outro) return;
     switch (c) {
       case 'ship': { const u = s.get(n); if (!u) return; if (this.picked.size === 1 && this.picked.has(n)) { this.auto = true; this.zUser = this.zUser > 0.2 ? 0 : 0.42 * Math.min(this.w, this.h) / u.cls.L; } this.picked = new Set([n]); break; }
       case 'all': this.picked = new Set(this.own.map((u) => u.id)); this.auto = true; break;
-      case 'lever': s.setLever(P, n as Lever); if (n && P.every((u) => !u.to && u.man === 'kurs')) this.once('ohneziel', 'steuer', 'Fahrstufe ist eingestellt. Tippe auf die Karte, wohin wir fahren sollen.'); break;
-      case 'battle': { const on = !A.every((u) => u.battle); s.setBattle(A, on); if (on) this.once('klar', 'geschuetz', 'Klarmachen zum Gefecht. Schilde und Geschütze brauchen sieben Sekunden.'); break; }
+      case 'lever': this.give('lever', P, n); if (n && P.every((u) => !u.to && u.man === 'kurs')) this.once('ohneziel', 'steuer', 'Fahrstufe ist eingestellt. Tippe auf die Karte, wohin wir fahren sollen.'); break;
+      case 'battle': { const on = !A.every((u) => u.battle); this.give('battle', A, on ? 1 : 0); if (on) this.once('klar', 'geschuetz', 'Klarmachen zum Gefecht. Schilde und Geschütze brauchen sieben Sekunden.'); break; }
       case 'tab': this.tab = !v || this.tab === v ? null : (v as Tab); if (v) this.arm = null; break;
       case 'zeit': this.speed = this.speed === 1 ? 3 : this.speed === 3 ? 10 : 1; break;
       case 'pause': if (this.speed) { this.before = this.speed; this.speed = 0; } else this.speed = this.before; break;
-      case 'man': s.manoeuvre(A, v as Man); if (v !== 'kurs' && !A.every((u) => u.battle) && v !== 'ab') s.setBattle(A, true); break;
-      case 'dist': for (const u of A) u.dist = (u.cls.pref * n) / 100; break;
-      case 'en': for (const u of A) u.energy = v as Energy; break;
-      case 'focus': for (const u of A) u.focus = v === 'auto' ? null : (v as SysId | 'feuer'); break;
-      case 'fire': for (const u of A) u.fire = v === '1'; break;
-      case 'use': { const k = v as 'bug' | 'tur', on = !A.every((u) => u.use[k]); for (const u of A) u.use[k] = on; break; }
-      case 'aim': { const T = A[0]?.target; if (T != null) for (const u of A) u.aim = v ? (v as SysId) : null; break; }
-      case 'torp': { let k = 0; for (const u of A) if (s.canTorp(u) && s.torpedo(u)) k++; if (k) sfx.launch(); break; }
-      case 'attack': if (this.sel != null) { s.attack(A, this.sel); this.order(A.length > 1 ? 'Alle Schiffe greifen an.' : 'Ziel ist erfasst.'); this.auto = true; this.tab = null; } break;
-      case 'bundle': s.bundle(A, v === '' ? null : (n as Sec)); break;
-      case 'evade': s.evade(A); break;
-      case 'heavy': s.load(A.filter((u) => s.canLoad(u))); for (const u of A) if (u.man === 'kurs' && !u.to) s.manoeuvre([u], 'bug'); break;
-      case 'brake': if (P.some((u) => speedOf(u) > 3)) { s.brake(P); this.once('brems', 'steuer', 'Gegenschub. Wir bremsen bis zum Stillstand.'); } break;
-      case 'cease': s.cease(A); break;
+      case 'man': this.give('man', A, v as Man); if (v !== 'kurs' && !A.every((u) => u.battle) && v !== 'ab') this.give('battle', A, 1); break;
+      case 'dist': this.give('dist', A, n); break;
+      case 'en': this.give('en', A, v); break;
+      case 'focus': this.give('focus', A, v === 'auto' ? null : v); break;
+      case 'fire': this.give('fire', A, n); break;
+      case 'use': { const k = v as 'bug' | 'tur', on = !A.every((u) => u.use[k]); this.give('use', A, k, on ? 1 : 0); break; }
+      case 'aim': if (A[0]?.target != null) this.give('aim', A, v || null); break;
+      case 'torp': if (this.give('torp', A)) sfx.launch(); break;
+      case 'attack': if (this.sel != null) { this.give('attack', A, this.sel); this.order(A.length > 1 ? 'Alle Schiffe greifen an.' : 'Ziel ist erfasst.'); this.auto = true; this.tab = null; } break;
+      case 'bundle': this.give('bundle', A, v === '' ? null : (n as Sec)); break;
+      case 'evade': this.give('evade', A); break;
+      case 'heavy': this.give('heavy', A); break;
+      case 'brake': if (P.some((u) => speedOf(u) > 3)) { this.give('brake', P); this.once('brems', 'steuer', 'Gegenschub. Wir bremsen bis zum Stillstand.'); } break;
+      case 'cease': this.give('cease', A); break;
       case 'untarget': this.sel = null; break;
-      case 'scan': if (P[0]) s.scan(P[0]); break;
+      case 'scan': if (P[0]) this.give('scan', [P[0]]); break;
+      case 'los': this.give('los', []); break;
+      case 'wp': this.waypoint(v); break;
       case 'sonde': case 'koeder': this.arm = this.arm === c ? null : c; break;
       case 'speed': this.speed = n; break;
       case 'cam': this.auto = true; this.zUser = 0; break;
-      case 'won': s.end(true, 'fertig'); break;
+      case 'won': this.give('won', []); break;
     }
   }
-  private before = 1;
+  private before = 1; /** Wegpunkt, der gerade im Auswahlrad bearbeitet wird */ private wp: number | null = null;
+  /** Befehl für den gewählten Wegpunkt */
+  private waypoint(v: string): void { const s = this.sim, P = this.pick; if (this.wp == null) return; const [k, x] = v.split('.') as [Tell, string?]; if (k === 'schlag') { const T = this.prey(); if (T) this.give('tell', P, this.wp, k, T.id); } else this.give('tell', P, this.wp, k, Number(x ?? 0)); if (k === 'weg') { this.wp = null; this.tab = null; } else buzz(12); void s; }
+  /** Gegner, dem ein geplanter Schlag gilt: das gewählte Ziel, sonst der nächste erkannte */
+  private prey(): Unit | undefined { const s = this.sim, ok = (q: Unit | undefined): boolean => !!q && q.side === 'heg' && !q.dead && !q.gone && !q.beaten && (s.contacts.get(q.id)?.k ?? 0) >= 2, me = this.pick[0], T = s.get(this.sel); if (ok(T)) return T; return s.foes.filter(ok).sort((a, b) => dist(s.contacts.get(a.id)!, me) - dist(s.contacts.get(b.id)!, me))[0]; }
   private order(t: string): void { this.once('ziel' + this.sim.t.toFixed(0), 'geschuetz', t); }
   key(code: string, down: boolean): boolean {
     if (code === '*' || !down) return false; const m: Record<string, [string, string]> = { Digit1: ['lever', '0'], Digit2: ['lever', '1'], Digit3: ['lever', '2'], Digit4: ['lever', '3'], KeyG: ['battle', ''], KeyH: ['tab', 'haltung'], KeyV: ['tab', 'waffen'], KeyE: ['tab', 'technik'], KeyR: ['tab', 'signal'], KeyF: ['attack', ''], KeyT: ['torp', ''], KeyC: ['cam', ''], KeyW: ['tab', 'fahrt'], Period: ['zeit', ''], KeyX: ['scan', ''], KeyA: ['all', ''], KeyQ: ['evade', ''], KeyS: ['heavy', ''], KeyB: ['brake', ''], ArrowUp: ['bundle', '0'], ArrowRight: ['bundle', '1'], ArrowDown: ['bundle', '2'], ArrowLeft: ['bundle', '3'], Enter: ['film', ''] };
-    if (code === 'Space') { this.cmd('pause', ''); return true; } if (code === 'Escape' && this.tab) { this.tab = null; return true; } if (code === 'Tab') { const L = this.own, i = L.findIndex((u) => this.picked.has(u.id)); this.cmd('ship', String(L[(i + 1) % L.length]?.id)); return true; } const q = m[code]; if (!q || (code === 'Enter' && !this.outro)) return false; this.cmd(...q); return true;
+    if (code === 'Space') { this.cmd('pause', ''); return true; } if (code === 'Escape' && (this.tab || this.kino.take)) { if (this.kino.take) this.kino.stop(); else this.tab = null; return true; } if (code === 'KeyL') { this.cmd('los', ''); return true; } if (code === 'Tab') { const L = this.own, i = L.findIndex((u) => this.picked.has(u.id)); this.cmd('ship', String(L[(i + 1) % L.length]?.id)); return true; } const q = m[code]; if (!q || (code === 'Enter' && !this.outro)) return false; this.cmd(...q); return true;
   }
   wheel(dy: number): void { this.zUser = clamp((this.zUser || this.z) * Math.exp(-dy * 0.0012), this.zMin, 1.1); }
 
@@ -134,7 +184,7 @@ export class StilleGame implements MiniGame {
   private toMap(x: number, y: number): P2 { return { x: this.cx + (x - this.w / 2) / this.z, y: this.cy + (y - this.midY) / this.z }; }
   private toScr(x: number, y: number): [number, number] { return [this.w / 2 + (x - this.cx) * this.z + this.shakeX, this.midY + (y - this.cy) * this.z + this.shakeY]; }
   pointerDown(id: number, x: number, y: number): void {
-    if (this.res || this.outro || this.sim.question) return; if (this.tab) { this.tab = null; return; } this.film = null; this.ptr.set(id, { x, y, sx: x, sy: y, t: this.wall });
+    if (this.res || this.outro || this.sim.question) return; if (this.kino.full) { this.kino.stop(); return; } if (this.tab) { this.tab = null; return; } this.back = null; this.ptr.set(id, { x, y, sx: x, sy: y, t: this.wall });
     if (this.ptr.size === 2) { const [a, b] = [...this.ptr.values()]; this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: this.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; this.drag = null; this.line = []; return; }
     const near = this.own.find((u) => { const [px, py] = this.toScr(u.x, u.y); return Math.hypot(px - x, py - y) < Math.max(34, u.cls.L * this.z * 0.4); }); this.drag = near ? 'strecke' : 'karte'; if (near && !this.picked.has(near.id)) this.drag = 'karte'; this.line = [];
   }
@@ -146,17 +196,23 @@ export class StilleGame implements MiniGame {
   }
   pointerUp(id: number, x: number, y: number): void {
     const q = this.ptr.get(id); this.ptr.delete(id); if (!q) return; if (this.pinch) { if (!this.ptr.size) this.pinch = null; this.drag = null; return; }
-    if (this.drag === 'strecke' && this.line.length > 1) { const L = [...this.line, this.toMap(x, y)], n = Math.max(1, Math.floor(L.length / 14)); this.sim.follow(this.pick, L.filter((_, i) => i % n === n - 1 || i === L.length - 1)); this.go(L[L.length - 1]); } else if (Math.hypot(x - q.sx, y - q.sy) < 12) this.tap(x, y); this.drag = null; this.line = [];
+    if (this.drag === 'strecke' && this.line.length > 1) { const L = [...this.line, this.toMap(x, y)], n = Math.max(1, Math.floor(L.length / 14)); this.give('follow', this.pick, L.filter((_, i) => i % n === n - 1 || i === L.length - 1).flatMap((g) => [Math.round(g.x), Math.round(g.y)])); this.go(L[L.length - 1]); } else if (Math.hypot(x - q.sx, y - q.sy) < 12) this.tap(x, y); this.drag = null; this.line = [];
   }
-  private go(g: P2): void { sfx.tick(); buzz(12); for (const u of this.pick) if (!u.lever) u.lever = 1; this.marks.push({ ...g, t: 0, c: TEAL }); }
+  private go(g: P2): void { sfx.tick(); buzz(12); if (this.sim.t > 40 && this.prey() && !this.sim.fighting && firstTime('wegpunkt')) this.say('steuer', 'Tippst du auf unsere Kurslinie, kannst du dort einen Befehl hinterlegen. Zum Beispiel: Antrieb aus, oder mit allen Schiffen gemeinsam losschlagen.'); this.marks.push({ ...g, t: 0, c: TEAL }); }
   private tap(x: number, y: number): void {
     const s = this.sim, g = this.toMap(x, y), dbl = this.wall - this.lastTap.t < 0.35 && Math.hypot(x - this.lastTap.x, y - this.lastTap.y) < 30; this.lastTap = { t: this.wall, x, y }; this.tab = null;
-    if (this.arm) { const u = this.pick[0], ok = this.arm === 'sonde' ? s.probe(u, g) : s.decoy(u, g); if (ok) this.marks.push({ ...g, t: 0, c: ICE }); this.arm = null; return; }
+    if (this.arm) { const u = this.pick[0], ok = this.give(this.arm, [u], Math.round(g.x), Math.round(g.y)); if (ok) this.marks.push({ ...g, t: 0, c: ICE }); this.arm = null; return; }
     let best: number | null = null, bd = 34; for (const c of s.contacts.values()) { const u = s.get(c.id); if (!u || u.gone) continue; const [a, b] = this.toScr(c.x, c.y), d = Math.hypot(a - x, b - y) - Math.min(60, u.cls.L * this.z * 0.3); if (d < bd) { bd = d; best = c.id; } }
     const mine = this.own.find((u) => { const [a, b] = this.toScr(u.x, u.y); return Math.hypot(a - x, b - y) < Math.max(24, u.cls.L * this.z * 0.4); });
     if (best != null && (!mine || bd < 10)) { if (dbl && this.sel === best) { const c = s.contacts.get(best)!; this.auto = false; this.cx = c.x; this.cy = c.y; this.zUser = this.z = (0.6 * Math.min(this.w, this.h)) / s.get(best)!.cls.L; } this.sel = best; sfx.tick(); return; }
     if (mine) { if (this.picked.size !== 1 || !this.picked.has(mine.id)) { this.picked = new Set([mine.id]); sfx.tick(); } else if (dbl) this.cmd('ship', String(mine.id)); return; }
-    s.course(this.pick, g.x, g.y); this.go(g);
+    if (this.onRoute(x, y)) return; this.give('course', this.pick, Math.round(g.x), Math.round(g.y)); this.go(g);
+  }
+  /** Tippen auf die eigene Kurslinie: Wegpunkt dort öffnen oder neu setzen, damit er Befehle bekommt */
+  private onRoute(x: number, y: number): boolean {
+    const u = this.pick[0], s = this.sim; if (!u?.to) return false; const L = s.legs(u), [ux, uy] = this.toScr(u.x, u.y); let best: { i: number; f: number; d: number; n?: number } | null = null; L.forEach((w, i) => { const [a, b] = this.toScr(w.x, w.y), d = Math.hypot(a - x, b - y); if ((w.n != null || i === L.length - 1) && d < 22 && (!best || d < best.d)) best = { i, f: 1, d, n: w.n }; }); const hit = best as { i: number; f: number; d: number; n?: number } | null;
+    if (!hit) { if (Math.hypot(x - ux, y - uy) < 46) return false; L.forEach((w, i) => { const p = i ? L[i - 1] : u, [a, b] = this.toScr(p.x, p.y), [e, f] = this.toScr(w.x, w.y), l = (e - a) ** 2 + (f - b) ** 2, k = l ? clamp(((x - a) * (e - a) + (y - b) * (f - b)) / l, 0, 1) : 0, d = Math.hypot(a + (e - a) * k - x, b + (f - b) * k - y); if (d < 13 && k > 0.02 && (!best || d < best.d)) best = { i, f: Math.min(0.999, k), d }; }); }
+    const B = best as { i: number; f: number; d: number; n?: number } | null; if (!B) return false; if (B.n == null) { this.give('mark', this.pick, B.i, Math.round(B.f * 1000) / 1000); this.wp = s.legs(u)[B.i]?.n ?? null; } else this.wp = B.n; this.tab = 'punkt'; sfx.tick(); buzz(15); return true;
   }
 
   // ---------- Ablauf ----------
@@ -165,23 +221,32 @@ export class StilleGame implements MiniGame {
   private once(id: string, who: Who, text: string, hot = false): void { if (!this.told.has(id)) { this.told.add(id); this.say(who, text, hot); } }
   private slow(): void { if (this.speed > 1) this.speed = 1; }
   update(dt: number): void {
-    const s = this.sim; this.t += dt; if (this.outro) { this.outro.t += dt; this.stage.update(dt, this.wall); return; }
+    if (this.load) return; const s = this.sim; this.t += dt; if (this.wall - this.keptAt > 5) this.keep(); this.kino.step(dt); if (this.outro) { this.outro.t += dt; this.stage.update(dt, this.wall); return; }
     if (this.radio) { const R = this.radio; R.t += dt; if (R.t > 1.5 + R.parts[R.i].length * 0.05) { R.t = 0; if (++R.i >= R.parts.length) { this.radio = this.queue.shift() ?? null; if (this.radio) sfx.radioStatic(); } } }
     // nach dem Ende läuft das Bild noch einige Sekunden weiter, dann das Nachspiel
     if (this.endT >= 0) { this.endT += dt; this.stage.update(dt, this.wall); if (this.endT > (s.outcome?.win ? 2.2 : 3)) this.epilogue(); return; }
-    const k = this.film ? 0.45 : this.speed, n = Math.max(1, Math.ceil((k * dt) / 0.05)); if (!s.question && k > 0) for (let i = 0; i < n && !s.outcome && !s.question; i++) { s.update((k * dt) / n); for (const e of s.events.splice(0)) this.on(e); }
+    // immer gleich lange Rechenschritte: Nur so lässt sich ein Einsatz später genau nachrechnen. Was übrig bleibt, gleicht das Bild aus
+    const k = Math.min(this.speed, this.kino.take ? 1 : 99) * this.kino.pace; if (!s.question && k > 0) { this.acc += k * dt; while (this.acc >= STEP && !s.outcome && !s.question) { this.acc -= STEP; this.shade4(); s.update(STEP); this.steps++; for (const e of s.events.splice(0)) this.on(e); } }
     // auch, was Antworten und Knöpfe außerhalb der Rechenschritte auslösen (etwa das Ende des Einsatzes)
-    for (const e of s.events.splice(0)) this.on(e); this.stage.update(s.question || !k ? 0 : dt * Math.min(k, 3), this.wall);
+    for (const e of [...this.late.splice(0), ...s.events.splice(0)]) this.on(e); this.stage.update(s.question || !k ? 0 : dt * (this.kino.take ? this.kino.fx : Math.min(k, 3)), this.wall);
     this.stormK += ((s.storm > 0 ? Math.min(1, s.storm / 4) : s.regie.stormAt ? 0.25 : 0) - this.stormK) * Math.min(1, dt * 1.6);
     for (const m of this.marks) m.t += dt; this.marks = this.marks.filter((m) => m.t < 0.9);
     this.trailT -= dt * k; if (this.trailT <= 0) { this.trailT = 5; for (const u of [...this.own, ...s.units.filter((q) => q.side !== 'own' && this.stage.sees(q))]) { const L = this.trails.get(u.id) ?? []; if (speedOf(u) > 8) L.push({ x: u.x, y: u.y }); if (L.length > 34) L.shift(); this.trails.set(u.id, L); } }
     { const q = this.pick[0]; if (q && q.lever === 0 && q.thr < 0.05 && speedOf(q) > 25 && !s.fighting) this.once('treibt', 'steuer', `Der Antrieb ist aus. Wir treiben mit ${Math.round(speedOf(q))} Metern je Sekunde weiter. Zum Abbremsen auf die Geschwindigkeit tippen und „Bremsen“ wählen.`); }
-    const lead = this.pick[0]; if (lead && lead.thr > 0.03 && k) sustain('stille', 'engine', 0.1 + lead.thr * 0.45); this.calmT = s.fighting || s.torps.length ? 0 : this.calmT + dt * Math.max(1, k); this.music();
+    const lead = this.pick[0]; if (lead && lead.thr > 0.03 && k) sustain('stille', 'engine', 0.1 + lead.thr * 0.45); this.calmT = s.fighting || s.torps.length ? 0 : this.calmT + dt * Math.max(1, k); this.music(); if (k) this.hull(dt, lead);
     // Herzschlag, wenn jemand fast sicher ist, uns bemerkt zu haben
     const aw = s.foes.reduce((a, q) => Math.max(a, ...[...q.aw].filter(([id]) => !s.tracks.has(id)).map(([, v]) => v), 0), 0); this.beatT -= dt; if (aw > 0.35 && this.beatT <= 0 && k) { this.beatT = 1.15 - aw * 0.55; sfx.heartbeat(0.3 + aw * 0.6); }
     if (this.calmT > 22 && !s.hunted && this.own.some((u) => u.battle) && s.fired) this.once(`ruhe${s.losses}${Math.floor(s.t / 240)}`, 'steuer', 'Es schießt niemand mehr. In Tarnfahrt wären wir schwerer zu finden.');
     const G = this.mission.guide; if (G && this.guideI < G.length && !this.guideOff) { this.guideT += dt; if (this.guideT > 3.5 && G[this.guideI].ok(s)) { this.guideI++; this.guideT = 0; } if (s.alarms && this.guideI < 5) this.guideI = 5; }
-    if (this.film) { this.film.t -= dt; if (this.film.t <= 0) this.film = null; }
+    this.torpCam();
+    // Wegpunkt erreicht oder ohne Befehl verlassen: Rad schließen, leeren Punkt wieder entfernen
+    if (this.wp != null) { const w = this.own.map((u) => s.wayOf(u, this.wp!)).find((q) => q); if (this.tab === 'punkt' ? !w : true) { if (w && w.lever == null && !w.war && !w.torp && w.schlag == null) this.give('tell', this.own, this.wp, 'weg', 0); this.wp = null; if (this.tab === 'punkt') this.tab = null; } }
+  }
+  private creakT = 8;
+  /** Rumpf: knarrt unter Schub und in Kurven, bei Schäden öfter. Mit Antrieb aus wird es still, nur das Metall knackt noch */
+  private hull(dt: number, u: Unit | undefined): void {
+    if (!u) return; const calm = this.calmT > 24, adrift = calm && u.thr < 0.04, hurt = 1 - u.hull / u.hullMax; this.track?.level?.(adrift ? 0.13 : this.trackKind === 'kampf' ? 0.42 : 0.36, adrift ? 5 : 3); this.creakT -= dt * (adrift ? 0.55 : 0.35 + u.thr * 0.6 + hurt * 2.2 + (u.dash > 0 ? 9 : 0)); if (this.creakT > 0) return;
+    this.creakT = 7 + Math.random() * 9; const p = (Math.random() - 0.5) * 1.2; if (adrift) sfx.rumpf('knacken', 0.28 + 0.2 * Math.random(), p); else sfx.rumpf('knarren', 0.2 + 0.25 * u.thr + 0.5 * hurt, p);
   }
   private get guideOff(): boolean { return !!this.sim.fired; }
   private nam(u: Unit, cap = true): string { const c = this.sim.contacts.get(u.id); if (u.side !== 'own' && (c?.k ?? 0) < 3) return cap ? 'Jemand' : 'jemand'; const own = u.side === 'own' && armed(u); if (own) return `${cap ? Der(u) : der(u)} ${u.name}`; return /^(Wachboot|Horchposten|Depot|Versorger|Zerstörer)/.test(u.name) ? `${/^(Wachboot|Depot)/.test(u.name) ? (cap ? 'Das' : 'das') : cap ? 'Der' : 'der'} ${u.name}` : /^(Kessel|Frachter)/.test(u.name) ? u.name : `${cap ? 'Die' : 'die'} ${u.name}`; }
@@ -196,7 +261,7 @@ export class StilleGame implements MiniGame {
       case 'kontakt': this.slow(); sfx.ping(); buzz(15); if (s.regie.findOf(e.id)) { this.say('funk', `Schwaches Signal im ${where}, ungefähr ${km(dist(c!, me))} entfernt. Es bewegt sich nicht.${this.told.has('fund') ? '' : ' Ein Wrack vielleicht, oder etwas, das wie eins aussehen soll. Eine Sonde würde es uns verraten.'}`); this.told.add('fund'); return; } if (u!.cls.id === 'frachter') return; if (u!.cls.id !== 'staffel') this.say('funk', `Signal im ${where}, ungefähr ${km(dist(c!, me))} entfernt. Mehr erkenne ich noch nicht.`); this.sel ??= e.id; return;
       case 'stufe': sfx.tick(); if (s.regie.findOf(e.id)) return; if (e.k === 3 && u!.cls.id !== 'staffel') { this.slow(); sfx.accept(); const k = u!.cls.id; this.once(`typ${k}${k === 'wachboot' || k === 'wrack' || k === 'frachter' ? '' : e.id}`, 'funk', k === 'wachboot' ? 'Ein Wachboot der Hegemonie. Es sucht mit Scans. Wenn es uns bemerkt, kommen die anderen.' : k === 'wrack' ? 'Nur ein altes Wrack. Der Rumpf kühlt noch aus, daher das schwache Signal.' : k === 'frachter' ? `${u!.name}, ein Händler. Er beachtet uns nicht.` : k === 'versorger' ? `${u!.name}. Unbewaffnet, sendet aber ein sehr starkes Signal.` : `Erkannt: ${u!.name}, ${u!.cls.m} Meter. ${u!.cls.text}.`); } return;
       case 'scan': sfx.zap(1, 0); buzz(40); this.once('scan', 'funk', 'Scan ist draußen. Jetzt wissen wir, wer hier ist. Alle anderen wissen es auch.'); return;
-      case 'fremdscan': this.slow(); sfx.zap(0.5, 0); this.once('fremd', 'funk', `Fremder Scan aus ${heading(e.x - me.x, e.y - me.y)}. Mit kaltem Antrieb werfen wir nur ein schwaches Echo.`); return;
+      case 'fremdscan': this.slow(); if (e.hit != null) sfx.rumpf('scan', 0.8); else sfx.zap(0.5, 0); this.once('fremd', 'funk', `Fremder Scan aus ${heading(e.x - me.x, e.y - me.y)}. Mit kaltem Antrieb werfen wir nur ein schwaches Echo.`); return;
       case 'aufmerksam': { this.slow(); sfx.missileWarn(); buzz(60); const o = s.get(e.of)!; this.say('steuer', `${this.nam(u!)} im ${where || 'Dunkeln'} ist aufmerksam geworden. ${o.cls.id === 'frachter' ? `Verraten hat uns ${o.name}` : `Bemerkt hat man ${e.why}`}.`, true); return; }
       case 'alarm': this.slow(); sfx.alarm(); buzz(160); this.stage.hurt = 0.7; this.say('steuer', `${this.nam(u!)} hat ${e.why} bemerkt und weiß jetzt sicher, wo wir sind. Alle Schiffe der Hegemonie kennen unseren Ort.`, true); return;
       case 'ruhig': if (!s.hunted) this.say('funk', 'Sie geben die Suche auf.'); return;
@@ -210,33 +275,53 @@ export class StilleGame implements MiniGame {
       case 'schuss': { if (!this.loud(e.x, e.y) && !mine) return; const p = this.pan(e.x); if (e.bow || e.big > 80) sfx.heavyShot(mine ? 'reisszahn' : 'massdriver', p); else if (e.big > 30) sfx.heavyShot('boson', p); else if (mine) sfx.turretShot('puls', p); else sfx.enemyShot(p); if (mine && e.bow) buzz(18); if (!mine) this.slow(); return; }
       case 'treffer': if (mine) { if (e.shield) sfx.shield(); else { sfx.hull(); if (e.dmg > 20) sfx.explosion(clamp(e.dmg / 90, 0.6, 2.4), this.pan(e.x)); } buzz(e.shield ? 18 : 45); this.slow(); } else if (this.loud(e.x, e.y)) sfx.explosion(clamp(e.dmg / 70, 0.5, 2.6), this.pan(e.x)); return;
       case 'laden': if (mine) { sfx.zap(0.4, 0); return; } { const T = s.get(e.tgt); if (T?.side !== 'own' || !c || c.k < 2) return; this.slow(); sfx.missileWarn(); buzz(70); this.once('laden1', 'geschuetz', `${this.nam(u!)} lädt ${u!.cls.salvo?.xl ? 'die Drillingstürme' : 'die Bugkanonen'}. Sobald das Ziel feststeht, können wir ausweichen, oder du bündelst den Schild auf seine Seite.`, true); return; }
-      case 'salve': if (mine) { sfx.thunder(); buzz(120); this.stage.shake = Math.max(this.stage.shake, 0.6); } else if (c?.now) { sfx.thunder(); buzz(60); } return;
+      case 'salve': if (mine) { sfx.thunder(); buzz(120); this.stage.shake = Math.max(this.stage.shake, 0.6); this.salvoCam(u!); } else if (c?.now) { sfx.thunder(); buzz(60); } return;
       case 'gestoert': sfx.explosion(1.8, this.pan(u!.x)); if (mine) this.say('geschuetz', `Treffer am Bug, die Ladung ist weg${this.own.length > 1 ? `, ${this.nam(u!, false)}` : ''}.`, true); else if (c && c.k >= 2) this.say('geschuetz', `${this.nam(u!)}: Ladung zusammengebrochen! Sie müssen von vorn anfangen.`, true); return;
       case 'buendeln': if (mine) { sfx.toggle(e.sec != null); buzz(15); if (e.sec != null) this.once('buend', 'maschine', 'Alle Schildenergie auf eine Seite. Dort hält er dreimal so viel aus, aber jeder Treffer zehrt an allen Schilden. Die anderen Seiten sind jetzt offen.'); } else if (e.sec != null && c && c.k >= 4) this.once(`gb${e.id}`, 'geschuetz', `${this.nam(u!)} hat den Schild auf ${['den Bug', 'die Steuerbordseite', 'das Heck', 'die Backbordseite'][e.sec]} gebündelt. Von jeder anderen Seite treffen wir den Rumpf.`); return;
-      case 'kollaps': sfx.zap(1, 0); sfx.explosion(2, this.pan(u!.x)); if (mine) { buzz(200); this.stage.hurt = Math.max(this.stage.hurt, 0.6); this.say('maschine', `Schild zusammengebrochen${this.own.length > 1 ? `, ${this.nam(u!, false)}` : ''}! Alle Seiten offen. Neustart in 14 Sekunden.`, true); } else if (this.stage.sees(u!)) this.say('geschuetz', `Der Schild ${/^(Wachboot|Depot|Versorger|Zerstörer)/.test(u!.name) ? 'des Gegners' : `der ${u!.name}`} ist zusammengebrochen! 14 Sekunden lang ist der Rumpf ungeschützt.`, true); return;
-      case 'ueberrascht': sfx.thunder(); buzz(180); this.say('geschuetz', `Volltreffer! ${this.nam(u!)} hat nichts geahnt.${e.sys ? ` ${SYS4[e.sys]} ${/^T|kanonen$/.test(SYS4[e.sys]) ? 'sind' : 'ist'} ausgefallen.` : ''}${armed(u!) ? ' Bis sie kämpfen können, vergehen zwanzig Sekunden.' : ''}`, true); return;
+      case 'kollaps': sfx.zap(1, 0); sfx.explosion(2, this.pan(u!.x)); if (mine) { buzz(200); this.stage.hurt = Math.max(this.stage.hurt, 0.6); this.say('maschine', `Schild zusammengebrochen${this.own.length > 1 ? `, ${this.nam(u!, false)}` : ''}! Alle Seiten offen. Neustart in 14 Sekunden.`, true); } else if (this.stage.sees(u!)) this.say('geschuetz', `Der Schild ${/^(Wachboot|Depot|Versorger|Zerstörer)/.test(u!.name) ? 'des Gegners' : `der ${u!.name}`} ist zusammengebrochen! 14 Sekunden lang ist der Rumpf ungeschützt.`, true); if (this.stage.sees(u!)) this.kino.offer({ prio: mine ? 1 : 3, id: u!.id, big: !mine && u!.cls.L > 280, slow: mine ? 1 : 0.6, cap: `Schild zusammengebrochen: ${u!.name}`, shots: [{ d: 2.4, at: () => ({ x: u!.x, y: u!.y, size: u!.cls.L * 1.9 }) }] }); return;
+      case 'ueberrascht': sfx.thunder(); buzz(180); this.say('geschuetz', `Volltreffer! ${this.nam(u!)} hat nichts geahnt.${e.sys ? ` ${SYS4[e.sys]} ${/^T|kanonen$/.test(SYS4[e.sys]) ? 'sind' : 'ist'} ausgefallen.` : ''}${armed(u!) ? ' Bis sie kämpfen können, vergehen zwanzig Sekunden.' : ''}`, true); this.kino.offer({ prio: 4, id: u!.id, big: true, slow: 0.5, cap: `${u!.name} hat nichts geahnt${e.sys ? `. Ausgefallen: ${SYS4[e.sys]}` : ''}`, shots: [{ d: 3, at: () => ({ x: u!.x, y: u!.y, size: Math.max(260, u!.cls.L * 1.6) }) }] }); return;
       case 'ausweichen': if (mine) { sfx.boost(); buzz(40); } return;
       case 'schildweg': if (mine) { sfx.zap(1, 0); this.say('maschine', `Schild ${['am Bug', 'an Steuerbord', 'am Heck', 'an Backbord'][e.sec]} ausgefallen${this.own.length > 1 ? `, ${this.nam(u!, false)}` : ''}. ${e.sec === 0 ? 'Zeig ihm eine andere Seite, oder bündle den Rest dorthin.' : 'Diese Seite sollte vom Gegner weg zeigen.'}`); } else if (this.stage.sees(u!)) this.once(`sw${e.id}${e.sec}`, 'geschuetz', `Ihr Schild ${['am Bug', 'an Steuerbord', 'am Heck', 'an Backbord'][e.sec]} ist weg. Jetzt treffen wir den Rumpf.`); return;
-      case 'ausfall': sfx.explosion(1.6, 0); if (mine) { this.say('maschine', `${this.nam(u!)}: ${SYS4[e.sys]} ausgefallen. Trupps sind unterwegs.`, true); buzz(120); } else this.say('geschuetz', `${this.nam(u!)}: ${SYS4[e.sys]} ausgeschaltet!`, true); return;
+      case 'ausfall': sfx.explosion(1.6, 0); if (mine) { this.say('maschine', `${this.nam(u!)}: ${SYS4[e.sys]} ausgefallen. Trupps sind unterwegs.`, true); buzz(120); } else this.say('geschuetz', `${this.nam(u!)}: ${SYS4[e.sys]} ausgeschaltet!`, true); if (this.stage.sees(u!)) this.kino.offer({ prio: mine ? 1 : 2, id: u!.id, big: false, slow: mine ? 1 : 0.75, cap: `${u!.name}: ${SYS4[e.sys]} ausgefallen`, shots: [{ d: 2.6, at: () => { const p = u!.cls.at[e.sys], q = p ? spot(u!, (p[0] - 0.5) * 0.7, (p[1] - 0.5) * 0.7) : u!; return { x: q.x, y: q.y, size: Math.max(200, u!.cls.L * 0.95) }; } }] }); return;
+      case 'abriss': sfx.explosion(1.8, this.pan(u!.x)); if (mine) this.once(`ab${e.id}${e.i}`, 'maschine', `Einer unserer Türme ist abgerissen${this.own.length > 1 ? `, ${this.nam(u!, false)}` : ''}. Der ist erst im Dock wieder zu ersetzen.`); return;
+      case 'platz': this.say('steuer', `${this.nam(u!)} ist in Position.${e.left ? ` Es fehlt noch ${e.left === 1 ? 'ein Schiff' : `${e.left} Schiffe`}.` : ''}`); return;
+      case 'schlag': { this.slow(); sfx.accept(); buzz(60); const T = s.get(e.tgt); this.sel = e.tgt; this.say('geschuetz', e.found ? 'Sie haben uns bemerkt. Wir schlagen sofort los!' : e.sec > 14 ? `Angriff läuft. In ${Math.round(e.sec)} Sekunden schlägt alles zugleich ein${T ? `, Ziel ist ${this.nam(T, false).replace('der ', e.ids.length ? 'der ' : '')}` : ''}.` : 'Angriff läuft.', true); return; }
+      case 'punkt': if (e.torp) { if (e.miss) this.say('geschuetz', `${this.nam(u!)}: kein Torpedo gestartet. Kein Ziel in Reichweite oder keine Rohre bereit.`); } else sfx.tick(); return;
       case 'heil': if (mine) this.say('maschine', `${this.nam(u!)}: ${SYS4[e.sys]} ${/^T|kanonen$/.test(SYS4[e.sys]) ? 'arbeiten' : 'arbeitet'} wieder.`); return;
       case 'feuer': if (mine) this.once(`feu${e.id}${Math.floor(s.t / 40)}`, 'maschine', `Feuer an Bord${this.own.length > 1 ? `, ${this.nam(u!, false)}` : ''}! Es frisst am Rumpf, bis es gelöscht ist.`, true); return;
       case 'torpstart': sfx.missile(); return;
       case 'torpwarn': this.slow(); sfx.missileWarn(); buzz(90); this.once(`tw${Math.floor(s.t / 12)}`, 'steuer', `Torpedo läuft auf ${this.nam(u!, false).replace('der ', 'den ')} zu! Die Türme schießen von selbst darauf.`, true); return;
       case 'torptot': if (this.loud(e.x, e.y)) sfx.explosion(1, this.pan(e.x)); return;
       case 'boom': sfx.explosion(3, this.pan(e.x)); sfx.thunder(); buzz(140); return;
-      case 'tot': { if (u!.cls.id === 'staffel') { sfx.explosion(2, 0); return; } if (u!.cls.id === 'koeder') return; sfx.explosion(4, 0); sfx.thunder(); buzz(260); if (mine) { this.lost.push(u!.name); this.say(u!.cls.id === 'frachter' ? 'tevka' : 'kerra', u!.cls.id === 'frachter' ? 'Kessel 3! Onkel, antworte!' : `Wir haben ${this.nam(u!, false).replace('der ', 'den ')} verloren.`, true); } if (this.stage.sees(u!) && u!.cls.L > 280 && !this.ptr.size) this.film = { x: u!.x, y: u!.y, z: (0.55 * Math.min(this.w, this.h)) / u!.cls.L, t: 4.6 + u!.cls.L / 900, id: u!.id }; return; }
+      case 'tot': { if (u!.cls.id === 'staffel') { sfx.explosion(2, 0); return; } if (u!.cls.id === 'koeder') return; sfx.explosion(4, 0); sfx.thunder(); buzz(260); if (mine) { this.lost.push(u!.name); this.say(u!.cls.id === 'frachter' ? 'tevka' : 'kerra', u!.cls.id === 'frachter' ? 'Kessel 3! Onkel, antworte!' : `Wir haben ${this.nam(u!, false).replace('der ', 'den ')} verloren.`, true); } if (this.stage.sees(u!) && u!.cls.L > 280) { const L = u!.cls.L; this.kino.offer({ prio: 5, id: u!.id, big: true, slow: 0.7, fx: 0.9, cap: `${this.nam(u!)} bricht auseinander`, shots: [{ d: 4 + L / 500, at: () => ({ x: u!.x, y: u!.y, size: Math.max(760, L * 1.55) }), push: -0.3 }] }); } return; }
       case 'ergeben': sfx.accept(); if (u!.cls.id !== 'versorger' && u!.tag !== 'senk') this.say('gegner', `Hier ${u!.name}. Wir stellen das Feuer ein. Schiff ist nicht mehr zu halten.`, true); else if (this.mission.id !== 'versorger') this.say('gegner', `${u!.name}: Maschinen sind aus. Wir sind unbewaffnet, stellen Sie das Feuer ein.`); return;
       case 'flucht': this.say('funk', `${this.nam(u!)} dreht ab und flieht!`, true); return; case 'weg': this.say('funk', `${this.nam(u!)} hat den Raum verlassen.`); return;
       case 'start': sfx.launch(); this.sel ??= e.id; return; case 'sprung': sfx.thunder(); sfx.boost(); return;
-      case 'ende': this.slow(); this.endT = 0; this.film = null; this.tab = null; if (e.win) sfx.success(); return;
+      case 'ende': this.slow(); this.endT = 0; this.tab = null; if (e.win) sfx.success(); return;
     }
+  }
+  /** Bedroht uns gerade jemand außer diesem Schiff? Dann behält die Karte das ganze Bild */
+  private calm4(id: number): boolean {
+    const s = this.sim, O = this.own; if (this.ptr.size || this.tab || this.arm || s.question) return false; if (O.some((u) => s.aimed(u) || u.hull < u.hullMax * 0.2) || s.torps.some((k) => k.side === 'heg' && k.seen)) return false;
+    return !s.foes.some((q) => q.id !== id && armed(q) && q.mood === 'kampf' && !q.shock && O.some((u) => dist(u, q) < s.reach(q) * 1.15));
+  }
+  /** schwere Salve: Mündungen, Flug der Geschosse, Einschlag */
+  private salvoCam(u: Unit): void {
+    const s = this.sim, T = s.get(u.target), B = new Set(s.shells.filter((p) => p.from === u.id && p.pd == null).slice(-(u.cls.bow?.n ?? 6)).map((p) => p.id)), fly = (): (P2 & { size: number }) | null => { const L = s.shells.filter((p) => B.has(p.id)); return L.length ? { ...mid(L), size: 900 } : T ? { x: T.x, y: T.y, size: 900 } : null; }, near = (): boolean => { const q = fly(); return !s.shells.some((p) => B.has(p.id)) || (!!T && !!q && dist(q, T) < 900); };
+    const shots: Shot[] = [{ d: 0.9, at: () => ({ x: u.x + Math.cos(u.ang) * u.cls.L * 0.4, y: u.y + Math.sin(u.ang) * u.cls.L * 0.4, size: u.cls.L * 1.3 }) }, { d: 3.4, at: fly, until: near, push: 0.05 }]; if (T && this.stage.sees(T)) shots.push({ d: 2, at: () => ({ x: T.x, y: T.y, size: Math.max(300, T.cls.L * 1.7) }) }); this.kino.offer({ prio: 3, id: T?.id ?? u.id, big: false, slow: 0.7, cap: `Schwere Salve: ${u.name}`, shots });
+  }
+  private filmed = new Map<number, number>();
+  /** Torpedo kurz vor dem Ziel: Kamera fliegt mit */
+  private torpCam(): void {
+    const s = this.sim; for (const k of s.torps) { if (k.side !== 'own' || this.wall - (this.filmed.get(k.from * 1e6 + k.tgt) ?? -99) < 20) continue; const T = s.get(k.tgt); if (!T || T.dead || dist(k, T) > 1300 || !this.stage.sees(T)) continue; this.filmed.set(k.from * 1e6 + k.tgt, this.wall);
+      this.kino.offer({ prio: 3, id: T.id, big: false, slow: 0.6, cap: `Torpedo auf ${T.name}`, shots: [{ d: 5, at: () => (k.gone ? { x: T.x, y: T.y, size: T.cls.L * 1.6 } : { x: k.x + Math.cos(k.ang) * 120, y: k.y + Math.sin(k.ang) * 120, size: 620 }), until: () => k.gone, push: 0 }, { d: 2.4, at: () => ({ x: T.x, y: T.y, size: Math.max(300, T.cls.L * 1.6) }) }] }); return; }
   }
   /** Nachspiel: ein, zwei Sätze der Beteiligten, danach die Auswertung des Rahmens */
   private epilogue(): void { const L = this.aborted ? [] : this.sim.outcome?.win ? this.mission.win : this.mission.lose; this.endT = -1; if (!L.length || !this.ui) { this.finish(); return; } this.outro = { L, i: 0, t: 0 }; this.playLine(); }
   private playLine(): void { const o = this.outro!; sfx.radioStatic(); this.ui!.film(`<div class="sf-brief end">${this.speech(o.L[o.i])}<div class="sf-r"><span class="dots">${o.L.map((_, k) => `<i class="${k <= o.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn primary" data-sf="film:1">${o.i < o.L.length - 1 ? 'Weiter' : 'Zur Auswertung'}</button></div></div>`); }
   private nextLine(): void { const o = this.outro; if (!o || !this.playing) return; sfx.tap(); if (++o.i < o.L.length) this.playLine(); else { this.ui?.film(null); this.finish(); } }
   private finish(): GameResult {
-    if (this.res) return this.res; const s = this.sim, win = !!s.outcome?.win && !this.aborted, [a, b] = this.mission.rate(s), own = s.units.filter((u) => u.side === 'own' && armed(u)), hull = own.reduce((q, u) => q + (u.dead ? 0 : u.hull / u.hullMax), 0) / (own.length || 1), st = (win ? 1 + (a ? 1 : 0) + (b ? 1 : 0) : 0) as 0 | 1 | 2 | 3, beat = s.units.filter((u) => u.side === 'heg' && (u.beaten === 'zerstört' || u.beaten === 'ergeben') && u.cls.id !== 'boje'), W: Record<string, number> = { zerstoerer: 1200, fregatte: 700, korvette: 400, versorger: 300, wachboot: 150, staffel: 150, depot: 1200 };
+    if (this.res) return this.res; if (this.slot) dropWeiter(this.slot); const s = this.sim, win = !!s.outcome?.win && !this.aborted, [a, b] = this.mission.rate(s), own = s.units.filter((u) => u.side === 'own' && armed(u)), hull = own.reduce((q, u) => q + (u.dead ? 0 : u.hull / u.hullMax), 0) / (own.length || 1), st = (win ? 1 + (a ? 1 : 0) + (b ? 1 : 0) : 0) as 0 | 1 | 2 | 3, beat = s.units.filter((u) => u.side === 'heg' && (u.beaten === 'zerstört' || u.beaten === 'ergeben') && u.cls.id !== 'boje'), W: Record<string, number> = { zerstoerer: 1200, fregatte: 700, korvette: 400, versorger: 300, wachboot: 150, staffel: 150, depot: 1200 };
     const br: [string, number][] = win ? [['Einsatz geschafft', 2000], ['Weitere Sterne', (st - 1) * 1000], ['Rumpf', Math.round(hull * 1000)], ['Besiegte Gegner', beat.reduce((q, u) => q + (W[u.cls.id] ?? 100), 0)], ...(s.flags.daten ? [['Bordrechner geholt', 600] as [string, number]] : []), ['Stufe', this.cfg.level * 300]] : [['Besiegte Gegner', beat.reduce((q, u) => q + Math.round((W[u.cls.id] ?? 100) / 2), 0)]];
     const names = own.map((u) => u.name).join(', '); return (this.res = { success: win, stars: st, score: Math.round(hull * 100), points: br.reduce((q, [, v]) => q + v, 0), breakdown: br, goals: [], headline: this.aborted ? 'Abgebrochen' : win ? this.mission.name : this.mission.fails[s.outcome?.how ?? ''] ?? 'Einsatz gescheitert',
       lines: [['Schiffe', names], ['Dauer', fmtTime(s.t)], ['Sicher bemerkt', s.alarms ? `${s.alarms}-mal` : 'nie'], ['Treffer', s.shots ? `${s.hits} von ${s.shots} (${Math.round((s.hits / s.shots) * 100)} %)` : 'kein Schuss'], ['Besiegt', beat.length ? beat.map((u) => u.name).join(', ') : 'niemand'], ['Verloren', this.lost.length ? this.lost.join(', ') : 'kein Schiff'], ['Scans', String(s.scans)], ...this.toWorld(), ...this.toFeldzug(st)], starRules: this.mission.stars.map((text, i) => ({ text, ok: win && (i === 0 || (i === 1 ? a : b)) })) });
@@ -250,7 +335,7 @@ export class StilleGame implements MiniGame {
   /** Ergebnis für den Feldzug, einmal */
   private toFeldzug(stars: number): [string, string][] {
     const z = this.cfg.stille?.feldzug, s = this.sim; if (!z || this.settled) return []; this.settled = true; const own = s.units.filter((u) => u.side === 'own' && armed(u)), B = s.units.filter((u) => u.side === 'heg' && (u.beaten === 'zerstört' || u.beaten === 'ergeben')); for (const b of B) { const k = s.get(b.lastBy); (k && k.side === 'own' && own.includes(k) ? k : own.find((u) => !u.dead))?.kills.push(`${b.cls.id}|${b.name}`); }
-    return z.done({ win: !!s.outcome?.win && !this.aborted, how: s.outcome?.how ?? 'abgebrochen', stars, alarms: s.alarms, time: s.t, ships: own.map((u) => ({ hull: u.dead ? 0 : u.hull / u.hullMax, torps: u.torps, lost: u.dead, kills: u.kills })), beaten: B.map((b) => ({ cls: b.cls.id, name: b.name, how: b.beaten })), flags: { ...s.flags }, saved: !!s.flags.gerettet });
+    return z.done({ win: !!s.outcome?.win && !this.aborted, how: s.outcome?.how ?? 'abgebrochen', stars, alarms: s.alarms, time: s.t, ships: this.state4(), beaten: B.map((b) => ({ cls: b.cls.id, name: b.name, how: b.beaten })), flags: { ...s.flags }, saved: !!s.flags.gerettet });
   }
   private settled = false;
   result(): GameResult | null { return this.res; }
@@ -259,9 +344,11 @@ export class StilleGame implements MiniGame {
   // ---------- Bild ----------
 
   private camera(dt: number): void {
-    const s = this.sim, F = this.film, k = (r: number): number => 1 - Math.exp(-dt * r), free = Math.min(this.w, this.h - this.topBar - this.lowH);
+    const s = this.sim, F = this.kino.full ? this.kino.take : null, k = (r: number): number => 1 - Math.exp(-dt * r), free = Math.min(this.w, this.h - this.topBar - this.lowH);
     if (!this.started) { const c = mid(this.own), g = (0.5 * Math.min(this.w, this.h)) / Math.max(...this.own.map((u) => u.cls.L)) * (this.own.length > 1 ? 0.55 : 0.8), a = this.wall * 0.05; this.cx += (c.x + Math.cos(a) * 160 - this.cx) * k(2); this.cy += (c.y + (this.h * 0.16) / this.z + Math.sin(a) * 120 - this.cy) * k(2); this.z += (g * (1 - 0.25 * Math.min(1, this.page / 3)) - this.z) * k(1.2); return; }
-    if (F) { const u = s.get(F.id); if (u) { F.x = u.x; F.y = u.y; } this.cx += (F.x - this.cx) * k(3.4); this.cy += (F.y - this.cy) * k(3.4); this.z *= Math.exp(Math.log(F.z / this.z) * k(2.2)); return; }
+    if (F) { this.back ??= { x: this.cx, y: this.cy, z: this.z }; this.cx += (F.x - this.cx) * k(5); this.cy += (F.y - this.cy) * k(5); this.z *= Math.exp(Math.log(Math.min(this.w, this.h * 0.8) / F.size / this.z) * k(3.4)); return; }
+    // nach einem Kameramoment zurück zum vorigen Ausschnitt
+    const Q = this.back; if (Q && !this.auto) { this.cx += (Q.x - this.cx) * k(5); this.cy += (Q.y - this.cy) * k(5); this.z *= Math.exp(Math.log(Q.z / this.z) * k(5)); if (Math.abs(Q.x - this.cx) * this.z < 2 && Math.abs(Math.log(Q.z / this.z)) < 0.01) this.back = null; return; } this.back = null;
     if (this.auto) {
       const P = this.pick, T = P.map((u) => s.get(u.target)).find((q) => q && !q.dead && !q.beaten && !q.gone), c = T ? s.contacts.get(T.id) : null, L: P2[] = [...P, ...(c ? [c] : [])], x0 = Math.min(...L.map((q) => q.x)), x1 = Math.max(...L.map((q) => q.x)), y0 = Math.min(...L.map((q) => q.y)), y1 = Math.max(...L.map((q) => q.y)), pad = 850 + Math.max(...P.map((u) => u.cls.L), T?.cls.L ?? 0), fit = clamp(Math.min(this.w / (x1 - x0 + pad), (this.h - this.topBar - this.lowH) / (y1 - y0 + pad)), this.zMin, 0.3), base = free / 11500, z = this.zUser || (L.length > 1 ? Math.min(fit, 0.2) : base);
       if (L.length) { this.cx += ((x0 + x1) / 2 - this.cx) * k(2.4); this.cy += ((y0 + y1) / 2 - this.cy) * k(2.4); } this.z *= Math.exp(Math.log(z / this.z) * k(2.6));
@@ -270,25 +357,36 @@ export class StilleGame implements MiniGame {
   private view(dpr: number): View { return { x: this.cx, y: this.cy, z: this.z * dpr, mx: (this.w / 2 + this.shakeX) * dpr, my: (this.midY + this.shakeY) * dpr }; }
   private dpr = 1; private ready = false;
   private scene(): void {
-    if (!this.gl || !this.root) return; if (!this.ready) this.ready = this.gl.setRocks(ROCKS.map((n) => projectileSprite(n))) && warm(this.sim, this.gl); const V = this.view(this.dpr), sel = new Set(this.sel == null ? [] : [this.sel]), items = this.stage.build(V, sel), r = this.started ? this.ui?.scopeRect(this.root) : null, u = this.sim.get(this.sel), c = this.sel == null ? null : this.sim.contacts.get(this.sel), q = this.dpr / hudScale(); let scope: Parameters<SceneGL['render']>[4] = null;
-    if (r && u && c) { const see = this.stage.sees(u), x = see ? u.x : c.x, y = see ? u.y : c.y, size = Math.max(u.cls.L, 260), bad = u.dead ? 0.08 : c.k < 2 ? 1 : !c.now ? 0.8 : c.k < 3 ? 0.62 : c.k < 4 ? 0.26 : 0.07, w = r.w * q, h = r.h * q; scope = { x: r.x * q, y: r.y * q, w, h, bad, items, v: { x: x + (c.k < 2 ? Math.sin(this.wall * 1.7) * 60 : 0), y, z: (Math.min(w, h * 1.25) * 0.86) / size, mx: w / 2, my: h / 2 } }; }
-    this.gl.render(Math.round(this.w * this.dpr), Math.round(this.h * this.dpr), V, { t: this.wall, items, under: this.stage.under, over: this.stage.over, lights: this.stage.lights, hurt: Math.max(this.stage.hurt, this.sim.tracks.size && this.sim.hunted ? 0.1 : 0), shake: this.stage.shake, flash: this.stage.flash, see: this.reachable(), storm: this.stormK }, scope);
+    if (!this.gl || !this.root) return; if (!this.ready) this.ready = this.gl.setRocks(ROCKS.map((n) => projectileSprite(n))) && warm(this.sim, this.gl); const V = this.view(this.dpr), sel = new Set(this.sel == null ? [] : [this.sel]), T = this.kino.take, win = this.started && T && !T.full ? this.ui?.kinoRect(this.root) : null, r = this.started && !win && !this.kino.full ? this.ui?.scopeRect(this.root) : null, u = this.sim.get(this.sel), c = this.sel == null ? null : this.sim.contacts.get(this.sel), q = this.dpr / hudScale(), S: Omit<Scope, 'items'>[] = [];
+    if (r && u && c) { const see = this.stage.sees(u), x = see ? u.x : c.x, y = see ? u.y : c.y, size = Math.max(u.cls.L, 260), bad = u.dead ? 0.08 : c.k < 2 ? 1 : !c.now ? 0.8 : c.k < 3 ? 0.62 : c.k < 4 ? 0.26 : 0.07, w = r.w * q, h = r.h * q; S.push({ x: r.x * q, y: r.y * q, w, h, bad, v: { x: x + (c.k < 2 ? Math.sin(this.wall * 1.7) * 60 : 0), y, z: (Math.min(w, h * 1.25) * 0.86) / size, mx: w / 2, my: h / 2 } }); }
+    if (win && T) { const w = win.w * q, h = win.h * q, sh = this.stage.shake * 5 * this.dpr; S.push({ x: win.x * q, y: win.y * q, w, h, bad: 0, film: true, v: { x: T.x, y: T.y, z: Math.min(w, h * 1.35) / T.size, mx: w / 2 + (Math.random() - 0.5) * sh, my: h / 2 + (Math.random() - 0.5) * sh } }); }
+    // Einzelheiten (Türme) richten sich nach der nächsten der Kameras
+    const items = this.stage.build({ ...V, z: Math.max(V.z, ...S.map((k) => k.v.z)) }, sel);
+    this.gl.render(Math.round(this.w * this.dpr), Math.round(this.h * this.dpr), V, { t: this.wall, items, under: this.stage.under, over: this.stage.over, lights: this.stage.lights, hurt: Math.max(this.stage.hurt, this.sim.tracks.size && this.sim.hunted ? 0.1 : 0), shake: this.stage.shake, flash: this.stage.flash, see: this.reachable(), storm: this.stormK }, S.map((k) => ({ ...k, items })));
   }
   private stormK = 0;
   private fan = new Float32Array(3 * 9 * 200 * 6); private seeK = 0;
   /** Bereich, den unsere Empfänger gerade erreichen, als Dreiecke für die Grafikkarte: Fächer um jedes Schiff und jede Sonde, Rand weich */
   private reachable(): { a: Float32Array; n: number; m: number; k: number } | null {
-    const s = this.sim; this.seeK += ((this.started && !this.outro && !this.film ? 1 : 0) - this.seeK) * 0.06; if (this.seeK < 0.02) return null; const E: [P2, number][] = [...this.own.filter((u) => u.cls.ear).map((u): [P2, number] => [u, s.listenR(u)]), ...s.probes.map((p): [P2, number] => [p, 9300 * (s.storm > 0 ? 0.6 : 1)])], N = 200; if (!E.length) return null;
+    const s = this.sim; this.seeK += ((this.started && !this.outro && !this.kino.full ? 1 : 0) - this.seeK) * 0.06; if (this.seeK < 0.02) return null; const E: [P2, number][] = [...this.own.filter((u) => u.cls.ear).map((u): [P2, number] => [u, s.listenR(u)]), ...s.probes.map((p): [P2, number] => [p, 9300 * (s.storm > 0 ? 0.6 : 1)])], N = 200; if (!E.length) return null;
     const M = 60, need = E.length * (N + M) * 27; if (this.fan.length < need) this.fan = new Float32Array(need); const A = this.fan; let i = 0; const put = (x: number, y: number, v: number): void => { A[i++] = x; A[i++] = y; A[i++] = v; };
     for (const [p, R] of E) { const L = s.area(p, R, N); for (let j = 0; j < N; j++) { const a = L[j], b = L[(j + 1) % N], f = (q: P2): number => { const d = dist(q, p); return d < 1 ? 0 : 1 - Math.min(0.2, 700 / d); }, fa = f(a), fb = f(b), ax = p.x + (a.x - p.x) * fa, ay = p.y + (a.y - p.y) * fa, bx = p.x + (b.x - p.x) * fb, by = p.y + (b.y - p.y) * fb; put(p.x, p.y, 1); put(ax, ay, 1); put(bx, by, 1); put(ax, ay, 1); put(a.x, a.y, 0); put(b.x, b.y, 0); put(ax, ay, 1); put(b.x, b.y, 0); put(bx, by, 1); } }
     const n = i / 3; for (const [p, R] of E) for (let j = 0; j < M; j++) { const a = (j / M) * 6.28318, b = ((j + 1) / M) * 6.28318; const q = (g: number, d: number, v: number): void => put(p.x + Math.cos(g) * d, p.y + Math.sin(g) * d, v), r = R * (1 - Math.min(0.2, 700 / R)); put(p.x, p.y, 1); q(a, r, 1); q(b, r, 1); q(a, r, 1); q(a, R, 0); q(b, R, 0); q(a, r, 1); q(b, R, 0); q(b, r, 1); }
     return { a: A, n, m: i / 3 - n, k: this.seeK };
   }
+  /** Stand vor dem letzten Rechenschritt: Das Bild liegt immer zwischen zwei Schritten, sonst ruckelten Schiffe und Zeitlupe */
+  private was = new Map<object, [number, number, number]>();
+  private shade4(): void { const s = this.sim, W = this.was; W.clear(); for (const u of s.units) { W.set(u, [u.x, u.y, u.ang]); for (const m of u.mounts) W.set(m, [m.ang, 0, 0]); } for (const c of s.contacts.values()) W.set(c, [c.x, c.y, c.ang]); for (const k of s.torps) W.set(k, [k.x, k.y, k.ang]); for (const p of s.shells) W.set(p, [p.x, p.y, 0]); for (const w of s.waves) W.set(w, [w.r, 0, 0]); for (const p of s.probes) W.set(p, [p.x, p.y, 0]); }
+  /** Orte zwischen dem vorigen und dem jetzigen Schritt einsetzen, zeichnen, genaue Werte wiederherstellen */
+  private between(f: () => void): void {
+    const s = this.sim, k = clamp(this.acc / STEP, 0, 1), R: (() => void)[] = []; if (this.was.size && k < 1) { const put = (q: { x: number; y: number; ang?: number }): void => { const w = this.was.get(q); if (!w || Math.hypot(q.x - w[0], q.y - w[1]) > 400) return; const { x, y, ang } = q; q.x = w[0] + (x - w[0]) * k; q.y = w[1] + (y - w[1]) * k; if (ang != null) q.ang = w[2] + Math.atan2(Math.sin(ang - w[2]), Math.cos(ang - w[2])) * k; R.push(() => { q.x = x; q.y = y; if (ang != null) q.ang = ang; }); }; for (const u of s.units) { put(u); for (const m of u.mounts) { const w = this.was.get(m), a = m.ang; if (w && a !== w[0]) { m.ang = w[0] + Math.atan2(Math.sin(a - w[0]), Math.cos(a - w[0])) * k; R.push(() => { m.ang = a; }); } } } for (const c of s.contacts.values()) put(c); for (const t of s.torps) put(t); for (const p of s.shells) put(p); for (const p of s.probes) put(p); for (const w of s.waves) { const o = this.was.get(w), r = w.r; if (o) { w.r = o[0] + (r - o[0]) * k; R.push(() => { w.r = r; }); } } }
+    try { f(); } finally { for (const r of R) r(); }
+  }
   draw(ctx: CanvasRenderingContext2D, now: number): void {
-    const dt = this.lastDraw ? Math.min(0.05, (now - this.lastDraw) / 1000) : 0.016; this.lastDraw = now; this.wall += dt; const m = ctx.getTransform(); this.dpr = m.a || 1; if (!this.playing && !this.res) this.stage.update(this.started ? 0 : dt, this.wall);
-    this.camera(dt); const sh = this.stage.shake * 9; this.shakeX = (Math.random() - 0.5) * sh; this.shakeY = (Math.random() - 0.5) * sh; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore();
-    this.revive(); if (this.gl?.ok) this.scene(); else this.flat(ctx); if (this.started && !this.res && !this.outro) { this.overlay(ctx); const r = this.root && this.gl?.ok ? this.ui?.scopeRect(this.root) : null, k = hudScale(); if (r) ctx.clearRect(r.x / k, r.y / k, r.w / k, r.h / k); }
-    if (this.ui && this.started) this.ui.update({ s: this.sim, pick: this.pick, all: this.own.length > 1 && this.own.every((u) => this.picked.has(u.id)), sel: this.sel, tab: this.tab, speed: this.speed, arm: this.arm, radio: this.radio && { who: this.radio.who, text: this.radio.parts[this.radio.i], hot: this.radio.hot }, log: this.log, guide: this.mission.guide && !this.guideOff ? this.mission.guide[this.guideI]?.text ?? null : null, follow: this.auto, paused: !this.playing }); this.ui?.el.classList.toggle('off', !this.started || !!this.res);
+    const dt = this.lastDraw ? Math.min(0.05, (now - this.lastDraw) / 1000) : 0.016; this.lastDraw = now; this.wall += dt; const m = ctx.getTransform(); this.dpr = m.a || 1; if (this.load) this.loading(); if (!this.playing && !this.res) this.stage.update(this.started ? 0 : dt, this.wall); if (this.review?.busy) return;
+    this.between(() => { this.camera(dt); const sh = this.stage.shake * 9; this.shakeX = (Math.random() - 0.5) * sh; this.shakeY = (Math.random() - 0.5) * sh; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore();
+      this.revive(); if (this.gl?.ok) this.scene(); else this.flat(ctx); if (this.started && !this.res && !this.outro) { this.overlay(ctx); const L = this.root && this.gl?.ok && !this.kino.full ? [this.kino.take ? this.ui?.kinoRect(this.root) : this.ui?.scopeRect(this.root)] : [], k = hudScale(); for (const r of L) if (r) ctx.clearRect(r.x / k, r.y / k, r.w / k, r.h / k); }
+      const T = this.kino.take; if (this.ui && this.started) this.ui.update({ s: this.sim, pick: this.pick, all: this.own.length > 1 && this.own.every((u) => this.picked.has(u.id)), sel: this.sel, tab: this.tab, wp: this.wp, prey: this.tab === 'punkt' ? this.prey() ?? null : null, kino: T && !this.res && !this.outro ? { full: T.full, cap: T.cap } : null, speed: this.speed, arm: this.arm, radio: this.radio && { who: this.radio.who, text: this.radio.parts[this.radio.i], hot: this.radio.hot }, log: this.log, guide: this.mission.guide && !this.guideOff ? this.mission.guide[this.guideI]?.text ?? null : null, follow: this.auto, paused: !this.playing }); this.ui?.el.classList.toggle('off', !this.started || !!this.res); });
   }
   /** Ersatz ohne WebGL: schlichte Karte mit Schiffsbildern */
   private flat(c: CanvasRenderingContext2D): void {
@@ -296,7 +394,7 @@ export class StilleGame implements MiniGame {
     for (const it of this.stage.build(this.view(1), new Set())) { const [x, y] = this.toScr(it.x, it.y), s = Math.max(it.size * this.z, it.small ? 2 : 20); c.save(); c.globalAlpha = it.alpha ?? 1; c.translate(x, y); c.rotate(it.a + Math.PI / 2); c.drawImage(it.img, -s / 2 - (it.piv?.[0] ?? 0) * s, -s / 2 - (it.piv?.[1] ?? 0) * s, s, s); c.restore(); } c.fillStyle = '#ffd08a'; for (const p of this.sim.shells) { const [x, y] = this.toScr(p.x, p.y); c.fillRect(x - 1.5, y - 1.5, 3, 3); }
   }
   private overlay(c: CanvasRenderingContext2D): void {
-    const s = this.sim, z = this.z, t = this.wall, P = this.pick, S = (q: P2): [number, number] => this.toScr(q.x, q.y); c.lineCap = 'round'; c.lineJoin = 'round'; c.textBaseline = 'middle'; const film = !!this.film; if (film) return;
+    const s = this.sim, z = this.z, t = this.wall, P = this.pick, S = (q: P2): [number, number] => this.toScr(q.x, q.y); c.lineCap = 'round'; c.lineJoin = 'round'; c.textBaseline = 'middle'; if (this.kino.full) return;
     // Beschriftungen weichen einander aus; findet sich kein Platz, fällt die spätere weg
     const boxes: [number, number, number, number][] = [], label = (x: number, y0: number, a: string, b: string, col: string, al: CanvasTextAlign = 'left'): void => { c.textAlign = al; c.font = `600 11px ${FONT}`; const w = Math.max(c.measureText(a).width, b ? b.length * 4.8 : 0) + 6, h = b ? 25 : 13, x0 = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x; let y = NaN; for (const d of [0, 14, -14, 27, -27]) { const t = y0 + d - 7; if (boxes.every(([p, q, r, v]) => x0 > r || x0 + w < p || t > v || t + h < q)) { y = y0 + d; boxes.push([x0, t, x0 + w, t + h]); break; } } if (Number.isNaN(y)) return; c.lineWidth = 3; c.strokeStyle = 'rgba(2,6,10,0.75)'; c.strokeText(a, x, y); c.fillStyle = col; c.fillText(a, x, y); if (b) { c.font = `500 9.5px ${FONT}`; c.strokeText(b, x, y + 12); c.fillStyle = 'rgba(200,220,224,0.82)'; c.fillText(b, x, y + 12); } };
     // Fahrspuren
@@ -310,7 +408,8 @@ export class StilleGame implements MiniGame {
     const foe = s.get(this.sel)?.side === 'heg' || P.some((u) => u.battle); if (foe) this.rim(c, P.filter(armed).map((u) => { const R = s.reach(u); return { p: u, R, A: Array.from({ length: 90 }, (_, i) => ({ x: u.x + Math.cos(i * 0.069813) * R, y: u.y + Math.sin(i * 0.069813) * R })), col: '#ff9a5a', al: 0.3 }; }), 0, [2, 6]);
     for (const u of P) { const B = u.cls.bow; if (!B || !u.use.bug || !u.battle || z >= 0.16) continue; const [x, y] = S(u), q = B.range * z, g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, 'rgba(255,154,90,0)'); g.addColorStop(1, 'rgba(255,154,90,0.12)'); c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, q, u.ang - B.arc, u.ang + B.arc); c.closePath(); c.fill(); }
     // Kurs und Strecke
-    for (const u of this.own) { if (!u.to) continue; const L = [u, u.to, ...u.route], on = this.picked.has(u.id), F = P[0], mit = u !== F && on && !!F?.to && dist(u.to, F.to) < 5200; c.strokeStyle = rgba(TEAL, mit ? 0.2 : on ? 0.8 : 0.32); c.lineWidth = on && !mit ? 1.6 : 1; c.setLineDash([7, 6]); c.lineDashOffset = -t * 16; c.beginPath(); L.forEach((q, i) => { const [x, y] = S(q); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]); if (mit) continue; const e = L[L.length - 1], [x, y] = S(e); c.strokeStyle = rgba(TEAL, on ? 0.95 : 0.4); c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 7, 0, 7); c.moveTo(x - 11, y); c.lineTo(x - 4, y); c.moveTo(x + 4, y); c.lineTo(x + 11, y); c.moveTo(x, y - 11); c.lineTo(x, y - 4); c.moveTo(x, y + 4); c.lineTo(x, y + 11); c.stroke(); if (on && u === P[0]) { let d = 0; for (let i = 1; i < L.length; i++) d += dist(L[i - 1], L[i]); const v = s.vmax(u) * [0, 0.32, 0.62, 1][u.lever]; label(x + 14, y - 5, v ? fmtTime(d / v) : 'Antrieb ist aus', km(d), TEAL); } }
+    for (const u of this.own) { if (!u.to) continue; const L = [u, u.to, ...u.route], on = this.picked.has(u.id), F = P[0], mit = u !== F && on && !!F?.to && dist(u.to, F.to) < 5200; c.strokeStyle = rgba(TEAL, mit ? 0.2 : on ? 0.8 : 0.32); c.lineWidth = on && !mit ? 1.6 : 1; c.setLineDash([7, 6]); c.lineDashOffset = -t * 16; c.beginPath(); L.forEach((q, i) => { const [x, y] = S(q); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]); if (mit) continue; const e = L[L.length - 1], [x, y] = S(e); c.strokeStyle = rgba(TEAL, on ? 0.95 : 0.4); c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 7, 0, 7); c.moveTo(x - 11, y); c.lineTo(x - 4, y); c.moveTo(x + 4, y); c.lineTo(x + 11, y); c.moveTo(x, y - 11); c.lineTo(x, y - 4); c.moveTo(x, y + 4); c.lineTo(x, y + 11); c.stroke(); if (on && u === P[0]) { let d = 0; for (let i = 1; i < L.length; i++) d += dist(L[i - 1], L[i]); const T = this.times(u); if (u.to.n == null || L.length > 2 || u.route.length) label(x + 14, y - 5, T.length && Number.isFinite(T[T.length - 1]) ? fmtTime(T[T.length - 1]) : 'Antrieb ist aus', km(d), TEAL); } if (on) this.wayMarks(c, S, u, label, u === P[0]); }
+    for (const u of this.own) if (u.post != null || (u.due && u.due.gun < 1e9)) { const [x, y] = S(u), r = Math.max(20, u.cls.L * z * 0.6 + 12); c.strokeStyle = rgba(AMBER, 0.55 + 0.4 * Math.sin(t * 4)); c.lineWidth = 1.6; c.setLineDash([4, 5]); c.lineDashOffset = -t * 14; c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.setLineDash([]); label(x, y - r - 10, u.due ? `greift an in ${Math.max(0, Math.ceil(u.due.gun - s.t))} s` : 'in Position, wartet', '', AMBER, 'center'); }
     // ohne Kurs und Schub: Linie zeigt, wohin das Schiff treibt, mit einer Marke alle dreißig Sekunden
     for (const u of this.own) { const v = speedOf(u); if (u.to || v < 4 || u.lever > 0 || u.man !== 'kurs' || !this.picked.has(u.id)) continue; const [x, y] = S(u), n = 4, e = S({ x: u.x + u.vx * 30 * n, y: u.y + u.vy * 30 * n }), g = c.createLinearGradient(x, y, e[0], e[1]); g.addColorStop(0, rgba(AMBER, 0.85)); g.addColorStop(1, rgba(AMBER, 0)); c.strokeStyle = g; c.lineWidth = 1.5; c.setLineDash([2, 5]); c.beginPath(); c.moveTo(x, y); c.lineTo(...e); c.stroke(); c.setLineDash([]); const a = Math.atan2(u.vy, u.vx) + Math.PI / 2; for (let i = 1; i < n; i++) { const [px, py] = S({ x: u.x + u.vx * 30 * i, y: u.y + u.vy * 30 * i }); c.strokeStyle = rgba(AMBER, 0.8 * (1 - i / n)); c.beginPath(); c.moveTo(px - Math.cos(a) * 5, py - Math.sin(a) * 5); c.lineTo(px + Math.cos(a) * 5, py + Math.sin(a) * 5); c.stroke(); } }
     this.salvos(c, S, label); this.routes(c, S);
@@ -326,6 +425,13 @@ export class StilleGame implements MiniGame {
     for (const p of s.probes) { const [x, y] = S(p); c.strokeStyle = rgba(ICE, 0.7); c.lineWidth = 1; c.beginPath(); c.arc(x, y, 6 + 2 * Math.sin(t * 3), 0, 7); c.stroke(); }
     for (const k of s.torps) { if (!k.seen) continue; const [x, y] = S(k), T = s.get(k.tgt); if (k.side === 'heg' && T) { const [a, b] = S(T); c.strokeStyle = rgba(RED, 0.4 + 0.3 * Math.sin(t * 12)); c.lineWidth = 1.2; c.setLineDash([4, 6]); c.beginPath(); c.moveTo(x, y); c.lineTo(a, b); c.stroke(); c.setLineDash([]); } c.strokeStyle = rgba(k.side === 'heg' ? RED : AMBER, 0.95); c.lineWidth = 1.5; c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.strokeRect(-6, -6, 12, 12); c.restore(); }
     for (const u of this.own) this.mine(c, u, label);
+  }
+  /** Fahrzeit (s) bis zu jedem Punkt der Strecke, mit den Fahrstufen, die unterwegs befohlen sind */
+  private times(u: Unit): number[] { const s = this.sim, V = Math.min(s.vmax(u), u.pace); let l = u.lever, t = 0, p: P2 = u; return s.legs(u).map((w) => { const v = l ? V * [0, 0.32, 0.62, 1][l] : speedOf(u) > 5 ? speedOf(u) : 0; t += v ? dist(p, w) / v : Infinity; p = w; if (w.lever != null) l = w.lever; return t; }); }
+  /** Wegpunkte mit Befehlen: kleine Raute, was dort geschieht und wann */
+  private wayMarks(c: CanvasRenderingContext2D, S: (q: P2) => [number, number], u: Unit, label: (x: number, y: number, a: string, b: string, col: string, al?: CanvasTextAlign) => void, lead: boolean): void {
+    const L = this.sim.legs(u), T = lead ? this.times(u) : []; L.forEach((w: Way, i) => { if (w.n == null) return; const [x, y] = S(w), hot = w.schlag != null, col = hot ? AMBER : TEAL, on = this.tab === 'punkt' && this.wp === w.n, r = on ? 9 + Math.sin(this.wall * 6) : 7; c.save(); c.translate(x, y); c.rotate(Math.PI / 4); c.fillStyle = on ? rgba(col, 0.55) : 'rgba(3,10,15,0.85)'; c.strokeStyle = rgba(col, 0.95); c.lineWidth = on ? 2.4 : 1.6; c.fillRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); c.strokeRect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6); c.restore(); if (hot) { c.beginPath(); c.arc(x, y, 2.4, 0, 7); c.fillStyle = AMBER; c.fill(); }
+      if (!lead) return; const W = [...(w.lever != null ? [['Antrieb aus', 'Schleichen', 'Halbe Fahrt', 'Volle Fahrt'][w.lever]] : []), ...(w.war ? ['klar zum Gefecht'] : []), ...(w.torp ? ['Torpedos'] : []), ...(hot ? ['losschlagen'] : [])]; label(x + 14, y - 5, W.length ? W.join(', ') : 'Wegpunkt', Number.isFinite(T[i]) ? `in ${fmtTime(T[i])}` : '', col); });
   }
   /** angekündigte Salven: rote Schussbahn und Zielgebiet der Hegemonie, eigener Ladestand */
   private salvos(c: CanvasRenderingContext2D, S: (q: P2) => [number, number], label: (x: number, y: number, a: string, b: string, col: string, al?: CanvasTextAlign) => void): void {
@@ -368,7 +474,7 @@ export class StilleGame implements MiniGame {
     const [x, y] = this.toScr(u.x, u.y), on = this.picked.has(u.id), R = Math.max(13, u.cls.L * this.z * 0.56 + 5), h = u.hull / u.hullMax; this.edge(c, x, y, TEAL, u.name); if (u.cls.L * this.z < 15) { c.save(); c.translate(x, y); c.rotate(u.ang); c.fillStyle = TEAL; c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -5.5); c.lineTo(-3, 0); c.lineTo(-6, 5.5); c.closePath(); c.fill(); c.restore(); }
     const big = clamp(1.7 - R / 70, 0.2, 1); if (u.battle || u.ready > 0) this.shieldArcs(c, u, x, y, R + 3, '63,224,197', big);
     else if (on) { c.strokeStyle = rgba(TEAL, 0.55); c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, R + 3, 0, 7); c.stroke(); }
-    if (h < 0.995) { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(x - R, y + R + 7, 2 * R, 3.5); c.fillStyle = h > 0.6 ? TEAL : h > 0.3 ? AMBER : RED; c.fillRect(x - R, y + R + 7, 2 * R * h, 3.5); } if (this.own.length > 1) label(x, y + R + 15, u.name, '', TEAL, 'center'); void SEC; void wrap; void DASH;
+    if (h < 0.995) { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(x - R, y + R + 7, 2 * R, 3.5); c.fillStyle = h > 0.6 ? TEAL : h > 0.3 ? AMBER : RED; c.fillRect(x - R, y + R + 7, 2 * R * h, 3.5); } if (this.own.length > 1) label(x, y + R + 15, u.name, '', TEAL, 'center');
   }
   /** Rand mehrerer Bereiche als ein Umriss: Stücke, die in einem anderen Bereich liegen, bleiben weg. Gibt höchsten und tiefsten Punkt (Bildschirm) zurück */
   private rim(c: CanvasRenderingContext2D, L: { p: P2; R: number; A: P2[]; col: string; al: number }[], fill: number, dash: number[]): [[number, number] | null, [number, number] | null] {

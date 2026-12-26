@@ -44,7 +44,7 @@ export class Regie {
 
   tick(dt: number): void {
     const s = this.s; if (s.outcome) return;
-    const E = s.events; for (const e of E.slice(E.lastIndexOf(this.seen as (typeof E)[number]) + 1)) if (!['da', 'bereit', 'tarn', 'heil', 'geloescht', 'neuziel', 'stufe', 'weg'].includes(e.t) || (e.t === 'stufe' && e.k >= 2)) this.quiet = 0; if (E.length) this.seen = E[E.length - 1];
+    const E = s.events; this.heard(E.slice(E.lastIndexOf(this.seen as (typeof E)[number]) + 1)); if (E.length) this.seen = E[E.length - 1];
     this.quiet += dt; this.sites(dt); this.running(dt);
     if (this.stormAt && s.t >= this.stormAt) { this.stormAt = 0; s.storm = 45; s.say('funk', 'Der Sturm ist da. Alle Empfänger sind gestört, unsere auch. 45 Sekunden.', true); }
     const calm = ((!s.hunted && !s.fighting) || this.quiet > 50) && !s.question && !s.flags.won && !this.work && !s.torps.length && s.t > s.mission.quiet; if (calm && this.quiet > this.wait) { const hot = s.hunted; if (this.event()) { this.wait = this.pickR(25, 40); this.quiet = 0; } else this.quiet = hot ? 40 : this.wait - 6; }
@@ -84,6 +84,8 @@ export class Regie {
     else s.ask({ who: 'maschine', text: 'Der Behälter hat eine Kennung der Familie Rhy. Drin liegen Sonden und Täuschkörper. Platz haben wir nur für das eine oder das andere.', opts: [
       { label: 'Zwei Sonden mitnehmen', sub: '12 Sekunden in der Nähe bleiben', go: job('Sonden umladen', 12, (z) => { z.probesLeft += 2; z.say('maschine', 'Zwei Sonden mehr. Auf einer steht mit Kreide „nicht werfen“.'); }) }, { label: 'Zwei Täuschkörper mitnehmen', sub: '12 Sekunden in der Nähe bleiben', go: job('Täuschkörper umladen', 12, (z) => { z.decoysLeft += 2; z.say('maschine', 'Zwei Täuschkörper mehr.'); }) }, leave] });
   }
+  /** es passiert gerade etwas: Das nächste Zufallsereignis wartet */
+  heard(L: Sim['events']): void { for (const e of L) if (!['da', 'bereit', 'tarn', 'heil', 'geloescht', 'neuziel', 'stufe', 'weg'].includes(e.t) || (e.t === 'stufe' && e.k >= 2)) this.quiet = 0; }
   /** Arbeit an einer Fundstelle: läuft nur, solange ein Schiff in der Nähe bleibt */
   private running(dt: number): void {
     const s = this.s, W = this.work; if (!W) return; const u = s.get(W.find.id), L = !u ? null : s.own.filter(armed).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (!L || !u) { this.work = null; return; } W.far = dist(L, u) > KEEP; if (W.far && dist(L, u) > 6500) { this.work = null; W.find.state = 'offen'; s.say('maschine', 'Zu weit weg, ich breche ab. Der Rest bleibt, wo er ist.'); return; } if (!W.far) W.t += dt; if (W.t >= W.max) { this.work = null; W.find.state = 'fertig'; W.done(s, L); this.quiet = 0; }

@@ -423,6 +423,25 @@ function hiveAmb(kind: 'drip' | 'creak' | 'breath', pan = 0, level = 0.5): void 
   });
 }
 
+/**
+ * Rumpf eines schweren Schiffs (Stille Fahrt): knarren – Spanten arbeiten unter Last; knacken – ein einzelner Schlag in der Stille,
+ * wenn der Antrieb aus ist und das Metall abkühlt; scan – ein fremder Suchstrahl streicht über die Hülle
+ */
+function rumpf(kind: 'knarren' | 'knacken' | 'scan', level = 0.5, pan = 0): void {
+  if (!gate(`rumpf-${kind}`, kind === 'scan' ? 1500 : 900)) return;
+  play('sfx', { pan, verb: kind === 'scan' ? 0.5 : 0.6, gain: Math.max(0.05, Math.min(1, level)) }, (g, o, t) => {
+    if (kind === 'knarren') {
+      // Haften und Rutschen: viele kleine Rucke, die langsamer werden
+      let at = t, gap = vary(0.045, 0.3); const f = vary(88, 0.25), n = 9 + Math.floor(Math.random() * 9); for (let i = 0; i < n; i++) { const k = Math.sin((Math.PI * (i + 1)) / (n + 1)); tone(g, o, { f: f * (1 + 0.5 * k), to: f * 0.8, t: at, type: 'sawtooth', a: 0.003, d: 0.05, gain: 0.05 * k, glide: 0.05 }); noise(g, o, { t: at, type: 'bandpass', f: f * 6.3, q: 14, a: 0.002, d: 0.07, gain: 0.5 * k }); at += gap; gap *= vary(1.09, 0.06); }
+      tone(g, o, { f: f * 0.55, to: f * 0.42, t, type: 'sine', a: 0.3, d: 0.5, sus: 0.4, hold: 0.3, r: 0.6, gain: 0.2, glide: 1.2 });
+    } else if (kind === 'knacken') {
+      const f = vary(210, 0.3); tone(g, o, { f, to: f * 0.7, t, type: 'triangle', a: 0.001, d: 0.16, gain: 0.3, glide: 0.1 }); tone(g, o, { f: f * 2.76, t, type: 'sine', a: 0.001, d: 0.5, gain: 0.07 }); noise(g, o, { t, type: 'bandpass', f: 1500, q: 2, a: 0.001, d: 0.03, gain: 0.35 });
+    } else {
+      tone(g, o, { f: 1480, to: 620, t, type: 'sine', a: 0.02, d: 0.9, gain: 0.16, glide: 0.9 }); for (const [k, d] of [[1, 0], [1.52, 0.05], [2.41, 0.1]]) tone(g, o, { f: 390 * k, t: t + 0.16 + d, type: 'sine', a: 0.01, d: 1.5, gain: 0.09 / k }); noise(g, o, { t: t + 0.05, type: 'bandpass', f: 2600, to: 700, q: 6, a: 0.08, d: 0.8, gain: 0.18, glide: 0.8 });
+    }
+  });
+}
+
 /** nasses Gewebe (Hive): eine Wand reißt auf bzw. man gleitet durch weiches Gewebe – dumpfes Schmatzen */
 function flesh(level = 0.6): void {
   if (!gate('flesh', 140)) return;
@@ -664,7 +683,7 @@ function place(): void {
 export const sfx = {
   tap, voice, open, close, toggle, deny, tick,
   coin, build, buildDone, success, chapter, warn, ping, launch, dock, accept,
-  shot, turretShot, heavyShot, heartbeat, radioStatic, flesh, hiveAmb, enemyShot, splitterShot, splitterBurst, missile, missileWarn, hit, zap, kyon, phase, explosion, thunder, shield, hull, alarm, boss, pickup, fail,
+  shot, turretShot, heavyShot, heartbeat, radioStatic, flesh, hiveAmb, rumpf, enemyShot, splitterShot, splitterBurst, missile, missileWarn, hit, zap, kyon, phase, explosion, thunder, shield, hull, alarm, boss, pickup, fail,
   crack, crystal, valve, flow, boost, chime, thrust, place,
 };
 

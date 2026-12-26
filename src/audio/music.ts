@@ -91,6 +91,8 @@ export interface GameTrack {
   time(): number | null;
   pause(): void;
   resume(): void;
+  /** Lautstärke langsam ändern (0 … 1) */
+  level?(v: number, fade?: number): void;
   stop(fade?: number): void;
 }
 
@@ -163,6 +165,7 @@ export function playGameTrack(url: string, level = 0.8, loop?: LoopPoints): Game
     time: () => (c && voices.length ? pos(c.currentTime) : paused ? offset : null),
     pause: () => { if (!voices.length || !c || !buf) { paused = true; return; } offset = pos(c.currentTime) ?? 0; paused = true; halt(0.3); },
     resume: () => { if (!paused) return; paused = false; begin(offset); },
+    level: (v, fade = 3) => { if (v === level) return; level = v; if (out && c) { out.gain.cancelScheduledValues(c.currentTime); out.gain.setTargetAtTime(Math.max(0.0001, v), c.currentTime, fade / 3); } },
     stop: (fade = 1.5) => { stopped = true; halt(fade); if (gameTrack === track) { gameTrack = null; setTrackActive(false); } },
   };
   gameTrack = track;
