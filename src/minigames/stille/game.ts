@@ -227,7 +227,7 @@ export class StilleGame implements MiniGame {
     if (this.load) return; const s = this.sim; this.t += dt; if (this.wall - this.keptAt > 5) this.keep(); this.kino.step(dt); if (this.outro) { this.outro.t += dt; this.stage.update(dt, this.wall); return; }
     if (this.radio) { const R = this.radio; R.t += dt; if (R.t > 1.5 + R.parts[R.i].length * 0.05) { R.t = 0; if (++R.i >= R.parts.length) { this.radio = this.queue.shift() ?? null; if (this.radio) sfx.radioStatic(); } } }
     // nach dem Ende läuft das Bild noch einige Sekunden weiter, dann das Nachspiel
-    if (this.endT >= 0) { this.endT += dt; this.stage.update(dt, this.wall); if (this.endT > (s.outcome?.win ? 2.2 : 3)) this.epilogue(); return; }
+    if (this.endT >= 0) { this.endT += dt; this.stage.update(dt, this.wall); if (this.endT > (s.outcome?.win ? 2.2 : 3) && (!this.kino.take || this.endT > 10)) { this.kino.stop(); this.epilogue(); } return; }
     // immer gleich lange Rechenschritte: Nur so lässt sich ein Einsatz später genau nachrechnen. Was übrig bleibt, gleicht das Bild aus
     const k = Math.min(this.speed, this.kino.take ? 1 : 99) * this.kino.pace; if (!s.question && k > 0) { this.acc += k * dt; while (this.acc >= STEP && !s.outcome && !s.question) { this.acc -= STEP; this.shade4(); s.update(STEP); this.steps++; for (const e of s.events.splice(0)) this.on(e); } }
     // auch, was Antworten und Knöpfe außerhalb der Rechenschritte auslösen (etwa das Ende des Einsatzes)
