@@ -90,7 +90,7 @@ const VERSORGER: MissionDef = {
     const w = polar(m + Math.PI / 2, 9000); s.clear(w, 1500); s.add('wrack', 'frei', 'Altes Wrack', w.x, w.y);
     s.goals = [{ text: 'Senkblei besiegen', done: false }, { text: 'Versorger aufhalten (zusätzlich)', done: false }]; s.flags.tx = meet.x; s.flags.ty = meet.y;
   },
-  tick(s) {
+  tick(s, dt) {
     markFirst(s); const S = s.tagged('senk')!, T = s.tagged('tank')!, seen = (u: Unit): boolean => (s.contacts.get(u.id)?.k ?? 0) >= 2, FUEL = [0, 500, 440, 390, 340, 300][s.level];
     once(s, 'los', s.t > 2, () => s.say('funk', 'Antrieb ist aus, ich suche nach Signalen. Der Versorger muss bald in den Raum einfahren.'));
     if (T.mood === 'faehrt' && !T.beaten && !s.flags.tankt && !T.loop.length && dist(T, S) < 420 && !S.dead) { s.flags.tankt = s.t; T.vx = T.vy = 0; T.x = S.x - Math.sin(S.ang) * 330; T.y = S.y + Math.cos(S.ang) * 330; T.ang = S.ang; s.go(T, 'tankt', null, 0); if (S.mood === 'wache') { s.go(S, 'tankt', null, 0); S.role = 'tankt'; } if (seen(T)) s.say('funk', 'Der Versorger hat angehalten, und Pumpen laufen. Sie tanken. Eine bessere Gelegenheit kommt nicht.', true); }
@@ -106,7 +106,7 @@ const VERSORGER: MissionDef = {
         { label: '„In die Rettungskapseln, dann nehmen wir das Schiff.“', sub: 'Einsatz endet sofort', go: (z) => { z.flags.beute = 1; z.say('gegner', 'Verstanden. Zwölf Minuten. Sie haben mein Wort.'); z.end(true, 'aufgegeben'); } },
         { label: '„Erst will ich euren Bordrechner.“', sub: 'Bleibe 45 Sekunden näher als 2,5 km. Bringt 600 Punkte', go: (z) => { z.flags.rechner = 0.01; z.goals.push({ text: 'Bordrechner holen: 45 Sekunden in der Nähe der Senkblei bleiben', done: false }); z.say('funk', 'Ein Boot ist unterwegs. Wir müssen in der Nähe bleiben, bis es zurück ist.'); } }] });
     });
-    if (s.flags.rechner && !s.flags.daten) { if (S.dead) s.end(true, 'zerstört'); else if (dist(S, lead(s)) < 2500) { s.flags.rechner += 0; s.flags.lade = (s.flags.lade ?? 0) + 0.05; } once(s, 'daten', (s.flags.lade ?? 0) > 45, () => { goal(s, 2); s.say('funk', 'Wir haben ihre Fahrpläne. Geleitzug 14, drei Versorger, in vier Tagen.', true); }); }
+    if (s.flags.rechner && !s.flags.daten) { if (S.dead) s.end(true, 'zerstört'); else if (dist(S, lead(s)) < 2500) s.flags.lade = (s.flags.lade ?? 0) + dt; once(s, 'daten', (s.flags.lade ?? 0) > 45, () => { goal(s, 2); s.say('funk', 'Wir haben ihre Fahrpläne. Geleitzug 14, drei Versorger, in vier Tagen.', true); }); }
     if (since(s, 'daten') > 4) s.end(true, 'aufgegeben'); if (S.dead && since(s, 'besiegt') > 5) { if (T.beaten || dist(T, lead(s)) > 14000) s.end(true, 'zerstört'); else s.flags.won = 1; }
   },
 };
