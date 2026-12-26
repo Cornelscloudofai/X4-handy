@@ -14,6 +14,7 @@ import { TOP, buzz, clamp, fmtTime, rgba, type GameCfg, type GameResult, type Go
 import type { SysId } from '../duelSim';
 import type { FunkLine } from '../funk';
 import { equip } from './feldzug';
+import { cut } from './funkzeile';
 import { SceneGL, type View } from './gl';
 import { missionOf, type Line, type MissionDef } from './missions';
 import { CLASSES, type OwnId } from './ships';
@@ -24,12 +25,12 @@ import { SYS4, StilleUI, WHO, km, portrait, storyPic, type Tab } from './ui';
 const TEAL = '#3fe0c5', AMBER = '#ffb547', RED = '#ff5c6c', ICE = '#8fd8ff', GREY = '#a9c3c6', FONT = '"Chakra Petch", Barlow, sans-serif';
 const DIRS = ['Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten', 'Norden', 'Nordosten'], heading = (dx: number, dy: number): string => DIRS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
 const ROCKS = ['asteroid-stein-1', 'asteroid-stein-2', 'asteroid-stein-3', 'asteroid-stein-4', 'asteroid-stein-5', 'asteroid-1-ki', 'asteroid-2-ki', 'asteroid-3-ki', 'asteroid-4-ki', 'asteroid-eis-1-ki', 'asteroid-eis-2-ki'];
-interface Radio { who: Who; text: string; t: number; hot: boolean }
+interface Radio { who: Who; /** in Stücken, die in zwei kleine Zeilen passen */ parts: string[]; i: number; t: number; hot: boolean }
 const der = (u: Unit): string => (u.fem ? 'die' : 'der'), Der = (u: Unit): string => (u.fem ? 'Die' : 'Der');
 
 export class StilleGame implements MiniGame {
   readonly eyebrow = 'Stille Fahrt'; readonly title: string; readonly quiet = true; readonly mutator = null; readonly goals: Goal[] = []; readonly intro: string; readonly rules: Rules;
-  readonly controls = ['Karte antippen: Dein Schiff fährt dorthin', 'Vom Schiff aus eine Linie ziehen: Es fährt diese Strecke', 'Gegner antippen, dann „Angreifen“', 'Verschieben: ziehen. Näher heran: zwei Finger'];
+  readonly controls = ['Karte antippen: Dein Schiff fährt dorthin', 'Vom Schiff aus eine Linie ziehen: Es fährt diese Strecke', 'Gegner antippen, dann „Angreifen“', 'Unten links auf die Geschwindigkeit tippen: Fahrstufe wählen', 'Haltung, Waffen, Technik, Signale: antippen und ein Feld wählen, oder gleich vom Knopf aufs Feld ziehen', 'Verschieben: ziehen. Näher heran: zwei Finger'];
   safeL = 0; topBar = TOP; readonly mission: MissionDef; readonly sim: Sim; private readonly stage: Stage; private gl: SceneGL | null = null; private ui: StilleUI | null = null; private root: HTMLElement | null = null; private readonly squad: OwnId[]; private readonly brief4: Line[];
   private w = 390; private h = 800; private t = 0; private wall = 0; private lastDraw = 0; private playing = false; private started = false;
   // Kamera: Mitte (m), Bildpunkte je Meter; auto: rahmt Schiffe und Ziel selbst ein
@@ -46,7 +47,7 @@ export class StilleGame implements MiniGame {
   }
   points(): number { return this.res?.points ?? 0; }
   combo(): number { return 1; }
-  hud(): HudItem[] { return this.started ? [{ label: 'Zeit', value: fmtTime(this.sim.t) }] : []; }
+  hud(): HudItem[] { return []; }
   perfInfo(): string { return `${this.stage.pts.length} Teilchen · ${this.gl?.draws ?? 0} Zeichenaufrufe · ${this.sim.shells.length} Geschosse · ${this.gl ? 'WebGL' : '2D'}`; }
   funk(): FunkLine[] { return this.log.slice(-14); }
   private get quer(): boolean { return this.w > this.h; }
@@ -92,7 +93,9 @@ export class StilleGame implements MiniGame {
       case 'all': this.picked = new Set(this.own.map((u) => u.id)); this.auto = true; break;
       case 'lever': s.setLever(P, n as Lever); if (n && P.every((u) => !u.to && u.man === 'kurs')) this.once('ohneziel', 'steuer', 'Fahrstufe ist eingestellt. Tippe auf die Karte, wohin wir fahren sollen.'); break;
       case 'battle': { const on = !A.every((u) => u.battle); s.setBattle(A, on); if (on) this.once('klar', 'geschuetz', 'Klarmachen zum Gefecht. Schilde und Geschütze brauchen sieben Sekunden.'); break; }
-      case 'tab': this.tab = this.tab === v ? null : (v as Tab); this.arm = null; break;
+      case 'tab': this.tab = !v || this.tab === v ? null : (v as Tab); if (v) this.arm = null; break;
+      case 'zeit': this.speed = this.speed === 1 ? 3 : this.speed === 3 ? 10 : 1; break;
+      case 'pause': if (this.speed) { this.before = this.speed; this.speed = 0; } else this.speed = this.before; break;
       case 'man': s.manoeuvre(A, v as Man); if (v !== 'kurs' && !A.every((u) => u.battle) && v !== 'ab') s.setBattle(A, true); break;
       case 'dist': for (const u of A) u.dist = (u.cls.pref * n) / 100; break;
       case 'en': for (const u of A) u.energy = v as Energy; break;
@@ -108,17 +111,18 @@ export class StilleGame implements MiniGame {
       case 'brake': if (P.some((u) => speedOf(u) > 3)) { s.brake(P); this.once('brems', 'steuer', 'Gegenschub. Wir bremsen bis zum Stillstand.'); } break;
       case 'cease': s.cease(A); break;
       case 'untarget': this.sel = null; break;
-      case 'scan': if (P[0]) s.scan(P[0]); this.tab = null; break;
-      case 'sonde': case 'koeder': this.arm = this.arm === c ? null : c; this.tab = null; break;
+      case 'scan': if (P[0]) s.scan(P[0]); break;
+      case 'sonde': case 'koeder': this.arm = this.arm === c ? null : c; break;
       case 'speed': this.speed = n; break;
       case 'cam': this.auto = true; this.zUser = 0; break;
       case 'won': s.end(true, 'fertig'); break;
     }
   }
+  private before = 1;
   private order(t: string): void { this.once('ziel' + this.sim.t.toFixed(0), 'geschuetz', t); }
   key(code: string, down: boolean): boolean {
-    if (code === '*' || !down) return false; const m: Record<string, [string, string]> = { Digit1: ['lever', '0'], Digit2: ['lever', '1'], Digit3: ['lever', '2'], Digit4: ['lever', '3'], KeyG: ['battle', ''], KeyH: ['tab', 'haltung'], KeyV: ['tab', 'waffen'], KeyE: ['tab', 'technik'], KeyR: ['tab', 'signal'], KeyF: ['attack', ''], KeyT: ['torp', ''], KeyC: ['cam', ''], KeyX: ['scan', ''], KeyA: ['all', ''], KeyQ: ['evade', ''], KeyS: ['heavy', ''], KeyB: ['brake', ''], ArrowUp: ['bundle', '0'], ArrowRight: ['bundle', '1'], ArrowDown: ['bundle', '2'], ArrowLeft: ['bundle', '3'], Enter: ['film', ''] };
-    if (code === 'Space') { this.cmd('speed', this.speed ? '0' : '1'); return true; } if (code === 'Tab') { const L = this.own, i = L.findIndex((u) => this.picked.has(u.id)); this.cmd('ship', String(L[(i + 1) % L.length]?.id)); return true; } const q = m[code]; if (!q || (code === 'Enter' && !this.outro)) return false; this.cmd(...q); return true;
+    if (code === '*' || !down) return false; const m: Record<string, [string, string]> = { Digit1: ['lever', '0'], Digit2: ['lever', '1'], Digit3: ['lever', '2'], Digit4: ['lever', '3'], KeyG: ['battle', ''], KeyH: ['tab', 'haltung'], KeyV: ['tab', 'waffen'], KeyE: ['tab', 'technik'], KeyR: ['tab', 'signal'], KeyF: ['attack', ''], KeyT: ['torp', ''], KeyC: ['cam', ''], KeyW: ['tab', 'fahrt'], Period: ['zeit', ''], KeyX: ['scan', ''], KeyA: ['all', ''], KeyQ: ['evade', ''], KeyS: ['heavy', ''], KeyB: ['brake', ''], ArrowUp: ['bundle', '0'], ArrowRight: ['bundle', '1'], ArrowDown: ['bundle', '2'], ArrowLeft: ['bundle', '3'], Enter: ['film', ''] };
+    if (code === 'Space') { this.cmd('pause', ''); return true; } if (code === 'Escape' && this.tab) { this.tab = null; return true; } if (code === 'Tab') { const L = this.own, i = L.findIndex((u) => this.picked.has(u.id)); this.cmd('ship', String(L[(i + 1) % L.length]?.id)); return true; } const q = m[code]; if (!q || (code === 'Enter' && !this.outro)) return false; this.cmd(...q); return true;
   }
   wheel(dy: number): void { this.zUser = clamp((this.zUser || this.z) * Math.exp(-dy * 0.0012), this.zMin, 1.1); }
 
@@ -130,7 +134,7 @@ export class StilleGame implements MiniGame {
   private toMap(x: number, y: number): P2 { return { x: this.cx + (x - this.w / 2) / this.z, y: this.cy + (y - this.midY) / this.z }; }
   private toScr(x: number, y: number): [number, number] { return [this.w / 2 + (x - this.cx) * this.z + this.shakeX, this.midY + (y - this.cy) * this.z + this.shakeY]; }
   pointerDown(id: number, x: number, y: number): void {
-    if (this.res || this.outro || this.sim.question) return; this.film = null; this.ptr.set(id, { x, y, sx: x, sy: y, t: this.wall });
+    if (this.res || this.outro || this.sim.question) return; if (this.tab) { this.tab = null; return; } this.film = null; this.ptr.set(id, { x, y, sx: x, sy: y, t: this.wall });
     if (this.ptr.size === 2) { const [a, b] = [...this.ptr.values()]; this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: this.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; this.drag = null; this.line = []; return; }
     const near = this.own.find((u) => { const [px, py] = this.toScr(u.x, u.y); return Math.hypot(px - x, py - y) < Math.max(34, u.cls.L * this.z * 0.4); }); this.drag = near ? 'strecke' : 'karte'; if (near && !this.picked.has(near.id)) this.drag = 'karte'; this.line = [];
   }
@@ -157,12 +161,12 @@ export class StilleGame implements MiniGame {
 
   // ---------- Ablauf ----------
 
-  private say(who: Who, text: string, hot = false): void { const q = { who, text, t: 0, hot }; this.log.push({ who: WHO[who].name, text, color: WHO[who].color }); if (!this.radio || (hot && !this.radio.hot)) { if (this.radio && this.radio.t < 1.4) this.queue.unshift(this.radio); this.radio = q; sfx.radioStatic(); } else { this.queue.push(q); if (this.queue.length > 4) this.queue.splice(this.queue.findIndex((k) => !k.hot), 1); } }
+  private say(who: Who, text: string, hot = false): void { const q: Radio = { who, parts: cut(text), i: 0, t: 0, hot }; this.log.push({ who: WHO[who].name, text, color: WHO[who].color }); if (!this.radio || (hot && !this.radio.hot)) { if (this.radio && !this.radio.i && this.radio.t < 1.4) this.queue.unshift(this.radio); this.radio = q; sfx.radioStatic(); } else { this.queue.push(q); if (this.queue.length > 4) this.queue.splice(this.queue.findIndex((k) => !k.hot), 1); } }
   private once(id: string, who: Who, text: string, hot = false): void { if (!this.told.has(id)) { this.told.add(id); this.say(who, text, hot); } }
   private slow(): void { if (this.speed > 1) this.speed = 1; }
   update(dt: number): void {
     const s = this.sim; this.t += dt; if (this.outro) { this.outro.t += dt; this.stage.update(dt, this.wall); return; }
-    if (this.radio) { this.radio.t += dt; if (this.radio.t > 2.4 + this.radio.text.length * 0.052) { this.radio = this.queue.shift() ?? null; if (this.radio) sfx.radioStatic(); } }
+    if (this.radio) { const R = this.radio; R.t += dt; if (R.t > 1.5 + R.parts[R.i].length * 0.05) { R.t = 0; if (++R.i >= R.parts.length) { this.radio = this.queue.shift() ?? null; if (this.radio) sfx.radioStatic(); } } }
     // nach dem Ende läuft das Bild noch einige Sekunden weiter, dann das Nachspiel
     if (this.endT >= 0) { this.endT += dt; this.stage.update(dt, this.wall); if (this.endT > (s.outcome?.win ? 2.2 : 3)) this.epilogue(); return; }
     const k = this.film ? 0.45 : this.speed, n = Math.max(1, Math.ceil((k * dt) / 0.05)); if (!s.question && k > 0) for (let i = 0; i < n && !s.outcome && !s.question; i++) { s.update((k * dt) / n); for (const e of s.events.splice(0)) this.on(e); }
@@ -171,7 +175,7 @@ export class StilleGame implements MiniGame {
     this.stormK += ((s.storm > 0 ? Math.min(1, s.storm / 4) : s.regie.stormAt ? 0.25 : 0) - this.stormK) * Math.min(1, dt * 1.6);
     for (const m of this.marks) m.t += dt; this.marks = this.marks.filter((m) => m.t < 0.9);
     this.trailT -= dt * k; if (this.trailT <= 0) { this.trailT = 5; for (const u of [...this.own, ...s.units.filter((q) => q.side !== 'own' && this.stage.sees(q))]) { const L = this.trails.get(u.id) ?? []; if (speedOf(u) > 8) L.push({ x: u.x, y: u.y }); if (L.length > 34) L.shift(); this.trails.set(u.id, L); } }
-    { const q = this.pick[0]; if (q && q.lever === 0 && q.thr < 0.05 && speedOf(q) > 25 && !s.fighting) this.once('treibt', 'steuer', `Der Antrieb ist aus. Wir treiben mit ${Math.round(speedOf(q))} Metern je Sekunde weiter. Zum Abbremsen auf die Geschwindigkeit tippen.`); }
+    { const q = this.pick[0]; if (q && q.lever === 0 && q.thr < 0.05 && speedOf(q) > 25 && !s.fighting) this.once('treibt', 'steuer', `Der Antrieb ist aus. Wir treiben mit ${Math.round(speedOf(q))} Metern je Sekunde weiter. Zum Abbremsen auf die Geschwindigkeit tippen und „Bremsen“ wählen.`); }
     const lead = this.pick[0]; if (lead && lead.thr > 0.03 && k) sustain('stille', 'engine', 0.1 + lead.thr * 0.45); this.calmT = s.fighting || s.torps.length ? 0 : this.calmT + dt * Math.max(1, k); this.music();
     // Herzschlag, wenn jemand fast sicher ist, uns bemerkt zu haben
     const aw = s.foes.reduce((a, q) => Math.max(a, ...[...q.aw].filter(([id]) => !s.tracks.has(id)).map(([, v]) => v), 0), 0); this.beatT -= dt; if (aw > 0.35 && this.beatT <= 0 && k) { this.beatT = 1.15 - aw * 0.55; sfx.heartbeat(0.3 + aw * 0.6); }
@@ -284,7 +288,7 @@ export class StilleGame implements MiniGame {
     const dt = this.lastDraw ? Math.min(0.05, (now - this.lastDraw) / 1000) : 0.016; this.lastDraw = now; this.wall += dt; const m = ctx.getTransform(); this.dpr = m.a || 1; if (!this.playing && !this.res) this.stage.update(this.started ? 0 : dt, this.wall);
     this.camera(dt); const sh = this.stage.shake * 9; this.shakeX = (Math.random() - 0.5) * sh; this.shakeY = (Math.random() - 0.5) * sh; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore();
     this.revive(); if (this.gl?.ok) this.scene(); else this.flat(ctx); if (this.started && !this.res && !this.outro) { this.overlay(ctx); const r = this.root && this.gl?.ok ? this.ui?.scopeRect(this.root) : null, k = hudScale(); if (r) ctx.clearRect(r.x / k, r.y / k, r.w / k, r.h / k); }
-    if (this.ui && this.started) this.ui.update({ s: this.sim, pick: this.pick, all: this.own.length > 1 && this.own.every((u) => this.picked.has(u.id)), sel: this.sel, tab: this.tab, speed: this.speed, arm: this.arm, radio: this.radio, guide: this.mission.guide && !this.guideOff ? this.mission.guide[this.guideI]?.text ?? null : null, follow: this.auto, paused: !this.playing }); this.ui?.el.classList.toggle('off', !this.started || !!this.res);
+    if (this.ui && this.started) this.ui.update({ s: this.sim, pick: this.pick, all: this.own.length > 1 && this.own.every((u) => this.picked.has(u.id)), sel: this.sel, tab: this.tab, speed: this.speed, arm: this.arm, radio: this.radio && { who: this.radio.who, text: this.radio.parts[this.radio.i], hot: this.radio.hot }, log: this.log, guide: this.mission.guide && !this.guideOff ? this.mission.guide[this.guideI]?.text ?? null : null, follow: this.auto, paused: !this.playing }); this.ui?.el.classList.toggle('off', !this.started || !!this.res);
   }
   /** Ersatz ohne WebGL: schlichte Karte mit Schiffsbildern */
   private flat(c: CanvasRenderingContext2D): void {
@@ -293,19 +297,20 @@ export class StilleGame implements MiniGame {
   }
   private overlay(c: CanvasRenderingContext2D): void {
     const s = this.sim, z = this.z, t = this.wall, P = this.pick, S = (q: P2): [number, number] => this.toScr(q.x, q.y); c.lineCap = 'round'; c.lineJoin = 'round'; c.textBaseline = 'middle'; const film = !!this.film; if (film) return;
-    const label = (x: number, y: number, a: string, b: string, col: string, al: CanvasTextAlign = 'left'): void => { c.textAlign = al; c.font = `600 11px ${FONT}`; c.lineWidth = 3; c.strokeStyle = 'rgba(2,6,10,0.75)'; c.strokeText(a, x, y); c.fillStyle = col; c.fillText(a, x, y); if (b) { c.font = `500 9.5px ${FONT}`; c.strokeText(b, x, y + 12); c.fillStyle = 'rgba(200,220,224,0.82)'; c.fillText(b, x, y + 12); } };
+    // Beschriftungen weichen einander aus; findet sich kein Platz, fällt die spätere weg
+    const boxes: [number, number, number, number][] = [], label = (x: number, y0: number, a: string, b: string, col: string, al: CanvasTextAlign = 'left'): void => { c.textAlign = al; c.font = `600 11px ${FONT}`; const w = Math.max(c.measureText(a).width, b ? b.length * 4.8 : 0) + 6, h = b ? 25 : 13, x0 = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x; let y = NaN; for (const d of [0, 14, -14, 27, -27]) { const t = y0 + d - 7; if (boxes.every(([p, q, r, v]) => x0 > r || x0 + w < p || t > v || t + h < q)) { y = y0 + d; boxes.push([x0, t, x0 + w, t + h]); break; } } if (Number.isNaN(y)) return; c.lineWidth = 3; c.strokeStyle = 'rgba(2,6,10,0.75)'; c.strokeText(a, x, y); c.fillStyle = col; c.fillText(a, x, y); if (b) { c.font = `500 9.5px ${FONT}`; c.strokeText(b, x, y + 12); c.fillStyle = 'rgba(200,220,224,0.82)'; c.fillText(b, x, y + 12); } };
     // Fahrspuren
     for (const [id, L] of this.trails) { const u = s.get(id); if (!u || u.gone || L.length < 2) continue; const col = u.side === 'own' ? TEAL : u.side === 'heg' ? RED : GREY; for (let i = 1; i < L.length; i++) { const [a, b] = S(L[i - 1]), [d, e] = S(L[i]); c.strokeStyle = rgba(col, (0.3 * i) / L.length); c.lineWidth = 1.1; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); } }
     // Rand des Raums, wenn man weit herausgeht
     { const [x0, y0] = S({ x: -s.H, y: -s.H }), [x1, y1] = S({ x: s.H, y: s.H }); c.strokeStyle = 'rgba(143,216,255,0.13)'; c.lineWidth = 1; c.setLineDash([3, 9]); c.strokeRect(x0, y0, x1 - x0, y1 - y0); c.setLineDash([]); }
-    // Rand des Bereichs, in dem unsere Empfänger etwas auffangen
-    if (z < 0.12) for (const u of this.own) if (u.cls.ear && (this.picked.has(u.id) || this.own.length < 3)) { const L = s.area(u, s.listenR(u), 160); c.strokeStyle = 'rgba(143,216,255,0.26)'; c.lineWidth = 1; c.beginPath(); L.forEach((q, i) => { const [a, b] = S(q); if (i) c.lineTo(a, b); else c.moveTo(a, b); }); c.closePath(); c.stroke(); }
-    // Umriss des eigenen Signals: so weit ist man zu bemerken, mit Schatten hinter allem, was im Weg liegt
-    for (const u of this.own) { if (!armed(u) && !this.picked.has(u.id) && u.cls.id !== 'frachter') continue; const r = s.seenR(u) * z, [x, y] = S(u), noted = s.tracks.has(u.id) && s.t - s.tracks.get(u.id)!.t < 6, near = s.foes.some((q) => q.cls.ear && s.way(q, u) < s.seenR(u) * q.cls.ear * 1.35 && (s.contacts.get(q.id)?.k ?? 0) >= 1), col = noted ? RED : near ? AMBER : TEAL, on = this.picked.has(u.id); if (r < 8 || r > 3000) continue; const A = s.area(u, s.seenR(u), 160); c.beginPath(); A.forEach((q, i) => { const [a, b] = S(q); if (i) c.lineTo(a, b); else c.moveTo(a, b); }); c.closePath(); const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.45, rgba(col, on ? 0.02 : 0.01)); g.addColorStop(1, rgba(col, on ? 0.13 : 0.06)); c.fillStyle = g; c.fill(); c.strokeStyle = rgba(col, on ? 0.75 : 0.3); c.lineWidth = 1.3; c.setLineDash([10, 6]); c.lineDashOffset = -t * 7; c.stroke(); c.setLineDash([]); if (on && u === P[0]) { const a = -Math.PI / 2, lx = clamp(x + Math.cos(a) * r, 70, this.w - 70), up = S(A[120])[1] - 9, dn = S(A[40])[1] + 11, ly = up > this.topBar + 70 ? up : dn < this.h - this.lowH - 46 ? dn : -99; c.font = `500 9.5px ${FONT}`; c.textAlign = 'center'; c.fillStyle = rgba(col, 0.95); c.fillText(noted ? 'Sie kennen euren Ort' : s.veiled(u) ? 'im Signal des Händlers versteckt' : `bemerkbar bis ${km(s.mean(u, s.seenR(u)))}`, lx, ly); } }
-    // Waffenreichweite der gewählten Schiffe im Gefecht oder mit Ziel
-    for (const u of P) if (armed(u) && (u.battle || this.sel != null)) { const [x, y] = S(u), r = s.reach(u) * z, B = u.cls.bow; c.strokeStyle = 'rgba(255,154,90,0.3)'; c.lineWidth = 1; c.setLineDash([2, 6]); c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.setLineDash([]); if (B && u.use.bug && u.battle && z < 0.16) { const q = B.range * z, g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, 'rgba(255,154,90,0)'); g.addColorStop(1, 'rgba(255,154,90,0.12)'); c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, q, u.ang - B.arc, u.ang + B.arc); c.closePath(); c.fill(); } }
+    // Umrisse der Gruppe sind miteinander verbunden: Gezeichnet wird nur der äußere Rand aller Schiffe zusammen
+    const G = this.own.filter((u) => armed(u) || this.picked.has(u.id) || u.cls.id === 'frachter'); if (z < 0.12) this.rim(c, G.filter((u) => u.cls.ear).map((u) => { const R = s.listenR(u); return { p: u, R, A: s.area(u, R, 160), col: ICE, al: 0.17 }; }), 0, []);
+    { const L = G.map((u) => { const R = s.seenR(u), noted = s.tracks.has(u.id) && s.t - s.tracks.get(u.id)!.t < 6, near = s.foes.some((q) => q.cls.ear && s.way(q, u) < R * q.cls.ear * 1.35 && (s.contacts.get(q.id)?.k ?? 0) >= 1); return { p: u, R, A: s.area(u, R, 160), col: noted ? RED : near ? AMBER : TEAL, al: 0.72, noted }; }).filter((q) => q.R * z > 8 && q.R * z < 3000), lead = P[0], me = L.find((q) => q.p === lead); const [top, low] = this.rim(c, L, 0.05, [10, 6]); if (me && lead) { const up = top && top[1] - 9 > this.topBar + 34 ? top : null, q = up ?? (low && low[1] + 11 < this.h - this.lowH - 30 ? low : null), hot = L.some((k) => k.noted); if (q) label(clamp(q[0], 70, this.w - 70), q[1] + (up ? -9 : 11), hot ? 'Sie kennen euren Ort' : s.veiled(lead) ? 'im Signal des Händlers versteckt' : `bemerkbar bis ${km(s.mean(lead, me.R))}`, '', hot ? '#ff9aa4' : me.col, 'center'); } }
+    // Waffenreichweite im Gefecht oder mit einem Gegner als Ziel, ebenfalls verbunden
+    const foe = s.get(this.sel)?.side === 'heg' || P.some((u) => u.battle); if (foe) this.rim(c, P.filter(armed).map((u) => { const R = s.reach(u); return { p: u, R, A: Array.from({ length: 90 }, (_, i) => ({ x: u.x + Math.cos(i * 0.069813) * R, y: u.y + Math.sin(i * 0.069813) * R })), col: '#ff9a5a', al: 0.3 }; }), 0, [2, 6]);
+    for (const u of P) { const B = u.cls.bow; if (!B || !u.use.bug || !u.battle || z >= 0.16) continue; const [x, y] = S(u), q = B.range * z, g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, 'rgba(255,154,90,0)'); g.addColorStop(1, 'rgba(255,154,90,0.12)'); c.fillStyle = g; c.beginPath(); c.moveTo(x, y); c.arc(x, y, q, u.ang - B.arc, u.ang + B.arc); c.closePath(); c.fill(); }
     // Kurs und Strecke
-    for (const u of this.own) { if (!u.to) continue; const L = [u, u.to, ...u.route], on = this.picked.has(u.id); c.strokeStyle = rgba(TEAL, on ? 0.8 : 0.32); c.lineWidth = on ? 1.6 : 1; c.setLineDash([7, 6]); c.lineDashOffset = -t * 16; c.beginPath(); L.forEach((q, i) => { const [x, y] = S(q); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]); const e = L[L.length - 1], [x, y] = S(e); c.strokeStyle = rgba(TEAL, on ? 0.95 : 0.4); c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 7, 0, 7); c.moveTo(x - 11, y); c.lineTo(x - 4, y); c.moveTo(x + 4, y); c.lineTo(x + 11, y); c.moveTo(x, y - 11); c.lineTo(x, y - 4); c.moveTo(x, y + 4); c.lineTo(x, y + 11); c.stroke(); if (on && u === P[0]) { let d = 0; for (let i = 1; i < L.length; i++) d += dist(L[i - 1], L[i]); const v = s.vmax(u) * [0, 0.32, 0.62, 1][u.lever]; label(x + 14, y - 5, v ? fmtTime(d / v) : 'Antrieb ist aus', km(d), TEAL); } }
+    for (const u of this.own) { if (!u.to) continue; const L = [u, u.to, ...u.route], on = this.picked.has(u.id), F = P[0], mit = u !== F && on && !!F?.to && dist(u.to, F.to) < 5200; c.strokeStyle = rgba(TEAL, mit ? 0.2 : on ? 0.8 : 0.32); c.lineWidth = on && !mit ? 1.6 : 1; c.setLineDash([7, 6]); c.lineDashOffset = -t * 16; c.beginPath(); L.forEach((q, i) => { const [x, y] = S(q); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.stroke(); c.setLineDash([]); if (mit) continue; const e = L[L.length - 1], [x, y] = S(e); c.strokeStyle = rgba(TEAL, on ? 0.95 : 0.4); c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 7, 0, 7); c.moveTo(x - 11, y); c.lineTo(x - 4, y); c.moveTo(x + 4, y); c.lineTo(x + 11, y); c.moveTo(x, y - 11); c.lineTo(x, y - 4); c.moveTo(x, y + 4); c.lineTo(x, y + 11); c.stroke(); if (on && u === P[0]) { let d = 0; for (let i = 1; i < L.length; i++) d += dist(L[i - 1], L[i]); const v = s.vmax(u) * [0, 0.32, 0.62, 1][u.lever]; label(x + 14, y - 5, v ? fmtTime(d / v) : 'Antrieb ist aus', km(d), TEAL); } }
     // ohne Kurs und Schub: Linie zeigt, wohin das Schiff treibt, mit einer Marke alle dreißig Sekunden
     for (const u of this.own) { const v = speedOf(u); if (u.to || v < 4 || u.lever > 0 || u.man !== 'kurs' || !this.picked.has(u.id)) continue; const [x, y] = S(u), n = 4, e = S({ x: u.x + u.vx * 30 * n, y: u.y + u.vy * 30 * n }), g = c.createLinearGradient(x, y, e[0], e[1]); g.addColorStop(0, rgba(AMBER, 0.85)); g.addColorStop(1, rgba(AMBER, 0)); c.strokeStyle = g; c.lineWidth = 1.5; c.setLineDash([2, 5]); c.beginPath(); c.moveTo(x, y); c.lineTo(...e); c.stroke(); c.setLineDash([]); const a = Math.atan2(u.vy, u.vx) + Math.PI / 2; for (let i = 1; i < n; i++) { const [px, py] = S({ x: u.x + u.vx * 30 * i, y: u.y + u.vy * 30 * i }); c.strokeStyle = rgba(AMBER, 0.8 * (1 - i / n)); c.beginPath(); c.moveTo(px - Math.cos(a) * 5, py - Math.sin(a) * 5); c.lineTo(px + Math.cos(a) * 5, py + Math.sin(a) * 5); c.stroke(); } }
     this.salvos(c, S, label); this.routes(c, S);
@@ -338,7 +343,7 @@ export class StilleGame implements MiniGame {
     const s = this.sim, R = s.regie, t = this.wall; for (const id of R.intel.keys()) {
       const q = s.get(id); if (!q || q.beaten || q.dead) continue; const on = q.mood === 'runde' || q.mood === 'faehrt', L = q.mood === 'faehrt' || q.role === 'faehrt' ? [q.to, ...q.loop.slice(q.leg + 1)].filter((p): p is P2 => !!p) : [...q.loop.slice(q.leg), ...q.loop.slice(0, q.leg)]; if (!L.length) continue; const a = on ? (this.sel === id ? 0.75 : 0.42) : 0.14; c.strokeStyle = rgba(ICE, a); c.lineWidth = 1.3; c.setLineDash([2, 6]); c.lineDashOffset = -t * 9; c.beginPath(); const k = s.contacts.get(id), P: P2[] = [k ?? q, ...L]; P.forEach((p, i) => { const [x, y] = S(p); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); if (q.role === 'runde') { const [x, y] = S(L[0]); c.lineTo(x, y); } c.stroke(); c.setLineDash([]); if (!on) continue;
       // Ankunftszeiten an den Wendepunkten
-      const v = Math.max(20, s.vmax(q) * [0.62, 0.32, 0.62, 1][q.lever]); let d = 0; c.font = `600 10px ${FONT}`; c.textAlign = 'center'; for (let i = 1; i < P.length; i++) { d += dist(P[i - 1], P[i]); const [x, y] = S(P[i]); c.fillStyle = rgba(ICE, a); c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); const T = fmtTime(d / v); c.lineWidth = 3; c.strokeStyle = 'rgba(2,6,10,0.7)'; c.strokeText(T, x, y - 11); c.fillStyle = rgba('#d6f0ff', Math.min(1, a + 0.35)); c.fillText(T, x, y - 11); }
+      const v = Math.max(20, s.vmax(q) * [0.62, 0.32, 0.62, 1][q.lever]); let d = 0; c.font = `600 10px ${FONT}`; c.textAlign = 'center'; for (let i = 1; i < P.length; i++) { d += dist(P[i - 1], P[i]); const [x, y] = S(P[i]); c.fillStyle = rgba(ICE, a); c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill(); if (y > this.h - this.lowH - 4) continue; const T = fmtTime(d / v); c.lineWidth = 3; c.strokeStyle = 'rgba(2,6,10,0.7)'; c.strokeText(T, x, y - 11); c.fillStyle = rgba('#d6f0ff', Math.min(1, a + 0.35)); c.fillText(T, x, y - 11); }
     }
     const K = R.keen, q = K && s.get(K.id), kc = q && s.contacts.get(q.id); if (K && q && kc) { const [x, y] = S(kc), go = s.t > K.from, l = go ? K.to - s.t : K.from - s.t; for (let i = 0; i < 3; i++) { const p = 1 - ((t * 0.5 + i / 3) % 1); c.strokeStyle = rgba(go ? RED : AMBER, (1 - p) * 0.8); c.lineWidth = 1.4; c.beginPath(); c.arc(x, y, 18 + p * 60, 0, 7); c.stroke(); } c.font = `600 11px ${FONT}`; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(2,6,10,0.75)'; const T = go ? `sucht noch ${Math.ceil(l)} s` : `sucht gleich: ${Math.ceil(l)} s`; c.strokeText(T, x, y + 40); c.fillStyle = go ? '#ff9aa4' : AMBER; c.fillText(T, x, y + 40); }
     const W = R.work, f = W && s.get(W.find.id); if (W && f) { const [x, y] = S(f), r = 1900 * this.z, k = W.t / W.max; c.strokeStyle = rgba(W.far ? AMBER : TEAL, 0.55); c.lineWidth = 1.2; c.setLineDash([5, 5]); c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); c.setLineDash([]); c.strokeStyle = 'rgba(0,0,0,0.5)'; c.lineWidth = 6; c.beginPath(); c.arc(x, y, 24, 0, 7); c.stroke(); c.strokeStyle = W.far ? AMBER : TEAL; c.lineWidth = 3.4; c.beginPath(); c.arc(x, y, 24, -Math.PI / 2, -Math.PI / 2 + 6.283 * k); c.stroke(); }
@@ -363,7 +368,13 @@ export class StilleGame implements MiniGame {
     const [x, y] = this.toScr(u.x, u.y), on = this.picked.has(u.id), R = Math.max(13, u.cls.L * this.z * 0.56 + 5), h = u.hull / u.hullMax; this.edge(c, x, y, TEAL, u.name); if (u.cls.L * this.z < 15) { c.save(); c.translate(x, y); c.rotate(u.ang); c.fillStyle = TEAL; c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, -5.5); c.lineTo(-3, 0); c.lineTo(-6, 5.5); c.closePath(); c.fill(); c.restore(); }
     const big = clamp(1.7 - R / 70, 0.2, 1); if (u.battle || u.ready > 0) this.shieldArcs(c, u, x, y, R + 3, '63,224,197', big);
     else if (on) { c.strokeStyle = rgba(TEAL, 0.55); c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, R + 3, 0, 7); c.stroke(); }
-    if (h < 0.995) { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(x - R, y + R + 7, 2 * R, 3.5); c.fillStyle = h > 0.6 ? TEAL : h > 0.3 ? AMBER : RED; c.fillRect(x - R, y + R + 7, 2 * R * h, 3.5); } { const v = speedOf(u), n = on && (this.own.length > 1 || this.z < 0.03), way = v < 2 ? 'steht' : `${Math.round(v)} m/s${u.lever === 0 && u.dash <= 0 ? ', treibt' : ''}`; if (this.own.length > 1 || this.z < 0.03) label(x, y + R + 18, u.name, n ? way : '', TEAL, 'center'); } void SEC; void wrap; void DASH;
+    if (h < 0.995) { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(x - R, y + R + 7, 2 * R, 3.5); c.fillStyle = h > 0.6 ? TEAL : h > 0.3 ? AMBER : RED; c.fillRect(x - R, y + R + 7, 2 * R * h, 3.5); } if (this.own.length > 1) label(x, y + R + 15, u.name, '', TEAL, 'center'); void SEC; void wrap; void DASH;
+  }
+  /** Rand mehrerer Bereiche als ein Umriss: Stücke, die in einem anderen Bereich liegen, bleiben weg. Gibt höchsten und tiefsten Punkt (Bildschirm) zurück */
+  private rim(c: CanvasRenderingContext2D, L: { p: P2; R: number; A: P2[]; col: string; al: number }[], fill: number, dash: number[]): [[number, number] | null, [number, number] | null] {
+    const inside = (q: P2, B: (typeof L)[number]): boolean => { const dx = q.x - B.p.x, dy = q.y - B.p.y, d = Math.hypot(dx, dy); if (d >= B.R) return false; const n = B.A.length, f = ((Math.atan2(dy, dx) / 6.283185 + 1) % 1) * n, i = Math.floor(f) % n, k = f - Math.floor(f), r0 = dist(B.A[i], B.p), r1 = dist(B.A[(i + 1) % n], B.p); return d < (r0 + (r1 - r0) * k) * 0.998; };
+    let top: [number, number] | null = null, low: [number, number] | null = null; if (fill) { c.beginPath(); for (const { A } of L) { A.forEach((q, i) => { const [x, y] = this.toScr(q.x, q.y); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); } c.fillStyle = rgba(L[0]?.col ?? TEAL, fill); c.fill(); }
+    c.lineWidth = 1.2; c.setLineDash(dash); c.lineDashOffset = -this.wall * 7; for (const B of L) { const n = B.A.length, hid = B.A.map((q) => L.some((o) => o !== B && inside(q, o))); c.strokeStyle = rgba(B.col, B.al); c.beginPath(); let pen = false; for (let i = 0; i <= n; i++) { const k = i % n; if (hid[k]) { pen = false; continue; } const [x, y] = this.toScr(B.A[k].x, B.A[k].y); if (pen) c.lineTo(x, y); else c.moveTo(x, y); pen = true; if (!top || y < top[1]) top = [x, y]; if (!low || y > low[1]) low = [x, y]; } c.stroke(); } c.setLineDash([]); return [top, low];
   }
   /** vier Schildseiten als Bögen; gebündelt: eine dicke Seite, die anderen offen; zusammengebrochen: roter Ring */
   private shieldArcs(c: CanvasRenderingContext2D, u: Unit, x: number, y: number, R: number, col: string, big: number): void {

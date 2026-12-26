@@ -5,7 +5,7 @@ import { best } from '../records';
 import type { Level } from '../common';
 
 const KEY = 'x4-sektorbau-stille';
-interface Saved { mission?: MissionId; squad?: OwnId[]; view?: 'feldzug' | 'einzeln' }
+interface Saved { mission?: MissionId; squad?: OwnId[]; view?: 'feldzug' | 'einzeln'; karte?: boolean }
 let mem: Saved | null = null;
 function load(): Saved { if (mem) return mem; try { mem = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? '{}') as Saved; } catch { mem = {}; } return (mem ??= {}); }
 function save(q: Saved): void { mem = q; try { globalThis.localStorage?.setItem(KEY, JSON.stringify(q)); } catch { /* Speicher nicht verfügbar */ } }
@@ -16,6 +16,9 @@ export function nextMission(): MissionId { return MISSIONS.find((m) => m.nr < 7 
 /** Seite: Feldzug oder einzelne Einsätze */
 export const stilleView = (): 'feldzug' | 'einzeln' => (load().view === 'einzeln' ? 'einzeln' : 'feldzug');
 export function setStilleView(v: 'feldzug' | 'einzeln'): void { save({ ...load(), view: v }); }
+/** Zielkarte im Einsatz aufgeklappt? */
+export const cardWide = (): boolean => !!load().karte;
+export function setCardWide(v: boolean): void { save({ ...load(), karte: v }); }
 export function stilleMission(): MissionId { const id = load().mission; return id && MISSIONS.some((m) => m.id === id) ? id : nextMission(); }
 export function setStilleMission(id: MissionId): void { save({ ...load(), mission: id }); }
 /** gespeicherte Gruppe; so viele Schiffe, wie der Einsatz erlaubt */

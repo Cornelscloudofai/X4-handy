@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Level } from '../src/minigames/common';
 import { missionOf } from '../src/minigames/stille/missions';
 import type { ClassId, OwnId } from '../src/minigames/stille/ships';
+import { cut } from '../src/minigames/stille/funkzeile';
+import { wheelHtml, wheelOf } from '../src/minigames/stille/rad';
 import { FOC, SHOCK, armed, dist, secOf, Sim, type SEvent, type Unit } from '../src/minigames/stille/sim';
 
 type Pol = (s: Sim, u: Unit) => void;
@@ -44,4 +46,12 @@ describe('Stille Fahrt: Sicht und Fundstellen', () => {
     } expect(got.size).toBe(5);
   });
   it('Ruhe dauert nicht lange: Wer nur wartet, erlebt höchstens alle anderthalb Minuten eine Pause ohne Ereignis', () => { for (const seed of [3, 9]) { const s = new Sim(missionOf('versorger'), 2, seed, ['cobra']); let last = 0, max = 0; for (let i = 0; i < 9000 && !s.outcome; i++) { if (s.question) s.answer(1); s.update(0.05); if (s.events.length) { max = Math.max(max, s.t - last); last = s.t; } s.events.length = 0; } expect(max).toBeLessThan(90); } });
+});
+
+describe('Stille Fahrt: Bedienung', () => {
+  it('Auswahlrad: jedes System hat in jeder Lage höchstens sieben Felder, vollständige Texte und nur gültige Befehle', () => {
+    const T = ['fahrt', 'haltung', 'waffen', 'ziel', 'technik', 'schild', 'trupp', 'signal'] as const, C = /^(lever:[0-3]|brake|evade|man:(kurs|bug|breit|heck|ab)|dist:\d+|fire:[01]|use:(bug|tur)|torp|heavy|tab:\w+|attack|cease|aim:\w*|en:\w+|bundle:[0-3]?|focus:\w+|scan|sonde|koeder)$/;
+    for (const squad of [['dragon'], ['klapperschlange', 'cobra', 'dragon']] as OwnId[][]) for (const krieg of [false, true]) { const s = new Sim(missionOf('jagd'), 2, 5, squad), F = s.foes.find((q) => armed(q))!; if (krieg) { s.learn(F, 4, 0); s.attack(s.own, F.id); s.own[0].sys.antrieb!.out = true; s.own[0].fires = 2; } for (const t of T) { const w = wheelOf(t, s, s.own, krieg ? F.id : null, null), h = wheelHtml(w, w.outer[0].cmd); expect(w.outer.length, t).toBeLessThan(8); expect(w.inner.length, t).toBeLessThan(5); for (const o of [...w.outer, ...w.inner]) expect(o.cmd, t).toMatch(C); expect(h).not.toMatch(/undefined|NaN|null/); } }
+  });
+  it('Funk kommt in kurzen Stücken, ohne dass Text verloren geht', () => { for (const t of ['Ja.', '„Hier Wachboot Eichstrich. Wir fahren die Runde noch einmal, der Kapitän hat sich verzählt.“ Die Kontrollpunkte haben sie gleich mitgeschickt. Die Strecke ist auf der Karte.', 'Die Sonne wirft einen Sturm aus. In zehn Sekunden sind alle Empfänger gestört: 45 Sekunden lang bemerkt uns kaum jemand, aber wir sehen selbst auch weniger. Gute Zeit für volle Fahrt.']) { const L = cut(t); expect(L.join(' ').replace(/\s+/g, ' ')).toBe(t); expect(Math.max(...L.map((q) => q.length))).toBeLessThan(110); } });
 });
