@@ -99,7 +99,7 @@ Drei Teile: allein im Dunkeln, planen und anschleichen, zuschlagen. Danach Titel
 - *Filmkulisse* (`film.js`, three.js): Aus den Draufsicht-Bildern werden räumliche Rümpfe. Die Höhe kommt aus dem Abstand zum Rand, dazu
   etwas Helligkeit. An steilen Seitenwänden wird das Bild quer aufgetragen, sonst zieht es Schlieren; dazu Fensterreihen für die Größe.
   Türme sitzen an den Stellen aus `CLASSES` und drehen sich. Himmel, Planeten, Feuer und Funken nutzen die Shader des Spiels.
-- *Szenen* (`szenen.js`): 22 Einstellungen, jedes Bild hängt nur von der Zeit ab und lässt sich einzeln neu rechnen.
+- *Szenen* (`szenen.js`): rund zwanzig Einstellungen, jedes Bild hängt nur von der Zeit ab und lässt sich einzeln neu rechnen.
 - *Spielszenen* (`spiel.js`): das echte Spiel mit eigener Uhr und festem Zufall, Bild für Bild aufgenommen (Handy quer, zweifache Schärfe).
 - *Schnitt* (`plan.mjs`): alle Schnitte liegen auf den Schlägen von „Iron Armada“; der Einschlag der Musik bei 105,53 s fällt auf 32,03 s.
 - *Ton* (`ton.js`): Musik, Spielklänge und selbst erzeugte Klänge (Suchton, Herzschlag, Anstieg, tiefe Schläge). Schüsse und Einschläge
@@ -111,8 +111,11 @@ Drei Teile: allein im Dunkeln, planen und anschleichen, zuschlagen. Danach Titel
 **Verworfen:** Höhe stark aus der Helligkeit (Rümpfe wirkten wie geschmolzen); Verdichter über dem ganzen Ton (alles gleich laut, die Stille
 fehlte); eine Browserseite für alle Szenen (Speicher lief voll).
 **Gemessen:** 3 bis 5 s je Bild auf vier Kernen, drei Läufe nebeneinander schaffen etwa 55 Bilder je Minute.
+**Zweite Fassung (Rückmeldung des Nutzers: Modelle unförmig, Türme zu groß, mehr Spielszenen):** Spielszenen von 9 auf 24 Sekunden, viele davon
+Nahaufnahmen ohne Anzeigen. Rümpfe nicht mehr aufgeblasen, sondern gestuft: schräge Kante, flaches Deck, zwei Aufbauten. Der Xenon K brauchte
+matteres Metall und Licht von vorn, sonst sah er aus wie ein Felsbrocken. Türme kommen jetzt aus den berichtigten Spieldaten.
 **Gelernt:** Erst jedes achte Bild rechnen und ansehen, dann den Rest. Fehlte bei den ersten Bildern Licht, lag es nicht an der Lampe: Die
-Oberseiten zeigten nach innen. Und helle Effekte wirken nur, wenn man den Rumpf darunter noch sieht.
+Oberseiten zeigten nach innen. Nahaufnahmen aus dem Spiel sind oft schöner als nachgebaute Modelle, also zuerst dort suchen. Und helle Effekte wirken nur, wenn man den Rumpf darunter noch sieht.
 
 ## 2026-12-26 – Stille Fahrt: Route frei zeichnen
 
