@@ -46,6 +46,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 0i. **Jeder Befehl braucht einen eigenen Nutzen.** Befehle für Begleiter nebeneinander messen; wenn alle gleich ausgehen, ist die Wahl
    keine (Verband, Dezember 2026). Zwei gleiche Messzeilen sind ein Fehler im Skript, kein Ergebnis.
+0m. **Oben Nachrichten, unten Bedienung, die Mitte bleibt frei.** Dauerhaft sichtbar ist nur, was man ständig braucht; Auswahl klappt auf Tippen auf und
+   verschwindet nach der Wahl. Anteil der Bedienung an der Bildhöhe messen (Stille Fahrt: von gut einem Drittel auf 13 bis 15 %, Dezember 2026).
 0k. **Wie oft feuert es wirklich?** Vor dem Ausgleichen Schüsse je Minute zählen und mit der Nachladezeit vergleichen. In der Stillen Fahrt schoss jedes Schiff
    nur ein Drittel so oft wie eingestellt, weil es sein Ziel ständig verlor; alle Schadenswerte davor waren daran angepasst (Dezember 2026).
 0l. **Eine Regel, die man zeichnen kann, ist die bessere Regel.** Statt Faktoren am Schiff den Weg eines Signals rechnen: Schatten, Umriss und Entdeckung kommen
@@ -69,6 +71,19 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-26 – Stille Fahrt: freies Spielfeld, Auswahlrad
+**Was:** Oben stehen nur noch kleine Nachrichten (links Auftrag und Funk, rechts das Ziel), unten ein schmales Band aus Instrument, Schiffen, Zeit und fünf Knöpfen;
+die Mitte gehört der Karte. Alles Weitere klappt erst auf Tippen auf. Ein halbes **Auswahlrad** steigt vom unteren Rand auf, für alle Systeme an derselben Stelle:
+Tippen auf die Geschwindigkeit öffnet die Fahrstufen, die Knöpfe öffnen Haltung, Waffen, Technik und Signale. Man tippt ein Feld an oder zieht vom Knopf aufs Feld.
+Zielkarte, Auftrag und Funk lassen sich auf- und zuklappen. Die Umrisse mehrerer Schiffe sind zu einem gemeinsamen Rand verbunden.
+**Warum:** Der Nutzer sah zu wenig vom Spielfeld; vor allem der Funk, die Zielkarte und drei übereinanderliegende Kreise verdeckten zu viel.
+**Weg:** Das alte Bedienfeld nahm mit Leiste und Instrument gut ein Drittel der Höhe ein, mit Funkspruch fast die Hälfte (am Bild des Nutzers gemessen), das neue Band 13 bis 15 %. Lange Funksprüche werden in Stücke von höchstens
+zwei bis drei kleinen Zeilen geteilt (`funkzeile.ts`), die ganzen Texte stehen im aufgeklappten Funkbuch. Gemeinsamer Rand: Jeder Bereich ist von seinem Schiff aus
+sternförmig, deshalb genügt je Punkt ein Blick in die Reichweitentabelle der anderen (`rim` in `game.ts`), kein Flächenrechnen.
+**Verworfen:** Ein eigenes Rad an jedem Knopf (am Bildrand wäre es abgeschnitten, und der Daumen müsste jedes Mal woanders suchen) und runde Satellitenknöpfe ohne
+Beschriftung in der Ecke (platzsparend, aber man muss die Zeichen erst lernen).
+**Gelernt:** Tippen zählt erst beim Loslassen, und das Feld unter dem Finger wird neu gesucht. Sonst verschluckt ein neu gezeichnetes Rad die Berührung.
 
 ## 2026-12-26 – Stille Fahrt: Kämpfe mit Entscheidungen, lebendige Suche, Feldzug
 **Was:** Vier Dinge zugleich.

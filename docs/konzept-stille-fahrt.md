@@ -62,7 +62,8 @@ Der Nutzer wollte keine weiteren Einzelschritte, sondern den fertigen Modus auf 
 | `missions.ts` | sechs Einsätze, freie Jagd und die Lage von der Sektorkarte: Schauplatz, Besprechung, Funk, Ereignisse, Entscheidungen, Sterne |
 | `gl.ts`, `shaders.ts` | Szene auf der Grafikkarte: Himmel, Planeten und Monde einmal vorgerechnet, Felsen, Wolken, Schiffe mit Relieflicht und Schadensbild, Schilde, Teilchen, Leuchten, Fernrohr |
 | `stage.ts` | macht aus dem Spielstand das Bild: Türme, Geschosse, Einschläge, Untergänge |
-| `game.ts`, `ui.ts` | Kamera, Finger, taktische Linien, Ton, Besprechung, Nachspiel, Bedienfeld |
+| `game.ts`, `ui.ts` | Kamera, Finger, taktische Linien, Ton, Besprechung, Nachspiel, Bedienung |
+| `rad.ts` | Auswahlrad: Inhalt je System und Form; ausgeführt wird in `game.ts` |
 | `pick.ts`, `src/ui/stilleView.ts` | gewählter Einsatz und Gruppe, Einsatzseite im Simulator |
 
 **Einsätze:** Horchposten (Einführung), Der Versorger, Geleitzug 14, Kein Schuss, Nach Hause, Urmeter; dazu die freie Jagd mit zufälligem Raum.
