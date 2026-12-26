@@ -49,7 +49,7 @@ const HORCH: MissionDef = {
   guide: [
     { text: 'Tippe auf die Karte: Dein Schiff fährt dorthin', ok: (s) => !!lead(s).to || s.t > 40 },
     { text: 'Tippe unten links auf die Geschwindigkeit, um die Fahrstufe zu wählen. Der Ring zeigt, wie weit man dich bemerken kann', ok: (s) => s.t > 26 },
-    { text: 'Ziehe von deinem Schiff aus eine Linie: Es fährt genau diese Strecke', ok: (s) => lead(s).route.length > 1 || s.t > 60 },
+    { text: 'Finger kurz auf die Karte halten, dann ziehen: Dein Schiff folgt der Linie', ok: (s) => lead(s).route.length > 1 || s.t > 75 },
     { text: 'Fahrt durch das Eisfeld auf das Signal zu. Tippe es an, um es zu beobachten', ok: (s) => [...s.contacts.values()].some((c) => c.k >= 3 && s.get(c.id)?.tag === 'posten') },
     { text: 'Der Horchposten ist erkannt. Tippe rechts auf „Angreifen“, wenn du nah genug bist', ok: (s) => lead(s).target != null || s.fired },
     { text: 'Schilde und Geschütze fahren hoch, das dauert einige Sekunden. Dann feuert dein Schiff von selbst', ok: (s) => s.fired },

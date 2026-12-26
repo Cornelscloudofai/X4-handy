@@ -13,6 +13,7 @@ import { CLASSES, GUNS4, SWARM, TORP, WING, reachOf, type BowDef, type Class4, t
 import type { MissionDef } from './missions';
 import { chiefOf, type Habit } from './kommandanten';
 import { Regie } from './regie';
+import { curve } from './route';
 
 export type Lever = 0 | 1 | 2 | 3;
 export const LEVER = ['Aus', 'Schleichen', 'Halbe Fahrt', 'Volle Fahrt'] as const;
@@ -27,7 +28,7 @@ export const SEC = ['Bug', 'Steuerbord', 'Heck', 'Backbord'] as const;
 export type Mood = 'runde' | 'wache' | 'folgt' | 'faehrt' | 'tankt' | 'horcht' | 'sucht' | 'kampf' | 'flucht' | 'liegt' | 'dock' | 'anflug' | 'zurueck' | 'ergeben';
 export interface P2 { x: number; y: number }
 /** Wegpunkt; mit Kennung n trägt er Befehle, die beim Erreichen gelten: Fahrstufe, klar zum Gefecht, Torpedos, gemeinsam losschlagen (Ziel) */
-export interface Way extends P2 { n?: number; lever?: Lever; war?: boolean; torp?: boolean; schlag?: number }
+export interface Way extends P2 { n?: number; lever?: Lever; war?: boolean; torp?: boolean; schlag?: number; /** Teil einer gezeichneten Route: Das Schiff bleibt auf der Linie und wird in Kurven langsamer */ line?: boolean }
 export type Tell = 'lever' | 'war' | 'torp' | 'schlag' | 'weg';
 export interface Part4 { hp: number; max: number; out: boolean }
 export interface MountS { /** abgerissen, bleibt es bis zum Ende des Einsatzes */ off?: boolean; ang: number; cd: number; left: number; gap: number; rec: number; goal: number }
@@ -218,8 +219,10 @@ export class Sim {
   setLever(us: Unit[], l: Lever): void { for (const u of us) u.lever = l; }
   /** dorthin fahren; mehrere Schiffe behalten ihre Aufstellung */
   course(us: Unit[], x: number, y: number, more = false): void { const m = mid(us); this.together(us); for (const u of us) { const q = this.at(x + clamp((u.x - m.x) * 0.9, -2200, 2200), y + clamp((u.y - m.y) * 0.9, -2200, 2200)); if (more && u.to) u.route.push(q); else { u.to = q; u.route = []; } u.man = 'kurs'; } }
-  /** gezeichnete Strecke entlang */
-  follow(us: Unit[], pts: P2[]): void { if (!pts.length) return; const m = mid(us); this.together(us); for (const u of us) { const L = pts.map((q) => this.at(q.x + clamp((u.x - m.x) * 0.7, -1800, 1800), q.y + clamp((u.y - m.y) * 0.7, -1800, 1800))); u.to = L[0]; u.route = L.slice(1); u.man = 'kurs'; } }
+  /** gezeichnete Strecke entlang: das erste Schiff genau auf der Linie, die anderen daneben; more: an die bisherige anhängen */
+  follow(us: Unit[], pts: P2[], more = false): void { if (!pts.length) return; const ends = us.map((u) => this.legs(u).pop() ?? u), m = more ? ends[0] : us[0]; this.together(us); us.forEach((u, i) => { const o = more ? ends[i] : u, L: Way[] = pts.map((q) => ({ ...this.at(q.x + clamp((o.x - m.x) * 0.7, -1800, 1800), q.y + clamp((o.y - m.y) * 0.7, -1800, 1800)), line: true })); if (more && u.to) u.route.push(...L); else { u.to = L[0]; u.route = L.slice(1); } u.man = 'kurs'; }); }
+  /** Fahrzeit (s) bis zu jedem Punkt der Strecke, mit befohlenen Fahrstufen und langsameren Kurven */
+  eta(u: Unit): number[] { const L = this.legs(u), V = Math.min(this.vmax(u), u.pace), C = L[0]?.line ? curve([u, ...L], u.cls.v / u.cls.acc, V) : null; let l = u.lever, t = 0, p: P2 = u; return L.map((w, i) => { const v = l ? Math.min(V * THR[l], C ? (C[i] + C[i + 1]) / 2 : 1e9) : speedOf(u) > 5 ? speedOf(u) : 0; t += v ? dist(p, w) / v : Infinity; if (l && v) { const a4 = u.cls.v / u.cls.acc; if (!i) t += Math.max(0, v - speedOf(u)) / (2 * a4) + 1; if (i === L.length - 1) t += v / (0.8 * a4); } p = w; if (w.lever != null) l = w.lever; return t; }); }
   /** mehrere Schiffe mit demselben Kurs fahren so schnell wie das langsamste */
   private together(us: Unit[]): void { this.leave(us); const v = us.length > 1 ? Math.min(...us.map((u) => this.vmax(u))) : 1e9; for (const u of us) u.pace = v; }
   /** wartet nicht länger auf den gemeinsamen Schlag */
@@ -227,7 +230,7 @@ export class Sim {
   // ---- Wegpunkte mit Befehlen ----
   legs(u: Unit): Way[] { return u.to ? [u.to, ...u.route] : []; }
   /** Punkt auf Abschnitt i der Strecke setzen (Anteil f; 1 = der Punkt am Ende des Abschnitts). Gibt seine Kennung zurück */
-  mark(us: Unit[], i: number, f: number): number { const n = ++this.wayN; for (const u of us) { const L = this.legs(u), b = L[i]; if (!b) continue; if (f >= 1) { b.n = n; continue; } const a = i ? L[i - 1] : u; L.splice(i, 0, { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, n }); u.to = L.shift()!; u.route = L; } return n; }
+  mark(us: Unit[], i: number, f: number): number { const n = ++this.wayN, rest = us[0] ? this.legs(us[0]).length - i : 0; for (const u of us) { const L = this.legs(u); i = Math.max(0, L.length - rest); const b = L[i]; if (!b) continue; if (f >= 1) { b.n = n; continue; } const a = i ? L[i - 1] : u; L.splice(i, 0, { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, n, ...(b.line ? { line: true } : {}) }); u.to = L.shift()!; u.route = L; } return n; }
   private wayN = 0;
   wayOf(u: Unit, n: number): Way | undefined { return this.legs(u).find((w) => w.n === n); }
   /** Befehl für einen Wegpunkt; noch einmal derselbe nimmt ihn zurück */
@@ -346,7 +349,9 @@ export class Sim {
     const c = u.cls, V = this.vmax(u); if (!c.v) return; u.t += dt;
     if (u.beaten === 'ergeben') { u.thr = Math.max(0, u.thr - dt / 3); const k = Math.min(1, dt / 14); u.vx -= u.vx * k; u.vy -= u.vy * k; u.x += u.vx * dt; u.y += u.vy * dt; return; }
     // Wegpunkt erreicht: ohne anzuhalten zum nächsten
-    if (u.to && (u.route.length || u.to.n != null)) {
+    // gezeichnete Route: jeden Punkt abhaken, der erreicht oder schon überholt ist
+    for (let k = 0; k < 6 && u.to?.line && u.route.length; k++) { const w = u.to, q = u.route[0], e = dist(u, w); if (e > 160 + speedOf(u) * 0.9 && !(e < 1300 && (w.x - u.x) * (q.x - w.x) + (w.y - u.y) * (q.y - w.y) < 0)) break; u.to = u.route.shift()!; if (w.n != null) this.reached(u, w); }
+    if (u.to && !(u.to.line && u.route.length) && (u.route.length || u.to.n != null)) {
       // mit Befehlen gilt ein Punkt auch dann als erreicht, wenn das Schiff ohne Antrieb seitlich daran vorbeitreibt
       const w = u.to, d = dist(u, w), more = u.route.length > 0, past = w.n != null && !u.lever && d < 2600 && speedOf(u) > 3 && (w.x - u.x) * u.vx + (w.y - u.y) * u.vy < 0;
       if (past || d < 420 + speedOf(u) * 2) { if (more) u.to = u.route.shift()!; if (w.n != null) this.reached(u, w); }
@@ -369,9 +374,13 @@ export class Sim {
       const M = this.moon; if (M && dist(u, M) < M.r + 1500) { const n = Math.atan2(u.y - M.y, u.x - M.x); wx += Math.cos(n) * top; wy += Math.sin(n) * top; if (u.man === 'breit') u.turnDir = Math.sin(n - a) * u.turnDir > 0 ? u.turnDir : (-u.turnDir as 1 | -1); }
       if (u.side === 'own') for (const k of ['x', 'y'] as const) if (Math.abs(u[k]) > this.H * 0.97 && u.man === 'breit' && Math.sign(u[k]) * (k === 'x' ? wx : wy) > 0) u.turnDir = -u.turnDir as 1 | -1;
     } else if (u.to && drive) {
-      let g = u.to; const M = this.moon, left = dist(u, u.to);
-      if (M && this.crosses(u, u.to, 450) && dist(u.to, M) >= M.r + 450) { const a = Math.atan2(u.y - M.y, u.x - M.x), b = wrap(Math.atan2(u.to.y - M.y, u.to.x - M.x) - a), k = a + Math.sign(b || 1) * Math.min(Math.abs(b), 0.75), R = Math.max(M.r + 1000, Math.min(dist(u, M), M.r + 2700)); g = { x: M.x + Math.cos(k) * R, y: M.y + Math.sin(k) * R }; }
-      const d = dist(g, u) || 1, stop = !u.route.length && u.mood !== 'flucht' && u.mood !== 'faehrt', top = Math.min(V, u.pace) * THR[u.lever], v = stop ? Math.min(top, Math.sqrt(2 * acc * 0.4 * Math.max(0, left - 40))) : top; wx = ((g.x - u.x) / d) * v; wy = ((g.y - u.y) / d) * v; if (left > 70) want = Math.atan2(g.y - u.y, g.x - u.x);
+      let g: P2 = u.to; const M = this.moon, line = !!u.to.line; let left = dist(u, u.to), lim = 1e9; if (line) {
+        // auf ein Stück voraus zielen, damit das Schiff die Kurve rund fährt, und vor engen Kurven langsamer werden
+        let ahead = clamp(speedOf(u) * 2.8, 260, 1000) - left; for (let i = 0; i < u.route.length && ahead > 0; i++) { const q = u.route[i], a = i ? u.route[i - 1] : u.to, e = dist(a, q); g = { x: a.x + ((q.x - a.x) * Math.min(ahead, e)) / (e || 1), y: a.y + ((q.y - a.y) * Math.min(ahead, e)) / (e || 1) }; ahead -= e; }
+        lim = curve([u, u.to, ...u.route.slice(0, 24)], acc, V)[0]; for (let i = 0; i < u.route.length; i++) left += dist(i ? u.route[i - 1] : u.to, u.route[i]);
+      }
+      if (M && this.crosses(u, line ? g : u.to, 450) && dist(u.to, M) >= M.r + 450) { const a = Math.atan2(u.y - M.y, u.x - M.x), b = wrap(Math.atan2(u.to.y - M.y, u.to.x - M.x) - a), k = a + Math.sign(b || 1) * Math.min(Math.abs(b), 0.75), R = Math.max(M.r + 1000, Math.min(dist(u, M), M.r + 2700)); g = { x: M.x + Math.cos(k) * R, y: M.y + Math.sin(k) * R }; }
+      const d = dist(g, u) || 1, stop = (line || !u.route.length) && u.mood !== 'flucht' && u.mood !== 'faehrt', top = Math.min(Math.min(V, u.pace) * THR[u.lever], lim), v = stop ? Math.min(top, Math.sqrt(2 * acc * 0.4 * Math.max(0, left - 40))) : top; wx = ((g.x - u.x) / d) * v; wy = ((g.y - u.y) / d) * v; if (left > 70) want = Math.atan2(g.y - u.y, g.x - u.x);
       if (stop && left < 150 && speedOf(u) < 24) { u.to = null; if (u.side === 'own') { if (u.battle && u.target != null) u.man = 'bug'; else { const c4 = this.carry(u); u.lever = 0; u.vx = c4.vx; u.vy = c4.vy; } this.events.push({ t: 'da', id: u.id }); } }
     } else { drive = u.lever > 0 && !u.to; if (drive) { const c4 = this.carry(u); wx = c4.vx; wy = c4.vy; } }
     const dash = u.dash > 0 && !u.sys.antrieb?.out; if (dash) { wx = Math.cos(u.dashA) * V * 1.15; wy = Math.sin(u.dashA) * V * 1.15; drive = true; u.thr = 1; }

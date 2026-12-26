@@ -75,6 +75,19 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-26 – Stille Fahrt: Route frei zeichnen
+
+**Was:** Finger kurz auf die Karte halten, dann ziehen: Die Linie wird zur Route. Geht auch direkt am Schiff (es wird dabei ausgewählt), am Ende einer Route
+(verlängert sie) und über „Zeichnen“ im Fahrtrad. Gleich losziehen verschiebt weiter die Karte. Beim Zeichnen steht die Karte still, rückt am Rand nach, und die
+Zeit läuft mit 30 %. Ein zweiter Finger bricht ab.
+**Warum:** Wunsch des Nutzers. Das Ziehen vom Schiff aus gab es schon, aber niemand findet es, und bei voller Fahrt lag die Dragon bis zu 1,6 km neben der Linie.
+**Weg:** Halten statt eigener Modus, weil es ohne Umschalten auskommt; ein Ring am Finger zeigt es an. `route.ts` glättet Zacken bis etwa 260 m weg und
+rechnet das Tempo je Kurve über 650 m davor und dahinter; `sim.ts` zielt ein Stück voraus.
+**Verworfen:** jedem Punkt genau folgen (bremst bei jedem Zittern, Einwand des Nutzers); Kurven fast ungebremst fahren (die Schiffe tragen hinaus, schaukeln sich
+auf und brauchen länger: Waran 338 statt 240 s).
+**Gemessen:** Schlangenlinie bei voller Fahrt, Dragon 238 → 136 s, Waran 763 → 240 s, im Mittel gut 100 m neben der Linie. Zackige Linie so schnell wie eine gerade.
+Die angezeigte Fahrzeit stimmt jetzt auf rund 10 %.
+
 ## 2026-12-26 – Stille Fahrt: kleine Schiffe deutlich schneller
 
 **Was:** Dragon 250 statt 175 m/s, Cobra 225 statt 155, Waran 155 statt 130. Alle drei drehen auch schneller. Klapperschlange unverändert.

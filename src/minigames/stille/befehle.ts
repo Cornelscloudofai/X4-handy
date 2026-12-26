@@ -41,7 +41,7 @@ function run(s: Sim, o: Order): boolean {
     case 'sonde': return !!u && s.probe(u, to);
     case 'koeder': return !!u && s.decoy(u, to);
     case 'course': s.course(U, n, Number(b)); wake(U); return true;
-    case 'follow': { const L = a as number[], P: P2[] = []; for (let i = 0; i + 1 < L.length; i += 2) P.push({ x: L[i], y: L[i + 1] }); s.follow(U, P); wake(U); return true; }
+    case 'follow': { const L = a as number[], P: P2[] = []; for (let i = 0; i + 1 < L.length; i += 2) P.push({ x: L[i], y: L[i + 1] }); s.follow(U, P, !!b); wake(U); return true; }
     case 'mark': s.mark(U, n, Number(b)); return true;
     case 'tell': s.tell(U, n, b as Tell, Number(d)); return true;
     case 'los': if (!s.posted.length && !s.coming.length) return false; s.strikeAll(false); return true;

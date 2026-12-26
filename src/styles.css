@@ -2629,7 +2629,7 @@ body.sc-map :is(#hud, #bottom, #panel, #toasts, #banner, #cmd, .coach-bubble, .f
 .p-werk { --p: #8c3b26; } .p-streifen { --p: linear-gradient(90deg, #8c3b26 28%, #e6d6b8 28% 40%, #8c3b26 40% 60%, #e6d6b8 60% 72%, #8c3b26 72%); } .p-nacht { --p: linear-gradient(90deg, #1d3357 30%, #a9cbf2 30% 37%, #1d3357 37% 63%, #a9cbf2 63% 70%, #1d3357 70%); } .p-elfenbein { --p: linear-gradient(90deg, #d8ccb4 26%, #a13a22 26% 40%, #d8ccb4 40% 60%, #a13a22 60% 74%, #d8ccb4 74%); } .p-gold { --p: linear-gradient(90deg, #15181d 28%, #e6a92f 28% 40%, #15181d 40% 60%, #e6a92f 60% 72%, #15181d 72%); }
 
 /* ---------- Stille Fahrt: Bedienfeld, Funk, Besprechung (Maße in em, damit die HUD-Größe wirkt) ---------- */
-.mg-stille { background: #02050a; }
+.mg-stille { background: #02050a; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .mg-stille .mg-canvas { background: transparent; }
 .mg-stille:not(.sf-live) .mg-top .mg-hud { visibility: hidden; }
 .mg-layer.klar { background: linear-gradient(180deg, rgba(1, 4, 9, 0.5) 0%, rgba(1, 4, 9, 0) 26%, rgba(1, 4, 9, 0) 44%, rgba(1, 4, 9, 0.86) 100%); backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; place-items: end stretch; overflow: hidden; }
