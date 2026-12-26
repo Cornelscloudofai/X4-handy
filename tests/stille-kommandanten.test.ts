@@ -36,3 +36,12 @@ describe('Gedächtnis im Feldzug', () => {
     settle(z, 'jagd', [1], rep([{ ship: 'Reißnadel', cls: 'korvette', state: 'frei', learn: 'wache' }]) as any); expect(heirsOf(z).Winkelmaß).toBe('Reißnadel'); settle(z, 'jagd', [1], rep([{ ship: 'Reißnadel', cls: 'korvette', state: 'ergeben' }]) as any); expect(heirsOf(z).Winkelmaß).toBe('Streichmaß'); expect(z.rivals!.Reißnadel.met).toBe(2);
   });
 });
+describe('Bewegte Räume', () => {
+  it('Felder treiben, bleiben im Raum, und ein stehendes Schiff treibt mit', () => {
+    const s: any = new Sim(missionOf('jagd'), 2, 11, ['cobra']), Z = s.zones.filter((z) => z.kind !== 'mond'), at = Z.map((z) => [z.x, z.y]); expect(Z.length).toBeGreaterThan(1); s.regie.finds = []; s.regie.event = () => false; const u = s.own[0], z = Z[0]; for (const q of s.foes) { q.x += 90000; q.cls = { ...q.cls, ear: 0 }; } u.x = z.x; u.y = z.y; u.vx = 60; s.brake([u]); for (let i = 0; i < 20 * 200; i++) { s.update(0.05); s.events.length = 0; } expect(u.lever).toBe(0); expect(Math.hypot(u.vx - z.vx, u.vy - z.vy)).toBeLessThan(0.5); expect(s.zoneAt(u)).toBe(z);
+    Z.forEach((q, i) => { const d = Math.hypot(q.x - at[i][0], q.y - at[i][1]); expect(d).toBeGreaterThan(300); expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(s.H); }); const h: any = new Sim(missionOf('horchposten'), 2, 11, ['cobra']); expect(h.zones.every((q) => !q.vx && !q.vy)).toBe(true);
+  });
+  it('das Wrack eines großen Schiffs schluckt Signale und fängt Geschosse ab', () => {
+    const s: any = new Sim(missionOf('jagd'), 2, 5, ['cobra']); s.units = s.units.filter((u) => u.side === 'own'); s.zones = []; const W = s.add('fregatte', 'heg', 'Fregatte Tara', 3000, 0), a = { x: 0, y: 0 }, b = { x: 6000, y: 0 }; expect(s.way(a, b)).toBeCloseTo(6000, 0); s.kill(W, 0); W.vx = W.vy = 0; W.deadT = 10; s.t += 1; expect(s.way(a, b)).toBeGreaterThan(7500);
+  });
+});

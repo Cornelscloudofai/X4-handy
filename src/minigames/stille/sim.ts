@@ -47,7 +47,7 @@ export interface Unit {
   /** Gewohnheit des Kommandanten, schon beobachtet, Täuschkörper übrig, wieder möglich in (s), Güte der Torpedoabwehr; womit man es getroffen hat */ habit: Habit | null; known: boolean; greeted?: boolean; lures: number; lureT: number; /** Täuschkörper: sieht im Empfang aus wie diese Klasse */ guise?: ClassId; guns4: number; felt: { torp: number; rear: number; sneak: number };
   dead: boolean; deadT: number; gone: boolean; /** ausgefallen, ergeben, geflohen: kein Gegner mehr */ beaten: '' | 'zerstört' | 'ergeben' | 'entkommen'; life: number; dealt: number; taken: number; /** beachtet niemanden und wird nicht beachtet */ mute: boolean; tag: string;
 }
-export interface Zone { kind: 'feld' | 'wolke' | 'mond'; x: number; y: number; r: number; seed: number; ice?: boolean }
+export interface Zone { kind: 'feld' | 'wolke' | 'mond'; x: number; y: number; r: number; seed: number; ice?: boolean; /** treibt mit dieser Geschwindigkeit (m/s) */ vx: number; vy: number }
 /** was die eigene Seite über ein fremdes Schiff weiß; k 0 … 4: nichts, Signal, Größe und Kurs, Typ, alle Einzelheiten */
 export interface Contact { id: number; k: number; x: number; y: number; vx: number; vy: number; ang: number; /** Unsicherheit (m) */ err: number; at: number; now: boolean }
 export interface Track { x: number; y: number; vx: number; vy: number; t: number }
@@ -105,6 +105,8 @@ export class Sim {
     this.LV = LV[level]; this.r = rng(seed ^ 0x51711e); mission.setup(this);
     for (const u of this.units) if (u.side === 'heg' && u.role === 'liegt' && armed(u) && u.mood === 'liegt') u.mood = u.role = 'wache';
     for (const u of this.units) this.crew(u);
+    // Felder und Wolken treiben, eigener Zufall, damit die Einsätze sonst gleich bleiben
+    if (!mission.still) { const q = rng(seed ^ 0x1d872b); for (const z of this.zones) if (z.kind !== 'mond') { const a = q() * 6.28318, v = (z.kind === 'feld' ? 7 : 5) + q() * (z.kind === 'feld' ? 9 : 5); z.vx = Math.cos(a) * v; z.vy = Math.sin(a) * v; } }
     this.regie = new Regie(this, seed, mission.finds);
   }
 
@@ -123,7 +125,7 @@ export class Sim {
     };
     if (o.role && !o.mood) u.mood = o.role; this.units.push(u); return u;
   }
-  zone(kind: Zone['kind'], x: number, y: number, r: number, ice = false): Zone { const z: Zone = { kind, x, y, r, seed: this.r() * 1000, ...(ice ? { ice } : {}) }; this.zones.push(z); return z; }
+  zone(kind: Zone['kind'], x: number, y: number, r: number, ice = false): Zone { const z: Zone = { kind, x, y, r, vx: 0, vy: 0, seed: this.r() * 1000, ...(ice ? { ice } : {}) }; this.zones.push(z); return z; }
   /** eigene Gruppe am Startplatz, Flaggschiff vorn */
   deploy(x: number, y: number, ang: number): Unit[] {
     const D = [[0, 0], [-650, 900], [-650, -900]];
@@ -157,7 +159,9 @@ export class Sim {
     for (const z of this.blocks()) w += chord(a, dx / d, dy / d, d, z) * (z.k - 1); return w;
   }
   /** alles, was Signale schluckt: Felder, Wolken, große Stationen */
-  private blocks(): (P2 & { r: number; k: number })[] { if (this.blockT === this.t && this.blockL) return this.blockL; this.blockT = this.t; return (this.blockL = [...this.zones.filter((z) => z.kind !== 'mond').map((z) => ({ x: z.x, y: z.y, r: z.r, k: WAY[z.kind as 'feld' | 'wolke'] })), ...this.units.filter((u) => u.cls.id === 'depot' && !u.dead).map((u) => ({ x: u.x, y: u.y, r: u.cls.L * 0.36, k: WAY.bau }))]); }
+  private blocks(): (P2 & { r: number; k: number })[] { if (this.blockT === this.t && this.blockL) return this.blockL; this.blockT = this.t; return (this.blockL = [...this.zones.filter((z) => z.kind !== 'mond').map((z) => ({ x: z.x, y: z.y, r: z.r, k: WAY[z.kind as 'feld' | 'wolke'] })), ...this.units.filter((u) => (u.cls.id === 'depot' && !u.dead) || this.hulk(u)).map((u) => ({ x: u.x, y: u.y, r: u.cls.L * 0.36, k: WAY.bau }))]); }
+  /** Wrack eines großen Schiffs: schluckt Signale und fängt Geschosse ab */
+  hulk(u: Unit): boolean { return u.dead && u.cls.L > 440 && u.deadT > 6 && u.deadT < 900; }
   private blockT = -1; private blockL: (P2 & { r: number; k: number })[] | null = null;
   /** so weit kommt ein Signal der Reichweite R in diese Richtung */
   ray(a: P2, ang: number, R: number): number {
@@ -292,7 +296,7 @@ export class Sim {
 
   update(dt: number): void {
     if (this.outcome || this.question) return;
-    this.t += dt; this.storm = Math.max(0, this.storm - dt);
+    this.t += dt; this.storm = Math.max(0, this.storm - dt); this.drift(dt);
     for (const u of this.units) {
       if (u.dead) { u.deadT += dt; u.x += u.vx * dt; u.y += u.vy * dt; const k = Math.min(1, dt / 40); u.vx -= u.vx * k; u.vy -= u.vy * k; continue; } if (u.gone) continue;
       this.tickUnit(u, dt); if (u.dead || u.gone) continue; if (u.side === 'heg' && !u.beaten) { this.think(u, dt); if (u.gone) continue; } this.move(u, dt);
@@ -303,6 +307,10 @@ export class Sim {
     this.moveWaves(dt); this.listen(dt); this.strikes(); this.mission.tick(this, dt); this.regie.tick(dt);
     if (!this.outcome && !this.units.some((u) => u.side === 'own' && !u.dead && armed(u))) this.end(false, 'verloren');
   }
+  /** Felder und Wolken treiben; am Rand des Raums und vor dem Mond kehren sie um */
+  private drift(dt: number): void { const M = this.moon; for (const z of this.zones) { if (!z.vx && !z.vy) continue; z.x += z.vx * dt; z.y += z.vy * dt; const L = this.H * 0.92; if (Math.abs(z.x) > L && z.x * z.vx > 0) z.vx = -z.vx; if (Math.abs(z.y) > L && z.y * z.vy > 0) z.vy = -z.vy; if (M) { const nx = z.x - M.x, ny = z.y - M.y, d = Math.hypot(nx, ny), v = z.vx * nx + z.vy * ny; if (d < M.r + z.r * 0.7 && v < 0) { z.vx -= (2 * v * nx) / (d * d); z.vy -= (2 * v * ny) / (d * d); } } } }
+  /** Feld oder Wolke, mit der ein stehendes Schiff mittreibt */
+  private carry(u: Unit): { vx: number; vy: number } { return this.zoneAt(u) ?? { vx: 0, vy: 0 }; }
   private tickUnit(u: Unit, dt: number): void {
     const own = u.side === 'own', E = EN[u.energy]; u.lureT = Math.max(0, u.lureT - dt); u.life += u.cls.id === 'koeder' ? -dt : dt; if (u.cls.id === 'koeder' && u.life <= 0) { u.gone = true; return; }
     u.scanCd = Math.max(0, u.scanCd - dt); u.scanLoud = Math.max(0, u.scanLoud - dt); u.bang = Math.max(0, u.bang - dt); u.flash = Math.max(0, u.flash - dt); u.torpCd = Math.max(0, u.torpCd - dt); u.knock -= dt; u.dash = Math.max(0, u.dash - dt); u.dashCd = Math.max(0, u.dashCd - dt);
@@ -355,14 +363,14 @@ export class Sim {
       let g = u.to; const M = this.moon, left = dist(u, u.to);
       if (M && this.crosses(u, u.to, 450) && dist(u.to, M) >= M.r + 450) { const a = Math.atan2(u.y - M.y, u.x - M.x), b = wrap(Math.atan2(u.to.y - M.y, u.to.x - M.x) - a), k = a + Math.sign(b || 1) * Math.min(Math.abs(b), 0.75), R = Math.max(M.r + 1000, Math.min(dist(u, M), M.r + 2700)); g = { x: M.x + Math.cos(k) * R, y: M.y + Math.sin(k) * R }; }
       const d = dist(g, u) || 1, stop = !u.route.length && u.mood !== 'flucht' && u.mood !== 'faehrt', top = Math.min(V, u.pace) * THR[u.lever], v = stop ? Math.min(top, Math.sqrt(2 * acc * 0.4 * Math.max(0, left - 40))) : top; wx = ((g.x - u.x) / d) * v; wy = ((g.y - u.y) / d) * v; if (left > 70) want = Math.atan2(g.y - u.y, g.x - u.x);
-      if (stop && left < 150 && speedOf(u) < 24) { u.to = null; if (u.side === 'own') { if (u.battle && u.target != null) u.man = 'bug'; else { u.lever = 0; u.vx = u.vy = 0; } this.events.push({ t: 'da', id: u.id }); } }
-    } else drive = u.lever > 0 && !u.to;
+      if (stop && left < 150 && speedOf(u) < 24) { u.to = null; if (u.side === 'own') { if (u.battle && u.target != null) u.man = 'bug'; else { const c4 = this.carry(u); u.lever = 0; u.vx = c4.vx; u.vy = c4.vy; } this.events.push({ t: 'da', id: u.id }); } }
+    } else { drive = u.lever > 0 && !u.to; if (drive) { const c4 = this.carry(u); wx = c4.vx; wy = c4.vy; } }
     const dash = u.dash > 0 && !u.sys.antrieb?.out; if (dash) { wx = Math.cos(u.dashA) * V * 1.15; wy = Math.sin(u.dashA) * V * 1.15; drive = true; u.thr = 1; }
     const w = wrap(want - u.ang), was = u.ang; if (u.lever > 0 || u.battle) u.ang = wrap(u.ang + clamp(w, -turn * dt, turn * dt)); void was;
     if (drive) {
       // Schub wirkt nach vorn voll, quer und zurück schwächer
       const ex = wx - u.vx, ey = wy - u.vy, e = Math.hypot(ex, ey), f = dash ? DASH.k : 0.45 + 0.55 * Math.max(0, e ? (ex * Math.cos(u.ang) + ey * Math.sin(u.ang)) / e : 1), k = e ? Math.min(1, (acc * f * dt) / e) : 0; u.vx += ex * k; u.vy += ey * k;
-      if (!u.to && !G && speedOf(u) < 4 && u.side === 'own') { u.vx = u.vy = 0; u.lever = 0; }
+      if (!u.to && !G && u.side === 'own' && !dash) { const c4 = this.carry(u); if (Math.hypot(u.vx - c4.vx, u.vy - c4.vy) < 4) { u.vx = c4.vx; u.vy = c4.vy; u.lever = 0; } }
     } else if (u.side !== 'own') { const k = Math.min(1, dt / 12); u.vx -= u.vx * k; u.vy -= u.vy * k; }
     u.x += u.vx * dt; u.y += u.vy * dt;
     const M = this.moon; if (M && c.id !== 'staffel') { const d = dist(u, M), R = M.r + 160 + c.L * 0.2; if (d < R) { const nx = (u.x - M.x) / d, ny = (u.y - M.y) / d, vn = u.vx * nx + u.vy * ny; u.x = M.x + nx * R; u.y = M.y + ny * R; if (vn < 0) { u.vx -= vn * nx; u.vy -= vn * ny; } if (u.side === 'own' && this.t - this.moonSaid > 20) { this.moonSaid = this.t; u.bang = Math.max(u.bang, 3); this.events.push({ t: 'mond', id: u.id }); } } }
@@ -446,6 +454,7 @@ export class Sim {
       if (s.pd != null) { const k = this.torps.find((q) => q.id === s.pd); if (!k || k.gone) { if (s.left > 600) s.left = 600; } else if (dist(k, s) < v * dt + 60) { s.left = 0; if (s.ok || (this.get(s.from)?.guns4 ?? 1) > 1 && this.r() < 0.3) { k.hp -= 34; if (k.hp <= 0) { k.gone = true; this.events.push({ t: 'torptot', x: k.x, y: k.y }); } } } continue; }
       const M = this.moon; if (M && dist(s, M) < M.r) { s.left = 0; this.events.push({ t: 'felsen', x: s.x, y: s.y, big: s.big }); continue; }
       const z = this.zoneAt(s); if (z?.kind === 'feld' && this.r() < 1 - Math.exp(-(v * dt) / 11000)) { s.left = 0; this.events.push({ t: 'felsen', x: s.x, y: s.y, big: s.big }); continue; }
+      const W = this.units.find((u) => this.hulk(u) && Math.abs(u.x - s.x) < u.cls.L && Math.abs(u.y - s.y) < u.cls.L && this.enters(u, s.px, s.py, s.x, s.y)); if (W && this.r() < 0.75) { s.left = 0; this.events.push({ t: 'felsen', x: s.x, y: s.y, big: s.big }); continue; }
       for (const u of this.units) {
         if (u.side === s.side || u.dead || u.gone || u.mute || (u.beaten === 'ergeben' && s.tgt !== u.id) || (u.side === 'frei' && s.tgt !== u.id) || Math.abs(u.x - s.x) > u.cls.L + v * dt || Math.abs(u.y - s.y) > u.cls.L + v * dt) continue;
         const q = this.enters(u, s.px, s.py, s.x, s.y); if (!q) continue; s.left = 0; if (s.side === 'own') this.hits++; this.hurt(u, s.dmg, q, Math.atan2(s.vy, s.vx), s.from, s.aim, false, s.sneak); break;

@@ -10,7 +10,7 @@ export type SkyId = 'eis' | 'mond' | 'riese' | 'schleier' | 'glut' | 'ring' | 't
 /** Satz einer Besprechung: wer spricht, mit welchem Bild (src/assets/story, ohne Endung) */
 export interface Line { who: Who; pic?: string; text: string }
 export interface MissionDef {
-  id: MissionId; nr: number; name: string; place: string; /** so viele eigene Schiffe höchstens */ ships: 1 | 2 | 3; sky: SkyId; minutes: number; /** Fundstellen schon zu Beginn; bis zu dieser Zeit (s) keine weiteren Ereignisse */ finds: number; quiet: number; /** eine Zeile in der Liste */ teaser: string; goal: string;
+  id: MissionId; nr: number; name: string; place: string; /** so viele eigene Schiffe höchstens */ ships: 1 | 2 | 3; sky: SkyId; minutes: number; /** Fundstellen schon zu Beginn; bis zu dieser Zeit (s) keine weiteren Ereignisse */ finds: number; quiet: number; /** Felder und Wolken stehen still */ still?: boolean; /** eine Zeile in der Liste */ teaser: string; goal: string;
   brief: Line[]; win: Line[]; lose: Line[]; tips: string[]; stars: [string, string, string]; /** Bedingungen für den 2. und 3. Stern */ rate: (s: Sim) => [boolean, boolean];
   /** Einführung: Schritte, die nacheinander als eine Zeile erscheinen */ guide?: { text: string; ok: (s: Sim) => boolean }[];
   /** Wege, wie der Einsatz scheitern kann, in einem Satz */ fails: Record<string, string>; setup: (s: Sim) => void; tick: (s: Sim, dt: number) => void;
@@ -32,7 +32,7 @@ const hullOf = (s: Sim): number => { const L = s.units.filter((u) => u.side === 
 const lead = (s: Sim): Unit => s.own[0] ?? s.units[0];
 
 const HORCH: MissionDef = {
-  id: 'horchposten', nr: 1, name: 'Horchposten', place: 'Eisfelder im Schweigenden Band', ships: 1, sky: 'eis', minutes: 6, finds: 1, quiet: 70, goal: 'Den Horchposten zerstören und unbemerkt verschwinden',
+  id: 'horchposten', nr: 1, name: 'Horchposten', place: 'Eisfelder im Schweigenden Band', ships: 1, sky: 'eis', minutes: 6, finds: 1, quiet: 70, still: true, goal: 'Den Horchposten zerstören und unbemerkt verschwinden',
   teaser: 'Einführung. Ein unbemannter Posten fängt jedes Signal im Umkreis auf. Schleiche dich an und schalte ihn aus.',
   brief: [
     { who: 'tevka', text: 'Ich habe ihn gefunden. Ein Horchposten der Hegemonie, 130 Meter, keine Besatzung, mitten im Eis. Er meldet jeden Antrieb, der im Schweigenden Band anspringt.' },
@@ -163,7 +163,7 @@ const KEIN: MissionDef = {
     s.goals = [{ text: 'Signale sicher erkennen: 0 von 3', done: false }, { text: 'Zum Treffpunkt im Südosten fahren', done: false }]; s.flags.ex = 19500; s.flags.ey = 18500;
   },
   tick(s) {
-    const L = ['sig1', 'sig2', 'sig3'].map((t) => s.tagged(t)!), known = L.filter((q) => (s.contacts.get(q.id)?.k ?? 0) >= 3).length, was = s.flags.known ?? 0;
+    const L = ['sig1', 'sig2', 'sig3'].map((t) => s.tagged(t)!), known = L.filter((q) => q.gone || (s.contacts.get(q.id)?.k ?? 0) >= 3).length, was = s.flags.known ?? 0;
     once(s, 'los', s.t > 2, () => s.say('funk', 'Drei Signale auf der Karte, alle ungenau. Näher heran oder eine Sonde schicken, dann erkenne ich mehr.'));
     if (known > was) { s.flags.known = known; s.goals[0].text = `Signale sicher erkennen: ${known} von 3`; s.say(known === 3 ? 'tevka' : 'funk', known === 3 ? 'Das war das dritte. Ich habe alles, was wir brauchen. Kommt zum Treffpunkt, langsam.' : known === 2 ? 'Zwei von drei. Noch eins.' : 'Das erste Signal ist erkannt und notiert.', true); }
     if (known >= 3) { goal(s, 0); s.flags.ausgang = 1; if (Math.hypot(lead(s).x - s.flags.ex, lead(s).y - s.flags.ey) < 1900) { goal(s, 1); s.end(true, 'zurück'); } }

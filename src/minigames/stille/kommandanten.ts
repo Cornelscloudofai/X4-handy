@@ -36,7 +36,7 @@ export const CHIEFS4: Chief[] = [
   C('Fregattenkapitän', 'Bo Lind', 'fregatte', 'Waagschale', 'mauert', 'Waagschale. Schießen Sie. Wir haben Zeit.', 'Lind. Der Schildgenerator ist neu. Fangen Sie an.', 'Waagschale gibt auf. Der Schild hat gehalten. Der Rest nicht.'),
   C('Fregattenkapitänin', 'Wera Sand', 'fregatte', 'Tara', 'scannt', 'Tara an Tarnfahrer: Ich scanne alle halbe Minute. Irgendwann stehen Sie falsch.', 'Sand hier. Neue Antenne, dieselbe Geduld.', 'Tara. Suche beendet. Wir ergeben uns.'),
   C('Fregattenkapitän', 'Jost Thom', 'fregatte', 'Messlade', 'heck', 'Messlade. Ich komme außen herum.', 'Thom. Außen herum hat letztes Mal fast geklappt.', 'Messlade gibt auf. Antrieb und Geduld sind am Ende.'),
-  C('Fregattenkapitänin', 'Grete Roth', 'fregatte', 'Eichstrich', 'draengt', 'Eichstrich. Wir messen jetzt nach, und zwar aus der Nähe.', 'Roth. Letztes Mal fehlten achthundert Meter. Heute nicht.', 'Hier Roth. Bis hierher. Wir geben auf.'),
+  C('Fregattenkapitänin', 'Grete Roth', 'fregatte', 'Messkette', 'draengt', 'Messkette. Wir messen jetzt nach, und zwar aus der Nähe.', 'Roth. Letztes Mal fehlten achthundert Meter. Heute nicht.', 'Hier Roth. Bis hierher. Wir geben auf.'),
   C('Kapitän zur See', 'Otto Brandis', 'zerstoerer', 'Stahlband', 'mauert', 'Stahlband. 950 Meter Rumpf. Suchen Sie sich eine Stelle aus.', 'Brandis. Die Stelle vom letzten Mal ist jetzt doppelt so dick.', 'Hier Brandis. 600 Leute. Ich gebe das Schiff auf, nicht die Leute.'),
 ];
 /** Schiffsname ohne Bauart davor: „Korvette Winkelmaß“ → „Winkelmaß“ */
