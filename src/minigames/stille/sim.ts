@@ -39,7 +39,7 @@ export interface Unit {
   /** gemeinsames Tempo mit der Gruppe (m/s); Angriff ausdrücklich abgebrochen: kein neues Ziel von selbst */ pace: number; hold: boolean;
   /** Schilde auf eine Seite gebündelt (null: rundum), wie weit umgeleitet (0 … 1), Sekunden bis zum Neustart nach einem Zusammenbruch */ foc: Sec | null; focT: number; over: number;
   /** Rohre laden sichtbar: vergangen, Dauer, fester Zielpunkt, Störung durch Treffer */ charge: { t: number; max: number; at: P2 | null; hurt: number; k: number } | null; /** befohlen: nächste Salve mit voller Ladung */ heavy: boolean; volley: boolean;
-  /** weiß, dass gekämpft wird; überrascht: Schilde und Geschütze kommen so lange nicht hoch (s) */ alerted: boolean; shock: number; /** Ausbau und Erfahrung: Nachladen, Streuung, Schildlast, Löschen */ mod: { re: number; aim: number; abs: number; fire: number }; think: number; /** Ausweichschub: läuft noch so lange, Richtung, wieder bereit in (s) */ dash: number; dashA: number; dashCd: number; /** zeigt noch so lange die Breitseite, weil der Bugschild leer ist (s) */ swing: number;
+  /** weiß, dass gekämpft wird; überrascht: Schilde und Geschütze kommen so lange nicht hoch (s) */ alerted: boolean; shock: number; /** Ausbau und Erfahrung: Nachladen, Streuung, Schildlast, Löschen */ mod: { re: number; aim: number; abs: number; fire: number; /** Neustart der Schilde, Pause zwischen zwei Ausweichschüben (Faktoren) */ over: number; dash: number }; /** hat besiegt: „klasse|name“; wer es zuletzt getroffen hat */ kills: string[]; lastBy: number | null; think: number; /** Ausweichschub: läuft noch so lange, Richtung, wieder bereit in (s) */ dash: number; dashA: number; dashCd: number; /** zeigt noch so lange die Breitseite, weil der Bugschild leer ist (s) */ swing: number;
   dead: boolean; deadT: number; gone: boolean; /** ausgefallen, ergeben, geflohen: kein Gegner mehr */ beaten: '' | 'zerstört' | 'ergeben' | 'entkommen'; life: number; dealt: number; taken: number; /** beachtet niemanden und wird nicht beachtet */ mute: boolean; tag: string;
 }
 export interface Zone { kind: 'feld' | 'wolke' | 'mond'; x: number; y: number; r: number; seed: number; ice?: boolean }
@@ -110,7 +110,7 @@ export class Sim {
       battle: false, ready: 0, boost: false, energy: 'gleich', man: 'kurs', dist: c.pref, fire: true, use: { bug: true, tur: true }, target: null, aim: null, focus: null,
       mounts: c.mounts.map((m) => ({ ang: m.c * 0.7, cd: this.r() * GUNS4[m.size].reload, left: 0, gap: 0, rec: 0, goal: m.c * 0.7 })), bow: { cd: 1, left: 0, gap: 0, n: 0 }, torps: c.torps, torpCd: 0, turnDir: this.r() < 0.5 ? 1 : -1,
       scanCd: 0, scanLoud: 0, bang: 0, flash: 0, ping: this.LV.ping * (0.35 + this.r() * 0.65), knock: 0, mood: 'liegt', role: 'liegt', t: 0, loop: [], leg: 0, leader: null, slot: { x: 0, y: 0 }, aw: new Map(), hears: new Set(), n: id === 'staffel' ? 4 : 1, home: null,
-      foc: null, focT: 0, over: 0, charge: null, heavy: false, volley: false, alerted: side === 'own', shock: 0, mod: { re: 1, aim: 1, abs: 1, fire: 1 }, think: 0, dash: 0, dashA: 0, dashCd: 0, swing: 0,
+      foc: null, focT: 0, over: 0, charge: null, heavy: false, volley: false, alerted: side === 'own', shock: 0, mod: { re: 1, aim: 1, abs: 1, fire: 1, over: 1, dash: 1 }, kills: [], lastBy: null, think: 0, dash: 0, dashA: 0, dashCd: 0, swing: 0,
       pace: 1e9, hold: false, dead: false, deadT: 0, gone: false, beaten: '', life: 0, dealt: 0, taken: 0, mute: false, tag: '', ...o,
     };
     if (o.role && !o.mood) u.mood = o.role; this.units.push(u); return u;
@@ -212,7 +212,7 @@ export class Sim {
     for (const u of us) {
       if (u.dashCd > 0 || u.dead || !u.cls.v || u.sys.antrieb?.out) continue; const q = this.aimed(u) ?? this.nearest(u), g = q?.charge?.at ?? u, a = q ? Math.atan2(g.y - q.y, g.x - q.x) + Math.PI / 2 : u.ang + Math.PI / 2, nx = Math.cos(a), ny = Math.sin(a), off = (u.x - g.x) * nx + (u.y - g.y) * ny, lat = u.vx * nx + u.vy * ny;
       let s = Math.abs(off) > u.cls.L * 0.3 ? Math.sign(off) : Math.abs(lat) > 12 ? -Math.sign(lat) : u.turnDir; const M = this.moon, x = u.x + nx * s * 1200, y = u.y + ny * s * 1200; if ((M && Math.hypot(x - M.x, y - M.y) < M.r + 500) || Math.max(Math.abs(x), Math.abs(y)) > this.H) s = -s;
-      u.dash = DASH.t; u.dashCd = DASH.cd; u.dashA = wrap(a + (s < 0 ? Math.PI : 0)); this.events.push({ t: 'ausweichen', id: u.id });
+      u.dash = DASH.t; u.dashCd = DASH.cd * u.mod.dash; u.dashA = wrap(a + (s < 0 ? Math.PI : 0)); this.events.push({ t: 'ausweichen', id: u.id });
     }
   }
   /** Schiff, das gerade eine Salve auf dieses Schiff lädt */
@@ -410,7 +410,7 @@ export class Sim {
     if (k <= 0) return { x: x0, y: y0 }; const D = b * b - a * k; if (D < 0 || a === 0) return null; const t = (-b - Math.sqrt(D)) / a; return t < 0 || t > 1 ? null : { x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t };
   }
   private hurt(u: Unit, dmg: number, at: P2, dir: number, by: number, aim: SysId | null, torp: boolean, sneak = false): void {
-    const sec = secOf(u, at.x, at.y), F = this.get(by); u.calm[sec] = 0; if (F) F.dealt += dmg; u.taken += dmg; if (this.firstBlood < 0) this.firstBlood = this.t;
+    const sec = secOf(u, at.x, at.y), F = this.get(by); u.calm[sec] = 0; if (F) { F.dealt += dmg; u.lastBy = by; } u.taken += dmg; if (this.firstBlood < 0) this.firstBlood = this.t;
     if (u.side === 'own' && !u.battle && armed(u)) { this.setBattle([u], true); if (F && !F.dead) u.target ??= F.id; }
     // Einschlag etwas im Rumpf statt am Rand, bei gezieltem Feuer nahe dem Bauteil
     const S = u.cls.L / (2 * u.cls.hl), c = Math.cos(u.ang), s = Math.sin(u.ang), dx = at.x - u.x, dy = at.y - u.y, deep = 0.25 + this.r() * 0.5; let su = ((-dx * s + dy * c) / S) * (1 - deep), sv = -((dx * c + dy * s) / S) * (1 - deep * 0.35);
@@ -434,7 +434,7 @@ export class Sim {
     if (u.foc != null && u.focT >= 1) {
       // gebündelt: Diese Seite zehrt von allen vier Vorräten, die anderen sind offen
       if (sec !== u.foc || all <= 0) return dmg; const k = load * FOC.abs, take = Math.min(all, dmg * k), f = (all - take) / all; for (let i = 0; i < 4; i++) u.shield[i] *= f;
-      if (all - take <= u.shMax * 0.02) { u.shield.fill(0); u.foc = null; u.focT = 1; u.over = FOC.over; u.boost = false; this.events.push({ t: 'kollaps', id: u.id }); } return dmg - take / k;
+      if (all - take <= u.shMax * 0.02) { u.shield.fill(0); u.foc = null; u.focT = 1; u.over = FOC.over * u.mod.over; u.boost = false; this.events.push({ t: 'kollaps', id: u.id }); } return dmg - take / k;
     }
     const sh = u.shield[sec], k = load * (u.focT < 1 ? 1.3 : 1); if (sh <= 0) return dmg; const take = Math.min(sh, dmg * k); u.shield[sec] = sh - take;
     if (u.shield[sec] <= 0.01) { u.shield[sec] = 0; if (dmg > 5 && (sh > u.shMax * 0.12 || dmg > u.shMax * 0.05)) this.events.push({ t: 'schildweg', id: u.id, sec }); } return dmg - take / k;

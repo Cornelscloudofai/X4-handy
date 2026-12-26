@@ -13,6 +13,7 @@ import { sfx } from '../../ui/sound';
 import { TOP, buzz, clamp, fmtTime, rgba, type GameCfg, type GameResult, type Goal, type HudItem, type MiniGame, type Rules } from '../common';
 import type { SysId } from '../duelSim';
 import type { FunkLine } from '../funk';
+import { equip } from './feldzug';
 import { SceneGL, type View } from './gl';
 import { missionOf, type Line, type MissionDef } from './missions';
 import { CLASSES, type OwnId } from './ships';
@@ -29,7 +30,7 @@ const der = (u: Unit): string => (u.fem ? 'die' : 'der'), Der = (u: Unit): strin
 export class StilleGame implements MiniGame {
   readonly eyebrow = 'Stille Fahrt'; readonly title: string; readonly quiet = true; readonly mutator = null; readonly goals: Goal[] = []; readonly intro: string; readonly rules: Rules;
   readonly controls = ['Karte antippen: Dein Schiff fährt dorthin', 'Vom Schiff aus eine Linie ziehen: Es fährt diese Strecke', 'Gegner antippen, dann „Angreifen“', 'Verschieben: ziehen. Näher heran: zwei Finger'];
-  safeL = 0; topBar = TOP; readonly mission: MissionDef; readonly sim: Sim; private readonly stage: Stage; private gl: SceneGL | null = null; private ui: StilleUI | null = null; private root: HTMLElement | null = null; private readonly squad: OwnId[];
+  safeL = 0; topBar = TOP; readonly mission: MissionDef; readonly sim: Sim; private readonly stage: Stage; private gl: SceneGL | null = null; private ui: StilleUI | null = null; private root: HTMLElement | null = null; private readonly squad: OwnId[]; private readonly brief4: Line[];
   private w = 390; private h = 800; private t = 0; private wall = 0; private lastDraw = 0; private playing = false; private started = false;
   // Kamera: Mitte (m), Bildpunkte je Meter; auto: rahmt Schiffe und Ziel selbst ein
   private cx = 0; private cy = 0; private z = 0.05; private zUser = 0; private auto = true; private film: { x: number; y: number; z: number; t: number; id: number } | null = null; private shakeX = 0; private shakeY = 0;
@@ -39,8 +40,8 @@ export class StilleGame implements MiniGame {
   private track: GameTrack | null = null; private trackKind: 'ruhe' | 'kampf' | '' = ''; private calmT = 99; private beatT = 0; private page = 0; private outro: { L: Line[]; i: number; t: number } | null = null; private endT = -1; private res: GameResult | null = null; private aborted = false; private lost: string[] = [];
 
   constructor(private readonly cfg: GameCfg) {
-    const o = cfg.stille; this.mission = missionOf(o?.mission); this.squad = (o?.squad?.length ? o.squad : (['sturmfregatte'] as OwnId[])).slice(0, this.mission.ships); this.title = this.mission.name; this.intro = this.mission.teaser;
-    this.sim = new Sim(this.mission, cfg.level, cfg.seed, this.squad, o?.lage); this.gl = SceneGL.create(); this.stage = new Stage(this.sim, this.gl); this.gl?.setPlace(o?.lage?.sky ?? this.mission.sky, this.sim.zones, (z) => !!z.ice); this.rules = { stars: this.mission.stars, points: ['Einsatz geschafft: 2.000', 'Je weiterer Stern: 1.000', 'Rumpf aller Schiffe: bis 1.000', 'Je besiegter Gegner: 150 bis 1.200', 'Höhere Stufe: mehr Punkte'] };
+    const o = cfg.stille; this.mission = missionOf(o?.mission); this.squad = (o?.squad?.length ? o.squad : (['sturmfregatte'] as OwnId[])).slice(0, o?.feldzug ? 3 : this.mission.ships); this.title = this.mission.name; this.intro = this.mission.teaser;
+    this.sim = new Sim(this.mission, cfg.level, cfg.seed, this.squad, o?.lage); if (o?.feldzug) equip(this.sim, o.feldzug, cfg.seed); this.brief4 = [...(o?.feldzug?.brief ?? []), ...this.mission.brief]; this.gl = SceneGL.create(); this.stage = new Stage(this.sim, this.gl); this.gl?.setPlace(o?.lage?.sky ?? this.mission.sky, this.sim.zones, (z) => !!z.ice); this.rules = { stars: this.mission.stars, points: ['Einsatz geschafft: 2.000', 'Je weiterer Stern: 1.000', 'Rumpf aller Schiffe: bis 1.000', 'Je besiegter Gegner: 150 bis 1.200', 'Höhere Stufe: mehr Punkte'] };
     for (const u of this.sim.own) if (armed(u)) this.picked.add(u.id); const c = mid(this.sim.own); this.cx = c.x; this.cy = c.y;
   }
   points(): number { return this.res?.points ?? 0; }
@@ -66,14 +67,14 @@ export class StilleGame implements MiniGame {
     this.playing = p === 'play'; if (p === 'play') { if (!this.started) { this.started = true; this.zUser = 0; this.track?.stop(1.5); this.track = null; this.trackKind = ''; } this.music(); this.track?.resume(); } else if (p === 'pause') this.track?.pause(); else { this.track?.stop(3); this.track = null; }
     if (p !== 'play') { this.ptr.clear(); this.pinch = null; this.drag = null; this.line = []; } this.root?.classList.toggle('sf-live', this.started && !this.res);
   }
-  dispose(): void { if (this.started && !this.res) { this.aborted = true; this.toWorld(); } this.gl?.dispose(); this.gl = null; this.ui?.destroy(); }
+  dispose(): void { if (this.started && !this.res) { this.aborted = true; this.toWorld(); this.toFeldzug(0); } this.gl?.dispose(); this.gl = null; this.ui?.destroy(); }
   private music(): void { const want = this.calmT < 24 ? 'kampf' : 'ruhe'; if (want === this.trackKind) return; this.trackKind = want; this.track = playGameTrack(want === 'kampf' ? armadaUrl : calmUrl, want === 'kampf' ? 0.42 : 0.36); }
   /** Bild für „Feedback geben“: beide Ebenen übereinander */
   shot(under: HTMLCanvasElement): HTMLCanvasElement { if (!this.gl) return under; const c = document.createElement('canvas'); c.width = under.width; c.height = under.height; const g = c.getContext('2d'); if (!g) return under; this.scene(); g.drawImage(this.gl.canvas, 0, 0, c.width, c.height); g.drawImage(under, 0, 0); return c; }
 
   /** Besprechung: Szene bleibt zu sehen, unten spricht jemand. Letzte Seite: Ziel, Sterne, Hinweise, Start */
   introHtml(): string {
-    const M = this.mission, L = M.brief, i = Math.min(this.page, L.length), head = `<small class="eyebrow">Stille Fahrt · ${M.nr > 7 ? 'Sektorkarte' : M.nr === 7 ? 'Freie Jagd' : `Einsatz ${M.nr}`} · Stufe ${this.cfg.level}</small><h2>${esc(M.name)}</h2><p class="place">${esc(this.cfg.stille?.lage?.place ?? M.place)}</p>`;
+    const M = this.mission, L = this.brief4, i = Math.min(this.page, L.length), head = `<small class="eyebrow">Stille Fahrt · ${M.nr > 7 ? 'Sektorkarte' : M.nr === 7 ? 'Freie Jagd' : `${this.cfg.stille?.feldzug ? 'Feldzug, ' : ''}Einsatz ${M.nr}`} · Stufe ${this.cfg.level}</small><h2>${esc(M.name)}</h2><p class="place">${esc(this.cfg.stille?.lage?.place ?? M.place)}</p>`;
     if (i < L.length) return `<div class="sf-brief"><div class="head">${head}</div>${this.speech(L[i])}<div class="sf-r"><button class="btn ghost" data-mg="quit">Zurück</button><span class="dots">${L.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</span><button class="btn ghost" data-sf="brief:${L.length}">Überspringen</button><button class="btn primary" data-sf="brief:${i + 1}">Weiter</button></div></div>`;
     return `<div class="sf-brief last"><div class="card"><div class="head">${head}</div><h4>Dein Auftrag</h4><p class="auftrag">${esc(M.goal)}</p><div class="squad">${this.squad.map((id, k) => { const q = this.sim.units.filter((u) => u.side === 'own')[k]; return `<span><img src="${q ? picOf(q.cls)?.img.src ?? '' : ''}" alt=""><b>${esc(q?.name ?? CLASSES[id].name)}</b></span>`; }).join('')}</div><h4>Gut zu wissen</h4><ul>${M.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><h4>Sterne</h4><div class="stars">${M.stars.map((t, k) => `<div><em>${'★'.repeat(k + 1)}</em>${esc(t)}</div>`).join('')}</div>
       <div class="sf-r"><button class="btn ghost" data-mg="quit">Zurück</button><button class="btn ghost" data-sf="brief:0">Besprechung noch einmal</button><button class="btn primary" data-mg="start">Einsatz beginnen</button></div></div></div>`;
@@ -232,13 +233,18 @@ export class StilleGame implements MiniGame {
     if (this.res) return this.res; const s = this.sim, win = !!s.outcome?.win && !this.aborted, [a, b] = this.mission.rate(s), own = s.units.filter((u) => u.side === 'own' && armed(u)), hull = own.reduce((q, u) => q + (u.dead ? 0 : u.hull / u.hullMax), 0) / (own.length || 1), st = (win ? 1 + (a ? 1 : 0) + (b ? 1 : 0) : 0) as 0 | 1 | 2 | 3, beat = s.units.filter((u) => u.side === 'heg' && (u.beaten === 'zerstört' || u.beaten === 'ergeben') && u.cls.id !== 'boje'), W: Record<string, number> = { zerstoerer: 1200, fregatte: 700, korvette: 400, versorger: 300, wachboot: 150, staffel: 150, depot: 1200 };
     const br: [string, number][] = win ? [['Einsatz geschafft', 2000], ['Weitere Sterne', (st - 1) * 1000], ['Rumpf', Math.round(hull * 1000)], ['Besiegte Gegner', beat.reduce((q, u) => q + (W[u.cls.id] ?? 100), 0)], ...(s.flags.daten ? [['Bordrechner geholt', 600] as [string, number]] : []), ['Stufe', this.cfg.level * 300]] : [['Besiegte Gegner', beat.reduce((q, u) => q + Math.round((W[u.cls.id] ?? 100) / 2), 0)]];
     const names = own.map((u) => u.name).join(', '); return (this.res = { success: win, stars: st, score: Math.round(hull * 100), points: br.reduce((q, [, v]) => q + v, 0), breakdown: br, goals: [], headline: this.aborted ? 'Abgebrochen' : win ? this.mission.name : this.mission.fails[s.outcome?.how ?? ''] ?? 'Einsatz gescheitert',
-      lines: [['Schiffe', names], ['Dauer', fmtTime(s.t)], ['Sicher bemerkt', s.alarms ? `${s.alarms}-mal` : 'nie'], ['Treffer', s.shots ? `${s.hits} von ${s.shots} (${Math.round((s.hits / s.shots) * 100)} %)` : 'kein Schuss'], ['Besiegt', beat.length ? beat.map((u) => u.name).join(', ') : 'niemand'], ['Verloren', this.lost.length ? this.lost.join(', ') : 'kein Schiff'], ['Scans', String(s.scans)], ...this.toWorld()], starRules: this.mission.stars.map((text, i) => ({ text, ok: win && (i === 0 || (i === 1 ? a : b)) })) });
+      lines: [['Schiffe', names], ['Dauer', fmtTime(s.t)], ['Sicher bemerkt', s.alarms ? `${s.alarms}-mal` : 'nie'], ['Treffer', s.shots ? `${s.hits} von ${s.shots} (${Math.round((s.hits / s.shots) * 100)} %)` : 'kein Schuss'], ['Besiegt', beat.length ? beat.map((u) => u.name).join(', ') : 'niemand'], ['Verloren', this.lost.length ? this.lost.join(', ') : 'kein Schiff'], ['Scans', String(s.scans)], ...this.toWorld(), ...this.toFeldzug(st)], starRules: this.mission.stars.map((text, i) => ({ text, ok: win && (i === 0 || (i === 1 ? a : b)) })) });
   }
   /** Folgen für die echten Schiffe der Sektorkarte: einmal, mit Zeilen für die Auswertung */
   private toWorld(): [string, string][] {
     const L = this.cfg.stille?.lage, W = this.cfg.world, s = this.sim; if (!L || !W || this.settled) return []; this.settled = true; const own = s.units.filter((u) => u.side === 'own' && armed(u)), me = own[0], B = s.units.find((u) => u.tag.startsWith('ziel'))!, h = (u: Unit): number => (u.dead ? 0 : clamp(u.hull / u.hullMax, 0.05, 1));
     const how = me.dead && !s.outcome?.win ? 'verloren' : !s.outcome || this.aborted ? 'abgebrochen' : s.outcome.how === 'zerstört' ? 'zerstoert' : s.outcome.how === 'aufgegeben' ? 'aufgebracht' : s.outcome.how === 'flucht' ? 'entkommen' : 'verloren', deal = how !== 'aufgebracht' ? null : s.flags.deal === 2 ? 'frei' : W.room ? 'prise' : 'teil';
     const out = W.done({ how, hull: me.dead ? 0.05 : h(me), through: false, foe: { hull: clamp(B.hull / B.hullMax, 0.02, 1), scars: (Object.keys(B.sys) as SysId[]).filter((k) => B.sys[k]!.out), torps: B.torps }, deal, captain: deal === 'prise' ? 'steuer' : null, ally: null, paid: null, past: W.past, wings: s.units.filter((u) => u.cls.id === 'wachboot' && u.beaten && u.beaten !== 'entkommen').length }); return [...out, ...L.after(own.slice(1).map((u) => ({ hull: h(u), lost: u.dead })))];
+  }
+  /** Ergebnis für den Feldzug, einmal */
+  private toFeldzug(stars: number): [string, string][] {
+    const z = this.cfg.stille?.feldzug, s = this.sim; if (!z || this.settled) return []; this.settled = true; const own = s.units.filter((u) => u.side === 'own' && armed(u)), B = s.units.filter((u) => u.side === 'heg' && (u.beaten === 'zerstört' || u.beaten === 'ergeben')); for (const b of B) { const k = s.get(b.lastBy); (k && k.side === 'own' && own.includes(k) ? k : own.find((u) => !u.dead))?.kills.push(`${b.cls.id}|${b.name}`); }
+    return z.done({ win: !!s.outcome?.win && !this.aborted, how: s.outcome?.how ?? 'abgebrochen', stars, alarms: s.alarms, time: s.t, ships: own.map((u) => ({ hull: u.dead ? 0 : u.hull / u.hullMax, torps: u.torps, lost: u.dead, kills: u.kills })), beaten: B.map((b) => ({ cls: b.cls.id, name: b.name, how: b.beaten })), flags: { ...s.flags }, saved: !!s.flags.gerettet });
   }
   private settled = false;
   result(): GameResult | null { return this.res; }

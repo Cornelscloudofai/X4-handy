@@ -3,20 +3,13 @@
  * gehen Berührungen verloren). Jeder Knopf trägt data-sf="befehl:wert"; das Spiel (game.ts) führt den Befehl aus.
  */
 import { esc } from '../../ui/dom';
-import { faceHtml, type Face } from '../../render/portraits';
 import type { SysId } from '../duelSim';
 import { GUNS4, reachOf } from './ships';
 import { DASH, LEVER, SEC, armed, dist, speedOf, wrap, type Energy, type Man, type Sec, type Sim, type Unit, type Who } from './sim';
 import { picOf } from './stage';
+import { WHO, portrait, storyPic } from './who';
+export { WHO, portrait, storyPic };
 
-const PICS = import.meta.glob('../../assets/story/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-export const storyPic = (n: string | undefined): string | undefined => (n ? PICS[`../../assets/story/${n}.webp`] : undefined);
-export const WHO: Record<Who, { name: string; color: string; face: Face; pic?: string }> = {
-  funk: { name: 'Funk', color: '#8fd8ff', face: { id: 'stille-funk', kind: 'split', color: '#8fd8ff' } }, steuer: { name: 'Steuer', color: '#3fe0c5', face: { id: 'stille-steuer', kind: 'split', color: '#3fe0c5' } }, geschuetz: { name: 'Geschütze', color: '#ffb547', face: { id: 'stille-geschuetz', kind: 'split', color: '#ffb547' } }, maschine: { name: 'Maschinenraum', color: '#ff9a6a', face: { id: 'stille-maschine', kind: 'split', color: '#ff9a6a' } },
-  kerra: { name: 'Kerra Zhin', color: '#ff8a6a', face: { id: 'kerra-zhin', kind: 'split', color: '#ff8a6a' }, pic: 'kerra-ruhig' }, sae: { name: 'Sae Zhin', color: '#ffc27a', face: { id: 'sae-zhin', kind: 'split', color: '#ffc27a' }, pic: 'sae-ungeduldig' }, tevka: { name: 'Tevka Rhy', color: '#8fe8d8', face: { id: 'tevka-rhy', kind: 'split', color: '#8fe8d8' } }, dravo: { name: 'Dravo Rhy', color: '#d8c08a', face: { id: 'dravo-rhy', kind: 'split', color: '#d8c08a' } },
-  stimme: { name: 'HG-1', color: '#9fb8ff', face: { id: 'stimme', kind: 'mensch', color: '#9fb8ff' }, pic: 'stimme-ernst' }, gegner: { name: 'Hegemonie', color: '#b8c8ff', face: { id: 'kommandant-senkblei', kind: 'mensch', color: '#b8c8ff' } }, frachter: { name: 'Frachter', color: '#d8c08a', face: { id: 'frachter', kind: 'split', color: '#d8c08a' } },
-};
-export const portrait = (who: Who, pic?: string, cls = ''): string => { const w = WHO[who], u = storyPic(pic ?? w.pic); return u ? `<span class="sf-face ${cls}" style="--c:${w.color}"><img src="${u}" alt=""></span>` : `<span class="sf-face ${cls}" style="--c:${w.color}">${faceHtml(w.face, w.name)}</span>`; };
 export const km = (m: number): string => `${(m / 1000).toLocaleString('de-DE', { minimumFractionDigits: m < 9950 ? 1 : 0, maximumFractionDigits: m < 9950 ? 1 : 0 })} km`;
 export const SYS4: Record<SysId, string> = { bug: 'Bugkanonen', turmL: 'Türme links', turmR: 'Türme rechts', antrieb: 'Antrieb', schild: 'Schildgenerator' };
 export const MAN: Record<Man, [string, string]> = { kurs: ['Kurs halten', 'Fährt, wohin du tippst. Türme feuern trotzdem'], bug: ['Bug zum Gegner', 'Schwer zu treffen. Nur die Bugkanonen feuern'], breit: ['Breitseite', 'Alle Türme einer Seite feuern, auch auf mehrere Gegner. Leicht zu treffen'], heck: ['Ans Heck hängen', 'Dicht hinter ihn setzen. Große Schiffe drehen zu langsam und haben dort keine Türme'], ab: ['Absetzen', 'Mit voller Fahrt weg, möglichst in Deckung'] };

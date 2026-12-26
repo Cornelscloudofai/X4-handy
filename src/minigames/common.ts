@@ -23,6 +23,7 @@ export interface Goal extends GoalDef { done: boolean }
 
 export interface StilleCfg {
   mission: import('./stille/missions').MissionId; squad: import('./stille/ships').OwnId[];
+  /** Feldzug: Schiffe mit Schäden und Ausbauten, Lage, wohin das Ergebnis geht */ feldzug?: import('./stille/feldzug').FzStart;
   /** aus dem großen Spiel: echte Schiffe mit Namen und Hülle, Gegner, wohin die Folgen gehen */
   lage?: { names: string[]; hulls: number[]; foe: { cls: 'korvette' | 'fregatte'; name: string; hull: number; scars: import('./duelSim').SysId[] }; guards: number; sky: import('./stille/missions').SkyId; place: string; after: (ships: { hull: number; lost: boolean }[]) => [string, string][] };
 }

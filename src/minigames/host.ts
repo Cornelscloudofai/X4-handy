@@ -548,7 +548,7 @@ function finish(s: Session, r: GameResult): void {
   // Flugschule: reine Übung – keine Rekorde, Abzeichen oder Modteile
   if (s.cfg.school) { s.outcome = null; s.parts = 0; setPhase('end'); return; }
   // Gefechte der Jagd: mitgebrachte Schäden, daher keine Rekorde, aber Modteile
-  if (s.cfg.hunt || s.cfg.stille?.lage) { s.outcome = null; s.parts = earnParts(partsFor(r.stars, 'normal')); setPhase('end'); return; }
+  if (s.cfg.hunt || s.cfg.stille?.lage || s.cfg.stille?.feldzug) { s.outcome = null; s.parts = earnParts(partsFor(r.stars, 'normal')); setPhase('end'); return; }
   s.outcome = recordResult(keyOf(s), s.cfg.level, s.cfg.mode ?? 'normal', r);
   s.parts = earnParts(partsFor(r.stars, s.cfg.mode ?? 'normal'));
   s.book = bookLine(s, r);

@@ -62,6 +62,7 @@ import { flight, logFlight } from '../minigames/logbook';
 import { parseKey, type Flugbuch } from './logbookView';
 import { QUESTS } from '../minigames/duelQuests';
 import { stilleLevel } from './stilleView';
+import { feldzugAct } from './feldzugView';
 import { setStilleMission, setStilleShip, stilleMission, stilleSquad } from '../minigames/stille/pick';
 import type { MissionId } from '../minigames/stille/missions';
 import type { OwnId } from '../minigames/stille/ships';
@@ -1838,6 +1839,8 @@ function onClick(e: MouseEvent): void {
         openMinigame('duell', { level }, () => refresh(), true);
       } break;
       case 'duel-ship': if (ui.modal?.type === 'duelHangar') { setDuelShip(d.id as DuelShipId); ui.modal = { ...ui.modal, slot: undefined, prev: undefined }; sfx.dock(); refresh(); } break;
+      case 'fz-view': case 'fz-level': case 'fz-first': case 'fz-new': case 'fz-stop': case 'fz-keep': case 'fz-log': case 'fz-open': case 'fz-build': case 'fz-buy': case 'fz-rest': case 'fz-pick': case 'fz-go': case 'fz-hunt':
+        if (a === 'fz-buy' || a === 'fz-build') sfx.dock(); else sfx.tick(); feldzugAct(a, d, (o) => openMinigame('stille', o, () => refresh())); refresh(); break;
       case 'stille-ship': setStilleShip(Number(d.slot), d.id as OwnId); sfx.dock(); refresh(); break;
       case 'stille-mission': { setStilleMission(d.id as MissionId); if (ui.modal?.type === 'mgGame') ui.modal.level = stilleLevel(); sfx.tick(); refresh(); document.getElementById('sl-setup')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); break; }
       case 'duel-scene': setDuelScene(d.id as Scene); sfx.tick(); refresh(); break;

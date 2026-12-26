@@ -22,6 +22,8 @@ import { duelFoe, FOES } from '../minigames/duelFoe';
 import { questsHtml } from './duelQuestView';
 import { chips, flugbuchTeaser } from './logbookView';
 import { stilleHtml, stilleRow } from './stilleView';
+import { feldzugHtml, modeTabs } from './feldzugView';
+import { stilleView } from '../minigames/stille/pick';
 import { esc } from './dom';
 import { icon } from './icons';
 import { artPic, artStyle } from './menuArt';
@@ -143,7 +145,7 @@ function shipLine(me: string, key: string, l: Level, b: { stars: number; points:
 export function simGameHtml(m: SimGame): { title: string; eyebrow: string; body: string } {
   const { kind, mission } = m, info = MINI_INFO[kind], combat = COMBAT_KINDS.includes(kind);
   const key = recordKey(kind, mission), lvl = m.level, open = unlocked(kind, lvl), b = best(key, lvl);
-  if (kind === 'stille') return { title: info.name, eyebrow: 'Simulator · Kommando', body: stilleHtml(lvl) };
+  if (kind === 'stille') return { title: info.name, eyebrow: 'Simulator · Kommando', body: modeTabs() + (stilleView() === 'feldzug' ? feldzugHtml() : stilleHtml(lvl)) };
   const mi = mission ? missionInfo(mission) : null, escort = !mission || mission === 'geleit';
   const title = mi ? mi.name : info.name;
   // Kampf und Gefecht: Sterne gelten je Schiff (Flugbuch), beim Gefecht zusätzlich je Gegner

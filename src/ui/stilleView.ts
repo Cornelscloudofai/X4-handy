@@ -19,7 +19,7 @@ export const LEVEL_TEXT: Record<Level, string> = { 1: 'Die Gegner bemerken dich 
 export const stilleLevel = (): Level => [...LV].reverse().find((l) => MISSIONS.some((m) => best(stilleKey(m.id), l)?.stars)) ?? 1;
 
 /** Zeile im Kampf-Reiter des Simulators */
-export function stilleRow(): string { const n = MISSIONS.reduce((a, m) => a + (m.nr < 7 && doneStars(m.id) ? 1 : 0), 0); return `<div class="section"><h3>Stille Fahrt</h3><button class="sl-banner sim-stille" ${act('mg-game', { kind: 'stille' })}><img src="${stillePic('urmeter')}" alt=""><span><b>Du kommandierst, die Mannschaft führt aus</b><small>Mit bis zu drei schweren Schiffen: Signale suchen, anschleichen, aus Kilometern Entfernung zuschlagen. Sechs Einsätze und die freie Jagd.</small><em>${n ? `${n} von 6 Einsätzen geschafft` : 'Neu: beginne mit „Horchposten“'}</em></span></button></div>`; }
+export function stilleRow(): string { const n = MISSIONS.reduce((a, m) => a + (m.nr < 7 && doneStars(m.id) ? 1 : 0), 0); return `<div class="section"><h3>Stille Fahrt</h3><button class="sl-banner sim-stille" ${act('mg-game', { kind: 'stille' })}><img src="${stillePic('urmeter')}" alt=""><span><b>Du kommandierst, die Mannschaft führt aus</b><small>Mit bis zu drei schweren Schiffen: Signale suchen, anschleichen, aus Kilometern Entfernung zuschlagen. Ein Feldzug über neun Tage, sechs einzelne Einsätze und die freie Jagd.</small><em>${n ? `${n} von 6 Einsätzen geschafft` : 'Neu: beginne mit „Horchposten“'}</em></span></button></div>`; }
 
 export function stilleHtml(level: Level): string {
   const cur = stilleMission(), M = missionOf(cur), next = nextMission(), squad = stilleSquad(cur);
