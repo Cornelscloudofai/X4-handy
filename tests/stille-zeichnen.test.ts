@@ -17,7 +17,7 @@ function surface() {
   });
   c.getContext = (k: string) => (k === '2d' ? g : null); return g;
 }
-const CMDS = ['battle', 'tab:waffen', 'fire:0', 'fire:1', 'use:bug', 'use:bug', 'use:tur', 'use:tur', 'aim:antrieb', 'aim:', 'torp', 'tab:haltung', 'man:breit', 'dist:60', 'man:bug', 'dist:135', 'man:ab', 'man:kurs', 'tab:technik', 'en:schild', 'en:waffe', 'en:antrieb', 'en:gleich', 'focus:feuer', 'focus:antrieb', 'focus:auto', 'tab:signal', 'scan', 'sonde', 'koeder', 'attack', 'cease', 'attack', 'untarget', 'speed:0', 'speed:10', 'all', 'cam', 'lever:2'];
+const CMDS = ['battle', 'tab:waffen', 'fire:0', 'fire:1', 'use:bug', 'use:bug', 'use:tur', 'use:tur', 'aim:antrieb', 'aim:', 'torp', 'heavy', 'bundle:0', 'evade', 'bundle:3', 'bundle:', 'tab:haltung', 'man:breit', 'dist:60', 'man:bug', 'dist:135', 'man:heck', 'man:ab', 'man:kurs', 'brake', 'tab:technik', 'en:schild', 'en:waffe', 'en:antrieb', 'en:gleich', 'focus:feuer', 'focus:antrieb', 'focus:auto', 'tab:signal', 'scan', 'sonde', 'koeder', 'attack', 'cease', 'attack', 'untarget', 'speed:0', 'speed:10', 'all', 'cam', 'lever:2'];
 it('Stille Fahrt zeichnet jeden Einsatz fehlerfrei, hochkant und quer, mit allen Befehlen', async () => {
   globalThis.window ??= Object.assign(globalThis, { addEventListener() {} }) as any; globalThis.window.setInterval ??= () => 0;
   globalThis.document ??= { createElement: () => surface().canvas, documentElement: { classList: { contains: () => false }, style: { setProperty() {} } }, addEventListener() {} } as any;
@@ -34,4 +34,8 @@ it('Stille Fahrt zeichnet jeden Einsatz fehlerfrei, hochkant und quer, mit allen
     const r = g.result() ?? g.abort(); if (r.success) wins++; expect(r.headline.length).toBeGreaterThan(3); expect(JSON.stringify(r) + JSON.stringify(g.log)).not.toMatch(/undefined|NaN|\[object/);
   }
   expect([...bad]).toEqual([]); expect(wins).toBeGreaterThan(1);
+  // Endet der Einsatz durch eine Antwort oder den Knopf „Einsatz beenden“, kommt trotzdem die Auswertung; im Feldzug wird sie eingetragen
+  const { newFeldzug, startOf, settle } = await import('../src/minigames/stille/feldzug'), z = newFeldzug(2, ['sturmfregatte', 'cobra'], 3); z.at = 1; for (const how of ['ans', 'won']) {
+    const day = z.day, U = z.ships.slice(0, 2).map((q) => q.uid), F = startOf(z, 'versorger', U, (r) => settle(z, 'versorger', U, r)), g: any = new StilleGame({ level: 2, seed: 9, stille: { mission: 'versorger', squad: F.ships.map((q) => q.id), feldzug: F } } as any); g.resize(390, 844); g.phase('play'); g.update(0.03); if (how === 'ans') g.sim.ask({ who: 'gegner', text: 'Wir geben auf.', opts: [{ label: 'Gut', go: (s: any) => s.end(true, 'aufgegeben') }] }); else g.sim.flags.won = 1; g.cmd(how, '0'); for (let i = 0; i < 400 && !g.result(); i++) { g.update(1 / 30); if (g.outro) g.nextLine(); } expect(g.result()?.success, how).toBe(true); expect(JSON.stringify(g.result().lines)).toContain('Teile erbeutet'); expect(z.day).toBe(day + 1);
+  }
 }, 90000);

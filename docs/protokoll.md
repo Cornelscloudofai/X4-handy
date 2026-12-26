@@ -46,6 +46,10 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 0i. **Jeder Befehl braucht einen eigenen Nutzen.** Befehle für Begleiter nebeneinander messen; wenn alle gleich ausgehen, ist die Wahl
    keine (Verband, Dezember 2026). Zwei gleiche Messzeilen sind ein Fehler im Skript, kein Ergebnis.
+0k. **Wie oft feuert es wirklich?** Vor dem Ausgleichen Schüsse je Minute zählen und mit der Nachladezeit vergleichen. In der Stillen Fahrt schoss jedes Schiff
+   nur ein Drittel so oft wie eingestellt, weil es sein Ziel ständig verlor; alle Schadenswerte davor waren daran angepasst (Dezember 2026).
+0l. **Eine Regel, die man zeichnen kann, ist die bessere Regel.** Statt Faktoren am Schiff den Weg eines Signals rechnen: Schatten, Umriss und Entdeckung kommen
+   aus derselben Funktion (`Sim.way`/`ray`), Karte und Regel können nicht auseinanderlaufen (Stille Fahrt, Dezember 2026).
 0j. **Was man sieht, muss dieselbe Größe sein, mit der gerechnet wird.** Winkel, Mündungen und Ladung gehören in den Kern, die Darstellung
    liest sie ab. Waffenpunkte immer am vergrößerten Bild nachmessen (Schweres Gefecht, Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
@@ -65,6 +69,30 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-26 – Stille Fahrt: Kämpfe mit Entscheidungen, lebendige Suche, Feldzug
+**Was:** Vier Dinge zugleich.
+1. *Kämpfe:* Schiffe der Hegemonie laden ihre Hauptkanonen sichtbar (vier bis acht Sekunden) und legen das Ziel vorher fest; ein rotes Zielfeld mit
+   Countdown zeigt es. Dagegen helfen Ausweichen, Schild bündeln, Mond, Treffer am Bug oder ein Torpedo. Ein gebündelter Schild hält auf einer Seite dreimal
+   so viel aus, jeder Treffer zehrt aber an allen vier Vorräten, die anderen Seiten sind offen, und leer bricht er für 14 Sekunden zusammen. Neu sind auch
+   „Ans Heck hängen“, die schwere Salve und der Überraschungstreffer, der ein Bauteil nach Wahl ausschaltet.
+2. *Anzeige:* Der Aufklärungsbereich wird auf der Karte hell, hinter Monden, Feldern und Wolken liegt ein schraffierter Schatten; der Umriss des eigenen
+   Signals hat dieselben Dellen. Ein rundes Instrument zeigt Tempo, Treibrichtung, Gegner ringsum und die Schildseiten zum Antippen.
+3. *Suche:* Fundstellen (Wrack, Falle, Relais, Rettungsboot, Behälter) und eine Regie, die nach 25 bis 40 Sekunden Ruhe etwas passieren lässt
+   (`regie.ts`): abgefangene Strecken mit Uhrzeiten, Sonnensturm, vorbeifahrender Händler als Versteck, horchendes Wachboot, Kursänderung.
+4. *Feldzug:* sechs Einsätze über neun Tage mit denselben Schiffen, Schäden, Ausbauten, Erfahrung, Zeitdruck und Folgen (`feldzug.ts`).
+**Warum:** Frage des Nutzers nach der nächsten Stufe, dazu seine Wünsche: Energie aller Schilde auf eine Seite, sichtbarer Schatten, Geschwindigkeit auch beim
+Treiben. Messung vorher: In 55 bis 87 % der Zeit passierte nichts Neues, und die meisten Befehle änderten am Ausgang nichts (Breitseite gewann nie).
+**Weg:** Erst eine Tafel „Befehl × Lage“ gemessen, dann die Regeln geändert, bis jeder Befehl in mindestens einer Lage der beste ist
+(`tests/stille-befehle.test.ts`). Signale laufen jetzt über einen Weg: Felder und Wolken verlängern ihn, statt Zahlen am Schiff zu verkleinern. Dadurch entstehen
+Schatten von selbst, und Regel und Bild zeigen dasselbe. Der Schatten ist eine kleine Fläche auf der Grafikkarte aus Dreiecksfächern.
+**Verworfen:** Gebündelter Schild mit günstigeren Treffern: Beide Seiten standen sich minutenlang gegenüber, ohne dass etwas zerbrach. Jetzt kostet jeder Treffer
+etwas mehr als normal, dafür zahlen alle vier Seiten. Größere Schilde insgesamt: machten Kämpfe nur länger.
+**Fehler gefunden:** Gefechtsbereite Schiffe verloren ihr Ziel auf Kampfentfernung immer wieder und schossen nur ein Drittel so oft wie gedacht. Endete ein Einsatz
+durch eine Antwort oder „Einsatz beenden“, blieb das Spiel stehen, weil nach dem Ende niemand mehr die Ereignisse abholte (steckte schon in der ersten Fassung).
+**Gemessen:** Längste Pause ohne Ereignis 39 bis 90 statt 71 bis 234 Sekunden. Überraschungstreffer auf den Schildgenerator: aus 0 von 12 Siegen werden 9 von 12.
+Feldzug mit Testspieler: Stufe 1 und 2 immer gewonnen, Stufe 3 zwei von drei, Stufe 4 einer von drei.
+**Offen:** Messung auf dem Gerät des Nutzers; Bilder für Tevka, Dravo und die Schiffsführungen des Feldzugs.
 
 ## 2026-12-26 – Stille Fahrt als vollständiger Modus
 **Was:** Aus der ersten Fassung (ein Einsatz, Ende mit der ersten Salve) ist ein ganzer Modus geworden: sechs Einsätze mit eigener Karte, Besprechung mit

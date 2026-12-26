@@ -165,7 +165,9 @@ export class StilleGame implements MiniGame {
     if (this.radio) { this.radio.t += dt; if (this.radio.t > 2.4 + this.radio.text.length * 0.052) { this.radio = this.queue.shift() ?? null; if (this.radio) sfx.radioStatic(); } }
     // nach dem Ende läuft das Bild noch einige Sekunden weiter, dann das Nachspiel
     if (this.endT >= 0) { this.endT += dt; this.stage.update(dt, this.wall); if (this.endT > (s.outcome?.win ? 2.2 : 3)) this.epilogue(); return; }
-    const k = this.film ? 0.45 : this.speed, n = Math.max(1, Math.ceil((k * dt) / 0.05)); if (!s.question && k > 0) for (let i = 0; i < n && !s.outcome && !s.question; i++) { s.update((k * dt) / n); for (const e of s.events.splice(0)) this.on(e); } this.stage.update(s.question || !k ? 0 : dt * Math.min(k, 3), this.wall);
+    const k = this.film ? 0.45 : this.speed, n = Math.max(1, Math.ceil((k * dt) / 0.05)); if (!s.question && k > 0) for (let i = 0; i < n && !s.outcome && !s.question; i++) { s.update((k * dt) / n); for (const e of s.events.splice(0)) this.on(e); }
+    // auch, was Antworten und Knöpfe außerhalb der Rechenschritte auslösen (etwa das Ende des Einsatzes)
+    for (const e of s.events.splice(0)) this.on(e); this.stage.update(s.question || !k ? 0 : dt * Math.min(k, 3), this.wall);
     this.stormK += ((s.storm > 0 ? Math.min(1, s.storm / 4) : s.regie.stormAt ? 0.25 : 0) - this.stormK) * Math.min(1, dt * 1.6);
     for (const m of this.marks) m.t += dt; this.marks = this.marks.filter((m) => m.t < 0.9);
     this.trailT -= dt * k; if (this.trailT <= 0) { this.trailT = 5; for (const u of [...this.own, ...s.units.filter((q) => q.side !== 'own' && this.stage.sees(q))]) { const L = this.trails.get(u.id) ?? []; if (speedOf(u) > 8) L.push({ x: u.x, y: u.y }); if (L.length > 34) L.shift(); this.trails.set(u.id, L); } }

@@ -536,10 +536,10 @@ export class Sim {
       return;
     }
     // Kampf: frische Spur in Reichweite ihrer Zuständigkeit
-    const far = q.role === 'folgt' ? 13000 : q.role === 'dock' ? 15000 : 18000, F = this.fresh(q, 12, far);
+    const help = this.level === 1 ? 0.55 : this.level === 2 ? 0.75 : 1, far = (q.role === 'folgt' ? 13000 : q.role === 'dock' ? 15000 : 18000) * help, F = this.fresh(q, 12, far);
     if (F) { if (q.mood !== 'kampf') { q.mood = 'kampf'; q.t = 0; q.battle = true; q.boost = true; if (this.LV.skill < 1.2) q.aim = this.r() < 0.5 ? 'schild' : 'antrieb'; } this.fight(q, F, dt); }
     else if (q.mood === 'kampf') { const k = this.latest(); this.go(q, 'sucht', k ? this.hunt(q, k) : null, 2); q.target = null; q.battle = true; }
-    else if (q.mood === 'sucht') { const k = this.latest(); if (!k || this.t - k.t > (q.role === 'folgt' ? 45 : 100)) { this.resume(q); this.events.push({ t: 'ruhig', id: q.id }); } else if (near) q.to = this.hunt(q, k); q.lever = q.cls.id === 'wachboot' ? 3 : 2; }
+    else if (q.mood === 'sucht') { const k = this.latest(); if (!k || this.t - k.t > (q.role === 'folgt' ? 45 : 100) * help) { this.resume(q); this.events.push({ t: 'ruhig', id: q.id }); } else if (near) q.to = this.hunt(q, k); q.lever = q.cls.id === 'wachboot' ? 3 : 2; }
     else { const k = this.latest(), A = Math.max(0, ...q.aw.values()); if (k && this.t - k.t < 30 && dist(q, k) < far && q.role !== 'folgt') { this.go(q, 'sucht', this.hunt(q, k), 2); q.battle = true; q.boost = true; }
       else if (q.mood === 'horcht') { if (q.t > 14 && A < 0.3) this.resume(q); }
       else if (A > 0.4 && (q.mood === 'runde' || q.mood === 'wache')) { const p = [...q.aw].sort((a, b) => b[1] - a[1])[0], u = this.get(p[0]); this.go(q, 'horcht', null, 0); if (u) q.ang = wrap(q.ang + clamp(wrap(Math.atan2(u.y - q.y, u.x - q.x) - q.ang), -0.3, 0.3)); }

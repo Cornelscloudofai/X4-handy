@@ -2663,6 +2663,7 @@ body.sc-map :is(#hud, #bottom, #panel, #toasts, #banner, #cmd, .coach-bubble, .f
 .sf-ship .pic i { position: absolute; background: var(--teal); border-radius: 1em; } .sf-ship .s0 { left: 22%; right: 22%; top: 0; height: 2px; opacity: var(--s0); } .sf-ship .s1 { right: 0; top: 22%; bottom: 22%; width: 2px; opacity: var(--s1); } .sf-ship .s2 { left: 22%; right: 22%; bottom: 0; height: 2px; opacity: var(--s2); } .sf-ship .s3 { left: 0; top: 22%; bottom: 22%; width: 2px; opacity: var(--s3); }
 .sf-ship .txt { min-width: 0; display: flex; flex-direction: column; gap: 0.1em; } .sf-ship b { font: 600 1.15em 'Chakra Petch', Barlow, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sf-ship small { font-size: 1em; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sf-ship em { position: absolute; left: 0; bottom: 0; height: 2.5px; width: var(--h); background: var(--hc, var(--teal)); }
+.sf-low:has(.sf-pop:not([hidden])) .sf-radio { display: none; }
 .sf-dock { display: flex; align-items: flex-end; gap: 0.6em; padding: 0 0.8em 0 0.6em; }
 .sf-dial { position: relative; width: 11.6em; height: 11.6em; flex: none; }
 .sf-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }

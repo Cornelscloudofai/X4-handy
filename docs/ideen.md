@@ -16,7 +16,7 @@ Stand: Flugbuch, Aufgaben mit neuen Fähigkeiten, Bemalungen und die Türme sind
 
 ## Stille Fahrt (Vorbild Falling Frontier, gebaut 26.12.2026)
 
-Vollständiger Modus mit sechs Einsätzen, freier Jagd und Anschluss an die Sektorkarte. Stand, Aufbau und mögliche Erweiterungen in
+Vollständiger Modus mit Feldzug über neun Tage, sechs einzelnen Einsätzen, freier Jagd und Anschluss an die Sektorkarte. Stand, Aufbau und mögliche Erweiterungen in
 `docs/konzept-stille-fahrt.md`.
 
 ## Schweres Gefecht: gesetztere, brachialere Spielweise (Prototyp gebaut, 22.12.2026)

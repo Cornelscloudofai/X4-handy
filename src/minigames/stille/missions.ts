@@ -41,7 +41,7 @@ const HORCH: MissionDef = {
   ],
   win: [{ who: 'tevka', text: 'Der Horchposten sendet nichts mehr. Gute Arbeit.' }, { who: 'kerra', pic: 'kerra-zufrieden', text: 'Gut. Als Nächstes nehmen wir uns vor, was sie mit so einem Posten beschützen.' }],
   lose: [{ who: 'kerra', pic: 'kerra-ernst', text: 'Der Posten steht noch, und jetzt wissen sie, dass wir ihn suchen. Beim nächsten Mal langsamer.' }],
-  tips: ['Der Ring um dein Schiff zeigt, wie weit man euch bemerken kann. Je schneller ihr fahrt, desto größer wird er.', 'Im Eisfeld ist euer Signal nur halb so stark. Bei voller Fahrt schlagen dort aber Brocken an den Rumpf, und das Signal davon reicht weit.'],
+  tips: ['Der Ring um dein Schiff zeigt, wie weit man euch bemerken kann. Je schneller ihr fahrt, desto größer wird er.', 'Im Eisfeld ist euer Signal nur halb so stark. Bei voller Fahrt schlagen dort aber Brocken an den Rumpf, und das Signal davon reicht weit.', 'Schraffierte Flächen auf der Karte liegen im Schatten eines Mondes, eines Felds oder einer Wolke. Dort seht ihr nichts, und von dort sieht euch niemand.'],
   stars: ['Den Horchposten zerstören und entkommen', '... und vor dem ersten Schuss nie sicher bemerkt werden', '... und mindestens 85 % Rumpf behalten'], rate: (s) => [surprise(s), hullOf(s) >= 0.85],
   fails: { verloren: 'Dein Schiff wurde zerstört' },
   guide: [
@@ -76,7 +76,7 @@ const VERSORGER: MissionDef = {
   ],
   win: [{ who: 'sae', pic: 'sae-ungeduldig', text: 'Die Senkblei! Wisst ihr, was allein ihre Bugrohre wert sind?' }, { who: 'kerra', pic: 'kerra-stolz', text: 'Eine Fregatte weniger. Und wir wissen jetzt, dass sie ohne ihre Versorger nicht weit kommen.' }],
   lose: [{ who: 'kerra', pic: 'kerra-kuehl', text: 'Sie ist weg, vollgetankt und gewarnt. Wir finden den nächsten Versorger.' }],
-  tips: ['Der Versorger kommt vom Rand der Karte. Bleibt außerhalb seiner Reichweite und folgt ihm.', 'Zeigt der Senkblei euren Bug: Dann seid ihr ein schmales Ziel.'],
+  tips: ['Der Versorger kommt vom Rand der Karte. Bleibt außerhalb seiner Reichweite und folgt ihm.', 'Wer die Senkblei überrascht, schaltet mit dem ersten Treffer ein Bauteil aus. Welches, legst du unter „Waffen“ fest.', 'Lädt sie ihre Bugkanonen, wartet ab, bis das rote Zielfeld feststeht. Erst dann ausweichen, oder den Schild auf ihre Seite bündeln.'],
   stars: ['Die Senkblei besiegen', '... und vor dem ersten Schuss nie sicher bemerkt werden', '... und auch den Versorger aufhalten'], rate: (s) => [surprise(s), !!s.tagged('tank')?.beaten && s.tagged('tank')!.beaten !== 'entkommen'],
   fails: { verloren: 'Dein Schiff wurde zerstört', weg: 'Die Senkblei ist aufgetankt abgefahren', flucht: 'Die Senkblei ist beschädigt entkommen' },
   setup(s) {
@@ -211,7 +211,7 @@ const URMETER: MissionDef = {
   ],
   win: [{ who: 'stimme', pic: 'stimme-ernst', text: 'Die Urmeter war 950 Meter lang. Ich habe dabeigestanden, als sie vermessen wurde. Sie haben jetzt meine volle Aufmerksamkeit.' }, { who: 'kerra', pic: 'kerra-stolz', text: 'Soll er schauen. Kommt nach Hause. Alle, die noch fahren können.' }, { who: 'sae', pic: 'sae-ungeduldig', text: 'Und bringt einen von diesen Drillingstürmen mit!' }],
   lose: [{ who: 'stimme', pic: 'stimme-zufrieden', text: 'Die Urmeter läuft aus wie geplant. Ihren Versuch habe ich notieren lassen. Drei Zeilen.' }],
-  tips: ['Legt Torpedos aus der Tarnfahrt auf die Urmeter, bevor ihr feuert. Im Dock hat sie fast keine Schilde.', 'Schaltet ihren Antrieb aus. Sonst lädt sie den Sprungantrieb, sobald es eng wird.'],
+  tips: ['Legt Torpedos aus der Tarnfahrt auf die Urmeter, bevor ihr feuert. Im Dock hat sie fast keine Schilde.', 'Schaltet ihren Antrieb aus. Sonst lädt sie den Sprungantrieb, sobald es eng wird.', 'Näher als 2,3 Kilometer können ihre Drillingstürme nicht mehr zielen, und am Heck hat sie keine anderen. Dort hängen sich kleine Schiffe am besten an.'],
   stars: ['Die Urmeter besiegen', '... und kein eigenes Schiff verlieren', '... und ihren Sprungantrieb gar nicht erst laden lassen'], rate: (s) => [s.losses === 0, !s.flags.sprung],
   fails: { verloren: 'Alle deine Schiffe wurden zerstört', sprung: 'Die Urmeter ist gesprungen' },
   setup(s) {
@@ -242,7 +242,7 @@ const JAGD: MissionDef = {
   teaser: 'Zufälliger Raum, zufällige Gegner. Höhere Stufen bringen mehr und schwerere Schiffe.',
   brief: [{ who: 'tevka', text: 'Ich habe Signale in einem Raum, den wir nicht kennen. Wie viele Schiffe es sind, sage ich euch, wenn ihr dort seid.' }, { who: 'kerra', pic: 'kerra-kuehl', text: 'Findet sie, bevor sie euch finden. Den Rest überlasse ich euch.' }],
   win: [{ who: 'kerra', pic: 'kerra-zufrieden', text: 'Der Raum gehört uns. Bis morgen jedenfalls.' }], lose: [{ who: 'kerra', pic: 'kerra-kuehl', text: 'Kommt zurück. Wir reparieren, was noch zu reparieren ist.' }],
-  tips: ['Sucht erst alle Gegner, bevor ihr den ersten angreift. Mündungsfeuer sieht man dreizehn Kilometer weit.', 'Ein Mond hält jedes Signal und jedes Geschoss auf.'],
+  tips: ['Sucht erst alle Gegner, bevor ihr den ersten angreift. Mündungsfeuer sieht man dreizehn Kilometer weit.', 'Ein Mond hält jedes Signal und jedes Geschoss auf.', 'Schwache Signale abseits vom Weg können Torpedos bringen, oder eine Falle sein. Eine Sonde verrät es vorher.'],
   stars: ['Alle großen Schiffe besiegen', '... und vor dem ersten Schuss nie sicher bemerkt werden', '... und kein eigenes Schiff verlieren'], rate: (s) => [surprise(s), s.losses === 0],
   fails: { verloren: 'Alle deine Schiffe wurden zerstört', weg: 'Zu viele Gegner sind entkommen' },
   setup(s) {

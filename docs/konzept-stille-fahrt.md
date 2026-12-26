@@ -1,4 +1,4 @@
-# Konzept: „Stille Fahrt“ (Stand 26.12.2026: vollständiger Modus gebaut)
+# Konzept: „Stille Fahrt“ (Stand 26.12.2026: vollständiger Modus mit Feldzug gebaut)
 
 ## Was der Nutzer möchte
 - Suchen und Anschleichen steht im Mittelpunkt.
@@ -57,6 +57,8 @@ Der Nutzer wollte keine weiteren Einzelschritte, sondern den fertigen Modus auf 
 | --- | --- |
 | `ships.ts` | Schiffsklassen beider Seiten, Geschütze, Torpedos. `L` ist die Länge in der Spielwelt, größer als maßstäblich, damit Schiffe auf 5 km wuchtig wirken; auch die Treffer rechnen damit |
 | `sim.ts` | Regeln: bemerken und lauschen (beide Seiten gleich), Befehle, Fernkampf, Schildseiten, Bauteile, Feuer, Torpedos, Bomber, Täuschkörper, Verhalten der Hegemonie |
+| `regie.ts` | Fundstellen und Ereignisse während der Suche, abgefangene Strecken |
+| `feldzug.ts`, `src/ui/feldzugView.ts` | Feldzug: Spielstand, Ausbauten, Verstärkung, Folgen; `equip` wendet die Lage auf einen Einsatz an |
 | `missions.ts` | sechs Einsätze, freie Jagd und die Lage von der Sektorkarte: Schauplatz, Besprechung, Funk, Ereignisse, Entscheidungen, Sterne |
 | `gl.ts`, `shaders.ts` | Szene auf der Grafikkarte: Himmel, Planeten und Monde einmal vorgerechnet, Felsen, Wolken, Schiffe mit Relieflicht und Schadensbild, Schilde, Teilchen, Leuchten, Fernrohr |
 | `stage.ts` | macht aus dem Spielstand das Bild: Türme, Geschosse, Einschläge, Untergänge |
@@ -69,6 +71,24 @@ fahren mit; Hülle, Verluste, Kopfgeld und Beuteschiff gelten danach auf der Kar
 
 **Zahlen zum Einstellen:** Stufen in `LV` (Entfernung, auf die sie einen bemerken, Schaden, Hülle, Scan-Takt, Zielgenauigkeit). Gemessen mit dem Testspieler in
 `tests/stilleBot.ts`: Stufe 1 bis 3 schafft er mit einfachen Befehlen meistens, Stufe 4 mit Energie und Zielwahl etwa zur Hälfte, Stufe 5 selten.
+
+## Kampfregeln (zweite Stufe, 26.12.2026)
+
+- **Angekündigte Salven** (`Class4.salvo`): Korvette 4 s, Fregatte 6 s, Zerstörer 8 s (Drillingstürme gemeinsam). Nach 40 % der Ladezeit steht der Zielpunkt fest. Bugtreffer
+  über 10 % der Bauteilhülle oder ein Torpedo brechen die Ladung ab. Unter 2,3 km können Drillingstürme nicht zielen.
+- **Schild bündeln** (`FOC`): Umleiten 2,5 s, ein Treffer kostet das 1,25-Fache aus allen vier Vorräten, andere Seiten offen, Neustart nach 14 s. Die Hegemonie bündelt ab Stufe 2,
+  solange alle Bedrohungen auf einer Seite stehen; in der Zange gibt sie es auf.
+- **Ausweichen** (`DASH`): 5 s Schub quer zur Schussbahn, alle 40 s. **Schwere Salve** (`HEAVY`): 8 s laden, doppelter Schaden.
+- **Überraschung:** Erster Treffer auf ein ahnungsloses Schiff schaltet das gewählte Bauteil aus, 20 s lang kommen Schilde und Geschütze nicht hoch.
+- **Türme** stehen seitlich und decken Bug und Heck nicht ab. Deshalb gibt es die Breitseite, und deshalb ist das Heck großer Schiffe der tote Winkel.
+- **Signale** nehmen einen Weg (`Sim.way`): 1 km Feld zählt wie 2, 1 km Ionenwolke wie 2,7, hinter dem Mond kommt nichts an.
+
+## Feldzug
+
+Neun Tage, sechs Einsätze, bis zu vier Schiffe, drei Ausbauten je Schiff. Ein Schiff mehr als im einzelnen Einsatz darf mit. Ein Einsatz, ein Tag im Dock, eine freie Jagd und ein
+Neubau kosten je einen Tag; wer im Rückstand ist, trifft alle zwei Tage auf ein Schiff mehr. Folgen: Horchposten (Gegner bemerken euch später oder früher), Senkblei (entkommt sie, liegt
+sie am Ende beim Depot; ihr Rechner verrät den Geleitzug), Geleitzug (Munition der Urmeter), Kein Schuss (wie schnell sie ablegt), Nach Hause (zusätzliches Schiff). Verlorene
+Schiffe werden auf Stufe 1 und 2 heimgeschleppt. Ein fahrbereites Schiff gibt es immer, der letzte Einsatz hat zwei Versuche.
 
 ## Mögliche Erweiterungen (noch nicht besprochen)
 - Fähigkeiten aus dem Schweren Gefecht als Befehl je Schiff.

@@ -44,7 +44,7 @@ const RULES = [
   [/^src\/minigames\/battleBg\.ts$|^src\/render\/(sceneBg|bgImages)\.ts$/, ['battleBg']],
   [/^src\/minigames\/(host|common|menuInfo)\.ts$|^src\/ui\/(simView|duelHangar|duelHuntView|duelFleetView)\.ts$/, ['mg390', 'mg360', 'quer']],
   [/^src\/(ui\/(logbookView|simView|duelQuestView)|render\/shipLook|minigames\/(logbook|host))\.ts$/, ['flugbuch']],
-  [/^src\/minigames\/stille\/\w+\.ts$|^src\/ui\/(stilleView|heavyView)\.ts$|^src\/minigames\/host\.ts$/, ['stille']],
+  [/^src\/minigames\/stille\/\w+\.ts$|^src\/ui\/(stilleView|feldzugView|heavyView)\.ts$|^src\/minigames\/host\.ts$/, ['stille']],
   [/^src\/ui\/hudScale\.ts$/, ['quer']],
   [/^src\/minigames\/(gas|gasDance|ore|cargo|pipes|pipesLogic|orbit|highway)\.ts$/, ['mg390', 'mg360']],
   // Ausrüstung, Hangar, Mods, Loadouts
