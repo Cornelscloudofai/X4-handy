@@ -75,6 +75,29 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-26 – Trailer „Stille Fahrt“ (65 Sekunden)
+**Was:** Ein Kinotrailer für den Modus Stille Fahrt: 1920 × 1080, 24 Bilder je Sekunde, 65 Sekunden, mit Musik, Klängen und Schrift.
+Drei Teile: allein im Dunkeln, planen und anschleichen, zuschlagen. Danach Titel und ein kurzer Nachschlag mit dem Xenon K.
+**Warum:** Wunsch des Nutzers („Leg dich ins Zeug. Er soll episch werden“).
+**Weg:** Eigener Ordner `scripts/trailer/stille/`, am Spiel selbst wurde nichts geändert.
+- *Filmkulisse* (`film.js`, three.js): Aus den Draufsicht-Bildern werden räumliche Rümpfe. Die Höhe kommt aus dem Abstand zum Rand, dazu
+  etwas Helligkeit. An steilen Seitenwänden wird das Bild quer aufgetragen, sonst zieht es Schlieren; dazu Fensterreihen für die Größe.
+  Türme sitzen an den Stellen aus `CLASSES` und drehen sich. Himmel, Planeten, Feuer und Funken nutzen die Shader des Spiels.
+- *Szenen* (`szenen.js`): 22 Einstellungen, jedes Bild hängt nur von der Zeit ab und lässt sich einzeln neu rechnen.
+- *Spielszenen* (`spiel.js`): das echte Spiel mit eigener Uhr und festem Zufall, Bild für Bild aufgenommen (Handy quer, zweifache Schärfe).
+- *Schnitt* (`plan.mjs`): alle Schnitte liegen auf den Schlägen von „Iron Armada“; der Einschlag der Musik bei 105,53 s fällt auf 32,03 s.
+- *Ton* (`ton.js`): Musik, Spielklänge und selbst erzeugte Klänge (Suchton, Herzschlag, Anstieg, tiefe Schläge). Schüsse und Einschläge
+  kommen aus denselben Listen wie das Bild (`klang.json`).
+- Vorlagen vorher mit einem Hochrechnungsmodell (ESRGAN, liegt nicht im Repo) von 1 024–1 983 auf 4 096 Punkte vergrößert.
+
+**Ablauf:** `node lauf.mjs <große bilder> <filmbilder> <schriften>` · `node schrift.mjs <schriftbilder> <schriften>` · `node ton.mjs <ton.wav>` ·
+`node schnitt.mjs <filmbilder> <schriftbilder> <ton.wav> <trailer.mp4>`. Einzelne Szenen neu: ihre Bilder löschen, `lauf.mjs … --nur s11`.
+**Verworfen:** Höhe stark aus der Helligkeit (Rümpfe wirkten wie geschmolzen); Verdichter über dem ganzen Ton (alles gleich laut, die Stille
+fehlte); eine Browserseite für alle Szenen (Speicher lief voll).
+**Gemessen:** 3 bis 5 s je Bild auf vier Kernen, drei Läufe nebeneinander schaffen etwa 55 Bilder je Minute.
+**Gelernt:** Erst jedes achte Bild rechnen und ansehen, dann den Rest. Fehlte bei den ersten Bildern Licht, lag es nicht an der Lampe: Die
+Oberseiten zeigten nach innen. Und helle Effekte wirken nur, wenn man den Rumpf darunter noch sieht.
+
 ## 2026-12-26 – Stille Fahrt: Route frei zeichnen
 
 **Was:** Finger kurz auf die Karte halten, dann ziehen: Die Linie wird zur Route. Geht auch direkt am Schiff (es wird dabei ausgewählt), am Ende einer Route

@@ -1,0 +1,12 @@
+// Dreht Szenen des Trailers „Stille Fahrt“ Bild für Bild. Aufruf:
+//   node dreh.mjs <ordner mit hochgerechneten Bildern> <ausgabeordner> <szene:von-bis[:schritt]> … [--breit 1920] [--port 5201]
+// Zeiten in Bildern (24 je Sekunde). Vorhandene Bilder werden übersprungen, so lässt sich ein abgebrochener Lauf fortsetzen.
+import { chromium } from 'playwright'; import { createServer } from 'vite'; import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args.splice(i, 2)[1]; }, wide = +opt('breit', 1920), port = +opt('port', 5201), typ = opt('typ', 'jpg'), [gross, out, ...jobs] = args; mkdirSync(out, { recursive: true });
+const root = new URL('../../..', import.meta.url).pathname; const srv = await createServer({ root, server: { port, hmr: false, fs: { allow: [root, gross] }, watch: null }, logLevel: 'error', optimizeDeps: { include: ['three', 'three/examples/jsm/utils/BufferGeometryUtils.js'] }, cacheDir: gross + '/../vite-' + port }); await srv.listen();
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), high = Math.round((wide * 804) / 1920); let bad = false, p;
+/** jede Szene bekommt eine frische Seite, sonst wächst der Speicher mit jedem Schiff */
+const fresh = async () => { await p?.close(); p = await b.newPage({ viewport: { width: wide, height: high } }); p.on('pageerror', (e) => { bad = true; console.log('FEHLER', e.stack.slice(0, 900)); }); p.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall|ERR_|favicon/.test(t)) { console.log(t.slice(0, 1500)); } });
+await p.goto(`http://localhost:${port}/scripts/trailer/stille/index.html?gross=${encodeURIComponent(gross)}&w=${wide}&h=${high}`); await p.waitForFunction('window.bereit', null, { timeout: 120000 }); };
+for (const j of jobs) { const [name, span, st = '1'] = j.split(':'), [a, e] = span.split('-').map(Number), T0 = Date.now(); let n = 0; await fresh(); for (let i = a; i <= (e ?? a); i += +st) { const f = `${out}/${name}-${String(i).padStart(4, '0')}.${typ}`; if (existsSync(f)) continue; const d = await p.evaluate(([n, i, t]) => window.bild(n, i, t), [name, i, typ]); writeFileSync(f, Buffer.from(d.slice(d.indexOf(',') + 1), 'base64')); n++; } console.log(name, span, n, 'Bilder', ((Date.now() - T0) / 1000).toFixed(1) + ' s'); if (bad) break; }
+await b.close(); await srv.close(); process.exit(bad ? 1 : 0);
