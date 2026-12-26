@@ -45,3 +45,20 @@ describe('Bewegte Räume', () => {
     const s: any = new Sim(missionOf('jagd'), 2, 5, ['cobra']); s.units = s.units.filter((u) => u.side === 'own'); s.zones = []; const W = s.add('fregatte', 'heg', 'Fregatte Tara', 3000, 0), a = { x: 0, y: 0 }, b = { x: 6000, y: 0 }; expect(s.way(a, b)).toBeCloseTo(6000, 0); s.kill(W, 0); W.vx = W.vy = 0; W.deadT = 10; s.t += 1; expect(s.way(a, b)).toBeGreaterThan(7500);
   });
 });
+describe('Andere Völker', () => {
+  const at = (id: string) => { const s: any = new Sim(missionOf(id), 2, 21, ['sturmfregatte']); s.storm = 0; const u = s.own[0]; u.x = u.y = 0; s.zones = []; u.vx = u.vy = 0; u.thr = 0; u.battle = false; return { s, u }; };
+  it('Xenon bemerken Strom, Kha’ak Bewegung', () => {
+    const x = at('kerne'), k = at('nest'); x.u.thr = 1; x.u.vx = 130; const fahrt = x.s.seenR(x.u); x.u.thr = 0; x.u.vx = 0; x.u.battle = true; const strom = x.s.seenR(x.u); expect(strom).toBeGreaterThan(fahrt * 2.5);
+    k.u.battle = true; const steht = k.s.seenR(k.u); k.u.vx = 130; expect(k.s.seenR(k.u)).toBeGreaterThan(steht * 6); k.u.scanLoud = 8; k.u.vx = 0; expect(k.s.seenR(k.u)).toBe(steht); expect(k.s.why(k.u)).toContain('Bewegung');
+    // mit einem treibenden Feld mitfahren zählt als Stillstand
+    k.s.zones = [{ kind: 'feld', x: 0, y: 0, r: 3000, seed: 1, vx: 12, vy: 5 }]; k.u.vx = 12; k.u.vy = 5; expect(k.s.seenR(k.u)).toBe(steht);
+  });
+  it('Piraten geben sich als Wracks aus: Eine Sonde entlarvt sie, zu nah schnappt die Falle zu', () => {
+    const s: any = new Sim(missionOf('zoll'), 2, 21, ['cobra']), W = s.units.filter((u) => u.tag.startsWith('lauer')), u = s.own[0]; expect(W.length).toBe(3); expect(W.every((w) => w.name === 'Altes Wrack' && w.side === 'frei')).toBe(true); s.regie.event = () => false; const run = (t: number) => { for (let i = 0; i < t * 20; i++) { s.update(0.05); s.events.length = 0; if (s.question) s.answer(0); } };
+    s.probes.push({ x: W[0].x + 900, y: W[0].y, vx: 0, vy: 0, t: 40 }); run(6); const A = s.units.find((q) => q.tag === 'bande 0'); expect(A?.cls.id).toBe('rate'); expect(s.flags.falle).toBeUndefined(); expect(s.naive(A.id)).toBe(true); u.x = W[1].x + 1500; u.y = W[1].y; run(1); expect(s.flags.falle).toBe(1); expect(s.units.find((q) => q.tag === 'bande 1').battle).toBe(true); run(12); expect(s.units.filter((q) => q.tag.startsWith('bande')).length).toBe(3);
+  });
+  it('Xenon geben nie auf, Kha’ak springen hinter das Heck', () => {
+    const s: any = new Sim(missionOf('nest'), 3, 5, ['sturmfregatte']); s.zones = []; const u = s.own[0], K = s.units.find((q) => q.cls.id === 'kristall'); for (const q of s.units) if (q.side === 'heg' && q !== K) q.gone = true; K.x = u.x + Math.cos(u.ang) * 4000; K.y = u.y + Math.sin(u.ang) * 4000; K.mood = 'kampf'; K.battle = true; K.ready = 1; K.hopCd = 0; K.shield.fill(0); u.fire = false; const E: any[] = []; for (let i = 0; i < 20 * 6; i++) { s.tracks.set(u.id, { x: u.x, y: u.y, vx: 0, vy: 0, t: s.t }); s.learn(K, 4, 0); K.shield.fill(0); s.update(0.05); E.push(...s.events.splice(0)); } expect(E.some((e) => e.t === 'flimmer')).toBe(true); const j = E.find((e) => e.t === 'kasprung')!; expect(Math.abs(wrap(Math.atan2(j.b.y - u.y, j.b.x - u.x) - u.ang))).toBeGreaterThan(2.2);
+    const x: any = new Sim(missionOf('kerne'), 3, 5, ['sturmfregatte']), P = x.units.find((q) => q.cls.id === 'xenonp'); P.hull = 10; P.sys.antrieb.out = true; x.breaks(P); expect(P.beaten).toBe('');
+  });
+});

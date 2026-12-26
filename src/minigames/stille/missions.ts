@@ -3,33 +3,35 @@
  * Alles hier ist Regelwerk und Text; Bild und Ton liegen woanders.
  */
 import { clamp } from '../common';
+import { KERNE, NEST, ZOLL } from './fremde';
+import type { Folk } from './ships';
 import { dist, type P2, type Sim, type Unit, type Who } from './sim';
 
-export type MissionId = 'horchposten' | 'versorger' | 'geleitzug' | 'keinschuss' | 'heimweg' | 'urmeter' | 'jagd' | 'lage';
+export type MissionId = 'horchposten' | 'versorger' | 'geleitzug' | 'keinschuss' | 'heimweg' | 'urmeter' | 'jagd' | 'kerne' | 'nest' | 'zoll' | 'lage';
 export type SkyId = 'eis' | 'mond' | 'riese' | 'schleier' | 'glut' | 'ring' | 'tief';
 /** Satz einer Besprechung: wer spricht, mit welchem Bild (src/assets/story, ohne Endung) */
 export interface Line { who: Who; pic?: string; text: string }
 export interface MissionDef {
-  id: MissionId; nr: number; name: string; place: string; /** so viele eigene Schiffe höchstens */ ships: 1 | 2 | 3; sky: SkyId; minutes: number; /** Fundstellen schon zu Beginn; bis zu dieser Zeit (s) keine weiteren Ereignisse */ finds: number; quiet: number; /** Felder und Wolken stehen still */ still?: boolean; /** eine Zeile in der Liste */ teaser: string; goal: string;
+  id: MissionId; nr: number; /** fremdes Volk statt der Hegemonie */ folk?: Folk; name: string; place: string; /** so viele eigene Schiffe höchstens */ ships: 1 | 2 | 3; sky: SkyId; minutes: number; /** Fundstellen schon zu Beginn; bis zu dieser Zeit (s) keine weiteren Ereignisse */ finds: number; quiet: number; /** Felder und Wolken stehen still */ still?: boolean; /** eine Zeile in der Liste */ teaser: string; goal: string;
   brief: Line[]; win: Line[]; lose: Line[]; tips: string[]; stars: [string, string, string]; /** Bedingungen für den 2. und 3. Stern */ rate: (s: Sim) => [boolean, boolean];
   /** Einführung: Schritte, die nacheinander als eine Zeile erscheinen */ guide?: { text: string; ok: (s: Sim) => boolean }[];
   /** Wege, wie der Einsatz scheitern kann, in einem Satz */ fails: Record<string, string>; setup: (s: Sim) => void; tick: (s: Sim, dt: number) => void;
 }
 
-const once = (s: Sim, key: string, when: boolean, go: () => void): void => { if (when && !s.flags[key]) { s.flags[key] = s.t || 0.01; go(); } };
-const since = (s: Sim, key: string): number => (s.flags[key] ? s.t - s.flags[key] : -1);
-const polar = (a: number, r: number, c: P2 = { x: 0, y: 0 }): P2 => ({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r });
-const loopAt = (s: Sim, c: P2, r: number, a0 = s.r() * 6.28, n = 4): P2[] => Array.from({ length: n }, (_, i) => { const q = polar(a0 + (i * 2 * Math.PI) / n, r, c); q.x = clamp(q.x, -s.H * 0.96, s.H * 0.96); q.y = clamp(q.y, -s.H * 0.96, s.H * 0.96); s.clear(q, 900); return q; });
+export const once = (s: Sim, key: string, when: boolean, go: () => void): void => { if (when && !s.flags[key]) { s.flags[key] = s.t || 0.01; go(); } };
+export const since = (s: Sim, key: string): number => (s.flags[key] ? s.t - s.flags[key] : -1);
+export const polar = (a: number, r: number, c: P2 = { x: 0, y: 0 }): P2 => ({ x: c.x + Math.cos(a) * r, y: c.y + Math.sin(a) * r });
+export const loopAt = (s: Sim, c: P2, r: number, a0 = s.r() * 6.28, n = 4): P2[] => Array.from({ length: n }, (_, i) => { const q = polar(a0 + (i * 2 * Math.PI) / n, r, c); q.x = clamp(q.x, -s.H * 0.96, s.H * 0.96); q.y = clamp(q.y, -s.H * 0.96, s.H * 0.96); s.clear(q, 900); return q; });
 /** Wachboot oder Schiff auf fester Runde */
-function patrol(s: Sim, cls: 'wachboot' | 'korvette' | 'fregatte', name: string, loop: P2[], from = 0): Unit { const q = s.add(cls, 'heg', name, loop[from].x, loop[from].y, { role: 'runde', loop, leg: (from + 1) % loop.length, lever: 2 }); q.to = loop[q.leg]; q.ang = Math.atan2(q.to.y - q.y, q.to.x - q.x); return q; }
+export function patrol(s: Sim, cls: 'wachboot' | 'korvette' | 'fregatte' | 'xenonp' | 'kristall' | 'kanone', name: string, loop: P2[], from = 0): Unit { const q = s.add(cls, 'heg', name, loop[from].x, loop[from].y, { role: 'runde', loop, leg: (from + 1) % loop.length, lever: 2 }); q.to = loop[q.leg]; q.ang = Math.atan2(q.to.y - q.y, q.to.x - q.x); return q; }
 /** Felder und Wolken zufällig verteilen, mit Abstand zu bestimmten Orten */
-function scatter(s: Sim, kind: 'feld' | 'wolke', n: number, r0: number, r1: number, free: { x: number; y: number; r: number }[], ice = false): void { for (let i = 0; i < n; i++) for (let k = 0; k < 60; k++) { const r = r0 + s.r() * (r1 - r0), x = (s.r() * 2 - 1) * s.H * 0.86, y = (s.r() * 2 - 1) * s.H * 0.86; if (s.zones.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + r + 500) && free.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + r * 0.4)) { s.zone(kind, x, y, r, ice); break; } } }
-const goal = (s: Sim, i: number, done = true): void => { if (s.goals[i] && !s.goals[i].done) { s.goals[i].done = done; s.events.push({ t: 'ziel', text: s.goals[i].text }); } };
+export function scatter(s: Sim, kind: 'feld' | 'wolke', n: number, r0: number, r1: number, free: { x: number; y: number; r: number }[], ice = false): void { for (let i = 0; i < n; i++) for (let k = 0; k < 60; k++) { const r = r0 + s.r() * (r1 - r0), x = (s.r() * 2 - 1) * s.H * 0.86, y = (s.r() * 2 - 1) * s.H * 0.86; if (s.zones.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + r + 500) && free.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + r * 0.4)) { s.zone(kind, x, y, r, ice); break; } } }
+export const goal = (s: Sim, i: number, done = true): void => { if (s.goals[i] && !s.goals[i].done) { s.goals[i].done = done; s.events.push({ t: 'ziel', text: s.goals[i].text }); } };
 /** erster Schuss, ohne vorher sicher bemerkt worden zu sein */
-const markFirst = (s: Sim): void => once(s, 'ersterSchuss', s.fired, () => { s.flags.vorher = s.alarms ? 1 : 0; });
-const surprise = (s: Sim): boolean => !!s.flags.ersterSchuss && !s.flags.vorher;
-const hullOf = (s: Sim): number => { const L = s.units.filter((u) => u.side === 'own' && u.cls.id !== 'koeder' && u.cls.id !== 'frachter'); return L.reduce((a, u) => a + (u.dead ? 0 : u.hull / u.hullMax), 0) / (L.length || 1); };
-const lead = (s: Sim): Unit => s.own[0] ?? s.units[0];
+export const markFirst = (s: Sim): void => once(s, 'ersterSchuss', s.fired, () => { s.flags.vorher = s.alarms ? 1 : 0; });
+export const surprise = (s: Sim): boolean => !!s.flags.ersterSchuss && !s.flags.vorher;
+export const hullOf = (s: Sim): number => { const L = s.units.filter((u) => u.side === 'own' && u.cls.id !== 'koeder' && u.cls.id !== 'frachter'); return L.reduce((a, u) => a + (u.dead ? 0 : u.hull / u.hullMax), 0) / (L.length || 1); };
+export const lead = (s: Sim): Unit => s.own[0] ?? s.units[0];
 
 const HORCH: MissionDef = {
   id: 'horchposten', nr: 1, name: 'Horchposten', place: 'Eisfelder im Schweigenden Band', ships: 1, sky: 'eis', minutes: 6, finds: 1, quiet: 70, still: true, goal: 'Den Horchposten zerstören und unbemerkt verschwinden',
@@ -261,7 +263,7 @@ const JAGD: MissionDef = {
 
 /** Großschiff von der Sektorkarte: echte Schiffe, echte Hülle, Folgen bleiben */
 const LAGE: MissionDef = {
-  id: 'lage', nr: 8, name: 'Anschleichen', place: '', ships: 3, sky: 'tief', minutes: 8, finds: 1, quiet: 30, goal: 'Das Großschiff der Hegemonie finden und besiegen', teaser: 'Mit deinen echten Schiffen gegen ein Großschiff in deinem Sektor.',
+  id: 'lage', nr: 20, name: 'Anschleichen', place: '', ships: 3, sky: 'tief', minutes: 8, finds: 1, quiet: 30, goal: 'Das Großschiff der Hegemonie finden und besiegen', teaser: 'Mit deinen echten Schiffen gegen ein Großschiff in deinem Sektor.',
   brief: [{ who: 'funk', text: 'Wir haben den Antrieb gedrosselt, bevor sie uns bemerken konnten. Sie liegt irgendwo vor uns. Solange sie uns nicht bemerkt, bestimmen wir, wann der Kampf losgeht.' }], win: [], lose: [],
   tips: ['Es zählt die echte Hülle deiner Schiffe. Was kaputtgeht, bleibt kaputt.', 'Über das Pausenmenü kannst du jederzeit abdrehen. Beide Seiten behalten dann ihre Schäden.'],
   stars: ['Das Großschiff besiegen', '... und vor dem ersten Schuss nie sicher bemerkt werden', '... und kein eigenes Schiff verlieren'], rate: (s) => [surprise(s), s.losses === 0], fails: { verloren: 'Alle deine Schiffe wurden besiegt', flucht: 'Das Großschiff ist entkommen' },
@@ -279,5 +281,5 @@ const LAGE: MissionDef = {
   },
 };
 
-export const MISSIONS: MissionDef[] = [HORCH, VERSORGER, GELEIT, KEIN, HEIM, URMETER, JAGD];
+export const MISSIONS: MissionDef[] = [HORCH, VERSORGER, GELEIT, KEIN, HEIM, URMETER, JAGD, KERNE, NEST, ZOLL];
 export const missionOf = (id: string | undefined): MissionDef => (id === 'lage' ? LAGE : MISSIONS.find((m) => m.id === id) ?? MISSIONS[0]);

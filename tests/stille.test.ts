@@ -16,7 +16,7 @@ function duel(squad: OwnId[], foe: 'korvette' | 'fregatte' | 'zerstoerer', d: nu
 describe('Stille Fahrt: Aufbau', () => {
   it('jeder Einsatz lässt sich auf jeder Stufe aufbauen, alle Orte liegen frei und die Texte sind vollständig', () => {
     for (const m of MISSIONS) for (const level of [1, 3, 5] as Level[]) for (const seed of [1, 22, 333]) {
-      const s = new Sim(m, level, seed, (['klapperschlange', 'dragon', 'cobra'] as OwnId[]).slice(0, m.ships)); expect(s.own.filter(armed).length).toBe(m.ships); expect(s.foes.length).toBeGreaterThan(0); expect(s.goals.length).toBeGreaterThan(0);
+      const s = new Sim(m, level, seed, (['klapperschlange', 'dragon', 'cobra'] as OwnId[]).slice(0, m.ships)); expect(s.own.filter(armed).length).toBe(m.ships); expect(s.foes.length + s.units.filter((u) => u.tag.startsWith('lauer')).length).toBeGreaterThan(0); expect(s.goals.length).toBeGreaterThan(0);
       for (const u of s.units) { expect(Number.isFinite(u.x + u.y + u.ang)).toBe(true); const M = s.moon; if (M && u.cls.v) expect(dist(u, M), `${m.id} ${u.name}`).toBeGreaterThan(M.r); }
       // niemand steht gleich zu Beginn im Ring
       for (const q of s.foes) if (q.cls.ear) for (const o of s.own) expect(dist(q, o), `${m.id} ${level} ${q.name}`).toBeGreaterThan(s.seenR(o) * q.cls.ear);

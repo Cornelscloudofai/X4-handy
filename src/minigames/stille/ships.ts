@@ -8,7 +8,9 @@ import { FOES } from '../duelFoe';
 import type { SysId } from '../duelSim';
 
 export type OwnId = Extract<DuelShipId, 'dragon' | 'cobra' | 'sturmfregatte' | 'klapperschlange'>;
-export type ClassId = OwnId | 'wachboot' | 'korvette' | 'fregatte' | 'zerstoerer' | 'versorger' | 'frachter' | 'staffel' | 'boje' | 'depot' | 'wrack' | 'koeder' | 'tor';
+export type ClassId = OwnId | 'wachboot' | 'korvette' | 'fregatte' | 'zerstoerer' | 'versorger' | 'frachter' | 'staffel' | 'boje' | 'depot' | 'wrack' | 'koeder' | 'tor' | 'xenonp' | 'xenonk' | 'kristall' | 'brut' | 'rate' | 'kanone' | 'traeger';
+/** Volk eines Gegners: Danach richtet sich, was er bemerkt (sim.ts) und welche Farbe seine Schilde haben */
+export type Folk = 'heg' | 'xenon' | 'khaak' | 'pirat';
 export type GunSize = 's' | 'm' | 'l' | 'xl';
 /** Geschütz je Größe: Schuss je Salve, Nachladen (s), Schaden, Tempo (m/s), Reichweite (m), Streuung (rad) */
 export interface GunDef { name: string; n: number; reload: number; dmg: number; v: number; range: number; spread: number; turn: number; color: string }
@@ -22,7 +24,7 @@ export interface Mount4 { u: number; v: number; size: GunSize; sys: SysId; /** M
 /** Hauptkanonen im Bug: nur nach vorn, aber weit und schwer */
 export interface BowDef { name: string; at: [number, number][]; n: number; gap: number; reload: number; dmg: number; v: number; range: number; spread: number; arc: number; color: string }
 export interface Class4 {
-  id: ClassId; name: string; kind: string; /** Bildname; side: Seite für Gegnerbilder */ art: string; side?: 'heg' | 'pirat'; tint?: 'stahl';
+  id: ClassId; name: string; kind: string; /** Bildname; side: Seite für Gegnerbilder */ art: string; side?: Folk; tint?: 'stahl'; /** fremdes Volk (sonst Hegemonie) */ folk?: Folk;
   m: number; /** Länge in der Spielwelt (m): größer als maßstäblich, damit die Schiffe auf Kampfentfernung wuchtig wirken; Treffer rechnen damit */ L: number; /** halbe Breite als Anteil der Länge */ w: number; /** halbe Rumpflänge als Anteil des Bilds */ hl: number; v: number; acc: number; turn: number; loud: number; ear: number;
   hull: number; shield: number; regen: number; sysHp: number; at: Partial<Record<SysId, [number, number]>>; mods?: Partial<Record<SysId, [number, number][]>>;
   /** angekündigte Salve: so lange laden die Rohre sichtbar (s), so viel stärker trifft sie, mit den Drillingstürmen */ salvo?: { sec: number; k: number; xl?: boolean };
@@ -37,6 +39,11 @@ const heg = (id: 'richtmass' | 'senkblei' | 'urmeter'): Mount4[] => FOES[id].tur
 const bow = (id: OwnId, o: Omit<BowDef, 'at'>): BowDef => ({ ...o, at: DUEL_SHIPS[id].slots.flatMap((s) => s.us.map((u): [number, number] => [u, s.v - 0.5])) });
 const D = DUEL_SHIPS, F = FOES, body = (id: OwnId) => ({ art: D[id].art, w: D[id].body.hw / D[id].body.hl / 2, hl: D[id].body.hl, at: D[id].body.at });
 const hegBody = (id: 'richtmass' | 'senkblei' | 'urmeter') => ({ side: 'heg' as const, art: F[id].art, w: F[id].ship.hw / F[id].ship.hl / 2, hl: F[id].ship.hl, at: F[id].ship.at, mods: F[id].mods });
+
+/** Rumpf und Bauteile fremder Schiffe aus dem Schweren Gefecht */
+const alien = (id: 'xenon' | 'khaak' | 'rate') => ({ side: F[id].side as Folk, folk: F[id].side as Folk, art: F[id].art, w: F[id].ship.hw / F[id].ship.hl / 2, hl: F[id].ship.hl, at: F[id].ship.at });
+/** Turmsockel des Xenon K im Bild (1 254 Punkte): acht große, vierzehn mittlere */
+const XK = { L: [[439, 380], [801, 380], [440, 707], [802, 708], [497, 213], [750, 213], [462, 896], [780, 897]], M: [[400, 247], [843, 250], [310, 372], [938, 372], [282, 548], [973, 548], [290, 708], [962, 708], [355, 890], [898, 892], [627, 370], [627, 525], [627, 690], [627, 860]] } as const;
 
 export const CLASSES: Record<ClassId, Class4> = {
   dragon: { ...body('dragon'), id: 'dragon', name: 'Dragon', kind: 'Korvette', m: 120, L: 430, v: 175, acc: 16, turn: 0.2, loud: 0.8, ear: 1.1, hull: 2050, shield: 330, regen: 7, sysHp: 300, mounts: own('dragon'), torps: 6, crews: 1, pref: 3300,
@@ -59,9 +66,25 @@ export const CLASSES: Record<ClassId, Class4> = {
   boje: { id: 'boje', name: 'Horchposten', kind: 'Unbemannter Horchposten der Hegemonie', art: 'split-verteidigung-ki', tint: 'stahl', m: 130, L: 420, w: 0.5, hl: 0.48, v: 0, acc: 1, turn: 0, loud: 0.9, ear: 2.1, hull: 900, shield: 0, regen: 0, sysHp: 200, at: { schild: [0.5, 0.5] }, mounts: [], torps: 0, crews: 0, pref: 0, bow: null, text: 'Fängt jedes Signal in weitem Umkreis auf. Kann sich nicht wehren' },
   depot: { id: 'depot', name: 'Depot 8', kind: 'Versorgungsstation der Hegemonie', art: 'split-station-kern-kasten-ki', tint: 'stahl', m: 1500, L: 2600, w: 0.5, hl: 0.48, v: 0, acc: 1, turn: 0, loud: 1.6, ear: 1.4, hull: 15000, shield: 0, regen: 0, sysHp: 3000, at: { schild: [0.5, 0.5] }, mounts: [0, 1, 2, 3].map((i) => { const a = 0.785 + i * HALF; return { u: Math.sin(a) * 0.3, v: -Math.cos(a) * 0.3, size: 'l' as const, sys: 'schild' as const, r: 0.03, art: 'turret-lgun', c: a, arc: 1.9 }; }), torps: 0, crews: 2, pref: 0, bow: null, text: 'Andockringe mit 31 Metern Durchmesser, vier schwere Türme' },
   koeder: { id: 'koeder', name: 'Täuschkörper', kind: 'Sendet das Signal eines großen Schiffs', art: 'split-rakete-ki', m: 12, L: 90, w: 0.12, hl: 0.46, v: 150, acc: 6, turn: 0.5, loud: 1.25, ear: 0, hull: 60, shield: 0, regen: 0, sysHp: 1, at: {}, mounts: [], torps: 0, crews: 0, pref: 0, bow: null, text: 'Sendet das Signal eines Schiffs mit voller Fahrt' },
+  xenonp: { ...alien('xenon'), id: 'xenonp', name: 'Xenon P', kind: 'Korvette der Xenon', m: 138, L: 470, v: 140, acc: 18, turn: 0.15, loud: 0.9, ear: 1, hull: 2000, shield: 230, regen: 6, sysHp: 420, mounts: [-0.125, 0.008].map((v, i) => ({ ...mount(0, v, 'm', i ? 'turmR' : 'turmL', 0.034, 'xenon:turret-m'), c: 0, arc: 3 })), torps: 0, crews: 1, pref: 3000, salvo: { sec: 4, k: 1.6 },
+    bow: { name: 'Bugspitze', at: [[0, -0.49]], n: 4, gap: 0.13, reload: 7, dmg: 36, v: 1500, range: 4700, spread: 0.022, arc: 0.3, color: '#ff8a7a' }, text: 'Gibt nie auf, flieht nie. Treffer bringen seine Salve nicht aus dem Takt' },
+  xenonk: { id: 'xenonk', name: 'Xenon K', kind: 'Großkampfschiff der Xenon', side: 'xenon', folk: 'xenon', art: 'boss', m: 1700, L: 1500, w: 0.366, hl: 0.485, v: 80, acc: 46, turn: 0.04, loud: 1.4, ear: 1, hull: 13500, shield: 900, regen: 9, sysHp: 2600, at: { bug: [0.5, 0.14], turmL: [0.27, 0.42], turmR: [0.73, 0.42], antrieb: [0.5, 0.92], schild: [0.5, 0.58] },
+    mounts: [...XK.L.map(([x, y]) => mount(x / 1254 - 0.5, y / 1254 - 0.5, 'l', x < 627 ? 'turmL' : 'turmR', 0.036, 'xenon:turret-plasma')), ...XK.M.map(([x, y]) => mount(x / 1254 - 0.5, y / 1254 - 0.5, 'm', x < 627 ? 'turmL' : 'turmR', 0.02, 'xenon:turret-m'))], torps: 0, crews: 2, pref: 3600, bow: null, text: 'Zweiundzwanzig Geschütze. Schläft, bis jemand es weckt' },
+  kristall: { ...alien('khaak'), id: 'kristall', name: 'Kha’ak-Korvette', kind: 'Korvette der Kha’ak', m: 60, L: 380, v: 235, acc: 9, turn: 0.4, loud: 0.8, ear: 1, hull: 1700, shield: 260, regen: 7, sysHp: 320, mounts: [], torps: 0, crews: 1, pref: 2600, salvo: { sec: 3, k: 1.4 },
+    bow: { name: 'Kristalle', at: [[0, -0.34], [-0.108, -0.205], [0.108, -0.205]], n: 3, gap: 0.16, reload: 6.5, dmg: 46, v: 2600, range: 4200, spread: 0.016, arc: 0.36, color: '#d09aff' }, text: 'Springt hinter dein Heck, sobald sie bedrängt wird' },
+  brut: { id: 'brut', name: 'Brutschiff', kind: 'Brutschiff der Kha’ak', side: 'khaak', folk: 'khaak', art: 'khaak:boss', m: 1900, L: 1800, w: 0.42, hl: 0.489, v: 0, acc: 1, turn: 0, loud: 1.4, ear: 1.1, hull: 15500, shield: 1150, regen: 12, sysHp: 3000, at: { schild: [0.5, 0.5], turmL: [0.24, 0.5], turmR: [0.76, 0.5] },
+    mounts: ([[-0.3, -0.16], [0.3, -0.16], [-0.34, 0.12], [0.34, 0.12], [-0.14, -0.36], [0.14, -0.36]] as const).map(([u, v]) => mount(u, v, 'l', u < 0 ? 'turmL' : 'turmR', 0.03, 'khaak:turret-laser')), torps: 0, crews: 2, pref: 4000, bow: null, text: 'Liegt fest im Eis und brütet. Ist es wach, schickt es Schwärme' },
+  rate: { ...alien('rate'), id: 'rate', name: 'Letzte Rate', kind: 'Piratenfregatte', m: 150, L: 520, v: 180, acc: 16, turn: 0.18, loud: 0.95, ear: 0.9, hull: 3100, shield: 320, regen: 7, sysHp: 420, mounts: F.rate.turrets.map((t) => mount(t.u, t.v, 'm', t.sys, t.r, 'pirat:turret')), torps: 4, crews: 1, pref: 3200, salvo: { sec: 5, k: 1.5 },
+    bow: { name: 'Bugrohr', at: [[0, -0.485]], n: 4, gap: 0.16, reload: 7, dmg: 46, v: 1200, range: 4800, spread: 0.026, arc: 0.34, color: '#ffc08a' }, text: 'Bo Kantor, neunzehn Mann und ein Hund. Feilscht, bevor es teuer wird' },
+  kanone: { id: 'kanone', name: 'Kanonenboot', kind: 'Kanonenboot der Piraten', side: 'pirat', folk: 'pirat', art: 'kanone', m: 120, L: 400, w: 0.3, hl: 0.485, v: 190, acc: 13, turn: 0.22, loud: 0.85, ear: 0.85, hull: 1650, shield: 190, regen: 4, sysHp: 280, at: { bug: [0.5, 0.18], antrieb: [0.5, 0.88], schild: [0.5, 0.52] }, mounts: [], torps: 2, crews: 1, pref: 2700, salvo: { sec: 4, k: 1.4 },
+    bow: { name: 'Drillingskanone', at: [[-0.0625, -0.487], [0, -0.487], [0.0625, -0.487]], n: 6, gap: 0.12, reload: 6, dmg: 24, v: 1100, range: 3900, spread: 0.032, arc: 0.34, color: '#ffc08a' }, text: 'Drei Rohre im Bug, dünne Platten' },
+  traeger: { id: 'traeger', name: 'Schuldturm', kind: 'Träger der Piraten', side: 'pirat', folk: 'pirat', art: 'pirat:boss', m: 1100, L: 1250, w: 0.2, hl: 0.494, v: 85, acc: 42, turn: 0.05, loud: 1.4, ear: 0.9, hull: 7600, shield: 620, regen: 9, sysHp: 1500, at: { bug: [0.5, 0.12], turmL: [0.42, 0.45], turmR: [0.6, 0.45], antrieb: [0.5, 0.9], schild: [0.5, 0.62] },
+    mounts: ([[532, 346], [750, 345], [531, 563], [749, 562], [532, 784], [748, 783]] as const).map(([x, y]) => mount(x / 1254 - 0.5, y / 1254 - 0.5, 'm', x < 627 ? 'turmL' : 'turmR', 0.028, 'pirat:turret-flak')), torps: 0, crews: 2, pref: 4600, bow: null, text: 'Startet Raketenboote. Aus der Nähe fast wehrlos' },
   tor: { id: 'tor', name: 'Sprungtor', kind: 'Sprungtor', art: 'sprungtor-ki', m: 2000, L: 3000, w: 0.5, hl: 0.48, v: 0, acc: 1, turn: 0, loud: 0, ear: 0, hull: 1e9, shield: 0, regen: 0, sysHp: 1, at: {}, mounts: [], torps: 0, crews: 0, pref: 0, bow: null, text: 'Der Weg nach Hause' },
   wrack: { id: 'wrack', name: 'Altes Wrack', kind: 'Verlassener Rumpf', art: 'wrack-frachter-2', m: 330, L: 640, w: 0.24, hl: 0.46, v: 0, acc: 1, turn: 0, loud: 1, ear: 0, hull: 1e9, shield: 0, regen: 0, sysHp: 1, at: {}, mounts: [], torps: 0, crews: 0, pref: 0, bow: null, text: 'Gibt nur noch Restwärme ab' },
 };
+/** Schwarm der Kha’ak und Jäger der Piraten: Regeln wie die Bomberstaffel, eigene Bilder */
+export const SWARM: Partial<Class4> = { name: 'Kha’ak-Schwarm', kind: 'Vier Kha’ak-Jäger', side: 'khaak', folk: 'khaak', art: 'ka', L: 160, w: 0.3, hl: 0.479, v: 350, text: 'Vier Jäger aus dem Brutschiff. Jeder wirft einmal und kehrt zurück' }, WING: Partial<Class4> = { name: 'Raketenboote', kind: 'Vier Raketenboote', side: 'pirat', folk: 'pirat', art: 'rakete', L: 170, w: 0.3, hl: 0.47, v: 310, text: 'Kantors Raketenboote. Jedes trägt einen Torpedo' };
 export const OWN_IDS: OwnId[] = ['dragon', 'cobra', 'sturmfregatte', 'klapperschlange'];
 export const isOwnId = (id: string): id is OwnId => (OWN_IDS as string[]).includes(id);
 /** größte Reichweite der Geschütze */

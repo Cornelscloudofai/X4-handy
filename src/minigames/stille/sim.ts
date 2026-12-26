@@ -9,7 +9,7 @@
  */
 import { clamp, rng, type Level, type StilleCfg } from '../common';
 import type { SysId } from '../duelSim';
-import { CLASSES, GUNS4, TORP, reachOf, type BowDef, type Class4, type ClassId, type OwnId } from './ships';
+import { CLASSES, GUNS4, SWARM, TORP, WING, reachOf, type BowDef, type Class4, type ClassId, type Folk, type OwnId } from './ships';
 import type { MissionDef } from './missions';
 import { chiefOf, type Habit } from './kommandanten';
 import { Regie } from './regie';
@@ -44,7 +44,7 @@ export interface Unit {
   /** Schilde auf eine Seite gebündelt (null: rundum), wie weit umgeleitet (0 … 1), Sekunden bis zum Neustart nach einem Zusammenbruch */ foc: Sec | null; focT: number; over: number;
   /** Rohre laden sichtbar: vergangen, Dauer, fester Zielpunkt, Störung durch Treffer */ charge: { t: number; max: number; at: P2 | null; hurt: number; k: number } | null; /** befohlen: nächste Salve mit voller Ladung */ heavy: boolean; volley: boolean;
   /** weiß, dass gekämpft wird; überrascht: Schilde und Geschütze kommen so lange nicht hoch (s) */ alerted: boolean; shock: number; /** Ausbau und Erfahrung: Nachladen, Streuung, Schildlast, Löschen */ mod: { re: number; aim: number; abs: number; fire: number; /** Neustart der Schilde, Pause zwischen zwei Ausweichschüben (Faktoren) */ over: number; dash: number }; /** hat besiegt: „klasse|name“; wer es zuletzt getroffen hat */ kills: string[]; lastBy: number | null; think: number; /** Ausweichschub: läuft noch so lange, Richtung, wieder bereit in (s) */ dash: number; dashA: number; dashCd: number; /** zeigt noch so lange die Breitseite, weil der Bugschild leer ist (s) */ swing: number;
-  /** Gewohnheit des Kommandanten, schon beobachtet, Täuschkörper übrig, wieder möglich in (s), Güte der Torpedoabwehr; womit man es getroffen hat */ habit: Habit | null; known: boolean; greeted?: boolean; lures: number; lureT: number; /** Täuschkörper: sieht im Empfang aus wie diese Klasse */ guise?: ClassId; guns4: number; felt: { torp: number; rear: number; sneak: number };
+  /** Gewohnheit des Kommandanten, schon beobachtet, Täuschkörper übrig, wieder möglich in (s), Güte der Torpedoabwehr; womit man es getroffen hat */ habit: Habit | null; known: boolean; greeted?: boolean; /** Kha’ak: springt gleich dorthin (s), wieder bereit in (s) */ hop?: { x: number; y: number; t: number } | null; hopCd?: number; lures: number; lureT: number; /** Täuschkörper: sieht im Empfang aus wie diese Klasse */ guise?: ClassId; guns4: number; felt: { torp: number; rear: number; sneak: number };
   dead: boolean; deadT: number; gone: boolean; /** ausgefallen, ergeben, geflohen: kein Gegner mehr */ beaten: '' | 'zerstört' | 'ergeben' | 'entkommen'; life: number; dealt: number; taken: number; /** beachtet niemanden und wird nicht beachtet */ mute: boolean; tag: string;
 }
 export interface Zone { kind: 'feld' | 'wolke' | 'mond'; x: number; y: number; r: number; seed: number; ice?: boolean; /** treibt mit dieser Geschwindigkeit (m/s) */ vx: number; vy: number }
@@ -55,7 +55,7 @@ export interface Shell { id: number; x: number; y: number; vx: number; vy: numbe
 export interface Torp { id: number; x: number; y: number; ang: number; v: number; side: Side; from: number; tgt: number; hp: number; left: number; dmg: number; gone: boolean; seen: boolean; small: boolean; sneak: boolean }
 export interface Probe { x: number; y: number; vx: number; vy: number; t: number }
 export interface Wave { x: number; y: number; r: number; max: number; own: boolean; by: number; done: Set<number> }
-export type Who = 'funk' | 'steuer' | 'geschuetz' | 'maschine' | 'kerra' | 'sae' | 'tevka' | 'dravo' | 'stimme' | 'gegner' | 'frachter';
+export type Who = 'funk' | 'steuer' | 'geschuetz' | 'maschine' | 'kerra' | 'sae' | 'tevka' | 'dravo' | 'stimme' | 'gegner' | 'frachter' | 'kantor';
 export interface Question { who: Who; text: string; opts: { label: string; sub?: string; go: (s: Sim) => void }[] }
 export type SEvent =
   | { t: 'kontakt'; id: number } | { t: 'stufe'; id: number; k: number } | { t: 'scan'; id: number } | { t: 'fremdscan'; x: number; y: number; hit: number | null }
@@ -67,6 +67,7 @@ export type SEvent =
   | { t: 'schildweg'; id: number; sec: Sec } | { t: 'ausfall'; id: number; sys: SysId } | { t: 'heil'; id: number; sys: SysId } | { t: 'feuer'; id: number } | { t: 'geloescht'; id: number }
   | { t: 'felsen'; x: number; y: number; big: number } | { t: 'torpstart'; id: number; n: number } | { t: 'torpwarn'; id: number } | { t: 'torptot'; x: number; y: number } | { t: 'boom'; x: number; y: number; big: number }
   | { t: 'neuziel'; id: number; to: number } | { t: 'tot'; id: number; x: number; y: number } | { t: 'ergeben'; id: number } | { t: 'flucht'; id: number } | { t: 'weg'; id: number } | { t: 'start'; id: number } | { t: 'bomber'; id: number; n: number }
+  | { t: 'flimmer'; id: number; x: number; y: number } | { t: 'kasprung'; id: number; a: P2; b: P2 }
   | { t: 'gruss'; id: number } | { t: 'art'; id: number }
   | { t: 'abriss'; id: number; i: number } | { t: 'platz'; id: number; left: number } | { t: 'schlag'; sec: number; ids: number[]; tgt: number; found: boolean } | { t: 'punkt'; id: number; torp: boolean; miss: boolean }
   | { t: 'funk'; who: Who; text: string; hot?: boolean } | { t: 'frage'; q: Question } | { t: 'sprung'; x: number; y: number; id: number } | { t: 'ziel'; text: string } | { t: 'ende'; win: boolean };
@@ -101,8 +102,9 @@ export class Sim {
   outcome: { win: boolean; how: string } | null = null; question: Question | null = null; readonly LV: (typeof LV)[Level]; private ids = 0; r: () => number;
   /** Merkzettel des Einsatzes */ flags: Record<string, number> = {}; /** Sonnensturm: so lange tragen alle Signale nur halb so weit (s) */ storm = 0; goals: { text: string; done: boolean; fail?: boolean }[] = []; private moonSaid = -99; private readonly echoed = new Map<number, number>(); /** Fundstellen und Ereignisse während der Suche */ readonly regie: Regie;
 
+  /** Volk der Gegner in diesem Einsatz */ readonly folk: Folk;
   constructor(readonly mission: MissionDef, readonly level: Level, seed: number, readonly squad: OwnId[], readonly lage: StilleCfg['lage'] = undefined) {
-    this.LV = LV[level]; this.r = rng(seed ^ 0x51711e); mission.setup(this);
+    this.LV = LV[level]; this.folk = mission.folk ?? 'heg'; this.r = rng(seed ^ 0x51711e); mission.setup(this);
     for (const u of this.units) if (u.side === 'heg' && u.role === 'liegt' && armed(u) && u.mood === 'liegt') u.mood = u.role = 'wache';
     for (const u of this.units) this.crew(u);
     // Felder und Wolken treiben, eigener Zufall, damit die Einsätze sonst gleich bleiben
@@ -180,11 +182,18 @@ export class Sim {
   veiled(u: Unit): boolean { return !u.battle && this.units.some((q) => q.side === 'frei' && q.cls.id === 'frachter' && !q.dead && !q.gone && q.thr > 0.3 && dist(q, u) < 1500); }
   private near(u: Unit, thr: number): number { return SIGHT * (thr < 0.05 && !u.battle ? 0.42 : 1) * (0.7 + 0.3 * Math.min(1.5, u.cls.loud)); }
   /** Ring um ein eigenes Schiff: Wer darin ist und freie Sicht hat, bemerkt es */
-  seenR(u: Unit): number { return Math.max(this.near(u, u.thr), this.noise(u, u.thr) * this.LV.hear, u.scanLoud > 0 ? SCAN_R * Math.min(1, u.scanLoud / 3) : 0, u.bang > 0 ? 9000 * Math.min(1, u.bang / 1.5) : 0, u.flash > 0 ? 13000 * Math.min(1, u.flash / 2) : 0); }
+  seenR(u: Unit): number { return this.folk === 'heg' || this.folk === 'pirat' ? this.heardR(u) : this.folk === 'xenon' ? this.powerR(u, u.thr) : this.moveR(u, this.pace4(u)); }
+  /** Xenon bemerken Strom: Schilde, Geschütze und Scans. Den Antrieb bemerken sie erst aus der Nähe */
+  private powerR(u: Unit, thr: number): number { const S = this.storm > 0 ? 0.45 : 1; return Math.max(u.cls.loud * (900 + 2300 * thr + (u.battle ? 7600 : 0)) * S * this.LV.hear, SIGHT * 0.4, u.scanLoud > 0 ? SCAN_R * Math.min(1, u.scanLoud / 3) : 0, u.flash > 0 ? 13000 * Math.min(1, u.flash / 2) : 0); }
+  /** Kha’ak bemerken Bewegung, gemessen am Raum ringsum: Wer steht oder mit einem Feld treibt, ist für sie kaum da */
+  private moveR(u: Unit, v: number): number { return Math.max((650 + v * 56) * (0.8 + 0.2 * u.cls.loud) * (this.storm > 0 ? 0.45 : 1) * this.LV.hear, 600, u.flash > 0 ? 7000 * Math.min(1, u.flash / 2) : 0); }
+  /** Fahrt gegenüber dem Feld, in dem das Schiff steckt */
+  private pace4(u: Unit): number { const c = this.carry(u); return Math.hypot(u.vx - c.vx, u.vy - c.vy); }
+  private heardR(u: Unit): number { return Math.max(this.near(u, u.thr), this.noise(u, u.thr) * this.LV.hear, u.scanLoud > 0 ? SCAN_R * Math.min(1, u.scanLoud / 3) : 0, u.bang > 0 ? 9000 * Math.min(1, u.bang / 1.5) : 0, u.flash > 0 ? 13000 * Math.min(1, u.flash / 2) : 0); }
   /** Vorschau: so groß wird der Ring bei dieser Fahrstufe */
-  ringAt(u: Unit, l: Lever): number { return Math.max(this.near(u, THR[l]), this.noise(u, THR[l]) * this.LV.hear); }
+  ringAt(u: Unit, l: Lever): number { return this.folk === 'xenon' ? this.powerR(u, THR[l]) : this.folk === 'khaak' ? this.moveR(u, l ? this.vmax(u) * THR[l] : this.pace4(u)) : Math.max(this.near(u, THR[l]), this.noise(u, THR[l]) * this.LV.hear); }
   /** woran man gerade am leichtesten zu bemerken ist */
-  why(u: Unit): string { return u.flash > 0 ? 'das Mündungsfeuer' : u.scanLoud > 0 ? 'unseren Scan' : u.bang > 0 ? 'einen Felsen an unserem Rumpf' : u.battle && u.thr < 0.4 ? 'die Schilde und Geschütze unter Strom' : u.thr > 0.05 ? 'unseren Antrieb' : 'das Schiff selbst, wir sind zu nah'; }
+  why(u: Unit): string { return this.folk === 'khaak' ? (u.flash > 0 ? 'das Mündungsfeuer' : 'unsere Bewegung') : this.folk === 'xenon' && u.battle && u.flash <= 0 && u.scanLoud <= 0 ? 'die Schilde und Geschütze unter Strom' : u.flash > 0 ? 'das Mündungsfeuer' : u.scanLoud > 0 ? 'unseren Scan' : u.bang > 0 ? 'einen Felsen an unserem Rumpf' : u.battle && u.thr < 0.4 ? 'die Schilde und Geschütze unter Strom' : u.thr > 0.05 ? 'unseren Antrieb' : 'das Schiff selbst, wir sind zu nah'; }
   echoR(u: Unit): number { return PING_R * (u.thr < 0.05 && !u.battle ? COLD : 1) * (this.storm > 0 ? 0.5 : 1); }
   /** so weit bemerken wir von hier ein Schiff mit halber Fahrt (freier Raum) */
   listenR(u: Unit): number { return u.cls.ear ? 6900 * HEAR[u.lever] * (0.35 + 0.65 * u.cls.ear) * (this.storm > 0 ? 0.6 : 1) : SIGHT; }
@@ -479,7 +488,7 @@ export class Sim {
     left *= sec === 0 ? 0.78 : sec === 2 ? 1.35 : 1; const at4 = u.cls.at, aimed = !!aim && !!at4[aim] && this.r() < 0.55, keys = Object.keys(at4) as SysId[];
     if (aimed) { const L = u.cls.mods?.[aim!]?.map(([a, b]): [number, number] => [a, b]) ?? [at4[aim!]!], q = L[Math.floor(this.r() * L.length)]; su = q[0] - 0.5 + (this.r() - 0.5) * 0.06; sv = q[1] - 0.5 + (this.r() - 0.5) * 0.06; }
     const hit = aimed ? aim! : keys.length ? keys.reduce((b, k) => (Math.hypot(at4[k]![0] - 0.5 - su, at4[k]![1] - 0.5 - sv) < Math.hypot(at4[b]![0] - 0.5 - su, at4[b]![1] - 0.5 - sv) ? k : b)) : null, p = hit ? u.sys[hit] : null;
-    if (p && hit && !p.out) { const bite = left * (aimed ? 0.75 : 0.36); p.hp -= bite; if (hit === 'bug' && u.charge) u.charge.hurt += bite; if (p.hp <= 0) { p.hp = 0; p.out = true; this.events.push({ t: 'ausfall', id: u.id, sys: hit }); this.tear(u, hit); } }
+    if (p && hit && !p.out) { const bite = left * (aimed ? 0.75 : 0.36); p.hp -= bite; if (hit === 'bug' && u.charge && u.cls.folk !== 'xenon') u.charge.hurt += bite; if (p.hp <= 0) { p.hp = 0; p.out = true; this.events.push({ t: 'ausfall', id: u.id, sys: hit }); this.tear(u, hit); } }
     u.hull -= left * (aimed ? 0.75 : 1); if (u.charge && !u.volley && u.charge.hurt > (u.sys.bug?.max ?? 1e9) * 0.1) this.fizzle(u, true);
     this.events.push({ t: 'treffer', id: u.id, by, x: u.x + c * (-sv * S) - s * (su * S), y: u.y + s * (-sv * S) + c * (su * S), a: dir, dmg: left, shield: false, sec, u: 0.5 + su, v: 0.5 + sv, torp });
     if (u.cls.id === 'staffel') { const n = Math.max(0, Math.ceil((u.hull / u.hullMax) * 4)); if (n < u.n && n > 0) { u.n = n; u.torps = Math.min(u.torps, n); this.events.push({ t: 'bomber', id: u.id, n }); } }
@@ -503,9 +512,9 @@ export class Sim {
   private strike(u: Unit, aim: SysId | null): void { const s = aim && u.sys[aim] ? aim : u.sys.schild ? 'schild' : null, p = s ? u.sys[s]! : null; u.alerted = true; u.shock = SHOCK; if (p) { p.hp = 0; p.out = true; if (s) this.tear(u, s); } if (armed(u)) { u.battle = true; u.boost = true; } this.events.push({ t: 'ueberrascht', id: u.id, sys: s }); }
   /** angeschlagene Gegner geben auf oder fliehen; was genau, bestimmt die Klasse */
   private breaks(u: Unit): void {
-    if (u.side !== 'heg' || u.beaten || u.cls.id === 'staffel' || u.cls.id === 'boje' || u.cls.id === 'depot' || u.tag.includes('stur') || u.tag === 'senk') return; const h = u.hull / u.hullMax;
+    if (u.cls.folk === 'xenon' || u.cls.folk === 'khaak') return; if (u.side !== 'heg' || u.beaten || u.cls.id === 'staffel' || u.cls.id === 'boje' || u.cls.id === 'depot' || u.tag.includes('stur') || u.tag === 'senk') return; const h = u.hull / u.hullMax;
     if (u.cls.id === 'versorger') { if (h < 0.42 || (u.sys.antrieb?.out && h < 0.8)) this.yield4(u); return; }
-    const run = u.habit === 'abstand' ? 0.45 : u.habit === 'draengt' ? 0.15 : 0.24; if ((h < 0.24 && u.sys.antrieb?.out) || h < 0.13) this.yield4(u); else if (h < run && u.mood !== 'flucht') { u.mood = 'flucht'; u.t = 0; this.events.push({ t: 'flucht', id: u.id }); }
+    const run = u.cls.folk === 'pirat' ? 0.4 : u.habit === 'abstand' ? 0.45 : u.habit === 'draengt' ? 0.15 : 0.24; if ((h < 0.24 && u.sys.antrieb?.out) || h < 0.13) this.yield4(u); else if (h < run && u.mood !== 'flucht') { u.mood = 'flucht'; u.t = 0; this.events.push({ t: 'flucht', id: u.id }); }
   }
   private yield4(u: Unit): void { u.beaten = 'ergeben'; u.mood = 'ergeben'; u.lever = 0; u.battle = false; u.to = null; this.events.push({ t: 'ergeben', id: u.id }); }
   kill(u: Unit, by: number | null): void { if (u.dead) return; u.dead = true; u.hull = 0; u.beaten = 'zerstört'; u.vx *= 0.6; u.vy *= 0.6; if (u.side === 'own' && u.cls.id !== 'koeder') this.losses++; void by; this.events.push({ t: 'tot', id: u.id, x: u.x, y: u.y }); }
@@ -534,7 +543,7 @@ export class Sim {
     for (const q of this.units) {
       if (q.side !== 'heg' || q.dead || q.gone || q.beaten || !q.cls.ear) continue; const keen = this.regie.ear(q);
       for (const p of P) {
-        const d = this.way(q, p), was = q.aw.get(p.id) ?? 0, R = Math.max(this.seenR(p) * q.cls.ear * keen * (q.mood === 'tankt' || q.mood === 'dock' ? 0.75 : 1), p.flash > 0 ? 13000 : 0, was >= 1 && q.ready >= 1 && p.cls.id !== 'koeder' ? this.reach(q) * 1.12 : 0) * (was >= 1 ? 1.2 : 1), h = d < R;
+        const d = this.way(q, p), was = q.aw.get(p.id) ?? 0, R = Math.max(this.seenR(p) * q.cls.ear * keen * (q.mood === 'tankt' || q.mood === 'dock' ? 0.75 : 1), p.flash > 0 && this.folk !== 'khaak' ? 13000 : 0, was >= 1 && q.ready >= 1 && p.cls.id !== 'koeder' ? this.reach(q) * 1.12 : 0) * (was >= 1 ? 1.2 : 1), h = d < R;
         const a = clamp(was + (h ? 0.09 + 0.5 * (1 - d / R) : was >= 1 ? -0.09 : -0.05) * (p.flash > 0 && h ? 4 : 1) * dt, 0, 1); q.aw.set(p.id, a); if (h) q.hears.add(p.id); else q.hears.delete(p.id);
         if (was < 0.4 && a >= 0.4 && !this.tracks.has(p.id) && p.cls.id !== 'koeder' && p.flash <= 0 && armed(q)) this.events.push({ t: 'aufmerksam', id: q.id, of: p.id, why: this.why(p) });
         if (a >= 1 && h) this.raise(q, p, this.why(p));
@@ -570,9 +579,9 @@ export class Sim {
     const E: [number, number, number, number][] = [...this.own.map((p): [number, number, number, number] => [p.x, p.y, HEAR[p.lever] * (0.35 + 0.65 * p.cls.ear) * (p.cls.ear ? 1 : 0), p.battle && p.ready >= 1 ? this.reach(p) * 1.12 : 0]), ...this.probes.map((z): [number, number, number, number] => [z.x, z.y, 1.35, 0])];
     for (const q of this.units) {
       if (q.side === 'own' || q.cls.id === 'tor') continue; const c = this.contacts.get(q.id); if (q.gone) { if (c && this.t - c.at > 40) this.contacts.delete(q.id); continue; }
-      const R = Math.max(q.dead ? 9000 : q.cls.id === 'wrack' ? 4600 : q.cls.id === 'boje' || q.cls.id === 'depot' ? 11000 * q.cls.loud : this.noise(q, q.thr) * (q.cls.id === 'versorger' ? 2.1 : 1.3), q.scanLoud > 0 ? 15000 : 0, q.mood === 'tankt' ? 10000 : 0, q.flash > 0 ? BEEP_R : 0, q.beaten === 'ergeben' ? 12000 : 0);
+      const R = Math.max(q.dead ? 9000 : q.cls.id === 'wrack' ? 4600 : q.cls.id === 'boje' || q.cls.id === 'depot' || q.cls.id === 'brut' ? 11000 * q.cls.loud : this.noise(q, q.thr) * (q.cls.id === 'versorger' ? 2.1 : 1.3), q.scanLoud > 0 ? 15000 : 0, q.mood === 'tankt' ? 10000 : 0, q.flash > 0 ? BEEP_R : 0, q.beaten === 'ergeben' ? 12000 : 0);
       // ein erkanntes Schiff, das still liegt, verliert man nicht wieder aus den Augen
-      const still = !!c && c.k >= 3 && speedOf(q) < 8; let s = 0, eye = false, near = 1e9; for (const [x, y, hear, fc] of E) { const o = { x, y }, d = this.way(q, o); if (d === Infinity) continue; near = Math.min(near, d); s = Math.max(s, (R * hear * (this.storm > 0 ? 0.6 : 1)) / Math.max(1, d)); if (still && d < 11000 && hear > 0) s = Math.max(s, 3.2); if (d < fc && c && c.k >= 2) s = Math.max(s, 2.7); if (d < SIGHT * 1.35 && hear > 0) eye = true; } if (eye) s = Math.max(s, 3.4); if (s < 1) continue;
+      const still = !!c && c.k >= 3 && speedOf(q) < 8; let s = 0, eye = false, near = 1e9; for (const [x, y, hear, fc] of E) { const o = { x, y }, d = this.way(q, o); if (d === Infinity) continue; near = Math.min(near, d); s = Math.max(s, (R * hear * (this.storm > 0 ? 0.6 : 1)) / Math.max(1, d)); if (still && d < 11000 && hear > 0) s = Math.max(s, 3.2); if (d < fc && c && c.k >= 2) s = Math.max(s, 2.7); if ((q.cls.id === 'wrack' ? dist(q, o) : d) < SIGHT * 1.35 && hear > 0) eye = true; } if (eye) s = Math.max(s, 3.4); if (s < 1) continue;
       const cap = q.guise && near > 3600 ? Math.min(2, s < 1.35 ? 1 : 2) : s < 1.35 ? 1 : s < 1.8 ? 2 : s < 2.6 ? 3 : 4, k = Math.max(c?.k ?? 0, Math.min(cap, Math.max(1, (c?.k ?? 0.98) + dt * 0.18 * Math.min(3, s)))), err = clamp(3600 / (s * s) - (q.flash > 0 ? 700 : 330), 0, 3200), e0 = c ? Math.max(err, c.err - dt * 460) : Math.max(err, 1600);
       if (c) { const go = Math.min(1, dt * (e0 < 200 ? 2.5 : 0.35)); c.x += (q.x - c.x) * go; c.y += (q.y - c.y) * go; c.err = e0; if (e0 < 60) { c.x = q.x; c.y = q.y; } } this.learn(q, k, c ? 1e9 : e0);
     }
@@ -587,7 +596,7 @@ export class Sim {
   /** zurück zur eigentlichen Aufgabe */
   private resume(q: Unit): void { q.battle = false; q.target = null; q.aim = null; this.go(q, q.role, q.role === 'runde' ? q.loop[q.leg] ?? null : q.role === 'faehrt' ? q.loop[0] ?? null : null, q.role === 'runde' ? 2 : q.role === 'faehrt' ? 2 : 0); }
   private think(q: Unit, dt: number): void {
-    const id = q.cls.id; if (id === 'boje' || id === 'depot') { q.battle = id === 'depot' && !!this.fresh(q, 6, 16000); if (q.battle) { q.target = this.fresh(q, 6, 16000)!.id; if (q.ready >= 1) q.boost = false; } this.scanning(q, dt, 1); return; }
+    if (q.cls.id === 'kristall') this.hopping(q, dt); const id = q.cls.id; if (id === 'brut') { const F = this.fresh(q, 8, 12000); q.battle = !!F; q.target = F?.id ?? null; q.mood = F ? 'kampf' : 'liegt'; return; } if (id === 'boje' || id === 'depot') { q.battle = id === 'depot' && !!this.fresh(q, 6, 16000); if (q.battle) { q.target = this.fresh(q, 6, 16000)!.id; if (q.ready >= 1) q.boost = false; } this.scanning(q, dt, 1); return; }
     if (id === 'staffel') { this.squadron(q); return; }
     const near = q.to ? dist(q, q.to) < 320 : true;
     if (q.mood === 'flucht') { if (!q.to || q.t < 0.1) { const a = Math.atan2(q.y, q.x) + (this.r() - 0.5) * 0.5; q.to = { x: Math.cos(a) * this.H * 1.7, y: Math.sin(a) * this.H * 1.7 }; } q.lever = 3; q.man = 'kurs'; q.energy = 'antrieb'; q.battle = armed(q); const f = this.fresh(q, 6, 9000); q.target = f?.id ?? null; if (Math.max(Math.abs(q.x), Math.abs(q.y)) > this.H * 1.04) { q.gone = true; q.beaten = 'entkommen'; this.events.push({ t: 'weg', id: q.id }); } return; }
@@ -600,14 +609,14 @@ export class Sim {
     const help = this.level === 1 ? 0.55 : this.level === 2 ? 0.75 : 1, far = (q.role === 'folgt' ? 13000 : q.role === 'dock' ? 15000 : 18000) * help, F = this.fresh(q, 12, far);
     if (F) { if (q.mood !== 'kampf') { if (q.habit && !q.greeted) { q.greeted = true; this.events.push({ t: 'gruss', id: q.id }); } q.mood = 'kampf'; q.t = 0; q.battle = true; q.boost = true; if (this.LV.skill < 1.2) q.aim = this.r() < 0.5 ? 'schild' : 'antrieb'; } this.fight(q, F, dt); }
     else if (q.mood === 'kampf') { const k = this.latest(); this.go(q, 'sucht', k && q.habit !== 'lauert' ? this.hunt(q, k) : null, q.habit === 'lauert' ? 0 : 2); q.target = null; q.battle = true; if (q.habit === 'lauert') this.show4(q); if (q.habit === 'taeuscht') this.lure4(q); }
-    else if (q.mood === 'sucht') { const k = this.latest(); if (!k || this.t - k.t > (q.role === 'folgt' ? 45 : 100) * help) { this.resume(q); this.events.push({ t: 'ruhig', id: q.id }); } else if (q.habit === 'lauert' && q.t < 75) { q.lever = 0; q.to = null; return; } else if (near) q.to = this.hunt(q, k); q.lever = q.cls.id === 'wachboot' ? 3 : 2; }
+    else if (q.mood === 'sucht') { const k = this.latest(); if (!k || this.t - k.t > (q.cls.folk === 'xenon' ? 22 : q.role === 'folgt' ? 45 : 100) * help) { this.resume(q); this.events.push({ t: 'ruhig', id: q.id }); } else if (q.habit === 'lauert' && q.t < 75) { q.lever = 0; q.to = null; return; } else if (near) q.to = this.hunt(q, k); q.lever = q.cls.id === 'wachboot' ? 3 : 2; }
     else { const k = this.latest(), A = Math.max(0, ...q.aw.values()); if (k && this.t - k.t < 30 && dist(q, k) < far && q.role !== 'folgt') { this.go(q, 'sucht', this.hunt(q, k), 2); q.battle = true; q.boost = true; }
       else if (q.mood === 'horcht') { if (q.t > 14 && A < 0.3) this.resume(q); }
       else if (A > 0.4 && (q.mood === 'runde' || q.mood === 'wache')) { const p = [...q.aw].sort((a, b) => b[1] - a[1])[0], u = this.get(p[0]); this.go(q, 'horcht', null, 0); if (u) q.ang = wrap(q.ang + clamp(wrap(Math.atan2(u.y - q.y, u.x - q.x) - q.ang), -0.3, 0.3)); }
       else if (q.mood === 'runde') { if (near && q.loop.length) q.leg = (q.leg + 1) % q.loop.length; q.to = q.loop[q.leg] ?? null; q.lever = 2; }
       else if (q.mood === 'folgt') { const L = this.get(q.leader); if (!L || L.dead || L.gone || L.beaten) { const N = this.units.find((u) => u.side === 'heg' && u.cls.id === 'versorger' && !u.dead && !u.gone && !u.beaten); if (N) q.leader = N.id; else { q.role = 'runde'; q.loop = [{ x: q.x, y: q.y }, { x: 0, y: 0 }]; this.go(q, 'runde', q.loop[1], 2); } } else { const c = Math.cos(L.ang), s = Math.sin(L.ang); q.to = { x: L.x + L.vx * 14 + c * q.slot.x - s * q.slot.y, y: L.y + L.vy * 14 + s * q.slot.x + c * q.slot.y }; q.lever = dist(q, q.to) > 900 ? 3 : 2; } }
       else if (q.mood === 'faehrt') { if (near) { q.leg++; q.to = q.loop[q.leg] ?? null; if (!q.to && q.loop.length) { q.gone = true; q.beaten = 'entkommen'; this.events.push({ t: 'weg', id: q.id }); } } } }
-    if (q.habit === 'scannt') { this.scanning(q, dt, this.LV.ping / 32); if (q.scanLoud > 6.9) this.show4(q); } else if (q.cls.id === 'wachboot' || q.mood === 'sucht') this.scanning(q, dt, q.mood === 'sucht' || q.mood === 'kampf' ? 2 : 1);
+    if (q.habit === 'scannt') { this.scanning(q, dt, this.LV.ping / 32); if (q.scanLoud > 6.9) this.show4(q); } else if (q.cls.id === 'wachboot' || (q.mood === 'sucht' && !q.cls.folk)) this.scanning(q, dt, q.mood === 'sucht' || q.mood === 'kampf' ? 2 : 1);
   }
   private latest(): Track | null { let b: Track | null = null; for (const k of this.tracks.values()) if (!b || k.t > b.t) b = k; return b; }
   private scanning(q: Unit, dt: number, k: number): void { q.ping -= dt * k; if (q.ping <= 0) { q.ping = this.LV.ping * (q.cls.id === 'boje' ? 0.7 : 1); q.scanLoud = 7; this.waves.push({ x: q.x, y: q.y, r: 0, max: PING_R * (q.cls.id === 'boje' ? 1.3 : 1), own: false, by: q.id, done: new Set() }); } }
@@ -647,8 +656,13 @@ export class Sim {
     else if (C && !C.dead && !C.beaten) { q.mood = 'zurueck'; q.to = { x: C.x, y: C.y }; if (dist(q, C) < 900) { q.t = q.home === C.id && q.mood === 'zurueck' ? q.t : 0; if (q.torpCd <= 0) { q.torps = q.n; q.torpCd = 40; } } }
     else { const a = Math.atan2(q.y, q.x); q.to = { x: Math.cos(a) * this.H * 1.6, y: Math.sin(a) * this.H * 1.6 }; if (Math.max(Math.abs(q.x), Math.abs(q.y)) > this.H * 1.02) { q.gone = true; q.beaten = 'entkommen'; } }
   }
+  /** Kha’ak springen: erst flimmert die Stelle hinter unserem Heck, zweieinhalb Sekunden später sind sie dort */
+  private hopping(q: Unit, dt: number): void {
+    q.hopCd = Math.max(0, (q.hopCd ?? 9) - dt); if (q.hop) { q.hop.t -= dt; if (q.hop.t <= 0) { const a = { x: q.x, y: q.y }, T = this.get(q.target); q.x = q.hop.x; q.y = q.hop.y; q.hop = null; q.vx = q.vy = 0; if (T) q.ang = Math.atan2(T.y - q.y, T.x - q.x); this.learn(q, 3, 0); this.events.push({ t: 'kasprung', id: q.id, a, b: { x: q.x, y: q.y } }); } return; }
+    const T = this.get(q.target); if (q.mood !== 'kampf' || !T || q.hopCd > 0 || q.charge) return; const hurt = q.shield.reduce((a, b) => a + b, 0) < q.shMax * 1.2, far = dist(q, T) > 5200; if (!hurt && !far) return; const a = T.ang + Math.PI + (this.r() - 0.5) * 0.7, p = { x: clamp(T.x + Math.cos(a) * 2100, -this.H, this.H), y: clamp(T.y + Math.sin(a) * 2100, -this.H, this.H) }; this.clear(p, 500); q.hop = { ...p, t: 2.5 }; q.hopCd = 26; this.events.push({ t: 'flimmer', id: q.id, ...p });
+  }
   /** Staffel startet von ihrem Träger */
-  launch(C: Unit, name: string): Unit { const q = this.add('staffel', 'heg', name, C.x, C.y, { ang: C.ang, home: C.id, mood: 'anflug', role: 'anflug', battle: true, ready: 1, fem: true }); this.events.push({ t: 'start', id: q.id }); return q; }
+  launch(C: Unit, name: string): Unit { const o = C.cls.folk === 'khaak' ? SWARM : C.cls.folk === 'pirat' ? WING : null, q = this.add('staffel', 'heg', name, C.x, C.y, { ...(o ? { cls: { ...CLASSES.staffel, ...o } } : {}), ang: C.ang, home: C.id, mood: 'anflug', role: 'anflug', battle: true, ready: 1, fem: true }); this.events.push({ t: 'start', id: q.id }); return q; }
 }
 /** Länge der Strecke eines Strahls durch einen Kreis */
 function chord(a: P2, ux: number, uy: number, d: number, z: P2 & { r: number }): number { const t = (z.x - a.x) * ux + (z.y - a.y) * uy, h2 = z.r * z.r - ((z.x - a.x) ** 2 + (z.y - a.y) ** 2 - t * t); if (h2 <= 0) return 0; const h = Math.sqrt(h2); return Math.max(0, Math.min(d, t + h) - Math.max(0, t - h)); }
