@@ -154,6 +154,12 @@ precision highp float; in vec2 vU; out vec4 o; uniform sampler2D uNoise; uniform
 void main(){ vec2 u=vU*2.-1.; float n=texture(uNoise,u*.21+uS4.x).r-.5, m=texture(uNoise,u*.55+uS4.x+.4).r-.5; float r=length(u)*(1.+n*1.1+m*.5); float hole=smoothstep(.3,.17,r)*uS4.y; float soot=smoothstep(1.,.12,r)*(.5+n)*uS4.z; float ray=sqr(max(0.,texture(uNoise,vec2(atan(u.y,u.x)*.159*3.+uS4.x,.2)).g-.45))*2.2*smoothstep(1.,.3,length(u)); soot+=ray*uS4.z; float cr=pow(texture(uNoise,u*.8+uS4.x+.2).g,3.); float heat=(smoothstep(.4,.24,r)*smoothstep(.08,.22,r)*(.55+m)+cr*smoothstep(.75,.2,r)*.9)*uS4.w; o=vec4(hole,clamp(soot,0.,.9),heat,1.)*1.; }`;
 
 /** Teilchen: Glühen 0, Feuer 1, Rauch 2, Funke 3, Ring 4, Düse 5, Geschoss 6, Splitter 7, Blitzstern 8, Welle 9 */
+/** beleuchteter Bereich unserer Empfänger: Dreiecke in Metern, v = Helligkeit */
+export const MASK_VS = `#version 300 es
+in vec2 aP; in float aA; ${CAM} out float vA;
+void main(){ gl_Position=scr((aP-uCam)*uZ+uMid); vA=aA; }`;
+export const MASK_FS = `#version 300 es
+precision highp float; in float vA; out vec4 o; void main(){ o=vec4(vA*vA*(3.-2.*vA)); }`;
 export const FX_VS = `#version 300 es
 in vec2 aP; in vec4 aA; in vec4 aB; in vec4 aC; ${CAM} uniform float uMin; out vec2 vP; flat out vec4 vC; flat out vec4 vK; flat out float vS;
 void main(){ float c=cos(aB.x),s=sin(aB.x); vec2 S=max(aA.zw*uZ,vec2(aB.y<.5||aB.y>2.5&&aB.y<3.5||aB.y>5.5&&aB.y<6.5?uMin:.5)); vec2 q=aP*S; vec2 r=vec2(c*q.x-s*q.y,s*q.x+c*q.y); gl_Position=scr((aA.xy-uCam)*uZ+uMid+r); vP=aP; vC=aC; vK=aB; vS=S.x; }`;
@@ -181,9 +187,14 @@ precision highp float; in vec2 vU; out vec4 o; uniform sampler2D uTex; uniform v
 void main(){ vec3 c=texture(uTex,vU).rgb*4.; for(int i=0;i<4;i++){ vec2 d=i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1); c+=texture(uTex,vU+d*uPx).rgb*2.; vec2 e=i==0?vec2(1,1):i==1?vec2(-1,1):i==2?vec2(1,-1):vec2(-1,-1); c+=texture(uTex,vU+e*uPx).rgb; } o=vec4(c/16.*uK,1.); }`;
 /** fertiges Bild: Leuchten, Tonwerte, Randabdunklung, Korn; uScope: Fernrohrbild mit Rauschen nach Wissensstand */
 export const FINAL_FS = `#version 300 es
-precision highp float; in vec2 vU; out vec4 o; uniform sampler2D uTex,uBloom,uNoise; uniform vec2 uRes; uniform float uT,uGlow,uVig,uScope,uBad,uHurt,uHit; uniform vec3 uLift,uGain;
+precision highp float; in vec2 vU; out vec4 o; uniform sampler2D uTex,uBloom,uNoise; uniform vec2 uRes; uniform float uT,uGlow,uVig,uScope,uBad,uHurt,uHit,uSeeK,uStorm; uniform vec2 uHatch; uniform sampler2D uSee; uniform vec3 uLift,uGain;
 vec3 tone(vec3 x){ x=max(x,0.); return (x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); }
 void main(){ vec2 u=vU; float b=uBad; if(uScope>.5){ float ln=floor(u.y*uRes.y/3.); float j=texture(uNoise,vec2(ln*.013,uT*.7)).r-.5; u.x+=j*b*.09+step(.985,fract(sin(floor(uT*6.)*12.9+ln*.02)*43.7))*b*.05; float px=mix(1.,18.,smoothstep(.3,1.,b)); if(b>.32) u=(floor(u*uRes/px)+.5)*px/uRes; }
- vec2 ca=(u-.5)*(uHit*.012+(uScope>.5?b*.012:.0008)); vec3 c=vec3(texture(uTex,u+ca).r,texture(uTex,u).g,texture(uTex,u-ca).b)+texture(uBloom,u).rgb*uGlow; vec2 d=vU-.5; c*=1.-uVig*smoothstep(.2,1.,dot(d,d)*2.1); c=tone(c*.86)*uGain+uLift*(1.-smoothstep(0.,.5,c));
+ vec2 ca=(u-.5)*(uHit*.012+(uScope>.5?b*.012:.0008)); vec3 c=vec3(texture(uTex,u+ca).r,texture(uTex,u).g,texture(uTex,u-ca).b)+texture(uBloom,u).rgb*uGlow; vec2 d=vU-.5;
+ // Sonnensturm: Teilchen ziehen in Bahnen durchs Bild, alles flimmert warm
+ if(uStorm>.01){ vec2 w=vU*vec2(uRes.x/uRes.y,1.); vec2 s=vec2(w.x*.8+w.y*.6,w.y*.8-w.x*.6); float a=texture(uNoise,vec2(s.x*.22-uT*.55,s.y*5.)).r, e=texture(uNoise,vec2(s.x*.05-uT*.12,s.y*.35)).g; float k=pow(max(0.,a*1.35-.42),3.)*2.6*(.35+e)+max(0.,e-.35)*.22; c+=vec3(1.,.58,.24)*k*uStorm*.55; c*=1.+.05*uStorm*sin(uT*31.)*e; }
+ // wohin unsere Empfänger nicht reichen, liegt die Karte im Dunkeln: hinter Monden, Feldern und Wolken fällt ein Schatten
+ // (rot: erreicht, grün: ohne Hindernis erreichbar; der Unterschied ist der Schatten und bekommt eine feine Schraffur)
+ if(uSeeK>0.){ vec2 q=texture(uSee,vU).rg; float m=q.r, w=clamp(q.g-q.r,0.,1.); float l=dot(c,vec3(.3,.55,.15)); vec3 dk=mix(c,vec3(l)*vec3(.72,.92,1.2),.6)*.36; float h=abs(fract((gl_FragCoord.x-gl_FragCoord.y+uHatch.x)/uHatch.y)-.5)*uHatch.y; dk=mix(dk,dk*.42+vec3(.012,.028,.04)+vec3(.05,.1,.13)*(1.-smoothstep(.4,1.5,h)),w); c=mix(c,mix(dk,c*1.14+vec3(.004,.008,.01),m),uSeeK); } c*=1.-uVig*smoothstep(.2,1.,dot(d,d)*2.1); c=tone(c*.86)*uGain+uLift*(1.-smoothstep(0.,.5,c));
  float n=fract(sin(dot(gl_FragCoord.xy+fract(uT)*61.,vec2(12.9898,78.233)))*43758.5453); c+=(n-.5)*.016; c+=vec3(.5,.02,.03)*uHurt*smoothstep(.12,.62,dot(d,d));
  if(uScope>.5){ float l=dot(c,vec3(.3,.55,.15)); c=mix(c,vec3(.45,.95,1.)*(l*1.25+.02),.25+.55*b); c+=(n-.5)*(.05+b*.42); c*=.93+.07*sin(gl_FragCoord.y*1.6); c*=1.-.5*smoothstep(.16,.5,dot(d,d)); } o=vec4(c,1.); }`;

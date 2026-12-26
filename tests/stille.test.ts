@@ -9,7 +9,7 @@ const make = (id: MissionId = 'versorger', squad: OwnId[] = ['sturmfregatte'], l
 const run = (s: Sim, sec: number, each?: () => void): SEvent[] => { const E: SEvent[] = [], T = s.t + sec; while (s.t < T && !s.outcome) { if (s.question) s.answer(0); each?.(); s.update(0.05); E.push(...s.events.splice(0)); } return E; };
 /** Gegner allein im Raum, mit genauem Wissen über ihn */
 function duel(squad: OwnId[], foe: 'korvette' | 'fregatte' | 'zerstoerer', d: number, level: Level = 2, seed = 5): { s: Sim; F: Unit } {
-  const s = make('jagd', squad, level, seed); s.units = s.units.filter((u) => u.side === 'own'); s.zones = []; s.tracks.clear(); s.contacts.clear(); s.flags = { n: 9 };
+  const s = make('jagd', squad, level, seed); s.units = s.units.filter((u) => u.side === 'own'); s.zones = []; s.tracks.clear(); s.contacts.clear(); s.regie.finds = []; s.flags = { n: 9 };
   s.own.forEach((u, i) => { u.x = 0; u.y = i * 1500; u.ang = 0; }); const F = s.add(foe, 'heg', 'Prüfling', d, 0, { role: 'wache', ang: Math.PI, tag: 'ziel stur' }); s.learn(F, 4, 0); return { s, F };
 }
 
@@ -29,7 +29,7 @@ describe('Stille Fahrt: Aufbau', () => {
 describe('Stille Fahrt: bemerken und lauschen', () => {
   it('schnellere Fahrt, Gefechtsbereitschaft und Schüsse vergrößern das Signal, Felder verkleinern es', () => {
     const s = make(), u = s.own[0]; s.zones = []; expect(s.ringAt(u, 0)).toBeLessThan(s.ringAt(u, 1)); expect(s.ringAt(u, 1)).toBeLessThan(s.ringAt(u, 2)); expect(s.ringAt(u, 2)).toBeLessThan(s.ringAt(u, 3));
-    const calm = s.ringAt(u, 1); u.battle = true; expect(s.ringAt(u, 1)).toBeGreaterThan(calm); u.battle = false; s.zone('feld', u.x, u.y, 3000); expect(s.ringAt(u, 3)).toBeLessThan(s.ringAt({ ...u, x: u.x + 9000 } as Unit, 3) * 0.6);
+    const calm = s.ringAt(u, 1); u.battle = true; expect(s.ringAt(u, 1)).toBeGreaterThan(calm); u.battle = false; const R = s.ringAt(u, 3); s.zone('feld', u.x, u.y, 3000); expect(s.mean(u, R)).toBeLessThan(R * 0.7); s.zones = []; s.t++; s.zone('feld', u.x + 3000, u.y, 1500); expect(s.ray(u, 0, R)).toBeLessThan(R * 0.75); expect(s.ray(u, Math.PI, R)).toBe(R);
     u.flash = 4; expect(s.seenR(u)).toBeGreaterThan(12000);
   });
   it('ein Scan zeigt alles im Umkreis, verrät aber den Absender', () => {

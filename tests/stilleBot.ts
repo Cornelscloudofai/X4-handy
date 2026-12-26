@@ -9,10 +9,18 @@ const prey = (s: Sim): Unit[] => {
   const F = s.foes.filter((q) => (s.contacts.get(q.id)?.k ?? 0) >= 1), id = s.mission.id, big = (q: Unit): boolean => q.cls.id === 'zerstoerer' || q.cls.id === 'fregatte' || q.cls.id === 'korvette';
   if (id === 'horchposten') return F.filter((q) => q.tag === 'posten'); if (id === 'versorger') return F.filter((q) => q.tag === 'senk'); if (id === 'geleitzug') return F.filter((q) => q.cls.id === 'versorger'); if (id === 'urmeter') return F.filter((q) => q.name === 'Urmeter'); if (id === 'jagd') return F.filter(big); return [];
 };
+/** nutzt, was die Kampfregeln hergeben: Schild bündeln, ausweichen, Energie nach Lage, schwere Salve auf offene Seiten, ans Heck großer Schiffe */
+export function wise(s: Sim, u: Unit): void {
+  const S = new Set(s.foes.filter((q) => armed(q) && dist(q, u) < 9500 && (s.contacts.get(q.id)?.k ?? 0) >= 1).map((q) => secOf(u, q.x, q.y))), goal = S.size === 1 ? [...S][0] : null; if (u.foc !== goal && !u.over) s.bundle([u], goal ?? u.foc);
+  if (s.aimed(u)?.charge?.at) s.evade([u]); u.focus = u.fires > 1 ? 'feuer' : null; const T = s.get(u.target); if (!T) return;
+  const all = u.shield.reduce((a, b) => a + b, 0) / u.shMax / 4, sec = secOf(T, u.x, u.y), open = T.over > 0 || (T.foc == null ? T.shield[sec] < T.shMax * 0.1 : T.foc !== sec);
+  u.energy = all < 0.3 ? 'schild' : 'waffe'; if (T.over > 9 && s.canLoad(u) && u.bow.cd < 3) s.load([u]); if (s.canTorp(u) && open) s.torpedo(u);
+  if (u.hull < u.hullMax * 0.3 && s.own.filter(armed).length > 1 && u.man !== 'ab') s.manoeuvre([u], 'ab');
+}
 /** ein Zug: Befehle geben */
 export function command(s: Sim, rush = false, smart = false): void {
   if (s.question) { s.answer(0); return; }
-  if (smart) for (const u of s.own) { const T = s.get(u.target); if (!armed(u) || !u.battle || !T) continue; const f = u.shield.map((v) => v / u.shMax), a = Math.atan2(T.y - u.y, T.x - u.x), front = f[secOf(u, T.x, T.y)]; void a; u.energy = front < 0.3 ? 'schild' : 'waffe'; u.dist = u.cls.pref * (front < 0.15 && s.losses === 0 ? 1.35 : 0.95); if (T.sys.schild && !T.sys.schild.out && T.cls.L > 700) u.aim = 'schild'; else u.aim = null; u.focus = u.fires > 1 ? 'feuer' : null; if (u.hull < u.hullMax * 0.35 && s.own.filter(armed).length > 1) u.man = 'ab'; if (s.canTorp(u) && Math.min(...T.shield) < T.shMax * 0.3) s.torpedo(u); }
+  if (smart) for (const u of s.own) if (armed(u) && u.battle) wise(s, u);
   const O = s.own.filter(armed); if (!O.length) return; const c = mid(O), id = s.mission.id, near = (q: Unit): number => { const k = s.contacts.get(q.id)!; return dist(c, k); };
   const shooters = s.foes.filter((q) => armed(q) && q.mood === 'kampf' && (s.contacts.get(q.id)?.k ?? 0) >= 2).sort((a, b) => near(a) - near(b));
   const goTo = (q: P2, l: 1 | 2 | 3): void => { const g = O[0].to; if (!g || dist(g, q) > 1200) s.course(O, q.x, q.y); s.setLever(O, l); };

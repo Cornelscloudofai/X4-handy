@@ -10,7 +10,7 @@ export type SkyId = 'eis' | 'mond' | 'riese' | 'schleier' | 'glut' | 'ring' | 't
 /** Satz einer Besprechung: wer spricht, mit welchem Bild (src/assets/story, ohne Endung) */
 export interface Line { who: Who; pic?: string; text: string }
 export interface MissionDef {
-  id: MissionId; nr: number; name: string; place: string; /** so viele eigene Schiffe höchstens */ ships: 1 | 2 | 3; sky: SkyId; minutes: number; /** eine Zeile in der Liste */ teaser: string; goal: string;
+  id: MissionId; nr: number; name: string; place: string; /** so viele eigene Schiffe höchstens */ ships: 1 | 2 | 3; sky: SkyId; minutes: number; /** Fundstellen schon zu Beginn; bis zu dieser Zeit (s) keine weiteren Ereignisse */ finds: number; quiet: number; /** eine Zeile in der Liste */ teaser: string; goal: string;
   brief: Line[]; win: Line[]; lose: Line[]; tips: string[]; stars: [string, string, string]; /** Bedingungen für den 2. und 3. Stern */ rate: (s: Sim) => [boolean, boolean];
   /** Einführung: Schritte, die nacheinander als eine Zeile erscheinen */ guide?: { text: string; ok: (s: Sim) => boolean }[];
   /** Wege, wie der Einsatz scheitern kann, in einem Satz */ fails: Record<string, string>; setup: (s: Sim) => void; tick: (s: Sim, dt: number) => void;
@@ -32,7 +32,7 @@ const hullOf = (s: Sim): number => { const L = s.units.filter((u) => u.side === 
 const lead = (s: Sim): Unit => s.own[0] ?? s.units[0];
 
 const HORCH: MissionDef = {
-  id: 'horchposten', nr: 1, name: 'Horchposten', place: 'Eisfelder im Schweigenden Band', ships: 1, sky: 'eis', minutes: 6, goal: 'Den Horchposten zerstören und unbemerkt verschwinden',
+  id: 'horchposten', nr: 1, name: 'Horchposten', place: 'Eisfelder im Schweigenden Band', ships: 1, sky: 'eis', minutes: 6, finds: 1, quiet: 70, goal: 'Den Horchposten zerstören und unbemerkt verschwinden',
   teaser: 'Einführung. Ein unbemannter Posten fängt jedes Signal im Umkreis auf. Schleiche dich an und schalte ihn aus.',
   brief: [
     { who: 'tevka', text: 'Ich habe ihn gefunden. Ein Horchposten der Hegemonie, 130 Meter, keine Besatzung, mitten im Eis. Er meldet jeden Antrieb, der im Schweigenden Band anspringt.' },
@@ -67,7 +67,7 @@ const HORCH: MissionDef = {
 };
 
 const VERSORGER: MissionDef = {
-  id: 'versorger', nr: 2, name: 'Der Versorger', place: 'Beim toten Mond Karg', ships: 1, sky: 'mond', minutes: 9, goal: 'Die Fregatte Senkblei besiegen, bevor sie aufgetankt abfährt',
+  id: 'versorger', nr: 2, name: 'Der Versorger', place: 'Beim toten Mond Karg', ships: 1, sky: 'mond', minutes: 9, finds: 2, quiet: 30, goal: 'Die Fregatte Senkblei besiegen, bevor sie aufgetankt abfährt',
   teaser: 'Die Fregatte Senkblei wartet mit kaltem Antrieb auf Treibstoff. Ihr Versorger sendet ein starkes Signal. Folge ihm, er führt dich zu ihr.',
   brief: [
     { who: 'kerra', pic: 'kerra-nachdenklich', text: 'Die Senkblei. 420 Meter, zwei schwere Bugkanonen, sechs Geschütztürme. Sie hat letzten Monat zwei Frachter der Familie Tkr gekapert. Jetzt liegt sie irgendwo beim Mond Karg und wartet auf Treibstoff.' },
@@ -112,7 +112,7 @@ const VERSORGER: MissionDef = {
 };
 
 const GELEIT: MissionDef = {
-  id: 'geleitzug', nr: 3, name: 'Geleitzug 14', place: 'Nachschubweg am Gasriesen Orm', ships: 2, sky: 'riese', minutes: 10, goal: 'Mindestens zwei von drei Versorgern aufhalten',
+  id: 'geleitzug', nr: 3, name: 'Geleitzug 14', place: 'Nachschubweg am Gasriesen Orm', ships: 2, sky: 'riese', minutes: 10, finds: 1, quiet: 25, goal: 'Mindestens zwei von drei Versorgern aufhalten',
   teaser: 'Drei Versorger mit Begleitschutz durchqueren den Raum. Suche dir einen Platz im Hinterhalt und halte mindestens zwei auf.',
   brief: [
     { who: 'tevka', text: 'Der Fahrplan stimmt. Geleitzug 14, drei Versorger hintereinander, dazu Begleitschiffe. Sie fahren von Nordwesten nach Südosten durch, mit halber Fahrt, nach Norm.' },
@@ -143,7 +143,7 @@ const GELEIT: MissionDef = {
 };
 
 const KEIN: MissionDef = {
-  id: 'keinschuss', nr: 4, name: 'Kein Schuss', place: 'Ionenwolken an der Kristallgrenze', ships: 1, sky: 'schleier', minutes: 9, goal: 'Drei Signale erkennen und den Raum verlassen, ohne sicher bemerkt zu werden',
+  id: 'keinschuss', nr: 4, name: 'Kein Schuss', place: 'Ionenwolken an der Kristallgrenze', ships: 1, sky: 'schleier', minutes: 9, finds: 2, quiet: 30, goal: 'Drei Signale erkennen und den Raum verlassen, ohne sicher bemerkt zu werden',
   teaser: 'Drei unbekannte Signale. Finde heraus, was dort liegt, und komm zurück, ohne dass jemand weiß, dass du da warst.',
   brief: [
     { who: 'tevka', text: 'Drei Signale, dicht beieinander, in einem Raum, der auf keiner Karte steht. Eins davon ist größer als alles, was ich je aufgefangen habe.' },
@@ -172,7 +172,7 @@ const KEIN: MissionDef = {
 };
 
 const HEIM: MissionDef = {
-  id: 'heimweg', nr: 5, name: 'Nach Hause', place: 'Trümmerfeld im Glutsee', ships: 2, sky: 'glut', minutes: 10, goal: 'Den Frachter Kessel 3 zum Sprungtor bringen',
+  id: 'heimweg', nr: 5, name: 'Nach Hause', place: 'Trümmerfeld im Glutsee', ships: 2, sky: 'glut', minutes: 10, finds: 1, quiet: 30, goal: 'Den Frachter Kessel 3 zum Sprungtor bringen',
   teaser: 'Der Frachter Kessel 3 ist langsam, unbewaffnet und leicht zu bemerken. Bring ihn durch einen Raum voller Suchtrupps zum Sprungtor.',
   brief: [
     { who: 'dravo', text: 'Hier Dravo Rhy, Kessel 3. Ich habe 40 Tonnen Torspulen geladen und einen alten Antrieb, dessen Signal jeder auffängt. Und die Hegemonie sucht mich.' },
@@ -201,7 +201,7 @@ const HEIM: MissionDef = {
 };
 
 const URMETER: MissionDef = {
-  id: 'urmeter', nr: 6, name: 'Urmeter', place: 'Depot 8 über dem Ringplaneten', ships: 3, sky: 'ring', minutes: 14, goal: 'Den Zerstörer Urmeter besiegen',
+  id: 'urmeter', nr: 6, name: 'Urmeter', place: 'Depot 8 über dem Ringplaneten', ships: 3, sky: 'ring', minutes: 14, finds: 2, quiet: 30, goal: 'Den Zerstörer Urmeter besiegen',
   teaser: 'Der Zerstörer Urmeter liegt im Dock von Depot 8 und lädt Munition. Eine Gelegenheit, ihn zu besiegen, bevor er ausläuft.',
   brief: [
     { who: 'kerra', pic: 'kerra-ernst', text: 'Depot 8. Dort liegt die Urmeter. Drei Drillingstürme, jeder reicht acht Kilometer weit. Wenn sie ausläuft, ist das nächste Ziel die Werft in Zhin.' },
@@ -238,7 +238,7 @@ const URMETER: MissionDef = {
 };
 
 const JAGD: MissionDef = {
-  id: 'jagd', nr: 7, name: 'Freie Jagd', place: 'Jedes Mal ein anderer Raum', ships: 3, sky: 'tief', minutes: 10, goal: 'Alle großen Schiffe der Hegemonie im Raum besiegen',
+  id: 'jagd', nr: 7, name: 'Freie Jagd', place: 'Jedes Mal ein anderer Raum', ships: 3, sky: 'tief', minutes: 10, finds: 2, quiet: 25, goal: 'Alle großen Schiffe der Hegemonie im Raum besiegen',
   teaser: 'Zufälliger Raum, zufällige Gegner. Höhere Stufen bringen mehr und schwerere Schiffe.',
   brief: [{ who: 'tevka', text: 'Ich habe Signale in einem Raum, den wir nicht kennen. Wie viele Schiffe es sind, sage ich euch, wenn ihr dort seid.' }, { who: 'kerra', pic: 'kerra-kuehl', text: 'Findet sie, bevor sie euch finden. Den Rest überlasse ich euch.' }],
   win: [{ who: 'kerra', pic: 'kerra-zufrieden', text: 'Der Raum gehört uns. Bis morgen jedenfalls.' }], lose: [{ who: 'kerra', pic: 'kerra-kuehl', text: 'Kommt zurück. Wir reparieren, was noch zu reparieren ist.' }],
@@ -261,7 +261,7 @@ const JAGD: MissionDef = {
 
 /** Großschiff von der Sektorkarte: echte Schiffe, echte Hülle, Folgen bleiben */
 const LAGE: MissionDef = {
-  id: 'lage', nr: 8, name: 'Anschleichen', place: '', ships: 3, sky: 'tief', minutes: 8, goal: 'Das Großschiff der Hegemonie finden und besiegen', teaser: 'Mit deinen echten Schiffen gegen ein Großschiff in deinem Sektor.',
+  id: 'lage', nr: 8, name: 'Anschleichen', place: '', ships: 3, sky: 'tief', minutes: 8, finds: 1, quiet: 30, goal: 'Das Großschiff der Hegemonie finden und besiegen', teaser: 'Mit deinen echten Schiffen gegen ein Großschiff in deinem Sektor.',
   brief: [{ who: 'funk', text: 'Wir haben den Antrieb gedrosselt, bevor sie uns bemerken konnten. Sie liegt irgendwo vor uns. Solange sie uns nicht bemerkt, bestimmen wir, wann der Kampf losgeht.' }], win: [], lose: [],
   tips: ['Es zählt die echte Hülle deiner Schiffe. Was kaputtgeht, bleibt kaputt.', 'Über das Pausenmenü kannst du jederzeit abdrehen. Beide Seiten behalten dann ihre Schäden.'],
   stars: ['Das Großschiff besiegen', '... und vor dem ersten Schuss nie sicher bemerkt werden', '... und kein eigenes Schiff verlieren'], rate: (s) => [surprise(s), s.losses === 0], fails: { verloren: 'Alle deine Schiffe wurden besiegt', flucht: 'Das Großschiff ist entkommen' },
