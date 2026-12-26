@@ -75,6 +75,13 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-26 – Stille Fahrt: kleine Schiffe deutlich schneller
+
+**Was:** Dragon 250 statt 175 m/s, Cobra 225 statt 155, Waran 155 statt 130. Alle drei drehen auch schneller. Klapperschlange unverändert.
+**Warum:** Wunsch des Nutzers. Die kleinen Schiffe fühlten sich fast so träge an wie die großen.
+**Weg:** Obergrenze ist der Torpedo mit 330 m/s: Auch mit aller Energie auf dem Antrieb (Faktor 1,3) bleibt die Dragon mit 325 m/s knapp darunter, sonst hängt sie jeden ab.
+**Gemessen:** Dragon und Cobra, acht Starts je Einsatz auf Stufe 2 und 4: Siege gleich oder etwas häufiger, etwa die Hälfte der Einsätze 10 bis 30 % kürzer. Ausreißer: „Kein Schuss“ (mit zwei statt wie im Spiel einem Schiff gemessen) von 0 auf 7 Siege.
+
 ## 2026-12-26 – Stille Fahrt: Weiterspielen, Rückblick, Kameramomente, Angriffsplan, Kommandanten, fremde Völker
 
 **Was:** Ein angefangener Einsatz bleibt gespeichert und geht nach dem Schließen genau dort weiter. Nach dem Einsatz zeigt ein Rückblick beide Seiten
