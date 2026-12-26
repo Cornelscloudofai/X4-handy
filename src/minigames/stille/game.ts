@@ -55,7 +55,12 @@ export class StilleGame implements MiniGame {
   // ---------- Rahmen ----------
 
   /** vom Rahmen aufgerufen, sobald die Ebene steht: Szene unter die Fläche, Bedienfeld darüber */
-  mount(root: HTMLElement): void { this.root = root; const c = root.querySelector('.mg-canvas'); if (this.gl && c) { this.gl.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none'; this.gl.canvas.dataset.gl = 'stille'; root.insertBefore(this.gl.canvas, c); } root.classList.add('mg-stille'); this.ui = new StilleUI(root, (cmd, v) => this.cmd(cmd, v)); this.ui.el.style.setProperty('--k', String(hudScale())); }
+  mount(root: HTMLElement): void { this.root = root; this.under(); root.classList.add('mg-stille'); this.ui = new StilleUI(root, (cmd, v) => this.cmd(cmd, v)); this.ui.el.style.setProperty('--k', String(hudScale())); }
+  /** Szene unter die 2D-Fläche legen */
+  private under(): void { const c = this.root?.querySelector('.mg-canvas'); if (!this.gl || !c) return; this.gl.canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none'; this.gl.canvas.dataset.gl = 'stille'; this.root!.insertBefore(this.gl.canvas, c); }
+  /** Handys nehmen dem Spiel im Hintergrund manchmal die Grafikkarte weg: Szene neu aufbauen, höchstens alle zwei Sekunden */
+  private revive(): void { if (!this.gl || this.gl.ok || this.wall - this.revived < 2) return; this.revived = this.wall; const n = SceneGL.create(); if (!n) return; this.gl.canvas.remove(); this.gl = this.stage.gl = n; this.ready = false; n.setPlace(this.cfg.stille?.lage?.sky ?? this.mission.sky, this.sim.zones, (z) => !!z.ice); this.under(); }
+  private revived = -9;
   resize(w: number, h: number): void { this.w = w; this.h = h; this.ui?.el.style.setProperty('--k', String(hudScale())); this.ui?.el.classList.toggle('quer', w > h); this.ui?.el.classList.toggle('weit', w > 900 && h > 560); }
   phase(p: 'play' | 'pause' | 'end'): void {
     this.playing = p === 'play'; if (p === 'play') { if (!this.started) { this.started = true; this.zUser = 0; this.track?.stop(1.5); this.track = null; this.trackKind = ''; } this.music(); this.track?.resume(); } else if (p === 'pause') this.track?.pause(); else { this.track?.stop(3); this.track = null; }
@@ -233,7 +238,7 @@ export class StilleGame implements MiniGame {
     if (!this.started) { const c = mid(this.own), g = (0.5 * Math.min(this.w, this.h)) / Math.max(...this.own.map((u) => u.cls.L)) * (this.own.length > 1 ? 0.55 : 0.8), a = this.wall * 0.05; this.cx += (c.x + Math.cos(a) * 160 - this.cx) * k(2); this.cy += (c.y + (this.h * 0.16) / this.z + Math.sin(a) * 120 - this.cy) * k(2); this.z += (g * (1 - 0.25 * Math.min(1, this.page / 3)) - this.z) * k(1.2); return; }
     if (F) { const u = s.get(F.id); if (u) { F.x = u.x; F.y = u.y; } this.cx += (F.x - this.cx) * k(3.4); this.cy += (F.y - this.cy) * k(3.4); this.z *= Math.exp(Math.log(F.z / this.z) * k(2.2)); return; }
     if (this.auto) {
-      const P = this.pick, T = P.map((u) => s.get(u.target)).find((q) => q && !q.dead && !q.beaten && !q.gone), c = T ? s.contacts.get(T.id) : null, L: P2[] = [...P, ...(c ? [c] : [])], x0 = Math.min(...L.map((q) => q.x)), x1 = Math.max(...L.map((q) => q.x)), y0 = Math.min(...L.map((q) => q.y)), y1 = Math.max(...L.map((q) => q.y)), pad = 1150, fit = clamp(Math.min(this.w / (x1 - x0 + pad), (this.h - this.topBar - this.lowH) / (y1 - y0 + pad)), this.zMin, 0.3), base = free / 11500, z = this.zUser || (L.length > 1 ? Math.min(fit, 0.2) : base);
+      const P = this.pick, T = P.map((u) => s.get(u.target)).find((q) => q && !q.dead && !q.beaten && !q.gone), c = T ? s.contacts.get(T.id) : null, L: P2[] = [...P, ...(c ? [c] : [])], x0 = Math.min(...L.map((q) => q.x)), x1 = Math.max(...L.map((q) => q.x)), y0 = Math.min(...L.map((q) => q.y)), y1 = Math.max(...L.map((q) => q.y)), pad = 850 + Math.max(...P.map((u) => u.cls.L), T?.cls.L ?? 0), fit = clamp(Math.min(this.w / (x1 - x0 + pad), (this.h - this.topBar - this.lowH) / (y1 - y0 + pad)), this.zMin, 0.3), base = free / 11500, z = this.zUser || (L.length > 1 ? Math.min(fit, 0.2) : base);
       if (L.length) { this.cx += ((x0 + x1) / 2 - this.cx) * k(2.4); this.cy += ((y0 + y1) / 2 - this.cy) * k(2.4); } this.z *= Math.exp(Math.log(z / this.z) * k(2.6));
     } else if (this.zUser) this.z *= Math.exp(Math.log(this.zUser / this.z) * k(9));
   }
@@ -247,7 +252,7 @@ export class StilleGame implements MiniGame {
   draw(ctx: CanvasRenderingContext2D, now: number): void {
     const dt = this.lastDraw ? Math.min(0.05, (now - this.lastDraw) / 1000) : 0.016; this.lastDraw = now; this.wall += dt; const m = ctx.getTransform(); this.dpr = m.a || 1; if (!this.playing && !this.res) this.stage.update(this.started ? 0 : dt, this.wall);
     this.camera(dt); const sh = this.stage.shake * 9; this.shakeX = (Math.random() - 0.5) * sh; this.shakeY = (Math.random() - 0.5) * sh; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore();
-    if (this.gl?.ok) this.scene(); else this.flat(ctx); if (this.started && !this.res && !this.outro) { this.overlay(ctx); const r = this.root && this.gl?.ok ? this.ui?.scopeRect(this.root) : null, k = hudScale(); if (r) ctx.clearRect(r.x / k, r.y / k, r.w / k, r.h / k); }
+    this.revive(); if (this.gl?.ok) this.scene(); else this.flat(ctx); if (this.started && !this.res && !this.outro) { this.overlay(ctx); const r = this.root && this.gl?.ok ? this.ui?.scopeRect(this.root) : null, k = hudScale(); if (r) ctx.clearRect(r.x / k, r.y / k, r.w / k, r.h / k); }
     if (this.ui && this.started) this.ui.update({ s: this.sim, pick: this.pick, all: this.own.length > 1 && this.own.every((u) => this.picked.has(u.id)), sel: this.sel, tab: this.tab, speed: this.speed, arm: this.arm, radio: this.radio, guide: this.mission.guide && !this.guideOff ? this.mission.guide[this.guideI]?.text ?? null : null, follow: this.auto, paused: !this.playing }); this.ui?.el.classList.toggle('off', !this.started || !!this.res);
   }
   /** Ersatz ohne WebGL: schlichte Karte mit Schiffsbildern */
@@ -286,7 +291,7 @@ export class StilleGame implements MiniGame {
   private contact(c: CanvasRenderingContext2D, k: Contact, label: (x: number, y: number, a: string, b: string, col: string, al?: CanvasTextAlign) => void): void {
     const s = this.sim, u = s.get(k.id); if (!u || u.gone) return; const [x, y] = this.toScr(k.x, k.y), z = this.z, sel = this.sel === k.id, foe = u.side === 'heg', out = u.dead || !!u.beaten, col = out ? GREY : k.k < 3 ? '#dfeef0' : foe ? RED : GREY, R = Math.max(15, u.cls.L * z * 0.55 + 7), a = k.now ? 1 : 0.6, nm = k.k >= 3 ? u.name : k.k >= 2 ? (u.cls.L > 600 ? 'Großes Schiff' : 'Kleines Schiff') : 'Signal';
     if (u.dead && u.deadT > 45 && !sel) return; if (k.err > 260 && !out) { const e = k.err * z; if (e > 9) { c.fillStyle = rgba(col, 0.045); c.strokeStyle = rgba(col, 0.4); c.lineWidth = 1; c.setLineDash([3, 5]); c.beginPath(); c.arc(x, y, e, 0, 7); c.fill(); c.stroke(); c.setLineDash([]); } }
-    if (x < 4 || x > this.w - 4 || y < this.topBar - 4 || y > this.h - this.lowH + 8) { if (!out && (foe || sel) && k.k >= 2 && u.cls.id !== 'staffel') this.edge(c, x, y, col, nm.replace(/^(Korvette|Fregatte|Versorger|Zerstörer|Wachboot) /, '')); return; }
+    if (x < 4 || x > this.w - 4 || y < this.topBar + 14 || y > this.h - this.lowH + 8) { if (!out && (foe || sel) && k.k >= 2 && u.cls.id !== 'staffel') this.edge(c, x, y, col, nm.replace(/^(Korvette|Fregatte|Versorger|Zerstörer|Wachboot) /, '')); return; }
     const big = clamp(1.7 - R / 70, 0.16, 1); c.strokeStyle = rgba(sel ? AMBER : col, (sel ? 1 : 0.75) * a * big); c.lineWidth = sel ? 2 : 1.3; const q = Math.min(R * 0.42, 18); for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.beginPath(); c.moveTo(x + i * R, y + j * (R - q)); c.lineTo(x + i * R, y + j * R); c.lineTo(x + i * (R - q), y + j * R); c.stroke(); }
     if (k.k < 2) { c.fillStyle = rgba(col, 0.5 + 0.4 * Math.sin(this.wall * 4)); c.beginPath(); c.arc(x, y, 2.6, 0, 7); c.fill(); }
     // Fahrtrichtung

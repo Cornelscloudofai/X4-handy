@@ -31,7 +31,7 @@ function turOf(c: Class4, art: string): Tur | null {
 
 export class Stage {
   pts: Pt[] = []; lights: (Light & { t: number; life: number; k0: number })[] = []; readonly under = new Batch(); readonly over = new Batch(); private readonly looks = new Map<number, Look>(); items: Item[] = []; shake = 0; flash: Frame['flash'] = null; private flashT = 6; private t = 0; private trailT = 0; hurt = 0;
-  constructor(private readonly s: Sim, private readonly gl: SceneGL | null) {}
+  constructor(private readonly s: Sim, public gl: SceneGL | null) {}
 
   look(u: Unit): Look { let l = this.looks.get(u.id); if (!l) { l = { hits: [], fires: [], real: u.side === 'own' ? 1 : 0, x: u.x, y: u.y, ang: u.ang, seen: u.side === 'own', boom: 0, broke: false, next: 0, pieces: [], cuts: [], warm: 0, nav: R(), hurtT: 9 }; this.looks.set(u.id, l); } return l; }
   add(k: number, x: number, y: number, o: Partial<Pt> = {}): void { if (this.pts.length > 6000) this.pts.splice(0, 300); this.pts.push({ k, x, y, vx: 0, vy: 0, t: 0, life: 1, s0: 20, s1: 40, asp: 1, rot: R() * rad, vr: 0, seed: R(), c: [1, 1, 1], a: 1, drag: 0, under: false, ...o }); }

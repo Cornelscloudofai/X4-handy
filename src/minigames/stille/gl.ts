@@ -6,7 +6,7 @@
 import { rng } from '../common';
 import type { SkyId } from './missions';
 import type { Zone } from './sim';
-import { BODY_FS, BODY_H_FS, CLOUD_FS, CLOUD_VS, DOWN_FS, FINAL_FS, FULL_VS, FX_FS, FX_VS, NOISE_FS, PIC_FS, PIC_VS, RING_FS, ROCK_FS, ROCK_VS, SHIELD_FS, SHIP_FS, SHIP_VS, SKY_FS, STAMP_FS, SUN_FS, UP_FS } from './shaders';
+import { BODY_FS, BODY_H_FS, CLOUD_FS, CLOUD_VS, DOWN_FS, FINAL_FS, FS_HEAD, FULL_VS, FX_FS, FX_VS, NOISE_FS, PIC_FS, PIC_VS, RING_FS, ROCK_FS, ROCK_VS, SHIELD_FS, SHIP_FS, SHIP_VS, SKY_FS, STAMP_FS, SUN_FS, UP_FS } from './shaders';
 
 type V3 = [number, number, number];
 /** Kamera: Mitte (m), Bildpunkte je Meter (Gerät), Bildmitte (Gerätepunkte) */
@@ -42,7 +42,7 @@ export interface Frame { t: number; items: Item[]; under: Batch; over: Batch; li
 const wrapUV = (v: number): number => Math.max(0, Math.min(1, v));
 export class SceneGL {
   readonly canvas: HTMLCanvasElement; ok = true; sky: SkyDef = SKIES.eis; sunDir: V3 = [0.6, -0.6, 0.55];
-  private readonly gl: WebGL2RenderingContext; private readonly hdr: boolean; private readonly soft: boolean; private readonly P: Record<string, Prog> = {}; private readonly quad: WebGLBuffer; private readonly vao: WebGLVertexArrayObject; private readonly fxVao: WebGLVertexArrayObject; private readonly fxBuf: WebGLBuffer; private fxCap = 0;
+  private readonly gl: WebGL2RenderingContext; private hdr: boolean; private readonly soft: boolean; private readonly P: Record<string, Prog> = {}; private readonly quad: WebGLBuffer; private readonly vao: WebGLVertexArrayObject; private readonly fxVao: WebGLVertexArrayObject; private readonly fxBuf: WebGLBuffer; private fxCap = 0;
   private main: Fbo | null = null; private chain: Fbo[] = []; private scope: Fbo | null = null; private scopeChain: Fbo[] = []; private noise: WebGLTexture | null = null; private skyT: Fbo | null = null; private planetT: Fbo | null = null; private moonT: Fbo | null = null; private atlas: WebGLTexture | null = null;
   private readonly tex = new Map<object, { t: WebGLTexture; n: number }>(); private readonly dmg = new Map<number, { f: Fbo; hot: number }>(); private rocks: { z: Zone; vao: WebGLVertexArrayObject; n: number; bufs: WebGLBuffer[] }[] = []; private zones: Zone[] = []; private aniso: { TEXTURE_MAX_ANISOTROPY_EXT: number } | null; private skyKey = ''; private lastHeat = 0; draws = 0;
   /** zum Prüfen: volle Güte auch im Testbrowser */ static full = !!(globalThis as { __grafikVoll?: boolean }).__grafikVoll;
@@ -58,11 +58,12 @@ export class SceneGL {
     for (const [n, v, f] of D) this.P[n] = this.prog(n, v, f);
     this.vao = gl.createVertexArray()!; gl.bindVertexArray(this.vao); this.corner(); this.fxVao = gl.createVertexArray()!; gl.bindVertexArray(this.fxVao); this.corner(); this.fxBuf = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, this.fxBuf);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(1 + i); gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, FX_STRIDE * 4, i * 16); gl.vertexAttribDivisor(1 + i, 1); } gl.bindVertexArray(null); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    if (this.hdr) { const f = this.fbo(4, 4, true); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) this.hdr = false; this.drop(f); }
     const n = this.fbo(512, 512, false, true); this.pass('noise', n); gl.bindTexture(gl.TEXTURE_2D, n.tex); gl.generateMipmap(gl.TEXTURE_2D); this.noise = n.tex; gl.deleteFramebuffer(n.fb);
   }
   private corner(): void { const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); }
   private prog(name: string, v: string, f: string): Prog {
-    const gl = this.gl, p = gl.createProgram()!; for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const h = gl.createShader(t)!; gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`${name}: ${gl.getShaderInfoLog(h)}`); gl.attachShader(p, h); }
+    const gl = this.gl, p = gl.createProgram()!, frag = f.replace('precision highp float;', FS_HEAD).replace(/\bsmoothstep\(/g, 'sst('); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, frag]] as const) { const h = gl.createShader(t)!; gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`${name}: ${gl.getShaderInfoLog(h)}`); gl.attachShader(p, h); }
     ['aP', 'aA', 'aB', 'aC'].forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`${name}: ${gl.getProgramInfoLog(p)}`);
     const u: Prog['u'] = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i)!; u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); } return { p, u };
   }

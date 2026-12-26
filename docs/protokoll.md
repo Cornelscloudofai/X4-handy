@@ -30,6 +30,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0d. **Bemalte Fläche zählen, nicht nur Zeit messen.** Der Testbrowser zeigte 6 ms je Bild, auf dem Handy war das Duell
    unspielbar. `node scripts/zeichenlast.mjs <spiel>` zählt die bemalten Bildpunkte je Bild; neue Kämpfe vor der Abgabe
    mit dem Welleneinsatz vergleichen (3 bis 4 Millionen) und über das ganze Gefecht messen, nicht an einer Stelle.
+0j. **Shader müssen auch auf echten Grafikkarten gelten.** Der Testbrowser rechnet `pow` mit negativer Basis, `smoothstep` mit vertauschten Grenzen und
+   helle Flächen mit niedriger Lesegenauigkeit klaglos; auf Handys entstehen daraus schwarze oder flackernde Flächen. Eigene Hilfen in
+   `stille/shaders.ts` (`sqr`, `sst`, `precision highp sampler2D`) verwenden (Stille Fahrt, Dezember 2026).
 0e. **Effekte und Waffenverhalten teilen, nicht nachbauen.** Was der Welleneinsatz schon kann (Flakwolke, Geschossformen, Klänge),
    nutzt jede neue Spielweise aus derselben Datei; eigene Regeln ja, eigenes Aussehen nur mit Grund (Duell, Dezember 2026).
 0f. **Ausgleich über die Lage, nicht über versteckte Werte.** Größen und Gegner bleiben echt; schwächere und stärkere Schiffe
@@ -62,6 +65,22 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-26 – Stille Fahrt als vollständiger Modus
+**Was:** Aus der ersten Fassung (ein Einsatz, Ende mit der ersten Salve) ist ein ganzer Modus geworden: sechs Einsätze mit eigener Karte, Besprechung mit
+Porträts, Funk, Entscheidungen und Nachspiel, dazu die freie Jagd. Man führt bis zu drei Schiffe nur mit Befehlen: Kurs, Fahrstufe, Haltung, Abstand, Ziel und
+Bauteil, einzelne Waffen, Energie, Reparatur, Torpedos, Scan, Sonde, Täuschkörper. Gekämpft wird auf drei bis acht Kilometer mit sichtbaren Geschossen,
+Schildseiten, Bränden und zerbrechenden Schiffen. Von der Sektorkarte aus geht es mit den echten Schiffen, Schäden bleiben.
+**Warum:** Der Nutzer fand die erste Fassung „sehr unfertig und rudimentär“ und wollte den fertigen Modus testen, nicht Einzelschritte.
+**Weg:** Die alte Fassung ist ganz ersetzt. Regeln beider Seiten laufen über denselben Code, die Einsätze sind nur Daten und Ereignisse. Die Szene rechnet eine
+eigene WebGL-Ebene (Himmel, Planeten, Relieflicht aus den Schiffsbildern, Leuchten in hoher Helligkeit, Fernrohr als zweiter Durchgang). Das Bedienfeld ist HTML
+und ändert nur, was sich geändert hat. Ausgeglichen mit einem Testspieler, der nur Befehle gibt.
+**Verworfen:** Schiffe im echten Maßstab: Auf fünf Kilometer waren sie wenige Bildpunkte groß. Jetzt haben sie in der Spielwelt eine größere Länge, mit der auch die
+Treffer rechnen; Bild und Regel passen dadurch zusammen. Angreifen während einer laufenden Fahrt ließ das Schiff am Ziel liegen, ohne sich zum Gegner zu drehen;
+jetzt nimmt es von selbst die Haltung „Bug zum Gegner“ ein.
+**Gelernt:** Ein Testspieler, der nur Befehle gibt, findet Bedienfallen, die ein geübter Mensch umgeht. Shader vor dem Abgeben auf Stellen prüfen, die nur der
+Testbrowser verzeiht (siehe Erkenntnis 0j).
+**Offen:** Auf dem Gerät des Nutzers messen (Messanzeige: fünfmal auf den Titel tippen). Bilder für Tevka, Dravo und die Kommandanten fehlen noch.
 
 ## 2026-12-25 – „Stille Fahrt“, Schritt 1: Suchen und Anschleichen
 **Was:** Neuer Modus im Simulator. Man kommandiert ein schweres Schiff (Dragon, Cobra, Waran, Klapperschlange) in einem Raum von 50 Kilometern:

@@ -1,4 +1,4 @@
-# Konzept: „Stille Fahrt“ (Arbeitstitel, Stand 25.12.2026, Schritt 1 „Suchen“ gebaut)
+# Konzept: „Stille Fahrt“ (Stand 26.12.2026: vollständiger Modus gebaut)
 
 ## Was der Nutzer möchte
 - Suchen und Anschleichen steht im Mittelpunkt.
@@ -48,17 +48,30 @@ verschwinden, die Senkblei zuerst stellen oder beiden den Weg abschneiden.
 Schiffe, Schilde, Türme, Bauteile, Schäden, Besatzung, Fähigkeiten, Torpedos, Wracks als Deckung, Ionenwolken, Funk, Bemalungen; auf der
 Sektorkarte Großschiffe mit bleibenden Schäden.
 
-## Neu zu bauen
-Der große Raum mit stufenlosem Zoom, Ring und Kontakte, ein suchender Gegner, Zielpunkt für die Salve, Fernrohrbild, Zeitsteuerung.
+## Was gebaut ist (26.12.2026)
 
-## Reihenfolge
-1. **Suchen (gebaut, Simulator, Reiter Kampf):** Dragon, Cobra, Waran oder Klapperschlange gegen die Senkblei. Sie liegt still und wartet auf
-   ihren lauten Versorger. Wer ihm leise folgt, findet sie. In Feuerposition fliegt die erste Salve mit Fernrohrbild, dann endet der Einsatz.
-2. **Fernkampf mit Befehlen:** Zielbauteil, Waffen, Kurs, Systeme, Gegenwehr der Senkblei.
-3. **Mehrere eigene Schiffe:** Gruppe führen, eines lauscht, eines lockt, eines schießt.
-4. **Anschluss an die Sektorkarte:** echte Schiffe, bleibende Schäden, Beute; Einträge im Flugbuch.
+Der Nutzer wollte keine weiteren Einzelschritte, sondern den fertigen Modus auf deutlich höherem Niveau. Alles liegt in
+`src/minigames/stille/`:
 
-## Größte Risiken
-- **Leerlauf:** Beim Suchen passiert zu lange nichts. Dagegen: schneller Vorlauf, der bei jedem neuen Kontakt von selbst anhält.
-- **Kleiner Bildschirm:** Schiffe sind weit herausgezoomt nur Punkte. Dagegen: Fernrohrbild und klare Zeichen für Kontakte.
-- **Unfair wirkender Gegner:** Man wird entdeckt und weiß nicht, warum. Dagegen: der Ring und eine kurze Meldung mit dem Grund.
+| Datei | Inhalt |
+| --- | --- |
+| `ships.ts` | Schiffsklassen beider Seiten, Geschütze, Torpedos. `L` ist die Länge in der Spielwelt, größer als maßstäblich, damit Schiffe auf 5 km wuchtig wirken; auch die Treffer rechnen damit |
+| `sim.ts` | Regeln: bemerken und lauschen (beide Seiten gleich), Befehle, Fernkampf, Schildseiten, Bauteile, Feuer, Torpedos, Bomber, Täuschkörper, Verhalten der Hegemonie |
+| `missions.ts` | sechs Einsätze, freie Jagd und die Lage von der Sektorkarte: Schauplatz, Besprechung, Funk, Ereignisse, Entscheidungen, Sterne |
+| `gl.ts`, `shaders.ts` | Szene auf der Grafikkarte: Himmel, Planeten und Monde einmal vorgerechnet, Felsen, Wolken, Schiffe mit Relieflicht und Schadensbild, Schilde, Teilchen, Leuchten, Fernrohr |
+| `stage.ts` | macht aus dem Spielstand das Bild: Türme, Geschosse, Einschläge, Untergänge |
+| `game.ts`, `ui.ts` | Kamera, Finger, taktische Linien, Ton, Besprechung, Nachspiel, Bedienfeld |
+| `pick.ts`, `src/ui/stilleView.ts` | gewählter Einsatz und Gruppe, Einsatzseite im Simulator |
+
+**Einsätze:** Horchposten (Einführung), Der Versorger, Geleitzug 14, Kein Schuss, Nach Hause, Urmeter; dazu die freie Jagd mit zufälligem Raum.
+**Sektorkarte:** Liegt ein Großschiff der Hegemonie in Schussweite, bietet das Lagebild „Stille Fahrt beginnen“ an. Bis zu drei echte schwere Schiffe
+fahren mit; Hülle, Verluste, Kopfgeld und Beuteschiff gelten danach auf der Karte (`stilleLage`, `settleOthers` in `src/engine/heavy.ts`).
+
+**Zahlen zum Einstellen:** Stufen in `LV` (Entfernung, auf die sie einen bemerken, Schaden, Hülle, Scan-Takt, Zielgenauigkeit). Gemessen mit dem Testspieler in
+`tests/stilleBot.ts`: Stufe 1 bis 3 schafft er mit einfachen Befehlen meistens, Stufe 4 mit Energie und Zielwahl etwa zur Hälfte, Stufe 5 selten.
+
+## Mögliche Erweiterungen (noch nicht besprochen)
+- Fähigkeiten aus dem Schweren Gefecht als Befehl je Schiff.
+- Einträge im Flugbuch, Belohnungen je Einsatz.
+- Weitere Fraktionen als Gegner (Xenon, Kha’ak), eigene Bilder für Tevka, Dravo und die Kommandanten.
+- Fortsetzung der Geschichte nach „Urmeter“ (Kampagne, Akt III).
