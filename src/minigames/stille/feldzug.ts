@@ -6,6 +6,7 @@
 import { rng, type Level } from '../common';
 import type { SysId } from '../duelSim';
 import { MISSIONS, missionOf, type Line, type MissionId } from './missions';
+import { CHIEFS4, LESSONS, chiefOf, heir, keyOf4, type Lesson, type Rival } from './kommandanten';
 import { CLASSES, isOwnId, type Class4, type OwnId } from './ships';
 import { armed, type P2, type Sim } from './sim';
 
@@ -13,11 +14,13 @@ export type UpId = 'rohre' | 'lader' | 'daempfer' | 'empf' | 'schild' | 'umleite
 export interface FzShip { uid: number; id: OwnId; name: string; chief: string; hull: number; torps: number; xp: number; ups: UpId[]; kills: string[] }
 export type Verstaerkung = 'wachboot' | 'korvette' | 'fregatte';
 export interface Feldzug {
-  v: 1; seed: number; level: Level; day: number; /** nächster Einsatz: 0 … 5, 6 = alles vorbei */ at: number; ships: FzShip[]; parts: number; uids: number; stars: (number | null)[]; log: { day: number; text: string }[]; /** was bisher geschah und später zählt */ f: Partial<Record<'gehoert' | 'senkFlucht' | 'fahrplan' | 'versorger' | 'kante' | 'verraten' | 'spulen' | 'rohr' | 'normteile' | 'geborgen', number>>; hunts: number; tries: number; talk: Line[]; end: '' | 'gewonnen' | 'verloren';
+  v: 1; seed: number; level: Level; day: number; /** nächster Einsatz: 0 … 5, 6 = alles vorbei */ at: number; ships: FzShip[]; parts: number; uids: number; stars: (number | null)[]; log: { day: number; text: string }[]; /** was bisher geschah und später zählt */ f: Partial<Record<'gehoert' | 'senkFlucht' | 'fahrplan' | 'versorger' | 'kante' | 'verraten' | 'spulen' | 'rohr' | 'normteile' | 'geborgen', number>>; hunts: number; tries: number; talk: Line[]; end: '' | 'gewonnen' | 'verloren'; /** Kommandanten der Hegemonie, denen wir begegnet sind (nach Schiff) */ rivals?: Record<string, Rival>;
 }
+/** besiegte Schiffe und wer an ihrer Stelle fährt; Senkblei und Urmeter gehören zur Geschichte und bleiben */
+export function heirsOf(z: Feldzug): Record<string, string> { const R = z.rivals ?? {}, out: Record<string, string> = {}, used = ['Senkblei', 'Winkelmaß', 'Richtmaß', 'Schublehre', 'Setzwaage', 'Stahlband', 'Zollstock', 'Lotrecht', 'Waagschale', 'Tara', ...Object.keys(R).filter((k) => R[k].state !== 'frei')]; for (const [ship, r] of Object.entries(R)) if (r.state !== 'frei' && ship !== 'Senkblei') { const c = CHIEFS4.find((k) => k.ship === ship); if (!c) continue; const h = heir(c.cls, used); if (h) { out[ship] = h.ship; used.push(h.ship); } } return out; }
 /** gewählte Schiffe und Lage eines Einsatzes, für das Spiel */
-export interface FzStart { /** Kennungen der Schiffe, für die Rückmeldung nach dem Fortsetzen */ uids: number[]; ships: FzShip[]; extra: Verstaerkung[]; hear: number; dock: number; xl: number; wings: number; senk: number; plan: boolean; kante: boolean; brief: Line[]; place?: string; done: (r: FzReport) => [string, string][] }
-export interface FzReport { win: boolean; how: string; stars: number; alarms: number; time: number; ships: { hull: number; torps: number; lost: boolean; kills: string[] }[]; beaten: { cls: string; name: string; how: string }[]; flags: Record<string, number>; saved: boolean }
+export interface FzStart { /** Kennungen der Schiffe, für die Rückmeldung nach dem Fortsetzen */ uids: number[]; ships: FzShip[]; extra: Verstaerkung[]; hear: number; dock: number; xl: number; wings: number; senk: number; plan: boolean; kante: boolean; brief: Line[]; place?: string; /** wer von ihnen uns kennt, und wer an die Stelle eines besiegten Schiffs tritt */ rivals?: Record<string, Rival>; heirs?: Record<string, string>; done: (r: FzReport) => [string, string][] }
+export interface FzReport { win: boolean; how: string; stars: number; alarms: number; time: number; ships: { hull: number; torps: number; lost: boolean; kills: string[] }[]; beaten: { cls: string; name: string; how: string }[]; flags: Record<string, number>; saved: boolean; met?: { ship: string; cls: string; state: Rival['state']; learn?: Lesson }[] }
 
 export const UPS: Record<UpId, { name: string; text: string; cost: number; /** halber Preis, wenn das erbeutet wurde */ loot?: 'rohr' | 'normteile' }> = {
   rohre: { name: 'Lange Rohre', text: 'Bugkanonen reichen 15 % weiter und laden 10 % schneller', cost: 60, loot: 'rohr' }, lader: { name: 'Schnelllader', text: 'Alle Geschütze laden 12 % schneller nach', cost: 55 }, daempfer: { name: 'Gedämpfter Antrieb', text: 'Das Signal reicht ein Fünftel weniger weit', cost: 50 }, empf: { name: 'Große Empfänger', text: 'Fangen Signale 30 % weiter auf', cost: 40 }, schild: { name: 'Zweiter Generator', text: 'Jede Schildseite hält 30 % mehr aus', cost: 60 },
@@ -71,6 +74,7 @@ export function outlook(z: Feldzug, id: MissionId): { good: boolean; text: strin
   if (id === 'geleitzug') { if (f.fahrplan) add(true, 'Fahrplan aus dem Rechner der Senkblei: Ihr kennt die Strecke des Geleitzugs von Anfang an'); }
   if (id === 'heimweg' && f.verraten) add(false, 'Ihr wurdet am Depot bemerkt: Die Suchtrupps sind aufmerksamer');
   if (id === 'urmeter') { if (f.versorger != null) add(f.versorger >= 2, f.versorger >= 3 ? 'Kein Versorger kam durch: Den Drillingstürmen fehlt Munition, sie laden viel langsamer' : f.versorger === 2 ? 'Zwei Versorger fehlen ihnen: Die Drillingstürme laden etwas langsamer' : 'Der Nachschub kam durch: Eine zusätzliche Bomberstaffel steht bereit'); if (f.kante === 1) add(true, 'Niemand weiß, dass ihr das Depot kennt: Die Urmeter braucht 30 Sekunden länger zum Ablegen'); if (f.verraten) add(false, 'Sie wissen, dass ihr das Depot kennt: Die Urmeter legt 20 Sekunden früher ab'); if (f.senkFlucht) add(false, 'Die Senkblei ist damals entkommen. Sie liegt jetzt beim Depot'); }
+  for (const [ship, r] of Object.entries(z.rivals ?? {})) { const c = chiefOf(ship); if (c && r.state === 'frei' && r.learn && id !== 'jagd') add(false, `${c.rank} ${c.last} (${c.ship}) ist noch unterwegs und ${LESSONS[r.learn].text}`); }
   return L;
 }
 const talkFor = (z: Feldzug, id: MissionId): Line[] => {
@@ -79,7 +83,7 @@ const talkFor = (z: Feldzug, id: MissionId): Line[] => {
 };
 export function startOf(z: Feldzug, id: MissionId, uids: number[], done: FzStart['done']): FzStart {
   const f = z.f, d = delay(z), base: Verstaerkung[] = id === 'jagd' ? [] : (['korvette', 'wachboot', 'fregatte'] as const).slice(0, d.extra), near = id === 'versorger' || id === 'geleitzug';
-  return { uids: [...uids], ships: uids.map((u) => z.ships.find((s) => s.uid === u)!).filter(Boolean), extra: base, hear: (near ? (f.gehoert === 1 ? 0.88 : f.gehoert === -1 ? 1.14 : 1) : 1) * (id === 'heimweg' && f.verraten ? 1.12 : 1), dock: id === 'urmeter' ? (f.kante ? 30 : 0) - (f.verraten ? 20 : 0) : 0, xl: id === 'urmeter' ? ((f.versorger ?? 1) >= 3 ? 1.6 : f.versorger === 2 ? 1.2 : 1) : 1, wings: id === 'urmeter' && (f.versorger ?? 1) < 2 ? 1 : 0, senk: id === 'urmeter' && f.senkFlucht ? 0.85 : 0, plan: id === 'geleitzug' && !!f.fahrplan, kante: id === 'urmeter' && !!f.kante, brief: talkFor(z, id), done };
+  return { uids: [...uids], ships: uids.map((u) => z.ships.find((s) => s.uid === u)!).filter(Boolean), extra: base, hear: (near ? (f.gehoert === 1 ? 0.88 : f.gehoert === -1 ? 1.14 : 1) : 1) * (id === 'heimweg' && f.verraten ? 1.12 : 1), dock: id === 'urmeter' ? (f.kante ? 30 : 0) - (f.verraten ? 20 : 0) : 0, xl: id === 'urmeter' ? ((f.versorger ?? 1) >= 3 ? 1.6 : f.versorger === 2 ? 1.2 : 1) : 1, wings: id === 'urmeter' && (f.versorger ?? 1) < 2 ? 1 : 0, senk: id === 'urmeter' && f.senkFlucht ? 0.85 : 0, plan: id === 'geleitzug' && !!f.fahrplan, kante: id === 'urmeter' && !!f.kante, brief: talkFor(z, id), rivals: z.rivals ?? {}, heirs: heirsOf(z), done };
 }
 /** Feldzug-Lage auf den fertig aufgebauten Einsatz anwenden */
 export function equip(s: Sim, z: FzStart, seed: number): void {
@@ -93,6 +97,8 @@ export function equip(s: Sim, z: FzStart, seed: number): void {
     const c: P2 = key ? { x: key.x, y: key.y } : { x: 0, y: 0 }, a = r() * 6.283, R = 5200 + r() * 2200, loop = [0, 1, 2, 3].map((i) => { const p = { x: Math.max(-s.H * 0.95, Math.min(s.H * 0.95, c.x + Math.cos(a + i * 1.571) * R)), y: Math.max(-s.H * 0.95, Math.min(s.H * 0.95, c.y + Math.sin(a + i * 1.571) * R)) }; s.clear(p, 900); return p; }), far = loop.map((p, i) => [Math.min(...own.map((u) => Math.hypot(u.x - p.x, u.y - p.y))), i]).sort((x, y) => y[0] - x[0])[0][1], q = s.add(cls, 'heg', name, loop[far].x, loop[far].y, { role: 'runde', loop, leg: (far + 1) % 4, lever: 2 }); q.to = loop[q.leg];
   }
   if (z.senk) { const D = s.tagged('depot') ?? key; if (D) s.add('fregatte', 'heg', 'Senkblei', D.x + 3000, D.y + 3000, { role: 'wache', ang: 2.4, hull: CLASSES.fregatte.hull * s.LV.hp * z.senk }); } if (z.dock) s.flags.dock = z.dock; if (z.wings) s.flags.fluegel = z.wings; if (z.xl !== 1) { const U = s.units.find((u) => u.cls.id === 'zerstoerer'); if (U) U.mod.re = z.xl; }
+  // besiegte Schiffe sind ersetzt, Überlebende haben dazugelernt
+  for (const q of s.units) { if (q.side !== 'heg') continue; const k = keyOf4(q.name); let to = z.heirs?.[k], n = 0; while (to && z.heirs?.[to] && n++ < 5) to = z.heirs[to]; if (to) q.name = q.name.replace(k, to); s.crew(q); const R = z.rivals?.[keyOf4(q.name)]; if (R?.learn && q.habit) { if (R.learn === 'wache') q.cls = { ...q.cls, ear: q.cls.ear * 1.22 }; else if (R.learn === 'abwehr') q.guns4 = 2; else q.cls = { ...q.cls, turn: q.cls.turn * 1.4 }; } }
   if (z.plan) for (const q of s.units) if (q.cls.id === 'versorger' && q.tag === 'v0') { s.regie.intel.set(q.id, 0); s.learn(q, 2, 900); }
 }
 
@@ -106,7 +112,8 @@ export function settle(z: Feldzug, id: MissionId, uids: number[], r: FzReport): 
   // verlorene Schiffe: auf Stufe 1 und 2 schleppt Tevka das Wrack heim, sonst sind sie weg
   for (const s of lost) if (z.level <= 2) { s.hull = 0.1; s.torps = 0; log(z, `Die ${s.name} ist ein Wrack, aber Tevka hat sie heimgeschleppt. ${s.chief} lebt.`); } else { z.ships = z.ships.filter((q) => q !== s); log(z, `Die ${s.name} ist verloren. ${s.chief} und die Besatzung wurden aus den Kapseln geborgen.`); }
   const good = L.filter((s) => s && !lost.includes(s)).map((s) => `${s.name} ${Math.round(s.hull * 100)} %`).join(', '), f = z.f, M = missionOf(id), out: [string, string][] = [['Teile erbeutet', String(parts)]]; if (r.saved) { f.geborgen = (f.geborgen ?? 0) + 1; }
-  if (hunt) { z.hunts++; log(z, `Freie Jagd: ${r.beaten.length ? r.beaten.map((b) => b.name).join(', ') : 'niemand'} besiegt. ${good ? `Rumpf: ${good}.` : ''}`); z.talk = [{ who: 'sae', pic: 'sae-ungeduldig', text: parts > 60 ? 'So viele Teile an einem Tag? Macht das ruhig öfter.' : 'Na ja. Für ein paar Bolzen reicht es.' }]; restDay(z, uids); reserve(z); return out; }
+  if (hunt) { meet(z, r); z.hunts++; log(z, `Freie Jagd: ${r.beaten.length ? r.beaten.map((b) => b.name).join(', ') : 'niemand'} besiegt. ${good ? `Rumpf: ${good}.` : ''}`); z.talk = [{ who: 'sae', pic: 'sae-ungeduldig', text: parts > 60 ? 'So viele Teile an einem Tag? Macht das ruhig öfter.' : 'Na ja. Für ein paar Bolzen reicht es.' }]; restDay(z, uids); reserve(z); return out; }
+  meet(z, r);
   const has = (n: string): boolean => r.beaten.some((b) => b.name === n), K = (pic: string, text: string): Line => ({ who: 'kerra', pic, text }); z.talk = [];
   if (id === 'horchposten') { f.gehoert = r.win ? 1 : -1; z.talk.push(r.win ? K('kerra-zufrieden', r.alarms ? 'Der Posten ist weg. Dass sie euch bemerkt haben, ist nicht schön, aber sie wissen nicht, wer ihr seid.' : 'Der Posten ist weg, und niemand hat euch bemerkt. So will ich das haben.') : K('kerra-ernst', 'Der Posten sendet weiter. Dann müssen wir damit leben, dass sie jeden unserer Antriebe früher bemerken.')); }
   if (id === 'versorger') { const got = has('Senkblei'); if (got) f.rohr = 1; else f.senkFlucht = 1; if (r.flags.daten) f.fahrplan = 1; z.talk.push(got ? { who: 'sae', pic: 'sae-ungeduldig', text: 'Die Bugrohre der Senkblei! Ich kann sie anpassen. Lange Rohre bekommt ihr ab jetzt zum halben Preis.' } : K('kerra-kuehl', 'Die Senkblei lebt noch. Sie wird repariert, und dann steht sie irgendwann wieder vor uns.')); if (got && !r.flags.daten) z.talk.push({ who: 'tevka', text: 'Schade um ihren Bordrechner. Darin hätte der Fahrplan des Geleitzugs gestanden.' }); }
@@ -116,6 +123,10 @@ export function settle(z: Feldzug, id: MissionId, uids: number[], r: FzReport): 
   z.stars[z.at] = r.win ? r.stars : 0; log(z, `Einsatz „${M.name}“ ${r.win ? 'geschafft' : 'gescheitert'}. ${r.beaten.length ? `Besiegt: ${r.beaten.map((b) => b.name).join(', ')}. ` : ''}${good ? `Rumpf: ${good}.` : ''}`);
   if (id === 'urmeter') { z.tries++; if (r.win) { z.end = 'gewonnen'; z.at = 6; z.talk = []; log(z, 'Die Urmeter ist besiegt.'); } else if (z.tries >= 2) { z.end = 'verloren'; z.talk = [K('kerra-ernst', 'Sie ist weg. Bei Zhin wird man die Drillingstürme hören, bevor man sie sieht. Holt alle zurück. Wir fangen neu an.')]; log(z, 'Die Urmeter ist ausgelaufen.'); } else z.talk = [{ who: 'tevka', text: 'Die Urmeter ist angeschlagen gesprungen, aber nicht weit. Sie liegt wieder am Depot und flickt. Wir haben noch genau einen Versuch.' }]; } else z.at++;
   restDay(z, uids); reserve(z); if (z.ships.length > before) out.push(['Neues Schiff', z.ships[z.ships.length - 1].name]); out.push(['Tag', String(z.day)]); return out;
+}
+/** Begegnungen mit Kommandanten festhalten: Wer davonkommt, hat etwas gelernt */
+function meet(z: Feldzug, r: FzReport): void {
+  const R = (z.rivals ??= {}); for (const m of r.met ?? []) { const c = chiefOf(m.ship); if (!c) continue; const o = R[m.ship] ?? { met: 0, state: 'frei', day: z.day }; R[m.ship] = { met: o.met + 1, state: m.state, day: z.day, ...(m.state === 'frei' && (m.learn ?? o.learn) ? { learn: m.learn ?? o.learn } : {}) }; if (m.state === 'frei' && m.learn) log(z, `${c.rank} ${c.name} ist mit der ${c.ship} davongekommen und ${LESSONS[m.learn].text}.`); }
 }
 /** nie ohne fahrbereites Schiff dastehen */
 function reserve(z: Feldzug): void {

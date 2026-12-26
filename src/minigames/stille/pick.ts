@@ -19,6 +19,8 @@ export function setStilleView(v: 'feldzug' | 'einzeln'): void { save({ ...load()
 /** Zielkarte im Einsatz aufgeklappt? */
 export const cardWide = (): boolean => !!load().karte;
 export function setCardWide(v: boolean): void { save({ ...load(), karte: v }); }
+/** Gewohnheit dieses Kommandanten schon einmal beobachtet (gilt für Feldzug und einzelne Einsätze) */
+export const knowsChief = (ship: string): boolean => !!load().tipps?.includes(`kom:${ship}`);
 /** kurzer Hinweis, der nur beim allerersten Mal kommt: true = jetzt zeigen */
 export function firstTime(k: string): boolean { const L = load().tipps ?? []; if (L.includes(k)) return false; save({ ...load(), tipps: [...L, k] }); return true; }
 export function stilleMission(): MissionId { const id = load().mission; return id && MISSIONS.some((m) => m.id === id) ? id : nextMission(); }

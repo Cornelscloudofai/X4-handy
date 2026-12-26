@@ -11,6 +11,7 @@ import { clamp, rng, type Level, type StilleCfg } from '../common';
 import type { SysId } from '../duelSim';
 import { CLASSES, GUNS4, TORP, reachOf, type BowDef, type Class4, type ClassId, type OwnId } from './ships';
 import type { MissionDef } from './missions';
+import { chiefOf, type Habit } from './kommandanten';
 import { Regie } from './regie';
 
 export type Lever = 0 | 1 | 2 | 3;
@@ -43,6 +44,7 @@ export interface Unit {
   /** Schilde auf eine Seite gebündelt (null: rundum), wie weit umgeleitet (0 … 1), Sekunden bis zum Neustart nach einem Zusammenbruch */ foc: Sec | null; focT: number; over: number;
   /** Rohre laden sichtbar: vergangen, Dauer, fester Zielpunkt, Störung durch Treffer */ charge: { t: number; max: number; at: P2 | null; hurt: number; k: number } | null; /** befohlen: nächste Salve mit voller Ladung */ heavy: boolean; volley: boolean;
   /** weiß, dass gekämpft wird; überrascht: Schilde und Geschütze kommen so lange nicht hoch (s) */ alerted: boolean; shock: number; /** Ausbau und Erfahrung: Nachladen, Streuung, Schildlast, Löschen */ mod: { re: number; aim: number; abs: number; fire: number; /** Neustart der Schilde, Pause zwischen zwei Ausweichschüben (Faktoren) */ over: number; dash: number }; /** hat besiegt: „klasse|name“; wer es zuletzt getroffen hat */ kills: string[]; lastBy: number | null; think: number; /** Ausweichschub: läuft noch so lange, Richtung, wieder bereit in (s) */ dash: number; dashA: number; dashCd: number; /** zeigt noch so lange die Breitseite, weil der Bugschild leer ist (s) */ swing: number;
+  /** Gewohnheit des Kommandanten, schon beobachtet, Täuschkörper übrig, wieder möglich in (s), Güte der Torpedoabwehr; womit man es getroffen hat */ habit: Habit | null; known: boolean; greeted?: boolean; lures: number; lureT: number; /** Täuschkörper: sieht im Empfang aus wie diese Klasse */ guise?: ClassId; guns4: number; felt: { torp: number; rear: number; sneak: number };
   dead: boolean; deadT: number; gone: boolean; /** ausgefallen, ergeben, geflohen: kein Gegner mehr */ beaten: '' | 'zerstört' | 'ergeben' | 'entkommen'; life: number; dealt: number; taken: number; /** beachtet niemanden und wird nicht beachtet */ mute: boolean; tag: string;
 }
 export interface Zone { kind: 'feld' | 'wolke' | 'mond'; x: number; y: number; r: number; seed: number; ice?: boolean }
@@ -65,6 +67,7 @@ export type SEvent =
   | { t: 'schildweg'; id: number; sec: Sec } | { t: 'ausfall'; id: number; sys: SysId } | { t: 'heil'; id: number; sys: SysId } | { t: 'feuer'; id: number } | { t: 'geloescht'; id: number }
   | { t: 'felsen'; x: number; y: number; big: number } | { t: 'torpstart'; id: number; n: number } | { t: 'torpwarn'; id: number } | { t: 'torptot'; x: number; y: number } | { t: 'boom'; x: number; y: number; big: number }
   | { t: 'neuziel'; id: number; to: number } | { t: 'tot'; id: number; x: number; y: number } | { t: 'ergeben'; id: number } | { t: 'flucht'; id: number } | { t: 'weg'; id: number } | { t: 'start'; id: number } | { t: 'bomber'; id: number; n: number }
+  | { t: 'gruss'; id: number } | { t: 'art'; id: number }
   | { t: 'abriss'; id: number; i: number } | { t: 'platz'; id: number; left: number } | { t: 'schlag'; sec: number; ids: number[]; tgt: number; found: boolean } | { t: 'punkt'; id: number; torp: boolean; miss: boolean }
   | { t: 'funk'; who: Who; text: string; hot?: boolean } | { t: 'frage'; q: Question } | { t: 'sprung'; x: number; y: number; id: number } | { t: 'ziel'; text: string } | { t: 'ende'; win: boolean };
 
@@ -101,6 +104,7 @@ export class Sim {
   constructor(readonly mission: MissionDef, readonly level: Level, seed: number, readonly squad: OwnId[], readonly lage: StilleCfg['lage'] = undefined) {
     this.LV = LV[level]; this.r = rng(seed ^ 0x51711e); mission.setup(this);
     for (const u of this.units) if (u.side === 'heg' && u.role === 'liegt' && armed(u) && u.mood === 'liegt') u.mood = u.role = 'wache';
+    for (const u of this.units) this.crew(u);
     this.regie = new Regie(this, seed, mission.finds);
   }
 
@@ -115,7 +119,7 @@ export class Sim {
       mounts: c.mounts.map((m) => ({ ang: m.c * 0.7, cd: this.r() * GUNS4[m.size].reload, left: 0, gap: 0, rec: 0, goal: m.c * 0.7 })), bow: { cd: 1, left: 0, gap: 0, n: 0 }, torps: c.torps, torpCd: 0, turnDir: this.r() < 0.5 ? 1 : -1,
       scanCd: 0, scanLoud: 0, bang: 0, flash: 0, ping: this.LV.ping * (0.35 + this.r() * 0.65), knock: 0, mood: 'liegt', role: 'liegt', t: 0, loop: [], leg: 0, leader: null, slot: { x: 0, y: 0 }, aw: new Map(), hears: new Set(), n: id === 'staffel' ? 4 : 1, home: null,
       foc: null, focT: 0, over: 0, charge: null, heavy: false, volley: false, alerted: side === 'own', shock: 0, mod: { re: 1, aim: 1, abs: 1, fire: 1, over: 1, dash: 1 }, kills: [], lastBy: null, think: 0, dash: 0, dashA: 0, dashCd: 0, swing: 0,
-      pace: 1e9, hold: false, dead: false, deadT: 0, gone: false, beaten: '', life: 0, dealt: 0, taken: 0, mute: false, tag: '', ...o,
+      habit: null, known: false, lures: 0, lureT: 0, guns4: 1, felt: { torp: 0, rear: 0, sneak: 0 }, pace: 1e9, hold: false, dead: false, deadT: 0, gone: false, beaten: '', life: 0, dealt: 0, taken: 0, mute: false, tag: '', ...o,
     };
     if (o.role && !o.mood) u.mood = o.role; this.units.push(u); return u;
   }
@@ -125,6 +129,10 @@ export class Sim {
     const D = [[0, 0], [-650, 900], [-650, -900]];
     return this.squad.map((id, i) => { const c = Math.cos(ang), s = Math.sin(ang), k = 0.6 + CLASSES[id].L / 1800, [a, b] = [D[i][0] * k, D[i][1] * k]; return this.add(id, 'own', CLASSES[id].name, x + c * a - s * b, y + s * a + c * b, { ang, fem: id !== 'sturmfregatte' }); });
   }
+  /** Kommandant an Bord: Seine Gewohnheit bestimmt, wie das Schiff kämpft */
+  crew(u: Unit): void { const c = u.side === 'heg' && armed(u) ? chiefOf(u.name) : undefined; u.habit = c && c.cls === u.cls.id ? c.habit : null; u.lures = u.habit === 'taeuscht' ? 2 : 0; }
+  /** die Gewohnheit ist zu sehen gewesen */
+  private show4(q: Unit): void { if (q.known || !q.habit || (this.contacts.get(q.id)?.k ?? 0) < 2) return; q.known = true; this.events.push({ t: 'art', id: q.id }); }
   say(who: Who, text: string, hot = false): void { this.events.push({ t: 'funk', who, text, hot }); }
   ask(q: Question): void { this.question = q; this.events.push({ t: 'frage', q }); }
   answer(i: number): void { const q = this.question; this.question = null; q?.opts[i]?.go(this); }
@@ -136,7 +144,7 @@ export class Sim {
   tagged(tag: string): Unit | undefined { return this.units.find((u) => u.tag === tag); }
   /** eigene Schiffe, die noch fahren (mit Frachtern, ohne Täuschkörper) */
   get own(): Unit[] { return this.units.filter((u) => u.side === 'own' && !u.dead && !u.gone && u.cls.id !== 'koeder'); }
-  get foes(): Unit[] { return this.units.filter((u) => u.side === 'heg' && !u.dead && !u.gone && !u.beaten); }
+  get foes(): Unit[] { return this.units.filter((u) => u.side === 'heg' && !u.dead && !u.gone && !u.beaten && u.cls.id !== 'koeder'); }
   get moon(): Zone | null { return this.zones.find((z) => z.kind === 'mond') ?? null; }
   zoneAt(p: P2): Zone | null { return this.zones.find((q) => Math.hypot(q.x - p.x, q.y - p.y) < q.r) ?? null; }
   clear(q: P2, gap: number): void { const M = this.moon; if (!M) return; const d = dist(q, M); if (d < M.r + gap) { const a = d > 1 ? Math.atan2(q.y - M.y, q.x - M.x) : 0; q.x = M.x + Math.cos(a) * (M.r + gap); q.y = M.y + Math.sin(a) * (M.r + gap); } }
@@ -223,7 +231,7 @@ export class Sim {
     let miss = false; if (torp) { if (u.target == null) u.target = this.prey(u)?.id ?? null; miss = !this.torpedo(u); } if (schlag == null) this.events.push({ t: 'punkt', id: u.id, torp: !!torp, miss }); else { u.post = schlag; const C = this.coming; this.events.push({ t: 'platz', id: u.id, left: C.length }); if (!C.length) this.strikeAll(false); }
   }
   /** nächster erkannter Gegner */
-  private prey(u: Unit): Unit | null { let b: Unit | null = null, bd = 1e9; for (const c of this.contacts.values()) { const q = this.get(c.id); if (!q || q.side !== 'heg' || q.dead || q.gone || q.beaten || q.mute || c.k < 2) continue; const d = dist(u, c); if (d < bd) { bd = d; b = q; } } return b; }
+  private prey(u: Unit): Unit | null { let b: Unit | null = null, bd = 1e9; for (const c of this.contacts.values()) { const q = this.get(c.id); if (!q || q.side !== 'heg' || q.dead || q.gone || q.beaten || q.mute || c.k < 2 || (q.guise && c.k >= 3)) continue; const d = dist(u, c); if (d < bd) { bd = d; b = q; } } return b; }
   /** gemeinsam losschlagen: Jeder beginnt so, dass Torpedos und Geschosse aller Schiffe zur selben Zeit einschlagen */
   strikeAll(found: boolean): void {
     for (const u of this.coming) { const w = this.legs(u).find((q) => q.schlag != null)!; u.post = w.schlag!; delete w.schlag; delete w.n; } const L: { u: Unit; T: Unit; tt: number; tg: number }[] = [];
@@ -296,7 +304,7 @@ export class Sim {
     if (!this.outcome && !this.units.some((u) => u.side === 'own' && !u.dead && armed(u))) this.end(false, 'verloren');
   }
   private tickUnit(u: Unit, dt: number): void {
-    const own = u.side === 'own', E = EN[u.energy]; u.life += own && u.cls.id === 'koeder' ? -dt : dt; if (u.cls.id === 'koeder' && u.life <= 0) { u.gone = true; return; }
+    const own = u.side === 'own', E = EN[u.energy]; u.lureT = Math.max(0, u.lureT - dt); u.life += u.cls.id === 'koeder' ? -dt : dt; if (u.cls.id === 'koeder' && u.life <= 0) { u.gone = true; return; }
     u.scanCd = Math.max(0, u.scanCd - dt); u.scanLoud = Math.max(0, u.scanLoud - dt); u.bang = Math.max(0, u.bang - dt); u.flash = Math.max(0, u.flash - dt); u.torpCd = Math.max(0, u.torpCd - dt); u.knock -= dt; u.dash = Math.max(0, u.dash - dt); u.dashCd = Math.max(0, u.dashCd - dt);
     u.shock = Math.max(0, u.shock - dt); u.over = Math.max(0, u.over - dt); u.focT = Math.min(1, u.focT + dt / FOC.sec); if (u.foc != null && (!u.battle || u.sys.schild?.out)) { u.foc = null; u.focT = 1; }
     const was = u.ready; u.ready = clamp(u.ready + (u.battle ? (u.shock > 0 ? 0 : dt) : -dt * 1.6) / READY_T, 0, 1); if (!own) u.alerted = u.ready >= 1 || (u.alerted && (u.battle || u.ready > 0 || u.shock > 0)); u.swing -= dt; if (own && was < 1 && u.ready >= 1) this.events.push({ t: 'bereit', id: u.id }); if (own && was > 0 && u.ready <= 0) this.events.push({ t: 'tarn', id: u.id });
@@ -435,7 +443,7 @@ export class Sim {
   private moveShells(dt: number): void {
     for (const s of this.shells) {
       const v = Math.hypot(s.vx, s.vy); s.px = s.x; s.py = s.y; s.x += s.vx * dt; s.y += s.vy * dt; s.left -= v * dt;
-      if (s.pd != null) { const k = this.torps.find((q) => q.id === s.pd); if (!k || k.gone) { if (s.left > 600) s.left = 600; } else if (dist(k, s) < v * dt + 60) { s.left = 0; if (s.ok) { k.hp -= 34; if (k.hp <= 0) { k.gone = true; this.events.push({ t: 'torptot', x: k.x, y: k.y }); } } } continue; }
+      if (s.pd != null) { const k = this.torps.find((q) => q.id === s.pd); if (!k || k.gone) { if (s.left > 600) s.left = 600; } else if (dist(k, s) < v * dt + 60) { s.left = 0; if (s.ok || (this.get(s.from)?.guns4 ?? 1) > 1 && this.r() < 0.3) { k.hp -= 34; if (k.hp <= 0) { k.gone = true; this.events.push({ t: 'torptot', x: k.x, y: k.y }); } } } continue; }
       const M = this.moon; if (M && dist(s, M) < M.r) { s.left = 0; this.events.push({ t: 'felsen', x: s.x, y: s.y, big: s.big }); continue; }
       const z = this.zoneAt(s); if (z?.kind === 'feld' && this.r() < 1 - Math.exp(-(v * dt) / 11000)) { s.left = 0; this.events.push({ t: 'felsen', x: s.x, y: s.y, big: s.big }); continue; }
       for (const u of this.units) {
@@ -451,7 +459,7 @@ export class Sim {
     if (k <= 0) return { x: x0, y: y0 }; const D = b * b - a * k; if (D < 0 || a === 0) return null; const t = (-b - Math.sqrt(D)) / a; return t < 0 || t > 1 ? null : { x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t };
   }
   private hurt(u: Unit, dmg: number, at: P2, dir: number, by: number, aim: SysId | null, torp: boolean, sneak = false): void {
-    const sec = secOf(u, at.x, at.y), F = this.get(by); u.calm[sec] = 0; if (F) { F.dealt += dmg; u.lastBy = by; } u.taken += dmg; if (this.firstBlood < 0) this.firstBlood = this.t;
+    const sec = secOf(u, at.x, at.y), F = this.get(by); u.calm[sec] = 0; if (F) { F.dealt += dmg; u.lastBy = by; } u.taken += dmg; if (torp) u.felt.torp += dmg; else if (sec === 2) u.felt.rear += dmg; if (sneak) u.felt.sneak++; if (this.firstBlood < 0) this.firstBlood = this.t;
     if (u.side === 'own' && !u.battle && armed(u)) { this.setBattle([u], true); if (F && !F.dead) u.target ??= F.id; }
     // Einschlag etwas im Rumpf statt am Rand, bei gezieltem Feuer nahe dem Bauteil
     const S = u.cls.L / (2 * u.cls.hl), c = Math.cos(u.ang), s = Math.sin(u.ang), dx = at.x - u.x, dy = at.y - u.y, deep = 0.25 + this.r() * 0.5; let su = ((-dx * s + dy * c) / S) * (1 - deep), sv = -((dx * c + dy * s) / S) * (1 - deep * 0.35);
@@ -488,13 +496,14 @@ export class Sim {
   private breaks(u: Unit): void {
     if (u.side !== 'heg' || u.beaten || u.cls.id === 'staffel' || u.cls.id === 'boje' || u.cls.id === 'depot' || u.tag.includes('stur') || u.tag === 'senk') return; const h = u.hull / u.hullMax;
     if (u.cls.id === 'versorger') { if (h < 0.42 || (u.sys.antrieb?.out && h < 0.8)) this.yield4(u); return; }
-    if (h < 0.24 && (u.sys.antrieb?.out || h < 0.13)) this.yield4(u); else if (h < 0.24 && u.mood !== 'flucht') { u.mood = 'flucht'; u.t = 0; this.events.push({ t: 'flucht', id: u.id }); }
+    const run = u.habit === 'abstand' ? 0.45 : u.habit === 'draengt' ? 0.15 : 0.24; if ((h < 0.24 && u.sys.antrieb?.out) || h < 0.13) this.yield4(u); else if (h < run && u.mood !== 'flucht') { u.mood = 'flucht'; u.t = 0; this.events.push({ t: 'flucht', id: u.id }); }
   }
   private yield4(u: Unit): void { u.beaten = 'ergeben'; u.mood = 'ergeben'; u.lever = 0; u.battle = false; u.to = null; this.events.push({ t: 'ergeben', id: u.id }); }
   kill(u: Unit, by: number | null): void { if (u.dead) return; u.dead = true; u.hull = 0; u.beaten = 'zerstört'; u.vx *= 0.6; u.vy *= 0.6; if (u.side === 'own' && u.cls.id !== 'koeder') this.losses++; void by; this.events.push({ t: 'tot', id: u.id, x: u.x, y: u.y }); }
   private moveTorps(dt: number): void {
     for (const k of this.torps) {
       if (k.gone) continue; const T = this.get(k.tgt); k.v = Math.min(TORP.v, k.v + 60 * dt); k.left -= k.v * dt;
+      if (k.side === 'own' && T?.side === 'heg' && T.cls.id !== 'koeder') { const L = this.units.find((u) => u.side === 'heg' && u.cls.id === 'koeder' && !u.gone && !u.dead && dist(u, k) < 1200); if (L && this.r() < dt * 0.25) { k.tgt = L.id; continue; } }
       if (T && !T.dead && !T.gone && !(T.beaten === 'ergeben')) {
         const d = dist(k, T), near = d < 3600, G = near || k.side === 'heg' ? T : this.contacts.get(T.id) ?? T, t = d / TORP.v, a = Math.atan2(G.y + T.vy * t * 0.8 - k.y, G.x + T.vx * t * 0.8 - k.x), hide = near && this.zoneAt(T)?.kind === 'wolke' ? 0.3 : 1; k.ang = wrap(k.ang + clamp(wrap(a - k.ang), -TORP.turn * hide * dt, TORP.turn * hide * dt));
         // der Gegner bemerkt anlaufende Torpedos spät und macht sich dann gefechtsbereit
@@ -554,8 +563,8 @@ export class Sim {
       if (q.side === 'own' || q.cls.id === 'tor') continue; const c = this.contacts.get(q.id); if (q.gone) { if (c && this.t - c.at > 40) this.contacts.delete(q.id); continue; }
       const R = Math.max(q.dead ? 9000 : q.cls.id === 'wrack' ? 4600 : q.cls.id === 'boje' || q.cls.id === 'depot' ? 11000 * q.cls.loud : this.noise(q, q.thr) * (q.cls.id === 'versorger' ? 2.1 : 1.3), q.scanLoud > 0 ? 15000 : 0, q.mood === 'tankt' ? 10000 : 0, q.flash > 0 ? BEEP_R : 0, q.beaten === 'ergeben' ? 12000 : 0);
       // ein erkanntes Schiff, das still liegt, verliert man nicht wieder aus den Augen
-      const still = !!c && c.k >= 3 && speedOf(q) < 8; let s = 0, eye = false; for (const [x, y, hear, fc] of E) { const o = { x, y }, d = this.way(q, o); if (d === Infinity) continue; s = Math.max(s, (R * hear * (this.storm > 0 ? 0.6 : 1)) / Math.max(1, d)); if (still && d < 11000 && hear > 0) s = Math.max(s, 3.2); if (d < fc && c && c.k >= 2) s = Math.max(s, 2.7); if (d < SIGHT * 1.35 && hear > 0) eye = true; } if (eye) s = Math.max(s, 3.4); if (s < 1) continue;
-      const cap = s < 1.35 ? 1 : s < 1.8 ? 2 : s < 2.6 ? 3 : 4, k = Math.max(c?.k ?? 0, Math.min(cap, Math.max(1, (c?.k ?? 0.98) + dt * 0.18 * Math.min(3, s)))), err = clamp(3600 / (s * s) - (q.flash > 0 ? 700 : 330), 0, 3200), e0 = c ? Math.max(err, c.err - dt * 460) : Math.max(err, 1600);
+      const still = !!c && c.k >= 3 && speedOf(q) < 8; let s = 0, eye = false, near = 1e9; for (const [x, y, hear, fc] of E) { const o = { x, y }, d = this.way(q, o); if (d === Infinity) continue; near = Math.min(near, d); s = Math.max(s, (R * hear * (this.storm > 0 ? 0.6 : 1)) / Math.max(1, d)); if (still && d < 11000 && hear > 0) s = Math.max(s, 3.2); if (d < fc && c && c.k >= 2) s = Math.max(s, 2.7); if (d < SIGHT * 1.35 && hear > 0) eye = true; } if (eye) s = Math.max(s, 3.4); if (s < 1) continue;
+      const cap = q.guise && near > 3600 ? Math.min(2, s < 1.35 ? 1 : 2) : s < 1.35 ? 1 : s < 1.8 ? 2 : s < 2.6 ? 3 : 4, k = Math.max(c?.k ?? 0, Math.min(cap, Math.max(1, (c?.k ?? 0.98) + dt * 0.18 * Math.min(3, s)))), err = clamp(3600 / (s * s) - (q.flash > 0 ? 700 : 330), 0, 3200), e0 = c ? Math.max(err, c.err - dt * 460) : Math.max(err, 1600);
       if (c) { const go = Math.min(1, dt * (e0 < 200 ? 2.5 : 0.35)); c.x += (q.x - c.x) * go; c.y += (q.y - c.y) * go; c.err = e0; if (e0 < 60) { c.x = q.x; c.y = q.y; } } this.learn(q, k, c ? 1e9 : e0);
     }
   }
@@ -580,16 +589,16 @@ export class Sim {
     }
     // Kampf: frische Spur in Reichweite ihrer Zuständigkeit
     const help = this.level === 1 ? 0.55 : this.level === 2 ? 0.75 : 1, far = (q.role === 'folgt' ? 13000 : q.role === 'dock' ? 15000 : 18000) * help, F = this.fresh(q, 12, far);
-    if (F) { if (q.mood !== 'kampf') { q.mood = 'kampf'; q.t = 0; q.battle = true; q.boost = true; if (this.LV.skill < 1.2) q.aim = this.r() < 0.5 ? 'schild' : 'antrieb'; } this.fight(q, F, dt); }
-    else if (q.mood === 'kampf') { const k = this.latest(); this.go(q, 'sucht', k ? this.hunt(q, k) : null, 2); q.target = null; q.battle = true; }
-    else if (q.mood === 'sucht') { const k = this.latest(); if (!k || this.t - k.t > (q.role === 'folgt' ? 45 : 100) * help) { this.resume(q); this.events.push({ t: 'ruhig', id: q.id }); } else if (near) q.to = this.hunt(q, k); q.lever = q.cls.id === 'wachboot' ? 3 : 2; }
+    if (F) { if (q.mood !== 'kampf') { if (q.habit && !q.greeted) { q.greeted = true; this.events.push({ t: 'gruss', id: q.id }); } q.mood = 'kampf'; q.t = 0; q.battle = true; q.boost = true; if (this.LV.skill < 1.2) q.aim = this.r() < 0.5 ? 'schild' : 'antrieb'; } this.fight(q, F, dt); }
+    else if (q.mood === 'kampf') { const k = this.latest(); this.go(q, 'sucht', k && q.habit !== 'lauert' ? this.hunt(q, k) : null, q.habit === 'lauert' ? 0 : 2); q.target = null; q.battle = true; if (q.habit === 'lauert') this.show4(q); if (q.habit === 'taeuscht') this.lure4(q); }
+    else if (q.mood === 'sucht') { const k = this.latest(); if (!k || this.t - k.t > (q.role === 'folgt' ? 45 : 100) * help) { this.resume(q); this.events.push({ t: 'ruhig', id: q.id }); } else if (q.habit === 'lauert' && q.t < 75) { q.lever = 0; q.to = null; return; } else if (near) q.to = this.hunt(q, k); q.lever = q.cls.id === 'wachboot' ? 3 : 2; }
     else { const k = this.latest(), A = Math.max(0, ...q.aw.values()); if (k && this.t - k.t < 30 && dist(q, k) < far && q.role !== 'folgt') { this.go(q, 'sucht', this.hunt(q, k), 2); q.battle = true; q.boost = true; }
       else if (q.mood === 'horcht') { if (q.t > 14 && A < 0.3) this.resume(q); }
       else if (A > 0.4 && (q.mood === 'runde' || q.mood === 'wache')) { const p = [...q.aw].sort((a, b) => b[1] - a[1])[0], u = this.get(p[0]); this.go(q, 'horcht', null, 0); if (u) q.ang = wrap(q.ang + clamp(wrap(Math.atan2(u.y - q.y, u.x - q.x) - q.ang), -0.3, 0.3)); }
       else if (q.mood === 'runde') { if (near && q.loop.length) q.leg = (q.leg + 1) % q.loop.length; q.to = q.loop[q.leg] ?? null; q.lever = 2; }
       else if (q.mood === 'folgt') { const L = this.get(q.leader); if (!L || L.dead || L.gone || L.beaten) { const N = this.units.find((u) => u.side === 'heg' && u.cls.id === 'versorger' && !u.dead && !u.gone && !u.beaten); if (N) q.leader = N.id; else { q.role = 'runde'; q.loop = [{ x: q.x, y: q.y }, { x: 0, y: 0 }]; this.go(q, 'runde', q.loop[1], 2); } } else { const c = Math.cos(L.ang), s = Math.sin(L.ang); q.to = { x: L.x + L.vx * 14 + c * q.slot.x - s * q.slot.y, y: L.y + L.vy * 14 + s * q.slot.x + c * q.slot.y }; q.lever = dist(q, q.to) > 900 ? 3 : 2; } }
       else if (q.mood === 'faehrt') { if (near) { q.leg++; q.to = q.loop[q.leg] ?? null; if (!q.to && q.loop.length) { q.gone = true; q.beaten = 'entkommen'; this.events.push({ t: 'weg', id: q.id }); } } } }
-    if (q.cls.id === 'wachboot' || q.mood === 'sucht') this.scanning(q, dt, q.mood === 'sucht' || q.mood === 'kampf' ? 2 : 1);
+    if (q.habit === 'scannt') { this.scanning(q, dt, this.LV.ping / 32); if (q.scanLoud > 6.9) this.show4(q); } else if (q.cls.id === 'wachboot' || q.mood === 'sucht') this.scanning(q, dt, q.mood === 'sucht' || q.mood === 'kampf' ? 2 : 1);
   }
   private latest(): Track | null { let b: Track | null = null; for (const k of this.tracks.values()) if (!b || k.t > b.t) b = k; return b; }
   private scanning(q: Unit, dt: number, k: number): void { q.ping -= dt * k; if (q.ping <= 0) { q.ping = this.LV.ping * (q.cls.id === 'boje' ? 0.7 : 1); q.scanLoud = 7; this.waves.push({ x: q.x, y: q.y, r: 0, max: PING_R * (q.cls.id === 'boje' ? 1.3 : 1), own: false, by: q.id, done: new Set() }); } }
@@ -598,15 +607,27 @@ export class Sim {
     q.dist = q.cls.pref * (this.LV.skill > 1.25 ? 1.05 : 1); q.man = q.cls.bow ? 'bug' : 'breit'; if (low && this.LV.skill < 1.2) q.dist *= 1.18;
     // Bugschild leer: Die Hegemonie zeigt eine Weile die Breitseite und schießt nur mit den Türmen
     if (q.cls.bow && q.foc == null && !q.charge) { if (q.swing <= 0 && q.shield[0] < q.shMax * 0.12 && Math.max(q.shield[1], q.shield[3]) > q.shMax * 0.35) { q.swing = 26; q.turnDir = q.shield[1] > q.shield[3] ? -1 : 1; } if (q.swing > 0) q.man = 'breit'; }
-    this.guard(q, dt);
+    this.guard(q, dt); this.manners(q, T, d);
     if (q.cls.id === 'wachboot') { q.man = 'breit'; }
     // Energie nach Lage; wer am Heck hängt, soll abgeschüttelt werden
     q.energy = secOf(q, T.x, T.y) === 2 && d < 3200 && this.LV.skill < 1.2 ? 'antrieb' : sh.filter((v) => v < 0.2).length > 1 && this.LV.skill < 1.3 ? 'schild' : d > this.reach(q) ? 'antrieb' : this.LV.skill < 1 || (this.LV.skill < 1.1 && Math.min(...sh) > 0.5) ? 'waffe' : 'gleich';
     if (q.torps > 0 && q.torpCd <= 0 && d < 7500 && d > 1500 && q.t > 14 && this.r() < dt * 0.1) this.torpedo(q);
   }
+  /** Gewohnheiten der Kommandanten (kommandanten.ts) */
+  private manners(q: Unit, T: Unit, d: number): void {
+    switch (q.habit) {
+      case 'draengt': q.dist *= 0.55; q.swing = 0; if (q.cls.bow) q.man = 'bug'; q.lever = d > q.dist * 1.2 ? 3 : 2; if (d < q.cls.pref * 0.75) this.show4(q); return;
+      case 'abstand': q.dist = Math.min(this.reach(q) * 0.92, q.dist * 1.4); if (d < q.dist * 0.75) { q.man = 'ab'; q.lever = 3; } if (q.t > 25 && d > q.cls.pref) this.show4(q); return;
+      case 'heck': if (!q.charge && d < 5600 && T.cls.v > 0) { q.man = 'heck'; q.swing = 0; if (q.t > 20) this.show4(q); } return;
+      case 'taeuscht': if (q.shield.reduce((a, b) => a + b, 0) < q.shMax * 1.6 || q.hull < q.hullMax * 0.75) this.lure4(q); return;
+      case 'mauert': if (q.foc != null && q.focT >= 1) this.show4(q); return;
+    }
+  }
+  /** Täuschkörper der Hegemonie: sendet wie ein großes Schiff und zieht Torpedos an */
+  private lure4(q: Unit): void { if (!q.lures || q.lureT > 0) return; q.lures--; q.lureT = 55; const a = q.ang + Math.PI * (0.6 + 0.8 * this.r()), k = this.add('koeder', 'heg', 'Täuschkörper', q.x, q.y, { ang: a, lever: 3, life: 95, mood: 'faehrt', role: 'faehrt', guise: q.cls.id }); k.vx = q.vx + Math.cos(a) * 60; k.vy = q.vy + Math.sin(a) * 60; k.to = { x: q.x + Math.cos(a) * 60000, y: q.y + Math.sin(a) * 60000 }; this.show4(q); }
   /** Schilde bündeln: nur solange alle Bedrohungen auf derselben Seite stehen; in der Zange geht es nicht */
   private guard(q: Unit, dt: number): void {
-    if (this.LV.skill > 1.35 || !q.shMax || q.cls.id === 'wachboot') return; q.think -= dt; if (q.think > 0) return; q.think = this.LV.skill > 1.2 ? 9 : this.LV.skill > 1.12 ? 6.5 : this.LV.skill > 1.07 ? 5 : 4;
+    if (q.habit === 'draengt') { if (q.foc != null) this.bundle([q], null); return; } if ((this.LV.skill > 1.35 && q.habit !== 'mauert') || !q.shMax || q.cls.id === 'wachboot') return; q.think -= dt * (q.habit === 'mauert' ? 2.4 : 1); if (q.think > 0) return; q.think = this.LV.skill > 1.2 ? 9 : this.LV.skill > 1.12 ? 6.5 : this.LV.skill > 1.07 ? 5 : 4;
     const S = new Set<Sec>(); for (const [id, k] of this.tracks) { const u = this.get(id); if (u && !u.dead && !u.gone && armed(u) && this.t - k.t < 10 && dist(q, k) < 9500) S.add(secOf(q, k.x, k.y)); } for (const k of this.torps) if (k.side === 'own' && k.tgt === q.id && dist(k, q) < 3000) S.add(secOf(q, k.x, k.y));
     const all = q.shield.reduce((a, b) => a + b, 0) / (q.shMax * 4), goal = S.size === 1 && all > (q.foc == null ? 0.45 : this.LV.skill < 1.07 ? 0.2 : 0) ? [...S][0] : null; if (goal !== q.foc) this.bundle([q], goal ?? q.foc);
   }
