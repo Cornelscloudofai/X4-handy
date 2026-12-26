@@ -1,5 +1,5 @@
 // Schrift des Trailers als durchsichtige Bilder (1920 × 1080, Filmbild liegt zwischen y 138 und 942)
-import { bar } from './plan.mjs';
+import { AT, BIS } from './plan.mjs';
 const fonts = new URLSearchParams(location.search).get('fonts'); for (const w of [500, 600, 700]) { const f = new FontFace('Chakra', `url(/@fs${fonts}/@fontsource/chakra-petch/files/chakra-petch-latin-${w}-normal.woff2)`, { weight: String(w) }); document.fonts.add(await f.load()); } { const f = new FontFace('ChakraX', `url(/@fs${fonts}/@fontsource/chakra-petch/files/chakra-petch-latin-ext-600-normal.woff2)`, { weight: '600' }); try { document.fonts.add(await f.load()); } catch { /* nur Zusatzzeichen */ } }
 const c = document.getElementById('c').getContext('2d'), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k, ZEILE = 846;
 /** Zeile Buchstabe für Buchstabe: Abstand wächst langsam, Buchstaben tauchen aus der Unschärfe auf */
@@ -23,12 +23,15 @@ function title(t, a, b) {
 }
 window.bild = (T) => {
   c.clearRect(0, 0, 1920, 1080); c.globalAlpha = 1; c.filter = 'none';
-  line('HIER DRAUSSEN VERRÄT DICH DEIN ANTRIEB.', 960, ZEILE, 44, T, 1.7, 5.05, { spread: 1 }); line('ALSO SCHALTE IHN AB.', 960, ZEILE, 44, T, 7.95, 9.68, { out: 0.2 }); line('SIE SUCHEN DICH.', 960, 246, 54, T, bar(-10.67) + 0.35, bar(-9) - 0.04, { c: '#ffd9cf', glow: 'rgba(255,60,30,.75)', out: 0.2, spread: 0.6 });
-  line('FINDE SIE ZUERST.', 960, 246, 54, T, 16.2, bar(-7) - 0.04, { out: 0.2 }); line('PLANE DEN ANGRIFF.', 960, 246, 54, T, bar(-7) + 0.5, bar(-5) - 0.04, { out: 0.2 });
-  line('„FINDET SIE,', 150, 520, 58, T, bar(-5) + 0.02, bar(-4), { left: true, track: 0.2, in: 0.12, spread: 0.12, out: 0.05 }); line('BEVOR SIE EUCH FINDEN.“', 150, 600, 58, T, bar(-5) + 0.3, bar(-4), { left: true, track: 0.12, in: 0.12, spread: 0.18, out: 0.05 }); line('KERRA ZHIN', 156, 664, 28, T, bar(-5) + 0.6, bar(-4), { left: true, track: 0.4, in: 0.2, spread: 0.1, out: 0.05, c: '#ff9a6a', glow: 'rgba(255,90,30,.6)' });
-  line('JETZT.', 960, 572, 96, T, bar(-0.5) + 0.12, bar(0) - 0.03, { track: 0.5, in: 0.12, spread: 0.05, out: 0.04, glow: 'rgba(255,120,60,.9)' });
-  measure('ZERSTÖRER URMETER', 950, 150, 800, T, bar(7) + 0.12, bar(8) - 0.02, '#cfe4ef', 560); measure('XENON K', 1700, 150, 800, T, bar(8) + 0.12, bar(9) - 0.02, '#ff6a52', 1002); measure('BRUTSCHIFF DER KHA’AK', 1900, 150, 800, T, bar(9) + 0.12, bar(10) - 0.02, '#d79bff', 1120);
-  title(T, bar(13) + 0.1, bar(13) + 5.95); line('ETWAS IST AUFGEWACHT.', 960, ZEILE, 44, T, bar(13) + 6 + 1.05, bar(13) + 6 + 3.04, { c: '#ffc9bf', glow: 'rgba(255,30,20,.9)', out: 0.01, spread: 0.5 });
+  line('HIER DRAUSSEN VERRÄT DICH DEIN ANTRIEB.', 960, ZEILE, 44, T, 1.7, 5.1, { spread: 1 }); line('ALSO SCHALTE IHN AB.', 960, ZEILE, 44, T, AT.s2 + 2.72, BIS.s2 + 0.05, { out: 0.3 });
+  line('SIE SUCHEN DICH.', 960, 246, 54, T, AT.g_suche + 0.45, BIS.g_suche, { c: '#ffd9cf', glow: 'rgba(255,60,30,.75)', out: 0.25, spread: 0.55 });
+  line('„MELDET JEDES SIGNAL.', 960, 828, 56, T, AT.hg1 + 0.5, BIS.hg1 - 0.04, { track: 0.2, in: 0.14, spread: 0.18, out: 0.16 }); line('AUCH DAS KLEINSTE.“', 960, 898, 56, T, AT.hg1 + 1.3, BIS.hg1 - 0.04, { track: 0.2, in: 0.14, spread: 0.18, out: 0.16 }); line('HG-1, BEFEHLSHABER DER HEGEMONIE', 960, 752, 26, T, AT.hg1 + 1.75, BIS.hg1 - 0.04, { track: 0.42, in: 0.25, spread: 0.2, out: 0.16, c: '#ff8f78', glow: 'rgba(255,50,30,.7)' });
+  line('FINDE SIE ZUERST.', 960, 246, 54, T, AT.g_karte + 0.5, BIS.g_karte - 0.04, { out: 0.25 }); line('PLANE DEN ANGRIFF.', 960, 246, 54, T, AT.g_route + 0.5, BIS.g_route - 0.04, { out: 0.25 });
+  line('„FINDET SIE,', 150, 520, 58, T, AT.s6a + 0.3, BIS.s6a, { left: true, track: 0.2, in: 0.14, spread: 0.14, out: 0.12 }); line('BEVOR SIE EUCH FINDEN.“', 150, 600, 58, T, AT.s6a + 0.85, BIS.s6a, { left: true, track: 0.12, in: 0.14, spread: 0.2, out: 0.12 }); line('KERRA ZHIN', 156, 664, 28, T, AT.s6a + 1.3, BIS.s6a, { left: true, track: 0.4, in: 0.2, spread: 0.1, out: 0.12, c: '#ff9a6a', glow: 'rgba(255,90,30,.6)' });
+  line('JETZT.', 960, 572, 96, T, AT.schwarz + 0.12, BIS.schwarz - 0.03, { track: 0.5, in: 0.12, spread: 0.05, out: 0.04, glow: 'rgba(255,120,60,.9)' });
+  line('„SIE HABEN JETZT', 150, 500, 54, T, AT.hg2 + 0.15, BIS.hg2, { left: true, track: 0.14, in: 0.14, spread: 0.15, out: 0.06 }); line('MEINE VOLLE', 150, 574, 54, T, AT.hg2 + 0.55, BIS.hg2, { left: true, track: 0.14, in: 0.14, spread: 0.12, out: 0.06 }); line('AUFMERKSAMKEIT.“', 150, 648, 54, T, AT.hg2 + 0.85, BIS.hg2, { left: true, track: 0.14, in: 0.14, spread: 0.14, out: 0.06, c: '#ffc9bd', glow: 'rgba(255,50,30,.85)' });
+  measure('ZERSTÖRER URMETER', 950, 150, 800, T, AT.s15 + 0.12, BIS.g_ur - 0.02, '#cfe4ef', 560); measure('XENON K', 1700, 150, 800, T, AT.s16 + 0.12, BIS.g_k - 0.02, '#ff6a52', 1002); measure('BRUTSCHIFF DER KHA’AK', 1900, 150, 800, T, AT.s17 + 0.12, BIS.g_brut - 0.02, '#d79bff', 1120);
+  title(T, AT.s20 + 0.1, BIS.s20 - 0.05); line('ETWAS IST AUFGEWACHT.', 960, ZEILE, 44, T, AT.s21 + 1.05, AT.s21 + 3.04, { c: '#ffc9bf', glow: 'rgba(255,30,20,.9)', out: 0.01, spread: 0.5 });
   return new Uint32Array(c.getImageData(0, 0, 1920, 1080).data.buffer).some((v) => v >>> 24 > 2);
 };
 window.daten = () => document.getElementById('c').toDataURL('image/png'); window.bereit = true;
