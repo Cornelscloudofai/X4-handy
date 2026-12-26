@@ -91,7 +91,7 @@ im Schweren Gefecht hatte denselben Fehler und ist mit behoben. Breitseite: 24 S
 **Gelernt:** Der Test für die Breitseite war mit sechs Starts nur zufällig grün. Aussagen über Vorteile brauchen genug Starts und einen Abstand,
 der größer ist als die Streuung.
 
-## 2026-12-26 – Trailer „Stille Fahrt“ (65 Sekunden)
+## 2026-12-26 – Trailer „Stille Fahrt“ (65, zuletzt 91 Sekunden)
 **Was:** Ein Kinotrailer für den Modus Stille Fahrt: 1920 × 1080, 24 Bilder je Sekunde, 65 Sekunden, mit Musik, Klängen und Schrift.
 Drei Teile: allein im Dunkeln, planen und anschleichen, zuschlagen. Danach Titel und ein kurzer Nachschlag mit dem Xenon K.
 **Warum:** Wunsch des Nutzers („Leg dich ins Zeug. Er soll episch werden“).
@@ -114,8 +114,14 @@ fehlte); eine Browserseite für alle Szenen (Speicher lief voll).
 **Zweite Fassung (Rückmeldung des Nutzers: Modelle unförmig, Türme zu groß, mehr Spielszenen):** Spielszenen von 9 auf 24 Sekunden, viele davon
 Nahaufnahmen ohne Anzeigen. Rümpfe nicht mehr aufgeblasen, sondern gestuft: schräge Kante, flaches Deck, zwei Aufbauten. Der Xenon K brauchte
 matteres Metall und Licht von vorn, sonst sah er aus wie ein Felsbrocken. Türme kommen jetzt aus den berichtigten Spieldaten.
+**Dritte Fassung (Rückmeldung: hektisch und abgeschnitten, Spielszenen hatten Filmszenen ersetzt):** 91 statt 65 Sekunden. Alle Filmszenen haben
+wieder die Länge der ersten Fassung, die Spielszenen kommen zusätzlich dazu (29 Sekunden). Weiche Überblendungen im ruhigen Teil, harte Schnitte erst im
+Kampf. Der Befehlshaber der Hegemonie tritt zweimal auf: vor den Umrissen seiner Leute (das Licht geht hinter ihm an) und am Kartentisch vor den drei
+Riesen. Seine Bilder werden nur mit Licht, Rauch, Funken und Kamerafahrt bewegt, das Gesicht bleibt unangetastet.
+Die Schrift rechnet mit mehreren Läufen nebeneinander (`PORT=…`, je Lauf eigene Bildnummern) viermal so schnell.
 **Gelernt:** Erst jedes achte Bild rechnen und ansehen, dann den Rest. Fehlte bei den ersten Bildern Licht, lag es nicht an der Lampe: Die
 Oberseiten zeigten nach innen. Nahaufnahmen aus dem Spiel sind oft schöner als nachgebaute Modelle, also zuerst dort suchen. Und helle Effekte wirken nur, wenn man den Rumpf darunter noch sieht.
+Neue Szenen brauchen eigene Zeit: Wer sie in vorhandene hineinschneidet, macht beide kurz und den Film hektisch.
 
 ## 2026-12-26 – Stille Fahrt: Route frei zeichnen
 
