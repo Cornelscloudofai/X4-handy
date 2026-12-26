@@ -91,8 +91,18 @@ Neubau kosten je einen Tag; wer im Rückstand ist, trifft alle zwei Tage auf ein
 sie am Ende beim Depot; ihr Rechner verrät den Geleitzug), Geleitzug (Munition der Urmeter), Kein Schuss (wie schnell sie ablegt), Nach Hause (zusätzliches Schiff). Verlorene
 Schiffe werden auf Stufe 1 und 2 heimgeschleppt. Ein fahrbereites Schiff gibt es immer, der letzte Einsatz hat zwei Versuche.
 
+## Weiterspielen, Rückblick, Kameramomente, Angriffsplan (dritte Stufe, 26.12.2026)
+- **Weiterspielen:** je ein Platz für Feldzug und einzelne Einsätze (`weiter.ts`). Im Feldzug ruht alles andere, bis der Einsatz beendet oder abgebrochen ist.
+- **Rückblick** (`rueckblick.ts`): beide Seiten, wie weit man zu bemerken war, wo man vermutet wurde, wichtige Momente zum Antippen.
+- **Kameramomente** (`kino.ts`): ganzes Bild nur ohne Bedrohung und fast bei stehender Zeit, sonst kleines Fenster. Einstellbar im Pausenmenü.
+- **Angriffsplan:** Befehle an Wegpunkten. „Losschlagen“ wartet auf alle Schiffe; Knopf „Los“ zieht vor; werden sie vorher bemerkt, beginnt der Angriff sofort.
+- **Kommandanten** (`kommandanten.ts`): drängt, hält Abstand, will ans Heck, lauert, täuscht, mauert, scannt. Was man beobachtet hat, steht auf der Zielkarte.
+  Im Feldzug lernen Überlebende dazu (doppelte Wache, bessere Torpedoabwehr, schnelleres Drehen), Besiegte werden durch andere Schiffe ersetzt.
+- **Bewegte Räume:** Felder und Wolken treiben mit 5 bis 16 m/s. Wer darin bremst, treibt mit. Wracks großer Schiffe schlucken Signale und Geschosse.
+- **Fremde Völker** (`fremde.ts`): Xenon bemerken Strom, Kha’ak Bewegung, Piraten tarnen sich als Wracks.
+
 ## Mögliche Erweiterungen (noch nicht besprochen)
 - Fähigkeiten aus dem Schweren Gefecht als Befehl je Schiff.
 - Einträge im Flugbuch, Belohnungen je Einsatz.
-- Weitere Fraktionen als Gegner (Xenon, Kha’ak), eigene Bilder für Tevka, Dravo und die Kommandanten.
+- Fremde Völker auch im Feldzug, eigene Bilder für Tevka, Dravo und die Kommandanten.
 - Fortsetzung der Geschichte nach „Urmeter“ (Kampagne, Akt III).

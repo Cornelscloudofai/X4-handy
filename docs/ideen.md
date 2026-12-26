@@ -19,16 +19,8 @@ Stand: Flugbuch, Aufgaben mit neuen Fähigkeiten, Bemalungen und die Türme sind
 Vollständiger Modus mit Feldzug über neun Tage, sechs einzelnen Einsätzen, freier Jagd und Anschluss an die Sektorkarte. Stand, Aufbau und mögliche Erweiterungen in
 `docs/konzept-stille-fahrt.md`.
 
-**Vorschläge für die nächste Stufe (26.12.2026, gegen den Code geprüft, noch nicht entschieden):**
-1. *Kameramomente:* Nahaufnahmen gibt es bisher nur beim Untergang großer Schiffe (`film` in `game.ts`). Auch schwere Salve, Schildzusammenbruch, Ausfall eines
-   Bauteils und Torpedotreffer kurz groß zeigen, verlangsamt, mit Tippen überspringbar, abschaltbar. Dazu bleibende Schäden: abgerissene Türme, dunkle Decks.
-2. *Angriffsplan:* Befehle an Wegpunkte hängen (bisher nur Punkte in `route`) und gemeinsam losschlagen.
-3. *Gegner mit eigener Art:* `fight()` ist bisher für alle Schiffe gleich. Kommandanten mit Namen, Gewohnheiten und Gedächtnis über den Feldzug.
-4. *Rückblick und Weiterspielen:* Die Regeln nutzen nur den Startwert, kein `Math.random`. Mit festen Zeitschritten (bisher von der Bildrate abhängig) und
-   mitgeschriebenen Befehlen lässt sich ein Einsatz nachrechnen: Weiterspielen nach dem Schließen, Rückblick aus beiden Blickwinkeln, Neuversuch ab einer Stelle.
-5. *Bewegte Räume, andere Fraktionen:* treibende Felder, Trümmer als neue Deckung; Xenon, Piraten und Kha’ak mit eigenen Regeln fürs Bemerken.
-6. *Ton:* bisher ein Antriebsgeräusch und zwei Musikstücke; Rumpf, Stille beim Treiben, Scans am Rumpf.
-Empfehlung: erst Technik aus 4 samt Weiterspielen, dann 1 und 2 zusammen, danach 3, zuletzt 5.
+**Dritte Stufe (26.12.2026): alle sechs Vorschläge gebaut** (Kameramomente, Angriffsplan, Kommandanten, Weiterspielen mit Rückblick, bewegte Räume mit
+fremden Völkern, Ton). Noch offen: Porträts der Kommandanten, fremde Völker im Feldzug, Einsätze der Sektorkarte ablegen, Oberfläche und Bildrate nach dem Test des Nutzers.
 
 ## Schweres Gefecht: gesetztere, brachialere Spielweise (Prototyp gebaut, 22.12.2026)
 

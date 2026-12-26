@@ -46,6 +46,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 0i. **Jeder Befehl braucht einen eigenen Nutzen.** Befehle für Begleiter nebeneinander messen; wenn alle gleich ausgehen, ist die Wahl
    keine (Verband, Dezember 2026). Zwei gleiche Messzeilen sind ein Fehler im Skript, kein Ergebnis.
+0n. **Nachrechnen statt abspeichern.** Ein Spielstand aus Startwert und Befehlen ist klein, kann nichts vergessen und liefert Wiederholungen dazu. Voraussetzung:
+    feste Schritte, kein `Math.random` in den Regeln, und Ausgelöstes nicht liegen lassen. Ein Test vergleicht jeden Einsatz mit seiner Nachrechnung.
+0o. **Schöne Momente dürfen keine Kontrolle kosten.** Wer die Sicht nimmt, muss auch die Zeit anhalten, und nur, wenn gerade nichts droht. Sonst ein Fenster.
 0m. **Oben Nachrichten, unten Bedienung, die Mitte bleibt frei.** Dauerhaft sichtbar ist nur, was man ständig braucht; Auswahl klappt auf Tippen auf und
    verschwindet nach der Wahl. Anteil der Bedienung an der Bildhöhe messen (Stille Fahrt: von gut einem Drittel auf 13 bis 15 %, Dezember 2026).
 0k. **Wie oft feuert es wirklich?** Vor dem Ausgleichen Schüsse je Minute zählen und mit der Nachladezeit vergleichen. In der Stillen Fahrt schoss jedes Schiff
@@ -71,6 +74,40 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-26 – Stille Fahrt: Weiterspielen, Rückblick, Kameramomente, Angriffsplan, Kommandanten, fremde Völker
+
+**Was:** Ein angefangener Einsatz bleibt gespeichert und geht nach dem Schließen genau dort weiter. Nach dem Einsatz zeigt ein Rückblick beide Seiten
+auf einer Karte mit Zeitleiste; einzelne Einsätze lassen sich ab jeder Stelle neu versuchen (ohne Wertung). Salven, Einschläge und Untergänge laufen als
+Kameramomente. Auf die Kurslinie tippen setzt einen Wegpunkt mit Befehlen (Fahrstufe, Gefecht, Torpedos, gemeinsam losschlagen). Fällt eine Turmgruppe
+aus, reißt ein Turm ab und bleibt weg. 14 Kommandanten der Hegemonie haben je eine Gewohnheit und merken sich im Feldzug, womit man sie getroffen hat.
+Felder und Wolken treiben, Wracks geben Deckung. Drei neue Einsätze gegen Xenon, Kha’ak und Piraten.
+
+**Warum:** Der Nutzer hat der vorgeschlagenen Reihenfolge zugestimmt, mit einer Sorge: Kamerafahrten dürfen nicht unübersichtlich werden und kein Nachteil
+sein, wenn währenddessen ein Gegner angreift.
+
+**Weg:**
+- *Grundlage:* Die Regeln rechnen immer mit 0,05 s (`befehle.ts`, `STEP`), das Bild liegt zwischen zwei Schritten (`between()` in `game.ts`). Jeder
+  Befehl geht durch `apply()` und wird mit der Schrittnummer mitgeschrieben. Einsatz, Startwert und Befehle genügen, um alles nachzurechnen. Eine Prüfzahl
+  zeigt, ob sich die Regeln seit dem Speichern geändert haben; dann beginnt der Einsatz neu, statt falsch weiterzulaufen.
+- *Kameramomente (`kino.ts`):* Das ganze Bild gibt es nur, solange kein anderer Gegner in Reichweite kämpft, keine Salve und kein Torpedo auf uns
+  gerichtet ist und kein Finger auf der Karte liegt. Dann läuft die Zeit mit 14 %, Feuer und Trümmer schneller (`fx`), sonst zerbricht das Schiff nie im
+  Bild. Sonst ein Fenster an der Stelle der Zielkarte. Wird es gefährlich, schrumpft das große Bild von selbst.
+- *Gemeinsam losschlagen:* Der Zeitpunkt richtet sich nach dem Langsamsten (Torpedolaufzeit, Hochfahren, Anfahrt, Geschossflug); im Test treffen beide
+  Schiffe auf wenige Sekunden zugleich.
+- *Fremde Völker (`fremde.ts`):* je eine andere Regel in `seenR`. Xenon: Strom. Kha’ak: Bewegung gegenüber dem Raum ringsum. Piraten: stellen sich als Wracks tot.
+
+**Verworfen:** Zustand als Ganzes speichern (viele Querverweise, bei jeder neuen Eigenschaft fehleranfällig); Kamerafahrt mit normaler Zeit (genau die
+Sorge des Nutzers); Trümmer als neue Felder (sahen nicht nach Schiff aus).
+
+**Gemessen:** Testspieler auf Stufe 2 und 4 vor und nach den Kommandanten fast gleich (Senkblei auf Stufe 4 etwas schwerer). Neue Einsätze über fünf
+Stufen: Drei Kerne 6, 6, 3, 1, 1 von 8, Nest 8 von 8 bei sinkendem Rumpf, Zollgebiet 8, 8, 8, 7, 7 von 8.
+
+**Gelernt:** siehe 0n und 0o. Der erste Vergleich „mitgeschrieben gegen nachgerechnet“ schlug fehl, weil die Zufallsereignisse mitzählten, in welchem
+Bild ein Befehl ankam. Ohne diesen Test wäre das erst beim Spieler aufgefallen.
+
+**Offen:** Einsätze von der Sektorkarte lassen sich nicht ablegen, weil die Lage im Sektor weiterläuft. Porträts der Kommandanten fehlen (`kommandant-<name>`
+in `src/assets/story` wird von selbst benutzt). Fremde Völker gibt es bisher nur als einzelne Einsätze, nicht im Feldzug.
 
 ## 2026-12-26 – Stille Fahrt: freies Spielfeld, Auswahlrad
 **Was:** Oben stehen nur noch kleine Nachrichten (links Auftrag und Funk, rechts das Ziel), unten ein schmales Band aus Instrument, Schiffen, Zeit und fünf Knöpfen;
