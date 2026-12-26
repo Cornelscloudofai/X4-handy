@@ -46,6 +46,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 0i. **Jeder Befehl braucht einen eigenen Nutzen.** Befehle für Begleiter nebeneinander messen; wenn alle gleich ausgehen, ist die Wahl
    keine (Verband, Dezember 2026). Zwei gleiche Messzeilen sind ein Fehler im Skript, kein Ergebnis.
+0p. **Größen aus einer Quelle.** Taucht dasselbe Schiff in mehreren Spielarten auf, kommen Turmgröße und Turmbild aus denselben Daten. Zum Prüfen
+   beide nebeneinander zeichnen, nicht jedes für sich ansehen (Stille Fahrt, Dezember 2026).
 0n. **Nachrechnen statt abspeichern.** Ein Spielstand aus Startwert und Befehlen ist klein, kann nichts vergessen und liefert Wiederholungen dazu. Voraussetzung:
     feste Schritte, kein `Math.random` in den Regeln, und Ausgelöstes nicht liegen lassen. Ein Test vergleicht jeden Einsatz mit seiner Nachrechnung.
 0o. **Schöne Momente dürfen keine Kontrolle kosten.** Wer die Sicht nimmt, muss auch die Zeit anhalten, und nur, wenn gerade nichts droht. Sonst ein Fenster.
@@ -74,6 +76,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-26 – Türme in Stille Fahrt so groß wie im Welleneinsatz, Breitseite mit echtem Nutzen
+**Was:** Die Türme sitzen jetzt auf ihren Sockeln und haben dieselbe Größe wie im Welleneinsatz. Der Waran trägt Hetzer und Schlächter, bei der
+Klapperschlange kommen die schweren Rohre unter den Schulterplatten hervor, Xenon P und Xenon K haben halb so große Türme wie vorher, beim
+Brutschiff stehen sie auf dem Rumpf statt daneben. Mündungsfeuer entsteht an der Rohrspitze. Haltung „Breitseite“: Türme laden doppelt so
+schnell nach.
+**Warum:** Der Nutzer fand die Türme im neuen Modus zu groß. Beim Prüfen fiel auf, dass Breitseite in keiner Lage besser war.
+**Weg:** Alle Schiffe beider Spielarten nebeneinander gezeichnet und die Verhältnisse gemessen. Beim Waran war das Turmbild falsch (Bosonenlanze
+statt Schlächter, Bild 2,6-mal so groß), bei den Xenon der Halbmesser doppelt so groß. Größe kommt jetzt aus `SHIPS` des Welleneinsatzes. Der Xenon P
+im Schweren Gefecht hatte denselben Fehler und ist mit behoben. Breitseite: 24 Starts je Lage gemessen, vorher und nachher.
+**Gemessen (eigener Rumpf minus gegnerischer, Breitseite gegen Bug voraus):** drei Korvetten −0,17 → +0,08; zwei Korvetten und ein Wachboot
+−0,03 → +0,04; eine Fregatte −0,34 → −0,01; Zerstörer −1,5 → −1,45 (dort bleibt sie falsch).
+**Gelernt:** Der Test für die Breitseite war mit sechs Starts nur zufällig grün. Aussagen über Vorteile brauchen genug Starts und einen Abstand,
+der größer ist als die Streuung.
 
 ## 2026-12-26 – Trailer „Stille Fahrt“ (65 Sekunden)
 **Was:** Ein Kinotrailer für den Modus Stille Fahrt: 1920 × 1080, 24 Bilder je Sekunde, 65 Sekunden, mit Musik, Klängen und Schrift.

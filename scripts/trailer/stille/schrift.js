@@ -23,7 +23,7 @@ function title(t, a, b) {
 }
 window.bild = (T) => {
   c.clearRect(0, 0, 1920, 1080); c.globalAlpha = 1; c.filter = 'none';
-  line('HIER DRAUSSEN VERRÄT DICH DEIN ANTRIEB.', 960, ZEILE, 44, T, 1.7, 5.05, { spread: 1 }); line('ALSO SCHALTE IHN AB.', 960, ZEILE, 44, T, 7.95, 9.68, { out: 0.2 }); line('SIE SUCHEN DICH.', 960, ZEILE, 44, T, 11.7, 15.2, { c: '#ffd9cf', glow: 'rgba(255,60,30,.75)', spread: 0.7 });
+  line('HIER DRAUSSEN VERRÄT DICH DEIN ANTRIEB.', 960, ZEILE, 44, T, 1.7, 5.05, { spread: 1 }); line('ALSO SCHALTE IHN AB.', 960, ZEILE, 44, T, 7.95, 9.68, { out: 0.2 }); line('SIE SUCHEN DICH.', 960, 246, 54, T, bar(-10.67) + 0.35, bar(-9) - 0.04, { c: '#ffd9cf', glow: 'rgba(255,60,30,.75)', out: 0.2, spread: 0.6 });
   line('FINDE SIE ZUERST.', 960, 246, 54, T, 16.2, bar(-7) - 0.04, { out: 0.2 }); line('PLANE DEN ANGRIFF.', 960, 246, 54, T, bar(-7) + 0.5, bar(-5) - 0.04, { out: 0.2 });
   line('„FINDET SIE,', 150, 520, 58, T, bar(-5) + 0.02, bar(-4), { left: true, track: 0.2, in: 0.12, spread: 0.12, out: 0.05 }); line('BEVOR SIE EUCH FINDEN.“', 150, 600, 58, T, bar(-5) + 0.3, bar(-4), { left: true, track: 0.12, in: 0.12, spread: 0.18, out: 0.05 }); line('KERRA ZHIN', 156, 664, 28, T, bar(-5) + 0.6, bar(-4), { left: true, track: 0.4, in: 0.2, spread: 0.1, out: 0.05, c: '#ff9a6a', glow: 'rgba(255,90,30,.6)' });
   line('JETZT.', 960, 572, 96, T, bar(-0.5) + 0.12, bar(0) - 0.03, { track: 0.5, in: 0.12, spread: 0.05, out: 0.04, glow: 'rgba(255,120,60,.9)' });

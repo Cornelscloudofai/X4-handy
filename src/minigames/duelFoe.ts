@@ -22,7 +22,7 @@ export interface Wing { kind: 'jaeger' | 'bomber' | 'boot'; art: string; name: s
 export type Group = [number, number, number];
 /** Hegemonie-Korvette: vier M-Zwillingsgeschütze auf ihren Sockeln, davor vier Bugkanonen */
 const KORV: TurDef[] = [{ u: -0.054, v: -0.15, sys: 'turmL', arm: 'zwilling', r: 0.0433 }, { u: -0.084, v: 0.183, sys: 'turmL', arm: 'zwilling', r: 0.0433 }, { u: 0.054, v: -0.15, sys: 'turmR', arm: 'zwilling', r: 0.0433 }, { u: 0.083, v: 0.183, sys: 'turmR', arm: 'zwilling', r: 0.0433 }];
-const P_TUR: TurDef[] = [{ u: 0, v: -0.125, sys: 'turmL', arm: 'repeater', r: 0.034 }, { u: 0, v: 0.008, sys: 'turmR', arm: 'repeater', r: 0.034 }];
+const P_TUR: TurDef[] = [{ u: 0, v: -0.125, sys: 'turmL', arm: 'repeater', r: 0.0175 }, { u: 0, v: 0.008, sys: 'turmR', arm: 'repeater', r: 0.0175 }];
 const H_BOMB: Wing = { kind: 'bomber', art: 'heg-bomber', name: 'Hegemonie-Bomber', plural: 'Bomber', m: 45, hl: 0.496, hp: 200, v: 115, dmg: 0 };
 const H_BOOT: Wing = { kind: 'boot', art: 'heg-korvette', name: 'Korvette Winkelmaß', plural: 'Korvetten', m: 150, hl: 0.478, hp: 1250, v: 78, dmg: 17, tur: KORV };
 /** was der Gegner sagt; fehlt ein Eintrag, schweigt er dazu */

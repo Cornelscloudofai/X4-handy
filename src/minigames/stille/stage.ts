@@ -5,6 +5,8 @@
 import { enemySprite, projectileSprite, shipSprite, turretSprite, type EngineDef } from '../../render/shipArt';
 import { Batch, type Frame, type Item, type Light, type SceneGL, type View } from './gl';
 import { CLASSES, type Class4, type Folk } from './ships';
+import { ROHR } from '../duelShip';
+import { LTURRETS } from '../loadout';
 import { spot, type Contact, type SEvent, type Sim, type Unit } from './sim';
 
 type V3 = [number, number, number];
@@ -23,9 +25,16 @@ export function picOf(c: Class4): Img | null {
   if (c.art.startsWith('split-') && !c.art.endsWith('-ki')) { const s = shipSprite(c.art, c.art); return s && !s.pending ? { img: s.img, eng: s.engines } : null; }
   const im = projectileSprite(c.art); return im ? { img: im, eng: { xs: [], y: 0.45, color: '#ffb070' } } : null;
 }
-interface Tur { img: HTMLImageElement; px: number; py: number; /** Bildkante im Verhältnis zum Sockelhalbmesser */ k: number }
-function turOf(c: Class4, art: string): Tur | null {
-  if (art === 'puls' || art === 'boson') { const s = turretSprite(art, c.art); return s ? { img: s.img, px: s.px, py: s.py, k: 2 / s.d } : null; }
+/** einzelnes schweres Rohr für die Schultertürme der Klapperschlange, quadratisch aufgefüllt */
+let rohr: HTMLCanvasElement | null = null;
+function rohrBild(): HTMLCanvasElement | null { if (rohr) return rohr; const im = projectileSprite(LTURRETS.boson.barrel); if (!im?.complete || !im.naturalWidth) return null; const N = im.naturalHeight, w = im.naturalWidth * ROHR.wide, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(im, (N - w) / 2, 0, w, N); return (rohr = c); }
+/** Panzerplatten, die über den Rohren liegen: noch einmal aus dem Schiffsbild ausgeschnitten */
+const plates = new Map<string, HTMLCanvasElement>();
+function plateOf(c: Class4, img: HTMLImageElement | HTMLCanvasElement): HTMLCanvasElement | null { const M = c.mounts.filter((m) => m.cover); if (!M.length) return null; const hit = plates.get(c.id); if (hit) return hit; const N = img instanceof HTMLImageElement ? img.naturalWidth : img.width; if (!N) return null; const k = document.createElement('canvas'); k.width = k.height = N; const g = k.getContext('2d')!; g.beginPath(); for (const m of M) { m.cover!.forEach(([x, y], i) => (i ? g.lineTo((x + 0.5) * N, (y + 0.5) * N) : g.moveTo((x + 0.5) * N, (y + 0.5) * N))); g.closePath(); } g.clip(); g.drawImage(img, 0, 0, N, N); plates.set(c.id, k); return k; }
+interface Tur { img: HTMLImageElement | HTMLCanvasElement; px: number; py: number; /** Bildkante im Verhältnis zum Sockelhalbmesser */ k: number }
+export function turOf(c: Class4, art: string): Tur | null {
+  if (art === 'rohr') { const im = rohrBild(); return im ? { img: im, px: 0.5, py: 1 - ROHR.root, k: 8 } : null; }
+  if (art === 'puls' || art === 'hetzer' || art === 'schlaechter') { const s = turretSprite(art, c.art); return s ? { img: s.img, px: s.px, py: s.py, k: 2 / s.d } : null; }
   const s = enemySprite(art, 'heg'); return s ? { img: s.img, px: 0.5, py: 0.5 + s.oy, k: s.scale } : null;
 }
 
@@ -41,7 +50,7 @@ export class Stage {
   sees(u: Unit): boolean { if (u.side === 'own' || u.cls.id === 'tor') return true; const c = this.s.contacts.get(u.id); return !!c && c.k >= 3 && (u.dead ? u.deadT < 60 || c.now : c.now && c.err < 420); }
 
   /** abgerissene Türme treiben davon */
-  private readonly loose: { img: HTMLImageElement; x: number; y: number; vx: number; vy: number; a: number; va: number; size: number; t: number; smoke: number }[] = [];
+  private readonly loose: { img: HTMLImageElement | HTMLCanvasElement; x: number; y: number; vx: number; vy: number; a: number; va: number; size: number; t: number; smoke: number }[] = [];
   private torn(e: Extract<SEvent, { t: 'abriss' }>, quiet: boolean): void {
     const u = this.s.get(e.id)!, D = u.cls.mounts[e.i], T = turOf(u.cls, D.art), S = u.cls.L / (2 * u.cls.hl); this.gl?.stamp(u.id, 0.5 + D.u, 0.5 + D.v, Math.max(0.03, D.r * 1.9), 1, 1, quiet ? 0 : 1); if (quiet || !this.sees(u)) return;
     const q = spot(u, D.u, D.v), side = Math.sign(D.u) || 1, a = u.ang + side * (1.2 + 0.7 * R()), v = 34 + 46 * R(); this.boom(q.x, q.y, 1.9, u.vx, u.vy, true); this.burn(u, 0.5 + D.u, 0.5 + D.v, 0.05, 40); if (T) this.loose.push({ img: T.img, x: q.x, y: q.y, vx: u.vx + Math.cos(a) * v, vy: u.vy + Math.sin(a) * v, a: u.ang + u.mounts[e.i].ang, va: (R() - 0.5) * 1.9, size: D.r * S * T.k, t: 0, smoke: 0 });
@@ -156,7 +165,9 @@ export class Stage {
     if (dead && l.broke) { l.pieces.forEach((p, i) => L.push({ ...it, x: u.x + p.x, y: u.y + p.y, a: a + p.r, cut: [l.cuts[i] === 0 ? -1 : l.cuts[i], l.cuts[i + 1] === 1 ? 2 : l.cuts[i + 1], (u.id * 0.37) % 1], burn: clamp(1.4 - (l.boom - 2) / 26, 0, 1.4) })); return; }
     const sh = u.shield.map((v) => v / Math.max(1, u.shMax)), on = u.shMax > 0 ? (own ? u.ready : u.battle ? 1 : 0.35) * real : 0; if (on > 0.02 || l.hits.length) it.shield = { sec: sh.map((v) => (v <= 0.01 ? 0 : 0.18 + 0.82 * v)).map((v, i) => (u.foc == null ? v : i === u.foc ? v + (0.5 + 0.6 * v) * u.focT : v * (1 - u.focT))), on: on * (0.5 + 0.5 * Math.min(1, V.z * S / 260)), col: shOf(u), hits: l.hits }; L.push(it);
     // Türme sitzen auf dem Rumpf und schwenken
-    if (S * V.z > 40) for (let i = 0; i < u.mounts.length; i++) { const D = c.mounts[i], m = u.mounts[i], T = m.off ? null : turOf(c, D.art); if (!T) continue; const size = D.r * S * T.k, q = spot(u, D.u, D.v), b = a + m.ang, out = !!u.sys[D.sys]?.out; if (size * V.z < 5) continue; const rec = m.rec * size * 0.05; if (real <= 0.01) continue; L.push({ img: T.img, x: q.x - Math.cos(b) * rec, y: q.y - Math.sin(b) * rec, a: b, size, piv: [T.px - 0.5, T.py - 0.5], small: true, alpha: real, char: out ? 0.75 : 0, dark: it.dark, grey: it.grey }); if (out && R() < 0.04 && real > 0.6) this.add(K.spark, q.x, q.y, { vx: (R() - 0.5) * 120, vy: (R() - 0.5) * 120, s0: 14, s1: 3, asp: 0.14, life: 0.4, c: [1.4, 1.8, 2.6] }); }
+    // Rohre unter Panzerplatten zuerst, darüber noch einmal die Platten, dann die übrigen Türme
+    const plate = S * V.z > 40 && real > 0.01 ? plateOf(c, P.img) : null; for (const under of plate ? [true, false] : [false]) { if (S * V.z > 40) for (let i = 0; i < u.mounts.length; i++) { const D = c.mounts[i], m = u.mounts[i]; if (!!D.cover !== under) continue; const T = m.off ? null : turOf(c, D.art); if (!T) continue; const size = D.r * S * T.k, q = spot(u, D.u, D.v), b = a + m.ang, out = !!u.sys[D.sys]?.out; if (size * V.z < 5) continue; const rec = m.rec * size * 0.05; if (real <= 0.01) continue; L.push({ img: T.img, x: q.x - Math.cos(b) * rec, y: q.y - Math.sin(b) * rec, a: b, size, piv: [T.px - 0.5, T.py - 0.5], small: true, alpha: real, char: out ? 0.75 : 0, dark: it.dark, grey: it.grey }); if (out && R() < 0.04 && real > 0.6) this.add(K.spark, q.x, q.y, { vx: (R() - 0.5) * 120, vy: (R() - 0.5) * 120, s0: 14, s1: 3, asp: 0.14, life: 0.4, c: [1.4, 1.8, 2.6] }); }
+      if (under && plate) L.push({ ...it, img: plate, shield: undefined, small: true }); }
     // Positionslichter: rot an Backbord, grün an Steuerbord, weiß am Heck; in Tarnfahrt aus
     if (!dead && c.v && real > 0.5 && u.beaten !== 'ergeben' && (own ? u.ready > 0.1 || u.lever > 1 : true)) { const w = c.w * c.hl * 1.5, bl = Math.max(0, Math.sin(t * 2.1 + l.nav * 6)) ** 8, z = 7 + c.L * 0.007; for (const [su, sv, cl] of [[-w, 0.05, [2.4, 0.25, 0.2]], [w, 0.05, [0.25, 2.2, 0.6]], [0, c.hl * 0.78, [1.6, 1.8, 2.2]]] as [number, number, V3][]) { const q = spot(u, su, sv); this.over.add(q.x, q.y, z * 1.7, z * 1.7, 0, K.glow, 0, 0, cl[0], cl[1], cl[2], (0.18 + bl) * real * 0.7); } }
     // Rohre laden: Licht sammelt sich in den Mündungen, immer heller und unruhiger
@@ -175,6 +186,6 @@ export class Stage {
 }
 /** alle Bilder des Einsatzes schon während der Besprechung auf die Grafikkarte bringen, eines je Bildaufbau, damit nichts stockt */
 export function warm(s: Sim, gl: SceneGL): boolean {
-  let ok = true, left = 1; const need = (im: HTMLImageElement | null | undefined): void => { if (!im) { ok = false; return; } if (gl.has(im)) return; ok = false; if (left-- > 0) gl.texOf(im); };
-  for (const u of s.units) { need(picOf(u.cls)?.img); for (const m of u.cls.mounts) need(turOf(u.cls, m.art)?.img); } if (s.mission.id === 'urmeter') need(picOf(CLASSES.staffel)?.img); need(projectileSprite('heg-torpedo-ki')); need(projectileSprite('split-rakete-ki')); return ok;
+  let ok = true, left = 1; const need = (im: HTMLImageElement | HTMLCanvasElement | null | undefined): void => { if (!im) { ok = false; return; } if (gl.has(im)) return; ok = false; if (left-- > 0) gl.texOf(im); };
+  for (const u of s.units) { const P = picOf(u.cls); need(P?.img); if (P && u.cls.mounts.some((m) => m.cover)) need(plateOf(u.cls, P.img)); for (const m of u.cls.mounts) need(turOf(u.cls, m.art)?.img); } if (s.mission.id === 'urmeter') need(picOf(CLASSES.staffel)?.img); need(projectileSprite('heg-torpedo-ki')); need(projectileSprite('split-rakete-ki')); return ok;
 }

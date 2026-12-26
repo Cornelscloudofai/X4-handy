@@ -20,6 +20,11 @@ export const LEVER = ['Aus', 'Schleichen', 'Halbe Fahrt', 'Volle Fahrt'] as cons
 const THR = [0, 0.32, 0.62, 1], HEAR = [1, 0.9, 0.7, 0.45];
 export type Side = 'own' | 'heg' | 'frei';
 /** Haltung im Kampf: Kurs halten, Bug zum Gegner, Breitseite, dicht hinter sein Heck, vom Gegner weg */
+/**
+ * Breitseite: Alle Mannschaften arbeiten der feuernden Seite zu, die Türme laden in diesem Bruchteil der Zeit nach. Gemessen (24 Starts): gegen
+ * drei kleine Schiffe klar besser als Bug voraus, gegen eine Fregatte gleichauf, gegen einen Zerstörer viel schlechter
+ */
+export const BREIT = 0.5;
 export type Man = 'kurs' | 'bug' | 'breit' | 'heck' | 'ab';
 export type Energy = 'gleich' | 'schild' | 'waffe' | 'antrieb';
 /** Schildseiten: Bug, Steuerbord, Heck, Backbord */
@@ -433,7 +438,7 @@ export class Sim {
     }
     // Türme: erst anfliegende Torpedos, dann das befohlene Ziel, sonst was in Reichweite ist
     for (let i = 0; i < u.mounts.length; i++) {
-      const D = u.cls.mounts[i], m = u.mounts[i], g = GUNS4[D.size], sy = u.sys[D.sys], out = !!sy?.out, trio = D.size === 'xl' && !!u.cls.salvo?.xl; m.cd -= dt / (re * (sy && !out ? 1.5 - 0.5 * (sy.hp / sy.max) : 1)); m.rec = Math.max(0, m.rec - dt * 3); if (!live || out || m.off) continue;
+      const D = u.cls.mounts[i], m = u.mounts[i], g = GUNS4[D.size], sy = u.sys[D.sys], out = !!sy?.out, trio = D.size === 'xl' && !!u.cls.salvo?.xl; m.cd -= dt / (re * (u.side === 'own' && u.man === 'breit' ? BREIT : 1) * (sy && !out ? 1.5 - 0.5 * (sy.hp / sy.max) : 1)); m.rec = Math.max(0, m.rec - dt * 3); if (!live || out || m.off) continue;
       const p = spot(u, D.u, D.v); let A: { a: number; pd: number | null; q: number; id: number | null } | null = null;
       if (D.size === 's' || D.size === 'm') { let bd = 2500; for (const k of this.torps) { if (k.side === u.side || k.gone) continue; const e = dist(k, p); if (e < bd) { const L = this.lead({ ...u, x: p.x, y: p.y }, { x: k.x, y: k.y, vx: Math.cos(k.ang) * k.v, vy: Math.sin(k.ang) * k.v }, g.v), a = Math.atan2(L.y - p.y, L.x - p.x); if (Math.abs(wrap(a - u.ang - D.c)) < D.arc + 0.6) { bd = e; A = { a, pd: k.id, q: 0.4, id: null }; } } } }
       if (trio) { const L = u.charge?.at ?? (T ? this.lead(u, T, g.v) : null), a = L ? Math.atan2(L.y - p.y, L.x - p.x) : 0; if (L && Math.abs(wrap(a - u.ang - D.c)) < D.arc) A = { a, pd: null, q: 0.8, id: T?.id ?? u.target }; }
@@ -442,7 +447,7 @@ export class Sim {
         if (!X(T)) { let bd = g.range; let best: ReturnType<Sim['sight']> = null; for (const q of this.units) { if (q.dead || q.gone || q.beaten || q.side === u.side || q.side === 'frei' || q.mute || q.id === u.target) continue; const e = dist(q, p); if (e < bd) { const k = this.sight(u, q.id); if (k) { bd = e; best = k; } } } X(best); }
       }
       const goal = A ? wrap((A as { a: number }).a - u.ang) : D.c * 0.7; m.goal = goal; const cw = wrap(goal - m.ang); m.ang = wrap(m.ang + clamp(cw, -g.turn * dt, g.turn * dt));
-      if (m.left > 0) { m.gap -= dt; if (m.gap <= 0) { m.gap = 0.09; m.left--; const s = (m.left - (g.n - 1) / 2) * D.r * 0.5, S = u.cls.L / (2 * u.cls.hl), b = u.ang + m.ang, q = { x: p.x + Math.cos(b) * D.r * S * 1.5 - Math.sin(b) * s * S, y: p.y + Math.sin(b) * D.r * S * 1.5 + Math.cos(b) * s * S }; m.rec = 1; const K = A as { a: number; pd: number | null; q: number; id: number | null } | null; this.shoot(u, q, K && Math.abs(wrap(K.a - b)) < 0.2 ? K.a : b, trio ? { ...g, dmg: g.dmg * u.cls.salvo!.k } : g, { big: g.dmg * (trio ? 1.5 : 1), bow: false, n: i, q: K?.q ?? 1.4, pd: K?.pd ?? null, tgt: K?.id ?? null }); } }
+      if (m.left > 0) { m.gap -= dt; if (m.gap <= 0) { m.gap = 0.09; m.left--; const s = (m.left - (g.n - 1) / 2) * D.r * 0.5, S = u.cls.L / (2 * u.cls.hl), b = u.ang + m.ang, q = { x: p.x + Math.cos(b) * D.tip * S - Math.sin(b) * s * S, y: p.y + Math.sin(b) * D.tip * S + Math.cos(b) * s * S }; m.rec = 1; const K = A as { a: number; pd: number | null; q: number; id: number | null } | null; this.shoot(u, q, K && Math.abs(wrap(K.a - b)) < 0.2 ? K.a : b, trio ? { ...g, dmg: g.dmg * u.cls.salvo!.k } : g, { big: g.dmg * (trio ? 1.5 : 1), bow: false, n: i, q: K?.q ?? 1.4, pd: K?.pd ?? null, tgt: K?.id ?? null }); } }
       else if (trio ? u.volley && A && Math.abs(cw) < 0.12 && m.cd <= 0 : A && m.cd <= 0 && Math.abs(cw) < 0.06) { m.left = g.n; m.gap = 0; m.cd = trio ? 6 : g.reload * (0.92 + this.r() * 0.16) * ((A as { pd: number | null }).pd != null ? 0.55 : 1); }
     }
   }
