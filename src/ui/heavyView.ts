@@ -4,7 +4,7 @@ import { SECTOR_MAP } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
 import { WARES } from '../data/wares';
 import { hostileHp, hullOf, powerOf } from '../engine/battle';
-import { DUEL_CLS, PREY, SEIZE, SURVEY, TOLL, attackersAt, bigById, bountyOf, heavyState, lineUp, ransomOf, wingText } from '../engine/heavy';
+import { DUEL_CLS, PREY, SEIZE, SURVEY, TOLL, attackersAt, bigById, canSneak, stilleLage, bountyOf, heavyState, lineUp, ransomOf, wingText } from '../engine/heavy';
 import type { Hostile } from '../engine/hostiles';
 import { pathLength, planPath, stationById } from '../engine/logistics';
 import type { GameState, Ship } from '../engine/types';
@@ -67,6 +67,11 @@ function row(state: GameState, h: Hostile, s: Ship, near: Ship[]): string {
   const btn = s.disabled ? '' : here && fly ? `<button class="btn small primary" ${act('gs-fly', { id: h.id, ship: s.id })}>${icon('game', 17)}Fliegen</button>` : sent ? `<button class="btn small ghost" ${act('gs-back', { id: h.id, ship: s.id })}>Zurück</button>` : `<button class="btn small ${fly ? 'primary' : ''}" ${act('gs-send', { id: h.id, ship: s.id })}>Hinschicken</button>`;
   return `<div class="gs-ship ${here ? 'here' : sent ? 'sent' : ''}" data-key="gs-${s.id}"><img src="${classSpriteUrl(s.cls) ?? ''}" alt=""><div><b>${esc(s.name)}${L ? ` <i class="odds o-${ODDS_CLS[L.odds]}">${L.odds}</i>` : ''}</b><small>${esc(c.name)}, ${esc(where)}${role ? `, ${role}` : ''}</small>${hullBar(hullOf(s))}</div>${btn}</div>`;
 }
+/** Stille Fahrt: statt sofort zu kämpfen, mit allen schweren Schiffen vor Ort anschleichen */
+function sneak(state: GameState, h: Hostile, near: Ship[]): string {
+  const me = near.find((s) => canSneak(s) && !s.prize && !s.disabled), L = me && !h.fighting ? stilleLage(state, h, me) : null; if (!me || !L) return '';
+  return `<div class="gs-sneak"><b>Oder anschleichen</b><p>${L.lage!.names.map(esc).join(', ')} ${L.squad.length > 1 ? 'fahren' : 'fährt'} mit gedrosseltem Antrieb heran. Du gibst nur Befehle, der Kampf läuft über mehrere Kilometer. Schäden bleiben.</p><button class="btn jd-go" ${act('gs-stille', { id: h.id, ship: me.id })}>${icon('target', 17)}Stille Fahrt beginnen</button></div>`;
+}
 /** Beuteschiff in Schussweite: wer führt es? */
 function captainPick(state: GameState, s: Ship): string {
   const m = heavyState(state).past.crew.mates, p = s.prize!;
@@ -100,6 +105,7 @@ export function heavyView(state: GameState, m: HeavyModal): string {
         ${h.fighting ? `<p>Die Kapitäne kämpfen: ${near.map((s) => esc(s.name)).join(', ')}.</p>` : mine.length ? `<p class="gs-note">Mit diesen Schiffen kannst du selbst kämpfen. Es zählt ihre echte Hülle, und was kaputtgeht, bleibt kaputt.</p>` : `<p class="gs-note">Selbst kämpfen kannst du mit Mamba, Dragon, Cobra oder Waran. Davon hast du noch keines.</p><button class="btn primary jd-go" ${act('buyship-modal', { st: state.stations[0]?.id ?? '', role: 'fighter' })}>${icon('plus', 17)}Kampfschiff kaufen</button>`}
         <div class="gs-list">${mine.map((s) => row(state, h, s, near)).join('')}</div>
         ${bound?.bound ? `<p class="gs-note good">${bound.helpers.map((s) => esc(s.name)).join(', ')} ${bound.helpers.length === 1 ? 'bindet' : 'binden'} ${bound.bound === 1 ? 'einen' : bound.bound} Begleiter. Übrig ${wingText(bound.left, b.id) ? `für dich: ${esc(wingText(bound.left, b.id))}` : 'bleibt nur das Schiff selbst'}.</p>` : ''}
+        ${sneak(state, h, near)}
         ${prize ? captainPick(state, prize) : ''}
         ${rest.length ? `<h4>Begleitung</h4><div class="gs-list">${rest.map((s) => row(state, h, s, near)).join('')}</div>` : ''}${fight}${mine[0] ? `<button class="jd-link" ${act('gs-gear', { id: h.id, cls: DUEL_CLS[(lead ?? mine[0]).cls] })}>${icon('wrench', 16)}${esc(SHIP_MAP[(lead ?? mine[0]).cls].name)} umrüsten</button>` : ''}</div>`}
     </div></div>`;

@@ -21,6 +21,8 @@ import type { DuelShipId } from '../minigames/duelShip';
 import type { SysId } from '../minigames/duelSim';
 import type { TaleId } from '../data/tales';
 import type { DuelReport, DuelWorld } from '../minigames/duelWorld';
+import type { StilleCfg } from '../minigames/common';
+import { isOwnId, type OwnId } from '../minigames/stille/ships';
 import { FIGHT_R, addWreck, hostileHp, hullOf, shipDown } from './battle';
 import { addWare, freeUnits } from './economy';
 import { hostileState, type Hostile } from './hostiles';
@@ -503,6 +505,21 @@ export function settleBig(state: GameState, id: number, ids: { me: string; ally?
     if (b.id === 'richtmass') out.push(['Vermessung', 'Die Aufzeichnungen sind bei uns gelandet. Niemand kommt nach.']);
     log(state, `${theBig(b.id, true)} ist besiegt${me ? ` (${me.name})` : ''}. ${out.filter(([a]) => /Kopfgeld|Beuteschiff|Zollkasse|Ware/.test(a)).map(([a, t]) => `${a}: ${t}`).join('. ')}`.replace(/([^.])$/, '$1.'), 'good', true, { kind: 'sector', id: h.sector });
   }
+  return out;
+}
+/** schwere eigene Schiffe, mit denen man sich anschleichen kann */
+export const canSneak = (s: Ship): boolean => isOwnId(DUEL_CLS[s.cls] ?? '');
+const SNEAK_FOE: Partial<Record<FoeId, 'korvette' | 'fregatte'>> = { richtmass: 'korvette', senkblei: 'fregatte' };
+/** Lage für die Stille Fahrt: dieses Schiff führt, bis zu zwei weitere schwere Schiffe in Schussweite fahren mit */
+export function stilleLage(state: GameState, h: Hostile, me: Ship): StilleCfg | null {
+  const cls = SNEAK_FOE[h.big!.id]; if (!cls || !canSneak(me)) return null;
+  const b = h.big!, more = attackersAt(state, h).filter((s) => s !== me && canSneak(s) && !s.prize).slice(0, 2), all = [me, ...more], n = b.wing[0] + b.wing[1] + b.wing[2] * 2, skies = ['tief', 'schleier', 'mond', 'eis', 'glut', 'riese'] as const, k = [...h.sector].reduce((a, c) => a + c.charCodeAt(0), 0);
+  return { mission: 'lage', squad: all.map((s) => DUEL_CLS[s.cls] as OwnId), lage: { names: all.map((s) => s.name), hulls: all.map(hullOf), foe: { cls, name: bigName(b.id), hull: hostileHp(h) / h.power, scars: b.scars }, guards: Math.min(3, Math.ceil(n / 2)), sky: skies[k % skies.length], place: secName(h.sector), after: (r) => settleOthers(state, h, more.map((s) => s.id), r) } };
+}
+/** Stille Fahrt mit mehreren echten Schiffen: Schäden und Verluste der Begleiter eintragen */
+export function settleOthers(state: GameState, h: Hostile, ids: string[], r: { hull: number; lost: boolean }[]): [string, string][] {
+  const out: [string, string][] = [];
+  ids.forEach((k, i) => { const s = state.ships.find((q) => q.id === k), q = r[i]; if (!s || !q) return; if (q.lost) { out.push([s.name, SHIP_MAP[s.cls].size === 'L' ? 'treibt kampfunfähig und wartet auf den Schlepper' : 'ist zerstört worden, das Wrack lässt sich bergen']); shipDown(state, s, h); return; } s.hp = q.hull >= 1 ? undefined : q.hull; if (q.hull < 0.95 && s.home) s.repair = true; out.push([s.name, `${Math.round(q.hull * 100)} % Hülle`]); });
   return out;
 }
 /** erobertes Schiff in die eigene Flotte übernehmen */

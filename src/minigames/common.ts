@@ -21,6 +21,12 @@ export interface Mutator { id: string; name: string; desc: string; mult: number 
 export interface GoalDef { id: string; text: string }
 export interface Goal extends GoalDef { done: boolean }
 
+export interface StilleCfg {
+  mission: import('./stille/missions').MissionId; squad: import('./stille/ships').OwnId[];
+  /** aus dem großen Spiel: echte Schiffe mit Namen und Hülle, Gegner, wohin die Folgen gehen */
+  lage?: { names: string[]; hulls: number[]; foe: { cls: 'korvette' | 'fregatte'; name: string; hull: number; scars: import('./duelSim').SysId[] }; guards: number; sky: import('./stille/missions').SkyId; place: string; after: (ships: { hull: number; lost: boolean }[]) => [string, string][] };
+}
+
 export interface GameCfg {
   level: Level;
   seed: number;
@@ -30,6 +36,8 @@ export interface GameCfg {
   hunt?: boolean;
   /** Schweres Gefecht aus dem großen Spiel: Schiff, Gegner, Lage und wohin das Ergebnis geht (duelWorld.ts) */
   world?: import('./duelWorld').DuelWorld;
+  /** Stille Fahrt: Einsatz und eigene Schiffe, das erste ist das Flaggschiff */
+  stille?: StilleCfg;
   /** Kennung der Besonderheit (null = keine) */
   mutator?: string | null;
   mode?: Mode;
@@ -157,6 +165,13 @@ export interface MiniGame {
   lookStep?(dt: number): void;
   /** Messanzeige (Entwicklerschalter): zusätzliche Angaben des Spiels, z. B. Teilchen und Ebenen */
   perfInfo?(): string;
+  /** einmal nach dem Aufbau der Ebene: eigene Elemente einhängen; dispose beim Schließen */
+  mount?(root: HTMLElement): void;
+  dispose?(): void;
+  /** eigene Startkarte statt der üblichen (muss Knöpfe mit data-mg="start" und "quit" enthalten) */
+  introHtml?(): string;
+  /** Bildschirmfoto für „Feedback geben“, wenn das Spiel mehr als die übergebene Fläche zeichnet */
+  shot?(canvas: HTMLCanvasElement): HTMLCanvasElement;
   /** letzte Funksprüche (Pausenmenü: nachlesen und Größe einstellen) */
   funk?(): import('./funk').FunkLine[];
   /** Kampf: gewählte Steuerung (Kamera-Bedienfeld im Pause-Menü) */

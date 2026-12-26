@@ -34,6 +34,8 @@ export interface MiniOpts {
   mode?: Mode;
   /** Kampf: Einsatz (sonst Geleitschutz) */
   mission?: Mission;
+  /** Stille Fahrt: Einsatz und Schiffe */
+  stille?: import('./common').StilleCfg;
   /** Schweres Gefecht: Halt der laufenden Jagd */
   hunt?: boolean;
   /** Schweres Gefecht mit einem Großschiff von der Sektorkarte */
@@ -59,7 +61,7 @@ export const MINI_INFO: Record<MiniKind, { name: string; sub: string; icon: stri
   khaak: { name: 'Kha’ak-Invasion', sub: 'Kampf: Späher-Cluster, Kyon-Strahlen und ein Brutschiff', icon: 'target', endless: 'Endlose Kha’ak-Invasion: Wie viele Wellen hältst du?' },
   heg: { name: 'Hegemonie-Vorstoß', sub: 'Kampf: Jägerstaffeln im Dreieck, Korvetten, Fregatten und ein Zerstörer', icon: 'target', endless: 'Endloser Hegemonie-Vorstoß: Wie viele Wellen hältst du?' },
   duell: { name: 'Schweres Gefecht', sub: 'Ein einziger Gegner: Schildseiten, geladene Salven, Angriffe lesen, Schäden auf beiden Seiten', icon: 'target' },
-  stille: { name: 'Stille Fahrt', sub: 'Suchen und Anschleichen: Du gibst die Befehle, die Mannschaft führt sie aus', icon: 'target' },
+  stille: { name: 'Stille Fahrt', sub: 'Du kommandierst bis zu drei schwere Schiffe: suchen, anschleichen, aus Kilometern Entfernung zuschlagen', icon: 'target' },
 };
 /** Spiele der Heute-Leiste und der Zählung (das Schwere Gefecht läuft als Prototyp daneben) */
 export const MINI_KINDS = (Object.keys(MINI_INFO) as MiniKind[]).filter((k) => k !== 'duell' && k !== 'stille');
@@ -93,7 +95,7 @@ function resolve(kind: MiniKind, o: MiniOpts): GameCfg {
   // eigenes Schiff aus dem Sektor: Steuerung und Werkstatt-Mods wie gespeichert
   const own = o.loadout ? { loadout: o.loadout, controls: controlMode(), mods: modStats(o.loadout.ship), startHull: o.startHull } : {};
   if (o.school) return { level: 1, seed, gear: o.gear, mutator: null, mode: 'normal', mission: 'ueberleben', school: o.school, fog: false };
-  return { level: o.level, seed, ware: o.ware, gear: o.gear, mutator, mode: o.mode ?? 'normal', mission: o.mission, place: o.place, ...(o.hunt ? { hunt: true } : {}), ...(o.world ? { world: o.world } : {}), ...own };
+  return { level: o.level, seed, ware: o.ware, gear: o.gear, mutator, mode: o.mode ?? 'normal', mission: o.mission, place: o.place, ...(o.hunt ? { hunt: true } : {}), ...(o.stille ? { stille: o.stille } : {}), ...(o.world ? { world: o.world } : {}), ...own };
 }
 
 /** Feedback aus dem Pausenmenü (setzt die App; Ort im Spiel und Leinwand fürs Bildschirmfoto) */
@@ -116,7 +118,7 @@ const LOAD: Record<MiniKind, () => Promise<Factory>> = {
   khaak: () => import('./shooter').then((m) => (c) => new m.ShooterGame(c, 'khaak')),
   heg: () => import('./shooter').then((m) => (c) => new m.ShooterGame(c, 'heg')),
   duell: () => import('./duel').then((m) => (c) => new m.DuelGame(c)),
-  stille: () => import('./stealth').then((m) => (c) => new m.StealthGame(c)),
+  stille: () => import('./stille/game').then((m) => (c) => new m.StilleGame(c)),
 };
 const ready: Partial<Record<MiniKind, Factory>> = {};
 const loading: Partial<Record<MiniKind, Promise<Factory>>> = {};
@@ -232,6 +234,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   cur = { kind, opts, cfg, game, phase: 'intro', root, canvas, ctx: canvas.getContext('2d')!, dpr: 1, k: 1, w: 1, h: 1, last: 0, raf: 0, hudKey: '', subKey: '', result: null, outcome: null, onDone, replay };
   root.querySelector('.mg-title')?.addEventListener('pointerdown', perfTap);
   (root.querySelector('.mg-title') as HTMLElement).innerHTML = `<small>${esc(game.eyebrow)}</small><b>${esc(game.title)}</b>`;
+  game.mount?.(root);
   resize();
   bindInput(cur);
   setPhase('intro');
@@ -288,6 +291,7 @@ function close(r: GameResult | null): void {
   cancelAnimationFrame(s.raf);
   if (turnable(s.kind)) allowTurn(false);
   s.root.remove();
+  s.game.dispose?.();
   cur = null;
   s.onDone?.(r);
 }
@@ -389,7 +393,7 @@ function bindInput(s: Session): void {
       case 'rot': cycleRot(s); break;
       case 'quit': close(s.phase === 'end' ? s.result : null); break;
       case 'abort': finish(s, s.game.abort()); break;
-      case 'feedback': feedbackHook?.(`Minispiel: ${s.game.eyebrow} · ${s.game.title} · Stufe ${s.cfg.level}${s.cfg.mission && s.cfg.mission !== 'geleit' ? ` · Einsatz ${s.cfg.mission}` : ''}`, s.canvas); break;
+      case 'feedback': feedbackHook?.(`Minispiel: ${s.game.eyebrow} · ${s.game.title} · Stufe ${s.cfg.level}${s.cfg.mission && s.cfg.mission !== 'geleit' ? ` · Einsatz ${s.cfg.mission}` : ''}${s.cfg.stille ? ` · Einsatz ${s.cfg.stille.mission}` : ''}`, s.game.shot?.(s.canvas) ?? s.canvas); break;
       case 'fog-test': {
         const on = !fogTest();
         setFogTest(on);
@@ -536,13 +540,16 @@ function tryControls(s: Session, c: SchoolCtrl): void {
   openMinigame('pirates', { level: 1, gear: opts.gear, school: c }, () => openMinigame(kind, opts, onDone, replay), false);
 }
 
+/** Schlüssel für Rekorde: Spielart, dazu der Einsatz */
+const keyOf = (s: Session): string => (s.cfg.stille ? `${s.kind}@${s.cfg.stille.mission}` : recordKey(s.kind, s.cfg.mission));
+
 function finish(s: Session, r: GameResult): void {
   s.result = r;
   // Flugschule: reine Übung – keine Rekorde, Abzeichen oder Modteile
   if (s.cfg.school) { s.outcome = null; s.parts = 0; setPhase('end'); return; }
   // Gefechte der Jagd: mitgebrachte Schäden, daher keine Rekorde, aber Modteile
-  if (s.cfg.hunt) { s.outcome = null; s.parts = earnParts(partsFor(r.stars, 'normal')); setPhase('end'); return; }
-  s.outcome = recordResult(recordKey(s.kind, s.cfg.mission), s.cfg.level, s.cfg.mode ?? 'normal', r);
+  if (s.cfg.hunt || s.cfg.stille?.lage) { s.outcome = null; s.parts = earnParts(partsFor(r.stars, 'normal')); setPhase('end'); return; }
+  s.outcome = recordResult(keyOf(s), s.cfg.level, s.cfg.mode ?? 'normal', r);
   s.parts = earnParts(partsFor(r.stars, s.cfg.mode ?? 'normal'));
   s.book = bookLine(s, r);
   setPhase('end');
@@ -627,6 +634,7 @@ function setPhase(p: Phase): void {
   s.game.phase?.(p === 'play' ? 'play' : p === 'end' ? 'end' : 'pause');
   s.game.look?.(p === 'hold');
   const layer = s.root.querySelector<HTMLElement>('.mg-layer')!;
+  layer.classList.toggle('klar', p === 'intro' && !!s.game.introHtml);
   s.root.classList.toggle('playing', p === 'play');
   s.root.classList.toggle('holding', p === 'hold');
   if (p === 'play') {
@@ -639,7 +647,8 @@ function setPhase(p: Phase): void {
   const g = s.game;
   const mode = s.cfg.mode ?? 'normal';
   if (p === 'intro') {
-    const rk = recordKey(s.kind, s.cfg.mission);
+    if (g.introHtml) { layer.innerHTML = g.introHtml(); return; }
+    const rk = keyOf(s);
     const rec = mode === 'daily' ? dailyBest(s.kind) : mode === 'normal' ? best(rk, s.cfg.level)?.points ?? null : bestPoints(rk, mode);
     if (s.cfg.school) {
       layer.innerHTML = `<div class="mg-card">${artPic(s.kind, 'mg-intro-art')}<small class="eyebrow">${esc(g.eyebrow)}</small><h2>${esc(g.title)}</h2><p>${esc(g.intro)}</p>

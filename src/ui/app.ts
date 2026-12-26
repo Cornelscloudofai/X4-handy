@@ -16,7 +16,7 @@ import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
 import { GUNS, duelGear, duelShip, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
-import { bigById, bigs, takeTale, talePick, taleState, type TaleSeen, duelWorld, freeFire, heavyState, payOff, spawnBig } from '../engine/heavy';
+import { bigById, bigs, takeTale, talePick, taleState, type TaleSeen, duelWorld, freeFire, stilleLage, heavyState, payOff, spawnBig } from '../engine/heavy';
 import { setFilmOff } from '../minigames/duelFilm';
 import { GRADE, PARTS, salvage, togglePart, type PartId } from '../minigames/duelLoot';
 import { mendPrize, scrapPrize, setCaptain, setSail, type PrizeId } from '../minigames/duelFleet';
@@ -61,8 +61,10 @@ import { today, unlocked } from '../minigames/records';
 import { flight, logFlight } from '../minigames/logbook';
 import { parseKey, type Flugbuch } from './logbookView';
 import { QUESTS } from '../minigames/duelQuests';
-import { setStealthShip } from '../minigames/stealthPick';
-import type { HeavyId } from '../minigames/stealthSim';
+import { stilleLevel } from './stilleView';
+import { setStilleMission, setStilleShip, stilleMission, stilleSquad } from '../minigames/stille/pick';
+import type { MissionId } from '../minigames/stille/missions';
+import type { OwnId } from '../minigames/stille/ships';
 import { initLooks, setPaint, type PaintId } from '../render/shipLook';
 import type { Mission } from '../minigames/missions';
 import { setShipArt, shipArt, type FighterKind, type ShipArt } from '../render/shipArt';
@@ -1459,6 +1461,13 @@ function onClick(e: MouseEvent): void {
         });
         break;
       }
+      // Anschleichen mit den schweren Schiffen vor Ort (Stille Fahrt); Hülle und Verluste gelten auf der Karte
+      case 'gs-stille': {
+        const h = bigById(state, Number(d.id)), me = state.ships.find((x) => x.id === d.ship), S = h && me ? stilleLage(state, h, me) : null; if (!h || !me || !S) { toast('Das geht gerade nicht.', 'info'); refresh(); break; }
+        ui.panel = null;
+        openMinigame('stille', { level: h.big!.level, world: duelWorld(state, h, me), stille: S }, () => { ui.modal = bigById(state, h.id) ? { type: 'heavy', id: h.id } : null; if (!ui.modal) ui.selection = null; save(); refresh(); });
+        break;
+      }
       // Zum Ausprobieren: nacheinander jedes Großschiff, dazu eine Dragon ohne Rechnung (später wieder entfernen)
       case 'test-big': {
         const list: RoamId[] = ['rate', 'xenon', 'khaak', 'richtmass', 'senkblei'], v = heavyState(state), from = v.last ? list.indexOf(v.last) + 1 : 0;
@@ -1779,7 +1788,7 @@ function onClick(e: MouseEvent): void {
       case 'mg-tab': if (ui.modal?.type === 'minigames') { ui.modal.tab = d.tab === 'combat' ? 'combat' : 'work'; refresh(); } break;
       case 'mg-game': {
         const kind = d.kind as MiniKind, mission = d.mission as SimMission | undefined;
-        ui.modal = { type: 'mgGame', kind, mission, level: nextLevel(kind, mission) };
+        ui.modal = { type: 'mgGame', kind, mission, level: kind === 'stille' ? stilleLevel() : nextLevel(kind, mission) };
         refresh();
         break;
       }
@@ -1829,7 +1838,8 @@ function onClick(e: MouseEvent): void {
         openMinigame('duell', { level }, () => refresh(), true);
       } break;
       case 'duel-ship': if (ui.modal?.type === 'duelHangar') { setDuelShip(d.id as DuelShipId); ui.modal = { ...ui.modal, slot: undefined, prev: undefined }; sfx.dock(); refresh(); } break;
-      case 'stille-ship': setStealthShip(d.id as HeavyId); sfx.dock(); refresh(); break;
+      case 'stille-ship': setStilleShip(Number(d.slot), d.id as OwnId); sfx.dock(); refresh(); break;
+      case 'stille-mission': { setStilleMission(d.id as MissionId); if (ui.modal?.type === 'mgGame') ui.modal.level = stilleLevel(); sfx.tick(); refresh(); document.getElementById('sl-setup')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); break; }
       case 'duel-scene': setDuelScene(d.id as Scene); sfx.tick(); refresh(); break;
       case 'duel-wing': setDuelWing(Number(d.n)); sfx.tick(); refresh(); break;
       case 'duel-film': setFilmOff(d.n !== '1'); sfx.tick(); refresh(); break;
@@ -1873,6 +1883,7 @@ function onClick(e: MouseEvent): void {
         const level = ui.modal.type === 'mgGame' ? ui.modal.level : 1;
         const opts: MiniOpts = a === 'mg-daily' ? { ...dailyOpts(kind), gear: g } : a === 'mg-mode' ? { level: 3, gear: g, mode: d.mode as Mode, mutator: null, ...(d.mission ? { mission: d.mission as Mission } : {}) } : { level, gear: g, ...(d.mission ? { mission: d.mission as Mission } : {}) };
         if (a === 'mg-play' && !unlocked(kind, level)) break;
+        if (kind === 'stille') opts.stille = { mission: stilleMission(), squad: stilleSquad() };
         openMinigame(kind, opts, () => refresh(), true);
         break;
       }
