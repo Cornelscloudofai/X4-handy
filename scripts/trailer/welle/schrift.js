@@ -49,7 +49,7 @@ window.bild = (T) => {
   blatt.clearRect(0, 0, W, H); const Z = (n, text, ab, bis, o) => zeile(text, T, AT[n] + ab, AT[n] + bis, o), N = (n, nr, ab, dauer, o) => stempel(nr, T, AT[n] + ab, AT[n] + ab + dauer, o);
   Z('ruh', 'Keine Fracht. Keine Station.', 1.5, 4.0); Z('ruh', 'Nur du.', 4.6, 7.3);
   N('g_1', 1, 0.8, 2.6); N('g_4', 4, 0.8, 2.6); N('g_12', 12, 0.83, 2.6); N('g_15', 15, 0.83, 2.3, { x: 1030, y: 360 }); N('g_20', 20, 0.3, 2.8, { x: 370, y: 420 }); N('g_27', 27, 0.3, 2.6); N('g_neu', 1, 0.55, 1.9);
-  Z('g_karte', 'Nach jeder Welle eine Verbesserung.', 0.4, 4.6, { size: 60, y: 1010 }); Z('linie', 'Und jede Welle ist größer als die letzte.', 1.3, 5.6);
+  Z('g_karte', 'Nach jeder Welle eine Verbesserung.', 1.1, 4.4, { size: 60, y: 372 }); Z('linie', 'Und jede Welle ist größer als die letzte.', 1.3, 5.6);
   Z('wrack', 'Bis du fällst.', 1.1, 4.4);
   const t0 = AT.titel, e = BIS.titel - 0.1, tt = { f: 'Dela', links: true, x: 1010, ein: 0.05, aus: 0.7, weit: 0.01, dunkel: 0.5 }; zeile('WELLE', T, t0, e, { ...tt, size: 196, y: 268 }); zeile('UM WELLE', T, t0, e, { ...tt, size: 131, y: 412 }); zeile('Endloses Überleben · im Simulator', T, t0 + 1.7, e, { links: true, x: 1016, y: 486, size: 45, ein: 0.6, aus: 0.7, dunkel: 0.6 }); zeile('X4 SEKTORBAU', T, t0 + 3.1, e, { size: 40, weit: 0.42, y: 1000, ein: 0.8, aus: 0.7, dunkel: 0.6 });
   for (const [n, s] of Object.entries(SCHWAPP)) { const t = T - BIS[n]; if (t > -VOR && t < NACH) { neben.clearRect(0, 0, W, H); woge(neben, t, s); blatt.drawImage(neben.canvas, 0, 0); neben.clearRect(0, 0, W, H); } }

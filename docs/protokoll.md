@@ -100,6 +100,13 @@ gerendert (`SC.k_…` in `scripts/trailer/fuenf/szenen.js` und `scripts/trailer/
 **Trailer „Welle um Welle“** (`scripts/trailer/welle/`, 115 Sekunden): sieht aus wie ein japanischer Holzdruck. Die Gegner sind eine Meereswoge aus
 neuntausend Schiffen, alles ist blau und weiß, nur das eigene Schiff ist rot. Eine gezeichnete Woge schwappt über die Schnitte, rote Stempel nennen die
 Welle. Musik mit japanischen Trommeln, Shamisen und Flöte (144 Schläge). Am Ende: Untergang in Welle 27, Tippen auf „Nochmal“, wieder Welle 1.
+**Gemessen (Trailer):** 2 760 Bilder, Gesamtlautstärke −12,8 LUFS, Spitze −1,5 dBFS. Die Kampfklänge liegen 1 bis 4 dB über der Musik. Gehört hat es hier
+niemand, beurteilt ist es nur nach Messwerten. 52 der 115 Sekunden sind echtes Spiel.
+**Nebenbei im Spiel verbessert:** Beim Aufnehmen der letzten Welle fiel auf, dass das eigene Schiff beim Untergang einfach verschwand und danach alles
+stehen blieb. Jetzt brennt es kurz, zerbricht wie ein großer Gegner in glühende Teile (`ownDeath()` in `shooter.ts`), und Gegner und Schüsse fliegen
+weiter, bis die Ergebniskarte kommt (`driftOn()`).
+**Stolperstein:** Unter Volllast brauchte die Tonmischung länger als die Wartezeit im Skript und schrieb eine leere Datei. `ton.mjs` wartet jetzt 15 Minuten
+und bricht danach mit einer Meldung ab.
 **Gelernt:** siehe Erkenntnis 0q.
 
 ## 2026-12-27 – Neuer Trailer „Schweres Gefecht – Fünf Gegner“ (103 Sekunden)

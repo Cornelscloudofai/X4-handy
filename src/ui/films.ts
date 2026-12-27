@@ -9,7 +9,7 @@ import { icon } from './icons';
 export type FilmId = 'wellen' | 'gefecht' | 'jagd' | 'stille' | 'start';
 interface Film { name: string; text: string; file: string; /** Länge in Sekunden */ sec: number; /** Größe, falls der Server sie nicht nennt */ mb: number }
 export const FILMS: Record<FilmId, Film> = {
-  wellen: { name: 'Welle um Welle', text: 'Endloses Überleben, von Welle 1 bis zum letzten Treffer', file: './filme/wellen-1.mp4', sec: 115, mb: 60 },
+  wellen: { name: 'Welle um Welle', text: 'Endloses Überleben, von Welle 1 bis zum letzten Treffer', file: './filme/wellen-1.mp4', sec: 115, mb: 74 },
   gefecht: { name: 'Fünf Gegner', text: 'Schweres Gefecht: Eis, Schrott, Kristall, Sturm und ein rotes Auge', file: './filme/gefecht-1.mp4', sec: 104, mb: 62 },
   jagd: { name: 'Die Richtmaß', text: 'Schweres Gefecht: der Auftakt zur Jagd', file: './filme/jagd-1.mp4', sec: 102, mb: 44 },
   stille: { name: 'Stille Fahrt', text: 'Suchen, anschleichen, zuschlagen', file: './filme/stille-1.mp4', sec: 91, mb: 60 },
