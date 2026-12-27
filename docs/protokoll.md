@@ -83,6 +83,17 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-27 – Trailer drehen sich auf dem hochkant gehaltenen Handy
+
+**Wunsch:** Die meisten Trailer sind im Querformat und waren hochkant nur ein schmaler Streifen. Sie sollen sich beim Abspielen von selbst drehen.
+**Weg:** Der ganze Filmspieler (Bild, Laden, Regler, „Schließen“) liegt auf einer Bühne, die im Hochformat um 90 Grad gedreht wird. Verworfen: den Bildschirm
+über den Browser quer zu sperren. Das kann das iPhone nicht, und die installierte App ist auf Hochformat festgelegt. Dreht sich der Bildschirm beim Kippen
+selbst mit, steht die Bühne wieder normal. Am PC und beim Startfilm (Hochformat) dreht sich nichts.
+**Eigene Ideen:** „Die Richtmaß“ und „Stille Fahrt“ haben Kinobalken fest im Bild; der Spieler vergrößert sie, bis nur diese Balken wegfallen. Kippt man das
+Handy zur anderen Seite, dreht sich der Film mit (Lagesensor, nicht auf dem iPhone). Die Browserleiste verschwindet, solange der Film läuft.
+**Gelernt:** Ein gedrehter Schieberegler braucht eigenes Rechnen beim Ziehen. `DeviceMotionEvent.requestPermission` gibt es auch in Chrome, daran lässt sich
+kein iPhone erkennen. Geprüft in `scripts/filme-shot.mjs` (gedreht, andersherum, quer, Regler, Kinobalken, Hochformat-Film).
+
 ## 2026-12-27 – Kampf-Simulator neu geordnet, Trailer im Spiel, eigener Trailer für die Wellen
 **Was:** Der Reiter „Kampf“ zeigt oben drei große Bilder: Wellen, Schweres Gefecht, Stille Fahrt. Jedes führt auf eine eigene Seite mit allem, was dazu
 gehört. „Wellen“ hat die Reiter „Endlos“ und „Einsätze“, „Schweres Gefecht“ die Reiter „Einzelgefecht“, „Die Jagd“ und „Dein Schiff“. Jeder Gegner,

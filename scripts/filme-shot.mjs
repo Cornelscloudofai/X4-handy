@@ -1,5 +1,5 @@
 // Prüft die Kampfseiten des Simulators und die Filme: drei Banner im Reiter „Kampf“, Seiten „Wellen“ und „Schweres Gefecht“ mit ihren Reitern,
-// Filmspieler (laden, schließen, Ende führt ins Spiel), Filmliste. Zwei Seiten laufen nebeneinander. node scripts/filme-shot.mjs [ordner]
+// Filmspieler (laden, schließen, Drehung auf dem Handy, Ende führt ins Spiel), Filmliste. Drei Seiten laufen nebeneinander. node scripts/filme-shot.mjs [ordner]
 import { chromium } from 'playwright'; import { execFileSync } from 'node:child_process'; import { readFileSync } from 'node:fs'; import { tmpdir } from 'node:os';
 import { launchOpts } from './browser.mjs'; import { distUrl } from './serve.mjs'; import { simTab } from './simNav.mjs';
 const out = process.argv[2] ?? tmpdir(), bad = [], ok = (w, t) => { if (!w) { bad.push(t); console.log('FEHLT', t); } };
@@ -33,5 +33,18 @@ async function gefecht() {
   await tipp('[data-act="mg-view"][data-v="ship"]'); await bilder('Dein Schiff'); await foto('schiff'); await tipp('[data-act="mg-view"][data-v="hunt"]'); ok(await zahl('[data-act="jagd-wahl"]') >= 2, 'Ziele der Jagd'); await bilder('Jagd'); await foto('jagd'); await runter(500); await foto('jagd-2'); await runter(0);
   await film(); await zuEnde(); ok(await page.locator('.jd-map').count(), 'nach dem Film: Jagdkarte'); await foto('jagd-danach'); await kampf(); await tipp('.film-list [data-id="stille"]'); await page.waitForSelector('#film.playing'); await zuEnde(); ok(await zahl('.film-hero'), 'Film aus der Liste führt auf die Seite Stille Fahrt'); await kampf(); await tipp('[data-act="mg-game"][data-kind="stille"]'); ok(await zahl('.film-hero .film-play'), 'Titelbild Stille Fahrt mit Filmknopf'); await bilder('Stille Fahrt'); await foto('stille');
 }
-const L = await Promise.allSettled([wellen(), gefecht()]); for (const r of L) if (r.status === 'rejected') bad.push(String(r.reason?.stack ?? r.reason).slice(0, 600));
+// Querfilme liegen auf dem hochkant gehaltenen Handy gedreht und füllen den ganzen Bildschirm, samt Regler
+async function drehung() {
+  const { page, kampf, tipp, foto } = await seite(), lage = () => page.evaluate(() => { const f = document.getElementById('film'), r = (q) => { const b = f.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, u: b.bottom }; }; return { gedreht: f.classList.contains('gedreht'), links: f.classList.contains('links'), v: r('video'), x: r('.film-x'), s: r('.film-seek'), t: f.querySelector('video').currentTime, b: innerWidth, h: innerHeight }; });
+  const auf = async (id) => { await kampf(); await tipp(`.film-list [data-id="${id}"]`); await page.waitForSelector('#film.playing'); await page.waitForTimeout(900); }, zu = async () => { await page.click('#film .film-x'); await page.waitForSelector('#film', { state: 'detached' }); };
+  const nah = (a, b, e = 2) => Math.abs(a - b) <= e;
+  await auf('wellen'); let l = await lage(); ok(l.gedreht && nah(l.v.w, l.b) && nah(l.v.h, l.h), `Film gedreht und bildschirmfüllend ${JSON.stringify(l.v)}`); ok(l.x.r > l.b - 80 && l.x.u > l.h - 60 && l.x.u <= l.h, `Schließen in der Ecke rechts unten ${JSON.stringify(l.x)}`);
+  await page.evaluate(() => document.querySelector('#film video').pause()); await page.waitForTimeout(500); await page.mouse.click(l.s.x + l.s.w / 2, l.s.y + l.s.h * 0.75); await page.waitForTimeout(250); l = await lage(); ok(nah(l.t, 15, 0.6), `Regler gedreht: bei drei Vierteln steht ${l.t.toFixed(1)} s von 20`); await foto('gedreht');
+  await page.evaluate(() => window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: -9.6, y: 0.8, z: 1 } }))); await page.waitForTimeout(700); l = await lage(); ok(l.links && l.x.r < 80 && l.x.y >= 0 && l.x.y < 60, `andersherum gekippt: Film steht richtig ${JSON.stringify(l.x)}`);
+  await page.mouse.click(l.s.x + l.s.w / 2, l.s.y + l.s.h * 0.75); await page.waitForTimeout(250); l = await lage(); ok(nah(l.t, 5, 0.6), `Regler andersherum: ${l.t.toFixed(1)} s`);
+  await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(500); l = await lage(); ok(!l.gedreht && nah(l.v.w, 844) && nah(l.v.h, 390), `quer gehalten: Film steht normal ${JSON.stringify(l.v)}`); await page.mouse.click(l.s.x + l.s.w * 0.5, l.s.y + l.s.h / 2); await page.waitForTimeout(250); ok(nah((await lage()).t, 10, 0.6), 'Regler quer'); await page.setViewportSize({ width: 390, height: 844 }); await zu();
+  await auf('stille'); l = await lage(); ok(l.gedreht && nah(l.v.w, 390) && nah(l.v.h, 844), `Film mit Kinobalken füllt den Bildschirm ${JSON.stringify(l.v)}`); await zu();
+  await auf('start'); ok(!(await lage()).gedreht, 'Hochformat-Film bleibt hochkant'); await zu();
+}
+const L = await Promise.allSettled([wellen(), gefecht(), drehung()]); for (const r of L) if (r.status === 'rejected') bad.push(String(r.reason?.stack ?? r.reason).slice(0, 600));
 await browser.close(); console.log(bad.length ? 'FEHLER\n' + bad.join('\n') : 'Kampfseiten und Filme in Ordnung'); process.exit(bad.length ? 1 : 0);
