@@ -1,3 +1,5 @@
+// @ts-expect-error Node-Typen sind im Projekt nicht eingebunden (Vitest läuft in Node)
+import { statSync } from 'node:fs';
 import { beforeEach, expect, test, vi } from 'vitest';
 vi.hoisted(() => { (globalThis as any).window ??= globalThis; (globalThis as any).addEventListener ??= () => {}; (globalThis as any).document ??= { createElement: () => ({ content: {} }), addEventListener() {}, documentElement: { classList: { contains: () => false } } }; });
 import { bestWave, recordResult, resetRecords } from '../src/minigames/records';
@@ -28,4 +30,11 @@ test('Kampfseiten: jede Karte hat ihr Bild, eingeschränkte Einsätze nennen ihr
 test('Filme: fünf Einträge mit Bild und Länge, ohne eigene Adresse kein Knopf', () => {
   for (const id of Object.keys(FILMS) as FilmId[]) { expect(filmPic(id)).toMatch(/\.webp/); expect(FILMS[id].sec).toBeGreaterThan(30); }
   expect(filmList()).toBe('');
+});
+
+test('Zu jedem Trailer-Knopf gibt es die Filmdatei, und die Größe stimmt', () => {
+  for (const f of Object.values(FILMS)) {
+    const mb = statSync(new URL(`../public/${f.file.slice(2)}`, import.meta.url)).size / 1e6;
+    expect(Math.abs(mb - f.mb), f.name).toBeLessThan(1.5);
+  }
 });

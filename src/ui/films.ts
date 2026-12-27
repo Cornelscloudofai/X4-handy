@@ -12,7 +12,7 @@ export const FILMS: Record<FilmId, Film> = {
   wellen: { name: 'Welle um Welle', text: 'Endloses Überleben, von Welle 1 bis zum letzten Treffer', file: './filme/wellen-1.mp4', sec: 115, mb: 74 },
   gefecht: { name: 'Fünf Gegner', text: 'Schweres Gefecht: Eis, Schrott, Kristall, Sturm und ein rotes Auge', file: './filme/gefecht-1.mp4', sec: 104, mb: 62 },
   jagd: { name: 'Die Richtmaß', text: 'Schweres Gefecht: der Auftakt zur Jagd', file: './filme/jagd-1.mp4', sec: 102, mb: 44 },
-  stille: { name: 'Stille Fahrt', text: 'Suchen, anschleichen, zuschlagen', file: './filme/stille-1.mp4', sec: 91, mb: 60 },
+  stille: { name: 'Stille Fahrt', text: 'Suchen, anschleichen, zuschlagen', file: './filme/stille-1.mp4', sec: 91, mb: 47 },
   start: { name: 'Aus Trümmern ein Imperium', text: 'Der Trailer vom Spielstart', file: './intro/trailer-1.mp4', sec: 54, mb: 24 },
 };
 const PIC = import.meta.glob('../assets/filme/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;

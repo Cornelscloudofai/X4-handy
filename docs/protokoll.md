@@ -113,7 +113,9 @@ jetzt bei 15 statt 10 Minuten.
 **Artifact voll:** Eine Version darf höchstens 256 MiB groß sein, mit den neuen Bildern waren es 269. 134 Klänge lagen mit 96 oder 192 kHz vor, das Spiel
 rechnet sie beim Laden ohnehin auf 48 kHz herunter. `artifact-pack.mjs` packt sie jetzt gleich verlustfrei mit 48 kHz (16 MiB gespart, kein Bild
 verkleinert). Stand jetzt 252 von 256 MiB: Vor den nächsten großen Bildern muss dort Platz geschaffen werden. Die Netlify-Fassung ist davon nicht betroffen.
-**Offen:** Der Film „Stille Fahrt“ wird neu gerechnet, weil die fertige Datei verloren war. Bis dahin fehlt `public/filme/stille-1.mp4`; vorher nicht `[live]`.
+**Trailer „Stille Fahrt“:** Die fertige Datei war verloren, der Film ist aus den Skripten neu gerechnet (2 188 Bilder, −12,3 LUFS). Dabei fehlte zuerst das
+hochgerechnete Porträt `kerra-ernst.png`, das nicht im Projekt liegt (erzeugt mit RealESRGAN aus `src/assets/story/`). Die fertigen Filme liegen jetzt
+alle in `public/filme/`, ein Test prüft, dass zu jedem Trailer-Knopf die Datei da ist.
 **Gelernt:** siehe Erkenntnis 0q.
 
 ## 2026-12-27 – Neuer Trailer „Schweres Gefecht – Fünf Gegner“ (103 Sekunden)
