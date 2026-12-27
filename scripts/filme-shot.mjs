@@ -8,7 +8,7 @@ const klein = `${tmpdir()}/film-test.webm`; execFileSync('ffmpeg', ['-v', 'error
 const TEST = readFileSync(klein), browser = await chromium.launch(launchOpts()), url = await distUrl();
 async function seite() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), h = { page, langsam: 0 };
-  page.setDefaultTimeout(15000); page.on('pageerror', (e) => bad.push(e.message));
+  page.setDefaultTimeout(45000); page.on('pageerror', (e) => bad.push(e.message));
   await page.route(/\.mp4(\?|$)/, async (r) => { if (h.langsam) await new Promise((q) => setTimeout(q, h.langsam)); await r.fulfill({ status: 200, contentType: 'video/webm', body: TEST }).catch(() => undefined); });
   await page.goto(url); await page.click('text=Loslegen mit Bergbau'); await page.waitForTimeout(700);
   h.kampf = async () => { await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; document.getElementById('reveal')?.remove(); g.ui.modal = { type: 'minigames' }; g.refresh(); }); await page.waitForTimeout(300); await simTab(page, 'combat'); }; await h.kampf();
@@ -36,11 +36,13 @@ async function gefecht() {
 // Querfilme liegen auf dem hochkant gehaltenen Handy gedreht und füllen den ganzen Bildschirm, samt Regler
 async function drehung() {
   const { page, kampf, tipp, foto } = await seite(), lage = () => page.evaluate(() => { const f = document.getElementById('film'), r = (q) => { const b = f.querySelector(q).getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, r: b.right, u: b.bottom }; }; return { gedreht: f.classList.contains('gedreht'), links: f.classList.contains('links'), v: r('video'), x: r('.film-x'), s: r('.film-seek'), t: f.querySelector('video').currentTime, b: innerWidth, h: innerHeight }; });
-  const auf = async (id) => { await kampf(); await tipp(`.film-list [data-id="${id}"]`); await page.waitForSelector('#film.playing'); await page.waitForTimeout(900); }, zu = async () => { await page.click('#film .film-x'); await page.waitForSelector('#film', { state: 'detached' }); };
+  // erst messen, wenn die Drehbewegung fertig ist (unter Last beginnt sie später)
+  const steht = () => page.waitForFunction(() => { const b = document.querySelector('#film .film-stage'); return b.getAnimations().every((a) => a.playState === 'finished'); }, null, { polling: 100 });
+  const auf = async (id) => { await kampf(); await tipp(`.film-list [data-id="${id}"]`); await page.waitForSelector('#film.playing'); await steht(); }, zu = async () => { await page.click('#film .film-x'); await page.waitForSelector('#film', { state: 'detached' }); };
   const nah = (a, b, e = 2) => Math.abs(a - b) <= e;
   await auf('wellen'); let l = await lage(); ok(l.gedreht && nah(l.v.w, l.b) && nah(l.v.h, l.h), `Film gedreht und bildschirmfüllend ${JSON.stringify(l.v)}`); ok(l.x.r > l.b - 80 && l.x.u > l.h - 60 && l.x.u <= l.h, `Schließen in der Ecke rechts unten ${JSON.stringify(l.x)}`);
   await page.evaluate(() => document.querySelector('#film video').pause()); await page.waitForTimeout(500); await page.mouse.click(l.s.x + l.s.w / 2, l.s.y + l.s.h * 0.75); await page.waitForTimeout(250); l = await lage(); ok(nah(l.t, 15, 0.6), `Regler gedreht: bei drei Vierteln steht ${l.t.toFixed(1)} s von 20`); await foto('gedreht');
-  await page.evaluate(() => window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: -9.6, y: 0.8, z: 1 } }))); await page.waitForTimeout(700); l = await lage(); ok(l.links && l.x.r < 80 && l.x.y >= 0 && l.x.y < 60, `andersherum gekippt: Film steht richtig ${JSON.stringify(l.x)}`);
+  await page.evaluate(() => window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: -9.6, y: 0.8, z: 1 } }))); await page.waitForTimeout(300); await steht(); l = await lage(); ok(l.links && l.x.r < 80 && l.x.y >= 0 && l.x.y < 60, `andersherum gekippt: Film steht richtig ${JSON.stringify(l.x)}`);
   await page.mouse.click(l.s.x + l.s.w / 2, l.s.y + l.s.h * 0.75); await page.waitForTimeout(250); l = await lage(); ok(nah(l.t, 5, 0.6), `Regler andersherum: ${l.t.toFixed(1)} s`);
   await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(500); l = await lage(); ok(!l.gedreht && nah(l.v.w, 844) && nah(l.v.h, 390), `quer gehalten: Film steht normal ${JSON.stringify(l.v)}`); await page.mouse.click(l.s.x + l.s.w * 0.5, l.s.y + l.s.h / 2); await page.waitForTimeout(250); ok(nah((await lage()).t, 10, 0.6), 'Regler quer'); await page.setViewportSize({ width: 390, height: 844 }); await zu();
   await auf('stille'); l = await lage(); ok(l.gedreht && nah(l.v.w, 390) && nah(l.v.h, 844), `Film mit Kinobalken füllt den Bildschirm ${JSON.stringify(l.v)}`); await zu();
