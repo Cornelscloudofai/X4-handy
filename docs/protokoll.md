@@ -59,6 +59,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    aus derselben Funktion (`Sim.way`/`ray`), Karte und Regel können nicht auseinanderlaufen (Stille Fahrt, Dezember 2026).
 0j. **Was man sieht, muss dieselbe Größe sein, mit der gerechnet wird.** Winkel, Mündungen und Ladung gehören in den Kern, die Darstellung
    liest sie ab. Waffenpunkte immer am vergrößerten Bild nachmessen (Schweres Gefecht, Dezember 2026).
+0k. **Ein neuer Film braucht eine neue Machart, nicht nur eine neue Geschichte.** Gleiche Kulisse, gleiche Schrift, gleiche schwarze Balken und
+   gleicher Ablauf wirken wie derselbe Film. Vor dem Bauen fünf Dinge festlegen, die anders sind: Farben, Kamera, Bildformat und Schrift,
+   Anfang und Schluss, Musik (Trailer „Fünf Gegner“, Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -76,6 +79,26 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-27 – Neuer Trailer „Schweres Gefecht – Fünf Gegner“ (103 Sekunden)
+**Was:** Dritter Trailer, diesmal bewusst anders als die beiden davor: fünf Gegner in fünf Welten, jede mit eigener Farbe, Kameraführung und
+Musikfarbe. Eis (Richtmaß, ruhige klare Bilder, Glasklänge), Schrott im orangen Staub (Letzte Rate, Verfolgung aus der Hand, verzerrte Gitarre
+und Eisen), das Auge der Maschine (Xenon P, Rot und Schwarz, die Kamera ruckt in halben Sekunden, gerechnete Tonfolge), Kristallhöhle (Kha’ak,
+Violett, Chor und rückwärts laufende Klänge), Gewitter (Senkblei, nur Blitze machen Licht, Trommeln und Orgel). Danach je ein Treffer für jeden
+und alle fünf als Scherenschnitt vor einer Sonne. 28,5 Sekunden sind echtes Spiel.
+**Warum:** Rückmeldung des Nutzers zum Trailer davor: „Ganz cool, aber das sieht zu ähnlich aus zu unserem anderen Trailern. Wir brauchen hier
+mehr Varianz und Abwechslung“.
+**Weg:** Eigener Ordner `scripts/trailer/fuenf/`, Werkzeuge weiter aus `scripts/trailer/stille/` (mit `TRAILER=fuenf` davor).
+- *Aufbau:* beginnt im Spiel mit einer Nahaufnahme des rechten Sticks (Salve lädt, Schuss), nicht mit Weltraum und Funkspruch. Der Schuss fliegt
+  durch alle fünf Welten. Jede Welt zeigt, was der Gegner Besonderes tut und was der Spieler dagegen macht, erst im Film, dann im Spiel.
+- *Bild:* volles Bild ohne schwarze Balken. Die Namen der Gegner stehen als riesige Körper aus Eis, Rost, Stahl und Kristall in den Welten
+  (`wort()` in `welt.js`), Text gibt es nur noch als eine ruhige Zeile unten. Nebel mit Tiefe, durch den Licht und Blitze fallen (`film.luft`,
+  `blitz()`). Vom Kristallkampf im Spiel kippt die Kamera ohne Schnitt in den Film: `kipp.json` enthält die Lage der Schiffe im letzten Spielbild.
+- *Musik* (`musik.py`): 120 statt 90 Schläge, ein Gedanke aus fünf Tönen (D–A–B–F–E), der in jeder Welt von anderen Instrumenten gespielt wird.
+  Vor den fünf Treffern zwei Sekunden Stille. Beim dritten Treffer reißen Bild und Ton zusammen ab.
+**Verworfen:** Name der Letzten Rate in zwei Zeilen (das Schiff verdeckte ihn); große Feuerkugel am Bruch (nur noch eine orange Fläche zu sehen);
+Startszene mit dem Gegner auf Rammkurs (der Schuss war kaum zu sehen).
+**Gelernt:** siehe Erkenntnis 0k.
 
 ## 2026-12-27 – Trailer „Schweres Gefecht“ mit eigener Musik (102 Sekunden)
 **Was:** Zweiter Kinotrailer in der Machart von „Stille Fahrt“: 1920 × 1080, 24 Bilder je Sekunde, 76 Sekunden Film und 26 Sekunden Spiel.
