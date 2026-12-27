@@ -735,13 +735,14 @@ function glowSprite(color: string): HTMLCanvasElement | null {
  * Verkohlte Fassung eines Schiffsbilds (einmal je Bild berechnet): dunkel, rötlich-braun – wird beim Sterben und auf den
  * Bruchstücken darübergeblendet, statt jedes Bild einen Bildfilter zu rechnen (auf dem Handy teuer)
  */
-const CHARRED = new Map<HTMLImageElement, HTMLCanvasElement>();
-function charred(img: HTMLImageElement): HTMLCanvasElement | null {
+const CHARRED = new WeakMap<HTMLImageElement | HTMLCanvasElement, HTMLCanvasElement>();
+const bildBreite = (img: HTMLImageElement | HTMLCanvasElement): number => ('naturalWidth' in img ? (img.complete ? img.naturalWidth : 0) : img.width);
+function charred(img: HTMLImageElement | HTMLCanvasElement): HTMLCanvasElement | null {
   let c = CHARRED.get(img);
   if (c) return c;
-  if (!img.complete || !img.naturalWidth || typeof document === 'undefined') return null;
+  if (!bildBreite(img) || typeof document === 'undefined') return null;
   c = document.createElement('canvas');
-  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  c.width = bildBreite(img); c.height = 'naturalHeight' in img ? img.naturalHeight : img.height;
   const g = c.getContext('2d')!;
   g.drawImage(img, 0, 0);
   g.globalCompositeOperation = 'source-atop';
@@ -1972,7 +1973,7 @@ export class ShooterGame implements MiniGame {
   // viele Teilchen für große Explosionen (leistungsstarkes Gerät)
   private fx = Object.assign(new Particles(), { max: 1500 });
   /** zerbrechende große Schiffe (Abschuss-Folge) */
-  private dying: { e: Enemy; vis: number; t: number; max: number; next: number; key: string; /** Bruchstücke (Großkampfschiff), nach und nach vorbereitet */ cut?: HullCut[]; parts?: { w: Wreck; ox: number; oy: number }[] }[] = [];
+  private dying: { e: Enemy; vis: number; t: number; max: number; next: number; key: string; /** das eigene Schiff: Bild auf quadratischer Fläche */ own?: HTMLCanvasElement; /** Bruchstücke (Großkampfschiff), nach und nach vorbereitet */ cut?: HullCut[]; parts?: { w: Wreck; ox: number; oy: number }[] }[] = [];
   private floats = new Floaters();
   private stars = new Starfield(170, 31);
   /** Kampf-Schauplatz (wenn der Kampf nicht aus einem Sektor mit eigener Szene kommt) */
@@ -5938,6 +5939,18 @@ export class ShooterGame implements MiniGame {
     this.explode(e.x, e.y, SPEC[e.kind].color, 1, true, vis * 0.35, this.foeStyle(e));
   }
 
+  /** Das eigene Schiff fällt: Es treibt einen Augenblick brennend weiter und zerbricht dann wie ein großer Gegner */
+  private ownDeath(): void {
+    this.explode(this.px, this.py, '#ffb070', 1.4);
+    const spr = shipSprite(this.ship.sprite, this.ship.fallback), n = spr ? bildBreite(spr.img) : 0;
+    if (!spr || !n || typeof document === 'undefined') return;
+    const L = this.ship.size === 40 ? (shipArt() === 'ai' ? SPRITE_SIZE * 0.86 : SPRITE_SIZE) : this.ship.size, w = L * (this.ship.aspect ?? 1), size = Math.max(L, w), q = spr.img.naturalHeight / L, own = document.createElement('canvas');
+    own.width = own.height = Math.ceil(size * q); const g = own.getContext('2d'); if (!g) return;
+    g.imageSmoothingQuality = 'high'; g.drawImage(spr.img, ((size - w) / 2) * q, ((size - L) / 2) * q, w * q, L * q);
+    const e = { ...this.makeEnemy('jaeger', this.px, this.py), vx: this.pvx * 0.6, vy: this.pvy * 0.6, ang: this.aimA, r: size } as Enemy;
+    this.dying.push({ e, vis: size / 2, t: 0, max: 0.75 + Math.min(1.4, size / 500), next: 0, key: '', own });
+  }
+
   private updateDying(dt: number): void {
     for (const d of this.dying) {
       const e = d.e;
@@ -5950,11 +5963,11 @@ export class ShooterGame implements MiniGame {
         d.next = 0.06 + Math.random() * (d.vis > 400 ? 0.12 : 0.2);
         // Punkt auf dem Rumpf (längs gestreckt), in Flugrichtung gedreht
         const u = (Math.random() - 0.5) * 1.6 * d.vis, v = (Math.random() - 0.5) * 0.7 * d.vis, c = Math.cos(e.ang), sn = Math.sin(e.ang);
-        this.explode(e.x + u * c - v * sn, e.y + u * sn + v * c, Math.random() < 0.5 ? '#ffb070' : SPEC[e.kind].color, 0.8, Math.random() < 0.35, d.vis * (0.12 + Math.random() * 0.18), this.foeStyle(e));
+        this.explode(e.x + u * c - v * sn, e.y + u * sn + v * c, Math.random() < 0.5 || d.own ? '#ffb070' : SPEC[e.kind].color, 0.8, Math.random() < 0.35, d.vis * (0.12 + Math.random() * 0.18), d.own ? 'std' : this.foeStyle(e));
       }
       if (d.t >= d.max) {
         // Schlussexplosion
-        this.explode(e.x, e.y, SPEC[e.kind].color, 4, true, d.vis * 1.15, this.foeStyle(e));
+        this.explode(e.x, e.y, d.own ? '#ffb070' : SPEC[e.kind].color, 4, true, d.vis * (d.own ? 1.5 : 1.15), d.own ? 'std' : this.foeStyle(e));
         this.fx.add({ x: e.x, y: e.y, color: '#fff2c8', size: d.vis * 0.7, kind: 'ring', max: 0.9 });
         if (e.cap) { this.releasePieces(d); this.shockwave(e, d.vis); } else this.shatter(d);
         this.shake = Math.max(this.shake, Math.min(0.6, 0.2 + d.vis / 1500));
@@ -5978,9 +5991,9 @@ export class ShooterGame implements MiniGame {
    * von einem Bruchpunkt aus) in Stücke zerteilt, die auseinandertreiben
    */
   private wreckBits: { body: HTMLCanvasElement; char: HTMLCanvasElement | null; glow: HTMLCanvasElement; bx: number; by: number; bw: number; bh: number; x: number; y: number; vx: number; vy: number; ang: number; vr: number; sz: number; t: number; max: number; seed: number }[] = [];
-  private shatter(d: { e: Enemy; vis: number; key: string }): void {
-    const spr = enemySprite(d.key, this.side === 'pirate' ? 'pirat' : this.side);
-    if (!spr || !spr.img.complete) return;
+  private shatter(d: { e: Enemy; vis: number; key: string; own?: HTMLCanvasElement }): void {
+    const spr = d.own ? { img: d.own, scale: 1, oy: 0 } : enemySprite(d.key, this.side === 'pirate' ? 'pirat' : this.side);
+    if (!spr || !bildBreite(spr.img)) return;
     const e = d.e, size = e.r * spr.scale, h = size / 2, top = -h - spr.oy * size, bot = h - spr.oy * size, R = Math.random;
     const cx0 = (R() - 0.5) * size * 0.15, cy0 = (top + bot) / 2 + (R() - 0.5) * size * 0.15;
     const n = d.vis > 400 ? 6 : 5, step = (Math.PI * 2) / n, a0 = R() * step;
@@ -6013,7 +6026,7 @@ export class ShooterGame implements MiniGame {
       const wx = e.x + ox * c - oy * sn, wy = e.y + ox * sn + oy * c;
       const dl = Math.hypot(wx - e.x, wy - e.y) || 1, v = d.vis * (0.25 + R() * 0.35);
       // einmal vorberechnet (volle Bildauflösung): Teilbild, verkohlte Fassung, Glut entlang der Bruchlinie
-      const ps = spr.img.naturalWidth / size, pad = size * 0.03;
+      const ps = bildBreite(spr.img) / size, pad = size * 0.03;
       const bx = Math.min(...poly.map((q) => q[0])) - pad, by = Math.min(...poly.map((q) => q[1])) - pad;
       const bw = Math.max(...poly.map((q) => q[0])) + pad - bx, bh = Math.max(...poly.map((q) => q[1])) + pad - by;
       const canvas = () => { const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(bw * ps)); cv.height = Math.max(1, Math.ceil(bh * ps)); const g = cv.getContext('2d')!; g.scale(ps, ps); g.translate(-bx, -by); return [cv, g] as const; };
@@ -6063,13 +6076,13 @@ export class ShooterGame implements MiniGame {
 
   private drawDying(ctx: CanvasRenderingContext2D): void {
     for (const d of this.dying) {
-      const spr = enemySprite(d.key, this.side === 'pirate' ? 'pirat' : this.side);
+      const spr = d.own ? { img: d.own, scale: 1, oy: 0 } : enemySprite(d.key, this.side === 'pirate' ? 'pirat' : this.side);
       if (!spr) continue;
       const e = d.e, q = d.t / d.max, size = e.r * spr.scale;
       ctx.save();
       ctx.translate(e.x, e.y);
       ctx.rotate(e.ang + Math.PI / 2);
-      if (e.cap) { this.drawCapDying(ctx, d, spr.img, size, -size / 2 - spr.oy * size); ctx.restore(); continue; }
+      if (e.cap && !d.own) { this.drawCapDying(ctx, d, spr.img as HTMLImageElement, size, -size / 2 - spr.oy * size); ctx.restore(); continue; }
       // bleibt bis zur Schlussexplosion ganz sichtbar und verkohlt nach und nach; dann zerbricht er (Bruchstücke)
       ctx.drawImage(spr.img, -size / 2, -size / 2 - spr.oy * size, size, size);
       const ch = charred(spr.img);
@@ -9063,7 +9076,7 @@ export class ShooterGame implements MiniGame {
     if (this.hull <= 0 && !this.outcome) {
       this.outcome = 'player';
       this.endT = 0;
-      this.explode(this.px, this.py, '#3fe0c5', 1.4);
+      this.ownDeath();
     }
   }
 
