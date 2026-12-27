@@ -98,6 +98,8 @@ anderen Gegner mit ihrer Länge, der letzte Schlag, der Titel und ein Nachschlag
 **Gemessen:** Musik je Teil von −43 bis −12 dB, Stimmung in allen Takten außer dem fast stummen ersten unter 15 Cent daneben. Wirkung der Klänge
 gegenüber der Musik je Szene geprüft (`gesamt` gegen `Musik allein`): Die erste Mischung war in den Filmszenen bis zu 9 dB zu laut.
 Gehört hat es hier niemand, beurteilt ist es nur nach Messwerten.
+**Ablauf:** wie bei „Stille Fahrt“, jeweils mit `TRAILER=duell` davor. Nach der Aufnahme die `g_*.json` aus dem Bilderordner zu
+`toene.json` zusammenfassen, dann `node ton.mjs`. Rechenzeit: rund 45 Minuten für 2 500 Bilder.
 **Verworfen:** Titel in 158 Punkt (lief bis an den Rand); Schild und Ladeglühen so hell wie im ersten Trailer (man sah das Schiff darunter nicht mehr);
 Feuerbälle in voller Größe direkt am Rumpf (der Bruch der Richtmaß war dahinter nicht zu sehen).
 **Gelernt:** Erst die Musik schreiben, dann schneiden: Wer beides selbst macht, braucht keine Schlagmarken mehr zu suchen. Und das Spiel weiß

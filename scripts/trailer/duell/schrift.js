@@ -26,12 +26,12 @@ const funk = (L, wer, x, y, t, a, b, o = {}) => { L.forEach((q, i) => line(q, x,
 window.bild = (T) => {
   c.clearRect(0, 0, 1920, 1080); c.globalAlpha = 1; c.filter = 'none'; const spiel = (n, text, o = {}) => line(text, 960, UNTEN, 40, T, AT[n] + (o.ab ?? 0.35), BIS[n] - 0.03, { track: 0.34, in: 0.18, spread: 0.3, out: 0.12, ...o });
   line('EIN SCHIFF.', 960, ZEILE, 48, T, 2.67, 5.7, { spread: 0.8 }); line('EIN GEGNER.', 960, ZEILE, 48, T, AT.a2 + 2, BIS.a2 - 0.05, { spread: 0.8 });
-  funk(['„KENNUNG UND LADUNG.', 'SOFORT.“'], 'HEGEMONIE-KORVETTE RICHTMASS, 41 LEUTE', 150, 760, T, AT.a3 + 0.75, BIS.a3 - 0.05, { takt: 1 });
+  funk(['„KENNUNG UND LADUNG.', 'SOFORT.“'], 'HEGEMONIE-KORVETTE RICHTMASS, 41 LEUTE', 110, 788, T, AT.a3 + 0.75, BIS.a3 - 0.05, { takt: 1, size: 46 });
   spiel('g_salve', 'HALTE DEN STICK. LADE. LASS LOS.', { spread: 0.9 }); spiel('g_stoss', 'SIEH, WAS ER VORHAT. DANN WEICH AUS.', { spread: 0.9 }); spiel('g_ramme', 'ER KOMMT.', { ab: 0.3 });
-  funk(['„ER WEICHT IMMER ZUR', 'SELBEN SEITE AUS.“'], 'RICHTMASS, ABGEHÖRTER FUNK', 930, 740, T, AT.c2 + 0.9, BIS.c2 - 0.1, { takt: 0.7 });
+  funk(['„ER WEICHT IMMER ZUR', 'SELBEN SEITE AUS.“'], 'RICHTMASS, ABGEHÖRTER FUNK', 1020, 740, T, AT.c2 + 0.9, BIS.c2 - 0.1, { takt: 0.7 });
   spiel('g_brand', 'DEIN GEGNER LERNT MIT.', { c: '#ffc9bd', glow: 'rgba(255,60,30,.8)', spread: 0.6 });
   line('NOCH EINMAL.', 960, 566, 84, T, AT.schwarz + 0.1, BIS.schwarz - 0.03, { track: 0.42, in: 0.1, spread: 0.08, out: 0.05, glow: 'rgba(255,120,60,.9)' });
-  measure('LETZTE RATE, 19 LEUTE, EIN HUND', 149, 150, 818, T, AT.d1 + 0.1, BIS.d1 - 0.02, '#ffc46a', 420); measure('XENON P, ANTWORTET NIE', 138, 150, 818, T, AT.d2 + 0.1, BIS.d2 - 0.02, '#ff6a52', 390); measure('KHA’AK-KORVETTE, SPRINGT', 60, 150, 818, T, AT.d3 + 0.1, BIS.d3 - 0.02, '#d79bff', 170); measure('FREGATTE SENKBLEI, 180 LEUTE', 420, 150, 818, T, AT.d4 + 0.1, BIS.d4 - 0.02, '#cfe4ef', 1180);
+  measure('LETZTE RATE, 19 LEUTE, EIN HUND', 149, 150, 818, T, AT.d1 + 0.1, BIS.d1 - 0.02, '#ffc46a', 216); measure('XENON P, ANTWORTET NIE', 138, 150, 818, T, AT.d2 + 0.1, BIS.d2 - 0.02, '#ff6a52', 200); measure('KHA’AK-KORVETTE, SPRINGT', 60, 150, 818, T, AT.d3 + 0.1, BIS.d3 - 0.02, '#d79bff', 87); measure('FREGATTE SENKBLEI', 420, 1250, 818, T, AT.d4 + 0.1, BIS.d4 - 0.02, '#cfe4ef', 609);
   title(T, AT.titel + 0.02, BIS.titel - 0.35);
   funk(['„EINE KORVETTE', 'ANTWORTET NICHT MEHR.“'], '', 150, 470, T, AT.n1 + 0.45, AT.n1 + 2.45, { size: 50, takt: 0.5 }); line('„DANN SCHICKT', 150, 500, 58, T, AT.n1 + 2.5, BIS.n1 + 0.1, { left: true, track: 0.14, in: 0.14, spread: 0.16, out: 0.2, c: '#ffc9bd', glow: 'rgba(255,50,30,.85)' }); line('DEN ZERSTÖRER.“', 150, 576, 58, T, AT.n1 + 2.95, BIS.n1 + 0.1, { left: true, track: 0.14, in: 0.14, spread: 0.16, out: 0.2, c: '#ffc9bd', glow: 'rgba(255,50,30,.85)' }); line('HG-1, BEFEHLSHABER DER HEGEMONIE', 154, 640, 25, T, AT.n1 + 3.15, BIS.n1 + 0.1, { left: true, track: 0.36, in: 0.2, spread: 0.12, out: 0.2, c: '#ff8f78', glow: 'rgba(255,50,30,.7)' });
   measure('ZERSTÖRER URMETER', 950, 1130, 850, T, AT.n2 + 0.75, BIS.n2 - 0.02, '#cfe4ef', 620);
