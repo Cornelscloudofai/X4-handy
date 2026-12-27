@@ -5951,6 +5951,20 @@ export class ShooterGame implements MiniGame {
     this.dying.push({ e, vis: size / 2, t: 0, max: 0.75 + Math.min(1.4, size / 500), next: 0, key: '', own });
   }
 
+  /** Nach dem eigenen Ende bleibt die Welt nicht stehen: Gegner, Schüsse und Raketen fliegen geradeaus weiter, getroffen wird niemand mehr */
+  private driftOn(dt: number): void {
+    for (const e of this.enemies) if (!e.parent && !e.boje && !e.plat && !e.nest && !e.hive && !e.sleep) { e.x += e.vx * dt; e.y += e.vy * dt; }
+    for (const e of this.enemies) if (e.parent) {
+      const q = e.parent, a = q.ang + Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
+      e.x = q.x + (e.ox ?? 0) * c - (e.oy ?? 0) * sn; e.y = q.y + (e.ox ?? 0) * sn + (e.oy ?? 0) * c;
+    }
+    const weiter = (o: { x: number; y: number; vx: number; vy: number; life: number }): boolean => {
+      o.x += o.vx * dt; o.y += o.vy * dt; o.life -= dt;
+      return o.life > 0 && !(this.cover.length && wreckAt(this.cover, o.x, o.y));
+    };
+    this.bullets = this.bullets.filter(weiter); this.eMissiles = this.eMissiles.filter(weiter); this.missiles = this.missiles.filter(weiter);
+  }
+
   private updateDying(dt: number): void {
     for (const d of this.dying) {
       const e = d.e;
@@ -8967,6 +8981,7 @@ export class ShooterGame implements MiniGame {
       // ein zerbrechendes Großkampfschiff (z. B. der Boss) explodiert auch nach dem Sieg zu Ende
       this.updateDying(dt);
       this.updateDebris(dt);
+      if (this.outcome === 'player' && !this.tube) this.driftOn(dt);
       // (höchstens so lange, bis das letzte Wrack zerborsten ist und die Trümmer auseinandertreiben)
       if (this.dying.length) this.endMin = Math.min(7, this.endT + 1.2);
       if (this.endT > Math.max(2.2, this.endMin)) this.done = this.finish();
