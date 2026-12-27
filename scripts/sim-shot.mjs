@@ -28,7 +28,11 @@ await page.evaluate(() => { document.querySelector('#modal .sheet-body').scrollT
 await page.screenshot({ path: `${out}/sim-seite-2.png` });
 await page.click('#modal [data-act="mg-home"]');
 await simTab(page, 'combat');
-await page.click('#modal [data-act="mg-game"][data-mission="konvoi"]');
+await page.click('#modal .sim-wellen');
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${out}/sim-wellen.png` });
+await page.click('#modal [data-act="mg-view"][data-v="missions"]');
+await page.click('#modal [data-act="wave-pick"][data-id="konvoi"]');
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/sim-einsatz.png` });
 await browser.close();

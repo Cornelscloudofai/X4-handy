@@ -6,7 +6,7 @@ const KEY = 'x4-sektorbau-mg2';
 
 interface Store {
   /** `${kind}:${level}:${mode}` → Bestwert */
-  best: Record<string, { stars: number; points: number }>;
+  best: Record<string, { stars: number; points: number; /** Endlos: am weitesten erreichte Welle */ wave?: number }>;
   /** `${datum}:${kind}` → Punkte */
   daily: Record<string, number>;
   /** `${kind}:${zielId}` → erreicht */
@@ -51,6 +51,13 @@ export function bestPoints(kind: string, mode: Mode = 'normal'): number {
   return b;
 }
 
+/** Endlos: am weitesten erreichte Welle über alle Stufen, 0 ohne Eintrag (vor Dezember 2026 zählten nur Punkte) */
+export function bestWave(kind: string, mode: Mode = 'endless'): number {
+  let b = 0;
+  for (const [k, v] of Object.entries(load().best)) if (k.startsWith(kind + ':') && k.endsWith(':' + mode)) b = Math.max(b, v.wave ?? 0);
+  return b;
+}
+
 export function dailyBest(kind: string, date = today()): number | null {
   return load().daily[`${date}:${kind}`] ?? null;
 }
@@ -92,7 +99,8 @@ export function recordResult(kind: string, level: Level, mode: Mode, r: GameResu
   const key = `${kind}:${level}:${mode}`;
   const prev = s.best[key];
   const newRecord = r.points > 0 && (!prev || r.points > prev.points);
-  s.best[key] = { stars: Math.max(prev?.stars ?? 0, r.stars), points: Math.max(prev?.points ?? 0, r.points) };
+  const wave = Math.max(prev?.wave ?? 0, r.wave ?? 0);
+  s.best[key] = { stars: Math.max(prev?.stars ?? 0, r.stars), points: Math.max(prev?.points ?? 0, r.points), ...(wave ? { wave } : {}) };
   if (mode === 'daily') s.daily[`${date}:${kind}`] = Math.max(s.daily[`${date}:${kind}`] ?? 0, r.points);
   const newBadges: string[] = [];
   for (const g of r.goals) {

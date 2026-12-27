@@ -83,6 +83,8 @@ export interface GameResult {
   stars: 0 | 1 | 2 | 3;
   /** Kennzahl des Spiels (z. B. Ausbeute in Prozent) */
   score: number;
+  /** Endlos: erreichte Welle (für den Rekord) */
+  wave?: number;
   /** Überschrift der Auswertung */
   headline: string;
   /** Zeilen der Auswertung: Bezeichnung und Wert */

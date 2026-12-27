@@ -20,7 +20,7 @@ const PACK_MAX = 4 * 1024 * 1024;
 /** Bedienklänge (Tippen, Fenster, Meldungen): eigenes kleines Paket, damit der erste Tipp nicht warten muss */
 const UI = new Set(['tippen', 'oeffnen', 'schliessen', 'ablehnen', 'angenommen', 'credits', 'nachricht', 'warnung', 'erledigt', 'aufsammeln']);
 /** Nicht ins Artifact: lädt eingebettet nie (Service Worker und Installation sind dort abgeschaltet) */
-const SKIP_ROOT = new Set(['sw.js', 'manifest.webmanifest', 'icon-512.png', 'intro', '__forms.html', 'trailer-1.mp4', 'artifact.html']);
+const SKIP_ROOT = new Set(['sw.js', 'manifest.webmanifest', 'icon-512.png', 'intro', 'filme', '__forms.html', 'trailer-1.mp4', 'artifact.html']);
 
 const SOUND = /^((es|kd|sn)-.+)-[A-Za-z0-9_-]{8}\.(ogg|wav)$/;
 

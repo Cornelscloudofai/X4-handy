@@ -17,16 +17,23 @@ await page.click('text=Loslegen');
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = { type: 'minigames' }; g.refresh(); });
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/mg-0-menu.png` });
-// Simulator: Heute-Leiste mit zehn Tagesaufgaben, Reiter Arbeit (sechs Spiele) und Kampf (Geleitschutz, Einsätze, Endlos)
+// Simulator: Heute-Leiste mit zehn Tagesaufgaben, Reiter Arbeit (sechs Spiele) und Kampf (drei Bild-Einträge: Wellen, Schweres Gefecht, Stille Fahrt)
 if ((await page.locator('#modal .sim-day[data-act="mg-daily"]').count()) !== 10) fail('Heute-Leiste: Tagesaufgaben fehlen');
 if ((await page.locator('#modal [data-act="mg-game"]').count()) !== 6) fail('Reiter „Arbeit“: Spiele fehlen');
 await simTab(page, 'combat');
 await page.waitForTimeout(200);
-if ((await page.locator('#modal .mg-mission[data-mission="geleit"]').count()) !== 1) fail('Reiter „Kampf“: Geleitschutz fehlt');
+if ((await page.locator('#modal .sl-banner').count()) !== 3) fail('Reiter „Kampf“: Wellen, Schweres Gefecht oder Stille Fahrt fehlt');
 await page.screenshot({ path: `${out}/mg-0-kampf.png` });
-// Spielseite: eigene Stufe, Start
-await page.click('#modal .mg-mission[data-mission="geleit"]');
+// Seite „Wellen“: Endlos mit zwei Spielarten, Einsätze mit neun Bildkarten, eigene Stufe, Start
+await page.click('#modal .sim-wellen');
 await page.waitForTimeout(200);
+if ((await page.locator('#modal .sl-card').count()) !== 2 || (await page.locator('#modal .mg-side').count()) !== 4) fail('Wellen, Endlos: Spielarten oder Gegner fehlen');
+await page.screenshot({ path: `${out}/mg-0-endlos.png` });
+await page.click('#modal [data-act="mg-view"][data-v="missions"]');
+await page.waitForTimeout(200);
+if ((await page.locator('#modal .sl-card').count()) !== 9) fail('Wellen: Einsätze fehlen');
+await page.click('#modal [data-act="wave-pick"][data-id="geleit"]');
+await page.waitForTimeout(500);
 await page.click('#modal [data-act="mg-side"][data-kind="xenon"]');
 await page.waitForTimeout(200);
 if ((await page.locator('#modal .sim-lv').count()) !== 5 || !(await page.locator('#modal .sim-start[data-act="mg-play"]').count())) fail('Spielseite unvollständig');
@@ -335,11 +342,13 @@ for (const kind of ['pirates', 'xenon', 'khaak']) {
   await page.click('#minigame [data-mg="abort"]');
   await page.click('#minigame [data-mg="quit"]');
 }
-// --- Kampf-Einsätze: aus dem Reiter „Kampf“ starten, kurz vorspulen (Autopilot), Bild ---
+// --- Kampf-Einsätze: von der Seite „Wellen“ starten, kurz vorspulen (Autopilot), Bild ---
 await simTab(page, 'combat');
 await page.waitForTimeout(200);
-if ((await page.locator('#modal .mg-mission').count()) !== 9) fail('Einsätze fehlen im Reiter „Kampf“');
-await page.locator('#modal .mg-mission').first().scrollIntoViewIfNeeded();
+await page.click('#modal .sim-wellen');
+await page.waitForTimeout(200);
+if ((await page.locator('#modal .sl-card.on[data-id="geleit"]').count()) !== 1) fail('Wellen: letzte Auswahl nicht gemerkt');
+await page.locator('#modal .sl-list').first().scrollIntoViewIfNeeded();
 await page.screenshot({ path: `${out}/mg-16-einsaetze.png` });
 for (const [mission, kind] of [['station', 'xenon'], ['konvoi', 'pirates'], ['flucht', 'khaak'], ['bergung', 'pirates'], ['ueberfall', 'pirates'], ['nest', 'khaak'], ['nest', 'xenon'], ['hive', 'khaak']]) {
   await playSim(page, kind, { mission });
@@ -372,7 +381,7 @@ for (const [mission, kind] of [['station', 'xenon'], ['konvoi', 'pirates'], ['fl
 }
 await simTab(page, 'work');
 await page.waitForTimeout(200);
-// Tagesaufgabe (Heute-Leiste) und Endlos-Modus (Reiter Kampf): Einführung mit Besonderheit und Nebenzielen
+// Tagesaufgabe (Heute-Leiste) und Endlos-Modus (Seite „Wellen“): Einführung mit Besonderheit und Nebenzielen
 await page.click('#modal .sim-day[data-act="mg-daily"][data-kind="ore"]');
 await page.waitForTimeout(300);
 if (!(await page.locator('#minigame .mg-mut-box').count())) fail('Tagesaufgabe ohne Besonderheit');
@@ -381,7 +390,13 @@ await page.screenshot({ path: `${out}/mg-12-daily-intro.png` });
 await page.click('#minigame [data-mg="quit"]');
 await simTab(page, 'combat');
 await page.waitForTimeout(200);
-await page.click('#modal [data-act="mg-mode"][data-kind="pirates"]');
+await page.click('#modal .sim-wellen');
+await page.waitForTimeout(200);
+await page.click('#modal [data-act="mg-view"][data-v="endless"]');
+await page.waitForTimeout(200);
+await page.click('#modal [data-act="mg-side"][data-kind="pirates"]');
+await page.waitForTimeout(200);
+await page.click('#modal .sim-start[data-act="mg-mode"][data-kind="pirates"]');
 await page.waitForTimeout(300);
 await page.click('#minigame [data-mg="start"]');
 await page.waitForTimeout(1500);
@@ -391,6 +406,8 @@ await page.click('#minigame [data-mg="abort"]');
 await page.waitForTimeout(300);
 await page.screenshot({ path: `${out}/mg-14-endless-result.png` });
 await page.click('#minigame [data-mg="quit"]');
+await page.waitForTimeout(200);
+if (!/Welle \d/.test(await page.locator('#modal .mg-side.pirates small').innerText())) fail('Endlos: Rekord nennt keine Welle');
 await simTab(page, 'work');
 await page.waitForTimeout(200);
 await page.click('#modal [data-act="mg-game"][data-kind="highway"]');

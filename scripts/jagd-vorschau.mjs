@@ -18,7 +18,7 @@ await page.evaluate(() => localStorage.setItem('x4-sektorbau-duell-waffen', JSON
 await modal({ type: 'mgGame', kind: 'duell', level: 3 }); await shot('1-spielseite');
 await modal({ type: 'duelHangar', level: 3 }); await page.waitForTimeout(900); await shot('2-hangar');
 await tap('[data-act="duel-slot"][data-slot="g1"]', 900); await shot('3-hangar-waffe');
-await modal({ type: 'mgGame', kind: 'duell', level: 3 }); await tap('[data-act="jagd-open"]', 900); await shot('4-karte');
+await modal({ type: 'mgGame', kind: 'duell', level: 3, view: 'hunt' }); await tap('.sim-start[data-act="jagd-open"]', 900); await shot('4-karte');
 // zum Zoll der Letzten Rate
 const i = await page.evaluate(() => JSON.parse(localStorage.getItem('x4-sektorbau-jagd')).cols[0].findIndex((q) => q.kind === 'rate'));
 await tap(`[data-act="jagd-pick"][data-i="${i}"]`); await shot('5-kurs'); await tap('[data-act="jagd-go"]', 800); await shot('6-halt');

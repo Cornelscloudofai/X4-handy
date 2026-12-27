@@ -17,7 +17,7 @@ import { LTURRETS } from '../minigames/loadout';
 import { icon } from './icons';
 import { HULL_FRAC, hallZoom, hullCqh } from './loadoutView';
 
-export interface DuelHangarModal { level: 1 | 2 | 3 | 4 | 5; slot?: GearSlot; /** Werte vor dem letzten Einbau */ prev?: DuelStats; /** aus der Jagd geöffnet: dorthin zurück */ jagd?: boolean; /** vom Lagebild eines Großschiffs geöffnet */ big?: number }
+export interface DuelHangarModal { level: 1 | 2 | 3 | 4 | 5; slot?: GearSlot; /** Werte vor dem letzten Einbau */ prev?: DuelStats; /** aus der Jagd geöffnet: dorthin zurück */ jagd?: boolean; /** vom Lagebild eines Großschiffs geöffnet */ big?: number; /** Reiter der Spielseite, aus dem geöffnet wurde */ from?: import('./battleView').DuelView }
 const act = (a: string, data: Record<string, string | number> = {}) => `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
 
 /** Bild einer Waffe; ohne eigenes Bild das der nächstverwandten */

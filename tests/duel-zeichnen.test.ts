@@ -3,7 +3,7 @@
 import { expect, it } from 'vitest';
 import { bot } from './duelBot';
 import { DEFAULT_GEAR, GUN_IDS, MIS_IDS, TUR_IDS, gunsFor, setDuelGear, tursFor } from '../src/minigames/duelGear';
-import { afterFight, choices, decide, newHunt, onward, saveHunt, travel } from '../src/minigames/duelHunt';
+import { afterFight, choices, decide, goalOf, newHunt, onward, saveHunt, travel } from '../src/minigames/duelHunt';
 const texts = []; let cur = '';
 import { PART_IDS } from '../src/minigames/duelLoot';
 const mk = () => { const c: any = { width: 390, height: 844, style: {}, dataset: {}, parentElement: null }; const m = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
@@ -79,12 +79,12 @@ it('Gefechtshangar: jeder Platz öffnet Karten für alles, was dort hineinpasst,
 });
 
 it('Die Jagd: jede Ansicht einer ganzen Jagd ohne Lücken, Halte liegen im Bild und verdecken sich nicht', async () => {
-  const { duelHuntView, huntTeaser, foePicker } = await import('../src/ui/duelHuntView');
+  const { duelHuntView, foeSetup } = await import('../src/ui/duelHuntView'), { foeCards, huntCards } = await import('../src/ui/battleView');
   const seen = new Set<string>();
   for (let seed = 1; seed <= 36; seed++) {
     let h = newHunt(3, seed, (['dragon', 'mamba', 'cobra', 'sturmfregatte'] as const)[seed % 4], (['richtmass', 'senkblei', 'nest'] as const)[seed % 3]);
     const look = (pick?: number) => {
-      saveHunt(h); const html = duelHuntView({ pick }) + huntTeaser() + foePicker(); seen.add(h.phase);
+      saveHunt(h); const html = duelHuntView({ pick }) + huntCards(goalOf(h)) + foeCards() + foeSetup(); seen.add(h.phase);
       expect(html).not.toMatch(/undefined|NaN|\[object|src=""/);
       const at = [...html.matchAll(/jd-node [^"]*" style="left:([\d.]+)%;top:([\d.]+)%/g)].map((q) => [Number(q[1]) * 3.7, Number(q[2]) * 3.4]);
       for (const [x, y] of at) { expect(x).toBeGreaterThan(50); expect(x).toBeLessThan(320); expect(y).toBeGreaterThan(20); }

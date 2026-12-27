@@ -72,7 +72,9 @@ import { setShipArt, shipArt, type FighterKind, type ShipArt } from '../render/s
 import { MODS, QUALITY, ackRefund, craft, fmtStat, remove as removeMod, type ModQuality, type ModSlot } from '../minigames/mods';
 import { hangarStats, layoutHangar, type LoMode, type LoView } from './loadoutView';
 import { layoutZentrale } from './zentrale';
-import { COMBAT_KINDS, nextLevel, setSimGear, simGear, type SimMission } from './simView';
+import { COMBAT_KINDS, nextLevel, setSimGear, simGear, type SimGame, type SimMission } from './simView';
+import { duelStart, fitWave, keepWave, wavePick, type DuelView, type WaveView } from './battleView';
+import { bindLoops, filmBack, playFilm, type FilmId } from './films';
 import { tuneFromSlider } from '../minigames/tunePanel';
 import { setFrameStyle, setMenuStyle } from './hudStyle';
 import { earnParts } from '../minigames/mods';
@@ -593,6 +595,7 @@ function renderUI(): void {
   if (modal.dataset.key !== modalKey()) { modal.innerHTML = ''; modal.dataset.key = modalKey(); }
   morph(modal, modalContent);
   modal.hidden = !modalContent;
+  bindLoops(modal, ui.reducedMotion);
   // Leiste der Gefechtsschiffe: beim Öffnen steht das gewählte in der Mitte
   { const q = modal.querySelector<HTMLElement>('.dh-ships'), on = q?.querySelector<HTMLElement>('.on'); if (q && on && q !== strip) q.scrollLeft = on.offsetLeft - (q.clientWidth - on.offsetWidth) / 2; }
   // Hangar: Leitlinien zu den Bauteilen, Wischen wechselt das Schiff
@@ -1035,11 +1038,30 @@ function toZentrale(): typeof ui.modal {
 /** Simulator-Übersicht im Reiter, zu dem die offene Spielseite gehört */
 function simHome(): typeof ui.modal {
   const m = ui.modal;
-  return { type: 'minigames', tab: m?.type === 'mgGame' && COMBAT_KINDS.includes(m.kind) ? 'combat' : 'work' };
+  return { type: 'minigames', tab: m?.type === 'mgGame' && (COMBAT_KINDS.includes(m.kind) || m.kind === 'duell' || m.kind === 'stille') ? 'combat' : 'work' };
+}
+
+/** Wellen-Seite: Auswahl passend machen, merken und zeigen */
+function openWave(p: ReturnType<typeof wavePick>, level?: Level): void {
+  const q = fitWave(p); keepWave(q);
+  ui.modal = { type: 'mgGame', ...q, level: level && unlocked(q.kind, level) ? level : nextLevel(q.kind, q.mission) };
+}
+/** Karte der Jagd öffnen, ohne laufende Jagd mit dem gewählten Ziel neu beginnen */
+function openHunt(m: SimGame): void {
+  const h = hunt(); if (!h || h.phase === 'ende') saveHunt(newHunt(m.level, Math.floor(Math.random() * 1e9), undefined, m.goal ?? 'richtmass'));
+  ui.modal = { type: 'duelHunt' }; sfx.open(); refresh();
+}
+/** gewählte Karte: die Einstellungen darunter ins Bild holen */
+const toSetup = (): void => document.getElementById('sl-setup')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+/** Bereich nach einem Film ins Bild holen und kurz aufleuchten lassen */
+function spot(q: string, block: ScrollLogicalPosition): void {
+  const e = document.querySelector<HTMLElement>(`#modal ${q}`); if (!e) return;
+  e.scrollIntoView({ block }); e.animate([{ filter: 'brightness(2.2)' }, { filter: 'brightness(1)' }], { duration: 1400, easing: 'ease-out' });
 }
 
 /** Schließt die oberste Ebene. false = nichts mehr offen */
 function goBack(): boolean {
+  if (filmBack()) return true;
   if (minigameBack()) return true;
   if (cineActive()) { cineStop(); return true; }
   if (ui.modal) {
@@ -1050,8 +1072,8 @@ function goBack(): boolean {
     else if (ui.modal.type === 'loadout' && ui.modal.view && ui.modal.view !== 'home') ui.modal = { ...ui.modal, view: 'home' };
     else if ((ui.modal.type === 'loadout' || ui.modal.type === 'shipArt') && lastMg) ui.modal = lastMg;
     // Gefechtshangar: erst die Schublade zu, dann zurück zur Spielseite
-    else if (ui.modal.type === 'duelHangar') ui.modal = ui.modal.slot ? { ...ui.modal, slot: undefined, prev: undefined } : ui.modal.big ? { type: 'heavy', id: ui.modal.big } : ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level };
-    else if (ui.modal.type === 'duelHunt') ui.modal = { type: 'mgGame', kind: 'duell', level: hunt()?.level ?? 1 };
+    else if (ui.modal.type === 'duelHangar') ui.modal = ui.modal.slot ? { ...ui.modal, slot: undefined, prev: undefined } : ui.modal.big ? { type: 'heavy', id: ui.modal.big } : ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level, view: ui.modal.from };
+    else if (ui.modal.type === 'duelHunt') ui.modal = { type: 'mgGame', kind: 'duell', level: hunt()?.level ?? 1, view: 'hunt' };
     else if (ui.modal.type === 'mgGame') ui.modal = simHome();
     else if (ui.modal.type === 'flugbuch') ui.modal = ui.modal.back ?? { type: 'minigames', tab: 'combat' };
     else ui.modal = toZentrale();
@@ -1789,8 +1811,33 @@ function onClick(e: MouseEvent): void {
       case 'mg-tab': if (ui.modal?.type === 'minigames') { ui.modal.tab = d.tab === 'combat' ? 'combat' : 'work'; refresh(); } break;
       case 'mg-game': {
         const kind = d.kind as MiniKind, mission = d.mission as SimMission | undefined;
-        ui.modal = { type: 'mgGame', kind, mission, level: kind === 'stille' ? stilleLevel() : nextLevel(kind, mission) };
+        ui.modal = { type: 'mgGame', kind, mission, level: kind === 'stille' ? stilleLevel() : nextLevel(kind, mission), ...(kind === 'duell' ? { view: duelStart() } : {}) };
         refresh();
+        break;
+      }
+      // Kampfseiten: Wellen öffnen, Reiter wechseln, Spielart oder Einsatz wählen
+      case 'wave-open': openWave(wavePick()); refresh(); break;
+      case 'mg-view': if (ui.modal?.type === 'mgGame') {
+        const m = ui.modal; sfx.tick();
+        if (m.kind === 'duell') ui.modal = { ...m, view: d.v as DuelView, scrap: undefined }; else openWave({ kind: m.kind, mission: m.mission ?? 'geleit', view: d.v as WaveView });
+        refresh();
+      } break;
+      case 'wave-pick': if (ui.modal?.type === 'mgGame') { sfx.tick(); openWave({ kind: ui.modal.kind, mission: d.id as Mission, view: (ui.modal.view as WaveView | undefined) ?? 'missions' }); refresh(); toSetup(); } break;
+      // Trailer: läuft er bis zum Ende, geht es dort weiter, wo er aufhört
+      case 'film': {
+        const id = d.id as FilmId, at = ui.modal; sfx.open();
+        playFilm(id, (ended) => {
+          refresh(); if (!ended || at !== ui.modal) return;
+          // aus der Filmliste: erst die Seite öffnen, zu der der Film gehört
+          if (ui.modal?.type === 'minigames' && id !== 'start') {
+            if (id === 'wellen') openWave(wavePick()); else ui.modal = { type: 'mgGame', kind: id === 'stille' ? 'stille' : 'duell', level: id === 'stille' ? stilleLevel() : nextLevel('duell'), ...(id === 'jagd' ? { view: 'hunt' as const } : {}) };
+            refresh(); if (id === 'jagd') return;
+          }
+          if (ui.modal?.type !== 'mgGame') return; const m: SimGame = ui.modal;
+          if (id === 'gefecht') { ui.modal = { ...m, view: 'foe' }; refresh(); spot('.dh-foes', 'start'); }
+          if (id === 'wellen') { openWave({ kind: m.kind, mission: 'ueberleben', view: 'endless' }); refresh(); spot('.sim-start', 'center'); }
+          if (id === 'jagd') openHunt(m);
+        });
         break;
       }
       case 'mg-home': ui.modal = simHome(); refresh(); break;
@@ -1819,10 +1866,10 @@ function onClick(e: MouseEvent): void {
         sfx.dock(); refresh();
         break;
       }
-      case 'mg-side': if (ui.modal?.type === 'mgGame') { const kind = d.kind as MiniKind; ui.modal = { ...ui.modal, kind, level: unlocked(kind, ui.modal.level) ? ui.modal.level : nextLevel(kind, ui.modal.mission) }; refresh(); } break;
+      case 'mg-side': if (ui.modal?.type === 'mgGame') { openWave({ kind: d.kind as MiniKind, mission: ui.modal.mission ?? 'geleit', view: (ui.modal.view as WaveView | undefined) ?? 'missions' }, ui.modal.level); sfx.tick(); refresh(); } break;
       case 'mg-level': if (ui.modal?.type === 'mgGame') { ui.modal.level = Number(d.level) as Level; refresh(); } break;
       // Gefechtshangar des Duells: Platz öffnen, einbauen (mit Probeschuss zu hören), zurück zur Spielseite, starten
-      case 'duel-hangar': if (ui.modal?.type === 'mgGame') { ui.modal = { type: 'duelHangar', level: ui.modal.level }; refresh(); } break;
+      case 'duel-hangar': if (ui.modal?.type === 'mgGame') { ui.modal = { type: 'duelHangar', level: ui.modal.level, from: ui.modal.view as DuelView | undefined }; refresh(); } break;
       case 'duel-slot': if (ui.modal?.type === 'duelHangar') { ui.modal = { ...ui.modal, slot: d.slot as GearSlot | undefined, prev: undefined }; refresh(); } break;
       case 'duel-gear': if (ui.modal?.type === 'duelHangar') {
         const who = hangarShip(ui.modal), before = duelGear(who), slot = d.slot as GearSlot, g = setDuelGear(slot, d.id!, who);
@@ -1832,7 +1879,7 @@ function onClick(e: MouseEvent): void {
         refresh();
       } break;
       case 'duel-part': if (ui.modal?.type === 'duelHangar') { const who = hangarShip(ui.modal), before = duelStats(duelGear(who)); togglePart(who, d.id as PartId); ui.modal = { ...ui.modal, prev: before }; sfx.build(); refresh(); } break;
-      case 'duel-back': if (ui.modal?.type === 'duelHangar') { ui.modal = ui.modal.big ? { type: 'heavy', id: ui.modal.big } : ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level }; refresh(); } break;
+      case 'duel-back': if (ui.modal?.type === 'duelHangar') { ui.modal = ui.modal.big ? { type: 'heavy', id: ui.modal.big } : ui.modal.jagd ? { type: 'duelHunt' } : { type: 'mgGame', kind: 'duell', level: ui.modal.level, view: ui.modal.from }; refresh(); } break;
       case 'duel-launch': if (ui.modal?.type === 'duelHangar') {
         const level = ui.modal.level;
         ui.modal = { type: 'mgGame', kind: 'duell', level }; refresh();
@@ -1847,7 +1894,7 @@ function onClick(e: MouseEvent): void {
       case 'duel-scene': setDuelScene(d.id as Scene); sfx.tick(); refresh(); break;
       case 'duel-wing': setDuelWing(Number(d.n)); sfx.tick(); refresh(); break;
       case 'duel-film': setFilmOff(d.n !== '1'); sfx.tick(); refresh(); break;
-      case 'duel-foe': setDuelFoe(d.id as FoeId); sfx.tick(); refresh(); break;
+      case 'duel-foe': setDuelFoe(d.id as FoeId); sfx.tick(); refresh(); toSetup(); break;
       // Die Jagd: Karte, Kurs, Entscheidungen, Gefecht
       case 'verband-segel': setSail((d.id || null) as PrizeId | null); sfx.dock(); if (ui.modal?.type === 'mgGame') ui.modal = { ...ui.modal, scrap: undefined }; refresh(); break;
       case 'verband-kapitaen': setCaptain(d.id as Job); sfx.accept(); refresh(); break;
@@ -1859,7 +1906,8 @@ function onClick(e: MouseEvent): void {
         if (scrapPrize(id)) { const q = salvage(id, 'aufgebracht', Math.random); sfx.buildDone(); toast(q ? `${PARTS[q.id].name} (${GRADE[q.grade - 1].name}) ausgebaut, dazu 2 Modteile` : 'Zerlegt: 4 Modteile'); earnParts(q ? 2 : 4); }
         refresh();
       } break;
-      case 'jagd-open': if (ui.modal?.type === 'mgGame') { if (!hunt() || hunt()!.phase === 'ende') saveHunt(newHunt(ui.modal.level, Math.floor(Math.random() * 1e9))); ui.modal = { type: 'duelHunt' }; sfx.open(); refresh(); } break;
+      case 'jagd-open': if (ui.modal?.type === 'mgGame') openHunt(ui.modal); break;
+      case 'jagd-wahl': if (ui.modal?.type === 'mgGame') { ui.modal = { ...ui.modal, goal: d.id as GoalId }; sfx.tick(); refresh(); toSetup(); } break;
       // Schiff vor dem ersten Kurs wechseln: dieselbe Karte, andere Jagd
       case 'jagd-ziel': { const h = hunt(); if (h && !h.route.length && d.id! in HUNT_GOALS) { saveHunt(newHunt(h.level, h.seed, h.with, d.id as GoalId)); ui.modal = { type: 'duelHunt' }; sfx.dock(); refresh(); } break; }
       case 'jagd-ship': { const h = hunt(); if (h && !h.route.length) { setDuelShip(d.id as DuelShipId); saveHunt(newHunt(h.level, h.seed, d.id as DuelShipId, goalOf(h))); ui.modal = { type: 'duelHunt' }; sfx.dock(); refresh(); } break; }
@@ -1872,8 +1920,8 @@ function onClick(e: MouseEvent): void {
       case 'jagd-fight': { const h0 = hunt(), h = h0 && prepare(h0, Number(d.i)); if (h) saveHunt(h); if (h) openMinigame('duell', { level: h.level, hunt: true }, () => { const n = hunt(); if (n?.phase === 'ende') endHunt(n); refresh(); }); break; }
       case 'jagd-neu': { const h = hunt(); if (h) { saveHunt(newHunt(h.level, Math.floor(Math.random() * 1e9), undefined, goalOf(h))); ui.modal = { type: 'duelHunt' }; refresh(); } break; }
       // zweimal tippen: erst nachfragen, dann verwerfen
-      case 'jagd-stop': if (ui.modal?.type === 'duelHunt') { const lv = hunt()?.level ?? 1; if (ui.modal.stop) { saveHunt(null); ui.modal = { type: 'mgGame', kind: 'duell', level: lv }; } else ui.modal = { ...ui.modal, stop: true }; refresh(); } break;
-      case 'jagd-back': ui.modal = { type: 'mgGame', kind: 'duell', level: hunt()?.level ?? 1 }; refresh(); break;
+      case 'jagd-stop': if (ui.modal?.type === 'duelHunt') { const lv = hunt()?.level ?? 1; if (ui.modal.stop) { saveHunt(null); ui.modal = { type: 'mgGame', kind: 'duell', level: lv, view: 'hunt' }; } else ui.modal = { ...ui.modal, stop: true }; refresh(); } break;
+      case 'jagd-back': ui.modal = { type: 'mgGame', kind: 'duell', level: hunt()?.level ?? 1, view: 'hunt' }; refresh(); break;
       case 'mg-gear': setSimGear(Number(d.gear) as 1 | 2 | 3); refresh(); break;
       case 'mg-school': {
         const gr = simGear();

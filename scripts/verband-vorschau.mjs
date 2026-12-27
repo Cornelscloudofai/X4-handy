@@ -16,12 +16,12 @@ const modal = async (m) => { await page.evaluate((q) => { const g = window.__gam
 const shot = async (n) => { await page.screenshot({ path: `${out}/${n}.png` }); };
 const tap = async (sel, w = 600) => { await page.click(sel); await page.waitForTimeout(w); };
 const put = (k, v) => page.evaluate(([a, b]) => localStorage.setItem(a, JSON.stringify(b)), [k, v]), get = () => page.evaluate(() => JSON.parse(localStorage.getItem('x4-sektorbau-jagd')));
-const FLEET = 'x4-sektorbau-duell-verband', HUNT = 'x4-sektorbau-jagd', game = { type: 'mgGame', kind: 'duell', level: 3 };
-await modal(game); await page.locator('.fl-none').scrollIntoViewIfNeeded(); await shot('dock-leer');
+const FLEET = 'x4-sektorbau-duell-verband', HUNT = 'x4-sektorbau-jagd', game = { type: 'mgGame', kind: 'duell', level: 3 }, dock = { ...game, view: 'ship' }, jagd = { ...game, view: 'hunt' };
+await modal(dock); await page.locator('.fl-none').scrollIntoViewIfNeeded(); await shot('dock-leer');
 await put(FLEET, { ships: [{ id: 'rate', hull: 0.64, xp: 2 }, { id: 'senkblei', hull: 0.31, xp: 0 }], sail: 'rate', captain: 'steuer', debts: ['richtmass'], lost: 1 });
-await modal({ type: 'minigames' }); await modal(game); await page.locator('.fl-cards').evaluate((e) => e.scrollIntoView({ block: 'start' })); await page.waitForTimeout(300); await shot('dock');
-await page.locator('.dh-foes').evaluate((e) => e.scrollIntoView({ block: 'end' })); await page.waitForTimeout(300); await shot('gegner');
-await tap('[data-act="jagd-open"]', 900); await shot('ziel');
+await modal({ type: 'minigames' }); await modal(dock); await page.locator('.fl-cards').evaluate((e) => e.scrollIntoView({ block: 'start' })); await page.waitForTimeout(300); await shot('dock');
+await modal(game); await page.locator('.dh-foes').evaluate((e) => e.scrollIntoView({ block: 'end' })); await page.waitForTimeout(300); await shot('gegner');
+await modal(jagd); await tap('.sim-start[data-act="jagd-open"]', 900); await shot('ziel');
 await tap('[data-act="jagd-ziel"][data-id="nest"]', 700); await shot('ziel-nest');
 await tap('[data-act="jagd-ziel"][data-id="senkblei"]', 700); await tap('[data-act="jagd-pick"][data-i="0"]'); await tap('[data-act="jagd-go"]', 900); await shot('halt');
 // Lagen von Hand stellen: Zug des Ziels, Anruf, blinder Passagier, verminte Zufahrt, Nest, Ende
@@ -31,7 +31,7 @@ await lay('zug', { cols, phase: 'karte', news: { text: `${cols[1][0].name}: Die 
 await lay('anruf', { phase: 'ereignis', event: 'anruf' });
 await lay('passagier', { phase: 'ereignis', event: 'passagier' });
 await lay('minen', { cols, route: [0, 0], phase: 'halt', event: undefined });
-await tap('[data-act="jagd-stop"]', 300); await tap('[data-act="jagd-stop"]', 500); await tap('[data-act="jagd-open"]', 700); await tap('[data-act="jagd-ziel"][data-id="nest"]', 600);
+await tap('[data-act="jagd-stop"]', 300); await tap('[data-act="jagd-stop"]', 500); await tap('.sim-start[data-act="jagd-open"]', 700); await tap('[data-act="jagd-ziel"][data-id="nest"]', 600);
 await lay('nest', { lead: 8, route: [0, 0, 0, 0], phase: 'halt', flags: ['lied'] });
 await lay('nest-innen', { beyond: true }); await tap('[data-act="jagd-do"][data-i="1"]', 700); await shot('nest-ende');
 // Gefecht: Zange, Doppeltreffer, Kapsel, Frachter

@@ -1,23 +1,23 @@
 // Die Jagd: Sternkarte mit den Halten, die Richtmaß voraus, unten der Zustand der Dragon und die Karte des Halts mit
 // ihren Entscheidungen. Regeln und Texte stehen in minigames/duelHunt.ts
-import { FOES, FOE_IDS, SCENES, oddsOf, canScene, duelFoe, duelScene, duelWing, GROUP, SQUAD, groupText } from '../minigames/duelFoe';
+import { FOES, SCENES, canScene, duelFoe, duelScene, duelWing, GROUP, SQUAD, groupText } from '../minigames/duelFoe';
 import { FISH, duelGear, duelShip } from '../minigames/duelGear';
 import { DUEL_SHIPS, DUEL_SHIP_IDS, SPECIAL } from '../minigames/duelShip';
-import type { DuelShipId, Odds } from '../minigames/duelShip';
+import type { DuelShipId } from '../minigames/duelShip';
 import type { SysId } from '../minigames/duelSim';
 import { faceHtml, slug } from '../render/portraits';
 import { filmOff } from '../minigames/duelFilm';
 import { JOB_COLOR, JOB_NAME, JOBS, SYS_NAME } from '../minigames/duelCrew';
 import { duelPast } from '../minigames/duelMemory';
-import { HUNT_GOALS, HUNT_STYLE, cargoOf, goalOf, type GoalId, STOP_SUB, lateAt, canPatch, choices, escortOf, foeAt, gainOf, hunt, huntShip, huntBest, readyList, readyOf, stopAt, stopText, type Hunt, type Stop, type StopKind } from '../minigames/duelHunt';
+import { HUNT_GOALS, HUNT_STYLE, cargoOf, goalOf, type GoalId, STOP_SUB, lateAt, canPatch, choices, escortOf, foeAt, gainOf, hunt, huntShip, readyList, readyOf, stopAt, stopText, type Hunt, type Stop, type StopKind } from '../minigames/duelHunt';
 import { sailing, PRIZES } from '../minigames/duelFleet';
 import { PRIZE_ART, fleetLine } from './duelFleetView';
 import { spriteUrl } from '../render/shipArt';
 import sky from '../assets/bg/nebelband-tuerkis.jpg';
 import haze from '../assets/bg/wirbel-violett.jpg';
 
-import { starsOf } from '../minigames/logbook';
 import { esc } from './dom';
+import { filmBtn } from './films';
 import { icon } from './icons';
 
 export interface DuelHuntModal { /** angesehener Halt auf der Karte */ pick?: number; /** Abbrechen einmal angetippt */ stop?: boolean }
@@ -127,7 +127,7 @@ function card(h: Hunt, pick?: number): string {
   const s = stopAt(h);
   if (h.phase === 'karte') {
     const next = h.cols[h.route.length], p = pick === undefined ? undefined : next?.[pick];
-    if (!p) return `${newsCard(h)}<div class="jd-card">${h.route.length ? '' : goalPick(h) + shipPick(h)}<p class="jd-ask">${h.route.length ? 'Kurs wählen: Tippe auf einen Halt.' : nest(h) ? 'Jede Stunde macht Lärm. Tippe auf einen Halt.' : 'Jede Pause kostet Zeit, kurze Wege holen auf. Tippe auf einen Halt.'}</p></div>`;
+    if (!p) return `${newsCard(h)}<div class="jd-card">${h.route.length ? '' : goalPick(h) + shipPick(h)}${!h.route.length && goalOf(h) === 'richtmass' ? filmBtn('jagd', 'Auftakt ansehen') : ''}<p class="jd-ask">${h.route.length ? 'Kurs wählen: Tippe auf einen Halt.' : nest(h) ? 'Jede Stunde macht Lärm. Tippe auf einen Halt.' : 'Jede Pause kostet Zeit, kurze Wege holen auf. Tippe auf einen Halt.'}</p></div>`;
     const foe = p.kind === 'rate' || p.kind === 'xenon' || p.kind === 'khaak' ? FOES[p.kind].sub : isGoal(p.kind) ? readyOf({ ...h, lead: Math.max(0, h.lead - gainOf(h, p)) }) : null, late = lateAt(p, h.hours + p.way);
     return `<div class="jd-card">${pic(p.kind, 'jd-hero')}<small class="eyebrow">${STOP_SUB[p.kind]} · ${p.way} h Fahrt · ${gainText(h, p)}</small><h3>${esc(p.name)}</h3>
       ${foe ? `<p>${esc(typeof foe === 'string' ? foe : h.foe.met ? 'Sie flickt noch.' : nest(h) ? `Das Nest ist ${foe.name === 'im Schwarm' ? 'wach' : foe.name}: ${foe.rule}.` : `Du triffst sie ${foe.name}: ${foe.rule}.`)}</p>` : ''}${p.mined ? '<p class="jd-warn soft">Die Zufahrt ist vermint.</p>' : ''}${p.looted ? '<p class="jd-warn soft">Dort war schon jemand. Viel ist nicht mehr zu holen.</p>' : ''}${p.bounty ? `<p class="jd-warn soft">${p.bounty} Gegner mehr als sonst.</p>` : ''}${late ? '<p class="jd-warn">Bis wir dort sind, ist es zu spät.</p>' : p.until !== undefined ? `<p class="jd-warn soft">Nur bis Stunde ${p.until}. Jetzt ist Stunde ${h.hours}.</p>` : ''}
@@ -165,15 +165,8 @@ export function duelHuntView(m: DuelHuntModal): string {
 
 // ---------- Spielseite des Duells ----------
 
-export function huntTeaser(): string {
-  const h = hunt(), b = huntBest(), on = h && h.phase !== 'ende';
-  return `<button class="jd-teaser" style="background-image:url('${sky}')" ${act('jagd-open')}>
-    <img class="jd-tq" src="${spriteUrl(GOAL_ART[on ? goalOf(h) : 'richtmass']) ?? ''}" alt=""><img class="jd-tp" src="${spriteUrl(`${on ? huntShip(h).art : DUEL_SHIPS[duelShip()].art}-ki`) ?? ''}" alt="">
-    <span><small>${on ? `Läuft · Etappe ${Math.max(1, h.route.length)} von ${h.cols.length}` : 'Mehrere Gefechte, ein Schiff'}</small><b>${on ? esc(HUNT_GOALS[goalOf(h)].title) : 'Die Jagd'}</b><em>${on ? `${nest(h) ? `Unruhe ${h.lead}` : `Vorsprung ${h.lead} h`} · Hülle ${Math.round(h.ship.hull * 100)} %` : 'Richtmaß, Senkblei oder das Nest im Gestein. Schäden, Vorräte und Verletzte gehen mit, und sie wartet nicht auf dich.'}</em>${on ? '' : `<em>${DUEL_SHIPS[duelShip()].name}: ${HUNT_STYLE[duelShip()].short}</em>`}${b.won ? `<em>${b.won} × gestellt${b.hours ? ` · schnellste in ${b.hours} h` : ''}</em>` : ''}</span></button>`;
-}
-const ODDS_CLS: Record<Odds, string> = { überlegen: 'hi', ausgeglichen: 'eq', gewagt: 'lo', tollkühn: 'no' };
-/** Gegner für das einzelne Gefecht */
-export function foePicker(): string {
+/** Einstellungen des einzelnen Gefechts: Begleitung, Kamerafahrt, bei der Richtmaß die Ausgangslage */
+export function foeSetup(): string {
   const cur = duelFoe(), me = duelShip(), wing = duelWing(), ally = !!sailing(), at = canScene(me, duelScene()) ? duelScene() : 'offen';
-  return `<div class="dh-foes">${FOE_IDS.map((id) => { const f = FOES[id]; return `<button class="${id === cur ? 'on' : ''}" ${act('duel-foe', { id })} aria-pressed="${id === cur}"><img src="${spriteUrl(`${f.art}-ki`) ?? spriteUrl(ART[id as StopKind]) ?? ''}" alt=""><b>${esc(f.name)} <i class="odds o-${ODDS_CLS[oddsOf(me, id, wing, ally)]}">${oddsOf(me, id, wing, ally)}</i></b><small>${esc(f.sub)}</small><small class="dh-st">★ ${starsOf(me, `duell@${id}`)}/15 mit ${esc(DUEL_SHIPS[me].name)}</small></button>`; }).join('')}</div><div class="dh-wing"><span><b>Begleitung</b><small>${wing === GROUP || wing === SQUAD ? esc(groupText(cur, wing)) : ally ? `${esc(PRIZES[sailing()!.id].name)} fliegt mit, sie verträgt ein Geschwader` : 'Jäger, gemischte Gruppe oder ein ganzes Geschwader'}</small></span>${[0, 2, 4, GROUP, SQUAD].map((n) => `<button class="${n === wing ? 'on' : ''}" ${act('duel-wing', { n })} aria-pressed="${n === wing}">${n === GROUP ? 'Gruppe' : n === SQUAD ? 'Geschwader' : n || 'keine'}</button>`).join('')}</div><div class="dh-wing dh-film"><span><b>Kamerafahrt</b><small>vor dem Gefecht, beim ersten Mal ganz, danach kurz</small></span>${[1, 0].map((n) => `<button class="${!!n !== filmOff() ? 'on' : ''}" ${act('duel-film', { n })} aria-pressed="${!!n !== filmOff()}">${n ? 'an' : 'aus'}</button>`).join('')}</div>${cur === 'richtmass' ? `<div class="dh-scenes">${SCENES.map((q) => { const ok = canScene(me, q.id); return `<button class="${q.id === at ? 'on' : ''}" ${ok ? act('duel-scene', { id: q.id }) : 'disabled'} aria-pressed="${q.id === at}"><b>${q.name}</b><small>${ok ? q.text : `Dafür ist der ${DUEL_SHIPS[me].name} zu langsam`}</small></button>`; }).join('')}</div>` : ''}`;
+  return `<div class="dh-wing"><span><b>Begleitung</b><small>${wing === GROUP || wing === SQUAD ? esc(groupText(cur, wing)) : ally ? `${esc(PRIZES[sailing()!.id].name)} fliegt mit, sie verträgt ein Geschwader` : 'Jäger, gemischte Gruppe oder ein ganzes Geschwader'}</small></span>${[0, 2, 4, GROUP, SQUAD].map((n) => `<button class="${n === wing ? 'on' : ''}" ${act('duel-wing', { n })} aria-pressed="${n === wing}">${n === GROUP ? 'Gruppe' : n === SQUAD ? 'Geschwader' : n || 'keine'}</button>`).join('')}</div><div class="dh-wing dh-film"><span><b>Kamerafahrt</b><small>vor dem Gefecht, beim ersten Mal ganz, danach kurz</small></span>${[1, 0].map((n) => `<button class="${!!n !== filmOff() ? 'on' : ''}" ${act('duel-film', { n })} aria-pressed="${!!n !== filmOff()}">${n ? 'an' : 'aus'}</button>`).join('')}</div>${cur === 'richtmass' ? `<div class="dh-scenes">${SCENES.map((q) => { const ok = canScene(me, q.id); return `<button class="${q.id === at ? 'on' : ''}" ${ok ? act('duel-scene', { id: q.id }) : 'disabled'} aria-pressed="${q.id === at}"><b>${q.name}</b><small>${ok ? q.text : `Dafür ist der ${DUEL_SHIPS[me].name} zu langsam`}</small></button>`; }).join('')}</div>` : ''}`;
 }

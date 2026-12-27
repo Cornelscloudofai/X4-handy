@@ -12143,6 +12143,7 @@ export class ShooterGame implements MiniGame {
       breakdown: this.score.breakdown(),
       score: Math.round(f * 100),
       points: this.score.points,
+      ...(this.mode === 'endless' ? { wave: this.wave + 1 } : {}),
       goals: this.goals.map((g) => ({ ...g })),
       headline,
       lines: [
@@ -12247,6 +12248,7 @@ export class ShooterGame implements MiniGame {
       breakdown: this.score.breakdown(),
       score: Math.round(f * 100),
       points: this.score.points,
+      ...(this.mode === 'endless' ? { wave: this.wave + 1 } : {}),
       goals: this.goals.map((g) => ({ ...g })),
       headline,
       lines: [...lines, ['Abschüsse', `${this.kills}`], ['Beste Kombo', `×${String(this.score.maxCombo).replace('.', ',')}`]],

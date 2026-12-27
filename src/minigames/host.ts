@@ -203,6 +203,8 @@ export function minigameBack(): boolean {
 }
 
 export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameResult | null) => void, replay = false): void {
+  // Bewegte Titelbilder dahinter anhalten: Sie sind im Kampf nicht zu sehen und kosten Rechenzeit
+  document.querySelectorAll<HTMLVideoElement>('video.film-loop').forEach((v) => v.pause());
   // Kampf- und Werkzeugklänge (groß, Sonniss) erst jetzt laden – im Sektor werden sie nicht gebraucht
   void preloadSamples(undefined, 'sn-');
   if (!ready[kind]) {

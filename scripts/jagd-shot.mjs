@@ -8,7 +8,7 @@ await Promise.all([[412, 758], [360, 600], [844, 390]].map(async ([w, h]) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), page = await ctx.newPage(), fail = (m) => errors.push(`${w}×${h}: ${m}`);
   page.setDefaultTimeout(12000); page.on('pageerror', (e) => fail(String(e)));
   await page.goto(url); await page.waitForTimeout(600); await page.evaluate(() => document.querySelector('.start-card[data-kind="trading"]').click()); await page.waitForTimeout(1000);
-  await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true, userOff: true, seen: [] }; g.ui.modal = { type: 'mgGame', kind: 'duell', level: 5 }; g.refresh(); }); await page.waitForTimeout(600);
+  await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true, userOff: true, seen: [] }; g.ui.modal = { type: 'mgGame', kind: 'duell', level: 5, view: 'hunt' }; g.refresh(); }); await page.waitForTimeout(600);
   await page.evaluate(() => document.querySelector('[data-act="jagd-open"]').click()); await page.waitForTimeout(500);
   await page.evaluate(() => document.querySelector('[data-act="jagd-ziel"][data-id="nest"]').click()); await page.waitForTimeout(500);
   const base = await page.evaluate(() => localStorage.getItem('x4-sektorbau-jagd'));

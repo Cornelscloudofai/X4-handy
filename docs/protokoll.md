@@ -62,6 +62,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0k. **Ein neuer Film braucht eine neue Machart, nicht nur eine neue Geschichte.** Gleiche Kulisse, gleiche Schrift, gleiche schwarze Balken und
    gleicher Ablauf wirken wie derselbe Film. Vor dem Bauen fünf Dinge festlegen, die anders sind: Farben, Kamera, Bildformat und Schrift,
    Anfang und Schluss, Musik (Trailer „Fünf Gegner“, Dezember 2026).
+0q. **Zusammengehöriges bekommt eine gemeinsame Tür.** Spielarten, die einzeln in einer Liste stehen, wirken verstreut. Ein großes Bild im Reiter, dahinter
+   eine Seite mit höchstens drei Reitern, überall gleich aufgebaut (Titelbild, Reiter, Bildkarten, Startknopf). Das Bild zeigt, was man dort erlebt
+   (Kampf-Simulator, Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -79,6 +82,25 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-27 – Kampf-Simulator neu geordnet, Trailer im Spiel, eigener Trailer für die Wellen
+**Was:** Der Reiter „Kampf“ zeigt oben drei große Bilder: Wellen, Schweres Gefecht, Stille Fahrt. Jedes führt auf eine eigene Seite mit allem, was dazu
+gehört. „Wellen“ hat die Reiter „Endlos“ und „Einsätze“, „Schweres Gefecht“ die Reiter „Einzelgefecht“, „Die Jagd“ und „Dein Schiff“. Jeder Gegner,
+jeder Einsatz und jedes Jagdziel hat ein eigenes Bild. Oben auf jeder Seite läuft ein stummer Ausschnitt aus dem passenden Trailer, daneben ein Knopf
+für den ganzen Film. Am Ende führt der Film ins Spiel: „Fünf Gegner“ zur Gegnerwahl, „Welle um Welle“ zum Startknopf, „Die Richtmaß“ auf die Jagdkarte.
+Ganz unten im Reiter stehen alle fünf Filme. Der Rekord im Endlosmodus nennt jetzt die erreichte Welle.
+**Warum:** Wünsche des Nutzers: „Die Wellen Modi haben noch keinen eigenen Reiter und wirken etwas verstreut“, „Gleiche gilt für schwere Gefecht. Da ist
+auch noch kein schönes Vorschaubild“, dazu die Freigabe für die Trailer im Spiel und ein eigener Trailer für die Wellen.
+**Weg:** `src/ui/battleView.ts` (Seiten und Karten), `src/ui/films.ts` (Titelbilder, Filmliste, Filmspieler), Bilder aus den Filmkulissen selbst
+gerendert (`SC.k_…` in `scripts/trailer/fuenf/szenen.js` und `scripts/trailer/welle/szenen.js`), Schleifen mit `scripts/trailer/schleife.mjs`.
+- *Laden:* Schleifen und Filme werden ganz geholt und erst dann abgespielt. Safari fragt sonst nach Teilstücken, die der Zwischenspeicher der App nicht
+  liefern kann. Ein einmal gesehener Film bleibt so auf dem Gerät. Im Claude-Artifact gibt es keine Filme, nur die bewegten Titelbilder.
+- *Neuaufbau der Seite:* Das Spiel gleicht bei jedem Aufbau alle Angaben im HTML ab. Adresse und Zustand der Schleifen müssen deshalb im HTML stehen,
+  sonst springt das Bild bei jedem Tippen zurück.
+**Trailer „Welle um Welle“** (`scripts/trailer/welle/`, 115 Sekunden): sieht aus wie ein japanischer Holzdruck. Die Gegner sind eine Meereswoge aus
+neuntausend Schiffen, alles ist blau und weiß, nur das eigene Schiff ist rot. Eine gezeichnete Woge schwappt über die Schnitte, rote Stempel nennen die
+Welle. Musik mit japanischen Trommeln, Shamisen und Flöte (144 Schläge). Am Ende: Untergang in Welle 27, Tippen auf „Nochmal“, wieder Welle 1.
+**Gelernt:** siehe Erkenntnis 0q.
 
 ## 2026-12-27 – Neuer Trailer „Schweres Gefecht – Fünf Gegner“ (103 Sekunden)
 **Was:** Dritter Trailer, diesmal bewusst anders als die beiden davor: fünf Gegner in fünf Welten, jede mit eigener Farbe, Kameraführung und
