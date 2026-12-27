@@ -2,9 +2,10 @@
 //   node dreh.mjs <ordner mit hochgerechneten Bildern> <ausgabeordner> <szene:von-bis[:schritt]> … [--breit 1920] [--port 5201]
 // Zeiten in Bildern (24 je Sekunde). Vorhandene Bilder werden übersprungen, so lässt sich ein abgebrochener Lauf fortsetzen.
 import { chromium } from 'playwright'; import { createServer } from 'vite'; import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+const { HOCH = 804 } = await import(`../${process.env.TRAILER ?? 'stille'}/plan.mjs`); // Bildhöhe: 804 mit Balken, 1080 volles Bild
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args.splice(i, 2)[1]; }, wide = +opt('breit', 1920), port = +opt('port', 5201), typ = opt('typ', 'jpg'), [gross, out, ...jobs] = args; mkdirSync(out, { recursive: true });
 const root = new URL('../../..', import.meta.url).pathname; const srv = await createServer({ root, server: { port, hmr: false, fs: { allow: [root, gross] }, watch: null }, logLevel: 'error', optimizeDeps: { include: ['three', 'three/examples/jsm/utils/BufferGeometryUtils.js'] }, cacheDir: gross + '/../vite-' + port }); await srv.listen();
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), high = Math.round((wide * 804) / 1920); let bad = false, p;
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), high = Math.round((wide * HOCH) / 1920); let bad = false, p;
 /** jede Szene bekommt eine frische Seite, sonst wächst der Speicher mit jedem Schiff */
 const fresh = async () => { await p?.close(); p = await b.newPage({ viewport: { width: wide, height: high } }); p.on('pageerror', (e) => { bad = true; console.log('FEHLER', e.stack.slice(0, 900)); }); p.on('console', (m) => { const t = m.text(); if ((m.type() === 'error' || m.type() === 'warning') && !/GPU stall|ERR_|favicon/.test(t)) { console.log(t.slice(0, 1500)); } });
 await p.goto(`http://localhost:${port}/scripts/trailer/${process.env.TRAILER ?? 'stille'}/index.html?gross=${encodeURIComponent(gross)}&w=${wide}&h=${high}`); await p.waitForFunction('window.bereit', null, { timeout: 120000 }); };
