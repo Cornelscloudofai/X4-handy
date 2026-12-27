@@ -77,6 +77,32 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-27 – Trailer „Schweres Gefecht“ mit eigener Musik (102 Sekunden)
+**Was:** Zweiter Kinotrailer in der Machart von „Stille Fahrt“: 1920 × 1080, 24 Bilder je Sekunde, 76 Sekunden Film und 26 Sekunden Spiel.
+Ein Zweikampf als Geschichte: Unsere Dragon trifft auf die Korvette Richtmaß, gewinnt die erste Salve, wird gerammt, steht wieder auf. Dann die
+anderen Gegner mit ihrer Länge, der letzte Schlag, der Titel und ein Nachschlag mit HG-1 und dem Zerstörer Urmeter.
+**Warum:** Wunsch des Nutzers („in dieser hochwertigen Qualität auch einen Trailer zum Schweren Gefecht … auch selbst passende Musik vollständig erstellen“).
+**Weg:** Eigener Ordner `scripts/trailer/duell/`; Kulisse und Werkzeuge kommen aus `scripts/trailer/stille/` (dort `TRAILER=duell` davorsetzen).
+- *Musik* (`musik.py` → `musik.ogg`): komplett selbst geschrieben, 38 Takte, 90 Schläge je Minute. Ein Schlag sind genau 16 Filmbilder, ein Takt 64;
+  deshalb liegt jeder Schnitt ohne Rechnen auf dem Schlag. Zwei Gedanken: ein gleichmäßiges Ticken (die Richtmaß misst uns aus) und eine
+  Cellomelodie (wir), die im Kampf Hörner, Geigen und Chor übernehmen. c-Moll, mit dem entscheidenden Einschlag d-Moll. Orchesterklänge:
+  MuseScore General (MIT, darin Streicher aus VSCO 2 CE, CC0) und Fluid R3 (MIT) über fluidsynth. Ticken, tiefe Schläge, Hammer auf Stahl,
+  Blech, Anstieg, Herzschlag und Hall sind selbst gerechnet (numpy, scipy). Neu rechnen: `python3 musik.py <arbeitsordner> <aus.wav>`.
+- *Drehplan* (`plan.mjs`): Längen in Schlägen statt in Sekunden. Dreimal steht ein ganzer Schlag alles still, bevor es kracht.
+- *Spielszenen* (`spiel.js`): Das echte Spiel, gesteuert vom Testspieler `tests/duelBot.ts`; die beiden Sticks zeigen seine Eingaben. Die Texte des
+  Trailers stehen bei Spielszenen im unteren schwarzen Balken, damit sie nichts verdecken.
+- *Ton* (`ton.js`): Das Spiel schreibt bei der Aufnahme mit, wann es welchen Klang spielt (`toene.json`). Dieselben Klänge werden danach mit der
+  Tontechnik des Spiels gerechnet und genau dort eingesetzt. Klänge der Filmszenen liegen auf den Tönen der Musik.
+- *Kulisse:* Xenon P ergänzt. Trümmerteile sind jetzt eckige Bleche mit glühendem Rand; vorher sahen sie aus der Nähe aus wie Papierschnipsel.
+
+**Gemessen:** Musik je Teil von −43 bis −12 dB, Stimmung in allen Takten außer dem fast stummen ersten unter 15 Cent daneben. Wirkung der Klänge
+gegenüber der Musik je Szene geprüft (`gesamt` gegen `Musik allein`): Die erste Mischung war in den Filmszenen bis zu 9 dB zu laut.
+Gehört hat es hier niemand, beurteilt ist es nur nach Messwerten.
+**Verworfen:** Titel in 158 Punkt (lief bis an den Rand); Schild und Ladeglühen so hell wie im ersten Trailer (man sah das Schiff darunter nicht mehr);
+Feuerbälle in voller Größe direkt am Rumpf (der Bruch der Richtmaß war dahinter nicht zu sehen).
+**Gelernt:** Erst die Musik schreiben, dann schneiden: Wer beides selbst macht, braucht keine Schlagmarken mehr zu suchen. Und das Spiel weiß
+am besten, wann etwas klingt; mitschreiben ist genauer als jede Schätzung.
+
 ## 2026-12-26 – Türme in Stille Fahrt so groß wie im Welleneinsatz, Breitseite mit echtem Nutzen
 **Was:** Die Türme sitzen jetzt auf ihren Sockeln und haben dieselbe Größe wie im Welleneinsatz. Der Waran trägt Hetzer und Schlächter, bei der
 Klapperschlange kommen die schweren Rohre unter den Schulterplatten hervor, Xenon P und Xenon K haben halb so große Türme wie vorher, beim
