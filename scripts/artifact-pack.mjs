@@ -1,6 +1,7 @@
 // Fassung für das Claude-Artifact (höchstens 511 Dateien je Version): aus dist/ eine Kopie, in der die über 200
-// Klangdateien in wenige Pakete gepackt sind. Inhalt unverändert (Bytes 1:1), das Spiel schneidet jeden Klang beim
-// Laden wieder heraus (src/audio/engine.ts, window.__SOUND_PACKS). Weggelassen wird nur, was eingebettet nie lädt:
+// Klangdateien in wenige Pakete gepackt sind. Das Spiel schneidet jeden Klang beim Laden wieder heraus
+// (src/audio/engine.ts, window.__SOUND_PACKS). Klänge mit 96 oder 192 kHz kommen verlustfrei mit 48 kHz ins Paket: Das
+// Spiel rechnet sie beim Laden ohnehin darauf herunter, und eine Version darf höchstens 256 MiB groß sein. Weggelassen wird nur, was eingebettet nie lädt:
 // Service Worker, App-Manifest, großes App-Symbol, Intro-Ordner, Formularseite. Netlify und App bleiben unverändert.
 // Pakete heißen .wasm: das Artifact liefert nur bekannte Dateiarten aus, die Bytes liest das Spiel roh (kein WebAssembly).
 //
@@ -9,6 +10,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const check = process.argv.includes('--check');
@@ -54,11 +57,34 @@ for (const g of groups) {
   }
 }
 
+/** Klang mit höchstens 48 kHz (Zwischenspeicher im Temp-Ordner; ohne ffmpeg bleibt die Datei, wie sie ist) */
+const CACHE = path.join(os.tmpdir(), 'x4-klang-48k');
+let gespart = 0;
+function sound48(file) {
+  const src = path.join(dist, 'assets', file), raw = fs.readFileSync(src);
+  if (!file.endsWith('.ogg')) return raw;
+  const to = path.join(CACHE, `${crypto.createHash('sha256').update(raw).digest('hex').slice(0, 24)}.ogg`);
+  if (!fs.existsSync(to)) {
+    try {
+      const [rate] = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=sample_rate', '-of', 'csv=p=0', src]).toString().trim().split(',');
+      if (Number(rate) <= 48000) return raw;
+      fs.mkdirSync(CACHE, { recursive: true });
+      execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', src, '-map', '0:a', '-map_metadata', '-1', '-af', 'aresample=48000:filter_size=128:cutoff=0.97:dither_method=triangular', '-sample_fmt', 's16', '-c:a', 'flac', '-compression_level', '12', `${to}.neu.ogg`]);
+      fs.renameSync(`${to}.neu.ogg`, to);
+    } catch { return raw; }
+  }
+  const neu = fs.readFileSync(to);
+  if (neu.length >= raw.length) return raw;
+  gespart += raw.length - neu.length;
+  return neu;
+}
+
 /** Verzeichnis für das Spiel: Dateiname → [Paket, Anfang, Länge] */
 const index = {};
 for (const [i, p] of packs.entries()) {
-  const bufs = p.items.map((s) => fs.readFileSync(path.join(dist, 'assets', s.file)));
+  const bufs = p.items.map((s) => sound48(s.file));
   const data = Buffer.concat(bufs);
+  p.size = data.length;
   const hash = crypto.createHash('sha256').update(data).digest('base64url').slice(0, 8);
   p.name = `assets/klaenge-${p.group}-${i + 1}-${hash}.wasm`;
   fs.writeFileSync(path.join(out, p.name), data);
@@ -76,7 +102,7 @@ if (check) {
   for (const s of sounds) {
     const [name, at, len] = index[s.file];
     const a = fs.readFileSync(path.join(out, name.slice(2))).subarray(at, at + len);
-    if (!a.equals(fs.readFileSync(path.join(dist, 'assets', s.file)))) { console.error(`Paket fehlerhaft: ${s.file}`); process.exit(1); }
+    if (!a.equals(sound48(s.file))) { console.error(`Paket fehlerhaft: ${s.file}`); process.exit(1); }
   }
 }
 
@@ -84,4 +110,7 @@ const count = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e
 const mb = (b) => (b / 1024 / 1024).toFixed(1).replace('.', ',');
 console.log(`${out}: ${count(out)} Dateien (dist: ${count(dist)}) · ${sounds.length} Klänge in ${packs.length} Paketen`);
 for (const p of packs) console.log(`  ${p.name}  ${p.items.length} Klänge, ${mb(p.size)} MB`);
-if (check) console.log('Pakete geprüft: jeder Klang Byte für Byte gleich');
+const total = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? total(path.join(dir, e.name)) : fs.statSync(path.join(dir, e.name)).size), 0), sum = total(out);
+console.log(`Gesamt ${mb(sum)} von 256 MiB (Klänge über 48 kHz: ${mb(gespart / (check ? 2 : 1))} MiB gespart)`);
+if (sum > 256 * 1024 * 1024) { console.error('Zu groß für das Artifact'); process.exit(1); }
+if (check) console.log('Pakete geprüft: jeder Klang Byte für Byte wie vorgesehen');

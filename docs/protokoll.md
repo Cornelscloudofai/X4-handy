@@ -110,6 +110,9 @@ und bricht danach mit einer Meldung ab.
 **Geprüft:** `npm run build`, Tests `duel-zeichnen`, `survival`, `kampfseiten`, `logbook`, `minigames`; 13 Browserprüfungen. Zwei davon (Stille Fahrt, Kampf
 bei 390 Punkten Breite) schlugen im gemeinsamen Lauf fehl, weil der Rechner überlastet war, und liefen einzeln durch. Die Zeitgrenze je Prüfung liegt
 jetzt bei 15 statt 10 Minuten.
+**Artifact voll:** Eine Version darf höchstens 256 MiB groß sein, mit den neuen Bildern waren es 269. 134 Klänge lagen mit 96 oder 192 kHz vor, das Spiel
+rechnet sie beim Laden ohnehin auf 48 kHz herunter. `artifact-pack.mjs` packt sie jetzt gleich verlustfrei mit 48 kHz (16 MiB gespart, kein Bild
+verkleinert). Stand jetzt 252 von 256 MiB: Vor den nächsten großen Bildern muss dort Platz geschaffen werden. Die Netlify-Fassung ist davon nicht betroffen.
 **Offen:** Der Film „Stille Fahrt“ wird neu gerechnet, weil die fertige Datei verloren war. Bis dahin fehlt `public/filme/stille-1.mp4`; vorher nicht `[live]`.
 **Gelernt:** siehe Erkenntnis 0q.
 
