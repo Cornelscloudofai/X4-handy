@@ -93,9 +93,9 @@ if (listOnly || !steps.length) process.exit(0);
 const run = (cmd) => { const r = spawnSync(cmd, { cwd: root, stdio: 'inherit', shell: true }); return r.status ?? 1; };
 const t0 = Date.now();
 if (run('npx vite build --logLevel warn')) { console.error('Bau fehlgeschlagen'); process.exit(1); }
-// zwei Prüfungen gleichzeitig (mehr bremst den Testbrowser so, dass Klicks ins Leere laufen); wer länger als zehn Minuten
+// zwei Prüfungen gleichzeitig (mehr bremst den Testbrowser so, dass Klicks ins Leere laufen); wer länger als eine Viertelstunde
 // braucht, hängt und wird beendet, damit er nicht die ganze Reihe blockiert
-const LIMIT = 10 * 60e3, failed = [], queue = [...steps];
+const LIMIT = 15 * 60e3, failed = [], queue = [...steps];
 const one = (k) => new Promise((ok) => {
   const t1 = Date.now(), [file, ...args] = S[k].split(' '), c = spawn('node', [`scripts/${file}`, ...args], { cwd: root });
   let out = '', late = false;

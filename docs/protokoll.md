@@ -107,6 +107,10 @@ stehen blieb. Jetzt brennt es kurz, zerbricht wie ein großer Gegner in glühend
 weiter, bis die Ergebniskarte kommt (`driftOn()`).
 **Stolperstein:** Unter Volllast brauchte die Tonmischung länger als die Wartezeit im Skript und schrieb eine leere Datei. `ton.mjs` wartet jetzt 15 Minuten
 und bricht danach mit einer Meldung ab.
+**Geprüft:** `npm run build`, Tests `duel-zeichnen`, `survival`, `kampfseiten`, `logbook`, `minigames`; 13 Browserprüfungen. Zwei davon (Stille Fahrt, Kampf
+bei 390 Punkten Breite) schlugen im gemeinsamen Lauf fehl, weil der Rechner überlastet war, und liefen einzeln durch. Die Zeitgrenze je Prüfung liegt
+jetzt bei 15 statt 10 Minuten.
+**Offen:** Der Film „Stille Fahrt“ wird neu gerechnet, weil die fertige Datei verloren war. Bis dahin fehlt `public/filme/stille-1.mp4`; vorher nicht `[live]`.
 **Gelernt:** siehe Erkenntnis 0q.
 
 ## 2026-12-27 – Neuer Trailer „Schweres Gefecht – Fünf Gegner“ (103 Sekunden)
