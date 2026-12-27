@@ -98,7 +98,13 @@ mehr Varianz und Abwechslung“.
   Vor den fünf Treffern zwei Sekunden Stille. Beim dritten Treffer reißen Bild und Ton zusammen ab.
 **Verworfen:** Name der Letzten Rate in zwei Zeilen (das Schiff verdeckte ihn); große Feuerkugel am Bruch (nur noch eine orange Fläche zu sehen);
 Startszene mit dem Gegner auf Rammkurs (der Schuss war kaum zu sehen).
-**Gelernt:** siehe Erkenntnis 0k.
+**Gemessen:** 2 484 Bilder, größere Helligkeitssprünge nur bei Blitzen und Einschlägen. Gesamtlautstärke −12,4 LUFS, Spitze −1,5 dBFS. In der ersten
+Mischung übertönten die Klänge der Spielszenen die Musik um bis zu 9 dB; sie haben jetzt je Szene einen eigenen Pegel (`laut` in `ton.js`).
+Gehört hat es hier niemand, beurteilt ist es nur nach Messwerten.
+**Ablauf:** mit `TRAILER=fuenf` davor: `lauf.mjs` (Bilder, rund 45 Minuten mit drei Läufen), `klang.mjs`, die `g_*.json` ohne `-lage` zu `toene.json`
+zusammenfassen, `schrift.mjs`, `ton.mjs`, `schnitt.mjs`.
+**Gelernt:** siehe Erkenntnis 0k. Außerdem: Explosionen bei jedem Schiffstreffer in mehreren Bildern ansehen, nicht nur im letzten. In der Mitte der
+Szene verdeckte der Feuerball die Letzte Rate vollständig.
 
 ## 2026-12-27 – Trailer „Schweres Gefecht“ mit eigener Musik (102 Sekunden)
 **Was:** Zweiter Kinotrailer in der Machart von „Stille Fahrt“: 1920 × 1080, 24 Bilder je Sekunde, 76 Sekunden Film und 26 Sekunden Spiel.
