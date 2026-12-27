@@ -1,5 +1,6 @@
 // Dreht den ganzen Film: node lauf.mjs <bilder groß> <ausgabeordner> <schriften> [--schritt 1] [--neben 3] [--nur s1,s2]. Teilt die Szenen auf mehrere Rechner-Läufe auf und lässt Fertiges stehen
-import { spawn } from 'node:child_process'; import { PLAN } from './plan.mjs'; import { existsSync, readdirSync } from 'node:fs';
+import { spawn } from 'node:child_process'; import { existsSync, readdirSync } from 'node:fs';
+const { PLAN } = await import(`../${process.env.TRAILER ?? 'stille'}/plan.mjs`); // TRAILER=duell dreht den anderen Film
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : args.splice(i, 2)[1]; }, st = +opt('schritt', 1), par = +opt('neben', 3), only = opt('nur', '').split(',').filter(Boolean), [gross, out, fonts] = args, here = new URL('.', import.meta.url).pathname;
 const need = (p) => { const have = new Set(existsSync(out) ? readdirSync(out) : []); for (let i = 0; i < p.b - p.a + p.nach; i += st) if (!have.has(`${p.name}-${String(i).padStart(4, '0')}.jpg`)) return true; return false; };
 const L = PLAN.filter((p) => p.name !== 'schwarz' && (!only.length || only.includes(p.name)) && need(p)).sort((a, b) => (b.b - b.a) - (a.b - a.a)); let k = 0;
