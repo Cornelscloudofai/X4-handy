@@ -116,6 +116,8 @@ verkleinert). Stand jetzt 252 von 256 MiB: Vor den nächsten großen Bildern mus
 **Trailer „Stille Fahrt“:** Die fertige Datei war verloren, der Film ist aus den Skripten neu gerechnet (2 188 Bilder, −12,3 LUFS). Dabei fehlte zuerst das
 hochgerechnete Porträt `kerra-ernst.png`, das nicht im Projekt liegt (erzeugt mit RealESRGAN aus `src/assets/story/`). Die fertigen Filme liegen jetzt
 alle in `public/filme/`, ein Test prüft, dass zu jedem Trailer-Knopf die Datei da ist.
+**Veröffentlicht** am 27.12.2026 nach voller Prüfung (884 Tests, 43 Browserprüfungen). Netlify rechnet auch die Datenmenge ab (20 Credits je GB): Alle vier
+neuen Trailer einmal ansehen kostet rund 4,5 Credits je Gerät, danach liegen sie im Zwischenspeicher, auch über neue Fassungen hinweg.
 **Gelernt:** siehe Erkenntnis 0q.
 
 ## 2026-12-27 – Neuer Trailer „Schweres Gefecht – Fünf Gegner“ (103 Sekunden)
