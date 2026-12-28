@@ -32,7 +32,14 @@ if (!(await page.waitForFunction(() => !document.querySelector('#intro'), null, 
 if (!(await page.locator('#modal .wl-story').count())) fail('Nach dem Intro keine Geschichte');
 await page.waitForTimeout(5500);
 await page.screenshot({ path: `${out}/intro-3-geschichte.png` });
+// „Wache antreten“ startet den spielbaren Anfang (eigene Prüfung: prolog-shot.mjs) – hier gleich überspringen
 await page.click('#modal .wl-next');
+if (!(await page.waitForSelector('#minigame.cine.playing .mg-skip', { timeout: 15000 }).then(() => true, () => false))) fail('„Wache antreten“ startet den Prolog nicht');
+await page.waitForTimeout(900);
+await page.click('#minigame .mg-skip');
+await page.waitForSelector('#scene.on', { timeout: 5000 }).catch(() => fail('Nach dem Prolog keine Szene'));
+await page.waitForTimeout(400);
+await page.click('#scene .sc-skip');
 await page.waitForTimeout(2600);
 if (!(await page.locator('#modal .wl-card').count())) fail('Kernelemente fehlen');
 await page.screenshot({ path: `${out}/intro-4-kern.png` });

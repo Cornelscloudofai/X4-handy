@@ -40,6 +40,8 @@ interface Graph {
   verb: GainNode;
   /** Ducking: senkt Atmosphäre und Klangteppich kurz ab, wenn etwas Wichtiges erklingt */
   duck: GainNode;
+  /** Eingang der Pegelbegrenzung (hier hängt sich die Dämpfung dazwischen) */
+  out: AudioNode;
   meter?: AnalyserNode;
 }
 
@@ -284,7 +286,7 @@ function build(ctx: BaseAudioContext, withMeter: boolean): Graph {
     bus[b] = ctx.createGain();
     bus[b].connect(b === 'amb' || b === 'music' ? duck : master);
   }
-  const g: Graph = { ctx, master, bus, verb, duck, meter };
+  const g: Graph = { ctx, master, bus, verb, duck, out: comp, meter };
   applyLevels(g);
   return g;
 }
@@ -487,6 +489,29 @@ export function duckFor(sec: number, depth = 0.45): void {
   g.duck.gain.cancelScheduledValues(t);
   g.duck.gain.setTargetAtTime(depth, t, 0.06);
   g.duck.gain.setTargetAtTime(1, t + sec, 0.6);
+}
+
+/** Alles klingt dumpf und fern (nach einer Druckwelle), dazu ein leiser Pfeifton im Ohr; false = wieder normal */
+let muffled: { g: Graph; lp: BiquadFilterNode } | null = null;
+export function muffle(on: boolean): void {
+  if (!on) {
+    if (!muffled) return;
+    const { g, lp } = muffled;
+    muffled = null;
+    g.master.disconnect(); lp.disconnect(); g.master.connect(g.out);
+    return;
+  }
+  const g = graph();
+  if (!g || muffled) return;
+  const lp = g.ctx.createBiquadFilter(), t = g.ctx.currentTime;
+  lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 0.4;
+  lp.frequency.setValueAtTime(260, t); lp.frequency.setTargetAtTime(620, t + 6, 5);
+  g.master.disconnect(); g.master.connect(lp).connect(g.out);
+  muffled = { g, lp };
+  const o = g.ctx.createOscillator(), v = g.ctx.createGain();
+  o.frequency.value = 3650; v.gain.setValueAtTime(0.0001, t);
+  v.gain.linearRampToValueAtTime(0.018 * settings.master * settings.sfx, t + 0.3); v.gain.exponentialRampToValueAtTime(0.0001, t + 7);
+  o.connect(v).connect(g.out); o.start(t); o.stop(t + 7.1);
 }
 
 // ---------- Mengenbegrenzung ----------

@@ -2259,13 +2259,12 @@ function appSection(): string {
   return `<div class="section"><h3>App</h3><div class="box rows">${row}</div></div>`;
 }
 
-/** Erzählung des Neuanfangs, Satz für Satz eingeblendet */
+/** Vor dem spielbaren Anfang (prolog.ts), Satz für Satz eingeblendet */
 const WELCOME_STORY = [
-  'Familie Zhin, kurz nach dem Xenon-Angriff.',
-  'Der Sektor liegt in Trümmern – doch wer jetzt baut, prägt ihn für Generationen.',
-  'Der Rat überträgt dir Baurechte und eine kleine Station: Kern, Dock, Container- und Erzlager.',
-  'Noch läuft keine einzige Fabrik. Noch.',
-  'Verdiene dein erstes Geld – und mach daraus ein Wirtschaftsimperium.',
+  'Familie Zhin, Tag 214, kurz nach drei Uhr nachts.',
+  'Du fliegst Wache über der Werft. Ein Jäger, vier Stunden, kalter Tee.',
+  'In Dock 2 liegt Rumpf 31, der erste Zerstörer der Familie seit neun Jahren. Morgen soll er fertig werden.',
+  'Das Tor nach Tharka ist seit Monaten dunkel.',
 ];
 
 /** Die Kernelemente des Spiels, je mit eigenem Bild */
@@ -2284,9 +2283,9 @@ function welcomeModal(hint?: UIState['restoreHint'], step = 0): string {
   const backBtn = step > 0 ? `<button class="btn ghost" ${act('welcome-step', { step: step - 1 })}>Zurück</button>` : `<button class="btn ghost" ${act('welcome-step', { step: 2 })}>Überspringen</button>`;
   if (step === 0) {
     return `<div class="modal welcome wl-0" role="dialog" aria-modal="true" aria-label="Willkommen">
-    <div class="welcome-hero art story" style="--hero:url(${CAREER.story})">${embers}<div class="wl-eyebrow">Kapitel 0 · Der Neuanfang</div><div class="logo">X4 <em>Sektorbau</em></div></div>
+    <div class="welcome-hero art story" style="--hero:url(${CAREER.story})">${embers}<div class="wl-eyebrow">Prolog · Nachtwache</div><div class="logo">X4 <em>Sektorbau</em></div></div>
     <div class="sheet-body"><div class="wl-story">${WELCOME_STORY.map((t, i) => `<p style="--d:${(0.9 + i * 0.85).toFixed(2)}s"${i === WELCOME_STORY.length - 1 ? ' class="wl-key"' : ''}>${esc(t)}</p>`).join('')}</div>${restore}</div>
-    ${foot(backBtn, 'Weiter', 0.9 + WELCOME_STORY.length * 0.85)}</div>`;
+    ${foot(backBtn, 'Wache antreten', 0.9 + WELCOME_STORY.length * 0.85).replace(act('welcome-step', { step: 1 }), act('prolog-start'))}</div>`;
   }
   if (step === 1) {
     return `<div class="modal welcome wl-1" role="dialog" aria-modal="true" aria-label="So funktioniert es">

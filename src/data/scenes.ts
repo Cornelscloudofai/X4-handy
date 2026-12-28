@@ -49,6 +49,35 @@ export type Step =
 
 export interface Scene { id: string; title: string; steps: Step[] }
 
+const ZAHL = ['Keinen', 'Einen', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn'];
+/** Nach dem spielbaren Anfang: elf Wochen später, Kerra und Sae sprechen über das, was du im Angriff geschafft hast */
+export function afterProlog(kills: number): Scene {
+  const n = ZAHL[Math.max(0, Math.min(10, kills))];
+  const kerra = kills <= 0 ? 'Elf Schiffe sind durch das Tor gekommen, und du hast keines davon aufgehalten. Aber außer dir war niemand mehr da draußen. Das vergesse ich nicht.'
+    : kills === 1 ? 'Einen von elf hast du erwischt, mit einem einzigen Jäger. Einer mehr, als das ganze Patriarchat in dieser Nacht geholt hat.'
+      : kills <= 5 ? `${n} von elf, mit einem einzigen Jäger. Ich habe mir die Aufzeichnung zweimal angesehen.`
+        : `${n} von elf, mit einem einzigen Jäger. Das Patriarchat hält die Aufzeichnung für gefälscht.`;
+  return {
+    id: 'nach-prolog',
+    title: 'Elf Wochen später',
+    steps: [
+      { kind: 'image', img: storyImg('zhin-werft-heute', werft)!, title: 'Zhin-Werft, elf Wochen später', text: 'Zwei von drei Docks sind Schrott. Die Hütte läuft im Notbetrieb.', move: [[0.45, 0.5, 1.25], [0.55, 0.45, 1.05]] },
+      { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Neun Stunden bist du da draußen getrieben, bis wir dich aus dem Wrack geschnitten haben. Den Steuerknüppel habe ich dir aufgehoben. Der Rest ist jetzt eine Schottwand.' },
+      { kind: 'say', who: 'kerra', mood: 'ernst', text: kerra },
+      { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Eins verstehe ich nicht. Nach Dock 2 lag die Werft offen vor ihnen. Und der Große hat nicht einmal abgebremst. Nach Süden, mit voller Fahrt. Wer greift eine Werft an und bleibt dann nicht?' },
+      { kind: 'say', who: 'kerra', mood: 'kuehl', text: 'Das frage ich mich seit elf Wochen. Das Patriarchat fragt sich gar nichts. Es schickt Beileidsschreiben statt Hüllenteile.' },
+      { kind: 'say', who: 'kerra', mood: 'ruhig', text: 'Ich biete dir Baurecht in Zhin. Kein Geschenk – eine Wette. Du baust, wir kaufen.' },
+      { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Im Hangar steht, was noch fliegt. Such dir aus, womit du anfängst.' },
+    ],
+  };
+}
+/** Wer den Angriff selbst gespielt hat, hört in Kapitel 1 nur noch, was neu ist */
+export function sceneFor(id: string, prolog: boolean): Scene | string {
+  if (id !== 'refinery' || !prolog) return id;
+  const s = SCENES.refinery, from = s.steps.findIndex((q) => q.kind === 'say' && q.who === 'sae');
+  return { ...s, steps: s.steps.slice(from) };
+}
+
 /** Probeszene zu Kapitel 1 „Neuanfang in Zhin“ (Bilder bis zu den eigenen KI-Bildern aus der Zhin-Szene) */
 export const SCENES: Record<string, Scene> = {
   refinery: {

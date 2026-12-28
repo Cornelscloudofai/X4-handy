@@ -49,6 +49,7 @@ import { openFeedback } from './feedback';
 import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstStep } from './intro';
 import { initFullscreen, toggleFullscreen } from './fullscreen';
 import { playScene, sceneActive, sceneShot } from './scene';
+import { afterProlog, sceneFor } from '../data/scenes';
 import { tale, type TaleCtx, type TaleId } from '../data/tales';
 import { coreBoxes, moduleShape, placedModules, tubeCurve } from '../render/stationLayout';
 import { cineActive, cineAfterDraw, cineInit, cineStart, cineStop, cineTick } from './cine';
@@ -767,6 +768,24 @@ function combatPlace(sectorId: string): Place {
   };
 }
 
+/** Abschüsse aus dem spielbaren Anfang, bis das neue Spiel beginnt */
+let prologKills: number | null = null;
+/**
+ * Spielbarer Anfang „Der Angriff auf Zhin“. Beim ersten Start (fresh) folgen die Szene „Elf Wochen später“ und die
+ * Schiffswahl; aus dem Kampf-Simulator heraus geht es danach dorthin zurück
+ */
+function playProlog(fresh: boolean): void {
+  const back = ui.modal;
+  openMinigame('xenon', { level: 1, prolog: true, place: combatPlace('zhin') }, (r) => {
+    if (!r?.prolog) { refresh(); return; }
+    const kills = r.prolog.kills;
+    playScene(afterProlog(kills), () => {
+      if (fresh) { prologKills = kills; ui.modal = { type: 'welcome', step: 1 }; } else ui.modal = back;
+      refresh();
+    });
+  });
+}
+
 /** Aufgabe an einer Station annehmen: Minispiel, danach Lohn (Credits, Ruf mit Deckel, Modteile) */
 function playTask(sector: string, id: number): void {
   const t = boardFor(state, sector).find((x) => x.id === id);
@@ -1184,6 +1203,7 @@ function onClick(e: MouseEvent): void {
       case 'music-style': setMusicStyle(audioSettingsRef.style === 'klassisch' ? 'melodisch' : 'klassisch'); refresh(); break;
       case 'music-next': toast(`Stimmung: ${nextMood()}`, 'info'); refresh(); break;
       case 'help': ui.modal = { type: 'help', topic: d.topic || undefined }; refresh(); break;
+      case 'prolog-start': playProlog(ui.modal?.type === 'welcome'); break;
       case 'welcome-step': if (ui.modal?.type === 'welcome') { ui.modal = { type: 'welcome', step: Math.max(0, Math.min(2, Number(d.step) || 0)) }; refresh(); } break;
       case 'start-game': runConfirmed('start-game', { kind: d.kind ?? 'mining' }); break;
       case 'coach-next': markCoachSeen(state, d.id!); if (d.id === 'finish') { state.help = { ...state.help, coachOff: true }; } refresh(); break;
@@ -1558,7 +1578,7 @@ function onClick(e: MouseEvent): void {
       case 'follow-stop': ui.follow = undefined; cam.followPos = null; refresh(); break;
       case 'follow': ui.follow = d.id; if (ui.panel) ui.panel = null; refresh(); break;
       case 'cine': if (d.id) cineStart(d.id); break;
-      case 'scene': if (d.id?.startsWith('tale:')) { const id = d.id.slice(5) as TaleId, s = taleState(state).seen[id]; if (s) playTale(id, s, false); } else if (d.id) playScene(d.id); break;
+      case 'scene': if (d.id?.startsWith('tale:')) { const id = d.id.slice(5) as TaleId, s = taleState(state).seen[id]; if (s) playTale(id, s, false); } else if (d.id) playScene(sceneFor(d.id, !!state.prolog)); break;
       case 'focus': {
         const kind = d.kind, id = d.id!;
         if (kind === 'station') { const st = stationById(state, id); if (st) { focusOn(st.x, st.z, st.sector); ui.selection = { kind: 'station', id }; } }
@@ -2204,6 +2224,7 @@ function onClick(e: MouseEvent): void {
         sfx.launch();
         clearLocal();
         state = newGame(undefined, d.kind === 'trading' ? 'trading' : 'mining');
+        if (prologKills !== null) { state.prolog = { kills: prologKills }; prologKills = null; }
         ui.panel = null;
         ui.selection = null;
         ui.sector = 'zhin';

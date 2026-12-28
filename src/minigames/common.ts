@@ -50,6 +50,8 @@ export interface GameCfg {
   mods?: ModStats;
   /** Kampf: Flugschule – Übungsflug für diese Steuerung, ohne Gegner und Wertung */
   school?: import('./flightSchool').SchoolCtrl;
+  /** Kampf: spielbarer Anfang „Der Angriff auf Zhin“ (prolog.ts) – festes Schiff, keine Wertung */
+  prolog?: boolean;
   /** Kampf: Lenkachse (sonst die gespeicherte Wahl) */
   lenk?: import('./loadout').LenkSetup;
   /** Kampf: Nebel für die ganze Runde erzwingen (true) oder ausschließen (false); sonst Zufall bzw. Test-Schalter */
@@ -79,6 +81,8 @@ export interface GameResult {
   success: boolean;
   /** Flugschule: keine Wertung, keine Rekorde, keine Modteile */
   school?: boolean;
+  /** Spielbarer Anfang: eigene Abschüsse, übersprungen */
+  prolog?: { kills: number; skipped: boolean };
   /** 0–3 Sterne */
   stars: 0 | 1 | 2 | 3;
   /** Kennzahl des Spiels (z. B. Ausbeute in Prozent) */
@@ -170,6 +174,8 @@ export interface MiniGame {
   perfInfo?(): string;
   /** einmal nach dem Aufbau der Ebene: eigene Elemente einhängen; dispose beim Schließen */
   mount?(root: HTMLElement): void;
+  /** gerade läuft eine Kamerafahrt: Kopfzeile ausblenden */
+  readonly cine?: boolean;
   dispose?(): void;
   /** eigene Startkarte statt der üblichen (muss Knöpfe mit data-mg="start" und "quit" enthalten) */
   introHtml?(): string;

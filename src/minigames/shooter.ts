@@ -52,6 +52,7 @@ import { drawHudIcon, drawSpecialIcon } from './specialIcons';
 import { hullGap, hullMaskOf, type HullMask } from './hullMask';
 import { CMD_DT, CMD_SLOW, MAN_HELP, MAN_K, MAN_NAME, STURM_CD, STURM_T, distTo, inside, manIcon, recognize, resample, smooth as smoothLine, type ManKind, type Pt } from './gestures';
 import { CAP_HP, CORE_AT, CORE_K, REBOOT, ScarSheet, SYS_COLOR, TEAR, newCapState, hullContour, scheme, segSeg, sysIcon, sysPos, type CapKey, type CapState, type SysDef, type SysKind } from './capital';
+import { Prolog, preloadProlog, prologWards, type PrologFoe, type PrologHost, type PrologWard } from './prolog';
 import { FlightSchool, fmtTime, saveSchool, schoolBest, SCHOOL_NAME, type SchoolCtrl, type SchoolHost } from './flightSchool';
 export { enemyStats, enemyStatTable, drawFighterVector } from './shooterData';
 export { SHOOTER_MUTATORS, SHOOTER_GOALS };
@@ -134,6 +135,8 @@ interface Ward {
   dead: boolean;
   /** Phase des Pendelns */
   ph: number;
+  /** Station: Bild, Größe (Spielpunkte) und Lage, wenn nicht die übliche */
+  spr?: string; size?: number; rot?: number;
 }
 /**
  * Kha'ak-Turmplattform: Kopfbild, Drehpunkt (runder Sockel, Anteil des Bilds), Mündung (Abstand vom Drehpunkt in
@@ -1531,6 +1534,7 @@ export class ShooterGame implements MiniGame {
   phase(p: 'play' | 'pause' | 'end'): void {
     if (p === 'play') {
       if (this.track) this.track.resume();
+      else if (this.prologOn) { /* Musik setzt erst mit dem Angriff ein */ }
       // Kampfmusik je Gegner; die Stücke laufen mit überblendeter Schleife (Schleifenpunkte auf Taktgrenzen, siehe COMBAT_LOOPS)
       // im Hive: ruhige, live erzeugte Musik statt Kampfmusik
       else if (this.mission === 'hive') this.track = this.hiveTrack = playHiveMusic(0.6);
@@ -1539,7 +1543,7 @@ export class ShooterGame implements MiniGame {
       else this.track = playGameTrack(invasionUrl, 0.7, COMBAT_LOOPS.invasion);
     }
     else if (p === 'pause') this.track?.pause();
-    else { this.track?.stop(3); this.track = null; this.hiveTrack = null; }
+    else { this.track?.stop(3); this.track = null; this.hiveTrack = null; this.prolog?.end(); }
     // keine Taste und kein Feuer „hängen“ lassen, wenn das Spiel unterbrochen wird
     if (p !== 'play') { this.keys.clear(); this.mouseFire = false; }
     // Pause beendet das Anordnen der Tasten
@@ -1769,6 +1773,10 @@ export class ShooterGame implements MiniGame {
   private schoolCfg: SchoolCtrl | null = null;
   private school: FlightSchool | null = null;
   private schoolNew = false;
+  /** Spielbarer Anfang (prolog.ts): Regie; die Kampfkamera, auf die sie zurückblendet */
+  private prologOn = false;
+  private prolog: Prolog | null = null;
+  private camNorm: [number, number, number] | null = null;
   private dashCd = 0;
   private dashT = 0;
   // Ausrüstung: Schiff, Bordwaffe, Turmwaffe, Schild
@@ -2160,6 +2168,92 @@ export class ShooterGame implements MiniGame {
     this.fogTone = 0.5 + fr() * 1.0;
     if (this.fogged) this.fog = 1;
     if (this.schoolCfg) this.setupSchool(this.schoolCfg);
+    if (cfg.prolog) this.setupProlog();
+  }
+
+  // ---------- Spielbarer Anfang (Regie in prolog.ts) ----------
+
+  /** keine Wellen, kein Nebel, keine Wertung: was geschieht, bestimmt das Drehbuch */
+  private setupProlog(): void {
+    this.prologOn = true;
+    this.fogged = false;
+    this.fog = 0;
+    this.sectionPlan = this.sectionPlan.map(() => 'none');
+    this.wings = [];
+    this.goals.length = 0;
+    this.eyebrow = 'Tag 214 · 03:12';
+    this.title = 'Zhin-Werft';
+    preloadProlog();
+  }
+  /** Punkte- und Kombozeile aus */
+  get quiet(): boolean { return this.prologOn; }
+  get cine(): boolean { return this.prologOn && (!this.prolog || this.prolog.cine); }
+
+  private prologHost(): PrologHost {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const g = this;
+    return {
+      get px() { return g.px; }, set px(v) { g.px = v; }, get py() { return g.py; }, set py(v) { g.py = v; },
+      get pvx() { return g.pvx; }, set pvx(v) { g.pvx = v; }, get pvy() { return g.pvy; }, set pvy(v) { g.pvy = v; },
+      get aimA() { return g.aimA; }, set aimA(v) { g.aimA = v; }, get thrust() { return g.thrust; }, set thrust(v) { g.thrust = v; },
+      get hull() { return g.hull; }, set hull(v) { g.hull = v; if (v < 20) g.shield = 0; },
+      get cx() { return g.fX; }, get cy() { return g.fY; }, get w() { return g.w; }, get h() { return g.h; }, top: TOP, get quer() { return g.quer; },
+      get ctrl() { return g.ctrl; }, get pc() { return g.pc; }, get joy() { return !!g.joy; }, get aim() { return !!g.aim || g.fireId !== null; }, get btnFire() { return g.btnFire; },
+      get foes() { return g.enemies.filter((e) => !e.parent); }, get wards() { return g.wards as PrologWard[]; }, fx: g.fx,
+      spawn: (kind, x, y, ang, v, ward) => {
+        const e = g.makeEnemy(kind, x, y);
+        e.ang = ang; e.vx = Math.cos(ang) * v; e.vy = Math.sin(ang) * v; e.wd = ward as Ward | undefined; e.cd = 1.5 + g.r() * 1.5;
+        g.enemies.push(e);
+        return e;
+      },
+      spawnK: (x, y, ang) => {
+        g.spawnBoss(false, 0, false, true);
+        const b = g.enemies.filter((e) => e.kind === 'boss').pop()!;
+        this.putFoe(b, x, y, ang);
+        return b;
+      },
+      put: (e, x, y, ang) => this.putFoe(e, x, y, ang),
+      boom: (x, y, size, rad, o) => {
+        g.explode(x, y, '#ffb070', size, false, rad, o?.xenon ? 'xenon' : 'std');
+        if (!o?.quiet) sfx.explosion(size, g.panAt(x));
+      },
+      breakUp: (img, size, x, y, ang, vx, vy) => {
+        const n = bildBreite(img);
+        if (!n || typeof document === 'undefined') return;
+        const own = document.createElement('canvas'); own.width = own.height = n;
+        const c = own.getContext('2d'); if (!c) return;
+        c.drawImage(img, 0, 0);
+        g.dying.push({ e: { ...g.makeEnemy('jaeger', x, y), vx, vy, ang, r: size } as Enemy, vis: size / 2, t: 0, max: 0.9, next: 0, key: '', own });
+      },
+      beam: (x1, y1, x2, y2, color) => { g.rails.push({ x1, y1, x2, y2, t: 0.34, max: 0.34, heavy: true, seed: Math.random() * 100, color }); },
+      shake: (k) => { g.shake = Math.max(g.shake, k); },
+      wide: (k) => { g.zoomGoal *= k; },
+      music: (on, fade = 1.5) => { if (on) g.track ??= playGameTrack(invasionUrl, 0.7, COMBAT_LOOPS.invasion); else { g.track?.stop(fade); g.track = null; } },
+      release: () => { g.joy = null; g.aim = null; g.fireId = null; g.keys.clear(); g.mouseFire = false; g.hold = null; g.bullets = []; g.eMissiles = []; g.missiles = []; g.rails = []; for (const e of g.enemies) { e.sh = e.shMax = 0; e.shFlash = 0; e.shielded = false; e.flash = 0; } },
+      charred: (img) => charred(img),
+    };
+  }
+  /** Gegner samt Türmen und Schiffssystemen an eine Stelle setzen */
+  private putFoe(q: PrologFoe, x: number, y: number, ang: number): void {
+    q.x = x; q.y = y; q.ang = ang;
+    const a = ang + Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
+    for (const e of this.enemies) if (e.parent === q) { e.x = x + (e.ox ?? 0) * c - (e.oy ?? 0) * sn; e.y = y + (e.ox ?? 0) * sn + (e.oy ?? 0) * c; }
+  }
+  /** Kampfkamera weiterführen und die Kamera der Regie darüberblenden */
+  private prologCam(dt: number): void {
+    if (this.camNorm) [this.camX, this.camY, this.zoom] = this.camNorm;
+    this.followCam(dt, false);
+    const c = this.prolog!.cam;
+    if (c.k <= 0) { this.camNorm = null; return; }
+    this.camNorm = [this.camX, this.camY, this.zoom];
+    const dy = TOP * 0.5, z = this.zoom * Math.pow(c.z / this.zoom, c.k);
+    const nx = this.camX + this.w / 2 / this.zoom, ny = this.camY + (this.h / 2 + dy) / this.zoom;
+    const mx = nx + (c.x - nx) * c.k, my = ny + (c.y - ny) * c.k;
+    this.zoom = z; this.camX = mx - this.w / 2 / z; this.camY = my - (this.h / 2 + dy * (1 - c.k)) / z;
+  }
+  private finishProlog(): GameResult {
+    const p = this.prolog;
+    return { success: true, stars: 0, score: 0, headline: '', lines: [], points: 0, goals: [], prolog: { kills: p?.kills ?? 0, skipped: !p?.done } };
   }
 
   /** Flugschule: keine Gegner, kein Nebel, keine Abschnitte, keine Staffel, keine Wertung */
@@ -2304,6 +2398,8 @@ export class ShooterGame implements MiniGame {
 
   /** Gegner in der hintersten Ebene: Großkampfschiffe (mindestens doppelte Grundgröße), Nester, Plattformen – samt Türmen */
   private inBack(e: Enemy): boolean {
+    // nach der Druckwelle zieht der Xenon K über dem eigenen Wrack hinweg
+    if (this.prolog?.still) return false;
     let r = e;
     while (r.parent) r = r.parent;
     return !!(r.nest || r.plat || r.hive) || (r.kind === 'boss' && r.r >= SPEC.boss.r * 2);
@@ -2371,7 +2467,7 @@ export class ShooterGame implements MiniGame {
     return c >= 0 ? side + (1 - side) * c * c : side + (back - side) * c * c;
   }
   /** Taste „Ziel halten“: nur mit zwei Sticks (bzw. Lenkachse) und Bordkanonen */
-  private get holdShown(): boolean { return this.ctrl !== 'eins' && !this.pc && this.guns.length > 0; }
+  private get holdShown(): boolean { return !this.prologOn && this.ctrl !== 'eins' && !this.pc && this.guns.length > 0; }
   private get btnHoldBase(): [number, number, number] { const [x, y] = this.btnDashBase; /* quer liegt links neben der Spezialtaste schon die Feuerart: darunter */ return this.quer && this.fireModeShown ? [x - 64, y + 54, 20] : [x - 62, y, 20]; }
   private get btnHold(): [number, number, number] { return this.placed('halten', this.btnHoldBase); }
   /** Zielhaltung an bzw. aus: hält das grün erfasste Ziel */
@@ -2492,7 +2588,7 @@ export class ShooterGame implements MiniGame {
         const a = -Math.PI / 2 + (k * Math.PI) / 3;
         return { ox: Math.cos(a) * STATION_SIZE * STATION_TUR, oy: Math.sin(a) * STATION_SIZE * STATION_TUR, cd: k * 0.1, a, hp: STATION_TUR_HP, max: STATION_TUR_HP };
       });
-      this.wards = [{ kind: 'station', name: 'Station', ox: 0, oy: 0, hull: STATION_MAX, max: STATION_MAX, flash: 0, dead: false, ph: 0, tur }];
+      this.wards = this.prologOn ? prologWards(STATION_MAX, STATION_TUR_HP) : [{ kind: 'station', name: 'Station', ox: 0, oy: 0, hull: STATION_MAX, max: STATION_MAX, flash: 0, dead: false, ph: 0, tur }];
     } else if (m === 'flucht') {
       // beschädigt: drei Viertel der Hülle
       const w = frachter(0);
@@ -2541,9 +2637,11 @@ export class ShooterGame implements MiniGame {
   private get fx1(): number { const w = this.mainWard; return w ? this.wx(w) : this.fX; }
   private get fy1(): number { const w = this.mainWard; return w ? this.wy(w) : this.fY; }
   /** Liegt der Punkt im Schutzziel? (Frachter: längliche Box, Station: Kreis) */
+  /** Trefferkreis einer Station (große Bilder entsprechend mehr) */
+  private stationR(w: Ward): number { return w.size ? w.size * 0.3 : STATION_R; }
   private wardHit(w: Ward, x: number, y: number, pad = 0): boolean {
     const dx = x - this.wx(w), dy = y - this.wy(w);
-    return w.kind === 'station' ? Math.hypot(dx, dy) < STATION_R + pad : Math.abs(dx) < 20 * this.fk + pad && Math.abs(dy) < 46 * this.fk + pad;
+    return w.kind === 'station' ? Math.hypot(dx, dy) < this.stationR(w) + pad : Math.abs(dx) < 20 * this.fk + pad && Math.abs(dy) < 46 * this.fk + pad;
   }
   private wardAt(x: number, y: number, pad = 0): Ward | undefined {
     return this.wards.find((w) => !w.dead && this.wardHit(w, x, y, pad));
@@ -2551,7 +2649,7 @@ export class ShooterGame implements MiniGame {
   /** Strahl (Abstandsfunktion zur Strahllinie) trifft das Schutzziel? Frachter entlang der Längsachse geprüft */
   private beamOnWard(w: Ward, dist: (x: number, y: number) => number): boolean {
     const x = this.wx(w), y = this.wy(w);
-    if (w.kind === 'station') return dist(x, y) < STATION_R * 0.8;
+    if (w.kind === 'station') return dist(x, y) < this.stationR(w) * 0.8;
     for (let k = -40; k <= 40; k += 10) if (dist(x, y + k * this.fk) < 16 * this.fk) return true;
     return false;
   }
@@ -2594,6 +2692,8 @@ export class ShooterGame implements MiniGame {
   private get btnZoomIn(): [number, number, number] { const z = this.zoomGroup; return [z[0], z[1], 15 * z[2]]; }
   /** Zoom- und Kamerataste als Gruppe: Lage der Plus-Taste und Maßstab (Tasten anordnen) */
   private get zoomGroup(): [number, number, number] {
+    // spielbarer Anfang: nur das Nötigste auf dem Schirm (Mausrad zoomt trotzdem)
+    if (this.prologOn) return [-900, -900, 1];
     const [x, y, r] = this.placed('zoom', [this.zoomRowX, this.zoomRowY, 15], ZOOM_EXT);
     return [x, y, r / 15];
   }
@@ -2690,7 +2790,7 @@ export class ShooterGame implements MiniGame {
   /** Feuerart-Taste rechts am Rand über der Spezialtaste (nur mit mehreren Bordkanonen, die Geschosse oder Lanzen feuern) */
   /** (quer ist über der Spezialtaste kein Platz – dort links daneben) */
   private get btnFireMode(): [number, number, number] { const [x, y] = this.btnDashBase; return this.placed('feuer', this.quer ? [x - 64, y, 18] : [x, y - 64, 18], FEUER_EXT); }
-  private get fireModeShown(): boolean { return this.guns.length > 1 && !this.chainGun && !this.wpn.beam && !this.wpn.missile && !this.pairGun; }
+  private get fireModeShown(): boolean { return !this.prologOn && this.guns.length > 1 && !this.chainGun && !this.wpn.beam && !this.wpn.missile && !this.pairGun; }
   /** Paarwaffe (Reißzahn): feuert immer versetzt, ohne Wahl der Feuerart */
   private get pairGun(): boolean { return !!WEAPONS[this.wpnId as WeaponId]?.pair; }
   /** versetzt feuern: gewählt und sinnvoll (mehrere Rohre, keine Blitz- oder Strahlwaffe) */
@@ -2948,7 +3048,8 @@ export class ShooterGame implements MiniGame {
 
   /** Radar oben rechts (antippen öffnet die taktische Karte) */
   private get radarRect(): [number, number, number, number] {
-    const [x, y, r] = this.placed('radar', [this.w - 56, TOP + 52, 46]);
+    // (spielbarer Anfang: hochkant tiefer, darüber steht der Funk)
+    const [x, y, r] = this.placed('radar', [this.w - 56, TOP + (this.prologOn && !this.quer ? 98 : 52), 46]);
     return [x - r, y - r, 2 * r, 2 * r];
   }
   private panId: number | null = null;
@@ -3004,6 +3105,7 @@ export class ShooterGame implements MiniGame {
 
   private hudBase(): HudItem[] {
     const me: HudItem = { label: this.ship.cls === 'S' ? 'Jäger' : this.ship.role, value: `${Math.ceil(this.hull)} %`, warn: this.hull < 35 };
+    if (this.prologOn) { const n = this.wards.slice(1).filter((w) => !w.dead).length; return [{ label: 'Docks', value: `${n}/3`, warn: n < 3 }, me]; }
     if (this.school) return [{ label: 'Station', value: `${Math.min(this.school.st + 1, this.school.stations)}/${this.school.stations}` }, { label: 'Übung', value: this.school.stationName }];
     const pct = (w: Ward | undefined) => (w && !w.dead ? w.hull / w.max : 0);
     const w0 = this.wards[0];
@@ -3037,6 +3139,7 @@ export class ShooterGame implements MiniGame {
   // ---------- Eingabe ----------
 
   pointerDown(id: number, x: number, y: number): void {
+    if (this.prologOn && (!this.prolog || this.prolog.locked)) return;
     // angehalten: jeder Finger verschiebt die Kamera, zwei zoomen
     if (this.looking) {
       this.camTouch.set(id, { x, y, x0: x, y0: y, t0: performance.now() });
@@ -3052,7 +3155,7 @@ export class ShooterGame implements MiniGame {
     if (this.cmd) { this.cmdDown(id, x, y); return; }
     if (this.capTap(x, y)) return;
     const [rx, ry, rw, rh] = this.radarRect;
-    if (x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) { this.openTac(); return; }
+    if (!this.prologOn && x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) { this.openTac(); return; }
     const [fmx, fmy, fmr] = this.btnFireMode;
     if (this.fireModeShown && Math.hypot(x - fmx, y - fmy) < fmr + 8) { this.toggleFireMode(); return; }
     const [cbx, cby, cbr] = this.btnCam;
@@ -5894,7 +5997,7 @@ export class ShooterGame implements MiniGame {
     const check = (x: number, y: number, hullR: number) => { const d = Math.hypot(x - e.x, y - e.y) - hullR; if (d < bd) { bd = d; best = [x, y]; } };
     const pg = this.ship.aspect ? null : this.hullGapAt(e.x, e.y);
     if (pg != null) { if (pg < bd) { bd = pg; best = [this.px, this.py]; } } else check(this.px, this.py, this.ship.aspect ? this.ship.size * 0.45 : this.ship.r);
-    for (const w of this.liveWards) check(this.wx(w), this.wy(w), w.kind === 'station' ? STATION_R : 40);
+    for (const w of this.liveWards) check(this.wx(w), this.wy(w), w.kind === 'station' ? this.stationR(w) : 40);
     for (const w of this.wings) if (w.state === 'fly') check(w.x, w.y, w.def.size * 0.4);
     // Fraktionen gegeneinander: auch die Hegemonie (der geschützte Rumpf erst, wenn seine Türme fallen)
     if (this.foesOn && !isHeg(e)) for (const q of this.enemies) if (isHeg(q) && !(q.kind === 'boss' && q.shielded)) check(q.x, q.y, q.r);
@@ -5913,7 +6016,7 @@ export class ShooterGame implements MiniGame {
     };
     if (this.outcome !== 'player') add(this.px, this.py, this.pvx, this.pvy, this.ship.size * 0.3, this.ship.size * 0.12, this.ship.cls);
     for (const w of this.wings) if (w.state === 'fly') add(w.x, w.y, w.vx, w.vy, w.def.size * 0.4, w.def.size * 0.12, w.def.cls);
-    for (const w of this.liveWards) add(this.wx(w), this.wy(w), 0, 0, w.kind === 'station' ? STATION_R : 40, w.kind === 'station' ? STATION_R * 0.6 : 25, 'L');
+    for (const w of this.liveWards) add(this.wx(w), this.wy(w), 0, 0, w.kind === 'station' ? this.stationR(w) : 40, w.kind === 'station' ? this.stationR(w) * 0.6 : 25, 'L');
     if (this.foesOn) for (const q of this.enemies) if (!isHeg(q) && !(q.kind === 'boss' && q.shielded) && !q.boje) add(q.x, q.y, q.vx, q.vy, q.r, q.r * 0.7, eCls(q), q);
     return out;
   }
@@ -8960,6 +9063,8 @@ export class ShooterGame implements MiniGame {
 
   update(dt: number): void {
     if (this.done) return;
+    const real = dt;
+    if (this.prologOn) { this.prolog ??= new Prolog(this.prologHost()); dt *= this.prolog.slow; }
     this.foesOn = foesTest() && hegTest();
     // Tasten anordnen: das Spiel steht still
     if (this.layEdit) return;
@@ -8998,7 +9103,7 @@ export class ShooterGame implements MiniGame {
     this.fog += ((this.fogged ? 1 : 0) - this.fog) * Math.min(1, dt * 0.7);
     this.updateWeather(dt);
     this.shieldHit = Math.max(0, this.shieldHit - dt);
-    if (this.wave < 0 && this.time > 0.8 && !this.schoolCfg) this.spawnWave();
+    if (this.wave < 0 && this.time > 0.8 && !this.schoolCfg && !this.prologOn) this.spawnWave();
     if (this.schoolCfg && !this.school) this.school = new FlightSchool(this.schoolHost(), this.schoolCfg);
     this.waveT += dt;
     if (this.bossT >= 0) this.bossT += dt;
@@ -9052,13 +9157,14 @@ export class ShooterGame implements MiniGame {
       // Gruppe mehr wartet; sonst würden sich die Wellen endlos stapeln
       this.spawnWave();
     }
-    this.updatePlayer(dt);
+    const pro = this.prolog;
+    if (!pro?.steers) this.updatePlayer(dt);
     this.updateEnv(dt);
     this.emitSmoke(dt);
     // freie Sicht oder Karte ohne Eingabe: Jäger bremsen ab und halten die Stelle (der Träger behält seinen Kurs)
     if ((this.camMode !== 'schiff' || this.tac) && !this.joy) { const k = Math.max(0, 1 - dt * 1.2); this.pvx *= k; this.pvy *= k; }
     // Hive: alle Gegner langsamer (Bewegung, Wenden, Takt) – lauernd statt hektisch
-    this.updateEnemies(this.tube ? dt * HIVE_SLOW : dt);
+    if (!pro?.still) this.updateEnemies(this.tube ? dt * HIVE_SLOW : dt);
     // Schläfer bleiben reglos an der Wand
     if (this.tube) for (const e of this.enemies) if (e.sleep) { e.x = e.sleep.x; e.y = e.sleep.y; e.vx = e.vy = 0; e.ang = e.sleep.ang; e.cd = 1e9; }
     this.updateDying(dt);
@@ -9074,6 +9180,12 @@ export class ShooterGame implements MiniGame {
     this.updateField(dt);
     this.updatePickups(dt);
     this.school?.update(dt);
+    if (pro) {
+      pro.update(real);
+      this.prologCam(real);
+      if (pro.done) this.done = this.finish();
+      return;
+    }
     this.followCam(dt, false);
     this.minHull = Math.min(this.minHull, this.hull);
     setGoal(this.goals, 'tough', this.minHull >= 50 && this.outcome !== 'player');
@@ -9107,7 +9219,7 @@ export class ShooterGame implements MiniGame {
       w.flash = Math.max(0, w.flash - dt);
       if (w.dead) continue;
       const st = w.kind === 'station';
-      const range = (st ? 270 : 240) * RANGE_X, cd = st ? 0.8 : F_GAT.cd, dmg = st ? 3.2 : F_GAT.dmg, x0 = this.wx(w), y0 = this.wy(w);
+      const range = (st ? 270 : 240) * RANGE_X, cd = st ? (this.prologOn ? 1.8 : 0.8) : F_GAT.cd, dmg = st ? 3.2 : F_GAT.dmg, x0 = this.wx(w), y0 = this.wy(w);
       for (const t of w.tur) {
         if (t.hp <= 0) continue;
         t.cd -= dt;
@@ -9157,8 +9269,9 @@ export class ShooterGame implements MiniGame {
     w.budget -= full;
     dmg = full + (dmg - full) * WARD_OVER;
     const was = w.hull / w.max;
-    w.hull = Math.max(0, w.hull - dmg);
+    w.hull = Math.max(this.prologOn ? w.max * 0.3 : 0, w.hull - dmg);
     w.flash = 0.12;
+    if (this.prologOn) { this.fx.burst(x, y, '#ffb070', 4, 120, 1.2, 'spark', 0.25); return; }
     // Meldung, wenn er unter die Hälfte bzw. ein Viertel fällt
     for (const q of [0.5, 0.25]) if (was > q && w.hull / w.max <= q && w.hull > 0) {
       this.floats.add(this.wx(w), this.wy(w) - 60, `${w.kind === 'station' ? 'Station' : `Frachter ${w.name}`}: Hülle ${q * 100} %`, '#ff9aa4', 14);
@@ -11887,7 +12000,9 @@ export class ShooterGame implements MiniGame {
     if (vis >= 60 && !e.parent && !e.nest && !e.hive && !e.plat) this.startDying(e, vis);
     else this.explode(e.x, e.y, SPEC[e.kind].color, e.kind === 'boss' ? 4 : Math.max(0.6, e.r / 10), true, vis * 1.1, this.foeStyle(e));
     if (e.elite) this.eliteDeath(e);
-    if (!byPlayer) return;
+    // spielbarer Anfang: es zählt nur, was der eigene Jäger holt, nicht die Türme der Werft
+    if (this.prolog && !e.parent && byPlayer && this.logSrc !== 'ward') this.prolog.onKill(e);
+    if (!byPlayer || this.prologOn) return;
     this.kills++;
     this.score.bump(0.5, 2.5);
     this.gain(SPEC[e.kind].pts * (e.mini ? 0.5 : 1) * (e.elite ? 1.5 : 1) * (this.mutator?.id === 'bounty' ? 1.5 : 1), e.x, e.y, e.kind === 'boss' ? (e.mini ? 'Großziele' : 'Boss') : e.sys ? 'Schiffssysteme' : e.kind === 'turret' ? 'Geschütztürme' : e.elite ? 'Elite-Gegner' : 'Abschüsse');
@@ -12059,7 +12174,7 @@ export class ShooterGame implements MiniGame {
   }
 
   private damagePlayer(dmg: number, vsShield = 1, at?: [number, number], fxChance = 1): void {
-    if (this.dashT > 0) return;
+    if (this.dashT > 0 || this.prolog?.still) return;
     this.shieldWait = (2.5 * this.sh.delay * this.ship.delay) / (1 + 0.5 * this.c('regen')) * (1 - this.m('delay'));
     // Treffer sitzen direkt am Schiff – Schild blitzt blau mit kleiner Welle, Hülle sprüht rote Funken
     const mark = !!at && Math.random() < fxChance;
@@ -12083,7 +12198,7 @@ export class ShooterGame implements MiniGame {
     }
     if (dmg > 0) {
       // Hülle in Prozent: größere Schiffe halten entsprechend mehr aus
-      this.hull = Math.max(0, this.hull - dmg / (this.ship.hull * Math.max(0.5, 1 + this.m('hull')) * (1 + 0.25 * this.c('hull'))));
+      this.hull = Math.max(this.prologOn ? 18 : 0, this.hull - dmg / (this.ship.hull * Math.max(0.5, 1 + this.m('hull')) * (1 + 0.25 * this.c('hull'))));
       this.shake = Math.max(this.shake, 0.2);
       sfx.hull();
       buzz(20);
@@ -12114,6 +12229,7 @@ export class ShooterGame implements MiniGame {
   }
 
   private finish(): GameResult {
+    if (this.prologOn) return this.finishProlog();
     if (this.schoolCfg) return this.finishSchool();
     const r = this.finishCore();
     r.report = this.report();
@@ -12374,9 +12490,11 @@ export class ShooterGame implements MiniGame {
     for (const w of this.cover) { const m = w.size * 2.6; if (w.x + m > vx0 && w.x - m < vx1 && w.y + m > vy0 && w.y - m < vy1) drawWreck(ctx, w, this.lightA, this.zoom, shadeBelow ? ['body', 'fx'] : undefined); }
     if (this.coverIntro > 0) for (const w of this.cover) drawWreckIntro(ctx, w, Math.min(1, this.coverIntro) * (0.6 + 0.4 * Math.sin(t * 6)));
     this.school?.drawWorld(ctx);
+    this.prolog?.drawWorld(ctx, t);
     // ganz unten die Großkampfschiffe der Gegner (Xenon K, Träger, Nester samt Türmen) – auch unter dem Frachter
-    for (const e of this.enemies) if (this.inBack(e)) this.drawEnemy(ctx, e, t);
+    for (const e of this.enemies) if (this.inBack(e)) this.drawFoe(ctx, e, t);
     this.drawWards(ctx, t);
+    this.prolog?.drawProps(ctx, t);
     // Ebenen: ganz hinten die Großkampfschiffe (eigenes L/XL-Schiff, Xenon K, Träger, Nester samt ihren Türmen),
     // darüber alle kleineren Schiffe und die Staffel, ganz oben alle Schüsse, Strahlen und Explosionen
     const bigMe = this.bigPlayer;
@@ -12387,13 +12505,14 @@ export class ShooterGame implements MiniGame {
     // Staffel im Flug über dem eigenen Schiff (ohne Träger auch beim Start, den es dann nicht gibt)
     for (const w of this.wings) if (w.state === 'fly' || w.state === 'home' || (!this.ship.hullLayer && (w.state === 'in' || w.state === 'out'))) this.drawWing(ctx, w, t);
     this.drawClusterMass(ctx, t);
-    for (const e of this.enemies) if (!this.inBack(e)) this.drawEnemy(ctx, e, t);
+    this.prolog?.drawShade(ctx);
+    for (const e of this.enemies) if (!this.inBack(e)) this.drawFoe(ctx, e, t);
+    this.prolog?.drawTop(ctx);
     hullEnd?.();
     this.drawEngineGlows(ctx, 1);
-    this.drawSystems(ctx, t);
-    this.drawCmdMarks(ctx, t);
-    this.drawTargetMarks(ctx, t);
-    this.drawRocketLocks(ctx, t);
+    // Markierungen gehören zur Steuerung: in den Kamerafahrten des spielbaren Anfangs bleiben sie weg
+    const marks = !this.prologOn || (this.prolog?.hudA ?? 0) > 0.5;
+    if (marks) { this.drawSystems(ctx, t); this.drawCmdMarks(ctx, t); this.drawTargetMarks(ctx, t); this.drawRocketLocks(ctx, t); }
     this.drawBlasts(ctx, t);
     this.drawBeams(ctx, t);
     this.drawIons(ctx);
@@ -12412,7 +12531,7 @@ export class ShooterGame implements MiniGame {
     // Geschosse über den Schiffen: die Türme liegen oben auf dem Rumpf, ihre Schüsse fliegen darüber hinweg
     const shots = (c: CanvasRenderingContext2D) => {
       this.drawShots(c);
-      if (this.outcome !== 'player') { this.drawLock(c); this.drawMissileWarn(c, t); }
+      if (this.outcome !== 'player' && marks) { this.drawLock(c); this.drawMissileWarn(c, t); }
     };
     if (!glDark) shots(ctx);
     if (!lay) { this.fx.draw(ctx); this.floats.draw(ctx, this.camRot); }
@@ -12434,6 +12553,16 @@ export class ShooterGame implements MiniGame {
       this.floats.draw(ctx, this.camRot);
       ctx.setTransform(screenXf);
       if (glFog) this.drawShotsInFog(ctx, true);
+    }
+    if (this.prologOn) {
+      // spielbarer Anfang: nur Richtungspfeile, Radar, Hülle und Steuerung – bei Kamerafahrten blenden sie aus
+      const p = this.prolog, a = p?.hudA ?? 0;
+      if (a > 0.02 && (lay || a > 0.5)) {
+        this.drawIndicators(ctx); this.drawRadar(ctx); this.drawHullBars(ctx); this.drawControls(ctx, t);
+        if (a < 0.98 && lay) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = `rgba(0,0,0,${1 - a})`; ctx.fillRect(0, 0, this.w, this.h); ctx.restore(); }
+      }
+      if (p) p.drawHud(ctx); else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, this.w, this.h); }
+      return;
     }
     this.drawIndicators(ctx);
     this.drawCapPanel(ctx, t);
@@ -13173,16 +13302,17 @@ export class ShooterGame implements MiniGame {
 
   /** Station: Bild mit sechs Turmsockeln, darauf die Stationstürme; zerstörte Türme rauchen */
   private drawStation(ctx: CanvasRenderingContext2D, w: Ward, t: number): void {
-    const x = this.wx(w), y = this.wy(w);
-    const spr = projectileSprite('split-station-kern-mittel-ki');
+    const x = this.wx(w), y = this.wy(w), S = w.size ?? STATION_SIZE;
+    const spr = projectileSprite(w.spr ?? 'split-station-kern-mittel-ki');
     ctx.save();
     ctx.translate(x, y);
+    if (w.rot) ctx.rotate(w.rot);
     if (spr) {
-      ctx.drawImage(spr, -STATION_SIZE / 2, -STATION_SIZE / 2, STATION_SIZE, STATION_SIZE);
+      ctx.drawImage(spr, -S / 2, -S / 2, S, S);
       if (w.flash > 0) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = 0.35;
-        ctx.drawImage(spr, -STATION_SIZE / 2, -STATION_SIZE / 2, STATION_SIZE, STATION_SIZE);
+        ctx.drawImage(spr, -S / 2, -S / 2, S, S);
       }
     } else {
       // Neon-Ersatz: Sechseck mit Speichen
@@ -13200,7 +13330,7 @@ export class ShooterGame implements MiniGame {
     this.drawWardTurrets(ctx, w);
     // Rauch über zerstörten Türmen
     for (const tu of w.tur) if (tu.hp <= 0 && Math.random() < 0.3) this.fx.add({ x: x + tu.ox + (Math.random() - 0.5) * 8, y: y + tu.oy, vy: -14, color: '#6a5a52', size: 2.4, max: 0.9 });
-    this.drawWardHull(ctx, w, x, y + STATION_SIZE / 2 + 6, 110);
+    if (!w.spr) this.drawWardHull(ctx, w, x, y + S / 2 + 6, 110);
     void t;
   }
 
@@ -13517,6 +13647,19 @@ export class ShooterGame implements MiniGame {
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(0, 0, r * 1.75, 0, Math.PI * 2); ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  /** Gegner zeichnen; kommt er gerade aus dem Tor (spielbarer Anfang), wächst er aus dem Wirbel heraus */
+  private drawFoe(ctx: CanvasRenderingContext2D, e: Enemy, t: number): void {
+    const k = this.prolog ? this.prolog.scaleOf(e.parent ?? e) : 1;
+    if (k >= 1) { this.drawEnemy(ctx, e, t); return; }
+    if (k <= 0) return;
+    const [gx, gy] = this.prolog!.gate;
+    ctx.save();
+    ctx.translate(gx, gy); ctx.scale(k, k); ctx.translate(-gx, -gy);
+    ctx.globalAlpha = Math.min(1, k * 1.6);
+    this.drawEnemy(ctx, e, t);
     ctx.restore();
   }
 
@@ -15163,7 +15306,7 @@ export class ShooterGame implements MiniGame {
   private drawAmmo(ctx: CanvasRenderingContext2D): void {
     const w = this.wpn;
     // ohne Bordkanonen (Träger) kein Magazin
-    if (!w.mag || w.beam || !this.guns.length) return;
+    if (!w.mag || w.beam || !this.guns.length || this.prologOn) return;
     // klein und unaufdringlich unter den Zoom-Knöpfen – frei vom großen Zielstick
     const W = 84, H = 4;
     const x = this.w - W - 20, y = this.quer ? TOP + 122 : TOP + 184;

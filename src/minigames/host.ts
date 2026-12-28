@@ -11,7 +11,7 @@ import { DUEL_GOALS, CARGO_GOALS, CARGO_MUTATORS, GAS_GOALS, GAS_MUTATORS, HIGHW
 import { earnParts, modStats, partsFor } from './mods';
 import { recordKey, type Mission } from './missions';
 import { logFlight } from './logbook';
-import { ROLES, SHIPS, applyLoadout, controlMode, fogTest, modsOff, setModsOff, loadout, loadoutChanged, loadoutLabel, savedLoadouts, setControlMode, setEnemyTune, setFogTest, type ControlMode, type Loadout } from './loadout';
+import { DEFAULT_LOADOUT, ROLES, SHIPS, applyLoadout, controlMode, fogTest, modsOff, setModsOff, loadout, loadoutChanged, loadoutLabel, savedLoadouts, setControlMode, setEnemyTune, setFogTest, type ControlMode, type Loadout } from './loadout';
 import { refreshTunePanel, tuneFromSlider, tunePanel, tuneToSlider } from './tunePanel';
 import { artPic } from '../ui/menuArt';
 import { hudScale } from '../ui/hudScale';
@@ -47,6 +47,8 @@ export interface MiniOpts {
   startHull?: number;
   /** Kampf: Flugschule für diese Steuerung (ohne Gegner, ohne Wertung) */
   school?: SchoolCtrl;
+  /** Kampf: spielbarer Anfang „Der Angriff auf Zhin“ – startet sofort, ohne Startkarte und ohne Wertung */
+  prolog?: boolean;
 }
 
 export const MINI_INFO: Record<MiniKind, { name: string; sub: string; icon: string; chain?: string; endless?: string }> = {
@@ -94,6 +96,7 @@ function resolve(kind: MiniKind, o: MiniOpts): GameCfg {
   }
   // eigenes Schiff aus dem Sektor: Steuerung und Werkstatt-Mods wie gespeichert
   const own = o.loadout ? { loadout: o.loadout, controls: controlMode(), mods: modStats(o.loadout.ship), startHull: o.startHull } : {};
+  if (o.prolog) return { level: 1, seed, mutator: null, mode: 'normal', mission: 'station', fog: false, prolog: true, place: o.place, controls: controlMode(), loadout: { ...DEFAULT_LOADOUT, wing: {} } };
   if (o.school) return { level: 1, seed, gear: o.gear, mutator: null, mode: 'normal', mission: 'ueberleben', school: o.school, fog: false };
   return { level: o.level, seed, ware: o.ware, gear: o.gear, mutator, mode: o.mode ?? 'normal', mission: o.mission, place: o.place, ...(o.hunt ? { hunt: true } : {}), ...(o.stille ? { stille: o.stille } : {}), ...(o.world ? { world: o.world } : {}), ...own };
 }
@@ -225,6 +228,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
       ${turnable(kind) ? `<button class="mg-pause mg-rot" data-mg="rot" aria-label="Querformat: Spielfeld drehen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="17" rx="2"/><path d="M3.5 13.5a8.5 8.5 0 0 0 7 7.5M8.5 21l2 0 .1-2.3"/></svg></button>` : ''}
       <button class="mg-pause" data-mg="pause" aria-label="Pause"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="5" y="4" width="3.2" height="12" rx="1"/><rect x="11.8" y="4" width="3.2" height="12" rx="1"/></svg></button></div>
     <div class="mg-sub"></div>
+    ${opts.prolog ? '<button class="mg-skip" data-mg="skip">Überspringen</button>' : ''}
     <div class="mg-perf" hidden></div>
     <div class="mg-layer" hidden></div>`;
   (document.getElementById('app') ?? document.body).appendChild(root);
@@ -239,7 +243,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   game.mount?.(root);
   resize();
   bindInput(cur);
-  setPhase('intro');
+  setPhase(cfg.prolog ? 'play' : 'intro');
   if (opts.layout) startLayout(cur);
   cur.raf = requestAnimationFrame(loop);
   if (turnable(kind)) allowTurn(true);
@@ -392,11 +396,11 @@ function bindInput(s: Session): void {
       case 'funk': { setFunkMode(b.dataset.m as FunkMode); const box = b.closest('.mg-funk'); if (box && s.game.funk) box.outerHTML = funkPanel(s.game.funk()); break; }
       case 'ask-toggle': askChecked = (b as HTMLInputElement).checked; return;
       // Pause-Taste: nur anhalten (ohne Menü); nochmal tippen setzt fort
-      case 'pause': if (s.phase === 'play') setPhase('hold'); else if (s.phase === 'hold') setPhase('play'); break;
+      case 'pause': if (s.phase === 'play') setPhase(s.cfg.prolog ? 'pause' : 'hold'); else if (s.phase === 'hold') setPhase('play'); break;
       case 'menu': if (s.phase === 'hold') setPhase('pause'); break;
       case 'rot': cycleRot(s); break;
       case 'quit': close(s.phase === 'end' ? s.result : null); break;
-      case 'abort': finish(s, s.game.abort()); break;
+      case 'abort': case 'skip': finish(s, s.game.abort()); break;
       // Spiel ist gespeichert: ohne Wertung schließen
       case 'park': close(null); break;
       case 'feedback': feedbackHook?.(`Minispiel: ${s.game.eyebrow} · ${s.game.title} · Stufe ${s.cfg.level}${s.cfg.mission && s.cfg.mission !== 'geleit' ? ` · Einsatz ${s.cfg.mission}` : ''}${s.cfg.stille ? ` · Einsatz ${s.cfg.stille.mission}` : ''}`, s.game.shot?.(s.canvas) ?? s.canvas); break;
@@ -551,6 +555,8 @@ const keyOf = (s: Session): string => (s.cfg.stille ? `${s.kind}@${s.cfg.stille.
 
 function finish(s: Session, r: GameResult): void {
   s.result = r;
+  // spielbarer Anfang: keine Auswertung, die Geschichte geht sofort weiter (erst nach diesem Bild schließen)
+  if (s.cfg.prolog) { s.phase = 'end'; setTimeout(() => { if (cur === s) close(r); }, 0); return; }
   // Flugschule: reine Übung – keine Rekorde, Abzeichen oder Modteile
   if (s.cfg.school) { s.outcome = null; s.parts = 0; setPhase('end'); return; }
   // neuer Versuch aus dem Rückblick: weder Rekord noch Modteile
@@ -679,6 +685,9 @@ function setPhase(p: Phase): void {
     // angehalten: Spielfeld bleibt frei (umsehen: ziehen, zwei Finger zoomen); oben nur ein Hinweis und „Menü“ –
     // weiter geht es mit der Pause-Taste rechts oben
     layer.innerHTML = `<div class="mg-hold"><b>Pause</b><small>${s.game.look ? 'Ziehen zum Umsehen · zwei Finger zoomen · ' : ''}Pause-Taste setzt fort</small><button class="btn ghost" data-mg="menu">Menü</button></div>`;
+  } else if (p === 'pause' && s.cfg.prolog) {
+    layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
+      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button><button class="btn ghost" data-mg="skip">Überspringen</button></div></div>`;
   } else if (p === 'pause') {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
       ${g.camCtrl ? `<div class="mg-cam"><small class="eyebrow">Kamera, Lenkung und Licht · wirkt sofort</small>${camPanelHtml(g.camCtrl())}</div>` : ''}
@@ -770,6 +779,7 @@ function loop(now: number): void {
     s.hudKey = key;
     (s.root.querySelector('.mg-hud') as HTMLElement).innerHTML = items.map((i) => `<div class="${i.warn ? 'warn' : ''}"><small>${esc(i.label)}</small><b class="num">${esc(i.value)}</b></div>`).join('');
   }
+  if (s.cfg.prolog) s.root.classList.toggle('cine', !!s.game.cine);
   const g = s.game, combo = g.combo(), done = g.goals.filter((q) => q.done).length;
   const sub = `${Math.round(g.points())}|${combo}|${done}`;
   if (sub !== s.subKey && !s.cfg.school && !g.quiet) {
