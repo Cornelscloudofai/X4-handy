@@ -32,3 +32,6 @@ Bilder verkleinern oder stärker packen gehört nicht auf diese Liste (Grundsatz
 Normale Downloads sind im Artifact gesperrt. `src/ui/saveFile.ts` nutzt dort `claude.use('downloads')` und dessen `save({ filename, data })`; der Nutzer
 bestätigt ein Fenster „Save file“. Dafür muss das Artifact `{"downloads": true}` angemeldet haben (`read_declaration`, dann `declare_capabilities`).
 Die Anmeldung erzeugt eine neue Version, deren Kennung die nächste Veröffentlichung als `base_version` braucht. Sie bleibt danach bestehen.
+
+Seit der Anmeldung (28.12.2026) läuft das Artifact mit Vertrag 0.2.114. Der Server hat dabei den früher unsichtbar gesetzten Grundstil sichtbar um `index.html`
+gelegt (erstes `<style>` mit weißem Hintergrund). Das Spiel überschreibt ihn, Aussehen und Verhalten sind geprüft gleich.
