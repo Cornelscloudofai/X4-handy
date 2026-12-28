@@ -83,6 +83,39 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-28 – Spielbarer Anfang „Der Angriff auf Zhin“ (Prototyp), Bildpakete, Film-Helfer gesichert
+
+**Was:** Ein neues Spiel beginnt mit der Nachtwache über der Zhin-Werft statt mit fünf Sätzen Text. Man fliegt Wache Zwei, das
+Tor nach Tharka geht auf, elf Xenon-Schiffe kommen in vier Schüben (4 N, 3 M, 3 P, 1 K). Dock 3 bricht auseinander, der Xenon K
+schießt auf Dock 2, die Druckwelle trifft den eigenen Jäger. Danach treibt man still, die Xenon fliegen ohne einen Schuss
+nach Süden weiter. Es folgen die Szene „Elf Wochen später“ und die Schiffswahl. Dauer je nach Spielweise 2:20 bis 2:50.
+Jederzeit überspringbar, später im Kampf-Simulator unter „Geschichte“ wieder spielbar.
+
+**Warum:** Der Nutzer wünschte den Prototyp („Heute erzählen Bilder vom Angriff auf Zhin. Künftig spielst du ihn.“).
+
+**Weg:**
+- `src/minigames/prolog.ts` führt nur Regie, geflogen wird im normalen Kampf. Das Drehbuch ist ein Generator: Jedes `yield` wartet
+  eine Zeit oder eine Bedingung ab. Dadurch liest es sich von oben nach unten wie eine Szene.
+- Niemand scheitert: Hülle des Jägers und der Werft fallen nicht unter einen Mindestwert, jeder Schub endet auch von allein.
+  Gezählt werden nur eigene Abschüsse (0 bis 10), nicht die der Werfttürme. Kerra nennt die Zahl in der Szene danach.
+- Auf dem Schirm bleibt nur, was ein Neuling braucht. Zoom, Sicht, Halten, Feuerart, Magazin und Punkte sind weg. Einzige Hilfe:
+  zwei gestrichelte Kreise für die Daumen, die beim ersten Berühren verschwinden.
+- Der Xenon K ist rund 2000 Punkte lang, nicht 900 wie im Entwurf angenommen. Er ragte bis über Dock 2. Deshalb liegt
+  das Tor jetzt weiter weg, und er bleibt mit Abstand stehen.
+- Der Schuss auf Dock 2 war anfangs oft nicht zu sehen, weil man woanders flog. Jetzt fährt die Kamera dafür hin.
+- Torwirbel: halb durchsichtig wirkte er milchig. Jetzt dunkelrot eingefärbt, hell nur beim Durchflug.
+- Kapitel 1 lässt die Comic-Seite „Vor elf Wochen“ weg, wenn man den Angriff selbst gespielt hat.
+
+**Artifact-Grenzen:** 125 Kampfbilder liegen jetzt unverändert in wenigen Paketen, die WAV-Klänge verlustfrei gepackt. Das Packskript
+nennt die Reserve und lässt im Notfall zuerst die bewegten Titelbilder weg. Verworfen: Titelschleifen stärker packen (28 %
+kleiner, aber messbar schlechter). Alles Weitere in `docs/artifact.md`.
+
+**Sicherung:** Das Projekt lag vollständig auf GitHub. Es fehlten nur Helfer für die Filme; die liegen jetzt in `scripts/trailer/hilfe`,
+die Anleitung in `scripts/trailer/LIESMICH.md`.
+
+**Gelernt:** Prüfbilder zu festen Zeiten taugen nicht, wenn der Ablauf vom Spielen abhängt. `prolog-shot.mjs` fotografiert deshalb
+Momente („elftes Schiff da“, „Dock 2 fällt“) und hält das Spiel dabei an.
+
 ## 2026-12-27 – Trailer drehen sich auf dem hochkant gehaltenen Handy
 
 **Wunsch:** Die meisten Trailer sind im Querformat und waren hochkant nur ein schmaler Streifen. Sie sollen sich beim Abspielen von selbst drehen.

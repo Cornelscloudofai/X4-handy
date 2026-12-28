@@ -3421,6 +3421,7 @@ export class ShooterGame implements MiniGame {
   }
 
   private openTac(): void {
+    if (this.prologOn) return;
     this.closeCmd();
     if (this.choosing || this.endT >= 0) return;
     this.tac = true;

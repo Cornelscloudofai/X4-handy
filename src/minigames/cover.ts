@@ -2,6 +2,7 @@
 // Wracks liegen auf der Spielebene: gestochen scharf, mit einer beleuchteten Seite, einem feinen Lichtsaum zur Lichtquelle
 // hin und einem echten Schlagschatten, den sie von der Lichtquelle weg in den Raum werfen. Getroffen wird genau dort, wo
 // man das Wrack sieht (Form aus dem Bild, siehe hullMask). Geschosse und Strahlen bleiben hängen, Raketen steuern herum.
+import { setImgSrc } from '../render/imgPack';
 import { touchTexture } from './bgGL';
 import { hullGap, hullMaskOf, type HullMask } from './hullMask';
 import { drawBlurred } from '../render/canvasFx';
@@ -55,7 +56,7 @@ const IMGS = new Map<string, HTMLImageElement>();
 function img(src: string): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   let i = IMGS.get(src);
-  if (!i) { i = new Image(); i.decoding = 'async'; i.src = src; IMGS.set(src, i); }
+  if (!i) { i = new Image(); i.decoding = 'async'; setImgSrc(i, src); IMGS.set(src, i); }
   return i.complete && i.naturalWidth ? i : null;
 }
 export function preloadCover(): void { for (const a of WRECK_ART) for (const f of a.frames) img(f); }

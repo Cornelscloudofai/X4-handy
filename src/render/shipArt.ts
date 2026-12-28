@@ -1,6 +1,7 @@
 // Bild-Grafiken (Sprites): alle Dateien aus src/assets/sprites/ werden beim Bauen eingebunden und über ihren
 // Namen gefunden. Schema: <fraktion>-<schiff>[-ki], z. B. „split-jaeger-s“ (vorab gerendertes 3D-Modell) und
 // „split-jaeger-s-ki“ (Bild aus einem KI-Bildgenerator). Fehlt eine Datei, zeichnet das Spiel wie bisher per Code.
+import { setImgSrc } from './imgPack';
 const files = import.meta.glob('../assets/sprites/*.{webp,png,jpg}', { eager: true, import: 'default' }) as Record<string, string>;
 const URLS = new Map<string, string>();
 for (const [path, url] of Object.entries(files)) URLS.set(path.split('/').pop()!.replace(/\.(webp|png|jpg)$/, ''), url);
@@ -166,7 +167,7 @@ function load(name: string): HTMLImageElement | null {
   if (!img) {
     img = new Image();
     img.decoding = 'async';
-    img.src = url;
+    setImgSrc(img, url);
     images.set(name, img);
   }
   return img.complete && img.naturalWidth ? img : null;

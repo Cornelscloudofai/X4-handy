@@ -68,7 +68,7 @@ const RULES = [
   [/^src\/audio\//, ['sound']],
   // allgemeine Oberfläche: Rauchtest über die Hauptbereiche
   [/^src\/(main\.ts|styles\.css)$|^src\/ui\/(app|views|dom|icons|format|uistate|reveal|search|dragList|tween|charts|wareIcons|errorLog|install|sound)\.ts$|^index\.html$/, ['app', 'hud', 'clip', 'flow', 'mg390', 'hangar']],
-  [/^scripts\/artifact-pack/, ['pack']],
+  [/^scripts\/artifact-pack|^src\/render\/imgPack\.ts$/, ['pack']],
 ];
 const want = new Set();
 const unknown = [];
