@@ -1,4 +1,4 @@
-// Alte Spielstände in der echten Oberfläche laden (Dialog „Spielstand laden“) und alle Ansichten öffnen.
+// Alte Spielstände in der echten Oberfläche laden (Dialog „Text einfügen“) und alle Ansichten öffnen.
 // node scripts/oldsave-shot.mjs <outdir> [breite]
 import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
@@ -13,7 +13,9 @@ const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort();
 const browser = await chromium.launch(launchOpts());
 const report = {};
 let failed = false;
-for (const f of files) {
+// Zwei Stände gleichzeitig, jeder in einem eigenen Browserprofil
+const queue = [...files];
+async function check(f) {
   const page = await browser.newPage({ viewport: { width, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -26,7 +28,11 @@ for (const f of files) {
   await page.waitForTimeout(200);
   await page.fill('#importText', readFileSync(path.join(dir, f), 'utf8'));
   await page.click('[data-act="import-do"]');
-  await page.waitForTimeout(400);
+  // der gefundene Stand kommt als eigenes Spiel in die Liste; „Gleich spielen“ lädt die Seite damit neu
+  await page.waitForSelector('#modal [data-act="slot-add"][data-play]');
+  await Promise.all([page.waitForNavigation(), page.click('#modal [data-act="slot-add"][data-play]')]);
+  await page.waitForFunction(() => !!window.__game);
+  await page.evaluate(() => { const g = window.__game; document.getElementById('reveal')?.remove(); g.ui.modal = null; g.refresh(); });
   const loaded = await page.evaluate(() => window.__game.state.stations.length);
   // Alle Ansichten öffnen und eine halbe Stunde weiterspielen
   const views = await page.evaluate(async () => {
@@ -44,6 +50,7 @@ for (const f of files) {
   if (!loaded || errors.length) failed = true;
   await page.close();
 }
+await Promise.all([0, 1].map(async () => { for (let f = queue.shift(); f; f = queue.shift()) await check(f); }));
 await browser.close();
 console.log(JSON.stringify(report, null, 1));
 if (failed) { console.error('Fehlgeschlagen'); process.exit(1); }

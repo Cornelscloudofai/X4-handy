@@ -65,6 +65,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0q. **Zusammengehöriges bekommt eine gemeinsame Tür.** Spielarten, die einzeln in einer Liste stehen, wirken verstreut. Ein großes Bild im Reiter, dahinter
    eine Seite mit höchstens drei Reitern, überall gleich aufgebaut (Titelbild, Reiter, Bildkarten, Startknopf). Das Bild zeigt, was man dort erlebt
    (Kampf-Simulator, Dezember 2026).
+0r. **Beim Speichern Lesen und Schreiben nie trennen.** Zwei Vorgänge, die erst lesen und später schreiben, überschreiben sich gegenseitig. In der
+   IndexedDB beides in einer einzigen Transaktion erledigen (Spielstände, Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -82,6 +84,33 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-28 – Mehrere Spielstände und eine Speicherdatei
+
+**Was:** „Mehr → Spielstand“ zeigt jetzt das laufende Spiel als große Karte mit Bild der eigenen Station, darunter alle weiteren Spiele.
+„Neues Spiel“ löscht nichts mehr, sondern bekommt einen eigenen Platz mit Namen. „Datei sichern“ legt eine Speicherdatei in die Downloads,
+„Datei laden“ fügt sie als eigenes Spiel hinzu. Spiele lassen sich umbenennen, kopieren und löschen.
+
+**Warum:** Der Nutzer wollte den neuen Einstieg ausprobieren, ohne den eigenen Stand zu riskieren. Das Sichern über einen langen Text zum Kopieren
+fand er schwierig und wünschte eine Speicherdatei oder mehrere Spielstände wie bei anderen Spielen.
+
+**Weg:**
+- Der Platz für das laufende Spiel bleibt, wie er war (localStorage). Die Liste liegt in einer eigenen IndexedDB. Beim Wechseln wird das laufende Spiel
+  eingetragen, der Fortschritt getauscht und die Seite neu geladen. So muss kein Teil des Spiels lernen, mitten im Lauf umzuschalten.
+- Getrennt wird zwischen Fortschritt (Modteile, Rekorde, Flugbuch …) und Einstellungen des Geräts (Ton, Steuerung, Anzeige). Ein Test sucht alle
+  Speichereinträge im Code und schlägt fehl, wenn ein neuer nicht eingeordnet ist.
+- Das bisherige Spiel hat noch keinen Eintrag, welches Spiel es ist. Es wird beim ersten Start „Spiel 1“. Sicherungen ohne Angabe gehen dorthin zurück.
+- Im Artifact sind normale Downloads gesperrt. Dafür gibt es die Freigabe `downloads`: Es erscheint ein Fenster „Save file“. Geht auch das nicht, bleibt
+  der Text zum Kopieren.
+- Bis zur Wahl des Schiffs speichert ein neues Spiel nichts. Sonst fehlte nach dem Schließen in dieser Zeit die Auswahl.
+
+**Verworfen:** alles in einem Speicherbereich mit Vorsilben je Spiel (hätte jede Lese- und Schreibstelle geändert); Einfügen, das den laufenden
+Stand ersetzt (zu leicht aus Versehen).
+
+**Gelernt:** Die Browserprüfung fand drei Fehler, die beim Lesen nicht auffielen: Löschen ohne Wirkung (falsche Kennung), ein Bild, das ein zweiter Speichervorgang wieder
+entfernte, und ein erstes Bild ohne Modulbilder, weil diese beim ersten Zeichnen noch laden.
+
+**Offen:** Spielstand über die Cloud (auf Handy und Rechner derselbe) wäre im Artifact über die Freigabe `db` möglich.
 
 ## 2026-12-28 – Spielbarer Anfang „Der Angriff auf Zhin“ (Prototyp), Bildpakete, Film-Helfer gesichert
 

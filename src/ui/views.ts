@@ -20,6 +20,7 @@ import { duelHuntView } from './duelHuntView';
 import { heavyCardBody, heavyView } from './heavyView';
 import { FIGHTER_NAME, classSpriteUrl, moduleSpriteUrl, fighterKind, shipArt, spriteName, spriteUrl, type FighterKind, type ShipArt } from '../render/shipArt';
 import { artPic, artStyle, CAREER, PANEL_HERO } from './menuArt';
+import { slotModal, slotPage, slotWelcome } from './slotView';
 import { modState } from '../minigames/mods';
 import { controlMode, lenkSetup, enemyBars, ENEMY_BAR_STEPS, sizeScale } from '../minigames/loadout';
 
@@ -98,11 +99,6 @@ import { ledgerBody, newsBody, unreadNews } from './newsView';
 
 const act = (a: string, data: Record<string, string | number> = {}) =>
   `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
-
-/** In eingebetteten Vorschauen (iframe) sind Downloads meist gesperrt – dann nur Text kopieren */
-function canDownload(): boolean {
-  try { return window.self === window.top; } catch { return false; }
-}
 
 /** Symbol für Module ohne Produkt */
 function moduleIcon(kind: string): string {
@@ -1925,17 +1921,7 @@ function morePanel(state: GameState, ui: UIState): string {
           <div class="demo-grid">${SOUND_DEMO.map(([n], i) => `<button class="btn small" data-act="sound-demo" data-i="${i}"><span class="num muted">${i + 1}</span>${esc(n)}</button>`).join('')}</div></details>` : ''}</div>`);
     }
     case 'save':
-      return page(`
-        <div class="section"><div class="box rows">
-          <div class="row">${icon('save', 20)}<div class="grow"><div class="title" style="font-weight:500">Automatisch gespeichert</div><div class="sub wrap">${esc(ui.saveStatus || 'Auf diesem Gerät')}</div></div></div>
-          ${linkRow('clock', 'Automatische Sicherungen', 'Alle 20 Minuten beim Spielen, die letzten zehn und je Tag eine – hier wiederherstellen', 'backups')}
-          ${linkRow('box', 'Spielstand sichern', 'Alles zum Mitnehmen: Spielstand, Minispiel-Rekorde, Modteile, Ausrüstung', 'export')}
-          ${linkRow('down', 'Spielstand laden', 'Gesicherten Text oder Datei einfügen', 'import-modal')}
-        </div></div>
-        ${appSection()}
-        <div class="section"><h3>Neu beginnen</h3><div class="box rows">
-          <div class="row tap" ${act('ask-newgame')}>${icon('trash', 20, 'neg')}<div class="grow"><div class="title neg" style="font-weight:500">Neues Spiel</div><div class="sub">Löscht den aktuellen Spielstand</div></div></div>
-        </div></div>`);
+      return sheet(sub.title, 'Mehr', slotPage(ui) + appSection(), { back: true });
     default:
       return page(`
         <div class="section"><h3>Daten & Quellen</h3><div class="box" style="padding:14px"><p class="small" style="margin:0 0 8px;color:var(--text-2)">Rezepte, Preisspannen, Warenvolumen und Lagerarten aus dem Community-Datensatz X4Foundations_FactoryStationsTracker. Baumaterialien, Bauzeiten und Kapazitäten der Module (auch Lager S/M/L und Schiffsfertigung) sowie Schiffsdaten (Rumpf, Ausrüstung, Schub, Frachtraum) aus crissian/x4.</p>
@@ -1963,7 +1949,7 @@ export function modalHtml(state: GameState, ui: UIState): string {
         ${prod.length ? `<div class="section" style="margin-top:14px"><h3>Produziert</h3><div class="box rows">${prod.map(([id, n]) => `<div class="row">${wareMark(id)}<div class="grow"><div class="title" style="font-weight:500">${esc(WARES[id].name)}</div></div><div class="right"><b>${fmtAmount(n)}</b></div></div>`).join('')}</div></div>` : ''}`,
         `<button class="btn primary" ${act('modal-close')}>Weiter</button>`);
     }
-    case 'welcome': return welcomeModal(ui.restoreHint, m.step ?? 0);
+    case 'welcome': return welcomeModal(ui, m.step ?? 0);
     case 'akte': return akteModal(state);
     case 'help': { const h = helpModalParts(m.topic); return modalShell(h.title, h.body, h.foot, m.topic ? 'Hilfe' : 'X4 Sektorbau'); }
     case 'chart':
@@ -2024,16 +2010,17 @@ export function modalHtml(state: GameState, ui: UIState): string {
       const alerts = allAlerts(state);
       return modalShell('Engpässe & Hinweise', alerts.length ? `<div class="box rows">${alerts.map((a) => `<div class="row tap" ${act('open-station', { id: a.station, tab: 'overview' })}>${icon('warn', 20, a.severity === 'bad' ? 'neg' : 'warn-text')}<div class="grow"><div class="sub wrap" style="color:var(--text)">${esc(a.text)}</div>${a.ware ? `<div class="sub wrap">${esc(hintFor(state, stationById(state, a.station)!, a.ware))}</div>` : ''}</div>${icon('chev', 20, 'chev')}</div>`).join('')}</div>` : '<div class="empty">Alles läuft. Keine Engpässe.</div>', `<button class="btn" ${act('modal-close')}>Schließen</button>`);
     }
-    case 'export': return modalShell('Spielstand sichern', `<p class="lead">Kopiere diesen Text und bewahre ihn auf. Mit „Spielstand laden“ kannst du ihn später wieder einfügen.</p><textarea id="exportText" readonly>${esc(m.text ?? JSON.stringify(state))}</textarea><p class="small muted" id="copyStatus"></p>`, `<button class="btn" ${act('modal-close')}>Schließen</button>${canDownload() ? `<button class="btn" ${act('download-export')}>${icon('save', 18)}Als Datei</button>` : ''}<button class="btn primary" ${act('copy-export')}>Kopieren</button>`);
+    case 'export': return modalShell('Spielstand als Text', `<p class="lead">${m.noFile ? 'Hier lässt sich keine Datei speichern. ' : ''}Kopiere den ganzen Text und bewahre ihn auf, zum Beispiel in einer Notiz oder E-Mail. Zum Laden fügst du ihn hier unter „Text einfügen“ wieder ein.</p><textarea id="exportText" readonly>${esc(m.text ?? JSON.stringify(state))}</textarea><p class="small muted" id="copyStatus"></p>`, `<button class="btn" ${act('import-modal')}>Text einfügen</button><button class="btn primary" ${act('copy-export')}>Kopieren</button>`);
+    case 'slots': case 'slot': case 'slotNew': case 'slotFound': return slotModal(m, ui, modalShell);
     case 'backups': {
       const when = (t: number): string => new Date(t).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
       const list = m.list;
       const pick = list?.find((b) => b.id === m.confirm);
       if (pick) return modalShell('Sicherung laden?', `<p class="lead">Spielstand vom ${esc(when(pick.created))} laden?</p><div class="box rows"><div class="row">${icon('clock', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(pick.label || 'Sicherung')}</div><div class="sub">${esc(when(pick.created))}</div></div></div></div><p class="small muted">Dein jetziger Stand wird vorher selbst gesichert – du kannst also jederzeit zurück.</p>`, `<button class="btn" ${act('backups')}>Zurück</button><button class="btn primary" ${act('backup-restore', { id: String(pick.id) })}>Laden</button>`);
       const rows = !list ? '<p class="small muted">Lade …</p>' : list.length ? `<div class="box rows">${list.map((b) => `<div class="row tap" ${act('backup-pick', { id: String(b.id) })}>${icon('clock', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(when(b.created))}</div><div class="sub wrap">${esc(b.label || 'Sicherung')}</div></div>${icon('chev', 20, 'chev')}</div>`).join('')}</div>` : '<p class="small muted">Noch keine Sicherung – die erste entsteht beim Spielen nach wenigen Minuten.</p>';
-      return modalShell('Automatische Sicherungen', `<p class="lead">Beim Spielen wird alle 20 Minuten gesichert, dazu bei jedem Start. Es bleiben die letzten zehn und für die vergangenen zwei Wochen je Tag eine.</p>${m.note ? `<p class="small good">${esc(m.note)}</p>` : ''}${rows}<p class="small muted">Die Sicherungen liegen im Speicher dieses Browsers. Für ein anderes Gerät oder zur Sicherheit: „Spielstand sichern“ als Datei.</p>`, `<button class="btn" ${act('modal-close')}>Schließen</button><button class="btn primary" ${act('backup-now')}>Jetzt sichern</button>`);
+      return modalShell('Automatische Sicherungen', `<p class="lead">Beim Spielen wird alle 20 Minuten gesichert, dazu bei jedem Start. Es bleiben die letzten zehn und für die vergangenen zwei Wochen je Tag eine.</p>${m.note ? `<p class="small good">${esc(m.note)}</p>` : ''}${rows}<p class="small muted">Die Sicherungen liegen im Speicher dieses Browsers. Für ein anderes Gerät oder zur Sicherheit: „Datei sichern“ auf der Seite Spielstand.</p>`, `<button class="btn" ${act('modal-close')}>Schließen</button><button class="btn primary" ${act('backup-now')}>Jetzt sichern</button>`);
     }
-    case 'import': return modalShell('Spielstand laden', `<p class="lead">Füge einen gesicherten Spielstand ein. Der aktuelle Stand wird ersetzt – vorher aber automatisch gesichert.</p><label class="btn block file-btn">${icon('save', 18)}Datei wählen …<input type="file" id="importFile" accept=".json,.txt,application/json,text/plain" data-change="import-file" hidden></label><textarea id="importText" placeholder="{&quot;version&quot;:1, …}"></textarea>${m.error ? `<p class="small neg">${esc(m.error)}</p>` : ''}`, `<button class="btn" ${act('modal-close')}>Abbrechen</button><button class="btn primary" ${act('import-do')}>Laden</button>`);
+    case 'import': return modalShell('Text einfügen', `<p class="lead">Füge hier den Text eines gesicherten Spielstands ein. Er kommt als eigenes Spiel dazu, nichts wird ersetzt.</p><textarea id="importText" placeholder="{&quot;format&quot;:&quot;x4-sektorbau-sicherung&quot;, …}"></textarea>${m.error ? `<p class="small neg">${esc(m.error)}</p>` : ''}`, `<button class="btn" ${act('modal-close')}>Abbrechen</button><button class="btn primary" ${act('import-do')}>Laden</button>`);
     case 'home': {
       const s = state.ships.find((x) => x.id === m.ship);
       return modalShell('Heimatstation wählen', `<div class="box rows"><div class="row tap" ${act('set-home', { id: m.ship, st: '' })}>${icon('fleet', 20)}<div class="grow"><div class="title">Keiner Station (frei)</div><div class="sub wrap">Sektorbefehle, Handelsrouten und Einzelaufträge</div></div>${s && !s.home ? icon('check', 20, 'pos') : ''}</div>${state.stations.map((st) => `<div class="row tap" ${act('set-home', { id: m.ship, st: st.id })}>${icon('station', 20)}<div class="grow"><div class="title">${esc(st.name)}</div><div class="sub">${esc(sector(st.sector).name)}</div></div>${s?.home === st.id ? icon('check', 20, 'pos') : ''}</div>`).join('')}</div>`, `<button class="btn" ${act('modal-close')}>Abbrechen</button>`);
@@ -2275,8 +2262,9 @@ const WELCOME_CORE: { icon: string; title: string; text: string; img: string; po
   { icon: 'target', title: 'Der Kampagne folgen', text: 'Unten auf der Karte steht dein nächstes Ziel. Hinweise zeigen dir die ersten Handgriffe.', img: PANEL_HERO.missions.src, pos: PANEL_HERO.missions.pos },
 ];
 
-function welcomeModal(hint?: UIState['restoreHint'], step = 0): string {
-  const restore = hint ? `<div class="box rows wl-restore"><div class="row tap" ${act('backup-restore', { id: String(hint.id) })}>${icon('clock', 20)}<div class="grow"><div class="title" style="font-weight:500">Gesicherten Spielstand laden</div><div class="sub wrap">${esc(hint.label || 'Sicherung')} · ${esc(new Date(hint.created).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</div></div>${icon('chev', 20, 'chev')}</div></div>` : '';
+function welcomeModal(ui: UIState, step = 0): string {
+  const hint = ui.restoreHint, others = slotWelcome(ui);
+  const restore = others ? others : hint ? `<div class="box rows wl-restore"><div class="row tap" ${act('backup-restore', { id: String(hint.id) })}>${icon('clock', 20)}<div class="grow"><div class="title" style="font-weight:500">Gesicherten Spielstand laden</div><div class="sub wrap">${esc(hint.label || 'Sicherung')} · ${esc(new Date(hint.created).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</div></div>${icon('chev', 20, 'chev')}</div></div>` : '';
   const embers = `<div class="welcome-embers">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37 + 11) % 96}%;animation-delay:${((i * 0.71) % 6).toFixed(2)}s;animation-duration:${(5 + (i % 4) * 0.8).toFixed(1)}s;--dx:${((i % 5) - 2) * 14}px"></i>`).join('')}</div>`;
   const dots = `<div class="wl-dots" aria-label="Schritt ${step + 1} von 3">${[0, 1, 2].map((i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</div>`;
   const foot = (back: string, next: string, delay: number) => `<div class="modal-foot wl-foot">${back}${dots}${next ? `<button class="btn primary wl-next" style="--d:${delay}s" ${act('welcome-step', { step: step + 1 })}>${next} ${icon('chev', 18)}</button>` : '<span></span>'}</div>`;
@@ -2295,7 +2283,7 @@ function welcomeModal(hint?: UIState['restoreHint'], step = 0): string {
   }
   return `<div class="modal welcome wl-2" role="dialog" aria-modal="true" aria-label="Wähle deinen Start">
     <div class="welcome-hero art pick" style="--hero:url(${CAREER.hero})">${embers}<div class="wl-eyebrow">Hangar Zhin</div><div class="logo">Wähle deinen <em>Start</em></div></div>
-    <div class="sheet-body">${restore}${hint ? '<div class="small muted" style="margin:0 0 8px">Oder neu anfangen:</div>' : ''}
+    <div class="sheet-body">${restore}${restore ? '<div class="small muted" style="margin:0 0 8px">Oder neu anfangen:</div>' : ''}
       <div class="start-pick">
         <button class="start-card miner" ${act('start-game', { kind: 'mining' })}><span class="start-img" style="background-image:url(${CAREER.mining})"><em>${icon('miner', 16)}Bergbau</em></span><span class="start-txt"><b>Loslegen mit Bergbau</b><span>Tuatara-Miner (S) · 5.000 Cr</span><small>Erz oder Silizium fördern und damit einen Wirtschaftszweig voranbringen.</small></span></button>
         <button class="start-card trader" ${act('start-game', { kind: 'trading' })}><span class="start-img" style="background-image:url(${CAREER.trading})"><em>${icon('trader', 16)}Handel</em></span><span class="start-txt"><b>Loslegen mit Handel</b><span>2 Tuatara-Transporter (S) · 30.000 Cr</span><small>Feste Routen, Lieferaufträge und gute Gelegenheiten – je aktiver, desto mehr.</small></span></button>

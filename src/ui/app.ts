@@ -28,7 +28,7 @@ import { acceptContract } from '../engine/contracts';
 import { defaultTradeRule } from '../engine/economy';
 import { fieldById, stationById } from '../engine/logistics';
 import { catchUp, step } from '../engine/sim';
-import { deserialize, loadLocal, newGame, newShip, saveLocal, clearLocal, serialize, SAVE_KEY } from '../engine/state';
+import { loadLocal, newGame, newShip, saveLocal, clearLocal, serialize, SAVE_KEY } from '../engine/state';
 import { SaveGuard } from './saveGuard';
 import { claimMission } from '../engine/story';
 import type { CombatOrder, RestAction, GameState, LogLink, Ship, TradeEndpoint } from '../engine/types';
@@ -56,7 +56,10 @@ import { cineActive, cineAfterDraw, cineInit, cineStart, cineStop, cineTick } fr
 import { hideMapFx } from '../render/effects';
 import { litEnabled, setLitEnabled } from '../render/litBake';
 import { initCamPanel } from '../minigames/camPanel';
-import { applyBackup, autoBackup, collect, getBackup, listBackups, parseBackup, saveBackup } from './backup';
+import { autoBackup, collect, getBackup, listBackups, saveBackup } from './backup';
+import * as SL from './slots';
+import { initSaveFile, saveFile } from './saveFile';
+import { sectorLayers } from '../render/bgImages';
 import { dailyOpts, minigameBack, minigameOpen, openMinigame, preloadMinigames, setMinigameFeedback, type MiniKind, type MiniOpts } from '../minigames/host';
 import { today, unlocked } from '../minigames/records';
 import { flight, logFlight } from '../minigames/logbook';
@@ -104,7 +107,7 @@ import { deploySatellite } from '../engine/intel';
 import { buyMineRight } from '../engine/mineRights';
 import { startFieldStep } from '../engine/fieldUp';
 import { saleOffers } from '../engine/sales';
-import { SPEEDS, saveBgMode, saveIconStyle, saveLayers, saveLabelDensity, saveMotionSetting, savePlan, ui, type Modal, type Panel, type PanelType } from './uistate';
+import { SPEEDS, saveBgMode, saveIconStyle, saveLayers, saveLabelDensity, saveMotionSetting, savePlan, ui, type Panel, type PanelType } from './uistate';
 import { computePlan, producible } from '../engine/planner';
 import { activePlan, buildOrder, planMissing, diagramBounds, diagramEditor, nodePositions } from './plannerView';
 import { editorBusy, fitView, initDiagramEditor } from './diagramEditor';
@@ -148,10 +151,13 @@ export function start(): void {
   const loaded = loadLocal();
   // diese Seite speichert ab jetzt; wird das Spiel anderswo neu geöffnet, hört sie damit auf
   try { guard = new SaveGuard(localStorage); guard.claim(() => { ui.modal = { type: 'superseded' }; refresh(); }); } catch { guard = null; }
+  try { ui.slot = SL.readIdent(localStorage); } catch { ui.slot = null; }
   if (loaded) {
     state = loaded;
+    // Spiel aus der Zeit vor den Spielständen: bekommt den ersten Platz
+    if (!ui.slot) { ui.slot = { id: SL.FIRST_ID, name: 'Spiel 1', created: state.savedAt || Date.now() }; SL.writeIdent(localStorage, ui.slot); }
     // Sicherung beim Start, noch vor dem Nachholen der Abwesenheit (schützt auch vor Fehlern einer neuen Version)
-    void autoBackup(localStorage, backupLabel(loaded), 60 * 60e3);
+    void autoBackup(localStorage, fullLabel(), 60 * 60e3);
     const away = Math.min(8 * 3600, Math.max(0, (Date.now() - state.savedAt) / 1000));
     if (away > 90) {
       const report = catchUp(state, away);
@@ -160,8 +166,9 @@ export function start(): void {
   } else {
     state = newGame(undefined, 'mining');
     ui.modal = { type: 'welcome', step: welcomeFirstStep() };
-    // Spielstand fehlt (gelöscht oder vom Browser entfernt), aber es gibt eine automatische Sicherung: anbieten
-    void listBackups().then((l) => { if (l[0] && ui.modal?.type === 'welcome') { ui.restoreHint = l[0]; refresh(); } });
+    ui.fresh = true;
+    // Andere Spielstände anbieten. Gibt es keine, fehlt der Spielstand vielleicht (vom Browser entfernt): dann die letzte Sicherung
+    void loadSlots().then(async () => { if (ui.slots?.length) return; const l = await listBackups(); if (l[0] && ui.fresh) { ui.restoreHint = l[0]; refresh(); } });
   }
   ui.sector = state.stations[0]?.sector ?? 'zhin';
   lastCredits = state.credits;
@@ -267,6 +274,7 @@ export function start(): void {
   }
   // Feedback auch aus dem Pausenmenü der Minispiele
   setMinigameFeedback((context, cv) => openFeedback({ context, canvas: cv, summary: backupLabel(state), save: () => JSON.stringify(collect(localStorage, backupLabel(state))) }));
+  initSaveFile();
   // als App installierbar und offline spielbar (nur unter eigener Adresse)
   initInstall(() => refresh());
   // Minispiele im Hintergrund nachladen, sobald die Karte steht (der Start selbst bleibt schlank)
@@ -507,21 +515,172 @@ function backupLabel(s: GameState): string {
   return `Tag ${Math.floor(s.time / 86400) + 1} · ${fmtCr(s.credits)} · Kapitel ${(s.story?.index ?? 0) + 1}`;
 }
 
-/** Alles durch eine Sicherung ersetzen; der jetzige Stand wird vorher selbst gesichert, dann startet das Spiel neu */
-async function replaceAll(b: import('./backup').BackupData): Promise<void> {
-  // nur einen echten Spielstand vorher sichern (nicht das frische Spiel hinter dem Willkommensdialog)
-  if (ui.modal?.type !== 'welcome') { save(); await saveBackup(collect(localStorage, 'Vor dem Laden · ' + backupLabel(state))); }
+/** Sicherungen nennen auch das Spiel, zu dem sie gehören */
+const fullLabel = (): string => `${ui.slot ? ui.slot.name + ' · ' : ''}${backupLabel(state)}`;
+
+// ---------- Spielstände ----------
+
+const bigStation = () => [...state.stations].sort((a, b) => b.modules.length - a.modules.length)[0];
+/** Bild für die Liste: die größte Station vor dem Himmel ihres Sektors */
+function slotPic(): string | undefined {
+  const st = bigStation();
+  const sky = st && sectorLayers(st.sector);
+  if (!st || sky === null) return undefined;
+  try {
+    const c = document.createElement('canvas'), g = c.getContext('2d')!;
+    c.width = 1280; c.height = 720;
+    g.imageSmoothingQuality = 'high';
+    g.fillStyle = '#050b14'; g.fillRect(0, 0, 1280, 720);
+    if (sky) { const k = Math.max(1280 / sky.w, 720 / sky.h); for (const l of [sky.base, sky.stars]) g.drawImage(l, 640 - (sky.w * k) / 2, 360 - (sky.h * k) / 2, sky.w * k, sky.h * k); }
+    // Himmel abdunkeln, damit die Station davor steht
+    g.fillStyle = 'rgba(5, 11, 20, 0.42)'; g.fillRect(0, 0, 1280, 720);
+    // etwas nach rechts: links unten stehen Name und Fortschritt
+    g.translate(190, 0);
+    renderer.drawPortrait(g, st, 1280, 660, cam, performance.now(), 0.05);
+    return c.toDataURL('image/jpeg', 0.92);
+  } catch { return undefined; }
+}
+
+let lastPark = 0;
+/** laufendes Spiel auf seinen Platz in der Liste schreiben, nebenbei ohne neues Bild. false: hat nicht geklappt, dann darf nichts ersetzt werden */
+async function park(pic = true): Promise<boolean> {
+  if (ui.fresh || !ui.slot) return true;
+  if (guard && !guard.mayWrite()) return false;
+  lastPark = Date.now();
+  const keys = SL.progressOf(localStorage);
+  keys[SAVE_KEY] = serialize(state);
+  keys[SL.SLOT_KEY] = JSON.stringify(ui.slot);
+  return SL.putSlot({ ...ui.slot, saved: Date.now(), info: SL.infoOf(state), pic: pic ? slotPic() : undefined, keys });
+}
+
+async function loadSlots(): Promise<void> {
+  if (!(await SL.slotsAvailable())) { ui.slotsOff = true; refresh(); return; }
+  ui.slots = await SL.listSlots();
+  refresh();
+}
+/** Seite „Spielstand“ geöffnet: laufendes Spiel mit frischem Bild eintragen und die Liste zeigen */
+let picDone = false;
+async function openSlots(): Promise<void> {
+  save();
+  // lädt der Himmel des Sektors noch, erst ohne neues Bild zeigen und das Bild gleich nachreichen
+  const st = bigStation(), sky = (): boolean => !st || sectorLayers(st.sector) !== null, now = sky();
+  await park(now);
+  await loadSlots();
+  if (now && picDone) return;
+  const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  for (let i = 0; i < 60 && slotsOpen && !sky(); i++) await wait(200);
+  if (slotsOpen && (await park())) await loadSlots();
+  // Beim ersten Mal lädt das Zeichnen erst die Bilder der Module: kurz darauf noch einmal, dann stehen sie im Bild
+  await wait(1800);
+  if (slotsOpen && (await park())) { picDone = true; await loadSlots(); }
+}
+
+/** Fortschritt austauschen und die Seite neu laden (Rekorde, Ausrüstung und Flugbuch liegen im Speicher der Module) */
+function swapTo(keys: Record<string, string>): void {
   // ab hier nicht mehr speichern – sonst schriebe das Verlassen der Seite den alten Stand wieder zurück
   leaving = true;
-  try {
-    applyBackup(localStorage, b);
-  } catch {
+  try { SL.applyProgress(localStorage, keys); } catch {
     leaving = false;
-    toast('Laden auf diesem Gerät nicht möglich (Speicher voll?).', 'warn');
+    toast('Der Speicher dieses Browsers ist voll. Es wurde nichts verändert.', 'warn');
     return;
   }
-  // Rekorde, Ausrüstung und Einstellungen liegen im Speicher der Module: neu laden statt einzeln nachziehen
   location.reload();
+}
+
+/** Vor dem Wechseln: laufendes Spiel sicher ablegen. Klappt das nicht, bleibt alles, wie es ist */
+async function parkOrStop(): Promise<boolean> {
+  save();
+  if (await park()) return true;
+  toast('Dein jetziges Spiel ließ sich nicht speichern. Deshalb wurde nichts gewechselt.', 'bad');
+  return false;
+}
+
+async function playSlot(id: string): Promise<void> {
+  if (!ui.fresh && id === ui.slot?.id) { ui.modal = null; refresh(); return; }
+  const q = await SL.getSlot(id);
+  if (!q) { toast('Diesen Spielstand gibt es nicht mehr.', 'warn'); await loadSlots(); return; }
+  if (await parkOrStop()) swapTo(q.keys);
+}
+
+async function newSlot(name: string): Promise<void> {
+  if (!(await parkOrStop())) return;
+  const now = Date.now(), names = (await SL.listSlots()).map((s) => s.name);
+  swapTo({ [SL.SLOT_KEY]: JSON.stringify({ id: SL.newId(now), name: SL.freeName(name || SL.nextName(names), names), created: now }) });
+}
+
+/** Zeile unter den Knöpfen, dort wo gerade getippt wurde */
+function slotSay(note: string): void {
+  if (ui.modal?.type === 'slot') ui.modal = { ...ui.modal, note }; else ui.slotNote = note;
+  refresh();
+}
+
+/** Speicherdatei eines Spiels; ohne id das laufende (auch wenn der Browser keine Liste erlaubt) */
+async function slotToFile(id: string): Promise<void> {
+  const running = !id || id === ui.slot?.id;
+  if (running) save();
+  const q: SL.Slot | null = running
+    ? { ...(ui.slot ?? { id: '', name: 'Spiel', created: Date.now() }), saved: Date.now(), info: SL.infoOf(state), pic: slotPic(), keys: { ...SL.progressOf(localStorage), [SAVE_KEY]: serialize(state) } }
+    : await SL.getSlot(id);
+  if (!q) return;
+  const label = `${q.name} · Tag ${q.info.day} · ${fmtCr(q.info.credits)} · Kapitel ${q.info.chapter}`, name = SL.fileName(q);
+  const r = await saveFile(name, SL.fileText(q, SL.deviceOf(localStorage), label));
+  if (r === 'ok') slotSay(`Gesichert als „${name}“. Die Datei liegt bei deinen Downloads.`);
+  else if (r === 'abgelehnt') slotSay('Abgebrochen, es wurde keine Datei gespeichert.');
+  else if (running) { ui.modal = { type: 'export', text: SL.fileText({ ...q, pic: undefined }, SL.deviceOf(localStorage), label), noFile: true }; refresh(); }
+  else slotSay('Dateien lassen sich hier nicht speichern. Spiele diesen Stand kurz weiter und nutze dann „Spielstand als Text“.');
+}
+
+/** Datei oder eingefügten Text prüfen und zeigen, was darin steckt */
+async function slotFromText(text: string, fail: (msg: string) => void): Promise<void> {
+  const slot = SL.readFile(text, (await SL.listSlots()).map((s) => s.name));
+  if (!slot) { fail('Darin steckt kein Spielstand von X4 Sektorbau.'); return; }
+  ui.modal = { type: 'slotFound', slot };
+  refresh();
+}
+async function addSlot(slot: SL.Slot, play: boolean): Promise<void> {
+  // ohne Liste (privates Fenster) ersetzt der gefundene Stand das laufende Spiel; auf einem neuen Gerät kommen die Einstellungen mit
+  if (ui.slotsOff) { swapTo(slot.keys); return; }
+  const keys = Object.fromEntries(Object.entries(slot.keys).filter(([k]) => ui.fresh || !SL.DEVICE_KEYS.includes(k)));
+  if (!(await SL.putSlot({ ...slot, keys }))) { toast('Der Spielstand ließ sich nicht ablegen (Speicher voll?).', 'bad'); return; }
+  if (play) { await playSlot(slot.id); return; }
+  ui.modal = null;
+  ui.slotNote = `„${slot.name}“ ist jetzt in deiner Liste.`;
+  await loadSlots();
+}
+async function copySlot(): Promise<void> {
+  if (!ui.slot || !(await parkOrStop())) return;
+  const q = await SL.getSlot(ui.slot.id), names = (await SL.listSlots()).map((s) => s.name);
+  if (!q) return;
+  const ident = { id: SL.newId(), name: SL.freeName(`${q.name} – Tag ${q.info.day}`, names), created: q.created };
+  const ok = await SL.putSlot({ ...q, ...ident, keys: { ...q.keys, [SL.SLOT_KEY]: JSON.stringify(ident) } });
+  await loadSlots();
+  slotSay(ok ? `Kopie „${ident.name}“ angelegt. Du spielst in „${q.name}“ weiter.` : 'Die Kopie ließ sich nicht anlegen (Speicher voll?).');
+}
+async function nameSlot(id: string, name: string): Promise<void> {
+  const n = name.trim().slice(0, 40);
+  if (!n) return;
+  if (id === ui.slot?.id) { ui.slot = { ...ui.slot, name: n }; SL.writeIdent(localStorage, ui.slot); }
+  await SL.renameSlot(id, n);
+  await loadSlots();
+}
+
+/** Zu einer Sicherung zurück: Sie ersetzt den Stand des Spiels, zu dem sie gehört. Was gerade läuft, wird vorher gesichert */
+async function replaceAll(b: import('./backup').BackupData): Promise<void> {
+  if (!b.keys[SAVE_KEY]) { toast('In dieser Sicherung fehlt der Spielstand.', 'warn'); return; }
+  // Sicherungen aus der Zeit vor den Spielständen gehören zum ersten Spiel
+  const to = SL.identOf(b.keys) ?? { id: SL.FIRST_ID, name: 'Spiel 1', created: b.created };
+  if (!ui.fresh) {
+    save();
+    await saveBackup(collect(localStorage, 'Vor dem Laden · ' + fullLabel()));
+    if (!(await SL.slotsAvailable())) to.id = ui.slot?.id ?? to.id; else if (!(await parkOrStop())) return;
+  }
+  const old = await SL.getSlot(to.id);
+  if (old) {
+    to.name = old.name;
+    // gehört die Sicherung zu einem anderen Spiel, auch dessen letzten Stand vorher aufheben
+    if (to.id !== ui.slot?.id || ui.fresh) await saveBackup({ format: b.format, version: 1, created: Date.now(), label: `Vor dem Laden · ${old.name} · Tag ${old.info.day} · ${fmtCr(old.info.credits)} · Kapitel ${old.info.chapter}`, keys: old.keys });
+  }
+  swapTo({ ...b.keys, [SL.SLOT_KEY]: JSON.stringify(to) });
 }
 
 async function restoreBackup(id: number): Promise<void> {
@@ -533,20 +692,25 @@ async function restoreBackup(id: number): Promise<void> {
 let leaving = false;
 
 function save(): void {
-  if (!state || leaving) return;
+  // noch kein Spiel begonnen (Willkommen, Prolog): nichts speichern, sonst fehlte beim nächsten Start die Wahl des Schiffs
+  if (!state || leaving || ui.fresh) return;
   clearTimeout(saveSoon);
   // eine neuere Instanz hat übernommen: deren Stand nicht mit dem älteren von hier überschreiben
   if (guard && !guard.mayWrite()) return;
   const ok = saveLocal(state);
-  if (ok) void autoBackup(localStorage, backupLabel(state), 20 * 60e3);
+  if (ok) {
+    void autoBackup(localStorage, fullLabel(), 20 * 60e3);
+    if (Date.now() - lastPark > 3 * 60e3 && !minigameOpen()) void park(false);
+  }
   else {
     // Speichern gescheitert (meist Speicher voll): sofort eine Notsicherung mit dem aktuellen Stand und deutlich warnen
-    const snap = collect(localStorage, 'Notsicherung · ' + backupLabel(state));
+    const snap = collect(localStorage, 'Notsicherung · ' + fullLabel());
     snap.keys[SAVE_KEY] = serialize(state);
     void saveBackup(snap);
-    if (Date.now() - saveWarned > 60e3) { saveWarned = Date.now(); toast('Speichern fehlgeschlagen – Notsicherung angelegt. Unter Menü → Spielstand sichern.', 'bad'); }
+    if (Date.now() - saveWarned > 60e3) { saveWarned = Date.now(); toast('Speichern fehlgeschlagen – Notsicherung angelegt. Bitte unter „Mehr → Spielstand“ eine Datei sichern.', 'bad'); }
   }
-  ui.saveStatus = ok ? 'Zuletzt gespeichert ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Speichern auf diesem Gerät nicht möglich – nutze „Spielstand sichern“.';
+  ui.saveBad = !ok;
+  ui.saveStatus = ok ? `Speichert von selbst, zuletzt um ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : 'Speichern klappt auf diesem Gerät nicht. Sichere dein Spiel als Datei.';
 }
 
 /** Kurz nach einer Handlung speichern (mehrere schnelle Handlungen ergeben eine Speicherung) */
@@ -557,9 +721,13 @@ function requestSave(): void {
 
 // ---------- Oberfläche ----------
 
+/** Seite „Spielstand“ war beim letzten Zeichnen offen (beim Öffnen wird die Liste neu geholt) */
+let slotsOpen = false;
+
 function renderUI(): void {
   // eine neuere Instanz speichert: dieser Hinweis bleibt stehen, bis neu geladen wird
   if (guard?.superseded && ui.modal?.type !== 'superseded') ui.modal = { type: 'superseded' };
+  { const on = ui.panel?.type === 'more' && ui.panel.tab === 'save'; if (on && !slotsOpen) void openSlots(); if (!on) ui.slotNote = undefined; slotsOpen = on; }
   morph($('hud'), hudHtml(state, ui, creditFlash, shownCredits));
   morph($('nav'), navHtml(state, ui));
   // Befehlsebene: Gruppe nur aus vorhandenen, einsatzfähigen Kampfschiffen
@@ -1049,6 +1217,8 @@ let lastMg: Extract<NonNullable<typeof ui.modal>, { type: 'minigames' | 'mgGame'
 /** aus der Einsatzzentrale geöffnet: Schließen führt zurück in den Raum statt auf die Karte */
 let zBack = false;
 function toZentrale(): typeof ui.modal {
+  // noch kein Spiel begonnen: zurück zum Willkommen
+  if (ui.fresh) return { type: 'welcome', step: prologKills !== null ? 1 : welcomeFirstStep() };
   if (zBack && ui.modal && ui.modal.type !== 'zentrale') return { type: 'zentrale' };
   zBack = false;
   return null;
@@ -2011,7 +2181,22 @@ function onClick(e: MouseEvent): void {
         if (sh) ask(`${sh.name} verkaufen?`, `Die Werft zahlt ${fmtCr(SHIP_MAP[sh.cls].price * 0.6)} (60 % des Neupreises). Ladung an Bord geht verloren.`, 'sell-ship', { id: sh.id }, 'Verkaufen', true);
         break;
       }
-      case 'ask-newgame': ask('Neues Spiel beginnen?', 'Der aktuelle Spielstand wird gelöscht. Sichere ihn vorher unter „Spielstand sichern“, wenn du ihn behalten möchtest.', 'newgame', {}, 'Neu beginnen', true); break;
+      case 'ask-newgame':
+        if (ui.slotsOff) ask('Neues Spiel beginnen?', 'Dieser Browser erlaubt nur einen Spielstand. Dein jetziges Spiel wird dabei gelöscht. Sichere es vorher als Datei, wenn du es behalten möchtest.', 'newgame', {}, 'Neu beginnen', true);
+        else { ui.modal = { type: 'slotNew', name: SL.nextName((ui.slots ?? []).map((q) => q.name)) }; refresh(); }
+        break;
+      case 'slots': ui.modal = { type: 'slots' }; refresh(); break;
+      case 'slot-open': ui.modal = { type: 'slot', id: d.id! }; refresh(); break;
+      case 'slot-play': void playSlot(d.id!); break;
+      case 'slot-new': void newSlot((document.getElementById('slotName') as HTMLInputElement | null)?.value ?? ''); break;
+      case 'slot-copy': void copySlot(); break;
+      case 'slot-file': void slotToFile(d.id ?? ''); break;
+      case 'slot-add': if (ui.modal?.type === 'slotFound') void addSlot(ui.modal.slot, !!d.play); break;
+      case 'slot-ask-drop': {
+        const q = ui.slots?.find((x) => x.id === d.id);
+        if (q) ask(`„${q.name}“ löschen?`, `Tag ${q.info.day}, ${fmtCr(q.info.credits)}, Kapitel ${q.info.chapter}. Der Spielstand verschwindet von diesem Gerät. Eine Speicherdatei, die du davon gesichert hast, bleibt.`, 'slot-drop', { id: q.id }, 'Löschen', true);
+        break;
+      }
       case 'confirm': {
         const m = ui.modal;
         if (m?.type !== 'confirm') break;
@@ -2123,7 +2308,7 @@ function onClick(e: MouseEvent): void {
       }
       case 'market-sector': ui.marketSector = d.id!; refresh(); break;
       case 'market-group': ui.marketGroup = d.g!; refresh(); break;
-      case 'export': save(); ui.modal = { type: 'export', text: JSON.stringify(collect(localStorage, backupLabel(state))) }; refresh(); break;
+      case 'export': save(); ui.modal = { type: 'export', text: JSON.stringify(collect(localStorage, fullLabel())) }; refresh(); break;
       case 'backups':
         ui.modal = { type: 'backups', note: ui.modal?.type === 'backups' ? ui.modal.note : undefined };
         refresh();
@@ -2131,7 +2316,7 @@ function onClick(e: MouseEvent): void {
         break;
       case 'backup-now':
         save();
-        void saveBackup(collect(localStorage, 'Von Hand · ' + backupLabel(state))).then((ok) => listBackups().then((list) => { if (ui.modal?.type === 'backups') { ui.modal = { type: 'backups', list, note: ok ? 'Gesichert.' : 'Sichern auf diesem Gerät nicht möglich.' }; refresh(); } }));
+        void saveBackup(collect(localStorage, 'Von Hand · ' + fullLabel())).then((ok) => listBackups().then((list) => { if (ui.modal?.type === 'backups') { ui.modal = { type: 'backups', list, note: ok ? 'Gesichert.' : 'Sichern auf diesem Gerät nicht möglich.' }; refresh(); } }));
         break;
       case 'backup-pick': if (ui.modal?.type === 'backups') { ui.modal = { ...ui.modal, confirm: Number(d.id) }; refresh(); } break;
       case 'backup-restore': void restoreBackup(Number(d.id)); break;
@@ -2157,46 +2342,10 @@ function onClick(e: MouseEvent): void {
         if (!navigator.clipboard) { t.select(); if (status) status.textContent = 'Text markiert – jetzt kopieren.'; }
         break;
       }
-      case 'download-export': {
-        save();
-        const blob = new Blob([JSON.stringify(collect(localStorage, backupLabel(state)))], { type: 'application/json' });
-        const a = document.createElement('a');
-        const day = Math.floor(state.time / 86400) + 1;
-        a.href = URL.createObjectURL(blob);
-        a.download = `x4-sektorbau-sicherung-tag${day}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-        const status = document.getElementById('copyStatus');
-        if (status) status.textContent = 'Datei gespeichert (Downloads).';
-        break;
-      }
       case 'import-modal': ui.modal = { type: 'import' }; refresh(); break;
-      case 'import-do': {
-        const t = (document.getElementById('importText') as HTMLTextAreaElement | null)?.value ?? '';
-        // vollständige Sicherung (Spielstand, Rekorde, Ausrüstung …): alles zurückschreiben und neu starten
-        const full = parseBackup(t.trim());
-        if (full) {
-          if (!Object.keys(full.keys).some((k) => k === SAVE_KEY)) { ui.modal = { type: 'import', error: 'In dieser Sicherung fehlt der Spielstand.' } as Modal; refresh(); break; }
-          void replaceAll(full);
-          break;
-        }
-        try {
-          state = deserialize(t.trim());
-          ui.modal = null;
-          ui.panel = null;
-          ui.selection = null;
-          ui.sector = state.stations[0]?.sector ?? 'zhin';
-          fitSector();
-          save();
-          toast('Spielstand geladen.', 'good');
-        } catch {
-          ui.modal = { type: 'import', error: 'Das ist kein gültiger Spielstand.' } as Modal;
-        }
-        refresh();
+      case 'import-do':
+        void slotFromText((document.getElementById('importText') as HTMLTextAreaElement | null)?.value ?? '', (error) => { ui.modal = { type: 'import', error }; refresh(); });
         break;
-      }
     }
   }
 
@@ -2223,6 +2372,11 @@ function onClick(e: MouseEvent): void {
         setTimeout(() => fx.remove(), 1700);
         sfx.launch();
         clearLocal();
+        ui.fresh = false;
+        ui.restoreHint = null;
+        if (!ui.slot) { const names = (ui.slots ?? []).map((q) => q.name); ui.slot = { id: SL.newId(), name: SL.nextName(names), created: Date.now() }; }
+        SL.writeIdent(localStorage, ui.slot);
+        lastPark = 0;
         state = newGame(undefined, d.kind === 'trading' ? 'trading' : 'mining');
         if (prologKills !== null) { state.prolog = { kills: prologKills }; prologKills = null; }
         ui.panel = null;
@@ -2235,8 +2389,11 @@ function onClick(e: MouseEvent): void {
         refresh();
         break;
       }
+      case 'slot-drop': void SL.dropSlot(args.id).then((ok) => { ui.slotNote = ok ? 'Spielstand gelöscht.' : 'Löschen hat nicht geklappt.'; return loadSlots(); }); refresh(); break;
+      // nur wo der Browser keine Liste von Spielständen erlaubt
       case 'newgame': {
         clearLocal();
+        ui.fresh = true;
         state = newGame(undefined, 'mining');
         ui.panel = null;
         ui.selection = null;
@@ -2244,7 +2401,6 @@ function onClick(e: MouseEvent): void {
         ui.view = 'sector';
         ui.modal = { type: 'welcome', step: welcomeFirstStep() };
         fitSector();
-        save();
         refresh();
         break;
       }
@@ -2406,12 +2562,14 @@ function onChange(e: Event): void {
     refresh();
     return;
   }
-  if (field === 'import-file') {
-    const f = (el as unknown as HTMLInputElement).files?.[0];
-    const t = document.getElementById('importText') as HTMLTextAreaElement | null;
-    if (f && t) f.text().then((txt) => { t.value = txt; });
+  if (field === 'slot-file') {
+    const inp = el as unknown as HTMLInputElement, f = inp.files?.[0];
+    if (f) void f.text().then((txt) => slotFromText(txt, (msg) => toast(msg, 'warn'))).catch(() => toast('Die Datei ließ sich nicht lesen.', 'warn'));
+    // dieselbe Datei soll sich gleich noch einmal wählen lassen
+    inp.value = '';
     return;
   }
+  if (field === 'slot-name') { void nameSlot(el.dataset.id ?? '', el.value); return; }
   if (field === 'sell-amount' && ui.modal?.type === 'sell') {
     ui.modal = { ...ui.modal, amount: Math.floor(Number(el.value)) };
     refresh();

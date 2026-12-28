@@ -20,11 +20,16 @@ einem Solarkraftwerk und einem Miner.
   `@fontsource/chakra-petch` (Ordner über `TRAILER_FONTS`) und ffmpeg (`FFMPEG`); `--preview` macht nur Stichbilder,
   `--only=szene1,szene2` nimmt einzelne Szenen neu auf (mit `--encode` danach wieder zusammensetzen).
 - **Sicherungen:** Beim Spielen wird alle 20 Minuten und bei jedem Start automatisch gesichert (IndexedDB im Browser;
-  es bleiben die letzten zehn und je Tag eine der vergangenen zwei Wochen). Mehr → Spielstand → „Automatische
-  Sicherungen“ zeigt sie und stellt sie wieder her (der aktuelle Stand wird vorher selbst gesichert). Fehlt der
-  Spielstand beim Start, bietet der Willkommensdialog die letzte Sicherung an. „Spielstand sichern“ liefert eine
-  vollständige Sicherung – Spielstand, Minispiel-Rekorde, Modteile, Ausrüstung, Einstellungen – als Text oder Datei;
-  „Spielstand laden“ nimmt sie (und alte Spielstände) wieder an.
+  es bleiben die letzten zehn und je Tag eine der vergangenen zwei Wochen). Mehr → Spielstand → „Frühere
+  Stände“ zeigt sie und stellt sie wieder her (der aktuelle Stand wird vorher selbst gesichert). Fehlt der
+  Spielstand beim Start, bietet der Willkommensdialog die letzte Sicherung an. Eine
+  Sicherung gehört zu ihrem Spiel: Zurückgehen verändert die anderen Spielstände nicht.
+- **Spielstände:** Mehr → Spielstand zeigt das laufende Spiel und alle weiteren mit Bild, Tag, Credits und Kapitel. „Neues Spiel“
+  bekommt einen eigenen Platz, gewechselt wird mit zwei Tippern (die Seite lädt dabei neu). Zum Spiel gehören Spielstand, Rekorde,
+  Modteile, Ausrüstung und Flugbuch; Ton, Steuerung und Anzeige gehören zum Gerät und bleiben (`DEVICE_KEYS` in `src/ui/slots.ts`,
+  neue Speichereinträge dort oder in `tests/slots.test.ts` einordnen). „Datei sichern“ legt eine Speicherdatei
+  (`X4-Sektorbau_Name_Tag-22.json`) in die Downloads, „Datei laden“ fügt sie als eigenes Spiel hinzu und ersetzt nichts.
+  Alte Sicherungen als Text gehen weiterhin über „Text einfügen“. Prüfung: `node scripts/slots-shot.mjs <ordner>`.
 - **Schneller Start:** Die Minispiele sind eigene Programmteile und werden erst beim Start eines Spiels bzw. drei
   Sekunden nach dem Spielstart im Hintergrund geladen (Startdatei ein Drittel kleiner).
 - **Eigene Adresse (Netlify):** `netlify.toml` beschreibt den Bau (`npm run build`, Ordner `dist`, Node 22) und die

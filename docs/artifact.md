@@ -26,3 +26,9 @@ Dateien). Netlify und die App kennen diese Grenzen nicht; dort liegt das Spiel v
 4. **Kampf-Simulator als eigenes Artifact.** Letzter Ausweg: getrennte Spielstände, ein Link statt eines Knopfs.
 
 Bilder verkleinern oder stärker packen gehört nicht auf diese Liste (Grundsatz in `CLAUDE.md`).
+
+## Speicherdatei: Freigabe `downloads`
+
+Normale Downloads sind im Artifact gesperrt. `src/ui/saveFile.ts` nutzt dort `claude.use('downloads')` und dessen `save({ filename, data })`; der Nutzer
+bestätigt ein Fenster „Save file“. Dafür muss das Artifact `{"downloads": true}` angemeldet haben (`read_declaration`, dann `declare_capabilities`).
+Die Anmeldung erzeugt eine neue Version, deren Kennung die nächste Veröffentlichung als `base_version` braucht. Sie bleibt danach bestehen.

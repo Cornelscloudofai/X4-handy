@@ -49,3 +49,12 @@ export function fmtClock(sec: number): string {
 export function pct(n: number): string {
   return Math.round(n * 100) + ' %';
 }
+
+/** „heute, 21:05“, „gestern, 9:12“ oder „24.12., 18:30“ */
+export function whenText(t: number, now = Date.now()): string {
+  const d = new Date(t), n = new Date(now), clock = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86400e3);
+  if (days === 0) return `heute, ${clock}`;
+  if (days === 1) return `gestern, ${clock}`;
+  return `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', ...(d.getFullYear() !== n.getFullYear() ? { year: 'numeric' as const } : {}) })}, ${clock}`;
+}

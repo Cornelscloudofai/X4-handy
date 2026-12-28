@@ -25,7 +25,7 @@ const changed = [...new Set([
 // Prüfungen (wie in package.json „e2e“) und die Quellen, die sie abdecken
 const S = {
   yard390: 'yard-shot.mjs /tmp 390', yard360: 'yard-shot.mjs /tmp 360', oldsave: 'oldsave-shot.mjs /tmp 360',
-  backup: 'backup-shot.mjs /tmp', save: 'save-shot.mjs /tmp', hull: 'hull-shot.mjs /tmp', app: 'app-shot.mjs /tmp',
+  slots: 'slots-shot.mjs /tmp', backup: 'backup-shot.mjs /tmp', save: 'save-shot.mjs /tmp', hull: 'hull-shot.mjs /tmp', app: 'app-shot.mjs /tmp',
   feedback: 'feedback-shot.mjs /tmp', intro: 'intro-shot.mjs /tmp', shipyard: 'shipyard-shot.mjs /tmp',
   galaxy: 'galaxy-shot.mjs /tmp', peil: 'peil-shot.mjs /tmp', discovery: 'discovery-shot.mjs /tmp',
   coach390: 'coach-shot.mjs /tmp 390', coach360: 'coach-shot.mjs /tmp 360', coachTrade: 'coach-shot.mjs /tmp 390 trading',
@@ -53,7 +53,7 @@ const RULES = [
   [/^src\/minigames\/(loadout|mods)\.ts$|^src\/ui\/loadoutView\.ts$/, ['hangar', 'mg390']],
   [/^src\/render\/shipArt\.ts$/, ['hangar', 'raptor']],
   // Speichern und Laden
-  [/^src\/engine\/state\.ts$|^src\/ui\/(backup|saveGuard|undo)\.ts$/, ['oldsave', 'backup', 'save']],
+  [/^src\/engine\/state\.ts$|^src\/ui\/(backup|saveGuard|undo|slots|slotView|saveFile)\.ts$/, ['oldsave', 'backup', 'save', 'slots']],
   // Werft und Schiffe
   [/^src\/engine\/yard\.ts$|^src\/data\/ships\.ts$|^src\/ui\/shipyardView\.ts$/, ['yard390', 'yard360', 'shipyard', 'hull']],
   // Karte, Sektor, Spielwelt

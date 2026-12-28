@@ -38,7 +38,9 @@ export type Modal =
   | { type: 'chart'; spec: ChartSpec; hours: number }
   | { type: 'alerts' }
   | { type: 'akte' }
-  | { type: 'export'; text?: string }
+  /** Spielstand als Text; noFile: weil sich hier keine Datei speichern lässt */
+  | { type: 'export'; text?: string; noFile?: boolean }
+  | import('./slotView').SlotModal
   /** Automatische Sicherungen: Liste, ausgewählte zum Wiederherstellen */
   | { type: 'backups'; list?: import('./backup').BackupMeta[]; confirm?: number; note?: string }
   | { type: 'import'; error?: string }
@@ -114,6 +116,15 @@ export interface UIState {
   marketSector: string;
   marketGroup: string;
   saveStatus: string;
+  /** letztes Speichern gescheitert */
+  saveBad?: boolean;
+  /** Spielstände (slots.ts): das laufende Spiel, die Liste, Meldung auf der Seite; slotsOff: der Browser erlaubt keine Liste */
+  slot?: import('./slots').SlotIdent | null;
+  slots?: import('./slots').SlotMeta[];
+  slotNote?: string;
+  slotsOff?: boolean;
+  /** Willkommen, noch kein Spiel begonnen: es wird nichts gespeichert */
+  fresh?: boolean;
   /** Kein Spielstand, aber eine automatische Sicherung gefunden (Angebot im Willkommensdialog) */
   restoreHint?: { id: number; created: number; label: string } | null;
   plan: PlanSettings;
