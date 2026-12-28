@@ -115,6 +115,11 @@ die Anleitung in `scripts/trailer/LIESMICH.md`.
 
 **Gelernt:** Prüfbilder zu festen Zeiten taugen nicht, wenn der Ablauf vom Spielen abhängt. `prolog-shot.mjs` fotografiert deshalb
 Momente („elftes Schiff da“, „Dock 2 fällt“) und hält das Spiel dabei an.
+Bilder aus Paketen dürfen nicht nur im fertigen Seitentext ersetzt werden: Die Oberfläche baut sich beim Auffrischen neu auf und
+setzt dann wieder die Adresse der Einzeldatei ein. Seitdem liefert `spriteUrl` selbst die entnommene Adresse.
+
+**Geprüft:** alle 888 Tests, 21 Browserprüfungen, danach für den Bildfehler noch Paketprüfung, Hangar, Raptor, Kulissen, Prolog.
+Der Ton im Prolog ist eingebaut, aber nicht angehört. Artifact: 371 von 511 Dateien, 250,6 von 256 MiB.
 
 ## 2026-12-27 – Trailer drehen sich auf dem hochkant gehaltenen Handy
 
