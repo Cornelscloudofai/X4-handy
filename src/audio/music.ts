@@ -37,7 +37,8 @@ export async function playTitle(): Promise<void> {
   stopTrack(0.8);
   setTrackActive(true);
   const buf = await load(titelUrl);
-  if (!buf || !liveContext()) { setTrackActive(false); return; }
+  // bei langsamem Netz kann inzwischen ein Spiel begonnen haben: Dort hat die Titelmusik nichts zu suchen
+  if (!buf || !liveContext() || currentScene() === 'minigame') { setTrackActive(false); return; }
   const c = g.ctx;
   const out = voiceOut(g, 'music', {});
   const src = c.createBufferSource();
@@ -64,9 +65,12 @@ let titlePending = false;
 onSoundscapeStart(() => {
   if (titlePlayed || currentScene() === 'minigame') return;
   if (titleHeld) { titlePending = true; return; }
-  titlePlayed = true;
-  void playTitle();
+  // kurz warten: Startet dieselbe Berührung ein Spiel, wird die Titelmusik (6 MB) gar nicht erst geladen
+  setTimeout(() => { if (!titlePlayed) { titlePlayed = true; void playTitle(); } }, 400);
 });
+
+/** Es geht gleich in ein Spiel: Titelmusik in dieser Sitzung auslassen, falls sie noch nicht begonnen hat */
+export function skipTitle(): void { titlePlayed = true; }
 
 /** Titelmusik zurückhalten (Intro läuft) */
 export function holdTitle(): void {

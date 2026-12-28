@@ -101,7 +101,10 @@ Startkarte bleibt es so lange dunkel. Nach 15 Sekunden erscheint „Nicht länge
 **Weg:** Ursache war nicht nur die Leitung: Jeder Kampf forderte alle 212 Schiffsbilder (57 MB) auf einmal an, die nötigen standen mitten in der Schlange. Jetzt kommen die
 Bilder des Kampfs zuerst, der Rest danach mit höchstens vier zugleich. Die Bilder des Kapitels laden schon auf dem Willkommensbildschirm, die der Szene danach
 während des Spielens. Gezählt wird an einer Stelle (`render/ladestand.ts`): Jedes Bild, das ein Spiel beim Start zeichnen will und das fehlt, gehört zum Balken.
-**Gemessen:** Zwei neue Prüfungen mit gebremstem Netz (`laden-shot.mjs`, `laden-kampf.mjs`) fanden 25 Bilder, die trotz Balken erst im Spiel nachkamen
+Im Artifact stecken die Bilder in Paketen bis 4 MB; der Balken zählt dort auch die Bytes, sonst stünde er still und spränge dann.
+Nebenbei behoben: Beim Antippen luden 14 MB Kampfklänge und 6 MB Titelmusik mit, die Bilder haben jetzt Vorrang. Und bei langsamem Netz setzte die Titelmusik mitten
+im Kapitel ein, weil nur vor dem Laden geprüft wurde, ob schon gespielt wird.
+**Gemessen:** Artifact-Fassung bei 20 Mbit/s und sofortigem Antippen: 12 statt 18 Sekunden bis zum Start. Zwei neue Prüfungen mit gebremstem Netz (`laden-shot.mjs`, `laden-kampf.mjs`) fanden 25 Bilder, die trotz Balken erst im Spiel nachkamen
 (unter anderem Rumpf 31, Tuatara, Minen, Hive-Teile, Trümmersteine). Sie sind nachgetragen.
 **Gelernt:** siehe Erkenntnis 0u.
 

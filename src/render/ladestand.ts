@@ -5,6 +5,9 @@
 
 const state = new WeakMap<HTMLImageElement, 'laden' | 'da' | 'fehlt'>();
 const waiting = new WeakMap<HTMLImageElement, (() => void)[]>();
+/** Anteil eines Bildes, das gerade ankommt (Bildpakete im Artifact: sonst stünde der Balken still und spränge dann) */
+const share = new WeakMap<HTMLImageElement, () => number>();
+export function partly(img: HTMLImageElement, f: () => number): void { share.set(img, f); }
 let run: Set<HTMLImageElement> | null = null;
 /** Bilder, die erst mitten im Spiel zum ersten Mal gebraucht wurden (für Prüfungen: soll leer bleiben) */
 export const late: string[] = [];
@@ -33,10 +36,10 @@ export function want(img: HTMLImageElement): void {
 export function begin(): void { run = new Set(); late.length = 0; }
 export function finish(): void { run = null; pump(); }
 export const loading = (): boolean => !!run;
-/** fertige und angeforderte Bilder des laufenden Starts */
+/** fertige und angeforderte Bilder des laufenden Starts (done auch mit Bruchteilen, ein Bild zählt erst fertig als ganzes) */
 export function progress(): { done: number; all: number } {
   let done = 0;
-  for (const i of run ?? []) if (state.get(i) !== 'laden') done++;
+  for (const i of run ?? []) done += state.get(i) !== 'laden' ? 1 : Math.min(0.9, share.get(i)?.() ?? 0);
   return { done, all: run?.size ?? 0 };
 }
 

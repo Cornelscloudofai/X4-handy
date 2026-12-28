@@ -5,6 +5,7 @@ import { camPanelHtml } from './camPanel';
 import { funkPanel, setFunkMode, type FunkMode } from './funk';
 import { sfx } from '../ui/sound';
 import { preloadSamples } from '../audio/engine';
+import { skipTitle } from '../audio/music';
 import { esc } from '../ui/dom';
 import { daySeed, rng, type GameCfg, type GameResult, type Gear, type GoalDef, type Level, type MiniGame, type Mode, type Mutator, type Place, type Rules } from './common';
 import { DUEL_GOALS, CARGO_GOALS, CARGO_MUTATORS, GAS_GOALS, GAS_MUTATORS, HIGHWAY_GOALS, HIGHWAY_MUTATORS, ORBIT_GOALS, ORBIT_MUTATORS, ORE_GOALS, ORE_MUTATORS, PIPES_GOALS, PIPES_MUTATORS, SHOOTER_GOALS, SHOOTER_MUTATORS } from './menuInfo';
@@ -222,8 +223,7 @@ export function minigameBack(): boolean {
 export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameResult | null) => void, replay = false): void {
   // Bewegte Titelbilder dahinter anhalten: Sie sind im Kampf nicht zu sehen und kosten Rechenzeit
   document.querySelectorAll<HTMLVideoElement>('video.film-loop').forEach((v) => v.pause());
-  // Kampf- und Werkzeugklänge (groß, Sonniss) erst jetzt laden – im Sektor werden sie nicht gebraucht
-  void preloadSamples(undefined, 'sn-');
+  skipTitle();
   if (!ready[kind]) {
     if (document.getElementById('mg-loading')) return;
     loadingNote('Lade …');
@@ -268,7 +268,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   cur.raf = requestAnimationFrame(loop);
   if (turnable(kind)) allowTurn(true);
   sfx.open();
-  (window as unknown as { __mg: unknown }).__mg = { get game() { return cur?.game; }, get phase() { return cur?.phase; }, get cfg() { return cur?.cfg; }, late, /** Prüfungen: ohne Ladebild sofort los */ start: () => { if (isLoading()) loadFinish(); setPhase('play'); } };
+  (window as unknown as { __mg: unknown }).__mg = { get game() { return cur?.game; }, get phase() { return cur?.phase; }, get cfg() { return cur?.cfg; }, late, /** Prüfungen: ohne Ladebild sofort los */ start: () => { if (isLoading()) loadDone(); setPhase('play'); } };
 }
 
 /**
@@ -425,7 +425,7 @@ function bindInput(s: Session): void {
       // Spiel ist gespeichert: ohne Wertung schließen
       case 'park': close(null); break;
       // langsames Netz: nicht länger warten
-      case 'nowait': loadFinish(); setPhase('play'); break;
+      case 'nowait': loadDone(); setPhase('play'); break;
       case 'feedback': feedbackHook?.(`Minispiel: ${s.game.eyebrow} · ${s.game.title} · Stufe ${s.cfg.level}${s.cfg.mission && s.cfg.mission !== 'geleit' ? ` · Einsatz ${s.cfg.mission}` : ''}${s.cfg.stille ? ` · Einsatz ${s.cfg.stille.mission}` : ''}`, s.game.shot?.(s.canvas) ?? s.canvas); break;
       case 'fog-test': {
         const on = !fogTest();
@@ -660,11 +660,13 @@ function layoutable(g: MiniGame): g is MiniGame & { layoutEdit(on: boolean, done
 /** Tasten anordnen: Spiel läuft weiter angezeigt, steht aber still; „Fertig“ führt zurück ins Pausenmenü */
 function startLayout(s: Session): void {
   if (!layoutable(s.game)) return;
-  if (isLoading()) loadFinish();
+  if (isLoading()) loadDone();
   setPhase('play');
   s.game.layoutEdit(true, () => { if (cur !== s) return; if (s.opts.layout) close(null); else setPhase('pause'); });
 }
 
+/** Bilder fertig. Kampf- und Werkzeugklänge (groß, Sonniss) erst danach laden: Die Bilder haben Vorrang, Eiliges holt sich der Klang selbst */
+function loadDone(): void { loadFinish(); void preloadSamples(undefined, 'sn-'); }
 /** alles da, was man gleich sieht? Erst nach einigen gezeichneten Bildern sicher: Jedes kann noch etwas anfordern */
 const loaded = (s: Session): boolean => !isLoading() || s.calm >= 4;
 /** je Bild, solange der Lauf offen ist: Stand mitzählen, Ladebalken nachführen, zum Schluss losspielen */
@@ -672,7 +674,7 @@ function loadStep(s: Session): void {
   const { done, all } = progress();
   s.calm = done >= all ? s.calm + 1 : 0;
   if (s.phase === 'load') s.screen?.set(done, all);
-  if (loaded(s)) { s.root.querySelector('.mg-dunkel')?.classList.add('weg'); if (s.phase === 'load') setPhase('play'); else loadFinish(); }
+  if (loaded(s)) { s.root.querySelector('.mg-dunkel')?.classList.add('weg'); if (s.phase === 'load') setPhase('play'); else loadDone(); }
 }
 
 function setPhase(p: Phase): void {
@@ -688,7 +690,7 @@ function setPhase(p: Phase): void {
     return;
   }
   if (s.phase === 'load') { s.root.classList.remove('loading'); s.screen?.close(); s.screen = undefined; }
-  if (p === 'play') { if (isLoading()) loadFinish(); s.root.querySelector('.mg-dunkel')?.classList.add('weg'); }
+  if (p === 'play') { if (isLoading()) loadDone(); s.root.querySelector('.mg-dunkel')?.classList.add('weg'); }
   s.phase = p;
   s.game.phase?.(p === 'play' ? 'play' : p === 'end' ? 'end' : 'pause');
   s.game.look?.(p === 'hold');

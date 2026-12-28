@@ -2,7 +2,7 @@
 // zu wenigen Paketen zusammengefasst (scripts/artifact-pack.mjs), die Seite bringt das Verzeichnis mit: Dateiname →
 // [Paket, Anfang, Länge]. Jedes Bild wird byte-genau herausgeschnitten, also unverändert gezeigt. Ohne Verzeichnis (Netlify,
 // App, Tests) lädt jedes Bild wie gewohnt als eigene Datei.
-import { track } from './ladestand';
+import { partly, track } from './ladestand';
 
 type Entry = [pack: string, at: number, len: number];
 const PACKS = (globalThis as { __IMG_PACKS?: Record<string, Entry> }).__IMG_PACKS;
@@ -13,6 +13,23 @@ const blobs = new Map<string, Promise<string>>();
 const ready = new Map<string, string>();
 if (PACKS) for (const [p] of Object.values(PACKS)) left.set(p, (left.get(p) ?? 0) + 1);
 
+/** Größe je Paket und was davon schon da ist */
+const size = new Map<string, number>(), got = new Map<string, number>();
+if (PACKS) for (const [p, at, len] of Object.values(PACKS)) size.set(p, Math.max(size.get(p) ?? 0, at + len));
+
+/** Paket lesen und dabei mitzählen, damit der Ladebalken stetig läuft */
+async function read(r: Response, pack: string): Promise<ArrayBuffer> {
+  const all = size.get(pack) ?? 0, rd = r.body?.getReader();
+  if (!rd || !all) return r.arrayBuffer();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (let q = await rd.read(); !q.done; q = await rd.read()) { parts.push(q.value); n += q.value.length; got.set(pack, Math.min(1, n / all)); }
+  const out = new Uint8Array(n);
+  n = 0;
+  for (const p of parts) { out.set(p, n); n += p.length; }
+  return out.buffer;
+}
+
 const fileOf = (url: string): string => url.split('/').pop() ?? '';
 
 /** Bild aus dem Paket als eigene Adresse (einmal je Bild) */
@@ -22,7 +39,7 @@ function blobUrl(file: string): Promise<string> {
     const [pack, at, len] = PACKS![file];
     let p = packs.get(pack);
     if (!p) {
-      p = fetch(pack).then((r) => { if (!r.ok) throw new Error(`${pack}: ${r.status}`); return r.arrayBuffer(); });
+      p = fetch(pack).then((r) => { if (!r.ok) throw new Error(`${pack}: ${r.status}`); return read(r, pack); });
       packs.set(pack, p);
     }
     b = p.then((all) => {
@@ -46,6 +63,7 @@ export function setImgSrc(img: HTMLImageElement, url: string): void {
   track(img);
   const f = fileOf(url);
   if (!PACKS?.[f]) { img.src = url; return; }
+  partly(img, () => got.get(PACKS[f][0]) ?? 0);
   blobUrl(f).then((u) => { img.src = u; }, () => { img.src = url; });
 }
 

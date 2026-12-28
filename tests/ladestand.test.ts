@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { begin, finish, late, later, loading, progress, track, want } from '../src/render/ladestand';
+import { begin, finish, late, later, loading, partly, progress, track, want } from '../src/render/ladestand';
 
 /** Bild ohne Browser: meldet auf Zuruf, dass es geladen oder fehlgeschlagen ist */
 function bild(src = 'a.webp') {
@@ -22,6 +22,16 @@ describe('Ladestand der Bilder', () => {
     expect(progress()).toEqual({ done: 2, all: 2 });
     finish();
     expect(loading()).toBe(false);
+  });
+
+  it('ein Paket zählt schon während der Übertragung, aber nie als fertig', () => {
+    begin();
+    const a = bild(); let q = 0.5; partly(a.img, () => q); want(a.img);
+    expect(progress()).toEqual({ done: 0.5, all: 1 });
+    q = 1;
+    expect(progress().done).toBeLessThan(1);
+    a.da();
+    expect(progress()).toEqual({ done: 1, all: 1 });
   });
 
   it('ein fehlgeschlagenes Bild hält den Start nicht auf', () => {

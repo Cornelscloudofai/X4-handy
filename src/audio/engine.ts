@@ -333,7 +333,8 @@ export function ensure(): Graph | null {
       const ctx = new Ctx({ latencyHint: 'interactive' });
       live = build(ctx, true);
       void preloadSamples(undefined, 'es-');
-      prefetchPacks(/klaenge-kd-bedienung/);
+      // Bedienklänge: Einzelne holt sich sample() sofort, das ganze Paket erst nach den Bildern des ersten Bildschirms
+      setTimeout(() => prefetchPacks(/klaenge-kd-bedienung/), 6000);
       onChange.forEach((f) => f());
     }
     const c = live.ctx as AudioContext;
