@@ -1,7 +1,7 @@
 // Bild-Grafiken (Sprites): alle Dateien aus src/assets/sprites/ werden beim Bauen eingebunden und über ihren
 // Namen gefunden. Schema: <fraktion>-<schiff>[-ki], z. B. „split-jaeger-s“ (vorab gerendertes 3D-Modell) und
 // „split-jaeger-s-ki“ (Bild aus einem KI-Bildgenerator). Fehlt eine Datei, zeichnet das Spiel wie bisher per Code.
-import { setImgSrc } from './imgPack';
+import { packedUrl, setImgSrc } from './imgPack';
 const files = import.meta.glob('../assets/sprites/*.{webp,png,jpg}', { eager: true, import: 'default' }) as Record<string, string>;
 const URLS = new Map<string, string>();
 for (const [path, url] of Object.entries(files)) URLS.set(path.split('/').pop()!.replace(/\.(webp|png|jpg)$/, ''), url);
@@ -110,7 +110,8 @@ function engines(name: string, jet: string | undefined, def: EngineDef): EngineD
 
 export function spriteUrl(id: string): string | undefined {
   if (lookOf(id)) { const im = load(id), q = im && dress(id, im); if (q && !q.pending) return q.img.src; }
-  return URLS.get(id);
+  const u = URLS.get(id);
+  return u && packedUrl(u);
 }
 
 /** Namen aller Bilder, die auf ein Muster passen (z. B. alle Asteroiden) */
@@ -439,7 +440,7 @@ const MODULE_ART: Record<string, string[]> = {
 /** Bild-URL eines Moduls nach Bauart (für Listen und Kacheln), sonst undefined */
 export function moduleSpriteUrl(kind: string): string | undefined {
   const name = kind === 'core' ? 'split-station-kern-hell-ki' : MODULE_ART[kind]?.[0];
-  return name ? URLS.get(name) : undefined;
+  return name ? spriteUrl(name) : undefined;
 }
 
 /** Bild eines Moduls nach Bauart (Produktionsart oder Lagertyp), sonst null (dann Neon-Zeichnung) */

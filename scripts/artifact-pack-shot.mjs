@@ -55,7 +55,10 @@ const kaputt = () => page.evaluate(() => [...document.querySelectorAll('img')].f
 const fehlt = [];
 page.on('response', (r) => { if (r.status() === 404) fehlt.push(r.url().split('/').pop()); });
 await playSim(page, 'khaak', { mission: 'ueberleben' });
-await page.waitForTimeout(400);
+await page.waitForTimeout(1500);
+(await kaputt()).forEach((u) => errors.push(`Bild fehlt auf der Startkarte: ${u}`));
+// Bilder im Seitentext fragen erst die Einzeldatei an und holen sich dann das Paket; ab dem Start darf nichts mehr fehlen
+fehlt.length = 0;
 await page.click('#minigame [data-mg="start"]');
 await page.waitForTimeout(3500);
 if (!pics.has('khaak')) errors.push('Kampf gegen Kha’ak lädt kein Bildpaket');

@@ -8,6 +8,7 @@ const TYPE: Record<string, string> = { webp: 'image/webp', png: 'image/png', jpg
 const packs = new Map<string, Promise<ArrayBuffer>>();
 const left = new Map<string, number>();
 const blobs = new Map<string, Promise<string>>();
+const ready = new Map<string, string>();
 if (PACKS) for (const [p] of Object.values(PACKS)) left.set(p, (left.get(p) ?? 0) + 1);
 
 const fileOf = (url: string): string => url.split('/').pop() ?? '';
@@ -24,6 +25,7 @@ function blobUrl(file: string): Promise<string> {
     }
     b = p.then((all) => {
       const url = URL.createObjectURL(new Blob([all.slice(at, at + len)], { type: TYPE[file.split('.').pop()!] ?? 'image/webp' }));
+      ready.set(file, url);
       // alle Bilder entnommen: Paket freigeben
       const n = (left.get(pack) ?? 1) - 1;
       left.set(pack, n);
@@ -44,13 +46,18 @@ export function setImgSrc(img: HTMLImageElement, url: string): void {
   blobUrl(f).then((u) => { img.src = u; }, () => { img.src = url; });
 }
 
-// Bilder im Seitentext (<img src>) kennen das Paket nicht: Schlägt eines fehl, das im Paket liegt, bekommt es seine Adresse
+/** Adresse fürs Einsetzen in den Seitentext: aus dem Paket, sobald das Bild einmal entnommen ist, sonst die Datei */
+export const packedUrl = (url: string): string => (PACKS ? ready.get(fileOf(url)) ?? url : url);
+
+// Bilder im Seitentext (<img src>), die noch nicht entnommen sind, fragen erst die Einzeldatei an. Die gibt es im Artifact nicht:
+// Dann kommt das Bild aus dem Paket. Bis dahin bleibt der Platz leer statt ein „kaputtes Bild“ zu zeigen
 if (PACKS && typeof document !== 'undefined') {
   document.addEventListener('error', (e) => {
-    const t = e.target;
-    if (!(t instanceof HTMLImageElement) || t.dataset.pack) return;
-    if (!PACKS[fileOf(t.getAttribute('src') ?? '')]) return;
-    t.dataset.pack = '1';
-    setImgSrc(t, t.getAttribute('src')!);
+    const t = e.target, f = t instanceof HTMLImageElement ? fileOf(t.getAttribute('src') ?? '') : '';
+    if (!(t instanceof HTMLImageElement) || !PACKS[f]) return;
+    t.style.visibility = 'hidden';
+    t.addEventListener('load', () => { t.style.visibility = ''; }, { once: true });
+    // die Oberfläche kann die Seite inzwischen neu aufgebaut haben: nur ersetzen, wenn noch dasselbe Bild gemeint ist
+    blobUrl(f).then((u) => { if (fileOf(t.getAttribute('src') ?? '') === f) t.src = u; }, () => undefined);
   }, true);
 }
