@@ -93,6 +93,7 @@ selbst mit, steht die Bühne wieder normal. Am PC und beim Startfilm (Hochformat
 Handy zur anderen Seite, dreht sich der Film mit (Lagesensor, nicht auf dem iPhone). Die Browserleiste verschwindet, solange der Film läuft.
 **Gelernt:** Ein gedrehter Schieberegler braucht eigenes Rechnen beim Ziehen. `DeviceMotionEvent.requestPermission` gibt es auch in Chrome, daran lässt sich
 kein iPhone erkennen. Geprüft in `scripts/filme-shot.mjs` (gedreht, andersherum, quer, Regler, Kinobalken, Hochformat-Film).
+**Veröffentlicht** am 28.12.2026 auf Wunsch ohne weitere Prüfung.
 
 ## 2026-12-27 – Kampf-Simulator neu geordnet, Trailer im Spiel, eigener Trailer für die Wellen
 **Was:** Der Reiter „Kampf“ zeigt oben drei große Bilder: Wellen, Schweres Gefecht, Stille Fahrt. Jedes führt auf eine eigene Seite mit allem, was dazu
