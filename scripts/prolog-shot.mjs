@@ -8,10 +8,11 @@ const out = process.argv[2], quer = process.argv.includes('--quer');
 const i = process.argv.indexOf('--bilder'), only = i > 0 ? process.argv[i + 1].split(',') : null;
 /** Momente des Drehbuchs: Bedingung (p = Prolog, g = Kampf); „+n“ dahinter = n Sekunden später */
 const WANN = {
-  t: 'true', frei: '!p.locked', tor: 'p.open > 0', angriff: 'p.contacts >= 4', schwer: 'p.contacts >= 7', dock3: 'g.wards[3].dead', gross: 'p.contacts >= 11',
-  laden: 'p.charge > 0.5', dock2: 'g.wards[2].dead', still: 'p.still',
+  t: 'true', frei: '!p.locked', nim: 'p.hud.lampHint', gruss: 'p.wink > 0.8', streben: 'g.rocks.length > 0', name: 'p.hud.ask', gemalt: 'p.painted > 5', wrack: 'p.spots.length > 0', klopfen: 'p.hud.tally >= 6', alarm: 'p.akt === 2 && p.hud.tally > 10 && p.hud.ask',
+  tor: 'p.akt === 3 && p.open > 0.5', sucher: 'p.scout', angriff: 'p.contacts >= 4', karrak: 'p.contacts >= 7', schwer: 'p.contacts >= 10', dock3: 'g.wards[3].dead', dren: 'p.dive', rohr: 'p.hud.bar', schuss: 'p.akt === 4 && g.rails.length > 20 && p.power < 0.5', jubel: 'p.party > 0',
+  gross: 'p.contacts >= 11', kapseln: 'p.hud.pods && p.hud.pods[0] > 2', laden: 'p.charge > 0.5', dock2: 'g.wards[2].dead', still: 'p.still', sucht: 'p.hunt', schild: 'p.plate', acht: 'p.sos', fenster: 'p.windows > 6', schiff: 'p.far && p.far.ship > 0.6',
 };
-const momente = only ?? ['t+4', 'frei+5', 'angriff+0.7', 'schwer+5', 'gross+3.4', 'laden', 'still+8'];
+const momente = only ?? ['t+4', 'nim+2', 'name+2', 'wrack+3', 'sucher+5', 'angriff+0.7', 'dren+2', 'gross+3.4', 'laden', 'sucht+4', 'fenster'];
 const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: only ? 2 : 1, hasTouch: true, isMobile: true });
 const errors = [], fail = (m) => errors.push(m);
@@ -33,7 +34,7 @@ const to = (moment) => page.evaluate(async ([wann, name, plus]) => {
   const bis = async (ok) => {
     while (!g.done && !(g.prolog && ok())) {
       for (let k = 0; k < 90 && !g.done && !(g.prolog && ok()); k++) {
-        if (g.prolog && !g.prolog.locked) g.autopilot();
+        if (g.prolog && !g.prolog.locked) g.autopilot(); else if (g.prolog?.still) g.prolog.auto();
         g.update(1 / 60);
         if (g.prolog) for (const [n, f] of da) if (seit[n] === undefined && f(g.prolog, g)) seit[n] = n === 't' ? 0 : g.prolog.t;
       }
@@ -59,7 +60,7 @@ for (const m of momente) {
 }
 if (!only) {
   // Pause: schlichtes Menü mit „Weiter“ und „Überspringen“
-  await page.evaluate(() => { const g = window.__mg.game; delete g.update; g.prolog.t = 1e6; for (let k = 0; k < 60 * 40 && !g.done; k++) g.update(1 / 60); });
+  await page.evaluate(() => { const g = window.__mg.game; delete g.update; for (let k = 0; k < 60 * 120 && !g.done; k++) { if (g.prolog.still) g.prolog.auto(); g.update(1 / 60); } });
   if (!(await page.waitForFunction(() => document.querySelector('#scene.on'), null, { timeout: 6000 }).then(() => true, () => false))) fail('Nach dem Prolog kommt keine Szene');
   if (await page.locator('#minigame').count()) fail('Prolog bleibt offen');
   await page.waitForTimeout(900);
@@ -91,6 +92,24 @@ if (!only) {
   await page.click('.sc-skip');
   await page.waitForTimeout(500);
   if (!(await page.locator('#modal [data-act="prolog-start"]').count())) fail('Nach dem Überspringen nicht zurück im Simulator');
+  // Lesezeichen: mitten im Klopfen aufhören und dort weiterspielen
+  await page.click('#modal [data-act="prolog-start"]');
+  await page.waitForFunction(() => window.__mg?.phase === 'play' && window.__mg.game.prolog, null, { timeout: 8000 }).catch(() => fail('Prolog startet kein zweites Mal'));
+  await to('wrack');
+  await page.waitForTimeout(300);
+  await page.click('#minigame [data-mg="pause"]');
+  await page.waitForTimeout(200);
+  if (await page.locator('#minigame .mg-card [data-mg="park"]').isVisible()) await page.click('#minigame .mg-card [data-mg="park"]'); else fail('Pausenmenü ohne „Später weiterspielen“');
+  await page.waitForTimeout(600);
+  if (await page.locator('#minigame').count()) fail('„Später weiterspielen“ schließt den Prolog nicht');
+  const weiter = page.locator('#modal [data-act="prolog-resume"]');
+  if (!(await weiter.count())) fail('Kein „Weiter bei …“ im Simulator');
+  else {
+    if (!(await page.locator('#modal').innerText()).includes('Das Klopfen')) fail('Das Lesezeichen nennt den Akt nicht');
+    await weiter.first().click();
+    await page.waitForFunction(() => window.__mg?.phase === 'play' && window.__mg.game.prolog, null, { timeout: 8000 }).catch(() => fail('Weiterspielen startet nicht'));
+    if ((await page.evaluate(() => window.__mg?.game?.prolog?.akt)) !== 2) fail('Weiterspielen beginnt nicht im zweiten Akt');
+  }
   // Kapitel 1: ohne die Comic-Seite, die der Prolog ersetzt
   await page.evaluate(() => { window.__game.ui.modal = null; window.__game.ui.panel = null; window.__game.refresh(); });
 }

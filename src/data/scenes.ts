@@ -1,6 +1,7 @@
 // Erzählte Szenen der Kampagne: Figuren (mit Porträts je Stimmung) und Szenen als Abfolge von Schritten.
 // Bilder liegen in src/assets/story/ (Porträts: <figur>-<stimmung>.webp, sonst frei benannt). Fehlt ein Bild, zeigt die
 // Szene einen Platzhalter (Silhouette bzw. vorhandenes Szenenbild) – die Geschichte läuft trotzdem.
+import type { GameState } from '../engine/types';
 import werft from '../assets/szenen/zhin/werft.webp';
 import wrackMitte from '../assets/szenen/zhin/wrack-mitte.webp';
 import wrackBruecke from '../assets/szenen/zhin/wrack-bruecke.webp';
@@ -49,27 +50,45 @@ export type Step =
 
 export interface Scene { id: string; title: string; steps: Step[] }
 
-const ZAHL = ['Keinen', 'Einen', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn'];
-/** Nach dem spielbaren Anfang: elf Wochen später, Kerra und Sae sprechen über das, was du im Angriff geschafft hast */
-export function afterProlog(kills: number): Scene {
-  const n = ZAHL[Math.max(0, Math.min(10, kills))];
-  const kerra = kills <= 0 ? 'Elf Schiffe sind durch das Tor gekommen, und du hast keines davon aufgehalten. Aber außer dir war niemand mehr da draußen. Das vergesse ich nicht.'
-    : kills === 1 ? 'Einen von elf hast du erwischt, mit einem einzigen Jäger. Einer mehr, als das ganze Patriarchat in dieser Nacht geholt hat.'
-      : kills <= 5 ? `${n} von elf, mit einem einzigen Jäger. Ich habe mir die Aufzeichnung zweimal angesehen.`
-        : `${n} von elf, mit einem einzigen Jäger. Das Patriarchat hält die Aufzeichnung für gefälscht.`;
-  return {
-    id: 'nach-prolog',
-    title: 'Elf Wochen später',
-    steps: [
-      { kind: 'image', img: storyImg('zhin-werft-heute', werft)!, title: 'Zhin-Werft, elf Wochen später', text: 'Zwei von drei Docks sind Schrott. Die Hütte läuft im Notbetrieb.', move: [[0.45, 0.5, 1.25], [0.55, 0.45, 1.05]] },
-      { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Neun Stunden bist du da draußen getrieben, bis wir dich aus dem Wrack geschnitten haben. Den Steuerknüppel habe ich dir aufgehoben. Der Rest ist jetzt eine Schottwand.' },
-      { kind: 'say', who: 'kerra', mood: 'ernst', text: kerra },
-      { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Eins verstehe ich nicht. Nach Dock 2 lag die Werft offen vor ihnen. Und der Große hat nicht einmal abgebremst. Nach Süden, mit voller Fahrt. Wer greift eine Werft an und bleibt dann nicht?' },
-      { kind: 'say', who: 'kerra', mood: 'kuehl', text: 'Das frage ich mich seit elf Wochen. Das Patriarchat fragt sich gar nichts. Es schickt Beileidsschreiben statt Hüllenteile.' },
-      { kind: 'say', who: 'kerra', mood: 'ruhig', text: 'Ich biete dir Baurecht in Zhin. Kein Geschenk – eine Wette. Du baust, wir kaufen.' },
-      { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Im Hangar steht, was noch fliegt. Such dir aus, womit du anfängst.' },
+const ZAHL = ['Kein', 'Ein', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn'];
+const LEUTE: Record<number, string> = { 4: 'vier', 8: 'acht', 12: 'zwölf', 16: 'sechzehn', 20: 'zwanzig', 24: 'vierundzwanzig', 28: 'achtundzwanzig' };
+/**
+ * Nach dem spielbaren Anfang: elf Wochen später. Kerra und Sae sprechen über das, was in deiner Nacht geschah – wer dich fand,
+ * wie Rumpf 31 hieß, ob du Alarm gegeben hast, was aus der Karrak wurde. Wer übersprungen hat, hört nur das Nötigste
+ */
+export function afterProlog(f: NonNullable<GameState['prolog']>): Scene {
+  const played = f.name !== undefined, end = f.karrak !== undefined;
+  const say = (who: string, mood: Mood, text: string): Step => ({ kind: 'say', who, mood, text });
+  const steps: Step[] = [
+    { kind: 'image', img: storyImg('zhin-werft-heute', werft)!, title: 'Zhin-Werft, elf Wochen später', text: 'Zwei von drei Docks sind zerstört, und die Hütte läuft nur im Notbetrieb.', move: [[0.45, 0.5, 1.25], [0.55, 0.45, 1.05]] },
+    say('sae', 'ungeduldig', 'Da bist du ja endlich. Setz dich, aber bitte nicht auf die Kiste da, die ist frisch gestrichen.'),
+  ];
+  if (end) steps.push(say('sae', 'ungeduldig', 'Hat dir eigentlich schon jemand erzählt, wer dich gefunden hat? Nim aus dem Wohnring. Das Kind hat die halbe Nacht am Fenster gesessen und dann so lange Krach gemacht, bis endlich jemand nachgesehen hat.'),
+    say('sae', 'ungeduldig', f.karrak ? 'Und Vesh hat die Karrak gewendet, bevor Kerra überhaupt etwas sagen konnte. Die fragt übrigens jeden Tag, wann du endlich zum Frühstück kommst.' : 'Da bin ich dann mit dem Schlepper raus. Neun Stunden warst du da draußen, weißt du das? Neun!'));
+  else steps.push(say('sae', 'ungeduldig', 'Neun Stunden bist du da draußen herumgetrieben, bis wir dich aus dem Wrack geschnitten haben. Den Steuerknüppel habe ich dir aufgehoben, falls du ihn haben willst.'));
+  if (played) steps.push(say('sae', 'ungeduldig', `Das hier haben wir auch noch gefunden, das ist das Schild von Rumpf 31. „${f.name}“, siehst du? Eine Ecke fehlt, aber man kann es noch lesen. Das bleibt bei mir in der Werkstatt, bis ich wieder einen Rumpf dafür habe.`));
+  steps.push(say('kerra', 'ernst', f.kills <= 0 ? 'Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. Du hast keinen von ihnen erwischt, aber du bist auch keinen Augenblick weggeflogen. Das vergesse ich dir nicht.'
+    : f.kills === 1 ? 'Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. Einen hast du erwischt. Von uns hat in dieser Nacht sonst kaum jemand überhaupt getroffen.'
+      : f.kills <= 5 ? `Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. ${ZAHL[f.kills]} Schiffe hast du abgeschossen. Ich musste noch einmal von vorn anfangen, weil ich dachte, ich hätte mich verzählt.`
+        : `Ich habe die Aufzeichnung aus deinem Jäger ans Patriarchat geschickt. ${ZAHL[Math.min(10, f.kills)]} Abschüsse in einer Nacht. Und weißt du, was die mir antworten? Sie halten das für eine Fälschung.`));
+  if (end) steps.push({
+    kind: 'choice', who: 'kerra', mood: 'nachdenklich', ask: 'Drens Platz in der Nachtwache ist immer noch frei. Ich schiebe das seit Wochen vor mir her. Was meinst du?', options: [
+      { text: 'Lass ihn noch eine Weile frei.', then: [say('kerra', 'ruhig', 'Ja, vielleicht hast du recht. Ollo spült sogar noch jeden Morgen seinen Becher, und ich bringe es nicht fertig, ihm zu sagen, dass er damit aufhören soll.')] },
+      { text: 'Irgendwer muss ja wach bleiben.', then: [say('kerra', 'nachdenklich', 'Das hätte jetzt auch von Dren kommen können. … Gut, dann frage ich herum, wer sich das zutraut.')] },
+      { text: 'Können wir über etwas anderes reden?', then: [say('kerra', 'ruhig', 'Natürlich. Entschuldige.')] },
     ],
-  };
+  });
+  if (f.alarm === true) steps.push(say('sae', 'ungeduldig', 'Ach, und die Leute aus Halle 3 haben nach dir gefragt. Einundvierzig sind das, und jeder will dir einen ausgeben. An deiner Stelle würde ich das auf mehrere Abende verteilen.'));
+  if (f.alarm === false) steps.push(say('sae', 'ungeduldig', 'Ich habe noch Drens Aufnahme von dem Klopfen gefunden. Es klopft elfmal, und dann kommen elf Schiffe. Ich verstehe bis heute nicht, warum jemand anklopft, bevor er einen überfällt.'));
+  if (f.saved !== undefined) steps.push(say('sae', 'ungeduldig', f.saved >= 32 ? `Von meinen Leuten aus Dock 2 sind alle zweiunddreißig rausgekommen. Ich weiß ehrlich gesagt bis heute nicht, wie.${f.karrak ? '' : ' Nur die sechs von der Karrak … Ihre Namen stehen jetzt unten am Eingang.'}`
+    : `Aus Dock 2 haben es ${LEUTE[f.saved] ?? f.saved} von zweiunddreißig geschafft. Die anderen … na ja. Ihre Namen stehen jetzt unten am Eingang.${f.karrak ? '' : ' Die sechs von der Karrak stehen da auch.'}`));
+  steps.push(
+    say('sae', 'ungeduldig', 'Weißt du, was mir nicht in den Kopf will? Nach Dock 2 war doch niemand mehr da, der sie aufgehalten hätte. Und trotzdem fliegen sie einfach an uns vorbei nach Süden, als hätten sie es eilig.'),
+    say('kerra', 'kuehl', 'Darüber denke ich auch seit elf Wochen nach. Das Patriarchat offenbar nicht, von denen haben wir bisher nur ein Beileidsschreiben bekommen.'),
+    say('kerra', 'ruhig', 'Ich möchte dir einen Vorschlag machen. Du bekommst Baurecht in Zhin und baust hier, was du für richtig hältst, und wir kaufen dir ab, was du herstellst. Das ist kein Geschenk. Ich verspreche mir etwas davon.'),
+    say('sae', 'ungeduldig', 'Im Hangar steht sogar noch das eine oder andere, was fliegt. Komm mit, dann suchst du dir etwas aus.'),
+  );
+  return { id: 'nach-prolog', title: 'Elf Wochen später', steps };
 }
 /** Wer den Angriff selbst gespielt hat, hört in Kapitel 1 nur noch, was neu ist */
 export function sceneFor(id: string, prolog: boolean): Scene | string {
@@ -93,14 +112,14 @@ export const SCENES: Record<string, Scene> = {
         ],
       },
       { kind: 'image', img: storyImg('zhin-werft-heute', werft)!, title: 'Zhin-Werft, heute', text: 'Zwei von drei Docks stehen leer. Die Hütte läuft im Notbetrieb.', move: [[0.45, 0.5, 1.25], [0.55, 0.45, 1.05]] },
-      { kind: 'say', who: 'kerra', mood: 'wuetend', text: 'Elf Wochen. Zwei von drei Docks sind Schrott, und das Patriarchat schickt Beileidsschreiben statt Hüllenteile.' },
-      { kind: 'say', who: 'kerra', mood: 'ruhig', text: 'Ich biete dir Baurecht in Zhin. Kein Geschenk – eine Wette. Du baust, wir kaufen.' },
-      { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Veredelte Metalle. Zweitausend Einheiten für die Streben am Tor nach Tharka. Dann reden wir über Rümpfe.' },
+      { kind: 'say', who: 'kerra', mood: 'wuetend', text: 'Das ist jetzt elf Wochen her. Zwei von drei Docks sind immer noch Schrott, und was schickt mir das Patriarchat? Ein Beileidsschreiben.' },
+      { kind: 'say', who: 'kerra', mood: 'ruhig', text: 'Ich möchte dir einen Vorschlag machen. Du bekommst Baurecht in Zhin, und wir kaufen dir ab, was du herstellst. Das ist kein Geschenk. Ich verspreche mir etwas davon.' },
+      { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Fang am besten mit veredelten Metallen an, davon brauche ich zweitausend Einheiten. Die Streben am Tor nach Tharka sind völlig verbogen, und solange die nicht stehen, brauchen wir über neue Rümpfe gar nicht erst zu reden.' },
       {
         kind: 'choice', who: 'kerra', mood: 'nachdenklich',
         options: [
-          { text: 'Ich fange mit einer Raffinerie an.', then: [{ kind: 'say', who: 'kerra', mood: 'zufrieden', text: 'Gut. Wer zuerst liefert, baut zuerst. Sae gibt dir die Werftliste.' }] },
-          { text: 'Was springt für mich dabei heraus?', then: [{ kind: 'say', who: 'kerra', mood: 'kuehl', text: 'Vorrang bei jedem Werftauftrag, solange ich Patriarchin bin. Wenn dir das nicht reicht, ist Tkr zwei Tore weiter.' }, { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Die Streben verbiegen sich nicht von allein zurück.' }] },
+          { text: 'Dann fange ich mit einer Raffinerie an.', then: [{ kind: 'say', who: 'kerra', mood: 'zufrieden', text: 'Das wollte ich hören. Sae gibt dir gleich die Liste, da steht alles drauf, was die Werft braucht.' }] },
+          { text: 'Was springt für mich dabei heraus?', then: [{ kind: 'say', who: 'kerra', mood: 'kuehl', text: 'Du bekommst bei jedem Werftauftrag den Vorrang, solange ich hier Patriarchin bin. Und wenn dir das nicht reicht, kannst du gern bei den Tkr fragen, die wohnen zwei Tore weiter.' }, { kind: 'say', who: 'sae', mood: 'ungeduldig', text: 'Könnt ihr das nicht nachher ausmachen? Ich habe da draußen Leute stehen, die auf Metall warten.' }] },
         ],
       },
     ],
@@ -111,16 +130,16 @@ export const SCENES: Record<string, Scene> = {
     title: 'Die Stimme',
     steps: [
       { kind: 'image', img: storyImg('stimme-ruhig')!, title: 'Abgefangen · alle Kanäle · Tag 402', text: 'Die Sendung läuft gleichzeitig auf jeder Frequenz der Familien. Absenderkennung HG-1. Kein Schiffsname, kein Heimathafen.', move: [[0.35, 0.4, 1.2], [0.32, 0.35, 1.05]] },
-      { kind: 'say', who: 'stimme', mood: 'befehl', text: 'An die Familien von Zhin, Tkr und Rhy. Ihre Tore stehen offen, Ihre Werften brennen, und Ihre Verteidigung besteht aus Frachtern mit Lasertürmen.' },
-      { kind: 'say', who: 'stimme', mood: 'lage', text: 'Die Xenon kommen wieder. Wir wissen, wann. Sie wissen es nicht.' },
-      { kind: 'say', who: 'stimme', mood: 'ernst', text: 'Die Hegemonie bietet Schutz: Geleit für jeden Frachter, Wachschiffe an jedem Tor. Im Gegenzug fertigen Ihre Werften nach unseren Plänen.' },
-      { kind: 'say', who: 'stimme', mood: 'zufrieden', text: 'Ordnung ist kein Angebot. Sie ist das, was übrig bleibt, wenn alles andere versagt hat. Sie haben sieben Tage.' },
-      { kind: 'say', who: 'kerra', mood: 'zornig', text: 'Sieben Tage. Die Zahl ist nicht zufällig. So lange hat das Patriarchat gebraucht, um nach dem Angriff überhaupt zu antworten.' },
+      { kind: 'say', who: 'stimme', mood: 'befehl', text: 'Guten Abend. Ich spreche zu den Familien Zhin, Tkr und Rhy. Sie haben schwere Wochen hinter sich, und ich fürchte, Sie wissen selbst, dass Sie Ihre Tore mit bewaffneten Frachtern nicht halten werden.' },
+      { kind: 'say', who: 'stimme', mood: 'lage', text: 'Die Xenon werden wiederkommen. Der Unterschied zwischen uns ist, dass ich Ihnen den Tag nennen könnte.' },
+      { kind: 'say', who: 'stimme', mood: 'ernst', text: 'Die Hegemonie ist bereit, Ihnen zu helfen. Wir begleiten jeden Ihrer Frachter und stellen Wachschiffe an jedes Tor. Dafür bauen Ihre Werften künftig nach unseren Plänen. Ich halte das für mehr als angemessen.' },
+      { kind: 'say', who: 'stimme', mood: 'zufrieden', text: 'Besprechen Sie das in Ruhe. Ich melde mich in sieben Tagen wieder, und dann hätte ich gern eine Antwort von Ihnen.' },
+      { kind: 'say', who: 'kerra', mood: 'zornig', text: 'Sieben Tage, hast du das gehört? Genau so lange hat das Patriarchat gebraucht, um uns nach dem Angriff überhaupt zu antworten. Das weiß der. Der will, dass wir merken, dass er es weiß.' },
       {
         kind: 'choice', who: 'kerra', mood: 'nachdenklich',
         options: [
-          { text: 'Wir antworten nicht.', then: [{ kind: 'say', who: 'kerra', mood: 'ruhig', text: 'Schweigen ist auch eine Antwort. Er wird sie hören – und Tkr wird ihn anrufen. Wart es ab.' }] },
-          { text: 'Ich will wissen, wer er ist.', then: [{ kind: 'say', who: 'kerra', mood: 'ernst', text: 'Dann frag Tevka. Sie hört seit Wochen Echos auf Kanal 9. Vielleicht kommen die nicht nur von alten Toren.' }] },
+          { text: 'Dann antworten wir ihm eben nicht.', then: [{ kind: 'say', who: 'kerra', mood: 'ruhig', text: 'Das können wir machen. Aber die Tkr werden ihn anrufen, darauf kannst du dich verlassen. Und dann stehen wir allein da.' }] },
+          { text: 'Ich will wissen, wer das ist.', then: [{ kind: 'say', who: 'kerra', mood: 'ernst', text: 'Dann sprich mit Tevka. Sie beschwert sich seit Wochen über ein Echo auf Kanal 9, und ich habe ihr gesagt, das kommt von den alten Toren. Inzwischen bin ich mir da nicht mehr so sicher.' }] },
         ],
       },
     ],

@@ -12,6 +12,7 @@ import { earnParts, modStats, partsFor } from './mods';
 import { recordKey, type Mission } from './missions';
 import { logFlight } from './logbook';
 import { DEFAULT_LOADOUT, ROLES, SHIPS, applyLoadout, controlMode, fogTest, modsOff, setModsOff, loadout, loadoutChanged, loadoutLabel, savedLoadouts, setControlMode, setEnemyTune, setFogTest, type ControlMode, type Loadout } from './loadout';
+import { readPrologMark } from './prologMark';
 import { refreshTunePanel, tuneFromSlider, tunePanel, tuneToSlider } from './tunePanel';
 import { artPic } from '../ui/menuArt';
 import { hudScale } from '../ui/hudScale';
@@ -49,6 +50,8 @@ export interface MiniOpts {
   school?: SchoolCtrl;
   /** Kampf: spielbarer Anfang „Der Angriff auf Zhin“ – startet sofort, ohne Startkarte und ohne Wertung */
   prolog?: boolean;
+  /** Kampf: spielbarer Anfang ab dem gemerkten Akt */
+  prologMark?: import('./prologMark').PrologMark | null;
 }
 
 export const MINI_INFO: Record<MiniKind, { name: string; sub: string; icon: string; chain?: string; endless?: string }> = {
@@ -96,7 +99,7 @@ function resolve(kind: MiniKind, o: MiniOpts): GameCfg {
   }
   // eigenes Schiff aus dem Sektor: Steuerung und Werkstatt-Mods wie gespeichert
   const own = o.loadout ? { loadout: o.loadout, controls: controlMode(), mods: modStats(o.loadout.ship), startHull: o.startHull } : {};
-  if (o.prolog) return { level: 1, seed, mutator: null, mode: 'normal', mission: 'station', fog: false, prolog: true, place: o.place, controls: controlMode(), loadout: { ...DEFAULT_LOADOUT, wing: {} } };
+  if (o.prolog) return { level: 1, seed, mutator: null, mode: 'normal', mission: 'station', fog: false, prolog: true, prologMark: o.prologMark, place: o.place, controls: controlMode(), loadout: { ...DEFAULT_LOADOUT, wing: {} } };
   if (o.school) return { level: 1, seed, gear: o.gear, mutator: null, mode: 'normal', mission: 'ueberleben', school: o.school, fog: false };
   return { level: o.level, seed, ware: o.ware, gear: o.gear, mutator, mode: o.mode ?? 'normal', mission: o.mission, place: o.place, ...(o.hunt ? { hunt: true } : {}), ...(o.stille ? { stille: o.stille } : {}), ...(o.world ? { world: o.world } : {}), ...own };
 }
@@ -687,7 +690,7 @@ function setPhase(p: Phase): void {
     layer.innerHTML = `<div class="mg-hold"><b>Pause</b><small>${s.game.look ? 'Ziehen zum Umsehen · zwei Finger zoomen · ' : ''}Pause-Taste setzt fort</small><button class="btn ghost" data-mg="menu">Menü</button></div>`;
   } else if (p === 'pause' && s.cfg.prolog) {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
-      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button><button class="btn ghost" data-mg="skip">Überspringen</button></div></div>`;
+      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button>${readPrologMark() ? '<button class="btn ghost" data-mg="park">Später weiterspielen</button>' : ''}<button class="btn ghost" data-mg="skip">Überspringen</button></div></div>`;
   } else if (p === 'pause') {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
       ${g.camCtrl ? `<div class="mg-cam"><small class="eyebrow">Kamera, Lenkung und Licht · wirkt sofort</small>${camPanelHtml(g.camCtrl())}</div>` : ''}

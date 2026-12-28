@@ -31,7 +31,7 @@ function tap(): void {
 }
 
 /** Silbe einer Figur: Kerra tief und rau, Sae höher und schneller, die Stimme schmal wie über Funk */
-const SPEAK: Record<string, { f: number; form: number; type: OscillatorType; d: number; gain: number; radio?: boolean }> = { kerra: { f: 118, form: 620, type: 'sawtooth', d: 0.11, gain: 0.05 }, sae: { f: 186, form: 980, type: 'sawtooth', d: 0.075, gain: 0.045 }, stimme: { f: 92, form: 1250, type: 'square', d: 0.1, gain: 0.03, radio: true } };
+const SPEAK: Record<string, { f: number; form: number; type: OscillatorType; d: number; gain: number; radio?: boolean }> = { kerra: { f: 118, form: 620, type: 'sawtooth', d: 0.11, gain: 0.05 }, sae: { f: 186, form: 980, type: 'sawtooth', d: 0.075, gain: 0.045 }, dren: { f: 146, form: 760, type: 'sawtooth', d: 0.09, gain: 0.045, radio: true }, vesh: { f: 208, form: 1080, type: 'sawtooth', d: 0.08, gain: 0.04, radio: true }, ilva: { f: 104, form: 900, type: 'square', d: 0.12, gain: 0.022, radio: true }, stimme: { f: 92, form: 1250, type: 'square', d: 0.1, gain: 0.03, radio: true } };
 function voice(who: string): void {
   const v = SPEAK[who]; if (!v || !gate('voice', 90)) return;
   play('ui', { verb: v.radio ? 0.02 : 0.16, gain: 2 }, (g, o, t) => {

@@ -548,8 +548,8 @@ export interface GameState {
   story: { id?: string; index: number; claimed: boolean; startedAt: number; base: Record<string, number>; contractFloor: number };
   /** Gewählter Spielstart (fehlt bei alten Spielständen und beim klassischen Start mit fertiger Station) */
   start?: StartKind;
-  /** Spielbarer Anfang „Der Angriff auf Zhin“ gespielt: eigene Abschüsse (0–10) */
-  prolog?: { kills: number };
+  /** Spielbarer Anfang „Der Angriff auf Zhin“ gespielt: eigene Abschüsse, Name von Rumpf 31, Alarm, Karrak, Gerettete (ältere Spielstände: nur die Abschüsse) */
+  prolog?: { kills: number; name?: string; alarm?: boolean; karrak?: boolean; saved?: number };
   /** Marktwissen (neue Spiele): Momentaufnahmen je Markt, Satelliten, Takt der Schiffsscans */
   intel?: Record<string, { t: number; stock: Record<string, number> }>;
   satellites?: { id: number; sector: string; q: 0 | 1 | 2 | 3 }[];

@@ -14,6 +14,7 @@ import { hostileState, hostilesIn, sendDefense, spawnHostile } from '../engine/h
 import { FLAGSHIP_GAME, applyWingLosses, battleLevel, buyWingFighter, launchWingFighter, restockWing, setWingAuto, flagshipIn, resolveBattle, salvageWreck, wrecksOf } from '../engine/battle';
 import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
+import { readPrologMark, setPrologMark, type PrologFacts } from '../minigames/prologMark';
 import { GUNS, duelGear, duelShip, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
 import { bigById, bigs, takeTale, talePick, taleState, type TaleSeen, duelWorld, freeFire, stilleLage, heavyState, payOff, spawnBig } from '../engine/heavy';
@@ -936,19 +937,21 @@ function combatPlace(sectorId: string): Place {
   };
 }
 
-/** Abschüsse aus dem spielbaren Anfang, bis das neue Spiel beginnt */
-let prologKills: number | null = null;
+/** was im spielbaren Anfang geschah, bis das neue Spiel beginnt */
+let prologFacts: PrologFacts | null = null;
 /**
  * Spielbarer Anfang „Der Angriff auf Zhin“. Beim ersten Start (fresh) folgen die Szene „Elf Wochen später“ und die
  * Schiffswahl; aus dem Kampf-Simulator heraus geht es danach dorthin zurück
  */
-function playProlog(fresh: boolean): void {
-  const back = ui.modal;
-  openMinigame('xenon', { level: 1, prolog: true, place: combatPlace('zhin') }, (r) => {
+function playProlog(fresh: boolean, resume = false): void {
+  const back = ui.modal, prologMark = resume ? readPrologMark() : null;
+  if (!resume) setPrologMark(null);
+  openMinigame('xenon', { level: 1, prolog: true, prologMark, place: combatPlace('zhin') }, (r) => {
     if (!r?.prolog) { refresh(); return; }
-    const kills = r.prolog.kills;
-    playScene(afterProlog(kills), () => {
-      if (fresh) { prologKills = kills; ui.modal = { type: 'welcome', step: 1 }; } else ui.modal = back;
+    setPrologMark(null);
+    const { skipped: _, ...facts } = r.prolog;
+    playScene(afterProlog(facts), () => {
+      if (fresh) { prologFacts = facts; ui.modal = { type: 'welcome', step: 1 }; } else ui.modal = back;
       refresh();
     });
   });
@@ -1218,7 +1221,7 @@ let lastMg: Extract<NonNullable<typeof ui.modal>, { type: 'minigames' | 'mgGame'
 let zBack = false;
 function toZentrale(): typeof ui.modal {
   // noch kein Spiel begonnen: zurück zum Willkommen
-  if (ui.fresh) return { type: 'welcome', step: prologKills !== null ? 1 : welcomeFirstStep() };
+  if (ui.fresh) return { type: 'welcome', step: prologFacts ? 1 : welcomeFirstStep() };
   if (zBack && ui.modal && ui.modal.type !== 'zentrale') return { type: 'zentrale' };
   zBack = false;
   return null;
@@ -1373,7 +1376,7 @@ function onClick(e: MouseEvent): void {
       case 'music-style': setMusicStyle(audioSettingsRef.style === 'klassisch' ? 'melodisch' : 'klassisch'); refresh(); break;
       case 'music-next': toast(`Stimmung: ${nextMood()}`, 'info'); refresh(); break;
       case 'help': ui.modal = { type: 'help', topic: d.topic || undefined }; refresh(); break;
-      case 'prolog-start': playProlog(ui.modal?.type === 'welcome'); break;
+      case 'prolog-start': case 'prolog-resume': playProlog(ui.modal?.type === 'welcome', d.act === 'prolog-resume'); break;
       case 'welcome-step': if (ui.modal?.type === 'welcome') { ui.modal = { type: 'welcome', step: Math.max(0, Math.min(2, Number(d.step) || 0)) }; refresh(); } break;
       case 'start-game': runConfirmed('start-game', { kind: d.kind ?? 'mining' }); break;
       case 'coach-next': markCoachSeen(state, d.id!); if (d.id === 'finish') { state.help = { ...state.help, coachOff: true }; } refresh(); break;
@@ -2378,7 +2381,7 @@ function onClick(e: MouseEvent): void {
         SL.writeIdent(localStorage, ui.slot);
         lastPark = 0;
         state = newGame(undefined, d.kind === 'trading' ? 'trading' : 'mining');
-        if (prologKills !== null) { state.prolog = { kills: prologKills }; prologKills = null; }
+        if (prologFacts) { state.prolog = prologFacts; prologFacts = null; }
         ui.panel = null;
         ui.selection = null;
         ui.sector = 'zhin';

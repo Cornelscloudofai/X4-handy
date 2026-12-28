@@ -5,6 +5,7 @@
 import type { Level } from '../minigames/common';
 import { MINI_INFO, MINI_KINDS, dailyOpts, goalsOf, mutatorsOf, type MiniKind } from '../minigames/host';
 import { SHIPS, controlMode, loadout, loadoutLabel } from '../minigames/loadout';
+import { AKTE, readPrologMark } from '../minigames/prologMark';
 import { recordKey, type Mission } from '../minigames/missions';
 import { duelPast } from '../minigames/duelMemory';
 import { DATA, JOB_COLOR, JOB_DOES, JOB_NAME } from '../minigames/duelCrew';
@@ -79,6 +80,12 @@ function levelDots(key: string, kind: MiniKind): string {
   }).join('')}</span>`;
 }
 
+/** Zeile „Weiter bei …“, wenn der spielbare Anfang unterbrochen wurde (Lesezeichen je Akt) */
+export function prologResume(): string {
+  const m = readPrologMark();
+  return m ? `<div class="row tap" ${act('prolog-resume')}>${icon('clock', 20)}<div class="grow"><div class="title" style="font-weight:500">Weiter bei „${esc(AKTE[m.akt - 1])}“</div><div class="sub wrap">Teil ${m.akt} von ${AKTE.length} der Nachtwache.</div></div>${icon('chev', 18)}</div>` : '';
+}
+
 export function simHomeHtml(m: SimHome): string {
   const tab = m.tab ?? 'work';
   const allStars = MINI_KINDS.reduce((n, k) => n + totalStars(k), 0);
@@ -103,7 +110,7 @@ export function simHomeHtml(m: SimHome): string {
     ${stilleRow()}
     <div class="section"><h3>Dein Schiff</h3><div class="box rows"><div class="row tap" ${act('loadout-open')}>${icon('fighter', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(ship.name)} – ${esc(ship.role)}</div><div class="sub wrap">${esc(loadoutLabel())}</div></div><span class="small muted">Hangar</span>${icon('chev', 20, 'chev')}</div></div></div>
     ${flugbuchTeaser()}
-    <div class="section"><h3>Geschichte</h3><div class="box rows"><div class="row tap" ${act('prolog-start')}>${icon('play', 20)}<div class="grow"><div class="title" style="font-weight:500">Der Angriff auf Zhin</div><div class="sub wrap">Der Anfang der Kampagne: Nachtwache über der Werft, Tag 214. Dauert knapp drei Minuten.</div></div>${icon('chev', 18)}</div></div></div>
+    <div class="section"><h3>Geschichte</h3><div class="box rows"><div class="row tap" ${act('prolog-start')}>${icon('play', 20)}<div class="grow"><div class="title" style="font-weight:500">Der Angriff auf Zhin</div><div class="sub wrap">Der Anfang der Kampagne: Nachtwache über der Werft, Tag 214. Dauert rund zehn Minuten.</div></div>${icon('chev', 18)}</div>${prologResume()}</div></div>
     <div class="section"><h3>Flugschule</h3><div class="box rows">${SCHOOL_CTRLS.map((c) => {
       const b = schoolBest(c), done = schoolDone(c);
       return `<div class="row tap sim-school" ${act('mg-school', { ctrl: c })}>${icon(done ? 'check' : 'fighter', 20)}<div class="grow"><div class="title" style="font-weight:500">${esc(SCHOOL_NAME[c])}${c === controlMode() ? ' <span class="small muted">· deine Steuerung</span>' : ''}</div><div class="sub wrap">${esc(SCHOOL_SUB[c])}</div><div class="sub">${done ? `Geschafft${b != null ? ` · Bestzeit ${fmtTime(b)}` : ''}` : 'Fünf Stationen ohne Gegner, etwa zwei Minuten'}</div></div>${icon('play', 18, 'chev')}</div>`;

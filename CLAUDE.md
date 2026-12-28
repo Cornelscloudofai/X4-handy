@@ -63,3 +63,13 @@
 - **Texte glaubwürdig, nicht generisch.** Story, Beschreibungen, Kapitel, Fundstücke: konkret und aus der Spielwelt heraus
   (Logbucheinträge, Funksprüche, Notizen, Namen, Zahlen, kleine Details). Keine Werbe- und KI-Floskeln wie „am Rand des
   Bekannten“, „voller Geheimnisse“, „ein Abenteuer erwartet dich“. Lieber nüchtern und genau als pathetisch.
+- **Dialoge wie im Film, nicht wie von einer KI** (ausdrückliche Rüge des Nutzers, 28.12.2026: „wie abgehackte Phrasen. So redet
+  keiner.“). Gilt für alles, was jemand sagt: Funk, Szenen, Einsatzbesprechungen, Gegner.
+  - Die Leute reden **miteinander**: Sie antworten aufeinander, fragen nach, widersprechen, werden unterbrochen, schweifen ab.
+  - Ganze, gesprochene Sätze mit den kleinen Wörtern, die man wirklich benutzt („ja“, „doch“, „mal“, „eigentlich“, „ehrlich gesagt“).
+    Keine Reihen aus Satzfetzen („Drei Signale. Dicht beieinander. Zu groß.“), keine Kennzahlen als Aufzählung.
+  - Nicht jede Zeile braucht eine Pointe. Kluge Schlusssätze und Sprüche streichen; lieber etwas Alltägliches sagen lassen (Tee, Frühstück, ein Ventil).
+  - Jede Figur hat ihre eigene Art zu reden: Sae schnell, praktisch, schimpft liebevoll; Kerra ruhig, höflich, ganze Sätze; Dren gemütlich, erzählt gern;
+    Vesh fürsorglich; Tevka aufgeregt und genau; Dravo plaudert; die „Stimme“ (HG-1) ausgesucht höflich, das macht ihn unheimlich.
+  - Jede Zeile laut lesen. Würde das ein Mensch in dieser Lage so sagen? Knapp nur, wo es wirklich brennt („Zwei, weg da!“).
+  - Logbücher, Listen und Anzeigen dürfen knapp bleiben.

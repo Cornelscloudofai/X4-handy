@@ -34,7 +34,7 @@ import { MISSIONS, type Mission } from './missions';
 import { HIVE_CHAMBER_RAMP, HIVE_FRAGMENTS, HIVE_LOGS, HIVE_SLOW, pocketExtra, tubeSide, UNREST_ALARM, UNREST_STIR, HIVE_COLLAPSE_SPAN, gateClose, inBranch, inMaze, makeTube, mazeClamp, tubeCx, tubeHw, tubeHw0, type HiveTube } from './hive';
 import { camSettings } from './camSettings';
 import { STICK_DEFAULT, STICK_LIMITS, resetStickSettings, setStickSettings, stickSettings, type StickSettings } from './stickSettings';
-import { nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
+import { DEFAULT_LOADOUT, nativeK, broodTest, hegTest, hegTestMode, foesTest, scaledLength, sizeScale, envTest, fogTest, modsOff, DMG_SCALE, RANGE_X, LTURRETS, RELOAD, MISSILE_DMG, MISSILES, TURRET_MISSILES, fireStaggered, setFireStaggered, weaponFits, enemyBars, enemyTune, enemyTuneVersion, SHIELDS, SHIPS, SPECIALS, TIME, TURRETS, WEAPONS, gameRange, gameSpeed, loadout, controlMode, lenkSetup, effectiveDps, sustainedDps, weaponGun, turretOf, validWing, wingCount, wingGearOf, type ControlMode, type LenkSetup, type TurretId, type WeaponId, type Loadout, type LTurretId, type ShipId, type MissileDef, type ShieldDef, type ShipDef, type X4Gun, type TurretMissile } from './loadout';
 import {
   buzz, clamp, drawButton, drawKnob, drawStick, findMutator, Floaters, Particles, pickGoals, rgba, rng, Score, setGoal, Starfield, TOP,
   type GameCfg, type GameResult, type ReportRow, type Gear, type Goal, type HudItem, type Level, type MiniGame, type Mode, type Mutator, type Rules,
@@ -53,6 +53,7 @@ import { hullGap, hullMaskOf, type HullMask } from './hullMask';
 import { CMD_DT, CMD_SLOW, MAN_HELP, MAN_K, MAN_NAME, STURM_CD, STURM_T, distTo, inside, manIcon, recognize, resample, smooth as smoothLine, type ManKind, type Pt } from './gestures';
 import { CAP_HP, CORE_AT, CORE_K, REBOOT, ScarSheet, SYS_COLOR, TEAR, newCapState, hullContour, scheme, segSeg, sysIcon, sysPos, type CapKey, type CapState, type SysDef, type SysKind } from './capital';
 import { Prolog, preloadProlog, prologWards, type PrologFoe, type PrologHost, type PrologWard } from './prolog';
+import type { PrologMark } from './prologMark';
 import { FlightSchool, fmtTime, saveSchool, schoolBest, SCHOOL_NAME, type SchoolCtrl, type SchoolHost } from './flightSchool';
 export { enemyStats, enemyStatTable, drawFighterVector } from './shooterData';
 export { SHOOTER_MUTATORS, SHOOTER_GOALS };
@@ -135,6 +136,8 @@ interface Ward {
   dead: boolean;
   /** Phase des Pendelns */
   ph: number;
+  /** spielbarer Anfang: kann verloren gehen */
+  mortal?: boolean;
   /** Station: Bild, Größe (Spielpunkte) und Lage, wenn nicht die übliche */
   spr?: string; size?: number; rot?: number;
 }
@@ -271,6 +274,8 @@ interface Enemy {
   inside?: boolean;
   /** Zielboje der Flugschule: steht still, schießt nicht */
   boje?: boolean;
+  /** spielbarer Anfang: fliegt nach Drehbuch, schießt nicht */
+  regie?: boolean;
 }
 /** Waffe in Spielwerten (aus den X4-Werten umgerechnet) */
 interface GameGun {
@@ -388,6 +393,8 @@ interface Rock {
   x: number; y: number; r: number; vx: number; vy: number; rot: number; vr: number; pts: number[]; /** welches Asteroidenbild (Gestein; bei den Kha'ak Gestein mit lila Kristallen) */ v: number;
   /** Festigkeit (eigene Waffen tragen sie ab), Aufblitzen bei Treffern, Stöße eines M-Schiffs, Sperre nach einem Stoß */
   hp: number; max: number; flash: number; bumps: number; bumpCd: number;
+  /** eigenes Bild statt Gestein (Schrott im spielbaren Anfang) */
+  spr?: string;
 }
 /**
  * Festigkeit eines mittelgroßen Asteroiden (r 29): etwa eine Sekunde Dauerfeuer aus der Neutronen-Gatling einer Mamba
@@ -801,6 +808,8 @@ const MSL_WARN_R = 650;
  * darüber hinaus einschlägt, wirkt nur zu WARD_OVER. Gebündelte Angriffe bleiben gefährlich, lassen aber Zeit zum Eingreifen.
  */
 const WARD_RATE = 0.03, WARD_CAP = 0.1, WARD_OVER = 0.35;
+/** Frachter auf der Flucht im spielbaren Anfang: Schadensfaktor (gemessen: ohne Zutun verloren, mit Geleit gerettet) */
+const KARRAK_DMG = 4.5;
 const SHOT_V: Partial<Record<EKind, number>> = { jaeger: 300, kanone: 240, n: 340, m: 430, rakete: 150, ks: 360, kj: 2000, ka: 2000, kk: 2000 };
 /** Bis zu dieser Entfernung lassen sich Gegner vom Jäger abfangen (danach kämpfen sie mit ihm statt mit dem Frachter) */
 const AGGRO = 380;
@@ -1776,6 +1785,10 @@ export class ShooterGame implements MiniGame {
   /** Spielbarer Anfang (prolog.ts): Regie; die Kampfkamera, auf die sie zurückblendet */
   private prologOn = false;
   private prolog: Prolog | null = null;
+  private prologMark: PrologMark | null = null;
+  /** Pause zwischen zwei Schüssen der Werfttürme; der Zwei-Mann-Flügel Dren */
+  private prologCd = 1.8;
+  private prologTune: 'unruhe' | 'kampf' | null = null;
   private camNorm: [number, number, number] | null = null;
   private dashCd = 0;
   private dashT = 0;
@@ -2168,7 +2181,7 @@ export class ShooterGame implements MiniGame {
     this.fogTone = 0.5 + fr() * 1.0;
     if (this.fogged) this.fog = 1;
     if (this.schoolCfg) this.setupSchool(this.schoolCfg);
-    if (cfg.prolog) this.setupProlog();
+    if (cfg.prolog) { this.prologMark = cfg.prologMark ?? null; this.setupProlog(); }
   }
 
   // ---------- Spielbarer Anfang (Regie in prolog.ts) ----------
@@ -2181,6 +2194,9 @@ export class ShooterGame implements MiniGame {
     this.sectionPlan = this.sectionPlan.map(() => 'none');
     this.wings = [];
     this.goals.length = 0;
+    // Dren fliegt mit, bis das Drehbuch ihn kämpfen lässt (Befehl nur hier, die Einstellung des Spielers bleibt unberührt)
+    this.orders = { ...this.orders, w: 'landen' };
+    this.wingsPlaced = true;
     this.eyebrow = 'Tag 214 · 03:12';
     this.title = 'Zhin-Werft';
     preloadProlog();
@@ -2198,7 +2214,8 @@ export class ShooterGame implements MiniGame {
       get aimA() { return g.aimA; }, set aimA(v) { g.aimA = v; }, get thrust() { return g.thrust; }, set thrust(v) { g.thrust = v; },
       get hull() { return g.hull; }, set hull(v) { g.hull = v; if (v < 20) g.shield = 0; },
       get cx() { return g.fX; }, get cy() { return g.fY; }, get w() { return g.w; }, get h() { return g.h; }, top: TOP, get quer() { return g.quer; },
-      get ctrl() { return g.ctrl; }, get pc() { return g.pc; }, get joy() { return !!g.joy; }, get aim() { return !!g.aim || g.fireId !== null; }, get btnFire() { return g.btnFire; },
+      get ctrl() { return g.ctrl; }, get pc() { return g.pc; }, get joy() { return !!g.joy; }, get aim() { return !!g.aim || g.fireId !== null; }, get btnFire() { return g.btnFire; }, get btnLamp() { return g.btnMissile; },
+      get rocks() { return g.rocks; }, screen: (x, y) => g.ws(x, y), guns: (e) => g.enemies.filter((q) => q.parent === e && !q.sys).length,
       get foes() { return g.enemies.filter((e) => !e.parent); }, get wards() { return g.wards as PrologWard[]; }, fx: g.fx,
       spawn: (kind, x, y, ang, v, ward) => {
         const e = g.makeEnemy(kind, x, y);
@@ -2228,7 +2245,28 @@ export class ShooterGame implements MiniGame {
       beam: (x1, y1, x2, y2, color) => { g.rails.push({ x1, y1, x2, y2, t: 0.34, max: 0.34, heavy: true, seed: Math.random() * 100, color }); },
       shake: (k) => { g.shake = Math.max(g.shake, k); },
       wide: (k) => { g.zoomGoal *= k; },
-      music: (on, fade = 1.5) => { if (on) g.track ??= playGameTrack(invasionUrl, 0.7, COMBAT_LOOPS.invasion); else { g.track?.stop(fade); g.track = null; } },
+      kill: (e) => { g.logSrc = 'regie'; g.killEnemy(e as Enemy, false); },
+      addWard: (w) => { g.wards.push(w as Ward); },
+      wingman: (at) => {
+        if (!at) { g.wings = []; return null; }
+        g.initWings({ ...DEFAULT_LOADOUT, wing: { asp: 1 } });
+        const w = g.wings[0];
+        if (!w) return null;
+        [w.x, w.y, w.a] = at; w.hp = w.max = 400;
+        return w;
+      },
+      wingFire: (on) => { g.orders = { ...g.orders, w: on ? 'angriff' : 'landen' }; },
+      towers: (cd) => { g.prologCd = cd; },
+      scrap: (x, y, r, spr) => { g.rocks.push({ x, y, r, vx: (g.r() - 0.5) * 8, vy: (g.r() - 0.5) * 8, rot: g.r() * 6, vr: (g.r() - 0.5) * 0.5, pts: [1, 0.9, 1.05, 0.85, 1, 0.95, 0.9, 1.05], v: 0, hp: ROCK_HP * 0.45, max: ROCK_HP * 0.45, flash: 0, bumps: 0, bumpCd: 0, spr }); },
+      music: (what, fade = 1.5) => {
+        if (what === g.prologTune) return;
+        g.prologTune = what;
+        g.track?.stop(fade); g.track = null; g.hiveTrack = null;
+        if (what === 'kampf') g.track = playGameTrack(invasionUrl, 0.7, COMBAT_LOOPS.invasion);
+        else if (what) g.track = g.hiveTrack = playHiveMusic(0.45);
+      },
+      tension: (v) => { g.hiveTrack?.tension(v); },
+      buzz: (ms) => buzz(ms),
       release: () => { g.joy = null; g.aim = null; g.fireId = null; g.keys.clear(); g.mouseFire = false; g.hold = null; g.bullets = []; g.eMissiles = []; g.missiles = []; g.rails = []; for (const e of g.enemies) { e.sh = e.shMax = 0; e.shFlash = 0; e.shielded = false; e.flash = 0; } },
       charred: (img) => charred(img),
     };
@@ -2253,7 +2291,7 @@ export class ShooterGame implements MiniGame {
   }
   private finishProlog(): GameResult {
     const p = this.prolog;
-    return { success: true, stars: 0, score: 0, headline: '', lines: [], points: 0, goals: [], prolog: { kills: p?.kills ?? 0, skipped: !p?.done } };
+    return { success: true, stars: 0, score: 0, headline: '', lines: [], points: 0, goals: [], prolog: { ...(p?.facts ?? {}), kills: p?.kills ?? 0, skipped: !p?.done } };
   }
 
   /** Flugschule: keine Gegner, kein Nebel, keine Abschnitte, keine Staffel, keine Wertung */
@@ -3068,6 +3106,8 @@ export class ShooterGame implements MiniGame {
     const out: [OrderKey, number, number, number][] = [];
     // Träger: je Feuergruppe ein kleiner Knopf, vom Bug (oben) zum Heck (unten), L-Gruppen darunter
     const gs = this.ship.groups;
+    // spielbarer Anfang: Dren braucht keine Befehle
+    if (this.prologOn) return out;
     // ganz am linken Rand (mit kleinem Abstand und dem Sicherheitsrand des Geräts), damit das Bild frei bleibt
     const edge = this.safeL + 6;
     const wing = this.wings.length > 0;
@@ -3098,14 +3138,14 @@ export class ShooterGame implements MiniGame {
 
   hud(): HudItem[] {
     const base = this.hudBase();
-    if (!this.wings.length) return base;
+    if (!this.wings.length || this.prologOn) return base;
     const live = this.wings.filter((w) => w.state !== 'dead').length;
     return [...base, { label: 'Staffel', value: `${live}/${this.wings.length}`, warn: live < this.wings.length }];
   }
 
   private hudBase(): HudItem[] {
     const me: HudItem = { label: this.ship.cls === 'S' ? 'Jäger' : this.ship.role, value: `${Math.ceil(this.hull)} %`, warn: this.hull < 35 };
-    if (this.prologOn) { const n = this.wards.slice(1).filter((w) => !w.dead).length; return [{ label: 'Docks', value: `${n}/3`, warn: n < 3 }, me]; }
+    if (this.prologOn) { const n = this.wards.slice(1, 4).filter((w) => !w.dead).length; return [{ label: 'Docks', value: `${n}/3`, warn: n < 3 }, me]; }
     if (this.school) return [{ label: 'Station', value: `${Math.min(this.school.st + 1, this.school.stations)}/${this.school.stations}` }, { label: 'Übung', value: this.school.stationName }];
     const pct = (w: Ward | undefined) => (w && !w.dead ? w.hull / w.max : 0);
     const w0 = this.wards[0];
@@ -3139,6 +3179,7 @@ export class ShooterGame implements MiniGame {
   // ---------- Eingabe ----------
 
   pointerDown(id: number, x: number, y: number): void {
+    if (this.prologOn && this.prolog?.tap(x, y)) return;
     if (this.prologOn && (!this.prolog || this.prolog.locked)) return;
     // angehalten: jeder Finger verschiebt die Kamera, zwei zoomen
     if (this.looking) {
@@ -3611,7 +3652,7 @@ export class ShooterGame implements MiniGame {
     // freie Sicht: Maus zieht die Karte
     if (this.choosing || (button === 0 && (this.onButton(x, y) || !!this.cmd || this.camMode !== 'schiff'))) { this.pointerDown(MOUSE_ID, x, y); return; }
     if (button === 0) this.mouseFire = true;
-    else if (button === 2) this.fireMissiles();
+    else if (button === 2) { if (this.prolog?.peace) this.prolog.key('KeyL'); else this.fireMissiles(); }
     else if (button === 1) this.doSpecial();
   }
 
@@ -3620,6 +3661,7 @@ export class ShooterGame implements MiniGame {
     if (code === '*') { this.keys.clear(); this.mouseFire = false; return false; }
     if (!down) { this.keys.delete(code); return MOVE_KEYS.has(code); }
     if (this.logShow?.hold) { if (!repeat && (code === 'Enter' || code === 'Space' || code === 'NumpadEnter')) this.closeLog(); return true; }
+    if (this.prologOn && !repeat && this.prolog?.key(code)) return true;
     if (MOVE_KEYS.has(code)) { this.usePc(); this.keys.add(code); return true; }
     if (repeat) return code === 'Space' || code === 'KeyR';
     if (code === 'Space') { this.usePc(); this.doSpecial(); return true; }
@@ -4960,6 +5002,13 @@ export class ShooterGame implements MiniGame {
       if (d < bd) { bd = d; best = e; }
     }
     let tx = this.fx1, ty = this.fy1 - 140;
+    // spielbarer Anfang: Aufgaben anfliegen, Schrott wegschießen, blinken, antworten
+    if (this.prolog) {
+      const p = this.prolog, g = p.goal, k = this.rocks[0];
+      p.auto();
+      if (g) { tx = g.x; ty = g.y; }
+      if (!best && k && Math.hypot(k.x - this.px, k.y - this.py) < 700) best = k as unknown as Enemy;
+    }
     if (this.mission === 'nest' || this.mission === 'ueberfall') { tx = this.fX; ty = this.fY + 300; }
     if (this.mission === 'bergung') {
       // schleppen: zum Bergungsschiff; sonst zum nächsten Container, wenn nichts in der Nähe angreift
@@ -9065,7 +9114,7 @@ export class ShooterGame implements MiniGame {
   update(dt: number): void {
     if (this.done) return;
     const real = dt;
-    if (this.prologOn) { this.prolog ??= new Prolog(this.prologHost()); dt *= this.prolog.slow; }
+    if (this.prologOn) { this.prolog ??= new Prolog(this.prologHost(), this.prologMark); dt *= this.prolog.slow; }
     this.foesOn = foesTest() && hegTest();
     // Tasten anordnen: das Spiel steht still
     if (this.layEdit) return;
@@ -9220,7 +9269,7 @@ export class ShooterGame implements MiniGame {
       w.flash = Math.max(0, w.flash - dt);
       if (w.dead) continue;
       const st = w.kind === 'station';
-      const range = (st ? 270 : 240) * RANGE_X, cd = st ? (this.prologOn ? 1.8 : 0.8) : F_GAT.cd, dmg = st ? 3.2 : F_GAT.dmg, x0 = this.wx(w), y0 = this.wy(w);
+      const range = (st ? 270 : 240) * RANGE_X, cd = st ? (this.prologOn ? this.prologCd : 0.8) : F_GAT.cd, dmg = st ? 3.2 : F_GAT.dmg, x0 = this.wx(w), y0 = this.wy(w);
       for (const t of w.tur) {
         if (t.hp <= 0) continue;
         t.cd -= dt;
@@ -9268,10 +9317,12 @@ export class ShooterGame implements MiniGame {
     w.budgetT = this.time;
     const full = Math.min(dmg, w.budget);
     w.budget -= full;
-    dmg = full + (dmg - full) * WARD_OVER;
+    // (die Karrak im spielbaren Anfang hat keinen solchen Schutz: ohne Geleit ist sie verloren)
+    dmg = w.mortal ? dmg * KARRAK_DMG : full + (dmg - full) * WARD_OVER;
     const was = w.hull / w.max;
-    w.hull = Math.max(this.prologOn ? w.max * 0.3 : 0, w.hull - dmg);
+    w.hull = Math.max(this.prologOn && !w.mortal ? w.max * 0.3 : 0, w.hull - dmg);
     w.flash = 0.12;
+    if (this.prologOn && w.hull <= 0) { w.dead = true; this.prolog?.onWardLost(w as PrologWard); return; }
     if (this.prologOn) { this.fx.burst(x, y, '#ffb070', 4, 120, 1.2, 'spark', 0.25); return; }
     // Meldung, wenn er unter die Hälfte bzw. ein Viertel fällt
     for (const q of [0.5, 0.25]) if (was > q && w.hull / w.max <= q && w.hull > 0) {
@@ -10360,6 +10411,8 @@ export class ShooterGame implements MiniGame {
       const s = SPEC[e.kind];
       e.flash = Math.max(0, e.flash - dt);
       if (e.boje) { e.vx = 0; e.vy = 0; continue; }
+      // spielbarer Anfang: fliegt nach Drehbuch
+      if (e.regie) continue;
       if (e.parent) {
         // Geschützturm am Boss (dreht frei, sitzt fest auf seinem Sockel)
         const p = e.parent, a = p.ang + Math.PI / 2;
@@ -10544,7 +10597,9 @@ export class ShooterGame implements MiniGame {
       if (!ew || e.role === 'abfang') e.target = 'p';
       else if (e.kind !== 'kanone' && e.kind !== 'rakete' && e.kind !== 'boss') {
         // Konvoi: die Angreifer bleiben stur an ihrem Frachter, nur ganz nah lassen sie sich ablenken
-        if (e.target === 'f' && toP < (this.mission === 'konvoi' || this.mission === 'station' ? AGGRO * 0.55 : AGGRO) && this.outcome !== 'player') e.target = 'p';
+        // (Jagd auf die Karrak im spielbaren Anfang: nur wer ihnen direkt vor der Nase fliegt, lenkt sie kurz ab)
+        if (ew.mortal) e.target = toP < 120 ? 'p' : toP > 300 ? 'f' : e.target;
+        else if (e.target === 'f' && toP < (this.mission === 'konvoi' || this.mission === 'station' ? AGGRO * 0.55 : AGGRO) && this.outcome !== 'player') e.target = 'p';
         else if (e.target === 'p' && toP > AGGRO * 2.2) e.target = 'f';
       } else e.target = 'f';
       const onP = e.target === 'p' || !ew;
@@ -11982,6 +12037,8 @@ export class ShooterGame implements MiniGame {
 
   private killEnemy(e: Enemy, byPlayer: boolean): void {
     if (!this.enemies.includes(e)) return;
+    // spielbarer Anfang: dieses Schiff fällt erst, wenn es an der Reihe ist
+    if (this.prolog?.keeps.has(e)) { e.hp = Math.max(1, e.max * 0.14); return; }
     if (e.boje) {
       this.enemies = this.enemies.filter((q) => q !== e);
       this.explode(e.x, e.y, '#ff8a5c', 1, true, e.r * 2.2, this.foeStyle(e));
@@ -12002,7 +12059,7 @@ export class ShooterGame implements MiniGame {
     else this.explode(e.x, e.y, SPEC[e.kind].color, e.kind === 'boss' ? 4 : Math.max(0.6, e.r / 10), true, vis * 1.1, this.foeStyle(e));
     if (e.elite) this.eliteDeath(e);
     // spielbarer Anfang: es zählt nur, was der eigene Jäger holt, nicht die Türme der Werft
-    if (this.prolog && !e.parent && byPlayer && this.logSrc !== 'ward') this.prolog.onKill(e);
+    if (this.prolog && !e.parent && byPlayer && this.logSrc !== 'ward' && this.logSrc !== 'wing') this.prolog.onKill(e);
     if (!byPlayer || this.prologOn) return;
     this.kills++;
     this.score.bump(0.5, 2.5);
@@ -12535,12 +12592,15 @@ export class ShooterGame implements MiniGame {
       if (this.outcome !== 'player' && marks) { this.drawLock(c); this.drawMissileWarn(c, t); }
     };
     if (!glDark) shots(ctx);
+    // spielbarer Anfang: Nacht am Tor, im Licht des Suchers und in der Stille
+    const night = lay ? this.prolog?.night() ?? null : null;
+    if (!night) this.prolog?.drawLights(ctx);
     if (!lay) { this.fx.draw(ctx); this.floats.draw(ctx, this.camRot); }
     ctx.restore();
     if (!glFog) { this.drawFog(ctx, t); this.drawShotsInFog(ctx); }
     if (lay) {
       lay.fx.render(this.fx.list, worldXf, ctx.canvas.width, ctx.canvas.height, {
-        dark: glDark ? this.darkFrame(screenXf.a) : null,
+        dark: glDark ? this.darkFrame(screenXf.a) : night ? { base: [2 / 255, 3 / 255, 9 / 255, night.a], light: night.light, coneR: night.R, hazeR: night.R * 0.92, coneHalf: night.half, glow: night.glow, gates: [], edgeY0: 0, edgeStep: 14, edgeN: 0, edges: this.glEdges, vig: [0, 0, 1, 2, 0] } : null,
         lights: { emit: this.emitBuf, n: this.collectLights(ctx.canvas.width, ctx.canvas.height) },
         fog: glFog ? this.fogFrame(ctx.canvas.width, ctx.canvas.height, t) : null,
         hull: hullEnd ? this.hullCv : null,
@@ -12551,6 +12611,7 @@ export class ShooterGame implements MiniGame {
       ctx = lay.hud;
       ctx.setTransform(worldXf);
       if (glDark) { this.drawHiveLights(ctx, t, true); shots(ctx); }
+      if (night) this.prolog!.drawLights(ctx);
       this.floats.draw(ctx, this.camRot);
       ctx.setTransform(screenXf);
       if (glFog) this.drawShotsInFog(ctx, true);
@@ -13023,7 +13084,7 @@ export class ShooterGame implements MiniGame {
       ctx.restore();
       return;
     }
-    const img = projectileSprite(kh ? `asteroid-kristall-${(k.v % 6) + 1}` : `asteroid-stein-${(k.v % 5) + 1}`);
+    const img = projectileSprite(k.spr ?? (kh ? `asteroid-kristall-${(k.v % 6) + 1}` : `asteroid-stein-${(k.v % 5) + 1}`));
     if (img) {
       // so groß, dass die deckende Fläche des Bilds der Trefferfläche entspricht
       const size = (k.r * 1.05) / Math.sqrt(spriteFill(img) / Math.PI);
@@ -15545,7 +15606,7 @@ export class ShooterGame implements MiniGame {
     // Feuertaste nur mit Bordkanonen (der Träger hat nur Türme, die selbst feuern)
     if (this.ctrl === 'eins' && !this.pc && this.guns.length) drawButton(ctx, fbx, fby, fbr, 1, '#7ffff0', (x, y, sz, col) => drawHudIcon(ctx, 'fire', x, y, sz * 1.15, col), t);
     const [bx, by, br] = this.btnMissile;
-    if (this.launchers.length) {
+    if (this.launchers.length && !this.prolog?.peace) {
       drawButton(ctx, bx, by, br, this.ammo > 0 ? 1 - this.missileCd / this.missileCdMax : 0, '#ffb547', (x, y, sz, col) => drawHudIcon(ctx, 'rocket', x, y, sz * 1.1, col), t);
       // Raketen im Lager
       ctx.fillStyle = this.ammo > 0 ? 'rgba(255,210,122,0.9)' : 'rgba(255,92,108,0.9)';

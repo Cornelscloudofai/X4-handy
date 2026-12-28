@@ -46,7 +46,7 @@ const RULES = [
   [/^src\/(ui\/(logbookView|simView|battleView|duelQuestView)|render\/shipLook|minigames\/(logbook|host))\.ts$/, ['flugbuch']],
   [/^src\/minigames\/stille\/\w+\.ts$|^src\/ui\/(stilleView|feldzugView|heavyView)\.ts$|^src\/minigames\/host\.ts$/, ['stille']],
   [/^src\/ui\/(films|battleView|simView|duelHuntView)\.ts$|^src\/styles\.css$/, ['filme']],
-  [/^src\/minigames\/(prolog|host)\.ts$|^src\/data\/scenes\.ts$/, ['prolog']],
+  [/^src\/minigames\/(prolog\w*|host)\.ts$|^src\/audio\/prologSounds\.ts$|^src\/data\/scenes\.ts$/, ['prolog']],
   [/^src\/ui\/hudScale\.ts$/, ['quer']],
   [/^src\/minigames\/(gas|gasDance|ore|cargo|pipes|pipesLogic|orbit|highway)\.ts$/, ['mg390', 'mg360']],
   // Ausrüstung, Hangar, Mods, Loadouts

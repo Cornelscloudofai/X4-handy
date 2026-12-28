@@ -67,6 +67,11 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    (Kampf-Simulator, Dezember 2026).
 0r. **Beim Speichern Lesen und Schreiben nie trennen.** Zwei Vorgänge, die erst lesen und später schreiben, überschreiben sich gegenseitig. In der
    IndexedDB beides in einer einzigen Transaktion erledigen (Spielstände, Dezember 2026).
+0s. **Dialoge sind Gespräche, keine Sprüche.** Satzfetzen mit Pointe klingen nach KI, auch wenn jeder einzelne Satz „gut“ ist. Erst festlegen, wie
+   jede Figur redet, dann die Leute aufeinander antworten lassen und jede Zeile laut lesen. Längere Zeilen brauchen Lesezeit: Die Regie wartet, bis das
+   Gespräch zu Ende ist, statt feste Sekunden abzuzählen (Prolog, Dezember 2026; Regeln in `CLAUDE.md`).
+0t. **Spannung entsteht vor dem Angriff.** Wer angegriffen wird, soll vorher Namen, Stimmen und ein kleines Ritual haben. Ein gutes Mittel kehrt wieder und
+   bekommt am Ende eine neue Bedeutung (das Lichtzeichen „zweimal kurz“; Prolog, Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -84,6 +89,21 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-28 – Der Anfang wird ein Kapitel: sechs Akte, rund zehn Minuten, neue Dialoge im ganzen Spiel
+**Was:** Der spielbare Anfang dauert gespielt rund neun bis zehn Minuten statt knapp drei. Sechs Akte: Nachtwache, Das Klopfen, Das Tor geht auf, Zehn, Elf, Neun
+Stunden. Man fliegt zuerst seine Runde, blinkt mit einer Lampe dem Kind Nim und dem Kranführer Ollo zu, räumt vor der Karrak auf und gibt Rumpf 31 einen
+Namen. Dann treibt ein Wrack ohne Heck am Tor, und etwas klopft von der anderen Seite, elfmal. Man entscheidet, ob Alarm gegeben wird. Im Kampf fliegt Dren
+an der Seite mit, die Karrak will geschützt werden, und Rumpf 31 schießt aus dem Dock. Am Ende bleibt die Stille mit der Lampe. Name, Alarm, Karrak und Gerettete werden
+gespeichert, Kerra und Sae sprechen elf Wochen später darüber. Je Akt gibt es ein Lesezeichen („Später weiterspielen“).
+**Warum:** Wunsch des Nutzers: länger, mehr Spannungsbogen, tiefer in die Spielwelt. Mitten in der Arbeit die Rüge, dass die Texte „wie abgehackte Phrasen“ wirken.
+**Weg:** Regie aufgeteilt in `prolog.ts` (Drehbuch), `prologStage.ts` (Schauplatz), `prologHud.ts` (Anzeigen, Gespräche), `prologMark.ts` (Lesezeichen), Klänge in
+`prologSounds.ts`. Die erste Fassung des Drehbuchs war fertig und wurde nach der Rüge komplett neu geschrieben, dazu alle Szenen der Kampagne (`scenes.ts`, `tales.ts`), die
+Funksprüche der Kommandanten (`duelFoe.ts`) und die Gespräche der Stillen Fahrt. Neu ist `hud.talk()`: Zeilen eines Gesprächs kommen
+nacheinander, jede hat Zeit zum Lesen. Funk aus der Nähe steht jetzt über den Daumen, vorher lag er unter dem rechten Stick.
+Die Karrak wurde anfangs nie getroffen (Angreifer zu langsam); jetzt jagen sie mit vollem Schub, bis sie nah sind.
+**Gemessen:** ohne Zutun 12:40, mit dem Autopiloten 9:00. Die Karrak kommt ohne Zutun und ohne Alarm in drei von vier Läufen schwer beschädigt durch, wer spielt, bringt sie mit 90 bis 100 % heim.
+**Gelernt:** siehe Erkenntnisse 0s und 0t.
 
 ## 2026-12-28 – Mehrere Spielstände und eine Speicherdatei
 

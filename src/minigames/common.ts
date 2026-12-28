@@ -52,6 +52,8 @@ export interface GameCfg {
   school?: import('./flightSchool').SchoolCtrl;
   /** Kampf: spielbarer Anfang „Der Angriff auf Zhin“ (prolog.ts) – festes Schiff, keine Wertung */
   prolog?: boolean;
+  /** Kampf: spielbarer Anfang ab diesem Akt (Lesezeichen) */
+  prologMark?: import('./prologMark').PrologMark | null;
   /** Kampf: Lenkachse (sonst die gespeicherte Wahl) */
   lenk?: import('./loadout').LenkSetup;
   /** Kampf: Nebel für die ganze Runde erzwingen (true) oder ausschließen (false); sonst Zufall bzw. Test-Schalter */
@@ -81,8 +83,8 @@ export interface GameResult {
   success: boolean;
   /** Flugschule: keine Wertung, keine Rekorde, keine Modteile */
   school?: boolean;
-  /** Spielbarer Anfang: eigene Abschüsse, übersprungen */
-  prolog?: { kills: number; skipped: boolean };
+  /** Spielbarer Anfang: was geschehen ist, übersprungen */
+  prolog?: import('./prologMark').PrologFacts & { skipped: boolean };
   /** 0–3 Sterne */
   stars: 0 | 1 | 2 | 3;
   /** Kennzahl des Spiels (z. B. Ausbeute in Prozent) */
