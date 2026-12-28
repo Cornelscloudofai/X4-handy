@@ -12,7 +12,9 @@ import { earnParts, modStats, partsFor } from './mods';
 import { recordKey, type Mission } from './missions';
 import { logFlight } from './logbook';
 import { DEFAULT_LOADOUT, ROLES, SHIPS, applyLoadout, controlMode, fogTest, modsOff, setModsOff, loadout, loadoutChanged, loadoutLabel, savedLoadouts, setControlMode, setEnemyTune, setFogTest, type ControlMode, type Loadout } from './loadout';
-import { readPrologMark } from './prologMark';
+import { AKTE, readPrologMark } from './prologMark';
+import { loadScreen } from './loadScreen';
+import { begin as loadBegin, finish as loadFinish, late, loading as isLoading, progress } from '../render/ladestand';
 import { refreshTunePanel, tuneFromSlider, tunePanel, tuneToSlider } from './tunePanel';
 import { artPic } from '../ui/menuArt';
 import { hudScale } from '../ui/hudScale';
@@ -139,6 +141,9 @@ export function preloadMinigames(): void {
   for (const k of Object.keys(LOAD) as MiniKind[]) void loadKind(k).catch(() => {});
 }
 
+/** Willkommensbildschirm: die Bilder des spielbaren Anfangs schon holen, während man noch liest */
+export function warmPrologStage(): void { void import('./prologStage').then((m) => m.warmProlog()).catch(() => {}); }
+
 /** Kampf: Gegnerstärke lässt sich im Pausenmenü verstellen */
 function retunable(g: MiniGame): g is MiniGame & { retune(): void } {
   return typeof (g as { retune?: unknown }).retune === 'function';
@@ -161,8 +166,11 @@ function loadingNote(text: string | null): void {
   el.textContent = text;
 }
 
-/** hold: kurz angehalten (Pause-Taste) – das Spielfeld bleibt sichtbar, kein Menü; pause: Pausenmenü */
-type Phase = 'intro' | 'play' | 'hold' | 'pause' | 'end';
+/**
+ * load: wartet auf die Bilder, die man gleich sieht (Ladebalken); hold: kurz angehalten (Pause-Taste) – das Spielfeld bleibt
+ * sichtbar, kein Menü; pause: Pausenmenü
+ */
+type Phase = 'intro' | 'load' | 'play' | 'hold' | 'pause' | 'end';
 
 interface Session {
   kind: MiniKind;
@@ -191,6 +199,9 @@ interface Session {
   onDone?: (r: GameResult | null) => void;
   /** Wiederholen erlaubt (Vorschau) */
   replay: boolean;
+  /** Bilder hintereinander, in denen nichts mehr fehlte; Ladebild, solange es zu sehen ist */
+  calm: number;
+  screen?: ReturnType<typeof loadScreen>;
 }
 
 let cur: Session | null = null;
@@ -237,21 +248,27 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   (document.getElementById('app') ?? document.body).appendChild(root);
   const canvas = root.querySelector('canvas')!;
   const cfg = resolve(kind, opts);
+  // ab hier zählt jedes angeforderte Bild für den Ladebalken
+  loadBegin();
   const game = create(kind, cfg);
   // gemerkte Drehung nur, solange die Seite selbst hochkant steht (dreht sie mit, braucht es keine)
   if (turnable(kind)) applyRot(root, window.innerWidth < window.innerHeight ? readRot() : 0);
-  cur = { kind, opts, cfg, game, phase: 'intro', root, canvas, ctx: canvas.getContext('2d')!, dpr: 1, k: 1, w: 1, h: 1, last: 0, raf: 0, hudKey: '', subKey: '', result: null, outcome: null, onDone, replay };
+  cur = { kind, opts, cfg, game, phase: 'intro', root, canvas, ctx: canvas.getContext('2d')!, dpr: 1, k: 1, w: 1, h: 1, last: 0, raf: 0, hudKey: '', subKey: '', result: null, outcome: null, onDone, replay, calm: 0 };
   root.querySelector('.mg-title')?.addEventListener('pointerdown', perfTap);
   (root.querySelector('.mg-title') as HTMLElement).innerHTML = `<small>${esc(game.eyebrow)}</small><b>${esc(game.title)}</b>`;
   game.mount?.(root);
   resize();
   bindInput(cur);
+  // hinter der Startkarte bleibt es dunkel, bis alles da ist: auch dort keine Platzhalter
+  const cover = document.createElement('div');
+  cover.className = 'mg-dunkel';
+  root.querySelector('.mg-layer')!.before(cover);
   setPhase(cfg.prolog ? 'play' : 'intro');
   if (opts.layout) startLayout(cur);
   cur.raf = requestAnimationFrame(loop);
   if (turnable(kind)) allowTurn(true);
   sfx.open();
-  (window as unknown as { __mg: unknown }).__mg = { get game() { return cur?.game; }, get phase() { return cur?.phase; }, get cfg() { return cur?.cfg; }, start: () => setPhase('play') };
+  (window as unknown as { __mg: unknown }).__mg = { get game() { return cur?.game; }, get phase() { return cur?.phase; }, get cfg() { return cur?.cfg; }, late, /** Prüfungen: ohne Ladebild sofort los */ start: () => { if (isLoading()) loadFinish(); setPhase('play'); } };
 }
 
 /**
@@ -297,6 +314,7 @@ function close(r: GameResult | null): void {
   const s = cur;
   if (!s) return;
   s.game.phase?.('end');
+  if (isLoading()) loadFinish();
   cancelAnimationFrame(s.raf);
   if (turnable(s.kind)) allowTurn(false);
   s.root.remove();
@@ -406,6 +424,8 @@ function bindInput(s: Session): void {
       case 'abort': case 'skip': finish(s, s.game.abort()); break;
       // Spiel ist gespeichert: ohne Wertung schließen
       case 'park': close(null); break;
+      // langsames Netz: nicht länger warten
+      case 'nowait': loadFinish(); setPhase('play'); break;
       case 'feedback': feedbackHook?.(`Minispiel: ${s.game.eyebrow} · ${s.game.title} · Stufe ${s.cfg.level}${s.cfg.mission && s.cfg.mission !== 'geleit' ? ` · Einsatz ${s.cfg.mission}` : ''}${s.cfg.stille ? ` · Einsatz ${s.cfg.stille.mission}` : ''}`, s.game.shot?.(s.canvas) ?? s.canvas); break;
       case 'fog-test': {
         const on = !fogTest();
@@ -640,13 +660,35 @@ function layoutable(g: MiniGame): g is MiniGame & { layoutEdit(on: boolean, done
 /** Tasten anordnen: Spiel läuft weiter angezeigt, steht aber still; „Fertig“ führt zurück ins Pausenmenü */
 function startLayout(s: Session): void {
   if (!layoutable(s.game)) return;
+  if (isLoading()) loadFinish();
   setPhase('play');
   s.game.layoutEdit(true, () => { if (cur !== s) return; if (s.opts.layout) close(null); else setPhase('pause'); });
+}
+
+/** alles da, was man gleich sieht? Erst nach einigen gezeichneten Bildern sicher: Jedes kann noch etwas anfordern */
+const loaded = (s: Session): boolean => !isLoading() || s.calm >= 4;
+/** je Bild, solange der Lauf offen ist: Stand mitzählen, Ladebalken nachführen, zum Schluss losspielen */
+function loadStep(s: Session): void {
+  const { done, all } = progress();
+  s.calm = done >= all ? s.calm + 1 : 0;
+  if (s.phase === 'load') s.screen?.set(done, all);
+  if (loaded(s)) { s.root.querySelector('.mg-dunkel')?.classList.add('weg'); if (s.phase === 'load') setPhase('play'); else loadFinish(); }
 }
 
 function setPhase(p: Phase): void {
   const s = cur;
   if (!s) return;
+  if (p === 'play' && !loaded(s) && s.phase === 'intro') p = 'load';
+  if (p === 'load') {
+    s.phase = p;
+    s.root.classList.add('loading');
+    s.root.querySelector<HTMLElement>('.mg-layer')!.hidden = true;
+    const m = s.cfg.prologMark;
+    s.screen = loadScreen(s.root, s.cfg.prolog ? { title: 'Der Angriff auf Zhin', sub: m ? `Weiter bei „${AKTE[m.akt - 1]}“` : 'Tag 214, kurz nach drei Uhr nachts', night: !m } : { title: s.game.title, sub: s.game.eyebrow });
+    return;
+  }
+  if (s.phase === 'load') { s.root.classList.remove('loading'); s.screen?.close(); s.screen = undefined; }
+  if (p === 'play') { if (isLoading()) loadFinish(); s.root.querySelector('.mg-dunkel')?.classList.add('weg'); }
   s.phase = p;
   s.game.phase?.(p === 'play' ? 'play' : p === 'end' ? 'end' : 'pause');
   s.game.look?.(p === 'hold');
@@ -775,6 +817,7 @@ function loop(now: number): void {
   s.game.draw(ctx, now);
   perf.draw = perf.draw * 0.9 + (performance.now() - d0) * 0.1;
   perfShow(s, now);
+  if (isLoading()) loadStep(s);
   // Statusleiste und Punktezeile nur bei Änderung neu schreiben
   const items = s.game.hud();
   const key = items.map((i) => i.label + i.value + (i.warn ? '!' : '')).join('|');

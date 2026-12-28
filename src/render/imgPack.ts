@@ -2,6 +2,8 @@
 // zu wenigen Paketen zusammengefasst (scripts/artifact-pack.mjs), die Seite bringt das Verzeichnis mit: Dateiname →
 // [Paket, Anfang, Länge]. Jedes Bild wird byte-genau herausgeschnitten, also unverändert gezeigt. Ohne Verzeichnis (Netlify,
 // App, Tests) lädt jedes Bild wie gewohnt als eigene Datei.
+import { track } from './ladestand';
+
 type Entry = [pack: string, at: number, len: number];
 const PACKS = (globalThis as { __IMG_PACKS?: Record<string, Entry> }).__IMG_PACKS;
 const TYPE: Record<string, string> = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg' };
@@ -41,6 +43,7 @@ function blobUrl(file: string): Promise<string> {
 
 /** Bild laden: aus dem Paket (Artifact) oder als eigene Datei */
 export function setImgSrc(img: HTMLImageElement, url: string): void {
+  track(img);
   const f = fileOf(url);
   if (!PACKS?.[f]) { img.src = url; return; }
   blobUrl(f).then((u) => { img.src = u; }, () => { img.src = url; });

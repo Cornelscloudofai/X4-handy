@@ -28,6 +28,7 @@ import hiveWand2Url from '../assets/hive/wand2.webp';
 import hiveBoden2Url from '../assets/hive/boden2.webp';
 import hiveSaum2Url from '../assets/hive/saum2.webp';
 import hiveKernbodenUrl from '../assets/hive/kernboden.webp';
+import { track, want } from '../render/ladestand';
 import { enemySprite, fighterKind, preloadSprites, projectileSprite, shipArt, shipSprite, turretMuzzles, turretSprite } from '../render/shipArt';
 import { modStats, type ModStats } from './mods';
 import { MISSIONS, type Mission } from './missions';
@@ -507,11 +508,20 @@ function selectHiveVariant(v: number): void {
   hivePat = new WeakMap();
   if (typeof document !== 'undefined') { bakeHiveTex(); bakeHiveSaum(); }
 }
+/** Bilder, die je Gegner im Lauf des Kampfs vorkommen (samt Minen, Raketen und Frachtern): Auf sie wartet der Ladebalken */
+const COMMON = 'mine-ki$|asteroid-stein-|split-rakete-ki$|pirat-rakete-ki$|frachter-m-ki$|split-drohne-ki$';
+const SOON: Record<string, RegExp> = {
+  pirate: new RegExp(`^(pirat-|${COMMON})`), xenon: new RegExp(`^(xenon-|${COMMON})`), heg: new RegExp(`^(heg-|${COMMON})`),
+  khaak: new RegExp(`^(khaak-|asteroid-kristall|${COMMON})`), hive: new RegExp(`^(khaak-|hive-|asteroid-kristall|${COMMON})`),
+};
+const hiveAsked = new Set<HiveTexKey>();
 function loadHiveTex(): void {
   if (typeof Image === 'undefined') return;
   for (const [k, u] of Object.entries(HIVE_TEX_URLS) as [HiveTexKey, string][]) {
-    if (hiveTex[k]) continue;
-    const im = new Image();
+    if (hiveAsked.has(k)) continue;
+    hiveAsked.add(k);
+    const im = track(new Image());
+    want(im);
     im.onload = () => { hiveTex[k] = im; bakeHiveTex(); bakeHiveSaum(); bakeHiveSeal(); };
     im.src = u;
   }
@@ -2123,8 +2133,9 @@ export class ShooterGame implements MiniGame {
     this.foeCount = clamp(Math.sqrt(power), 0.6, 3.6 * this.big);
     this.attackCap = clamp(Math.round(2 + Math.sqrt(power) * 1.4), 3, Math.round(8 * this.big));
     this.nWaves = NORMAL_WAVES + (power >= 3.5 ? 1 : 0) + (power >= 10 ? 1 : 0) + (this.mission === 'station' || this.mission === 'ueberleben' ? 1 : 0);
-    // Schiffsbilder liegen als eigene Dateien vor: gleich laden, bis dahin wird kurz per Code gezeichnet
-    preloadSprites();
+    // Schiffsbilder liegen als eigene Dateien vor: die dieser Seite sofort (darauf wartet der Ladebalken), der Rest danach
+    preloadSprites(cfg.prolog ? undefined : SOON[this.mission === 'hive' ? 'hive' : side]);
+    if (this.mission === 'hive') loadHiveTex();
     this.score = new Score(this.mutator?.mult ?? 1, 6);
     this.goals = pickGoals(this.mode === 'endless' ? ENDLESS_GOALS : this.mission === 'geleit' ? NORMAL_GOALS : MISSION_GOALS[this.mission === 'nest' ? 'nestKhaak' : this.mission], rng(cfg.seed ^ 0x77));
     this.shield = this.shieldMax;

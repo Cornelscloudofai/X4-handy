@@ -11,7 +11,7 @@ import { drawJet } from '../render/engineFx';
 import { explodeFx, type ExplStyle } from '../render/explFx';
 import { flakCloud } from '../render/flakFx';
 import { ZAP_COLOR, hitFx, muzzleFx } from '../render/weaponFx';
-import { enemySprite, projectileSprite, shipSprite, turretSprite, type EngineDef } from '../render/shipArt';
+import { enemySprite, preloadSprites, projectileSprite, shipSprite, turretSprite, type EngineDef } from '../render/shipArt';
 import { BattleBackdrop, fogVeil } from './battleBg';
 import { drawBelow } from './bgGL';
 import { camSettings } from './camSettings';
@@ -147,7 +147,8 @@ export class DuelGame implements MiniGame {
     this.film = DuelFilm.start(id);
     this.fx.max = 4000;
     preloadCover(); this.sprites();
-    projectileSprite('heg-torpedo-ki');
+    // auf sie wartet der Ladebalken; ein Bundesgenosse kommt frühestens nach einer Weile, bis dahin ist der Rest nachgeladen
+    preloadSprites(/^(split-turm-|split-rakete-ki$|heg-torpedo-ki$)/);
     if (this.sim.gate) projectileSprite('sprungtor-ki');
     if (this.sim.tanker) projectileSprite('frachter-m-ki');
     if (this.sim.scene === 'falle' || this.sim.gate) projectileSprite('mine-ki');

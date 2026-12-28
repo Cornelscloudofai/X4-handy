@@ -52,6 +52,8 @@ export class StilleGame implements MiniGame {
   private track: GameTrack | null = null; private trackKind: 'ruhe' | 'kampf' | '' = ''; private calmT = 99; private beatT = 0; private page = 0; private outro: { L: Line[]; i: number; t: number } | null = null; private endT = -1; private res: GameResult | null = null; private aborted = false; private lost: string[] = [];
 
   constructor(private readonly cfg: GameCfg) {
+    // Vorbeifahrende Frachter und Geschosse kommen erst unterwegs vor: gleich mitladen
+    for (const n of ['frachter-m-ki', 'heg-torpedo-ki', 'split-rakete-ki', 'mine-ki']) projectileSprite(n);
     const o = cfg.stille; this.mission = missionOf(o?.mission); this.squad = (o?.squad?.length ? o.squad : (['sturmfregatte'] as OwnId[])).slice(0, o?.feldzug ? 3 : this.mission.ships); this.title = this.mission.name; this.intro = this.mission.teaser;
     this.slot = o?.lage ? null : o?.feldzug ? 'feldzug' : 'einzeln'; this.probe = !!o?.weiter?.probe; this.gl = SceneGL.create(); this.build(); const W = o?.weiter; if (W) { this.back4 = W; this.load = new Replay(this.sim, W.log as Entry[], W.n); } this.brief4 = [...(o?.feldzug?.brief ?? []), ...this.mission.brief]; this.rules = { stars: this.mission.stars, points: ['Einsatz geschafft: 2.000', 'Je weiterer Stern: 1.000', 'Rumpf aller Schiffe: bis 1.000', 'Je besiegter Gegner: 150 bis 1.200', 'Höhere Stufe: mehr Punkte'] };
     const c = mid(this.sim.own); this.cx = c.x; this.cy = c.y;

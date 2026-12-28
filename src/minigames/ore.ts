@@ -6,6 +6,7 @@
 // Gesteinsspannung (Bohren im Gestein erzeugt Risse; bei 100 % stürzt der Asteroid ein und die Restladung ist weg),
 // Kernader (liegt frei, sobald die Hälfte der Deckadern abgebaut ist; zählt 2,5-fach), Heißlauf (ab 70 % Hitze
 // gibt es mehr Punkte – aber Kristalle zerspringen). Ist ein Asteroid ausgebeutet, zerbricht er – der nächste kommt.
+import { track, want } from '../render/ladestand';
 import { WARES } from '../data/wares';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
@@ -68,11 +69,13 @@ let bgImg: HTMLImageElement | null = null;
 function background(): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   if (!bgImg) {
-    bgImg = new Image();
+    bgImg = track(new Image());
     bgImg.decoding = 'async';
     bgImg.src = BG_IMAGES.find((b) => b.id === 'asteroiden-sonne')?.url ?? '';
   }
-  return bgImg.complete && bgImg.naturalWidth ? bgImg : null;
+  if (bgImg.complete && bgImg.naturalWidth) return bgImg;
+  want(bgImg);
+  return null;
 }
 
 export class OreGame implements MiniGame {

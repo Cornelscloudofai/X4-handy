@@ -10,6 +10,7 @@
 // - Kein „Unten“: Wichtig ist allein der seitliche Abstand des Schwerpunkts zur Schubachse (Drehmoment).
 // - Die Bucht ist zum All hin offen: was hinaustreibt, muss eine Drohne zurückholen.
 // Dazu die Lieferreihenfolge: Ware für die erste Station gehört an die Luke, sonst muss beim Entladen umgeräumt werden.
+import { track, want } from '../render/ladestand';
 import { sfx } from '../ui/sound';
 import { BG_IMAGES } from '../render/bgImages';
 import { shipSprite } from '../render/shipArt';
@@ -93,11 +94,13 @@ let bgImg: HTMLImageElement | null = null;
 function background(): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   if (!bgImg) {
-    bgImg = new Image();
+    bgImg = track(new Image());
     bgImg.decoding = 'async';
     bgImg.src = BG_IMAGES.find((b) => b.id === 'planet-blau')?.url ?? '';
   }
-  return bgImg.complete && bgImg.naturalWidth ? bgImg : null;
+  if (bgImg.complete && bgImg.naturalWidth) return bgImg;
+  want(bgImg);
+  return null;
 }
 
 export class CargoGame implements MiniGame {

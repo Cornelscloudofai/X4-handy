@@ -2,6 +2,7 @@
 // Namen gefunden. Schema: <fraktion>-<schiff>[-ki], z. B. „split-jaeger-s“ (vorab gerendertes 3D-Modell) und
 // „split-jaeger-s-ki“ (Bild aus einem KI-Bildgenerator). Fehlt eine Datei, zeichnet das Spiel wie bisher per Code.
 import { packedUrl, setImgSrc } from './imgPack';
+import { later, track, want } from './ladestand';
 const files = import.meta.glob('../assets/sprites/*.{webp,png,jpg}', { eager: true, import: 'default' }) as Record<string, string>;
 const URLS = new Map<string, string>();
 for (const [path, url] of Object.entries(files)) URLS.set(path.split('/').pop()!.replace(/\.(webp|png|jpg)$/, ''), url);
@@ -98,11 +99,11 @@ function dress(name: string, img: HTMLImageElement, L = lookOf(name)): { img: HT
   if (!L) return { img, pending: false };
   let q = dressed.get(name);
   if (q?.key !== L.key) {
-    const old = q?.done ? q.img : img, im = new Image(), n = { key: L.key, img: im, done: false }, plain = () => { n.img = img; n.done = true; };
+    const old = q?.done ? q.img : img, im = track(new Image()), n = { key: L.key, img: im, done: false }, plain = () => { n.img = img; n.done = true; };
     im.onload = () => { n.done = true; lookReady(); }; im.onerror = plain; dressed.set(name, (q = n));
     // lässt sich das Bild nicht bemalen (Speicher, Sicherheitsregeln), bleibt es wie ab Werk
     try { im.src = L.paint(img).toDataURL('image/png'); } catch { plain(); }
-    if (!n.done) return { img: old, pending: true, jet: L.jet };
+    if (!n.done) { want(im); return { img: old, pending: true, jet: L.jet }; }
   }
   return q.done ? { img: q.img, pending: false, jet: L.jet } : { img, pending: true, jet: L.jet };
 }
@@ -161,7 +162,8 @@ export function setShipArt(a: ShipArt, k: FighterKind = kind): void {
 
 const images = new Map<string, HTMLImageElement>();
 
-function load(name: string): HTMLImageElement | null {
+/** Bild anfordern, ohne darauf zu warten */
+function raw(name: string): HTMLImageElement | null {
   const url = URLS.get(name);
   if (!url || typeof Image === 'undefined') return null;
   let img = images.get(name);
@@ -171,13 +173,28 @@ function load(name: string): HTMLImageElement | null {
     setImgSrc(img, url);
     images.set(name, img);
   }
-  return img.complete && img.naturalWidth ? img : null;
+  return img;
+}
+function load(name: string): HTMLImageElement | null {
+  const img = raw(name);
+  if (!img) return null;
+  if (img.complete && img.naturalWidth) return img;
+  want(img);
+  return null;
 }
 
-/** Alle Bilder schon einmal anfordern (z. B. beim Öffnen eines Kampfs), damit sie bereitliegen, wenn sie gebraucht werden */
-export function preloadSprites(): void {
+let queued = false;
+/** Kampf beginnt: Bilder, die in diesem Kampf vorkommen, sofort (darauf wartet der Ladebalken), alle übrigen danach in Ruhe */
+export function preloadSprites(soon?: RegExp): void {
   if (art === 'vector') return;
-  for (const name of URLS.keys()) load(name);
+  if (soon) for (const name of URLS.keys()) if (soon.test(name)) load(name);
+  if (!queued) later([...URLS.keys()].map((name) => () => raw(name)));
+  queued = true;
+}
+
+/** Diese Bilder im Hintergrund holen, vor allen anderen */
+export function warmSprites(names: string[]): void {
+  if (art !== 'vector') later(names.map((name) => () => raw(name)), true);
 }
 
 export interface FighterSprite { img: HTMLImageElement; engines: EngineDef }

@@ -5,6 +5,7 @@
 // Ebenen aus demselben 16:9-Rahmen (z. B. Station und ihre Verkehrslichter) bekommen denselben Anker und dieselbe Breite
 // und liegen so deckungsgleich.
 
+import { track, want } from './ladestand';
 import { markDynamic, type BandSpec } from '../minigames/bgGL';
 import { stormNow, xenonNow } from '../engine/phenomena';
 import { drawBlurred, drawGraded } from './canvasFx';
@@ -282,13 +283,15 @@ const decoded = new WeakSet<HTMLImageElement>();
 function image(url: string): HTMLImageElement | null {
   let img = images.get(url);
   if (!img) {
-    const im = new Image();
+    const im = track(new Image());
     im.src = url;
     images.set(url, im);
     im.decode().then(() => decoded.add(im), () => { if (im.naturalWidth) decoded.add(im); });
     img = im;
   }
-  return decoded.has(img) && img.naturalWidth ? img : null;
+  if (decoded.has(img) && img.naturalWidth) return img;
+  want(img);
+  return null;
 }
 
 /** Ebenen eines Sektors schon laden, bevor er sichtbar wird (z. B. während des Intros) */

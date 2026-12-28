@@ -673,6 +673,20 @@ html.calm #banner.show.still .banner-in { animation-duration: 3.2s !important; }
 .mg-top { transition: opacity 0.4s; }
 .mg.cine .mg-top { opacity: 0; }
 .mg.cine.playing .mg-top > * { pointer-events: none; }
+/* Ladebild vor dem Start: verdeckt das Spielfeld, bis alle nötigen Bilder da sind */
+.mg-lade { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 24px; background: radial-gradient(120% 70% at 50% 42%, #0a1722 0%, #04090f 62%, #020509 100%); transition: opacity 0.4s; }
+.mg-lade.weg { opacity: 0; pointer-events: none; }
+.mg-lade-box { width: min(420px, 100%); animation: fade 0.35s 0.12s both; }
+.mg-lade small { display: block; color: rgba(190, 214, 222, 0.7); font-size: 13px; letter-spacing: 0.02em; }
+.mg-lade h2 { margin: 6px 0 22px; font-size: 27px; line-height: 1.15; color: #eef6f5; }
+.mg-lade-bar { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.mg-lade-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #b9672c, #ffbe82); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s linear; }
+.mg-lade p { display: flex; justify-content: space-between; gap: 16px; margin: 12px 0 0; font-size: 14px; color: rgba(214, 228, 232, 0.82); }
+.mg-lade p b { font-weight: 600; color: #ffd2a4; }
+.mg-lade .btn { margin-top: 22px; }
+.mg-dunkel { position: absolute; inset: 0; background: #04090f; pointer-events: none; transition: opacity 0.5s; }
+.mg-dunkel.weg { opacity: 0; }
+.mg.loading .mg-top, .mg.loading .mg-sub, .mg.loading .mg-skip { visibility: hidden; }
 .mg-skip { position: absolute; right: 14px; bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 14px); z-index: 2; padding: 9px 14px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(0, 0, 0, 0.45); color: rgba(240, 240, 232, 0.86); font: 500 14px Barlow, sans-serif; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
 .mg.cine.playing .mg-skip { opacity: 1; pointer-events: auto; }
 .mg-title { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.15; }

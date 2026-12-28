@@ -2,6 +2,7 @@
 // Antippen führt weiter (laufender Text erscheint zuerst ganz), „Überspringen“ beendet die Szene.
 import { FIGURES, FOCUS, SCENES, storyImg, type PlanPart, type Scene, type Shot, type Step } from '../data/scenes';
 import { sfx } from './sound';
+import { later, track } from '../render/ladestand';
 
 let root: HTMLElement | null = null;
 let queue: Step[] = [];
@@ -223,11 +224,19 @@ function close(): void {
 /** Alle Bilder der Szene schon beim Start holen, damit kein Schritt schwarz beginnt */
 const loaded = new Map<string, HTMLImageElement>();
 function preload(steps: Step[]): void {
-  const get = (u?: string) => { if (u && !loaded.has(u)) { const i = new Image(); i.src = u; void i.decode?.().catch(() => undefined); loaded.set(u, i); } };
+  for (const u of pictures(steps)) if (!loaded.has(u)) { const i = new Image(); i.src = u; void i.decode?.().catch(() => undefined); loaded.set(u, i); }
+}
+/** Bilder einer Szene, die erst später kommt, schon im Hintergrund holen (z. B. während des Kampfs davor) */
+export function warmScene(sc: Scene): void {
+  later([...pictures(sc.steps)].filter((u) => !loaded.has(u)).map((u) => () => { const i = track(new Image()); i.src = u; loaded.set(u, i); return i; }), true);
+}
+function pictures(steps: Step[], out = new Set<string>()): Set<string> {
+  const get = (u?: string) => { if (u) out.add(u); };
   for (const s of steps) {
     if (s.kind === 'image') get(s.img); else if (s.kind === 'page') s.panels.forEach((p) => get(p.img)); else if (s.kind === 'say' || s.kind === 'choice') get(storyImg(`${s.who}-${s.mood}`) ?? storyImg(s.who));
-    if (s.kind === 'choice') s.options.forEach((o) => preload(o.then));
+    if (s.kind === 'choice') s.options.forEach((o) => pictures(o.then, out));
   }
+  return out;
 }
 
 export function hasScene(id: string): boolean { return !!SCENES[id]; }

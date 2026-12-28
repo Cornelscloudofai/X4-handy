@@ -6,6 +6,7 @@
 // Annäherung an die Station. Im Nahbereich gleicht der Andockcomputer die Relativgeschwindigkeit an – das kostet Δv, um so
 // mehr, je schlechter das Rendezvous war. Ab Stufe 4 zieht ein Mond die Bahn (Swing-by: Vorbeiflug ändert die Bahnenergie).
 // Wer zu tief fliegt, wird von der Atmosphäre gebremst (Aerobremsung) – oder stürzt ab.
+import { track, want } from '../render/ladestand';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
 import { BG_IMAGES } from '../render/bgImages';
@@ -75,11 +76,13 @@ let bgImg: HTMLImageElement | null = null;
 function background(): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   if (!bgImg) {
-    bgImg = new Image();
+    bgImg = track(new Image());
     bgImg.decoding = 'async';
     bgImg.src = BG_IMAGES.find((b) => b.id === 'nebel-rot-tuerkis')?.url ?? '';
   }
-  return bgImg.complete && bgImg.naturalWidth ? bgImg : null;
+  if (bgImg.complete && bgImg.naturalWidth) return bgImg;
+  want(bgImg);
+  return null;
 }
 
 /** Planetenarten: Ozean, Land, Wolken, Lichter der Städte */

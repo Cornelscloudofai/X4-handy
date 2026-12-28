@@ -9,6 +9,7 @@
 // Flüssigkeit) – dort fließt das Feld langsamer und verwirbelt. Feldverstärker (Ringe in einer Spur) geben einen
 // Tempostoß und laden Δv nach, wenn man genau durch die Mitte driftet. Ab Stufe 2 fädeln Schiffe aus Feldschleusen ein.
 // Am Ende die Ausfahrt auf der richtigen Seite treffen.
+import { track, want } from '../render/ladestand';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
 import { BG_IMAGES } from '../render/bgImages';
@@ -70,11 +71,13 @@ let bgImg: HTMLImageElement | null = null;
 function background(): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   if (!bgImg) {
-    bgImg = new Image();
+    bgImg = track(new Image());
     bgImg.decoding = 'async';
     bgImg.src = BG_IMAGES.find((b) => b.id === 'nebelband-tuerkis')?.url ?? '';
   }
-  return bgImg.complete && bgImg.naturalWidth ? bgImg : null;
+  if (bgImg.complete && bgImg.naturalWidth) return bgImg;
+  want(bgImg);
+  return null;
 }
 
 /** Sprites für den Verkehr: Masse, Breite, Länge, Kopplung */
@@ -169,6 +172,8 @@ export class HighwayGame implements MiniGame {
   private endT = -1;
 
   constructor(cfg: GameCfg) {
+    // alle Schiffstypen gleich holen, auch die, die erst weiter hinten auftauchen
+    for (const n of ['tuatara', 'boa', 'frachter-m', 'buffalo', 'wyvern_min']) this.sprite(n);
     const L = (this.level = cfg.level);
     this.r = rng(cfg.seed);
     this.mutator = findMutator(HIGHWAY_MUTATORS, cfg.mutator);

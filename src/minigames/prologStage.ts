@@ -1,7 +1,8 @@
 // Schauplatz des spielbaren Anfangs „Der Angriff auf Zhin“: Anbindung an den Kampf (shooter.ts), Lage der Werft und des Tors,
 // Bilder und kleine Zeichenhelfer. Das Drehbuch steht in prolog.ts, Funk und Anzeigen in prologHud.ts.
+import { track, want } from '../render/ladestand';
 import { storyImg } from '../data/scenes';
-import { projectileSprite } from '../render/shipArt';
+import { projectileSprite, warmSprites } from '../render/shipArt';
 import type { Particles } from './common';
 import type { ControlMode } from './loadout';
 
@@ -222,11 +223,18 @@ export function withShade(name: string): HTMLCanvasElement | null {
 const FACES = new Map<string, HTMLImageElement>();
 export function face(name: string): HTMLImageElement | null {
   let i = FACES.get(name);
-  if (!i) { const u = storyImg(name); if (!u || typeof Image === 'undefined') return null; i = new Image(); i.src = u; FACES.set(name, i); }
-  return i.complete && i.naturalWidth ? i : null;
+  if (!i) { const u = storyImg(name); if (!u || typeof Image === 'undefined') return null; i = track(new Image()); i.src = u; FACES.set(name, i); }
+  if (i.complete && i.naturalWidth) return i;
+  want(i);
+  return null;
 }
-/** Bilder vorab holen, damit beim ersten Funkspruch nichts fehlt */
-export function preloadProlog(): void { for (const n of Object.values(FACE)) face(n); for (const p of PARTS) projectileSprite(p.spr); for (const n of ['sprungtor-ki', 'split-asp-ki', 'split-boa-ki', 'split-drohne-ki', WRECK, SCRAP]) projectileSprite(n); }
+/** alles, was im Kapitel vorkommt (außer den Xenon, die lädt der Kampf selbst): in der Reihenfolge, in der man es sieht */
+const CAST = [...new Set([...PARTS.map((p) => p.spr), 'split-station-kern-kasten-ki', 'sprungtor-ki', 'split-asp-ki', 'split-drohne-ki', 'split-klapperschlange-ki', 'split-boa-ki', 'split-alligator-min-ki', 'split-tuatara-ki', WRECK, SCRAP])];
+const XENON = ['xenon-n-ki', 'xenon-m-ki', 'xenon-p-ki', 'xenon-k-gross-ki', 'xenon-turm-laser-ki', 'xenon-turm-plasma-l-ki', 'xenon-turm-repeater-ki'];
+/** Bilder vorab holen: Auf sie wartet der Ladebalken, damit im ganzen Kapitel kein Platzhalter zu sehen ist */
+export function preloadProlog(): void { for (const n of Object.values(FACE)) face(n); for (const n of [...CAST, ...XENON]) projectileSprite(n); }
+/** Schon auf dem Willkommensbildschirm im Hintergrund beginnen: Dann ist der Ladebalken meist gleich durch */
+export function warmProlog(): void { warmSprites([...CAST, ...XENON]); }
 
 let cone: HTMLCanvasElement | null = null;
 /** Lichtkegel der Lampe nach rechts, Spitze links in der Mitte: läuft zu den Seiten und nach vorn weich aus (einmal gerechnet) */

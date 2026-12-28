@@ -36,6 +36,7 @@ const S = {
   hangar: 'hangar-size-shot.mjs /tmp', battleBg: 'battle-bg-shot.mjs /tmp', quer: 'quer-shot.mjs /tmp',
   sound: 'sound-demo-shot.mjs /tmp', pack: 'artifact-pack-shot.mjs /tmp/x4-artifact-pack',
   mg390: 'minigame-shot.mjs /tmp 390', mg360: 'minigame-shot.mjs /tmp 360', filme: 'filme-shot.mjs /tmp', prolog: 'prolog-shot.mjs /tmp',
+  laden: 'laden-shot.mjs /tmp', ladenKampf: 'laden-kampf.mjs',
 };
 const RULES = [
   // Kampf und Simulator
@@ -47,6 +48,8 @@ const RULES = [
   [/^src\/minigames\/stille\/\w+\.ts$|^src\/ui\/(stilleView|feldzugView|heavyView)\.ts$|^src\/minigames\/host\.ts$/, ['stille']],
   [/^src\/ui\/(films|battleView|simView|duelHuntView)\.ts$|^src\/styles\.css$/, ['filme']],
   [/^src\/minigames\/(prolog\w*|host)\.ts$|^src\/audio\/prologSounds\.ts$|^src\/data\/scenes\.ts$/, ['prolog']],
+  // Ladebalken: bei gebremstem Netz darf im Spiel kein Bild mehr fehlen
+  [/^src\/render\/(ladestand|imgPack|shipArt|fields)\.ts$|^src\/minigames\/(loadScreen|host|prologStage|cover|battleBg)\.ts$/, ['laden', 'ladenKampf']],
   [/^src\/ui\/hudScale\.ts$/, ['quer']],
   [/^src\/minigames\/(gas|gasDance|ore|cargo|pipes|pipesLogic|orbit|highway)\.ts$/, ['mg390', 'mg360']],
   // Ausrüstung, Hangar, Mods, Loadouts

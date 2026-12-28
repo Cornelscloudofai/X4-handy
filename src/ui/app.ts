@@ -49,7 +49,7 @@ import { initInstall, installApp } from './install';
 import { openFeedback } from './feedback';
 import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstStep } from './intro';
 import { initFullscreen, toggleFullscreen } from './fullscreen';
-import { playScene, sceneActive, sceneShot } from './scene';
+import { playScene, sceneActive, sceneShot, warmScene } from './scene';
 import { afterProlog, sceneFor } from '../data/scenes';
 import { tale, type TaleCtx, type TaleId } from '../data/tales';
 import { coreBoxes, moduleShape, placedModules, tubeCurve } from '../render/stationLayout';
@@ -61,7 +61,7 @@ import { autoBackup, collect, getBackup, listBackups, saveBackup } from './backu
 import * as SL from './slots';
 import { initSaveFile, saveFile } from './saveFile';
 import { sectorLayers } from '../render/bgImages';
-import { dailyOpts, minigameBack, minigameOpen, openMinigame, preloadMinigames, setMinigameFeedback, type MiniKind, type MiniOpts } from '../minigames/host';
+import { dailyOpts, minigameBack, minigameOpen, openMinigame, warmPrologStage, preloadMinigames, setMinigameFeedback, type MiniKind, type MiniOpts } from '../minigames/host';
 import { today, unlocked } from '../minigames/records';
 import { flight, logFlight } from '../minigames/logbook';
 import { parseKey, type Flugbuch } from './logbookView';
@@ -278,6 +278,7 @@ export function start(): void {
   initSaveFile();
   // als App installierbar und offline spielbar (nur unter eigener Adresse)
   initInstall(() => refresh());
+  if (ui.modal?.type === 'welcome') warmPrologStage();
   // Minispiele im Hintergrund nachladen, sobald die Karte steht (der Start selbst bleibt schlank)
   // (höchstens 2 s auf einen ruhigen Moment warten – bei laufender Animation kommt der sonst sehr spät)
   setTimeout(() => {
@@ -955,6 +956,8 @@ function playProlog(fresh: boolean, resume = false): void {
       refresh();
     });
   });
+  // die Szene danach lädt, während man spielt
+  warmScene(afterProlog({ kills: 0 }));
 }
 
 /** Aufgabe an einer Station annehmen: Minispiel, danach Lohn (Credits, Ruf mit Deckel, Modteile) */

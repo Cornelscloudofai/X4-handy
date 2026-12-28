@@ -5,6 +5,7 @@
 // bei voller Ladung schlägt die Spannung über und ein Teil des Tanks geht verloren. Goldene Ströme zählen dreifach.
 // Sturmzellen kündigen ihre Blitze mit einem Ring an. Gesichert wird beim langsamen Andocken am Mutterschiff;
 // volle, reine Tanks in Folge erhöhen die Kombo.
+import { track, want } from '../render/ladestand';
 import { WARES } from '../data/wares';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
@@ -86,11 +87,13 @@ let bgImg: HTMLImageElement | null = null;
 function background(): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   if (!bgImg) {
-    bgImg = new Image();
+    bgImg = track(new Image());
     bgImg.decoding = 'async';
     bgImg.src = BG_IMAGES.find((b) => b.id === 'wirbel-violett')?.url ?? '';
   }
-  return bgImg.complete && bgImg.naturalWidth ? bgImg : null;
+  if (bgImg.complete && bgImg.naturalWidth) return bgImg;
+  want(bgImg);
+  return null;
 }
 
 export class GasGame implements MiniGame {
@@ -189,6 +192,7 @@ export class GasGame implements MiniGame {
   private foreignCount: number;
 
   constructor(cfg: GameCfg) {
+    projectileSprite(DRONE);
     const level = (this.level = cfg.level);
     this.r = rng(cfg.seed);
     this.mutator = findMutator(GAS_MUTATORS, cfg.mutator);
@@ -761,7 +765,6 @@ export class GasGame implements MiniGame {
   phase(p: 'play' | 'pause' | 'end'): void {
     if (p === 'play') {
       if (this.track) this.track.resume(); else this.track = playGameTrack(trackUrl, 0.8);
-      projectileSprite(DRONE); // Drohnenbild schon anfordern, damit es zum Tanz bereitliegt
     }
     else if (p === 'pause') this.track?.pause();
     else { this.track?.stop(3); this.track = null; }

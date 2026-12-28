@@ -2,6 +2,7 @@
 // Einstellungen erhalten. Jedes Bild wird für die Parallaxe in zwei Ebenen zerlegt: Sterne (kleine helle Punkte auf
 // dunklem Grund) und das übrige Bild, in dem an ihrer Stelle die Umgebung steht. In Ruhe ergeben beide genau das
 // Originalbild; beim Verschieben gleiten die Sterne schneller als Nebel und Planeten.
+import { track, want } from './ladestand';
 import nebelRotTuerkis from '../assets/bg/nebel-rot-tuerkis.jpg';
 import asteroidenGoldTuerkis from '../assets/bg/asteroiden-gold-tuerkis.jpg';
 import planetBlau from '../assets/bg/planet-blau.jpg';
@@ -116,12 +117,12 @@ export function sectorLayers(sectorId: string): BgLayers | null | undefined {
   if (hit) return hit;
   let img = images.get(def.id);
   if (!img) {
-    img = new Image();
+    img = track(new Image());
     img.decoding = 'async';
     img.src = def.url;
     images.set(def.id, img);
   }
-  if (!img.complete || !img.naturalWidth) return null;
+  if (!img.complete || !img.naturalWidth) { want(img); return null; }
   const l = splitStars(def.id, img);
   layers.set(def.id, l);
   return l;
