@@ -1,9 +1,8 @@
-// e2e nur für das, was sich geändert hat: Dateien seit dem letzten erfolgreichen e2e-Lauf (bzw. seit dem angegebenen
-// Stand) bestimmen, daraus die betroffenen Browserprüfungen ableiten und nur diese ausführen. Die volle Reihe
-// (`npm run e2e`) bleibt für Releases ([live]).
-//   node scripts/e2e-changed.mjs            – seit dem letzten erfolgreichen Lauf (sonst seit dem letzten Commit)
-//   node scripts/e2e-changed.mjs <commit>   – seit diesem Stand
-//   node scripts/e2e-changed.mjs --list     – nur anzeigen, was liefe
+// Browserprüfungen gezielt starten: Aus den geänderten Dateien entsteht ein Vorschlag, ausgeführt wird nur, was mit --nur genannt ist.
+// Die volle Reihe (--all oder `npm run e2e`) läuft nur auf ausdrücklichen Wunsch.
+//   node scripts/e2e-changed.mjs            – zeigt nur Vorschläge (seit dem letzten vollen Lauf), startet nichts
+//   node scripts/e2e-changed.mjs <commit>   – Vorschläge seit diesem Stand
+//   node scripts/e2e-changed.mjs --nur wirtschaft,fuehrung – nur diese (der Normalfall: selbst auswählen, was wirklich betroffen ist)
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -11,7 +10,7 @@ const root = new URL('..', import.meta.url).pathname;
 const MARK = `${root}node_modules/.cache/e2e-ok`;
 const args = process.argv.slice(2);
 const listOnly = args.includes('--list');
-const baseArg = args.find((a) => !a.startsWith('--'));
+const baseArg = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--nur');
 const sh = (c) => execSync(c, { cwd: root, encoding: 'utf8' }).trim();
 
 // Ausgangsstand: Argument, sonst letzter erfolgreicher Lauf, sonst der Commit vor dem aktuellen
@@ -97,11 +96,16 @@ if (unknown.length) ['app', 'flow', 'mg390'].forEach((k) => want.add(k));
 // Reihenfolge wie in der vollen Reihe
 // --all: die volle Reihe wie `npm run e2e` (vor jedem [live]-Release), nur zwei Prüfungen gleichzeitig
 if (args.includes('--all')) Object.keys(S).forEach((k) => want.add(k));
-const steps = Object.keys(S).filter((k) => want.has(k));
+const nur = args.includes('--nur') ? (args[args.indexOf('--nur') + 1] ?? '').split(',').filter(Boolean) : null;
+const falsch = nur?.filter((k) => !S[k]) ?? [];
+if (nur && (!nur.length || falsch.length)) { console.error(`Unbekannte Prüfung: ${falsch.join(', ') || '(keine angegeben)'}. Es gibt: ${Object.keys(S).join(', ')}`); process.exit(1); }
+const steps = nur ?? Object.keys(S).filter((k) => want.has(k));
 
 console.log(`Stand: ${base} · geändert: ${changed.length} Dateien${unknown.length ? ` (ohne Zuordnung, Rauchtest: ${unknown.join(', ')})` : ''}`);
 console.log(steps.length ? `Prüfungen (${steps.length} von ${Object.keys(S).length}): ${steps.join(', ')}` : 'Keine Oberflächen-Prüfung nötig.');
 if (listOnly || !steps.length) process.exit(0);
+// Ohne Auswahl läuft nichts: Die Zuordnung nach Dateien ist nur ein Vorschlag und oft viel zu lang (Wunsch des Nutzers, 29.12.2026)
+if (!nur && !args.includes('--all')) { console.log('\nNur ein Vorschlag, es wurde nichts gestartet. Aussuchen, was wirklich betroffen ist (meist eine bis drei), und starten mit:\n  npm run e2e:changed -- --nur name,name'); process.exit(0); }
 
 const run = (cmd) => { const r = spawnSync(cmd, { cwd: root, stdio: 'inherit', shell: true }); return r.status ?? 1; };
 const t0 = Date.now();
@@ -125,5 +129,5 @@ const lane = async () => { while (queue.length) await one(queue.shift()); };
 await Promise.all([lane(), lane()]);
 if (failed.length) { console.error(`\n✗ ${failed.length} fehlgeschlagen: ${failed.join(' · ')}`); process.exit(1); }
 mkdirSync(`${root}node_modules/.cache`, { recursive: true });
-writeFileSync(MARK, sh('git rev-parse HEAD'));
+if (!nur) writeFileSync(MARK, sh('git rev-parse HEAD'));
 console.log(`\n✓ ${steps.length} Prüfungen in ${Math.round((Date.now() - t0) / 1000)} s`);

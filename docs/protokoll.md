@@ -175,8 +175,11 @@ eigene Station, weicht das Werk auf einen zweiten Platz aus. Ohne Führung ist d
 - Der Computer nannte im Flugplan „braucht 20“, auf der Karte der Werft „braucht 200“. Beides stimmte (einmal nur zu einem Preis, der sich lohnt), war aber nicht zu verstehen. Der Flugplan sagt es jetzt dazu.
 
 **Geprüft:** 958 Tests grün, davon 16 neue (`nachschub.test.ts`, `forschung.test.ts`). Neues Prüfskript `scripts/wirtschaft-shot.mjs` (Forschung, Mengen, Kasten im Flugplan, Warenseite,
-Lücken; hochkant und quer, meldet auch seitlich verrutschte Blätter) in Ordnung, Flugplan hochkant und quer in Ordnung, geführter Anfang einmal komplett durchgespielt.
-Die übrigen Browserprüfungen (`npm run e2e:changed`, 34 Stück) laufen beim ersten Commit noch; das Ergebnis wird hier nachgetragen.
+Lücken; hochkant und quer, meldet auch seitlich verrutschte Blätter) in Ordnung, Flugplan hochkant und quer in Ordnung, geführter Anfang und spätere Kapitel
+bis „Neue Horizonte“ hochkant komplett durchgespielt. Zwölf weitere Prüfungen anderer Bildschirme liefen ohne Fehler, dann abgebrochen: Sie waren für diese Änderung unnötig.
+
+**Arbeitsweise (Rüge des Nutzers):** Immer nur die nötigen Browserprüfungen. `npm run e2e:changed` wählte nach geänderten Dateien aus und kam auf 34 Stück. Jetzt zeigt der Befehl nur noch
+Vorschläge und startet nichts, ausgeführt wird allein, was mit `-- --nur name,name` genannt ist. Regel in CLAUDE.md, auch für große Veröffentlichungen.
 
 **Offen:** Welcher Stil des Flugplans bleibt („klar“, „bord“ oder beide). Weitere Forschungen sind möglich, die Liste in `forschung.ts` ist dafür gebaut.
 
