@@ -224,6 +224,8 @@ nach sechs Spielstunden 425.000 Cr ohne Miner, 661.000 Cr mit kleinem Miner und 
     übrig, die gerade ausgeliefert wird. Im Kapitel `z-voll` war das eine Sackgasse, weil Vesh nach „immer wieder“ fragte, das im Satz nicht stand. Liegt wirklich einmal Restladung an
     Bord, sagt Vesh jetzt, dass sie zuerst verkauft werden muss.
 11. Wer „Aufträge“ schloss und wieder öffnete, sah weder den Rahmen noch Saes Auftrag, weil das Blatt nur beim ersten Mal zum Ziel gescrollt wurde. Jetzt geschieht das bei jedem Öffnen.
+12. Macht das zweite Schiff im Kapitel `z-zwei` Pause, bevor es etwas verdient hat, riet Vesh zwar zu einer anderen Ware, schwieg aber, sobald der Flugplan offen war. Dort stand noch der alte
+    Plan, und „Losfliegen“ führte in dieselbe Pause. Jetzt zeigt sie auf das Wort im Satz, das man antippen muss.
 
 **Verworfen:** Fahrzettel als Papier (Wunsch des Nutzers). Im Kapitel `z-huette` füllen fremde Händler das fehlende Graphen nicht auf, sonst ginge die Metallhütte ohne den Spieler wieder an.
 

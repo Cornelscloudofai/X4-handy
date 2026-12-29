@@ -182,8 +182,16 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
       {
         // Bleibt das neue Schiff stehen, bevor es etwas verdient hat, sagt jemand, warum
         id: 'z3-warten', bis: missionComplete,
-        bitte: (_, l) => (l.fp || (tut(b) && !b.routeNote?.includes('pausiert')) ? null
-          : { wer: 'vesh', text: `${b.name} steht gerade nur herum, weil dabei zu wenig übrig bleibt. Gib ihr mal eine andere Ware.`, ziel: l.panel === 'fleet' ? `#panel :is([data-act="fp-auf"], .tap)[data-id="${b.id}"]` : '#nav [data-tab="fleet"]' }),
+        bitte: (q, l) => {
+          const f = l.fp;
+          if (tut(b) && !b.routeNote?.includes('pausiert')) return null;
+          if (!f) return { wer: 'vesh', text: `${b.name} steht gerade nur herum, weil dabei zu wenig übrig bleibt. Gib ihr mal eine andere Ware.`, ziel: l.panel === 'fleet' ? `#panel :is([data-act="fp-auf"], .tap)[data-id="${b.id}"]` : '#nav [data-tab="fleet"]' };
+          if (f.ladung) return restladung(f);
+          if (!f.ware) return { wer: 'vesh', text: 'Unter jeder Ware steht, was dir gerade davon übrig bleibt. Nimm eine mit einer großen Zahl.' };
+          const r = rechnungVon(q, f);
+          return r && (r.gewinn <= 0 || gleichPause(f, r) != null)
+            ? { wer: 'vesh', text: `Damit bleibt dir zu wenig übrig. Tipp im Satz auf „${WARES[f.ware].name}“, dann kannst du etwas anderes aussuchen.`, ziel: '#flugplan .fw[data-k="ware"]' } : null;
+        },
       },
       {
         id: 'z3-da', ab: missionComplete, rede: () => [

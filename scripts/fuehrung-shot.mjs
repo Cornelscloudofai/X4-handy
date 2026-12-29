@@ -54,7 +54,7 @@ const waehleOrt = async (art) => {
   return true;
 };
 const ZIEL = process.env.BIS ?? 'refinery';
-let naechste = 10;
+let naechste = 10, andere = false;
 // acht Kapitel brauchen allein rund 80 s, neben einer zweiten Prüfung deutlich länger; Hängenbleiben erkennt `haengt`, nicht die Uhr
 const GRENZE = Number(process.env.SEK ?? 300) * 1000;
 while (Date.now() - t0 < GRENZE) {
@@ -68,11 +68,13 @@ while (Date.now() - t0 < GRENZE) {
   else if (l.rede) await klick('#funk .fu.rede');
   else if (l.fp) {
     const fp = l.fp;
+    if (l.text.includes('etwas anderes aussuchen') && l.ring) { andere = true; await foto('andere'); await page.mouse.click(l.ring[0], l.ring[1]); await page.waitForTimeout(300); continue; }
     if (!fp.ware && l.kap === 'refinery' && l.cr > 9000 && (await page.locator('#flugplan .fk.bau').count())) { await foto('bau'); await klick('#flugplan .fk.bau'); }
     else if (!fp.ware) {
       const ware = l.kap !== 'z-erste' && l.kap !== 'z-immer' ? 'hullparts' : 'energycells';
       if (l.kap === 'z-erste' || l.kap === 'z-zwei') await foto('waren');
-      if (!(await klick(`#flugplan .fk[data-ware="${ware}"]`))) await klick('#flugplan .fk');
+      // Bringt die übliche Ware nichts: die nehmen, die vorn steht (dort bleibt am meisten übrig)
+      if (andere || !(await klick(`#flugplan .fk[data-ware="${ware}"]`))) { andere = false; await klick(`#flugplan .fk:not([data-ware="${ware}"])`); }
     } else if (!fp.von) await waehleOrt('kauf');
     else if (!fp.nach.length) { await foto('ziele'); await waehleOrt('verkauf'); }
     else if (l.kap === 'z-immer' && !fp.oft) { await foto('einmal'); await klick('#flugplan .fw[data-k="oft"]'); }
