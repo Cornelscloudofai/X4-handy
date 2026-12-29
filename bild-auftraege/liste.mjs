@@ -14,7 +14,7 @@ export const STUFEN = [
   { titel: 'Hauptfiguren', warum: 'Sie reden am häufigsten mit dir. Hier lohnt sich jedes Bild sofort.', bilder: [
     p('vesh', 'Vesh, Frachterkapitänin', 'split', '@vesh', 'kleine Bordküche eines Frachters mit Dampf über einem Topf', 'warmes gelbes Lampenlicht', { ...hoch, ausdruck: 'Sie lächelt freundlich und ein wenig besorgt.' }),
     p('nim', 'Nim, das Kind aus dem Wohnring', 'split', '@nim', 'Fensternische im Wohnring einer Raumstation, draußen Sterne', 'warmes Zimmerlicht und kühles Sternenlicht', { ...hoch, ausdruck: 'Nim schaut gespannt, als käme gleich etwas Tolles.' }),
-    p('dren', 'Dren, Wache Eins', 'split', '@dren', 'enges Cockpit eines Jägers', 'bernsteinfarbenes Instrumentenlicht', { ...hoch, ausdruck: 'Er schaut, als hätte er gerade einen Witz erzählt.' }),
+    p('dren', 'Dren, Wache Eins', 'split', '@dren', 'enges Cockpit eines Jägers', 'bernsteinfarbenes Instrumentenlicht', { ...hoch, ausdruck: 'Er schaut wachsam und leicht einschüchternd, mit einem dezenten verschlagenen schiefen Grinsen.' }),
     p('tevka-rhy', 'Tevka Rhy, Funkerin', 'split', '@tevka-rhy', 'enge Funkstelle voller alter Geräte und Wellenanzeigen', 'grünliches Licht der Anzeigen und eine warme Schreibtischlampe', { ...hoch, ausdruck: 'Sie hat gerade etwas gehört und will es unbedingt erzählen.' }),
     p('dravo-rhy', 'Dravo Rhy, alter Tortechniker', 'split', '@dravo-rhy', 'Werkstatt mit Teilen eines großen Sprungtors', 'goldenes Lampenlicht', { ...hoch, ausdruck: 'Er schaut, als wollte er gleich eine lange Geschichte erzählen.' }),
     p('ollo', 'Ollo, Kranführer', 'split', '@ollo', 'Krankabine hoch über einer Werfthalle', 'orangefarbenes Licht aus der Halle', { ...hoch, ausdruck: 'Er lächelt verlegen.' }),

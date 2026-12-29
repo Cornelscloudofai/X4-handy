@@ -6,7 +6,7 @@ Kapitänin des Frachters Karrak. Sie weist seit Jahren alle neuen Leute in Zhin 
 
 ## Aussehen
 
-Frachterkapitänin, Ende fünfzig, kräftig, mit breitem, freundlichem Gesicht und tiefen Lachfalten um die Augen. Ockergelbe Haut mit dunkleren Sprenkeln auf den Wangen, runde, flache Knochenkämme, am rechten Ohr fehlt ein kleines Stück der Spitze. Dicke sandfarbene Strickjacke mit zwei Flicken in Dunkelrot über einem alten Fliegerhemd, ein kariertes Küchentuch über der linken Schulter.
+Frachterkapitänin, Ende fünfzig, kräftig, mit breitem, freundlichem außerirdischem Gesicht und tiefen Lachfalten um die Augen. Flache Split-Nase, fremdartige dunkle Augen, markante knöcherne Wangen und Kiefer. Ockergelbe Haut mit dunkleren Sprenkeln auf den Wangen, runde, flache Knochenkämme; am rechten Ohr soll ein kleines Stück der Spitze fehlen, im vorhandenen Bild ist das nicht eindeutig erkennbar. Dicke sandfarbene Strickjacke mit zwei Flicken in Dunkelrot über einem alten Fliegerhemd, ein kariertes Küchentuch über der linken Schulter.
 
 ## Daran erkennt man die Figur sofort
 
@@ -26,7 +26,7 @@ Warm und gemütlich, fragt nach: „Sag mal, hast du heute überhaupt schon etwa
 
 ## Bilder
 
-- Noch kein Bild. Das erste Bild (`vesh`) steht als offener Auftrag in [OFFENE-BILDER.md](../../../OFFENE-BILDER.md).
-- Sobald es fertig ist, liegt es hier als `vorlage`. Jedes weitere Bild dieser Figur entsteht mit dieser Vorlage.
+- Freigegebenes Bild: [vesh.png](../../eingang/vesh.png) im Eingang, bis es eingebaut wird.
+- Beim Einbau wird das Bild zur Datei `vorlage` in diesem Ordner. Für spätere Bilder dieselbe Person anhand dieser Vorlage beibehalten.
 
 Später denkbar, noch nicht beauftragt: lachend, besorgt, müde.

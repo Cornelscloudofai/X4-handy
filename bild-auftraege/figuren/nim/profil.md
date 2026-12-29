@@ -6,12 +6,13 @@ Ein Kind aus dem Wohnring von Zhin. Nim hat nach dem Angriff vom Fenster aus dei
 
 ## Aussehen
 
-Kind, etwa neun Jahre alt, mit rundem Gesicht und großen, neugierigen dunklen Augen. Helle, sandgelbe Haut, die Knochenkämme sind erst als kleine Buckel zu sehen, die spitzen Ohren wirken noch zu groß für den Kopf. Viel zu große dunkelrote Arbeitsjacke eines Erwachsenen mit dick umgekrempelten Ärmeln über einem grauen Pullover, an einer Schnur um den Hals eine kleine, verbeulte Taschenlampe.
+Kind, etwa neun Jahre alt, mit rundem außerirdischem Gesicht, großen neugierigen dunklen Split-Augen, flacher fremdartiger Nase und knöchernen Wangen. Helle, sandgelbe Haut, die Knochenkämme sind erst als kleine Buckel zu sehen, die spitzen Ohren wirken noch zu groß für den Kopf. Viel zu große dunkelrote Wohnring-Arbeitsjacke mit hohem Schutzkragen, leichten kantigen dunklen Brust- und Schultersegmenten, Gebrauchsspuren und umgekrempelten Ärmeln über einem grauen Pullover. Am Gürtel ein kleines Notfallgerät, an einer Schnur um den Hals eine kleine, verbeulte Taschenlampe.
 
 ## Daran erkennt man die Figur sofort
 
 - kleine, verbeulte Taschenlampe an der Schnur
-- viel zu große Arbeitsjacke mit umgekrempelten Ärmeln
+- große dunkelrote Wohnring-Jacke mit hohem Schutzkragen, dunklen Panzersegmenten und umgekrempelten Ärmeln
+- kleines Notfallgerät am Gürtel
 - Ohren, in die Nim erst noch hineinwächst
 
 Diese Merkmale bleiben in jedem Bild gleich. Ändern dürfen sich Gesichtsausdruck, Haltung, Licht und Ort.
@@ -26,7 +27,9 @@ Kurze Fragen, viel Begeisterung: „Darf ich mal den Schalter drücken?“ Im Te
 
 ## Bilder
 
-- Noch kein Bild. Das erste Bild (`nim`) steht als offener Auftrag in [OFFENE-BILDER.md](../../../OFFENE-BILDER.md).
-- Sobald es fertig ist, liegt es hier als `vorlage`. Jedes weitere Bild dieser Figur entsteht mit dieser Vorlage.
+- Freigegebenes Bild: [nim.png](../../eingang/nim.png) im Eingang, bis es eingebaut wird.
+- Beim Einbau wird das Bild zur Datei `vorlage` in diesem Ordner. Für spätere Bilder dieselbe Person anhand dieser Vorlage beibehalten.
+
+Alternative Kleidung: [Kriegertracht, Variante 3](../../eingang/varianten/nim-krieger.png); Variante 4 (Wohnring und Notfall) ist der Favorit und das Hauptbild.
 
 Später denkbar, noch nicht beauftragt: staunend, müde, stolz.

@@ -48,7 +48,7 @@ const aussehen = (a) => {
 };
 const punkt = (t) => (/[.!?]$/.test(t) ? t : `${t}.`);
 const VOLK = {
-  split: 'Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ockergelbe ledrige Haut, spitze Ohren, dunkle Augen.',
+  split: 'Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren.',
   mensch: 'Gemaltes, realistisches Porträt eines Menschen auf einer Raumstation, gleiche Malweise wie in der Vorlage.',
   hegemonie: 'Realistisches, filmisches Porträt eines Menschen aus der Hegemonie, einer strengen Militärmacht.',
 };
@@ -89,6 +89,7 @@ w('# OFFENE BILDER – diese Bilder müssen noch erstellt werden', '',
   '9. **Ablegen:** Kannst du in dieses Projekt schreiben, dann nur in den Ordner `bild-auftraege/eingang/`. Ändere sonst nichts.',
   '   Kannst du es nicht, dann gib dem Nutzer das Bild zum Herunterladen.', '',
   '### Gemeinsamer Stil', '',
+  'Split-Kleidung soll die kämpferische Kultur durch robuste, kantige und abgenutzte Schutz- oder Metallteile zeigen, passend zur Figur und ihrer Rolle. Split-Figuren sollen sich klar unterscheiden: Hautfarben dürfen von hellem Ocker über unterschiedliche Brauntöne bis zu rötlichen Nuancen reichen; auch Gesichtsform, Augen und Knochenkämme variieren, während die gemeinsame außerirdische Anatomie erhalten bleibt. Konkrete Angaben im Figurenprofil gehen vor. Freigegebene Beispiele für die Split-Anatomie: `bild-auftraege/eingang/nim.png` und `bild-auftraege/eingang/dren.png`; nach dem Einbau liegen sie als `vorlage` in ihren Figurenordnern. Gesichter anderer Figuren nicht kopieren.', '',
   '| Gruppe | So soll es aussehen | Vorlage |', '|---|---|---|',
   '| Split und Leute auf den Stationen | realistisch gemalt, warme Erdtöne, Dunkelrot, abgenutztes Metall, dunkler unscharfer Hintergrund mit etwas Türkis | `bild-auftraege/figuren/kerra-zhin/vorlage.jpg`, `bild-auftraege/figuren/sae-zhin/vorlage.jpg` |',
   '| Hegemonie (Menschen) | wie ein Filmbild, Schwarz, Anthrazit und dunkles Rot, kaltes Licht, rote Lampen | `bild-auftraege/figuren/stimme-hg1/vorlage.png` |',

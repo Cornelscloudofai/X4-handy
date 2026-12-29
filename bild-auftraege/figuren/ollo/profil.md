@@ -6,12 +6,13 @@ Kranführer in der Werft von Zhin. Er übernimmt Veshs Aufgabe, wenn sie den Ang
 
 ## Aussehen
 
-Kranführer, um die vierzig, sehr groß und schwer, mit langem Gesicht und verlegenem Blick. Dunkelocker Haut, hohe Knochenkämme, aus dem mittleren ist eine Ecke herausgebrochen. Orangefarbene, verkratzte Schutzweste mit breitem Sicherungsgeschirr über einem grauen Arbeitshemd, dicke Lederhandschuhe stecken im Gurt, ein Gehörschutz hängt um den Hals.
+Kranführer, um die vierzig, sehr groß, schwer und breitschultrig, mit länglichem außerirdischem Split-Gesicht, flacher Nase, knöchernen Wangen und verlegenem Blick. Dunkle rötlichbraune Haut, hohe Knochenkämme, aus dem mittleren ist eine Ecke herausgebrochen. Orangefarbene, verkratzte Schutzweste mit dunklen kantigen Schulterplatten und breitem Sicherungsgeschirr über einem grauen Arbeitshemd, dicke Lederhandschuhe stecken im Gurt, ein gelber Gehörschutz hängt um den Hals.
 
 ## Daran erkennt man die Figur sofort
 
 - herausgebrochene Ecke im mittleren Knochenkamm
-- orangefarbene Weste mit Sicherungsgeschirr
+- orangefarbene Weste mit dunklen Schulterplatten und Sicherungsgeschirr
+- rötlichbraune Haut und gelber Gehörschutz um den Hals
 - sehr groß und trotzdem schüchtern
 
 Diese Merkmale bleiben in jedem Bild gleich. Ändern dürfen sich Gesichtsausdruck, Haltung, Licht und Ort.
@@ -26,7 +27,7 @@ Vorsichtig, bricht ab und fängt neu an: „Na ja, jetzt mache ich das.“
 
 ## Bilder
 
-- Noch kein Bild. Das erste Bild (`ollo`) steht als offener Auftrag in [OFFENE-BILDER.md](../../../OFFENE-BILDER.md).
-- Sobald es fertig ist, liegt es hier als `vorlage`. Jedes weitere Bild dieser Figur entsteht mit dieser Vorlage.
+- Freigegebenes Bild: [ollo.png](../../eingang/ollo.png) im Eingang, bis es eingebaut wird.
+- Beim Einbau wird das Bild zur Datei `vorlage` in diesem Ordner. Für spätere Bilder dieselbe Person anhand dieser Vorlage beibehalten.
 
 Später denkbar, noch nicht beauftragt: erleichtert, traurig.
