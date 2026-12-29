@@ -181,7 +181,8 @@ Alte Spielstände: nichts zu tun, der Plan selbst wird nicht anders gespeichert.
 **Geprüft:** `npx tsc`, `npm run build`; `tests/flugplanListen.test.ts` (8, darunter 60 zufällige Lagen mit wandernder Karte ohne eine Überdeckung) und `tests/einstieg.test.ts` (16);
 `e2e:changed` mit 25 Prüfungen grün. Die neue Browserprüfung `flugplan-shot.mjs` läuft hochkant (412 × 758, „klar“) und quer (758 × 412, „bord“) und ist Teil von `npm run e2e`. Danach auf dem
 endgültigen Bau noch einmal: Flugplan in beiden Lagen und der geführte Anfang mit acht Kapiteln in beiden Lagen. Nach den Korrekturen 5 und 6 der Anfang quer
-sechsmal hintereinander ohne Hänger (davor blieb er in zwei von acht Läufen stehen). Das volle `npx vitest run` lief nicht (keine Werte oder Spielregeln geändert).
+sechsmal hintereinander ohne Hänger (davor blieb er in zwei von acht Läufen stehen). Nach Korrektur 7, die jeden Transporter betrifft, das volle
+`npx vitest run` (942 grün), die späten Kapitel sechsmal, der Anfang hochkant und quer und `flow-shot.mjs`, alles grün.
 
 **Offen:** auf dem echten Telefon noch nicht geprüft. Welcher Stil bleibt („klar“, „bord“ oder beide), entscheidet der Nutzer. Quer im Stil „bord“ passt nur das Ergebnis ohne Wischen auf den
 Bildschirm, der Ausblick auf die nächsten Fahrten steht darunter.
