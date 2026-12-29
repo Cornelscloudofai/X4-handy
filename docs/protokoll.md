@@ -174,7 +174,7 @@ eigene Station, weicht das Werk auf einen zweiten Platz aus. Ohne Führung ist d
 - Über „Lohnt sich gerade“ lagen seit dem neuen Einstieg dunkle Balken, und das Blatt ließ sich seitlich verschieben: doppelter Stilname `.gs`, jetzt `.gl-…`.
 - Der Computer nannte im Flugplan „braucht 20“, auf der Karte der Werft „braucht 200“. Beides stimmte (einmal nur zu einem Preis, der sich lohnt), war aber nicht zu verstehen. Der Flugplan sagt es jetzt dazu.
 
-**Geprüft:** alle 957 Tests grün, dazu 16 neue (`nachschub.test.ts`, `forschung.test.ts`). Neues Prüfskript `scripts/wirtschaft-shot.mjs` (Forschung, Mengen, Kasten im Flugplan, Warenseite,
+**Geprüft:** 958 Tests grün, davon 16 neue (`nachschub.test.ts`, `forschung.test.ts`). Neues Prüfskript `scripts/wirtschaft-shot.mjs` (Forschung, Mengen, Kasten im Flugplan, Warenseite,
 Lücken; hochkant und quer, meldet auch seitlich verrutschte Blätter) in Ordnung, Flugplan hochkant und quer in Ordnung, geführter Anfang einmal komplett durchgespielt.
 Die übrigen Browserprüfungen (`npm run e2e:changed`, 34 Stück) laufen beim ersten Commit noch; das Ergebnis wird hier nachgetragen.
 
