@@ -99,6 +99,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0ac. **Maße der Oberfläche messen, nicht fest eintragen.** Die Leiste unten war 124 statt 64 Bildpunkte hoch und verdeckte Knöpfe.
 0ad. **Prüfskripte nicht an Beschriftungen festmachen.** 52 Skripte suchten den Knopf „Loslegen“ und fielen nach dem Umbau alle aus. Stattdessen `data-act`/`data-kind` verwenden und
    auf Zustände warten statt auf feste Zeiten.
+0ae. **Geführte Abläufe mehrmals hintereinander durchspielen.** Preise und Fahrzeiten sind bei jedem Lauf anders. Ein einzelner grüner Durchlauf bewies nichts: Vier der Sackgassen kamen erst beim
+   dritten bis achten Lauf. Das Prüfskript hält beim Hängen Bild, Spielstand und Kameraort fest. Erst nach einem Blick darauf sagen, ob das Skript oder das Spiel schuld ist.
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -235,7 +237,14 @@ nach sechs Spielstunden 425.000 Cr ohne Miner, 661.000 Cr mit kleinem Miner und 
 **Eigene Ideen dabei:** zwei Stile zum Umschalten, Balken der nächsten Fahrten, Schiffe sagen, warum sie Pause machen, Warnung vor Plänen, die sofort pausieren würden, in der Warenkette die
 fehlende Zutat antippen, Nims Frage nach der Claytronik wird beim ersten Bau beantwortet, Ollo als Ersatz für Vesh, eigene Stimmlage je Figur, sparsamer Einkauf.
 
-**Geprüft:** Abschlussreihe läuft, Ergebnis wird nachgetragen.
+**Geprüft:**
+- `npx vitest run` komplett: 932 bestanden, 1 übersprungen (nach der letzten Änderung an der Spielrechnung; danach nur noch Oberfläche). `npm run build` fehlerfrei.
+- Volle Browserreihe mit 51 Läufen: 42 grün, 9 rot. Von den roten waren die meisten veraltete Prüfskripte (alter Knopf „Loslegen“, neue Funk-Auswahl, zu knappe Zeitgrenze). Zwei Läufe
+  (geführter Anfang hochkant und quer) zeigten dagegen echte Sackgassen im Spiel. Ein erster Zwischenbericht an den Nutzer schrieb alle neun den Skripten zu, das war falsch.
+- Geführter Anfang danach so oft wiederholt, bis nichts mehr hängen blieb. Dabei fielen nacheinander die Fehler 7, 10, 11, 12 und 13 auf. Endstand: drei volle Durchläufe hochkant und drei quer
+  hintereinander grün, dazu je einer in der Schlussreihe.
+- Schlussreihe auf dem endgültigen Stand: 20 betroffene Prüfungen grün, einzeln dazu alte Spielstände, Verkauf und Handelshilfe.
+- Nicht geprüft: echtes Telefon. Die Prüfungen laufen im Testbrowser mit Telefongröße (412 × 870 und 870 × 412).
 
 **Offen:** Welcher der beiden Stile bleibt (Entscheidung des Nutzers). Porträts für Vesh, Nim und Ollo. Auf dem Telefon des Nutzers noch nicht gespielt.
 **Gelernt:** siehe Erkenntnisse 0aa bis 0ad.
