@@ -28,4 +28,5 @@ Schnell und direkt, schimpft liebevoll: „Na klar wird das! Ich schimpfe nur, w
 
 - Vorlage: `vorlage.jpg` in diesem Ordner (Stimmung „ungeduldig“); sie bleibt für Saes Gesicht und Ausrüstung maßgeblich.
 - Freigegeben und zur Übernahme im Eingang: [sae-zufrieden.png](../../eingang/sae-zufrieden.png) – breites stolzes Grinsen, Hände in die Hüften gestemmt.
-- Noch zu erstellen: `sae-besorgt` und `sae-wuetend`, siehe [OFFENE-BILDER.md](../../../OFFENE-BILDER.md).
+- Freigegeben und zur Übernahme im Eingang: [sae-besorgt.png](../../eingang/sae-besorgt.png) – gerunzelte Stirn, eine Hand am Mikrofon.
+- Noch zu erstellen: `sae-wuetend`, siehe [OFFENE-BILDER.md](../../../OFFENE-BILDER.md).
