@@ -813,7 +813,7 @@ export class FxGL {
     }
     gl.bindVertexArray(null);
     this.hullP = this.program(VS_FULL, FS_HULL, ['aCorner']);
-    this.hullTex = tex(gl.LINEAR);
+    this.hullTex = tex(gl.LINEAR); this.hullW = this.hullH = 0;
     this.expoP = this.program(VS_FULL, FS_EXPO, ['aCorner']);
     this.expoTex = [tex(gl.NEAREST), tex(gl.NEAREST)];
     this.expoFb = gl.createFramebuffer()!;
@@ -876,13 +876,17 @@ export class FxGL {
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
   }
 
+  private hullW = 0;
+  private hullH = 0;
   /** Rumpflicht: Maske der Schiffe (dieses Bild, geringe Auflösung) mal Licht */
   private drawHull(hull: HTMLCanvasElement, W: number, H: number, gain: number): void {
     const gl = this.gl, { p, u } = this.hullP;
     gl.activeTexture(gl.TEXTURE5);
     gl.bindTexture(gl.TEXTURE_2D, this.hullTex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, hull);
+    // gleiche Größe: nur den Inhalt tauschen, statt jedes Bild neuen Speicher auf dem Grafikchip anzufordern
+    if (this.hullW === hull.width && this.hullH === hull.height) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, hull);
+    else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, hull); this.hullW = hull.width; this.hullH = hull.height; }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.emitTex);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.emitFarTex);

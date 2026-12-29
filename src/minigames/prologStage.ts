@@ -4,6 +4,8 @@ import { hush, ready } from '../render/ladestand';
 import { setImgSrc } from '../render/imgPack';
 import { storyImg } from '../data/scenes';
 import { projectileSprite, warmSprites } from '../render/shipArt';
+import { hullMaskOf } from './hullMask';
+import { wreckHalves } from './prologWreck';
 import type { Particles } from './common';
 import type { ControlMode } from './loadout';
 
@@ -120,8 +122,10 @@ export class GateArt {
   private ringCv: HTMLCanvasElement | null = null;
   private coreCv: HTMLCanvasElement | null = null;
   private glutCv: HTMLCanvasElement | null = null;
+  /** einmal gerechnet, für jeden Lauf dasselbe Tor; warmArt rechnet es schon hinter dem Ladebild */
+  static readonly shared = new GateArt();
   /** Tor aus dem vorhandenen Bild: der Ring ohne den Wirbel und der Wirbel für sich, ins Rote umgefärbt */
-  private bake(): boolean {
+  bake(): boolean {
     if (this.ringCv) return true;
     const img = projectileSprite('sprungtor-ki');
     if (!img || typeof document === 'undefined') return false;
@@ -253,9 +257,30 @@ export function preloadProlog(): void { hush(); for (const n of Object.values(FA
  */
 export function warmArt(charred: (img: HTMLImageElement) => unknown, fill: (img: HTMLImageElement) => unknown): (() => void)[] {
   const mit = (n: string, f: (img: HTMLImageElement) => unknown) => () => { const i = projectileSprite(n); if (i) f(i); };
-  const schatten = [...new Set([...PARTS.map((p) => p.spr), 'split-drohne-ki', 'split-boa-ki', 'split-tuatara-ki'])];
-  const kohle = [...XENON.filter((x) => !/turm|-k-/.test(x)), 'split-asp-ki'];
-  return [...schatten.map((n) => () => { withShade(n); }), ...kohle.map((n) => mit(n, charred)), mit(SCRAP, fill)];
+  const schatten = [...new Set([...PARTS.map((p) => p.spr), 'split-drohne-ki', 'split-boa-ki', 'split-tuatara-ki', 'split-klapperschlange-ki', 'split-alligator-min-ki', 'split-asp-ki', WRECK])];
+  // auch die Docks: Eins zerbricht mitten im Kampf
+  const kohle = [...XENON.filter((x) => !/turm|-k-/.test(x)), 'split-asp-ki', ...PARTS.filter((p) => p.dock).map((p) => p.spr)];
+  return [
+    ...schatten.map((n) => () => { withShade(n); }), ...[...new Set(kohle)].map((n) => mit(n, charred)), mit(SCRAP, fill),
+    () => { GateArt.shared.bake(); }, () => { for (const c of SCHEINE) glow(c); }, () => { coneArt(); },
+    // Rumpf 31, in zwei Teile zerbrochen (der Name kommt im Kapitel dazu)
+    mit('split-klapperschlange-ki', wreckHalves),
+    // die Treffermasken der Xenon (kleines Bild, das der Prozessor ausliest)
+    ...XENON.map((n) => mit(n, hullMaskOf)),
+    // zuletzt jedes Bild einmal in voller Größe und einmal klein zeichnen: Dann liegt es fertig auf dem Grafikchip. Sonst wandern
+    // beim ersten Auftritt und bei Kamerafahrten mehrere Megabyte dorthin, und so lange steht das Bild
+    ...[...CAST, ...XENON].map((n) => mit(n, upload)), ...Object.values(FACE).map((n) => () => { const i = face(n); if (i) upload(i); }),
+  ];
+}
+/** Lichtfarben, die im Kapitel vorkommen */
+const SCHEINE = ['0,0,0', '190,215,255', '196,214,226', '226,234,255', '255,240,208', '255,240,214', '255,70,50', '255,60,48', '110,230,255', '255,150,90', '255,190,110', '255,80,60'];
+let ablage: CanvasRenderingContext2D | null = null;
+function upload(img: HTMLImageElement): void {
+  if (!ablage) { const c = document.createElement('canvas'); c.width = c.height = 64; ablage = c.getContext('2d'); }
+  const g = ablage;
+  if (!g) return;
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, 0); g.drawImage(img, 0, 0, 48, 48);
 }
 /** Schon auf dem Willkommensbildschirm im Hintergrund beginnen: Dann ist der Ladebalken meist gleich durch */
 export function warmProlog(): void { warmSprites([...CAST, ...XENON]); }

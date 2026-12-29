@@ -11,7 +11,7 @@ const i = process.argv.indexOf('--bilder'), only = i > 0 ? process.argv[i + 1].s
 const WANN = {
   t: 'true', frei: '!p.locked', nim: 'p.hud.lampHint', gruss: 'p.wink > 0.8', streben: 'g.rocks.length > 0', name: 'p.hud.ask', gemalt: 'p.painted > 5', wrack: 'p.spots.length > 0', klopfen: 'p.hud.tally >= 6', alarm: 'p.akt === 2 && p.hud.tally > 10 && p.hud.ask',
   tor: 'p.akt === 3 && p.open > 0.5', sucher: 'p.scout', angriff: 'p.contacts >= 4', karrak: 'p.contacts >= 7', schwer: 'p.contacts >= 10', dock3: 'g.wards[3].dead', dren: 'p.dive', rohr: 'p.hud.bar', schuss: 'p.akt === 4 && g.rails.length > 20 && p.power < 0.5', jubel: 'p.party > 0',
-  gross: 'p.contacts >= 11', kapseln: 'p.hud.pods && p.hud.pods[0] > 2', laden: 'p.charge > 0.5', dock2: 'g.wards[2].dead', still: 'p.still', sucht: 'p.hunt', schild: 'p.plate', acht: 'p.sos', fenster: 'p.windows > 6', schiff: 'p.far && p.far.ship > 0.6',
+  gross: 'p.contacts >= 11', kapseln: 'p.hud.pods && p.hud.pods[0] > 2', laden: 'p.charge > 0.5', dock2: 'g.wards[2].dead', still: 'p.still', sucht: 'p.hunt', schild: 'p.wrack', acht: 'p.sos', fenster: 'p.windows > 6', schiff: 'p.far && p.far.ship > 0.6',
 };
 const momente = only ?? ['t+4', 'nim+2', 'name+2', 'wrack+3', 'sucher+5', 'angriff+0.7', 'dren+2', 'gross+3.4', 'laden', 'sucht+4', 'fenster'];
 const browser = await chromium.launch(launchOpts());

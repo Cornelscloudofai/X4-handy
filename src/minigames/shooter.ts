@@ -1553,10 +1553,11 @@ export class ShooterGame implements MiniGame {
 
   /** spielbarer Anfang: alles Gesagte zum Nachlesen */
   talkLog(): PrologHud['log'] { return this.prolog?.hud.log ?? []; }
+  stelle(): string { return this.prologOn ? `Akt ${this.prolog?.akt ?? 0}` : `Welle ${this.wave + 1}`; }
   private warmJobs: (() => void)[] | null = null;
   /** hinter dem Ladebild, je Bild höchstens rund 30 ms: fertig? */
   warm(): boolean {
-    this.warmJobs ??= this.prologOn ? warmArt(charred, spriteFill) : [];
+    this.warmJobs ??= [() => { this.hullGeoNow(); }, ...(this.prologOn ? warmArt(charred, spriteFill) : [])];
     for (const t0 = performance.now(); this.warmJobs.length && performance.now() - t0 < 30;) this.warmJobs.shift()!();
     return !this.warmJobs.length;
   }
@@ -2014,7 +2015,7 @@ export class ShooterGame implements MiniGame {
   // viele Teilchen für große Explosionen (leistungsstarkes Gerät)
   private fx = Object.assign(new Particles(), { max: 1500 });
   /** zerbrechende große Schiffe (Abschuss-Folge) */
-  private dying: { e: Enemy; vis: number; t: number; max: number; next: number; key: string; /** das eigene Schiff: Bild auf quadratischer Fläche */ own?: HTMLCanvasElement; /** Bruchstücke (Großkampfschiff), nach und nach vorbereitet */ cut?: HullCut[]; /** Bruch eines kleineren Schiffs, während es brennt vorbereitet */ plan?: { steps: (() => void)[]; launch: () => void } | null; parts?: { w: Wreck; ox: number; oy: number }[] }[] = [];
+  private dying: { e: Enemy; vis: number; t: number; max: number; next: number; key: string; /** das eigene Schiff: Bild auf quadratischer Fläche */ own?: HTMLImageElement | HTMLCanvasElement; /** Bruchstücke (Großkampfschiff), nach und nach vorbereitet */ cut?: HullCut[]; /** Bruch eines kleineren Schiffs, während es brennt vorbereitet */ plan?: { steps: (() => void)[]; launch: () => void } | null; parts?: { w: Wreck; ox: number; oy: number }[] }[] = [];
   private floats = new Floaters();
   private stars = new Starfield(170, 31);
   /** Kampf-Schauplatz (wenn der Kampf nicht aus einem Sektor mit eigener Szene kommt) */
@@ -2256,11 +2257,9 @@ export class ShooterGame implements MiniGame {
         if (!o?.quiet) sfx.explosion(size, g.panAt(x));
       },
       breakUp: (img, size, x, y, ang, vx, vy) => {
-        const n = bildBreite(img);
-        if (!n || typeof document === 'undefined') return;
-        const own = document.createElement('canvas'); own.width = own.height = n;
-        const c = own.getContext('2d'); if (!c) return;
-        c.drawImage(img, 0, 0);
+        // das Bild selbst, keine Kopie: Die verkohlte Fassung liegt dann schon vom Ladebild bereit
+        const own = img;
+        if (!bildBreite(own)) return;
         g.dying.push({ e: { ...g.makeEnemy('jaeger', x, y), vx, vy, ang, r: size } as Enemy, vis: size / 2, t: 0, max: 0.9, next: 0, key: '', own });
       },
       beam: (x1, y1, x2, y2, color) => { g.rails.push({ x1, y1, x2, y2, t: 0.34, max: 0.34, heavy: true, seed: Math.random() * 100, color }); },
@@ -6184,7 +6183,7 @@ export class ShooterGame implements MiniGame {
    * Der Bruch wird schon geplant, während das Schiff noch brennt: Fünf Stücke zu je drei großen Bildern auf einmal ließen das
    * Spiel genau im Moment der Explosion stocken. So entsteht je Bild nur eine Fläche (steps), launch setzt die Stücke frei.
    */
-  private breakPlan(d: { e: Enemy; vis: number; key: string; own?: HTMLCanvasElement }): { steps: (() => void)[]; launch: () => void } | null {
+  private breakPlan(d: { e: Enemy; vis: number; key: string; own?: HTMLImageElement | HTMLCanvasElement }): { steps: (() => void)[]; launch: () => void } | null {
     const spr = d.own ? { img: d.own, scale: 1, oy: 0 } : enemySprite(d.key, this.side === 'pirate' ? 'pirat' : this.side);
     if (!spr || !bildBreite(spr.img) || typeof document === 'undefined') return null;
     const steps: (() => void)[] = [() => { charred(spr.img); }], launches: (() => void)[] = [];
@@ -12591,15 +12590,18 @@ export class ShooterGame implements MiniGame {
     if (bigMe && this.outcome !== 'player') this.drawPlayer(ctx, t);
     this.drawDying(ctx);
     this.drawWreckBits(ctx);
-    if (!bigMe && this.outcome !== 'player') this.drawPlayer(ctx, t);
+    // Schluss des spielbaren Anfangs: Das eigene Schiff liegt im Vordergrund, die Xenon ziehen dahinter vorbei
+    const vorn = !!this.prolog?.still;
+    if (!bigMe && !vorn && this.outcome !== 'player') this.drawPlayer(ctx, t);
     // Staffel im Flug über dem eigenen Schiff (ohne Träger auch beim Start, den es dann nicht gibt)
     for (const w of this.wings) if (w.state === 'fly' || w.state === 'home' || (!this.ship.hullLayer && (w.state === 'in' || w.state === 'out'))) this.drawWing(ctx, w, t);
     this.drawClusterMass(ctx, t);
     this.prolog?.drawShade(ctx);
     for (const e of this.enemies) if (!this.inBack(e)) this.drawFoe(ctx, e, t);
     this.prolog?.drawTop(ctx);
+    if (vorn) { this.jetPts = []; this.drawEngineGlows(ctx, 1); this.prolog!.drawUnder(ctx); this.drawPlayer(ctx, t); }
     hullEnd?.();
-    this.drawEngineGlows(ctx, 1);
+    if (!vorn) this.drawEngineGlows(ctx, 1);
     // Markierungen gehören zur Steuerung: in den Kamerafahrten des spielbaren Anfangs bleiben sie weg
     const marks = !this.prologOn || (this.prolog?.hudA ?? 0) > 0.5;
     if (marks) { this.drawSystems(ctx, t); this.drawCmdMarks(ctx, t); this.drawTargetMarks(ctx, t); this.drawRocketLocks(ctx, t); }
@@ -14025,14 +14027,16 @@ export class ShooterGame implements MiniGame {
       const { xs, y, color, w: ew, neck } = sprite.engines;
       const fw = ew ? ew * size : size / 22, rot = this.aimA + Math.PI / 2, rc = Math.cos(rot), rs = Math.sin(rot);
       this.jetPts = [];
-      for (const [i, fx] of xs.entries()) {
+      const an = this.prolog?.flame ?? 1;
+      if (an > 0.02) for (const [i, fx] of xs.entries()) {
         const ex = fx * size, ey = y * size;
-        drawJet(ctx, ex, ey, fw, Math.min(size, 120) * 0.6, color, thrust, t, i * 1.7, neck);
+        drawJet(ctx, ex, ey, fw, Math.min(size, 120) * 0.6 * an, color, thrust, t, i * 1.7, neck);
         this.jetPts.push({ x: this.px + ex * rc - ey * rs, y: this.py + ex * rs + ey * rc, w: fw, col: color });
       }
       // lange Schiffe (Träger): Bild im eigenen Seitenverhältnis, size ist die Länge
       const sw = size * (asp ?? 1);
       ctx.drawImage(sprite.img, -sw / 2, -size / 2, sw, size);
+      if (this.prolog?.still) { const ch = charred(sprite.img); if (ch) { ctx.globalAlpha = 0.28; ctx.drawImage(ch, -sw / 2, -size / 2, sw, size); ctx.globalAlpha = 1; } }
       // Träger: startende und landende Schiffe liegen zwischen Schiffsbild und Rumpf-Ebene – auf dem Flugdeck
       // sichtbar, unter den roten Panzerplatten verdeckt
       const layer = this.ship.hullLayer ? projectileSprite(this.ship.hullLayer + '-ki') : null;

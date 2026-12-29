@@ -194,6 +194,8 @@ export interface MiniGame {
   warm?(): boolean;
   /** Gespräche zum Nachlesen in der Pause: Name, Farbe, Text */
   talkLog?(): readonly (readonly [string, string, string])[];
+  /** wo im Einsatz man gerade ist, in ein paar Worten (Ruckler-Bericht) */
+  stelle?(): string;
   /** Kampf: gewählte Steuerung (Kamera-Bedienfeld im Pause-Menü) */
   camCtrl?(): 'eins' | 'zwei' | 'lenk';
 }

@@ -82,6 +82,12 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    `prologHud.ts`). Neue Zeilen reihen sich ein und schneiden nichts ab; `hud.shout` nur, wenn es wirklich brennt. Ein Test misst jede Zeile.
 0x. **Erst sagen, was geschehen ist, dann fragen.** Wer eine Szene schreibt, kennt die Vorgeschichte, der Spieler hat sie vielleicht verpasst. Name, Ereignis und
    Folge einmal klar aussprechen lassen, bevor jemand darauf anspielt oder eine Entscheidung verlangt.
+0y. **Kurze Hänger ohne Spur im Skript kommen vom Grafikchip.** Er übersetzt für jede neue Art von Form (Kreis mit Verlauf, gestrichelter Ring, Schatten …)
+   beim ersten Mal ein kleines Programm, und er arbeitet hinterher: Was hinter dem Ladebild gezeichnet wird, läuft sonst erst im Spiel ab. Darum Formen vorzeichnen
+   (`src/render/malproben.ts`, Liste neu aufnehmen mit `node scripts/malproben.mjs`) und vor dem Start mit `abwarten()` warten. Prüfen: `node scripts/grafikprogramme.mjs <akt>`.
+   Der übliche Testbrowser zeichnet ohne diesen Weg und zeigt davon nichts.
+0z. **Stillstand braucht etwas, das stillsteht.** Füllt ein vorbeiziehendes Schiff das ganze Bild, sieht es aus, als flöge man selbst. Kamera an den Raum binden statt
+   ans Schiff, Triebwerk sichtbar aus, und neben dem Bewegten einen Streifen ruhigen Hintergrund lassen.
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -99,6 +105,24 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-29 – Prolog: Schluss verständlich, Hänger auf dem Grafikweg gefunden
+
+**Was:** Schlussszene neu geführt: Der Antrieb hustet und geht aus, das Schiff rutscht aus und bleibt liegen, die Kamera auch; Splitter hängen reglos daneben. Der Xenon K kommt
+von oben, zieht seitlich versetzt unter dem eigenen Schiff durch (das liegt jetzt davor, mit Schatten auf seinem Rumpf), sein Kielwasser stößt es an, dann ist er weg. Statt des
+gemalten Namensschilds treibt Rumpf 31 selbst vorbei: das echte Schiffsbild, quer durchgerissen, mit dem halben Namen auf jeder Hälfte (`prologWreck.ts`). „Nim ist noch am Leben.“
+Hänger: 228 Formarten werden hinter dem Ladebalken vorgezeichnet, Tor, Scheine, Schatten, Bruchstücke und Bilder dort fertig auf den Grafikchip gelegt, und das Ladebild wartet, bis er
+fertig ist. Menüs hinter dem Einsatz sind unsichtbar (ihre Weichzeichner liefen mit). In der Pause des Prologs lässt sich ein Ruckler-Bericht kopieren, sobald es gehakt hat.
+
+**Warum:** Nutzer: „sieht es eher so aus, als würden wir fliegen“, das Schild sei nicht als Schiffsteil zu erkennen, „die Micro-Freezes sind immer noch da“.
+
+**Weg:** Im Skript war nichts zu finden. Erst mit `--use-gl=angle --use-angle=gl-egl` zeichnet der Testbrowser über den Grafikweg wie ein Handy; dort standen einzelne Bilder 100 bis 1.400 ms,
+weil Programme übersetzt wurden. Der Treiber (Mesa) legt sie mit `MESA_SHADER_CAPTURE_PATH` als Dateien ab, daran ließ sich jeder Nachzügler zuordnen. Zwei Stolperstellen: Vorarbeiten
+hinter dem Ladebild liefen erst nach dem Start ab (jetzt `abwarten()`), und Vollkreise waren in der Liste auf 6,28 gerundet, also Bögen mit anderem Programm.
+Szene, erster Versuch: Xenon K mittig unter dem Schiff. Er füllte das Bild, und man schien wieder selbst zu fliegen.
+
+**Gemessen:** Programme, die erst im laufenden Spiel entstehen (25 s, Akte einzeln): Akt 1 vorher 9 stockende Bilder, jetzt 0; Akt 4 10 → 2 (Schrift); Akt 6 0. Auf dem Handy noch nicht bestätigt.
+Geprüft: Typen, Build, drei Testdateien, Spielstart Xenon-Kampf, Bilder der Szene. Keine große Testreihe (Wunsch des Nutzers).
 
 ## 2026-12-28 – Prolog: keine Hänger, lesbare Dialoge, verständliche Geschichte, nicht überspringbar
 **Was:** Im Prolog und in den Kämpfen fallen die kurzen Hänger beim ersten Auftauchen eines Bildes weg. Jede Zeile bleibt so lange stehen, wie man zum Lesen

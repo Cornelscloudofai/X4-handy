@@ -15,6 +15,8 @@ import { logFlight } from './logbook';
 import { DEFAULT_LOADOUT, ROLES, SHIPS, applyLoadout, controlMode, fogTest, modsOff, setModsOff, loadout, loadoutChanged, loadoutLabel, savedLoadouts, setControlMode, setEnemyTune, setFogTest, type ControlMode, type Loadout } from './loadout';
 import { AKTE, readPrologMark } from './prologMark';
 import { loadScreen } from './loadScreen';
+import { abwarten, malprobe, probenStand } from '../render/malproben';
+import { rucklerBild, rucklerStart, rucklerText, rucklerZahl } from './ruckler';
 import { begin as loadBegin, finish as loadFinish, release as loadRelease, cold, late, loading as isLoading, progress } from '../render/ladestand';
 import { refreshTunePanel, tuneFromSlider, tunePanel, tuneToSlider } from './tunePanel';
 import { artPic } from '../ui/menuArt';
@@ -202,6 +204,12 @@ interface Session {
   replay: boolean;
   /** Bilder hintereinander, in denen nichts mehr fehlte; Ladebild, solange es zu sehen ist */
   calm: number;
+  /** so viele Bilder noch hinter dem Ladebild bleiben, wenn alles gerechnet ist */
+  nach?: number;
+  /** Logik- und Zeichenzeit des letzten Bilds im laufenden Spiel (Ruckler-Bericht) */
+  ran?: [number, number] | null;
+  /** in diesem Start werden noch Formen vorgezeichnet */
+  proben: boolean;
   screen?: ReturnType<typeof loadScreen>;
 }
 
@@ -252,7 +260,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   const game = create(kind, cfg);
   // gemerkte Drehung nur, solange die Seite selbst hochkant steht (dreht sie mit, braucht es keine)
   if (turnable(kind)) applyRot(root, window.innerWidth < window.innerHeight ? readRot() : 0);
-  cur = { kind, opts, cfg, game, phase: 'intro', root, canvas, ctx: canvas.getContext('2d')!, dpr: 1, k: 1, w: 1, h: 1, last: 0, raf: 0, hudKey: '', subKey: '', result: null, outcome: null, onDone, replay, calm: 0 };
+  cur = { kind, opts, cfg, game, phase: 'intro', root, canvas, ctx: canvas.getContext('2d')!, dpr: 1, k: 1, w: 1, h: 1, last: 0, raf: 0, hudKey: '', subKey: '', result: null, outcome: null, onDone, replay, calm: 0, proben: probenStand() < 1 };
   root.querySelector('.mg-title')?.addEventListener('pointerdown', perfTap);
   (root.querySelector('.mg-title') as HTMLElement).innerHTML = `<small>${esc(game.eyebrow)}</small><b>${esc(game.title)}</b>`;
   game.mount?.(root);
@@ -412,6 +420,7 @@ function bindInput(s: Session): void {
         setPhase('play');
         break;
       case 'resume': setPhase('play'); break;
+      case 'ruckler': rucklerZeigen(b); break;
       case 'layout': startLayout(s); break;
       case 'funk': { setFunkMode(b.dataset.m as FunkMode); const box = b.closest('.mg-funk'); if (box && s.game.funk) box.outerHTML = funkPanel(s.game.funk()); break; }
       case 'ask-toggle': askChecked = (b as HTMLInputElement).checked; return;
@@ -667,23 +676,42 @@ function startLayout(s: Session): void {
 /** Bilder fertig. Kampf- und Werkzeugklänge (groß, Sonniss) erst danach laden: Die Bilder haben Vorrang, Eiliges holt sich der Klang selbst */
 function loadDone(): void { loadFinish(); void preloadSamples(undefined, 'sn-'); }
 /** alles da, was man gleich sieht? Erst nach einigen gezeichneten Bildern sicher: Jedes kann noch etwas anfordern */
-const loaded = (s: Session): boolean => !isLoading() || s.calm >= 4;
+const loaded = (s: Session): boolean => !isLoading() || (s.calm >= 4 && probenStand() >= 1);
 /** je Bild, solange der Lauf offen ist: Stand mitzählen, Ladebalken nachführen, zum Schluss losspielen */
 function loadStep(s: Session): void {
   const { done, all } = progress();
   s.calm = done >= all ? s.calm + 1 : 0;
-  if (s.phase === 'load') s.screen?.set(done, all);
-  if (s.calm >= 4 && s.game.warm && !s.game.warm()) return;
+  // das letzte Viertel des Balkens: Formen vorzeichnen, damit der Grafikchip mitten im Spiel nichts mehr übersetzen muss
+  if (s.phase === 'load') s.screen?.set((all ? done / all : 1) * (s.proben ? 0.75 : 1) + (s.proben ? 0.25 * probenStand() : 0), 1);
+  if (s.calm >= 4 && !malprobe(s.phase === 'load' ? 40 : 14)) return;
+  if (s.calm >= 4 && s.phase === 'load' && s.game.warm && (s.nach ?? 3) > 0) {
+    // erst warten, bis der Grafikchip die Rechnungen des letzten Bilds fertig hat; nach der letzten noch ein paar Bilder lang
+    abwarten();
+    if (!s.game.warm()) return;
+    s.nach = (s.nach ?? 3) - 1;
+    if (s.nach > 0) return;
+  } else if (s.calm >= 4 && s.game.warm && !s.game.warm()) return;
   if (loaded(s)) { s.root.querySelector('.mg-dunkel')?.classList.add('weg'); if (s.phase === 'load') setPhase('play'); else loadDone(); }
 }
 
 /** Was zuletzt gesprochen wurde, zum Nachlesen in der Pause (neueste Zeile unten) */
+/** Hängt es ab und zu? Dann lässt sich in der Pause ein Bericht kopieren, der sagt, wann und wobei (bleibt sonst unsichtbar) */
+const rucklerKnopf = (): string => (rucklerZahl() ? `<button class="mg-ruckler" data-mg="ruckler">Ruckler-Bericht kopieren (${rucklerZahl()})</button>` : '');
+function rucklerZeigen(b: HTMLElement): void {
+  const s = cur;
+  if (!s) return;
+  const text = rucklerText(`${s.game.title} · ${s.canvas.width}×${s.canvas.height}`), feld = document.createElement('textarea');
+  feld.className = 'mg-ruckler-text'; feld.readOnly = true; feld.value = text;
+  const markieren = () => { b.replaceWith(feld); feld.focus(); feld.select(); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { b.textContent = 'Kopiert. Einfach in den Chat einfügen.'; }, markieren); else markieren();
+}
 const talkLog = (l: readonly (readonly [string, string, string])[]): string => (l.length ? `<small class="eyebrow">Zuletzt im Funk</small><div class="mg-gespraech">${l.map(([n, c, t]) => `<p><b style="color:${c}">${esc(n)}</b>${esc(t)}</p>`).join('')}</div>` : '');
 
 function setPhase(p: Phase): void {
   const s = cur;
   if (!s) return;
   if (p === 'play' && !loaded(s) && s.phase === 'intro') p = 'load';
+  if (p === 'play' && (s.phase === 'intro' || s.phase === 'load')) rucklerStart(performance.now());
   if (p === 'load') {
     s.phase = p;
     s.root.classList.add('loading');
@@ -738,7 +766,7 @@ function setPhase(p: Phase): void {
   } else if (p === 'pause' && s.cfg.prolog) {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
       ${talkLog(g.talkLog?.() ?? [])}
-      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button><button class="btn ghost" data-mg="park">${readPrologMark() ? 'Später weiterspielen' : 'Aufhören (beginnt dann von vorn)'}</button></div></div>`;
+      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button><button class="btn ghost" data-mg="park">${readPrologMark() ? 'Später weiterspielen' : 'Aufhören (beginnt dann von vorn)'}</button></div>${rucklerKnopf()}</div>`;
     const box = layer.querySelector('.mg-gespraech'); if (box) box.scrollTop = box.scrollHeight;
   } else if (p === 'pause') {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
@@ -807,11 +835,14 @@ function loop(now: number): void {
   if (s.last && now > s.last) perf.frame = perf.frame * 0.9 + (now - s.last) * 0.1;
   const p0 = performance.now();
   const dt = s.last ? Math.min(0.05, (now - s.last) / 1000) : 0;
+  const gap = s.last ? now - s.last : 0;
   s.last = now;
+  let logik = 0;
   if (s.phase === 'hold') s.game.lookStep?.(dt);
   if (s.phase === 'play') {
     s.game.update(dt);
-    perf.upd = perf.upd * 0.9 + (performance.now() - p0) * 0.1;
+    logik = performance.now() - p0;
+    perf.upd = perf.upd * 0.9 + logik * 0.1;
     const r = s.game.result();
     if (r) finish(s, r);
   }
@@ -822,7 +853,11 @@ function loop(now: number): void {
   ctx.imageSmoothingQuality = 'high';
   const d0 = performance.now();
   s.game.draw(ctx, now);
-  perf.draw = perf.draw * 0.9 + (performance.now() - d0) * 0.1;
+  const malen = performance.now() - d0;
+  perf.draw = perf.draw * 0.9 + malen * 0.1;
+  // die Zeiten gehören zum vorigen Bild: gap ist der Abstand von dort bis hier
+  if (s.phase === 'play' && s.ran && !isLoading()) rucklerBild(now, gap, s.ran[0], s.ran[1], () => { const l = s.game.talkLog?.().at(-1); return `${s.game.stelle?.() ?? s.kind}${l ? `, zuletzt „${l[2].slice(0, 28)}“` : ''}`; });
+  s.ran = s.phase === 'play' ? [logik, malen] : null;
   perfShow(s, now);
   if (isLoading()) loadStep(s);
   // Statusleiste und Punktezeile nur bei Änderung neu schreiben

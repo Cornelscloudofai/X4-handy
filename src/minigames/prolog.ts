@@ -11,6 +11,7 @@ import { muffle } from '../audio/engine';
 import { breath, cheer, knock, lampClick, siren } from '../audio/prologSounds';
 import { PrologHud } from './prologHud';
 import { AKTE, RUMPF_NAMEN, setPrologMark, type PrologFacts, type PrologMark } from './prologMark';
+import { wreckHalves } from './prologWreck';
 import { ARM, clamp01, coneArt, CORE, ease, GATE, GateArt, glow, mix, partPos, PARTS, SCRAP, SHADE_K, withShade, WRECK, wrap, type PrologFoe, type PrologHost, type PrologWard, type PrologWing } from './prologStage';
 
 export { preloadProlog, prologWards, warmArt, type PrologFoe, type PrologHost, type PrologWard, type PrologWing } from './prologStage';
@@ -29,6 +30,9 @@ interface Tween { t: number; sec: number; f: (q: number) => void }
 /** Bordzeit (Minuten nach drei) zu Beginn jedes Akts, wenn man dort einsteigt */
 const CLOCK = [12, 15, 18, 20, 22, 24];
 const DREN = 'split-asp-ki', DREN_SIZE = 44;
+
+/** wie schnell das getroffene Schiff zur Ruhe kommt (Anteil je Sekunde) */
+const BREMSE = 0.75;
 
 export class Prolog {
   /** eigene Abschüsse; angekommene Schiffe */
@@ -80,7 +84,7 @@ export class Prolog {
   private aktT = 0;
   private clock0 = CLOCK[0];
   // Tor: offen 0 … 1, Aufflammen beim Durchflug, Schlag von der anderen Seite
-  private gateArt = new GateArt();
+  private gateArt = GateArt.shared;
   private open = 0;
   private pulse = 0;
   private beat = 0;
@@ -141,7 +145,19 @@ export class Prolog {
   private air = { t: 0, inn: true };
   private hunt = false;
   private seen = 0;
-  private plate: { x: number; y: number; a: number; vx: number; vy: number; va: number } | null = null;
+  private wrack: { x: number; y: number; a: number; vx: number; vy: number; va: number; t: number } | null = null;
+  /** Splitter, die ums liegengebliebene Schiff hängen */
+  private bits: { x: number; y: number; vx: number; vy: number; a: number; va: number; i: number; s: number }[] = [];
+  /** Sekunden, seit die Druckwelle das eigene Schiff getroffen hat */
+  private stillT = 0;
+  /** der Xenon K ist vorbei und hat das Schiff angestoßen */
+  private wake = false;
+  /** Triebwerk des eigenen Schiffs, 0 … 1: hustet nach dem Treffer noch ein paarmal und geht dann aus */
+  get flame(): number {
+    if (!this.still) return 1;
+    const t = this.stillT;
+    return t > 2.6 ? 0 : (1 - t / 2.6) * (Math.sin(t * 19) + Math.sin(t * 31 + 1) > 0 ? 1 : 0.08);
+  }
   private far: { x: number; y: number; ship: number } | null = null;
   /** Nims Fenster im Wohnring: Zeit seit dem letzten Zeichen (zweimal kurz); erleuchtete Fenster am Ende */
   private nimT = 9;
@@ -704,9 +720,12 @@ export class Prolog {
     muffle(true);
     this.slow = 0.35;
     yield 0.15;
-    // im Weißen: du treibst rechts unterhalb von Dock 2, was übrig ist, sammelt sich nördlich und fliegt nach Süden ab
-    h.px = bx + 330; h.py = by + 520; h.pvx = 34; h.pvy = 26; h.aimA = 1.1; this.spin = 0.85;
-    h.thrust = 0;
+    // im Weißen: Die Druckwelle hat dich rechts unterhalb von Dock 2 geschleudert. Du rutschst noch ein Stück und bleibst liegen;
+    // was von den Xenon übrig ist, sammelt sich nördlich und fliegt nach Süden ab
+    h.px = bx + 270; h.py = by + 470; h.pvx = 62; h.pvy = 48; h.aimA = 1.1; this.spin = 1.1;
+    h.thrust = 0; this.stillT = 0; this.wake = false;
+    const lx = h.px + h.pvx / BREMSE, ly = h.py + h.pvy / BREMSE;
+    this.bits = Array.from({ length: 15 }, (_, i) => { const a = i * 2.4 + 0.5, d = 38 + 17 * i; return { x: lx + Math.cos(a) * d, y: ly + Math.sin(a) * d * 0.9, vx: Math.cos(a) * 3, vy: Math.sin(a) * 3, a: i, va: (i % 2 ? 1 : -1) * (0.05 + 0.03 * (i % 4)), i, s: 0.5 + 0.13 * (i % 4) }; });
     let i = 0;
     for (const e of h.foes) {
       if (e === this.k) continue;
@@ -717,25 +736,34 @@ export class Prolog {
     }
     this.emerging.clear(); this.pods = []; this.charge = 0;
     const k = this.k!;
-    h.put(k, h.px + 90, h.py - 1650, Math.PI / 2 + 0.03); k.vx = -4; k.vy = 165;
+    // seitlich versetzt: Neben ihm bleibt ein Streifen stehender Raum zu sehen, daran erkennt man, wer fliegt und wer liegt
+    h.put(k, lx - 300, h.py - 2900, Math.PI / 2 + 0.02); k.vx = -3; k.vy = 165;
     this.kPath = null;
-    this.cam.x = h.px; this.cam.y = h.py; this.cam.z = this.fit(250); this.cam.k = 1;
+    this.cam.x = lx; this.cam.y = ly; this.cam.z = this.fit(250); this.cam.k = 1;
     this.camSpan = 250;
     this.tween(3.2, (q) => { hud.white = Math.pow(1 - q, 1.6); hud.helm = q; });
     this.tween(3.5, (q) => { this.slow = mix(0.35, 1, q); });
-    this.tween(16, (q) => { this.camSpan = mix(250, 560, ease(q)); });
+    this.tween(4, (q) => { this.camSpan = mix(250, 290, q); });
     yield 3.4;
-    hud.show({ small: 'Der Antrieb ist tot und der Funk auch. Die Luft reicht noch für neun Stunden.', low: true }, 4.6);
-    yield 7.4;
+    hud.show({ small: 'Der Antrieb ist aus, das Schiff bleibt liegen. Der Funk ist auch weg. Die Luft reicht noch für neun Stunden.', low: true }, 6.4);
+    // Kamera zurück: Er kommt von oben ins Bild, du liegst
+    yield 1.2;
+    { const s0 = this.camSpan; this.tween(6.5, (q) => { const e = ease(q); this.camSpan = mix(s0, 700, e); this.camOff = [80 * e, 0]; }); }
+    yield 6.2;
     // er kommt, mit Licht
     this.hunt = true; this.kLight = 1;
     this.tween(2.5, (q) => { this.darkFix = 0.8 * q; });
     h.music('unruhe', 0.5); h.tension(0.8);
     sfx.rumpf('knarren', 1);
     hud.show({ small: 'Er sucht nach Überlebenden. Jetzt bloß nicht das Steuer anfassen.', low: true }, 4.4);
-    yield () => k.y > h.py - 260;
+    yield () => k.y > h.py - 760;
+    // sein Bug ist unter dir: näher heran, dann wieder zurück, wenn das Heck kommt
     sfx.rumpf('knarren', 1); h.buzz(160);
-    yield () => k.y > h.py + 420;
+    { const s0 = this.camSpan; this.tween(4, (q) => { this.camSpan = mix(s0, 420, ease(q)); }); }
+    yield () => k.y > h.py + 380;
+    sfx.rumpf('knarren', 1);
+    { const s0 = this.camSpan; this.tween(5, (q) => { this.camSpan = mix(s0, 740, ease(q)); }); }
+    yield () => k.y > h.py + 640;
     this.hunt = false;
     yield 0.8;
     hud.show({ small: 'Er hält gar nicht an. Und sein Licht zeigt nicht auf die Werft, sondern zurück zum Tor.', low: true }, 8);
@@ -743,21 +771,22 @@ export class Prolog {
     yield 8.2;
     h.music(null, 3);
     // Stunde eins: das ganze Bild
-    { const s0 = this.camSpan; this.tween(7, (q) => { const e = ease(q); this.camSpan = mix(s0, 1750, e); this.camOff = [-300 * e, -330 * e]; this.darkFix = 0.35 * (1 - q); }); }
+    { const s0 = this.camSpan; this.tween(7, (q) => { const e = ease(q); this.camSpan = mix(s0, 1750, e); this.camOff = [mix(80, -300, e), -330 * e]; this.darkFix = 0.35 * (1 - q); }); }
     yield 1.6;
     hud.show({ small: 'Nach einer Stunde brennt Dock 2 immer noch.', low: true }, 5);
     yield 5.4;
     // Stunde vier: das Schild
     yield* this.blink(() => {
       this.fire = [0, 0, 0.03, 0]; this.open = 0; this.kLight = 0;
-      this.camSpan = 330; this.camOff = [0, 0]; this.darkFix = 0.55; this.spin = 0.12; h.pvx = 5; h.pvy = 3;
+      this.camSpan = 400; this.camOff = [0, -46]; this.camSnap = true; this.darkFix = 0.55; this.spin = 0.04; h.pvx = h.pvy = 0;
       if (this.k) h.put(this.k, h.px, h.py + 9000, Math.PI / 2);
-      this.plate = { x: h.px + 210, y: h.py - 150, a: -0.5, vx: -30, vy: 17, va: 0.13 };
+      // die beiden Hälften ziehen langsam hinter dem eigenen Schiff vorbei
+      this.wrack = { x: h.px + 92, y: h.py - 150, a: -0.22, vx: -15, vy: 2.5, va: 0.012, t: 0 };
     });
-    hud.show({ small: 'In der vierten Stunde geht das Feuer aus.', low: true }, 4.6);
-    yield 9.4;
+    hud.show({ small: `In der vierten Stunde geht das Feuer aus. Dann treibt die „${this.name}“ vorbei, in zwei Teilen.`, low: true }, 7);
+    yield 10.4;
     // Stunde acht: die Lampe
-    yield* this.blink(() => { this.fire = [0, 0, 0, 0]; this.plate = null; this.camSpan = 430; this.darkFix = 0.93; this.spin = 0.07; const [x, y] = this.nim(); [h.px, h.py] = h.quer ? [x + 250, y + 70] : [x + 90, y + 290]; h.pvx = 1.5; h.pvy = 1; });
+    yield* this.blink(() => { this.fire = [0, 0, 0, 0]; this.wrack = null; this.bits = []; this.camSpan = 430; this.camOff = [0, 0]; this.camSnap = true; this.darkFix = 0.93; this.spin = 0.03; const [x, y] = this.nim(); [h.px, h.py] = h.quer ? [x + 250, y + 70] : [x + 90, y + 290]; h.pvx = h.pvy = 0; });
     hud.show({ small: 'Nach acht Stunden schmeckt die Luft nach Metall. Aber die Lampe geht noch.', low: true }, 6);
     yield 5;
     const l0 = this.lampN;
@@ -767,14 +796,14 @@ export class Prolog {
     yield this.until(() => this.lampN >= l0 + 3, 11);
     if (this.lampN > l0) hud.show({ small: 'Es antwortet niemand.', low: true }, 2.8);
     yield 3.4;
-    // zweimal kurz: Nim ist noch wach
+    // zweimal kurz: Nim lebt noch
     this.nimT = 0;
     yield 2.6;
     const l1 = this.lampN;
     yield this.until(() => this.lampN > l1, 6);
     yield 0.8; this.nimT = 0;
     yield 1.2;
-    hud.show({ small: 'Zweimal kurz. Nim ist noch wach.', low: true }, 5);
+    hud.show({ small: 'Zweimal kurz. Nim ist noch am Leben.', low: true }, 5);
     yield 3;
     // Fenster für Fenster geht das Licht an, dann kommt jemand
     this.tween(4.5, (q) => { this.windows = q * 10; });
@@ -1195,20 +1224,33 @@ export class Prolog {
     }
   }
 
-  /** Nach der Druckwelle: das eigene Schiff trudelt, die Xenon fliegen geradeaus weiter, ohne zu schießen */
+  /** Nach der Druckwelle: Das eigene Schiff rutscht aus und bleibt liegen, die Kamera auch. Die Xenon fliegen geradeaus weiter, ohne zu schießen */
+  private camSnap = false;
   private drift(dt: number, real: number): void {
-    const h = this.h, hud = this.hud, k = this.k;
+    const h = this.h, hud = this.hud, k = this.k, br = Math.exp(-BREMSE * dt), f0 = this.flame;
+    this.stillT += dt;
     h.px += h.pvx * dt; h.py += h.pvy * dt;
-    h.pvx *= 1 - 0.05 * dt; h.pvy *= 1 - 0.05 * dt;
-    this.spin += (0.16 - this.spin) * Math.min(1, dt * 0.35);
+    h.pvx *= br; h.pvy *= br;
+    this.spin += (0.035 - this.spin) * Math.min(1, dt * 0.55);
     h.aimA = wrap(h.aimA + this.spin * dt);
     h.thrust = 0;
-    this.cam.x = h.px + this.camOff[0]; this.cam.y = h.py + this.camOff[1]; this.cam.z = this.fit(this.camSpan);
+    // der Antrieb hustet: jedes Mal eine Rauchwolke aus der Düse
+    if (f0 > 0.12 && this.flame <= 0.12) for (let i = 0; i < 5; i++) h.fx.add({ x: h.px - Math.cos(h.aimA) * 18, y: h.py - Math.sin(h.aimA) * 18, vx: -Math.cos(h.aimA) * (14 + 16 * Math.random()) + (Math.random() - 0.5) * 12, vy: -Math.sin(h.aimA) * (14 + 16 * Math.random()) + (Math.random() - 0.5) * 12, kind: 'smoke', color: '#5a524a', size: 7 + Math.random() * 7, max: 2.2, drag: 0.8, alpha: 0.7 });
+    // sein Kielwasser schiebt alles beiseite, was hier liegt: dich ein Stück, die Splitter mehr
+    if (k && !this.wake && k.y > h.py + 600) {
+      this.wake = true; this.spin += 0.34; h.pvx -= 9; h.pvy += 15; h.shake(0.25); h.buzz(90);
+      for (const q of this.bits) { q.vx += (q.x - k.x) * 0.05; q.vy += 14 + 10 * Math.random(); q.va *= 5; }
+    }
+    for (const q of this.bits) { q.x += q.vx * dt; q.y += q.vy * dt; q.a += q.va * dt; const b = Math.exp(-0.3 * dt); q.vx *= b; q.vy *= b; q.va *= b; }
+    // die Kamera hängt nicht am Schiff, sondern kommt zur Ruhe: Vor stehenden Sternen sieht man, dass es liegt
+    const e0 = this.camSnap ? 1 : Math.min(1, dt * 1.6);
+    this.camSnap = false;
+    this.cam.x += (h.px + this.camOff[0] - this.cam.x) * e0; this.cam.y += (h.py + this.camOff[1] - this.cam.y) * e0; this.cam.z = this.fit(this.camSpan);
     for (const e of h.foes) h.put(e, e.x + e.vx * dt, e.y + e.vy * dt, e.ang);
     const live = this.fire[2] > 0.1;
-    if (live && Math.random() < dt * 5) h.fx.add({ x: h.px + (Math.random() - 0.5) * 16, y: h.py + (Math.random() - 0.5) * 16, vx: h.pvx * 0.6 + 6, vy: h.pvy * 0.6 - 9, kind: 'smoke', color: '#46403a', size: 5 + Math.random() * 6, max: 2.4, drag: 0.2, alpha: 0.6 });
+    if (live && Math.random() < dt * 5) h.fx.add({ x: h.px + (Math.random() - 0.5) * 16, y: h.py + (Math.random() - 0.5) * 16, vx: (Math.random() - 0.5) * 7, vy: (Math.random() - 0.5) * 7, kind: 'smoke', color: '#46403a', size: 5 + Math.random() * 7, max: 3, drag: 0.5, alpha: 0.6 });
     if (Math.random() < dt * (live ? 0.9 : 0.25)) h.fx.burst(h.px + (Math.random() - 0.5) * 14, h.py + (Math.random() - 0.5) * 14, '#9fe0ff', 8, 70, 0.8, 'spark', 0.4);
-    if (this.plate) { const p = this.plate; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; }
+    if (this.wrack) { const p = this.wrack; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; p.t += dt; }
     // im Licht des Xenon K hält man die Luft an
     const lit = !!k && this.kLight > 0.1 && this.hunt && this.inCone(k.x, k.y, this.kBeam(), 1250, 0.34);
     this.heart -= real;
@@ -1244,7 +1286,7 @@ export class Prolog {
     const own: [number, number, number] = [h.px, h.py, h.aimA], me = (r: number, a: number): [number, number, number, number] => [h.px, h.py, r + 520 * flash, Math.min(0.98, a + 0.4 * flash)];
     if (f && f.ship > 0.02) { const [x, y] = this.farPos(); return { a: this.dark, light: [x, y, Math.atan2(h.py - y, h.px - x)], R: 760, half: 0.42 * f.ship + 0.02, glow: [me(150, 0.5), [x, y, 190, 0.85 * f.ship]] }; }
     if (this.still && this.sos) return { a: this.dark, light: own, R: flash > 0 ? 620 : 1, half: 0.5, glow: [me(140, 0.42), [...this.nim(), 150, on ? 0.7 : 0.5 * clamp01(this.windows / 5)]] };
-    if (this.still) return { a: this.dark, light: [k?.x ?? 0, k?.y ?? 0, this.beamA], R: this.kLight > 0.05 ? 1250 : 1, half: 0.34 * Math.max(0.05, this.kLight), glow: [me(170, 0.55), [bx, by, 900, 0.75 * clamp01(this.fire[2] * 1.4)]] };
+    if (this.still) return { a: this.dark, light: [k?.x ?? 0, k?.y ?? 0, this.beamA], R: this.kLight > 0.05 ? 1250 : 1, half: 0.34 * Math.max(0.05, this.kLight), glow: [me(this.wrack ? 330 : 190, this.wrack ? 0.8 : 0.96), [bx, by, 900, 0.75 * clamp01(this.fire[2] * 1.4)]] };
     if (s) return { a: this.dark, light: [s.e.x, s.e.y, s.a], R: 640, half: 0.4, glow: [me(330, 0.8), [h.cx, h.cy, 1000, 0.55 * this.power]] };
     return { a: this.dark, light: own, R: 720, half: 0.5, glow: [me(240, 0.6), [h.cx, h.cy, 1300, 0.95 * this.power]] };
   }
@@ -1396,15 +1438,27 @@ export class Prolog {
     ctx.drawImage(g, x - s / 2, y - s / 2, s, s); ctx.drawImage(g, x - s / 6, y - s / 6, s / 3, s / 3);
     ctx.restore();
   }
-  /** zwischen den Schiffen und der Dunkelheit: das Namensschild und das Schiff, das dich findet */
+  /** zwischen den Schiffen und der Dunkelheit: das zerbrochene Rumpf 31, Splitter und das Schiff, das dich findet */
   drawTop(ctx: CanvasRenderingContext2D): void {
-    if (this.plate) this.drawPlate(ctx, this.plate);
+    if (this.wrack) this.drawWrack(ctx, this.wrack);
+    if (this.still) this.drawBits(ctx);
     const f = this.far;
     if (!f || f.ship <= 0.02) return;
     const spr = withShade(this.facts.karrak ? 'split-boa-ki' : 'split-tuatara-ki'), [x, y] = this.farPos();
     if (!spr) return;
     const s = (this.facts.karrak ? 150 : 84) * mix(0.3, 1, ease(f.ship));
     ctx.save(); ctx.globalAlpha = Math.min(1, f.ship * 2.4); ctx.translate(x, y); ctx.rotate(Math.atan2(this.h.py - y, this.h.px - x) + Math.PI / 2); ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.restore();
+  }
+  /** Schatten des eigenen Schiffs auf dem, was darunter durchfliegt: Es liegt davor, nicht dahinter */
+  drawUnder(ctx: CanvasRenderingContext2D): void {
+    const g = glow('0,0,0'), h = this.h;
+    if (!g) return;
+    ctx.save();
+    // der Rumpf darunter liegt im Dunkeln, solange der Xenon K unter dir durchzieht: So hebt sich das eigene Schiff ab
+    const k = this.k, nah = k ? clamp01((900 - Math.abs(k.y - h.py)) / 300) : 0;
+    if (nah > 0) { ctx.globalAlpha = 0.78 * nah; ctx.drawImage(g, h.px - 105, h.py - 105, 210, 210); }
+    ctx.globalAlpha = 0.85; ctx.drawImage(g, h.px + 9 - 34, h.py + 13 - 34, 68, 68);
+    ctx.restore();
   }
   private drawCharge(ctx: CanvasRenderingContext2D, x: number, y: number, q: number, rgb: string, to: [number, number] | null): void {
     const g = glow(rgb);
@@ -1418,29 +1472,34 @@ export class Prolog {
     ctx.restore();
   }
 
-  private plateCv: HTMLCanvasElement | null = null;
-  /** Stück Bordwand mit dem Namen, an einer Seite abgerissen und verkohlt (einmal gemalt) */
-  private drawPlate(ctx: CanvasRenderingContext2D, p: { x: number; y: number; a: number }): void {
-    const W = 780, H = 190;
-    if (!this.plateCv && typeof document !== 'undefined') {
-      const c = this.plateCv = document.createElement('canvas'); c.width = W; c.height = H;
-      const g = c.getContext('2d')!, edge: [number, number][] = [[0, 12], [W * 0.82, 0], [W * 0.88, 40], [W * 0.84, 70], [W * 0.95, 96], [W * 0.86, 128], [W * 0.9, 160], [W * 0.8, H], [14, H - 6], [0, H * 0.6]];
-      g.beginPath(); edge.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.save(); g.clip();
-      const f = g.createLinearGradient(0, 0, 0, H); f.addColorStop(0, '#8a3a26'); f.addColorStop(0.5, '#6d2b1d'); f.addColorStop(1, '#431a13'); g.fillStyle = f; g.fillRect(0, 0, W, H);
-      g.strokeStyle = 'rgba(0,0,0,0.45)'; g.lineWidth = 3; for (const x of [190, 402, 590]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-      g.fillStyle = 'rgba(0,0,0,0.5)'; for (let x = 24; x < W; x += 42) for (const y of [18, H - 18]) { g.beginPath(); g.arc(x, y, 3.4, 0, 7); g.fill(); }
-      g.font = '700 104px "Chakra Petch", Barlow, sans-serif'; g.textBaseline = 'middle'; const s = this.name.toUpperCase(), w = g.measureText(s).width, k = Math.min(1.15, 800 / w);
-      g.save(); g.translate(26, H / 2 + 5); g.scale(k, 1); g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillText(s, 4, 5); g.fillStyle = '#eadcc0'; g.fillText(s, 0, 0); g.restore();
-      // Ruß von der abgerissenen Seite her, Kratzer
-      const q = g.createLinearGradient(W * 0.36, 0, W * 0.92, 0); q.addColorStop(0, 'rgba(8,5,4,0)'); q.addColorStop(0.7, 'rgba(8,5,4,0.72)'); q.addColorStop(1, 'rgba(8,5,4,0.96)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 46; i++) { const x = Math.random() * W, y = Math.random() * H, l = 20 + Math.random() * 90, a = (Math.random() - 0.5) * 0.7; g.strokeStyle = Math.random() < 0.5 ? 'rgba(240,220,190,0.14)' : 'rgba(0,0,0,0.3)'; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-      g.restore();
-      g.strokeStyle = 'rgba(255,196,140,0.35)'; g.lineWidth = 3; g.beginPath(); edge.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke();
+  /** Rumpf 31 in zwei Teilen, mit dem durchgerissenen Namen auf dem Rücken */
+  private drawWrack(ctx: CanvasRenderingContext2D, p: { x: number; y: number; a: number; t: number }): void {
+    const img = projectileSprite(this.hull31.spr), b = img && wreckHalves(img, this.name, this.hull31.size), S = this.hull31.size * 1.12;
+    if (!b) return;
+    // die Hälften entfernen sich langsam voneinander und knicken gegeneinander ab; die Bruchkante glimmt noch
+    const ab = 7 + p.t * 1.5, glut = 0.4 + 0.12 * Math.sin(p.t * 5.3) + 0.08 * Math.sin(p.t * 13.1);
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a + Math.PI / 2);
+    for (const [k, body] of [b.front, b.aft].entries()) {
+      const v = k ? 1 : -1;
+      ctx.save(); ctx.translate(v * 3, v * ab); ctx.rotate(v * (0.05 + p.t * 0.012));
+      ctx.drawImage(body, -S / 2, -S / 2, S, S);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.max(0, glut);
+      ctx.drawImage(b.glut[k], -S / 2, -S / 2, S, S);
+      ctx.restore();
     }
-    if (!this.plateCv) return;
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
-    ctx.drawImage(this.plateCv, -88, -88 * H / W, 176, 176 * H / W);
+    // was dazwischen herausgefallen ist
+    for (const [i, q] of b.bits.entries()) {
+      const u = (i - 2.5) * 15, w = Math.sin(i * 2.4) * (9 + p.t * 1.3);
+      ctx.save(); ctx.translate(u, w); ctx.rotate(i * 1.7 + p.t * 0.14 * (i % 2 ? 1 : -1)); ctx.drawImage(q.img, -q.w / 2, -q.h / 2, q.w, q.h); ctx.restore();
+    }
     ctx.restore();
+  }
+  /** Splitter ums eigene Schiff: Sie hängen reglos im Raum. Daran sieht man, dass sich hier nichts mehr bewegt */
+  private drawBits(ctx: CanvasRenderingContext2D): void {
+    if (!this.bits.length) return;
+    const img = projectileSprite(this.hull31.spr), b = img && wreckHalves(img);
+    if (!b) return;
+    for (const q of this.bits) { const s = b.bits[q.i % b.bits.length], w = s.w * q.s, h = s.h * q.s; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.drawImage(s.img, -w / 2, -h / 2, w, h); ctx.restore(); }
   }
 
   private drawFar(ctx: CanvasRenderingContext2D): void {
