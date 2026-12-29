@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buyShip, clearFlugplan, queueModule, setFlugplan, setMinerPlan, setShipHome } from '../src/engine/actions';
 import { HUETTE, WERFT, graphenDa, huetteHatVorrat, huetteOhneGraphen, saeAuftrag, zweiteTuatara } from '../src/engine/anfang';
 import { abnehmer, ausblick, geschaefte, ortZiel, quellen, rechne } from '../src/engine/fahrt';
-import { routeMargin } from '../src/engine/fleet';
+import { expectedCargo, routeMargin } from '../src/engine/fleet';
 import { allesOffen, offen, oeffne, oeffneAlles } from '../src/engine/guide';
 import { buildMissing } from '../src/engine/economy';
 import { step } from '../src/engine/sim';
@@ -154,6 +154,16 @@ describe('Bauen mit wenig Geld', () => {
     run(s, 6 * 3600, () => { if (fehlt()) zuFrueh = Math.max(zuFrueh, st.inventory.ore ?? 0); return st.modules.some((m) => m.def === 'prod_refinedmetals'); });
     expect(zuFrueh).toBe(0);
     expect(st.modules.some((m) => m.def === 'prod_refinedmetals')).toBe(true);
+  });
+
+  it('Ladung, die gerade zum Käufer fliegt, gilt nicht als übrig', () => {
+    const s = newGame(7, 'zhin'), sh = s.ships[0];
+    setFlugplan(s, sh.id, { ware: E, von: ortZiel('zhin'), nach: [ortZiel('zhin-silizium')], oft: true, pct: 10, low: 'pause' });
+    run(s, 1800, () => !!sh.cargo);
+    expect(sh.cargo?.ware).toBe(E);
+    expect(expectedCargo(sh)).toBeNull();
+    sh.job = null;
+    expect(expectedCargo(sh)?.ware).toBe(E);
   });
 
   /** Halle für Veredelte Metalle steht, 400.000 Cr auf dem Konto */

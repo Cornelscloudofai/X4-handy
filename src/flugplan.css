@@ -127,7 +127,7 @@ body.plan-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring) { display
 /* Quer gehalten: Der Plan steht rechts, links bleibt die Karte frei */
 @media (orientation: landscape) and (max-height: 560px) {
   #flugplan { left: auto; top: 0; width: calc(min(400px, 46vw) / var(--hud) * 1); align-items: stretch; }
-  .fp { max-height: none; height: 100%; padding-top: calc(var(--safe-top) + 60px); border-top: 0; border-left: 1px solid var(--t-linie-2); }
+  .fp { max-height: none; height: 100%; padding-top: calc(var(--safe-top) + 14px); border-top: 0; border-left: 1px solid var(--t-linie-2); }
 }
 
 /* ---------- Schilder auf der Karte ---------- */

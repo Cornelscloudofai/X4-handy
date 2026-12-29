@@ -9,7 +9,7 @@ import { offen } from '../engine/guide';
 import type { GameState, Ship } from '../engine/types';
 import type { Camera } from '../render/camera';
 import { morph } from './dom';
-import { ergaenze, flugplanHtml, flugplanShip, flugplanStil, kannFlugplan, neuerFlugplan, planSatz, planSchiffe, gebraucht, planVon, schilder, schilderHtml, setFlugplanStil, setzeSchilder, tippOrt, type FlugplanUI, type Schild } from './flugplan';
+import { ergaenze, flugplanHtml, flugplanShip, flugplanStil, kannFlugplan, neuerFlugplan, planSatz, planSchiffe, gebraucht, planVon, schilder, schilderHtml, setFlugplanStil, setzeSchilder, suchtKaeufer, tippOrt, type FlugplanUI, type Schild } from './flugplan';
 import type { UIState } from './uistate';
 
 interface Ctx {
@@ -170,10 +170,11 @@ function messe(): void {
   frei.rechts = neben ? r.left : c.cam.w;
 }
 
-/** Karte so einstellen, dass alle Schilder zwischen Kopfzeile und Plan liegen */
+/** Karte so einstellen, dass alle Schilder zwischen Kopfzeile (oder Funk) und Plan liegen; wird der Funk oder der Plan höher, rückt sie nach */
 function stelleKamera(): void {
   const { ui, cam } = c, state = c.state(), fp = ui.fp!, s = flugplanShip(state, fp)!;
-  const key = [fp.ship, fp.ware, fp.von, fp.nach.length > 0, ui.sector, fp.feld, ebene.offsetHeight > 0].join('|');
+  const sucht = suchtKaeufer(state, fp);
+  const key = [fp.ship, fp.ware, fp.von, fp.nach.length > 0, sucht, ui.sector, fp.feld, ebene.offsetHeight > 0, Math.round(frei.oben / 40), Math.round(frei.unten / 40)].join('|');
   if (key === blick) return;
   blick = key;
   const k = c.hudScale(), oben = frei.oben + 58 * k, unten = cam.h - frei.unten + 56 * k;
@@ -186,9 +187,9 @@ function stelleKamera(): void {
   };
   const mit = liste.filter((q) => q.art !== 'ort' && q.art !== 'tor'), alle = mit.length ? mit : liste.filter((q) => q.art === 'ort');
   let p = passe(alle);
-  // Steht die Strecke fest und passt nicht alles gut lesbar ins Bild, zeigt die Karte nur die Strecke
+  // Steht die Strecke fest und passt nicht alles gut lesbar ins Bild, zeigt die Karte nur die Strecke (außer es wird noch ein Käufer gesucht)
   const strecke = mit.filter((q) => q.gewaehlt);
-  if (strecke.length && p.zoom < fit * 0.95) { const q = passe(strecke); if (q.zoom > p.zoom) p = { ...q, zoom: Math.min(q.zoom, fit * 1.5) }; }
+  if (strecke.length && !sucht && p.zoom < fit * 0.95) { const q = passe(strecke); if (q.zoom > p.zoom) p = { ...q, zoom: Math.min(q.zoom, fit * 1.5) }; }
   cam.followPos = null;
   cam.flyTo(p.x + (cam.w - frei.rechts) / 2 / p.zoom, p.z + (unten - oben) / 2 / p.zoom, p.zoom);
 }

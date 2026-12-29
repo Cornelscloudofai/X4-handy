@@ -45,10 +45,16 @@ const letzte = (x: Ship | undefined): number => x?.fahrten?.[x.fahrten.length - 
 const muede = (s: GameState): Ship | undefined => s.ships.find((x) => x.route && !!x.fahrten && x.fahrten.length > 1 && (letzte(x) <= 0.65 * Math.max(...x.fahrten) || !!x.routeNote?.includes('pausiert')));
 const lohn = (s: GameState): void => { claimMission(s); };
 
+/** Im Laderaum liegt noch etwas, das niemandem versprochen ist: erst verkaufen */
+const restladung = (fp: FlugplanUI): Bitte => fp.nach.length
+  ? { wer: 'vesh', text: 'Gut, dann flieg das erst mal weg.', ziel: '#flugplan .fp-los' }
+  : { wer: 'vesh', text: 'Da liegt noch was im Laderaum. Tipp an, wer es haben soll, dann hast du wieder Platz.' };
+
 /** Beim Planen mitreden: was als Nächstes zu tun ist, je nachdem, was schon im Satz steht */
 function beimPlanen(s: GameState, fp: FlugplanUI, ware: string): Bitte {
   const sec = 'zhin', w = fp.ware;
   if (!w) return { wer: 'vesh', text: 'Als Erstes sagst du, was du bringen willst. Ich würde die Energiezellen nehmen.', ziel: `#flugplan .fk[data-ware="${ware}"]` };
+  if (fp.ladung) return restladung(fp);
   if (!fp.von) {
     const spruch: Record<string, string> = {
       energycells: 'Genau. Jetzt schau mal auf die Karte. Da steht bei jeder Station, was die Zellen dort kosten. Einkaufen willst du natürlich da, wo es am billigsten ist.',
@@ -215,9 +221,10 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
         const x = q.ships.find((y) => y.id === l.fp?.ship && y.route) ?? muede(q) ?? q.ships.find((y) => y.route) ?? q.ships[0];
         if (!l.fp) return { wer: 'vesh', text: `Mach mal den Flugplan von ${x.name} auf.${l.panel && l.panel !== 'fleet' && l.panel !== 'ship' ? ' Du findest sie in der Flotte.' : ''}`,
           ziel: l.panel === 'fleet' ? `#panel :is([data-act="fp-auf"], .tap)[data-id="${x.id}"]` : l.panel === 'ship' ? '#panel [data-act="fp-auf"]' : l.panel ? '#nav [data-tab="fleet"]' : undefined, schiff: l.panel ? undefined : x.id };
+        if (l.fp.ladung) return restladung(l.fp);
         if (!l.fp.oft) return { wer: 'vesh', text: 'Mehrere Käufer gehen nur, wenn da „immer wieder“ steht.', ziel: '#flugplan .fw[data-k="oft"]' };
         if (!l.fp.von || !l.fp.nach.length) return null;
-        if (l.fp.nach.length < 2) return { wer: 'vesh', text: 'Jetzt tipp auf der Karte noch ein zweites gelbes Schild an. Der kleine Balken darin zeigt dir, wie voll das Lager dort ist. Je leerer, desto besser zahlen sie.' };
+        if (l.fp.nach.length < 2) return { wer: 'vesh', text: 'Jetzt tipp noch ein zweites gelbes Schild an. Der kleine Balken zeigt dir, wie voll das Lager da ist. Je leerer, desto besser zahlen sie.' };
         return { wer: 'vesh', text: 'Genau so. Dann drück noch auf Losfliegen.', ziel: '#flugplan .fp-los' };
       },
     },

@@ -910,7 +910,8 @@ export function inTransitForContract(state: GameState, contractId: number): numb
 export function expectedCargo(s: Ship): { ware: string; amount: number } | null {
   let cargo = s.cargo ? { ...s.cargo } : null;
   if (s.job?.hold && !s.cargo) cargo = { ware: s.job.ware, amount: s.job.amount };
-  if (s.job?.fromHold) cargo = null;
+  // Die laufende Fahrt bringt die Ladung gerade zu ihrem Käufer (oder verkauft den Laderaum): danach ist er leer
+  if (s.job && !s.job.hold) cargo = null;
   for (const o of s.orders ?? []) {
     if (o.hold) cargo = { ware: o.ware, amount: o.amount };
     else if (o.fromHold) cargo = null;

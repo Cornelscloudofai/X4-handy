@@ -45,7 +45,7 @@ const t0 = Date.now();
 const klick = async (sel) => { try { await page.locator(sel).first().click({ timeout: 2500 }); return true; } catch { return false; } };
 // Auf der Karte wählen: billigster Verkäufer, bester Käufer (Schilder antippen, wie es ein Mensch täte)
 const waehleOrt = async (art) => {
-  const q = await page.evaluate((a) => [...document.querySelectorAll(`.sl.${a}`)].filter((e) => e.style.visibility !== 'hidden' && !e.classList.contains('an')).map((e) => ({ id: e.dataset.sid, p: Number((e.querySelector('b')?.textContent ?? e.textContent).replace(/[^\d]/g, '')) })), art);
+  const q = await page.evaluate((a) => [...document.querySelectorAll(`.sl.${a}`)].filter((e) => e.style.visibility !== 'hidden' && !e.classList.contains('gew')).map((e) => ({ id: e.dataset.sid, p: Number((e.querySelector('b')?.textContent ?? e.textContent).replace(/[^\d]/g, '')) })), art);
   if (!q.length) return false;
   q.sort((a, b) => (art === 'kauf' ? a.p - b.p : b.p - a.p));
   const p = await schild(q[0].id);
@@ -55,7 +55,9 @@ const waehleOrt = async (art) => {
 };
 const ZIEL = process.env.BIS ?? 'refinery';
 let naechste = 10;
-while (Date.now() - t0 < 100000) {
+// acht Kapitel brauchen allein rund 80 s, neben einer zweiten Prüfung deutlich länger; Hängenbleiben erkennt `haengt`, nicht die Uhr
+const GRENZE = Number(process.env.SEK ?? 300) * 1000;
+while (Date.now() - t0 < GRENZE) {
   const l = await lage();
   if (l.kap === ZIEL && ZIEL !== 'refinery') { kapGesehen.add(l.kap); writeFileSync(`${out}/stand-${l.kap}.json`, await page.evaluate(() => JSON.stringify(window.__game.state))); break; }
   if (l.text && l.text !== alt) { if (process.env.TEXT) console.log(`${Math.round((Date.now() - t0) / 1000)}s ${l.kap} ${l.wer}: ${l.text}`); alt = l.text; haengt = 0; if (!kapGesehen.has(l.kap)) { kapGesehen.add(l.kap); writeFileSync(`${out}/stand-${l.kap}.json`, await page.evaluate(() => JSON.stringify(window.__game.state))); await foto(l.kap); } } else haengt++;
@@ -74,7 +76,7 @@ while (Date.now() - t0 < 100000) {
     } else if (!fp.von) await waehleOrt('kauf');
     else if (!fp.nach.length) { await foto('ziele'); await waehleOrt('verkauf'); }
     else if (l.kap === 'z-immer' && !fp.oft) { await foto('einmal'); await klick('#flugplan .fw[data-k="oft"]'); }
-    else if (l.kap === 'z-voll' && fp.nach.length < 2 && l.text.includes('zweites gelbes')) { await foto('zweiter'); await waehleOrt('verkauf'); }
+    else if (l.kap === 'z-voll' && fp.nach.length < 2 && l.text.includes('zweites gelbes')) { await page.waitForTimeout(600); await foto('zweiter'); await waehleOrt('verkauf'); }
     else { await foto('plan'); if (!(await klick('#flugplan .fp-los'))) errors.push('Losfliegen fehlt: ' + JSON.stringify(fp)); }
   } else if (l.modal) {
     // Schiff kaufen

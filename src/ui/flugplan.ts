@@ -161,6 +161,14 @@ export function rechnungVon(state: GameState, fp: FlugplanUI): Rechnung | null {
   return s && fp.ware && !istMiner(s) && fp.nach.length && (fp.von || fp.ladung) ? rechne(state, s, fahrtVon(fp)) : null;
 }
 
+/** Soll die Karte trotz fertiger Strecke alle Käufer zeigen? Ja, wenn sich die Strecke nicht (mehr) lohnt oder Vesh gerade um einen zweiten Käufer bittet */
+export function suchtKaeufer(state: GameState, fp: FlugplanUI): boolean {
+  if (fp.auftrag != null || !fp.nach.length || fp.nach.some(istEigen)) return false;
+  if (state.guide && state.story.id === 'z-voll' && fp.oft && fp.nach.length < 2) return true;
+  const r = rechnungVon(state, fp);
+  return !!r && (r.gewinn <= 0 || gleichPause(fp, r) != null);
+}
+
 /** Bliebe von einer „immer wieder“-Strecke schon jetzt weniger übrig als verlangt? Dann stünde das Schiff gleich wieder */
 export function gleichPause(fp: FlugplanUI, r: Rechnung | null): number | null {
   if (!fp.oft || !r || r.kosten <= 0 || istEigen(r.ziel) || fp.nach.some(istEigen)) return null;
@@ -406,7 +414,8 @@ export function schilder(state: GameState, ui: UIState): Schild[] {
   if (!fp || !s) return [];
   const sec = ui.sector, out: Schild[] = [], belegt = new Set<string>();
   const fern = new Map<string, { k: number; v: number; best: number }>();
-  const lager = offen(state, 'lager');
+  // Wird noch ein Käufer gesucht, leuchten alle in voller Farbe, sonst treten die nicht gewählten zurück
+  const lager = offen(state, 'lager'), sucht = suchtKaeufer(state, fp);
   const setze = (q: Stelle, art: 'kauf' | 'verkauf', gewaehlt: boolean, leise: boolean): void => {
     const p = ortPlatz(state, q.ort);
     if (!p) return;
@@ -433,7 +442,7 @@ export function schilder(state: GameState, ui: UIState): Schild[] {
     const q = fp.ladung ? [] : quellen(state, s, fp.ware);
     if (!fp.ladung && (!fp.von || fp.auftrag != null)) for (const x of q) setze(x, 'kauf', x.ort === fp.von, !!fp.von && x.ort !== fp.von);
     else { const x = q.find((y) => y.ort === fp.von); if (x) setze(x, 'kauf', true, false); }
-    if (fp.von || fp.ladung || fp.auftrag != null) for (const x of abnehmer(state, s, fp.ware, fp.von, fp.auftrag)) if (!belegt.has(x.ort)) setze(x, 'verkauf', fp.nach.includes(x.ort), fp.nach.length > 0 && !fp.nach.includes(x.ort));
+    if (fp.von || fp.ladung || fp.auftrag != null) for (const x of abnehmer(state, s, fp.ware, fp.von, fp.auftrag)) if (!belegt.has(x.ort)) setze(x, 'verkauf', fp.nach.includes(x.ort), !sucht && fp.nach.length > 0 && !fp.nach.includes(x.ort));
   }
   for (const [to, e] of fern) {
     const g = torNach(state, sec, to);
@@ -495,7 +504,9 @@ export function setzeSchilder(host: HTMLElement, list: Schild[], zuBild: (x: num
     el.style.visibility = da ? '' : 'hidden';
     if (!da) continue;
     const ort = q.art === 'ort', abstand = ort ? 11 : 16;
-    const kasten = (i: number): [number, number, number, number] => [Math.max(4, Math.min(B - w - 4, X - w * PLATZ[i][1])), PLATZ[i][0] ? Y + abstand : Y - abstand - hh, w, hh];
+    // Preisschilder bleiben ganz zwischen Funk und Flugplan, Ortsnamen dürfen am Rand verschwinden
+    const hoehe = (y: number): number => (ort || tor ? y : Math.max(O + 5, Math.min(U - hh - 5, y)));
+    const kasten = (i: number): [number, number, number, number] => [Math.max(4, Math.min(B - w - 4, X - w * PLATZ[i][1])), hoehe(PLATZ[i][0] ? Y + abstand : Y - abstand - hh), w, hh];
     const stoert = (r: [number, number, number, number]): number => {
       let n = (Math.max(0, r[1] + r[3] - U) + Math.max(0, O - r[1])) * r[2];
       for (const o of bel) n += Math.max(0, Math.min(r[0] + r[2], o[0] + o[2]) - Math.max(r[0], o[0]) + 3) * Math.max(0, Math.min(r[1] + r[3], o[1] + o[3]) - Math.max(r[1], o[1]) + 3);

@@ -93,7 +93,7 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0z. **Stillstand braucht etwas, das stillsteht.** Füllt ein vorbeiziehendes Schiff das ganze Bild, sieht es aus, als flöge man selbst. Kamera an den Raum binden statt
    ans Schiff, Triebwerk sichtbar aus, und neben dem Bewegten einen Streifen ruhigen Hintergrund lassen.
 0aa. **Führungen von einem Skript spielen lassen, das nur tut, was gesagt wird.** Es findet Sackgassen, die man beim Lesen nicht sieht: Schiff liegt genau auf der Station,
-   Plan pausiert sofort, Knopf ist verdeckt, Geld ist weg. Hochkant und quer (`scripts/fuehrung-shot.mjs`, `fuehrung-spaet-shot.mjs`).
+   Plan pausiert sofort, Knopf ist verdeckt, Geld ist weg, das gesuchte Schild liegt außerhalb. Bleibt es hängen, erst das Bild ansehen und nicht gleich dem Skript die Schuld geben. Mehrmals laufen lassen, die Märkte verlaufen jedes Mal anders. Hochkant und quer (`scripts/fuehrung-shot.mjs`, `fuehrung-spaet-shot.mjs`).
 0ab. **Was das Spiel von selbst ausgibt, steht hinten an.** Erst Baumaterial, dann Vorräte, und bei wenig Geld nur das Nötigste. Nach jedem neuen Bau prüfen, wie viel Geld
    in den nächsten Stunden übrig bleibt.
 0ac. **Maße der Oberfläche messen, nicht fest eintragen.** Die Leiste unten war 124 statt 64 Bildpunkte hoch und verdeckte Knöpfe.
@@ -187,6 +187,7 @@ alles sofort offen. Im geführten Spiel geht das auch später: Menü → Hilfe �
 | Rohstoffe für Hallen im Bau | Station kaufte sofort Erz für rund 30.000 Cr | warten, bis das Baumaterial bezahlt ist (wenn das Geld knapp ist) | alle Spiele |
 | Vorräte bei knappem Geld | Station füllte das Lager für fünf Stunden | kostet das mehr als 10 % des Guthabens, nur für die nächste Stunde; eigene Kauforder mit Preis oder Füllstand wird immer erfüllt | alle Spiele |
 | Freies Schiff einer Station zuteilen | alter Plan lief weiter | alter Plan endet | alle Spiele |
+| Ladung, die gerade ausgeliefert wird | galt als Restladung, blockierte neue Käufe in den Laderaum | gilt als vergeben, der Laderaum ist danach leer | alle Spiele |
 | Neu gekauftes Schiff | gehört der Station | wartet bei der Werft auf einen Flugplan, solange „Stationen“ noch nicht offen ist | nur geführt |
 | Kapitel `trader` | „Besitze einen Transporter“ | „Lass einen Transporter für deine Station arbeiten“ | Zählung nur geführt anders |
 | Überfälle und Vorfälle, Sonderangebote, weitere Lieferaufträge | ab Kapitel 5 bzw. sofort | erst, wenn „Ereignisse“, „weitere Möglichkeiten“ bzw. „Aufträge“ offen sind | nur geführt |
@@ -214,13 +215,21 @@ nach sechs Spielstunden 425.000 Cr ohne Miner, 661.000 Cr mit kleinem Miner und 
 5. Das gesuchte Schiff lag hinter Funkkasten oder Leiste; die Karte rückt es jetzt einmal ins freie Feld. Quer steht der Funk links neben dem offenen Blatt.
 6. Ab 760 Bildpunkten Breite verdeckte die Leiste in jedem Blatt die letzten 60 Bildpunkte, zum Beispiel „Schiff kaufen“. Ursache: feste Höhe 64, echt sind es 124.
    Die Höhe wird jetzt gemessen. Diesen Fehler gab es schon vor dem Umbau.
+7. Im Kapitel `z-voll` bittet Vesh um ein zweites gelbes Schild, auf dem Bildschirm war aber manchmal nur eines: Die Karte zeigte nur die schon gewählte Strecke, drei bessere
+   Käufer lagen außerhalb. Jetzt zeigt sie wieder alle Käufer in voller Farbe, wenn sich eine Strecke nicht mehr lohnt oder ein zweiter Käufer gesucht wird (`suchtKaeufer`), und zwar
+   in jedem Spiel. Sie rückt außerdem nach, wenn Funk oder Plan höher werden, und Preisschilder bleiben ganz im freien Bereich.
+8. Quer verschwand der Gewinn im Flugplan hinter dem Knopf „Losfliegen“, weil oben 60 Bildpunkte leer blieben (jetzt 14).
+9. Zwei Farbangaben im Flugplan zeigten auf einen Namen, den es nicht gibt (`--t-verkauf` statt `--t-verk`); Warnungen und pausierende Schiffe waren dadurch nicht oder falsch eingefärbt.
+10. Wer den Flugplan öffnete, während das Schiff beladen zum Käufer flog, sah statt seiner festen Strecke „Bringt die Ladung, wohin?“. Ursache: `expectedCargo` zählte auch Ladung als
+    übrig, die gerade ausgeliefert wird. Im Kapitel `z-voll` war das eine Sackgasse, weil Vesh nach „immer wieder“ fragte, das im Satz nicht stand. Liegt wirklich einmal Restladung an
+    Bord, sagt Vesh jetzt, dass sie zuerst verkauft werden muss.
 
 **Verworfen:** Fahrzettel als Papier (Wunsch des Nutzers). Im Kapitel `z-huette` füllen fremde Händler das fehlende Graphen nicht auf, sonst ginge die Metallhütte ohne den Spieler wieder an.
 
 **Eigene Ideen dabei:** zwei Stile zum Umschalten, Balken der nächsten Fahrten, Schiffe sagen, warum sie Pause machen, Warnung vor Plänen, die sofort pausieren würden, in der Warenkette die
 fehlende Zutat antippen, Nims Frage nach der Claytronik wird beim ersten Bau beantwortet, Ollo als Ersatz für Vesh, eigene Stimmlage je Figur, sparsamer Einkauf.
 
-**Geprüft:** Browserreihe läuft noch, Ergebnis wird nachgetragen.
+**Geprüft:** Abschlussreihe läuft, Ergebnis wird nachgetragen.
 
 **Offen:** Welcher der beiden Stile bleibt (Entscheidung des Nutzers). Porträts für Vesh, Nim und Ollo. Auf dem Telefon des Nutzers noch nicht gespielt.
 **Gelernt:** siehe Erkenntnisse 0aa bis 0ad.

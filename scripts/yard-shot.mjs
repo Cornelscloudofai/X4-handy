@@ -33,7 +33,9 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(500);
 const shot = async (n) => page.screenshot({ path: `${out}/yard-${width}-${n}.png` });
-const act = async (sel) => { await page.click(sel); await page.waitForTimeout(350); };
+// Wartet am Funk eine Antwort, liegt sie über der Karte unten: erst antworten, dann weiter
+const antworte = async () => { const w = page.locator('#funkwahl:not([hidden]) button').first(); if (await w.isVisible().catch(() => false)) { await w.click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(250); } };
+const act = async (sel) => { await antworte(); await page.click(sel); await page.waitForTimeout(350); };
 
 /** Elemente, deren Text abgeschnitten ist (Ellipse oder Überlauf) */
 const clipped = () => page.evaluate(() => {
