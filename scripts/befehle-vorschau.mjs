@@ -10,7 +10,7 @@ const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true }); page.setDefaultTimeout(15000);
 const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.addInitScript(() => { localStorage.setItem('x4-sektorbau-duell-film', 'aus'); localStorage.setItem('x4-sektorbau-duell-gegner', 'senkblei'); localStorage.setItem('x4-sektorbau-duell-geleit', '2'); localStorage.setItem('x4-sektorbau-duell-verband', JSON.stringify({ ships: [{ id: 'richtmass', hull: 0.9, xp: 2 }], sail: 'richtmass', captain: 'steuer', debts: [], lost: 0 })); });
-await page.goto(await distUrl()); await page.waitForTimeout(700); await page.click('text=Loslegen'); await page.waitForTimeout(2400);
+await page.goto(await distUrl()); await page.waitForTimeout(700); await page.click('.start-card[data-kind="mining"]'); await page.waitForTimeout(2400);
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = { type: 'mgGame', kind: 'duell', level: 3 }; g.refresh(); }); await page.waitForTimeout(600);
 await page.click('[data-act="mg-play"]'); await page.waitForTimeout(1000); await page.click('#minigame [data-mg="start"]'); await page.waitForTimeout(300);
 /** Gefecht anhalten und von Hand weiterschalten; die Schiffe stehen für jedes Bild gleich */

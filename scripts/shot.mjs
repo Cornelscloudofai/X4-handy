@@ -23,7 +23,7 @@ const tapWorld = async (x, z) => {
 const run = (code) => page.evaluate(code);
 if (scenario === 'start') {
   await shot('1-welcome');
-  await page.click('text=Loslegen');
+  await page.click('.start-card[data-kind="mining"]');
   await page.waitForTimeout(600);
   await shot('2-map');
   const st = await run(() => window.__game.state.stations[0]);
@@ -37,7 +37,7 @@ if (scenario === 'start') {
   await shot('5-module-picker');
 }
 if (scenario === 'mid') {
-  await page.click('text=Loslegen');
+  await page.click('.start-card[data-kind="mining"]');
   await run(async () => {
     const g = window.__game;
     const { state } = g;

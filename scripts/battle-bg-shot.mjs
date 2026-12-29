@@ -12,7 +12,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 }, devi
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
 await page.waitForTimeout(600);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.evaluate(() => { window.__game.state.help = { coachOff: true }; });
 /**
  * Helligkeitsstreuung eines Bildausschnitts (leerer Verlauf ≈ 0, Schauplatz mit Ebenen deutlich mehr) – gemessen am

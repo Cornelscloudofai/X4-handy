@@ -20,7 +20,7 @@ const man = await page.evaluate(async () => { const l = document.querySelector('
 if (!man?.icons?.length || man.display !== 'fullscreen' || !man.display_override?.includes('standalone')) fail('Manifest fehlt oder unvollständig');
 for (const ic of man?.icons ?? []) if (!(await page.evaluate(async (s) => (await fetch(s)).ok, ic.src))) fail(`Symbol fehlt: ${ic.src}`);
 // Mehr → Spielstand zeigt den Abschnitt „App“ (Knopf oder Anleitung für den Browser)
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.panel = { type: 'more', tab: 'save' }; g.refresh(); });
 await page.waitForTimeout(400);
 if (!(await page.locator('#panel', { hasText: 'Als App install' }).count())) fail('Mehr → Spielstand: Abschnitt „App“ fehlt');

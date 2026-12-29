@@ -10,7 +10,7 @@ const cdp = await page.context().newCDPSession(page);
 
 await page.goto(await distUrl());
 await page.waitForTimeout(800);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.evaluate(() => {
   const g = window.__game, s = g.state, A = g.actions;
   s.help = { coachOff: true }; s.credits = 80e6;

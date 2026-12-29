@@ -10,7 +10,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
 await page.waitForTimeout(600);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.evaluate(() => {
   const g = window.__game, A = g.actions, s = g.state;
   s.credits = 900_000; // reicht für den ersten Bau, nicht für alles

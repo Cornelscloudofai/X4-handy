@@ -91,7 +91,7 @@ const raffer = (page, sek, jedes, bis = 9) => page.evaluate(async ([sek, jedes, 
   }
 }, [sek, jedes, bis]);
 const kampf = (kind) => async (page) => {
-  await page.click('text=Loslegen', { timeout: 15000 });
+  await page.click('.start-card[data-kind="mining"]', { timeout: 15000 });
   await page.evaluate(() => { window.__game.state.help = { coachOff: true }; });
   await playSim(page, kind, { mission: 'ueberleben' });
   await page.click('#minigame [data-mg="start"]', { timeout: 20000 });

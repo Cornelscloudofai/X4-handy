@@ -10,13 +10,13 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
 await page.waitForTimeout(600);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.evaluate(() => {
   const g = window.__game; g.ui.paused = true;
   g.ui.plan = { targets: [{ ware: 'claytronics', modules: 1 }, { ware: 'hullparts', modules: 2 }], sunlight: 100, workforce: false, buy: [], extra: {}, auto: true, layout: {} };
   g.ui.planSource = 'draft';
 });
-await page.click('[data-act="nav"][data-tab="planner"]');
+await page.click('#nav [data-tab="planner"]');
 await page.waitForTimeout(300);
 await page.click('.diagram-preview');
 await page.waitForTimeout(600);

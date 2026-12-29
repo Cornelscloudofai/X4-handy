@@ -10,7 +10,7 @@ const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
 page.on('pageerror', (e) => console.log('FEHLER', e.message));
 await page.goto(await distUrl());
-await page.click('text=Loslegen mit Bergbau');
+await page.click('.start-card[data-kind="mining"]');
 await page.waitForTimeout(800);
 const errors = [];
 for (const ship of ships) {
@@ -22,6 +22,8 @@ for (const ship of ships) {
   await page.waitForTimeout(300);
   await page.click('#minigame [data-mg="start"]');
   await page.waitForTimeout(1500);
+  // Das Schiffsbild wird erst bei Bedarf geladen: warten, bis die Trefferform daraus berechnet ist
+  await page.waitForFunction(() => !!window.__mg?.game?.hullGeoNow?.(), null, { timeout: 15000 }).catch(() => {});
   // anhalten (Schiff zeigt nach oben), Zoom so, dass das Schiff gut ein Drittel der Breite füllt
   const res = await page.evaluate(() => {
     const g = window.__mg.game;

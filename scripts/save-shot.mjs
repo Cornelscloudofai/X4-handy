@@ -14,7 +14,7 @@ const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('x4-sektor
 const a = await ctx.newPage();
 a.on('pageerror', (e) => fail('Seite A: ' + e.message));
 await a.goto(url);
-await a.click('text=Loslegen mit Bergbau');
+await a.click('.start-card[data-kind="mining"]');
 await a.waitForTimeout(800);
 await a.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; document.getElementById('reveal')?.remove(); g.ui.modal = null; g.refresh(); });
 // Handlung: kurz danach gespeichert (nicht erst nach dem Zeitabstand)

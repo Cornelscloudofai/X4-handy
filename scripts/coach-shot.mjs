@@ -21,7 +21,7 @@ await page.waitForTimeout(500);
 
 const seen = [];
 const problems = [];
-let idle = 0;
+let idle = 0, flug = 0;
 for (let i = 0; i < 60; i++) {
   const info = await page.evaluate(() => {
     const host = document.getElementById('coach');
@@ -36,6 +36,16 @@ for (let i = 0; i < 60; i++) {
       vw: innerWidth, vh: innerHeight,
     };
   });
+  // Der Hinweis hat den Flugplan geöffnet: Verkäufer wählen (das Ziel steht beim Lieferauftrag schon fest) und losfliegen
+  if (!info && await page.evaluate(() => !!window.__game.ui.fp)) {
+    const los = page.locator('#flugplan .fp-los:not([disabled])');
+    if (!(await los.count())) await page.locator('#schilder [data-sid]:visible').first().click({ timeout: 4000 }).catch(() => problems.push('Flugplan: kein Schild zum Antippen'));
+    await page.waitForTimeout(300);
+    if (await los.count()) { await los.first().click(); flug++; } else problems.push('Flugplan lässt sich nicht losschicken');
+    await page.waitForTimeout(400);
+    if (problems.length > 3) break;
+    continue;
+  }
   if (!info) {
     // Kein Hinweis: Spielzeit vorspulen (Bau, Produktion, Kapitel)
     const done = await page.evaluate(() => { const g = window.__game; g.state.credits = Math.max(g.state.credits, 20e6); g.step(900); g.refresh(); return g.state.story.index; });
@@ -69,7 +79,7 @@ await page.waitForTimeout(300);
 const topics = await page.evaluate(() => document.querySelectorAll('#modal [data-act="help"][data-topic]').length);
 await page.screenshot({ path: `${out}/coach-${width}-help-list.png` });
 
-const report = { steps: seen, state, helpTitle, topics, problems, errors };
+const report = { steps: seen, state, helpTitle, topics, flug, problems, errors };
 console.log(JSON.stringify(report, null, 1));
 await browser.close();
 // Bergbau: 3 Einstiegskapitel + Raffinerie, Metalle, Miner, Transporter; Handel: bis zu den Minern

@@ -10,7 +10,7 @@ const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true }); await page.addInitScript(() => { try { localStorage.setItem('x4-sektorbau-duell-film', 'aus'); } catch { /* ohne Speicher */ } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-await page.goto(await distUrl()); await page.waitForTimeout(700); await page.click('text=Loslegen'); await page.waitForTimeout(2600);
+await page.goto(await distUrl()); await page.waitForTimeout(700); await page.click('.start-card[data-kind="mining"]'); await page.waitForTimeout(2600);
 const modal = async (m) => { await page.evaluate((q) => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = q; g.refresh(); }, m); await page.waitForTimeout(700); };
 const shot = async (n) => { await page.screenshot({ path: `${out}/${n}.png` }); };
 const tap = async (sel, w = 500) => { await page.click(sel); await page.waitForTimeout(w); };

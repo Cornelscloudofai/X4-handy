@@ -8,7 +8,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 }, devi
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
-await page.click('text=Loslegen mit Bergbau');
+await page.click('.start-card[data-kind="mining"]');
 await page.waitForTimeout(1500);
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.state.credits = 4.7e6; g.refresh(); });
 await page.click('[data-act="sector-info"]');

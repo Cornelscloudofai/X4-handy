@@ -10,7 +10,7 @@ async function seite() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' }), h = { page, langsam: 0 };
   page.setDefaultTimeout(45000); page.on('pageerror', (e) => bad.push(e.message));
   await page.route(/\.mp4(\?|$)/, async (r) => { if (h.langsam) await new Promise((q) => setTimeout(q, h.langsam)); await r.fulfill({ status: 200, contentType: 'video/webm', body: TEST }).catch(() => undefined); });
-  await page.goto(url); await page.click('text=Loslegen mit Bergbau'); await page.waitForTimeout(700);
+  await page.goto(url); await page.click('.start-card[data-kind="mining"]'); await page.waitForTimeout(700);
   h.kampf = async () => { await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; document.getElementById('reveal')?.remove(); g.ui.modal = { type: 'minigames' }; g.refresh(); }); await page.waitForTimeout(300); await simTab(page, 'combat'); }; await h.kampf();
   h.zahl = (q) => page.locator('#modal ' + q).count(); h.foto = async (n) => { await page.waitForTimeout(400); await page.screenshot({ path: `${out}/film-${n}.png` }); }; h.tipp = async (q) => { await page.click('#modal ' + q); await page.waitForTimeout(200); };
   h.runter = (y) => page.evaluate((y) => { document.querySelector('#modal .sheet-body').scrollTop = y; }, y);

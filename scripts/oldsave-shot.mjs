@@ -22,7 +22,7 @@ async function check(f) {
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_CERT')) errors.push(m.text()); });
   await page.goto(await distUrl());
   await page.waitForTimeout(600);
-  await page.click('text=Loslegen');
+  await page.click('.start-card[data-kind="mining"]');
   // Über den echten Ladedialog importieren
   await page.evaluate(() => { const g = window.__game; g.ui.modal = { type: 'import' }; g.refresh(); });
   await page.waitForTimeout(200);

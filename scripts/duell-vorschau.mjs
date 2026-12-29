@@ -22,7 +22,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(await distUrl());
 await page.waitForTimeout(700);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = { type: 'minigames' }; g.refresh(); });
 await page.waitForTimeout(300);
 await page.evaluate((r) => { Math.random0 = Math.random; const f = Math.floor; Math.floor = (x) => (x > 1e6 && x < 1e9 && !window.__seeded ? ((window.__seeded = 1), r) : f(x)); }, arg('start', 105));

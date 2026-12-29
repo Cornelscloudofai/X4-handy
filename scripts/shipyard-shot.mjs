@@ -11,7 +11,7 @@ const errors = [];
 const fail = (m) => errors.push(m);
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
-await page.click('text=Loslegen mit Handel');
+await page.click('.start-card[data-kind="trading"]');
 await page.waitForTimeout(2200);
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.state.credits = 5_000_000; g.ui.modal = { type: 'buyShip', station: g.state.stations[0].id, role: 'all' }; g.refresh(); });
 await page.waitForTimeout(1500);

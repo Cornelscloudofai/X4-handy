@@ -8,7 +8,7 @@ const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 page.on('pageerror', (e) => console.log('FEHLER', e.message));
 await page.goto(await distUrl());
-await page.click('text=Loslegen mit Bergbau');
+await page.click('.start-card[data-kind="mining"]');
 await page.waitForTimeout(1000);
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; document.getElementById('reveal')?.remove(); g.ui.modal = { type: 'minigames' }; g.refresh(); });
 await page.waitForTimeout(800);

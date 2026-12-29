@@ -30,7 +30,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl(path.resolve(out) + '/'));
 await page.waitForTimeout(800);
 if (!(await page.evaluate(() => !!window.__SOUND_PACKS))) errors.push('Seite ohne Klangverzeichnis');
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.waitForTimeout(500);
 await page.evaluate(() => { const g = window.__game; g.openPanel('more', undefined, 'settings'); g.refresh(); });
 await page.waitForTimeout(400);

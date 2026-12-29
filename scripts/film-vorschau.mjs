@@ -10,7 +10,7 @@ const out = process.argv[2], quer = process.argv.includes('--quer'); mkdirSync(o
 const browser = await chromium.launch(launchOpts()), errors = [];
 const page = await browser.newPage({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: Number(arg('dpr', 2)), hasTouch: true, isMobile: true });
 page.on('pageerror', (e) => errors.push(e.message));
-await page.goto(await distUrl()); await page.waitForTimeout(700); await page.click('text=Loslegen'); await page.waitForTimeout(2600);
+await page.goto(await distUrl()); await page.waitForTimeout(700); await page.click('.start-card[data-kind="mining"]'); await page.waitForTimeout(2600);
 await page.evaluate(([s, f, w]) => { localStorage.setItem('x4-sektorbau-duell-schiff', s); localStorage.setItem('x4-sektorbau-duell-gegner', f); localStorage.setItem('x4-sektorbau-duell-geleit', w); localStorage.setItem('x4-sektorbau-duell-lage', 'offen'); window.__game.state.help = { coachOff: true }; }, [arg('ship', 'dragon'), arg('foe', 'richtmass'), arg('geleit', '0')]);
 await playSim(page, 'duell', { level: 3 }); await page.waitForSelector('#minigame [data-mg="start"]'); await page.waitForTimeout(900);
 await page.evaluate(() => { const g = window.__mg.game; window.__up = g.update.bind(g); g.update = () => {}; }); await page.click('#minigame [data-mg="start"]'); await page.waitForTimeout(300);

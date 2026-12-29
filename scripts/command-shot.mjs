@@ -12,7 +12,7 @@ const errors = [];
 const fail = (m) => errors.push(m);
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
-await page.click('text=Loslegen mit Handel');
+await page.click('.start-card[data-kind="trading"]');
 await page.waitForTimeout(1500);
 // zwei Kampfschiffe nebeneinander mitten im Bild, Spiel angehalten
 const ids = await page.evaluate(() => {

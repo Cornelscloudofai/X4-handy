@@ -59,7 +59,7 @@ body.plan-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring) { display
 .fp-mitte { margin-top: 10px; display: grid; gap: 10px; }
 .fp-hilf { color: var(--t-leise); }
 .fp-hilf b { color: var(--t-hell); }
-.fp-hilf .warnt { color: var(--t-verkauf); }
+.fp-hilf .warnt { color: var(--t-verk); }
 .fp-hilf .k { color: var(--t-kauf); }
 .fp-hilf .v { color: var(--t-verk); }
 

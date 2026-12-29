@@ -11,7 +11,7 @@ const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: Number(arg('dpr', 2)), hasTouch: true, isMobile: true });
 await page.addInitScript(() => { try { localStorage.setItem('x4-sektorbau-duell-film', 'aus'); } catch { /* ohne Speicher */ } });
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
-await page.goto(await distUrl()); await page.waitForTimeout(700); await page.click('text=Loslegen'); await page.waitForTimeout(400);
+await page.goto(await distUrl()); await page.waitForTimeout(700); await page.click('.start-card[data-kind="mining"]'); await page.waitForTimeout(400);
 for (const id of arg('nur', 'flak,hetzer,neutron,plasma').split(',')) {
   await page.evaluate((t) => { localStorage.setItem('x4-sektorbau-duell-waffen', JSON.stringify({ guns: ['puls', 'bolzen', 'stoerblitz'], tur: [t, t], shield: 'leicht', missile: 'lenk' })); localStorage.setItem('x4-sektorbau-duell-lage', 'offen'); localStorage.setItem('x4-sektorbau-duell-gegner', 'richtmass'); const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = null; g.refresh(); }, id);
   await playSim(page, 'duell', { level: 5 }); await page.waitForSelector('#minigame [data-mg="start"]'); await page.waitForTimeout(700); await page.click('#minigame [data-mg="start"]');

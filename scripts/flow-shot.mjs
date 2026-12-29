@@ -11,7 +11,7 @@ const fail = (msg) => errors.push(msg);
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
 await page.waitForTimeout(700);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 // Betrieb mit Minern und Händlern: Flüsse entstehen
 await page.evaluate(() => {
   const g = window.__game, s = g.state, A = g.actions;

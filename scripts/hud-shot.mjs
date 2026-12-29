@@ -9,7 +9,7 @@ for (const w of [390, 360]) {
   const page = await browser.newPage({ viewport: { width: w, height: 800 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(await distUrl());
-  await page.click('text=Loslegen mit Bergbau');
+  await page.click('.start-card[data-kind="mining"]');
   await page.waitForTimeout(1500);
   await page.evaluate(() => {
     const g = window.__game; g.state.help = { coachOff: true }; g.state.credits = 8.6e6;

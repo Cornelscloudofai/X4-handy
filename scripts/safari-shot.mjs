@@ -11,7 +11,7 @@ for (const nf of [false, true]) {
   page.on('pageerror', (e) => console.log('FEHLER', tag, e.message));
   if (nf) await page.addInitScript(() => { window.__x4NoFilter = true; });
   await page.goto(await distUrl());
-  await page.click('text=Loslegen mit Bergbau');
+  await page.click('.start-card[data-kind="mining"]');
   await page.waitForTimeout(1500);
   await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; document.getElementById('reveal')?.remove(); g.ui.modal = null; g.refresh(); });
   await page.waitForTimeout(1500);

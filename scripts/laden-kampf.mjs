@@ -22,7 +22,7 @@ async function check(what) {
   });
   try {
     await page.goto(url);
-    await page.click('text=Loslegen', { timeout: 15000 });
+    await page.click('.start-card[data-kind="mining"]', { timeout: 15000 });
     await page.evaluate(() => { window.__game.state.help = { coachOff: true }; });
     if (kind === 'stille') {
       await page.evaluate(() => { const g = window.__game; g.ui.modal = { type: 'minigames', tab: 'combat' }; g.refresh(); });

@@ -13,7 +13,7 @@ await p.addInitScript(()=>{ localStorage.setItem('x4-sektorbau-steuerung','zwei'
  const ce=document.createElement.bind(document); document.createElement=(t,...r)=>{if(t==='canvas')add('neueCanvas');return ce(t,...r)};
  for(const k of ['width','height']){const d=Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype,k);Object.defineProperty(HTMLCanvasElement.prototype,k,{...d,set(v){add('canvasGroesse');d.set.call(this,v)}});}
 });
-await p.goto(await distUrl()); await p.waitForTimeout(700); await p.click('text=Loslegen'); await p.evaluate(()=>{const g=window.__game;g.state.help={coachOff:true};g.ui.modal={type:'minigames'};g.refresh();}); await p.waitForTimeout(200);
+await p.goto(await distUrl()); await p.waitForTimeout(700); await p.click('.start-card[data-kind="mining"]'); await p.evaluate(()=>{const g=window.__game;g.state.help={coachOff:true};g.ui.modal={type:'minigames'};g.refresh();}); await p.waitForTimeout(200);
 await playSim(p,kind,kind==='duell'?{level:3}:{mission:'ueberleben',level:3}); await p.waitForSelector('#minigame [data-mg="start"]'); await p.waitForTimeout(800); await p.click('#minigame [data-mg="start"]');
 const r=await p.evaluate(async(kind)=>{const g=window.__mg.game,up=g.update.bind(g),dr=g.draw.bind(g);g.update=()=>{};
  const s=g.sim; const step=()=>{ if(s){ g.auto=(q)=>{const a=Math.atan2(q.e.y-q.p.y,q.e.x-q.p.x);return{mx:Math.cos(a+1.4),my:Math.sin(a+1.4),aim:a,charge:q.charge<1}}; } else g.autopilot(); up(1/30); };

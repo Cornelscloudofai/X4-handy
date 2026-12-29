@@ -53,7 +53,7 @@ await page.evaluate(() => document.dispatchEvent(new Event('freeze')));
 await page.reload();
 await ready();
 if (!(await page.locator('#modal .welcome').count())) fail('Nach dem Neuladen im Willkommen fehlt die Auswahl');
-await page.click('text=Loslegen mit Handel');
+await page.click('.start-card[data-kind="trading"]');
 await page.waitForTimeout(400);
 await page.evaluate(() => { window.__game.state.credits = 31337; });
 await openPage();

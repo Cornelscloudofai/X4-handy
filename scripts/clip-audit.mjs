@@ -28,7 +28,7 @@ const scan = (page, where) => page.evaluate((where) => {
 for (const [w, kind] of [[390, 'mining'], [360, 'trading']]) {
   const page = await browser.newPage({ viewport: { width: w, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   await page.goto(await distUrl());
-  await page.click(kind === 'mining' ? 'text=Loslegen mit Bergbau' : 'text=Loslegen mit Handel');
+  await page.click(kind === 'mining' ? '.start-card[data-kind="mining"]' : '.start-card[data-kind="trading"]');
   await page.waitForTimeout(1200);
   await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.state.credits = 5e6; g.step(3 * 3600); g.state.frontier ??= { signatures: [], discovered: [] }; g.discover('f-ausblick'); g.discover('f-glut1'); document.getElementById('reveal')?.remove(); g.step(9 * 3600); document.getElementById('reveal')?.remove(); g.refresh(); });
   const views = [

@@ -13,6 +13,10 @@ Eintrag je abgeschlossener Aufgabe (nicht je Commit):
 **Gelernt:** was wir beim nächsten Mal anders oder gleich machen (nur wenn es etwas gibt)
 ```
 
+**Bei größeren Umbauten ausführlich** (Wunsch des Nutzers, 29.12.2026): zusätzlich Ablauf mit Commits, was ersetzt wurde und wo man es jetzt findet, geänderte
+Spielregeln und Werte vorher/nachher, neue und gelöschte Dateien, Verhalten alter Spielstände, jeden gefundenen Fehler mit Ursache, was geprüft wurde
+(mit Ergebnis) und was offen bleibt. Muster: „Neuer Einstieg“ vom 29.12.2026.
+
 ---
 
 ## Erkenntnisse (gesammelt)
@@ -88,6 +92,13 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Der übliche Testbrowser zeichnet ohne diesen Weg und zeigt davon nichts.
 0z. **Stillstand braucht etwas, das stillsteht.** Füllt ein vorbeiziehendes Schiff das ganze Bild, sieht es aus, als flöge man selbst. Kamera an den Raum binden statt
    ans Schiff, Triebwerk sichtbar aus, und neben dem Bewegten einen Streifen ruhigen Hintergrund lassen.
+0aa. **Führungen von einem Skript spielen lassen, das nur tut, was gesagt wird.** Es findet Sackgassen, die man beim Lesen nicht sieht: Schiff liegt genau auf der Station,
+   Plan pausiert sofort, Knopf ist verdeckt, Geld ist weg. Hochkant und quer (`scripts/fuehrung-shot.mjs`, `fuehrung-spaet-shot.mjs`).
+0ab. **Was das Spiel von selbst ausgibt, steht hinten an.** Erst Baumaterial, dann Vorräte, und bei wenig Geld nur das Nötigste. Nach jedem neuen Bau prüfen, wie viel Geld
+   in den nächsten Stunden übrig bleibt.
+0ac. **Maße der Oberfläche messen, nicht fest eintragen.** Die Leiste unten war 124 statt 64 Bildpunkte hoch und verdeckte Knöpfe.
+0ad. **Prüfskripte nicht an Beschriftungen festmachen.** 52 Skripte suchten den Knopf „Loslegen“ und fielen nach dem Umbau alle aus. Stattdessen `data-act`/`data-kind` verwenden und
+   auf Zustände warten statt auf feste Zeiten.
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -106,33 +117,113 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
-## 2026-12-29 – Neuer Einstieg: Flugplan in zwei Stilen, Vesh und Nim führen bis zur ersten eigenen Halle
-**Was:** Ein neues Spiel beginnt mit einem Schiff und nur der Karte. Vesh und Nim melden sich am Funk, sagen den nächsten Schritt und
-reden dabei miteinander. Acht Kapitel führen von der ersten Ladung bis zur dritten Tuatara, danach der erste Bau. Jedes Kapitel schaltet
-Teile der Oberfläche ein; „Alles einschalten“ (Menü → Hilfe) und „Ohne Einführung“ (beim Start) überspringen das. Statt sechs Fenstern gibt es
-den Flugplan: ein Satz („Bringt Energiezellen vom Handelsposten zur Werft, immer wieder …“), dessen Wörter man antippt, und Preisschilder
-direkt an den Stationen auf der Karte. Zwei Stile zum Umschalten: klare Anzeige und alter Bordrechner (grüne Röhre).
-Angebot und Nachfrage: Ein Balken im Schild zeigt, wie voll das Lager ist; im Plan stehen die Gewinne der nächsten Fahrten; ein pausierendes
-Schiff sagt, warum. Produktionsketten: Der Metallhütte fehlt Graphen, man bringt es hin, und sie läuft wieder; bei Claytronik wird gesagt, dass
-sie wenig Gewinn bringt und zum Bauen gebraucht wird – beim ersten eigenen Bau braucht man sie dann.
-Spätere Kapitel zeigen jeden Handgriff einmal, wenn er zum ersten Mal vorkommt: eigener Miner für die Halle, ein Transporter, der für die
-Station arbeitet, Flüssiglager und Gas-Miner fürs Graphen, zweite Station, Bauplan beim Vertreter, Sektorenkarte. Was man schon kann, wird nicht mehr gezeigt.
-**Warum:** Wunsch nach stärker geführten ersten Aufgaben mit Dialogen; Zustimmung zum Konzept; Fahrzettel soll nach Raumschiff aussehen, nicht nach Papier.
-**Weg:** Gesprächstexte in `src/data/gespraeche.ts`, Schritte in `src/ui/fuehrung.ts` (jeder Schritt kennt seine Bedingung aus dem Spielzustand, nicht
-„Knopf gedrückt“ – so darf man auch anders zum Ziel kommen), Funkkasten in `src/ui/gespraech.ts`, was eingeschaltet ist, in `src/engine/guide.ts`,
-Rechnung des Flugplans in `src/engine/fahrt.ts`. Alte Spielstände haben kein `guide`: dort ist alles offen, laufende Routen bleiben.
-**Behobene Fehler:** (1) Dauerstrecken rechneten den Aufschlag für gute Beziehungen nicht mit und pausierten zu Unrecht. (2) Eine Station kaufte für
-Hallen, die noch gar nicht standen, schon Erz für 30.000 Cr; das Geld fehlte dann für das Baumaterial. Jetzt geht das Baumaterial vor.
-(3) Nach dem ersten Bau
-kaufte die Station Vorräte für fünf Stunden und verbrauchte damit 413.000 Cr; jetzt kauft sie bei knappem Geld nur für die nächste Stunde. Die Halle stellt
-genauso viel her. Mit eigenem Miner sind es nach sechs Stunden 661.000 Cr, ohne 425.000 Cr. (4) Im geführten Spiel flog jedes Schiff frei, keines holte
-Baumaterial für die Station; der zweite Bau blieb für immer liegen. Kapitel „Handelswege“ verlangt jetzt ein Schiff, das für die Station arbeitet, und wer ein
-freies Schiff zuordnet, beendet damit dessen alten Flugplan. (5) Auf breiten Bildschirmen verdeckte die Leiste unten in jedem Blatt die letzten
-60 Bildpunkte (feste Höhe 64 statt gemessener 124). (6) Quer war die Karte beim Start winzig (0,16 statt 0,58), weil Zielanzeige und Werkzeuge wie im Hochformat von der Höhe abgezogen wurden.
-**Geprüft:** `scripts/fuehrung-shot.mjs` (Anfang) und `scripts/fuehrung-spaet-shot.mjs` (spätere Kapitel bis zur ersten Lizenz) spielen im Browser und tun nur, was gesagt wird (hochkant und quer, beide Stile);
-`tests/einstieg.test.ts` für Rechnung, Kapitel und Bau.
-**Gelernt:** Ein Durchspiel-Skript, das dem Rahmen folgt, findet Sackgassen, die man beim Lesen nicht sieht (Schiff liegt genau auf der
-Station, Plan pausiert sofort, Geld ist weg). Bei wenig Geld muss jede selbsttätige Ausgabe hinten anstehen.
+## 2026-12-29 – Neuer Einstieg: Flugplan in zwei Stilen, Vesh und Nim führen Schritt für Schritt
+**Was:** Ein neues Spiel beginnt mit einem Schiff und nur der Karte. Vesh und Nim melden sich über Funk, reden miteinander und bitten um den nächsten Schritt; ein
+leuchtender Rahmen zeigt, wo man tippt. Mit jeder Aufgabe kommt ein Teil der Oberfläche dazu. Statt sechs verschiedener Handelsfenster gibt es den Flugplan.
+**Warum:** Nutzer: Der Einstieg sei unübersichtlich und überfordere, die ersten Aufgaben müssten stärker geführt werden, gern mit Dialogen, ohne dass Inhalte verloren gehen. Nach
+dem Konzept: „großflächig ausrollen und alle Aufträge so Stück für Stück gestalten“. Dazu soll klar werden, dass Preise von Angebot und Nachfrage abhängen
+und dass es um Produktionsketten geht. Der Fahrzettel aus dem Konzept soll nach Raumschiff aussehen (The Expanse oder Nostromo), nicht nach Papier.
+
+**Ablauf (Commits)**
+
+| Commit | Inhalt |
+| --- | --- |
+| `53f015d` | Flugplan ersetzt die Handelsfenster, acht Einstiegskapitel in der Spiellogik |
+| `e963801` | Gespräche mit Vesh und Nim, Rahmen, Leiste geht nach und nach an |
+| `b35a8c1` | bis zur ersten eigenen Halle, Baumaterial geht vor, Karte im Querformat |
+| `ccd2097` | Führung der späteren Kapitel bis zur ersten Lizenz, sparsamer Einkauf, Leiste verdeckt keine Knöpfe mehr |
+
+**Der Flugplan**
+- Ein Satz, dessen Wörter man antippt: „Bringt *Energiezellen* *vom Handelsposten* *zum Siliziumwerk*, *immer wieder*, solange *10 %* Gewinn übrig bleiben.“
+- Solange er offen ist, hängen an den Stationen auf der Karte Preisschilder (türkis: hier kaufen, gelb: hier verkaufen) mit einem Balken für den Füllstand. Schilder weichen
+  sich gegenseitig aus. Verbindungslinien und Stationsnamen der normalen Karte sind so lange ausgeblendet.
+- Vor dem Losfliegen stehen Kosten, Erlös, Gewinn und Dauer da, dazu die nächsten Fahrten als Balken: Man sieht, dass der Gewinn mit jeder Ladung sinkt.
+- Bis zu drei Käufer je Plan; das Schiff fliegt jedes Mal zu dem, der gerade am besten zahlt. Unter 10 % Gewinn macht es Pause und sagt, warum.
+- Zwei Stile zum Umschalten direkt im Flugplan, gemerkt unter `x4-sektorbau-flugplan-stil`: „klar“ (ruhige, moderne Anzeige) und „bord“ (alter Bordrechner, grüne Röhre, Schrift
+  VT323, Lizenz liegt bei). Der Nutzer entscheidet am Spiel, welcher bleibt.
+
+**Was der Flugplan ersetzt und wo man es jetzt findet**
+
+| Früher | Jetzt |
+| --- | --- |
+| Kaufen mit Schiff (Warenübersicht), Verkaufen mit Schiff (Station) | Flugplan mit „einmal“ |
+| Handelsroute mit Gewinnschwelle | Flugplan mit „immer wieder“ |
+| Schiff und Einkaufsort für einen Lieferauftrag wählen | Aufträge → „Flugplan“; „Nur annehmen“ gibt es weiter |
+| Ladung an Bord verkaufen | Flugplan des beladenen Schiffs |
+| Befehl für freie Miner (Feld, Rohstoff, Abnehmer) | Flugplan des Miners |
+| Sektorhandel („sucht selbst den besten Käufer“) | Flugplan → „Weitere Möglichkeiten“ |
+| Kauf- und Verkaufsorder einer Station | unverändert an der Station, nur ohne den Reiter „mit Schiff“ |
+
+**Die Kapitel und was sie einschalten** (Kapitel in `story.ts`, Schritte in `fuehrung.ts`)
+
+| Kapitel | Lernt man | Schaltet ein | Lohn |
+| --- | --- | --- | --- |
+| `z-erste` | billig kaufen, teuer verkaufen; die Uhr steht bis zum ersten Start | – | 5.000 Cr |
+| `z-immer` | Schiff fliegt von selbst | „immer wieder“ | 5.000 Cr |
+| `z-zwei` | teure Ware (Claytronik) bringt nicht mehr Gewinn, sie wird zum Bauen gebraucht | Flotte, zweite Tuatara | 5.000 Cr |
+| `z-voll` | Lager füllt sich, Preis sinkt, zweiter Käufer | Handel, Füllstände, mehrere Käufer | 10.000 Cr, 1 Ruf |
+| `z-huette` | Produktionskette: Metallhütte steht ohne Graphen still | Warenketten | 15.000 Cr, 1 Ruf |
+| `z-auftrag` | Lieferauftrag von Sae (80 Hüllenteile, 45 % über Marktpreis) | Aufträge, Vorschläge | 15.000 Cr, 1 Ruf |
+| `z-allein` | 100.000 Cr ohne Hilfe verdienen | weitere Möglichkeiten | 20.000 Cr |
+| `z-drittes` | drittes Schiff | Sektorenkarte | 100.000 Cr, 1 Ruf |
+| `refinery` | erster eigener Bau, Claytronik wird gebraucht | Stationen, Ereignisse | wie bisher |
+| `metals` | eigener Miner für die Halle | Planer | wie bisher |
+| `trader` | ein Transporter arbeitet für die Station | – | wie bisher |
+| `graphene` | Flüssiglager, Halle, Gas-Miner | – | wie bisher |
+| `second`, `hull`, `license`, `x-signal` | zweite Station, Bauplan, Lizenz, Sektorenkarte | – | wie bisher |
+
+Danach gibt es zu jedem Kapitel ein Gespräch am Anfang und am Ende und auf Nachfrage einen Hinweis („Vesh fragen“), aber keine Handgriffe mehr: Gezeigt wird nur, was
+zum ersten Mal vorkommt. Kam die Karrak im Prolog nicht durch, lebt Vesh nicht mehr; dann führt Ollo, der Kranführer.
+
+**Neuer Start:** „Mit Vesh und Nim“ (empfohlen, 1 Tuatara, 30.000 Cr). „Ohne Einführung“ gibt es weiter Handel (2 Tuatara, 30.000 Cr) und Bergbau (1 Miner, 5.000 Cr), dort ist
+alles sofort offen. Im geführten Spiel geht das auch später: Menü → Hilfe → „Alles einschalten“.
+
+**Geänderte Spielregeln**
+
+| Regel | Vorher | Jetzt | Gilt für |
+| --- | --- | --- | --- |
+| Aufschlag für gute Beziehungen | bei Dauerstrecken nicht mitgerechnet, sie pausierten zu Unrecht | in Gewinnrechnung und Käuferwahl enthalten | alle Spiele |
+| Sonderangebot beim Verkäufer | Dauerstrecke rechnete damit, bezahlte aber den vollen Preis | Rabatt gilt auch für die Fahrt | alle Spiele |
+| Rohstoffe für Hallen im Bau | Station kaufte sofort Erz für rund 30.000 Cr | warten, bis das Baumaterial bezahlt ist (wenn das Geld knapp ist) | alle Spiele |
+| Vorräte bei knappem Geld | Station füllte das Lager für fünf Stunden | kostet das mehr als 10 % des Guthabens, nur für die nächste Stunde; eigene Kauforder mit Preis oder Füllstand wird immer erfüllt | alle Spiele |
+| Freies Schiff einer Station zuteilen | alter Plan lief weiter | alter Plan endet | alle Spiele |
+| Neu gekauftes Schiff | gehört der Station | wartet bei der Werft auf einen Flugplan, solange „Stationen“ noch nicht offen ist | nur geführt |
+| Kapitel `trader` | „Besitze einen Transporter“ | „Lass einen Transporter für deine Station arbeiten“ | Zählung nur geführt anders |
+| Überfälle und Vorfälle, Sonderangebote, weitere Lieferaufträge | ab Kapitel 5 bzw. sofort | erst, wenn „Ereignisse“, „weitere Möglichkeiten“ bzw. „Aufträge“ offen sind | nur geführt |
+
+**Messungen zum ersten eigenen Bau** (Halle für Veredelte Metalle, gleicher Spielstand): Vor der Änderung fiel das Guthaben nach dem Bau von 413.000 auf unter 1.000 Cr. Jetzt sind es
+nach sechs Spielstunden 425.000 Cr ohne Miner, 661.000 Cr mit kleinem Miner und 888.000 Cr mit Alligator-Miner; hergestellt wird gleich viel. Die erste Halle steht nach rund
+12 Spielminuten.
+
+**Dateien**
+- Neu: `src/engine/fahrt.ts` (Rechnung einer Fahrt und der nächsten Fahrten), `guide.ts` (was eingeschaltet ist), `anfang.ts` (was die Kapitel im Spiel auslösen);
+  `src/ui/flugplan.ts`, `flugplanSteuerung.ts`, `planTeile.ts` (Flugplan), `fuehrung.ts` (Schritte), `gespraech.ts` (Funkkasten, Rahmen), `orte.ts` (Ortsnamen mit
+  richtigem Artikel); `src/data/gespraeche.ts` (alle Gespräche); `src/flugplan.css`; `src/assets/schrift/vt323.*`; `tests/einstieg.test.ts`;
+  `scripts/fuehrung-shot.mjs`, `scripts/fuehrung-spaet-shot.mjs`.
+- Gelöscht: `src/ui/tradeView.ts`, `src/ui/deliveryView.ts` (vom Flugplan ersetzt).
+- Jeder Schritt prüft seine Bedingung am Spielzustand, nicht „Knopf gedrückt“. So darf man auch auf anderem Weg ans Ziel kommen.
+
+**Alte Spielstände:** Sie haben kein Feld `guide`, dort ist alles offen; laufende Routen bleiben. Neue Felder: `state.guide`, `state.funk`, `ship.fahrten`, `ship.einkauf`,
+`totals.fahrten`, `totals.gewinn`, `totals.lieferung`, `npcEco.*.made`; alle dürfen fehlen.
+
+**Gefundene Fehler und ihre Ursache**
+1. Station kaufte Rohstoffe für Hallen, die noch nicht standen; das Geld fehlte für den Bau (Regel oben).
+2. Nach dem ersten Bau war das ganze Geld in Vorräten gebunden (Regel oben).
+3. Der zweite Bau blieb für immer liegen: Im geführten Spiel flogen alle Schiffe frei, keines holte Baumaterial. Deshalb das neue Ziel im Kapitel `trader`.
+4. Quer war die Karte beim Start winzig (Zoom 0,16 statt 0,58), weil Zielanzeige und Werkzeuge wie im Hochformat von der Höhe abgezogen wurden.
+5. Das gesuchte Schiff lag hinter Funkkasten oder Leiste; die Karte rückt es jetzt einmal ins freie Feld. Quer steht der Funk links neben dem offenen Blatt.
+6. Ab 760 Bildpunkten Breite verdeckte die Leiste in jedem Blatt die letzten 60 Bildpunkte, zum Beispiel „Schiff kaufen“. Ursache: feste Höhe 64, echt sind es 124.
+   Die Höhe wird jetzt gemessen. Diesen Fehler gab es schon vor dem Umbau.
+
+**Verworfen:** Fahrzettel als Papier (Wunsch des Nutzers). Im Kapitel `z-huette` füllen fremde Händler das fehlende Graphen nicht auf, sonst ginge die Metallhütte ohne den Spieler wieder an.
+
+**Eigene Ideen dabei:** zwei Stile zum Umschalten, Balken der nächsten Fahrten, Schiffe sagen, warum sie Pause machen, Warnung vor Plänen, die sofort pausieren würden, in der Warenkette die
+fehlende Zutat antippen, Nims Frage nach der Claytronik wird beim ersten Bau beantwortet, Ollo als Ersatz für Vesh, eigene Stimmlage je Figur, sparsamer Einkauf.
+
+**Geprüft:** Browserreihe läuft noch, Ergebnis wird nachgetragen.
+
+**Offen:** Welcher der beiden Stile bleibt (Entscheidung des Nutzers). Porträts für Vesh, Nim und Ollo. Auf dem Telefon des Nutzers noch nicht gespielt.
+**Gelernt:** siehe Erkenntnisse 0aa bis 0ad.
 
 ## 2026-12-29 – Konzept „Einstieg und Handel“ mit spielbarem Probestück, Routenfehler behoben
 **Was:** Entwurf für einen leichteren Einstieg (`docs/konzept-einstieg.md`, Seite in `docs/design/einstieg/`): ein Fahrzettel statt sechs Fenster, Preise auf der

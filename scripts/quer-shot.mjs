@@ -16,7 +16,7 @@ async function open(viewport, mobile, hud) {
   if (hud) await page.addInitScript((k) => localStorage.setItem('x4-sektorbau-hud', k), String(hud));
   await page.goto(await distUrl());
   await page.waitForTimeout(700);
-  await page.click('text=Loslegen');
+  await page.click('.start-card[data-kind="mining"]');
   await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.refresh(); });
   await page.waitForTimeout(400);
   return page;

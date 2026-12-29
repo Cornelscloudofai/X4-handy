@@ -13,7 +13,7 @@ const fail = (m) => errors.push(m);
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
 await page.waitForTimeout(700);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 // Spielstand mit erkennbaren Werten, dazu Minispiel-Fortschritt (Modteile)
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.state.credits = 1234567; g.refresh(); localStorage.setItem('x4-sektorbau-mods', JSON.stringify({ parts: 42, owned: [] })); });
 // Speichern auslösen (passiert sonst alle 15 s): über „Spielstand als Text“

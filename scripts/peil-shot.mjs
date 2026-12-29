@@ -11,10 +11,10 @@ const errors = [];
 const fail = (m) => errors.push(m);
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
-await page.click('text=Loslegen mit Bergbau');
+await page.click('.start-card[data-kind="mining"]');
 await page.waitForTimeout(2200);
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.state.credits = 5e6; g.refresh(); });
-await page.click('#nav [data-act="nav"][data-tab="map"]');
+await page.click('#nav [data-tab="map"]');
 await page.waitForTimeout(900);
 // Entwicklerregler
 await page.click('[data-act="dev-reveal"]');

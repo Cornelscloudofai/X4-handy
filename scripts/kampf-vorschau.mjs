@@ -22,7 +22,7 @@ await page.addInitScript(([s, w, heg, hegT]) => {
 }, [ship, weapon, heg, hegT]);
 await page.goto(await distUrl());
 await page.waitForTimeout(700);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = { type: 'minigames' }; g.refresh(); });
 await page.waitForTimeout(300);
 await playSim(page, side, { mission: arg('mission', 'ueberleben') });

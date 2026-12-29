@@ -11,7 +11,7 @@ const one = async (foe) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: dpr, hasTouch: true, isMobile: true }); page.setDefaultTimeout(20000);
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript((f) => { localStorage.setItem('x4-sektorbau-duell-film', 'aus'); localStorage.setItem('x4-sektorbau-duell-gegner', f); localStorage.setItem('x4-sektorbau-duell-geleit', f === 'rate' ? '9' : '0'); }, foe);
-  await page.goto(url); await page.waitForTimeout(700); await page.click('text=Loslegen'); await page.waitForTimeout(2400);
+  await page.goto(url); await page.waitForTimeout(700); await page.click('.start-card[data-kind="mining"]'); await page.waitForTimeout(2400);
   await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = { type: 'mgGame', kind: 'duell', level: 3 }; g.refresh(); }); await page.waitForTimeout(600);
   await page.click('[data-act="mg-play"]'); await page.waitForTimeout(1000); await page.click('#minigame [data-mg="start"]'); await page.waitForTimeout(300);
   const go = (kind, side, warn, secs) => page.evaluate(([k, sd, w, n]) => {

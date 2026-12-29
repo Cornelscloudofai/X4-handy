@@ -15,7 +15,7 @@ page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('ERR_CERT')) errors.push(m.text()); });
 await page.goto(file);
 await page.waitForTimeout(700);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.evaluate(() => {
   const g = window.__game, A = g.actions, s = g.state;
   s.credits = 60_000_000;
@@ -73,15 +73,15 @@ await page.goBack(); await page.waitForTimeout(300);
 report.backClosesModal = await page.evaluate(() => !window.__game.ui.modal);
 await page.goBack(); await page.waitForTimeout(300);
 report.backClosesPanel = await page.evaluate(() => !window.__game.ui.panel);
-await act('[data-act="nav"][data-tab="missions"]');
+await act('#nav [data-tab="missions"]');
 await check('06-missions');
 await page.evaluate(() => document.querySelector('.sheet-body')?.scrollBy(0, 700));
 await page.waitForTimeout(200);
 await check('07-orders');
-await act('[data-act="nav"][data-tab="fleet"]');
+await act('#nav [data-tab="fleet"]');
 await check('08-fleet');
 // Baupläne: Übersicht über Stationen erreichbar
-await act('[data-act="nav"][data-tab="stations"]');
+await act('#nav [data-tab="stations"]');
 await act('.row[data-act="open-blueprints"]');
 await check('10-blueprints');
 await act('[data-act="station-tab"][data-tab="locked"]');

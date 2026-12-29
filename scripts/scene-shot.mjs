@@ -11,7 +11,7 @@ for (const [vw, vh, tag] of [[390, 844, 'hoch'], [844, 390, 'quer']]) {
   const page = await browser.newPage({ viewport: { width: vw, height: vh }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto(await distUrl());
-  await page.click('text=Loslegen mit Bergbau');
+  await page.click('.start-card[data-kind="mining"]');
   await page.waitForTimeout(1500);
   for (const id of ids.length ? ids : ['f-ausblick', 'f-glut1', 'f-asche', 'f-rhak', 'f-schmiede']) {
     await page.evaluate(([id, storm]) => {

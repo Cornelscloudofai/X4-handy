@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 390, height: 844 }, devi
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
-await page.click('text=Loslegen mit Handel');
+await page.click('.start-card[data-kind="trading"]');
 await page.waitForTimeout(1500);
 // Frachter beladen; eine Piratenrotte direkt daneben hat ihn als Ziel – erreicht sie ihn, beginnt der Überfall
 await page.evaluate(() => {

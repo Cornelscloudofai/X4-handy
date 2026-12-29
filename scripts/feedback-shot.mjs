@@ -22,7 +22,7 @@ await page.route('**/*', async (route) => {
 });
 await page.goto(await distUrl());
 await page.waitForTimeout(700);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="mining"]');
 await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.panel = { type: 'more' }; g.refresh(); });
 await page.waitForTimeout(400);
 await page.click('[data-act="feedback"]');
