@@ -101,6 +101,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    auf Zustände warten statt auf feste Zeiten.
 0ae. **Geführte Abläufe mehrmals hintereinander durchspielen.** Preise und Fahrzeiten sind bei jedem Lauf anders. Ein einzelner grüner Durchlauf bewies nichts: Vier der Sackgassen kamen erst beim
    dritten bis achten Lauf. Das Prüfskript hält beim Hängen Bild, Spielstand und Kameraort fest. Erst nach einem Blick darauf sagen, ob das Skript oder das Spiel schuld ist.
+0af. **Ein Schritt, ein Bild.** Wenn etwas unübersichtlich ist, zuerst fragen, was gerade entschieden wird, und alles andere weglassen, statt alles kleiner zu machen. Und in der Größe
+    des Handys prüfen, die der Nutzer wirklich hat (412 × 758 in der Claude-App, nicht 412 × 870).
+0ag. **Geordnet wird nach der Zahl, die dasteht.** Eine Liste, die nach Gewinn je Minute geordnet ist und Gewinn je Fahrt zeigt, sieht falsch aus, auch wenn sie richtig rechnet.
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -118,6 +121,54 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-29 – Flugplan übersichtlicher: Karte oder Liste, keine überdeckten Schilder, Waren und Orte ordnen
+
+**Anlass:** Der Nutzer hat den neuen Einstieg auf dem Handy gespielt und drei Bilder geschickt: acht Preisschilder übereinander auf einem schmalen Kartenstreifen, eine
+Warenreihe zum Wischen, in der man nichts wiederfindet, „Losfliegen“ über den Balken. Wunsch: Beim Aussuchen eines Orts soll der Plan nach unten rücken, es soll eine Liste mit
+Preisen und Orten geben, Waren sollen sich auch nach Namen oder Umkreis ordnen lassen, dazu eigene Ideen. „Das ist ganz, ganz wichtig.“
+
+**Grundgedanke:** Der alte Plan zeigte in jedem Moment alles. Jetzt gilt ein Schritt nach dem anderen (`schrittVon` in `ui/flugplan.ts`: Schiff, Ware, Feld, von, nach, fertig), und
+jeder Schritt bekommt den Platz, den er braucht.
+
+| Schritt | vorher | jetzt |
+|---|---|---|
+| Ware aussuchen | waagrechte Kacheln, geordnet je Minute, angezeigt je Fahrt (wirkte falsch geordnet) | Liste mit fünf Ordnungen: je Minute, je Fahrt, Nähe, A bis Z, Art. Die Zahl rechts ist immer die, nach der geordnet ist |
+| Ort aussuchen | Plan bis 62 % der Höhe, Karte im Rest, alle Käufer **und** Verkäufer | Plan rund ein Viertel der Höhe, nur Käufer **oder** Verkäufer, dazu eine Leiste der Sektoren (Zahl der Käufer, bester Preis) |
+| Liste der Orte | gab es nicht | Knopf „Karte / Liste“ oben: Preis, Gewinn der Fahrt, Flugzeit, Lager. Ordnung nach Gewinn, Preis, Nähe, A bis Z |
+| fertiger Plan | alle Käufer als Schilder | nur die eigene Strecke; Tipp auf ein Schild oder das Wort im Satz öffnet die Auswahl |
+
+**Regeln der Bedienung, die sich geändert haben**
+- Ein Wort im Satz antippen **löscht die Wahl nicht mehr**. Die bisherige bleibt markiert, „Zurück“ (Pfeil oben links) stellt alles wieder her (`fp.suche`, `fp.vorher`).
+- Ein zweiter Käufer kommt über den Knopf „Weiterer Käufer“ dazu (`fp.dazu`). Früher fügte jeder Tipp auf ein gelbes Schild einen hinzu, auch wenn man nur wechseln wollte.
+- Eine Warenzeile übernimmt genau die Fahrt, die in ihr steht (`data-von`, `data-nach`).
+- Miner suchen ihr Feld genauso aus: Karte mit Sektorleiste oder Liste mit Verdienst je Minute.
+- Bei Lieferaufträgen in den ersten Aufgaben sucht man den Verkäufer jetzt selbst aus, vorher war er schon eingetragen und Vesh bat trotzdem darum, nachzusehen.
+- Quer und auf breiten Bildschirmen steht der Plan rechts, die Liste neben der Karte. Die Kopfzeile endet am Plan, vorher verdeckte er das Geld.
+
+**Schilder** (`ui/schildPlatz.ts`, reine Rechnung mit Tests): zuerst die gewählte Strecke und das beste Angebot mit Name und Preis, dann für alle anderen der Preis, dann wächst nach
+Rang, was noch Platz hat, zuletzt Stationsnamen und Tore. Reicht der Platz nicht einmal für den Preis, bleibt ein Punkt; antippen klappt ihn auf, erst der zweite Tipp wählt.
+Größen werden nur gemessen, wenn sich Schilder ändern (vorher in jedem Bild). Ein Schild behält seinen Platz, solange er frei ist, sonst springt es beim Schieben.
+
+**Eigene Ideen dabei:** Sektorleiste, „Nähe“ mit der besten Fahrt innerhalb des eigenen Sektors (auch wenn es weiter weg mehr gäbe), Punkte zum Aufklappen, Zeilen behalten ihren Platz, solange
+die Liste offen ist (sonst rutscht beim Antippen eine andere Ware unter den Finger), Hinweis „fliegt schon ein Schiff“, „Anderen Käufer suchen“, wenn sich die Strecke nicht lohnt,
+gemerkte Ansicht und Ordnung (Gerätespeicher `flugplan-ansicht`).
+
+**In den ersten Aufgaben** bleibt es bei der Karte ohne Umschalter; Ordnen und Liste kommen dazu, sobald „Handel“ angeht. Texte von Vesh und Nim, Hilfe-Seite und Prüfskripte sind angepasst.
+
+**Dateien:** neu `engine/angebote.ts` (Waren und Orte ordnen), `ui/flugplanListen.ts` (Listen, Leisten, gemerkte Ansicht), `ui/schildPlatz.ts`, `tests/flugplanListen.test.ts`,
+`scripts/flugplan-shot.mjs`. Geändert `ui/flugplan.ts`, `ui/flugplanSteuerung.ts`, `flugplan.css`, `engine/fahrt.ts` (`geschaefte` mit Filter auf Orte), `ui/fuehrung.ts`, `ui/help.ts`.
+Alte Spielstände: nichts zu tun, der Plan selbst wird nicht anders gespeichert.
+
+**Fehler unterwegs**
+1. Käuferliste des Miners zeigte überall „gerade nichts möglich“, weil sie mit der Rechnung der Transporter lief → eigene `minenAngebote`.
+2. Angetippter Punkt klappte im dichtesten Gedränge nicht auf, weil er keine andere Station zudecken durfte → angetippte dürfen das, zum Lesen.
+3. Listen und Leisten endeten 16 Bildpunkte vor dem Rand: Ein Behälter, der scrollt, schneidet auch seitlich ab → Rand im Behälter statt negativer Abstände darin (`--fp-rand`).
+4. Quer (Karte und Liste nebeneinander) klappte ein Tipp auf eine Zeile nur den Punkt auf der Karte auf, statt den Ort zu wählen → Zeilen wählen immer sofort.
+
+**Verworfen:** Schilder verkleinern, bis alle passen (nicht mehr lesbar); Schilder zu Haufen zusammenfassen („5 Käufer“, dann aufklappen): ein Schritt mehr, und den besten Preis sieht man nicht.
+
+@@PRUEF@@
 
 ## 2026-12-29 – Neuer Einstieg: Flugplan in zwei Stilen, Vesh und Nim führen Schritt für Schritt
 **Was:** Ein neues Spiel beginnt mit einem Schiff und nur der Karte. Vesh und Nim melden sich über Funk, reden miteinander und bitten um den nächsten Schritt; ein

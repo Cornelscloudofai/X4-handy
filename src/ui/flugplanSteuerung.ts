@@ -11,7 +11,7 @@ import type { GameState, Ship } from '../engine/types';
 import type { Camera } from '../render/camera';
 import { morph } from './dom';
 import { ergaenze, fahrtVon, flugplanHtml, flugplanShip, flugplanStil, gebraucht, istMiner, kannFlugplan, merke, messeSchilder, neuerFlugplan, nurPunkt, planSatz, planSchiffe, planVon, schilder, schilderHtml, schrittVon, setFlugplanStil, setzeSchilder, tippOrt, zeigtListe, type FlugplanUI, type Schild } from './flugplan';
-import { angeboteFuer, ansicht, ordnungNeu, setAnsicht } from './flugplanListen';
+import { angeboteFuer, ordnungNeu, setAnsicht } from './flugplanListen';
 import type { UIState } from './uistate';
 
 interface Ctx {
@@ -139,7 +139,7 @@ export function flugplanKlick(a: string, d: DOMStringMap): boolean {
       else if (d.k === 'oft') { fp.oft = ui.fpOft = !fp.oft; if (!fp.oft) fp.nach = fp.nach.slice(0, 1); }
       else if (d.k === 'pct') fp.pct = PROZENT[(PROZENT.indexOf(fp.pct) + 1) % PROZENT.length];
       break;
-    case 'fp-ort': waehle(state, fp, d.k!, schritt); break;
+    case 'fp-ort': waehle(state, fp, d.k!, schritt, !!d.liste); break;
     case 'fp-alle': fp.alle = true; break;
     case 'fp-mehr': fp.mehr = true; break;
     case 'fp-low': fp.low = fp.low === 'pause' ? 'end' : 'pause'; break;
@@ -173,9 +173,9 @@ export function flugplanKlick(a: string, d: DOMStringMap): boolean {
   return true;
 }
 
-/** Ein Ort ist angetippt. War er nur ein Punkt, steht zuerst sein Schild ausgeschrieben da: Niemand soll blind wählen */
-function waehle(state: GameState, fp: FlugplanUI, ort: string, schritt: string): void {
-  if (nurPunkt(ort) && fp.zeig !== ort && !(ansicht.sicht === 'liste' && ebene.querySelector('.fz'))) { fp.zeig = ort; c.sfx.tap(); }
+/** Ein Ort ist angetippt. War er auf der Karte nur ein Punkt, steht zuerst sein Schild ausgeschrieben da: Niemand soll blind wählen */
+function waehle(state: GameState, fp: FlugplanUI, ort: string, schritt: string, ausListe: boolean): void {
+  if (!ausListe && nurPunkt(ort) && fp.zeig !== ort) { fp.zeig = ort; c.sfx.tap(); }
   else if (!tippOrt(state, c.ui, fp, ort)) { c.sfx.warn(); if (schritt === 'nach' && fp.nach.length > 2) c.toast('Mehr als drei Käufer gehen nicht. Streich erst einen.', 'info'); }
 }
 

@@ -118,7 +118,7 @@ body.plan-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring) { display
 .fp .fp-heim { margin: 4px 0 -6px; border-top: 1px solid var(--t-linie-2); }
 
 /* Kurslinie: Einkauf – Flugzeit – Verkauf */
-.fp-kurs { display: grid; grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr); align-items: start; font-variant-numeric: tabular-nums; }
+.fp-kurs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; font-variant-numeric: tabular-nums; }
 .fp-halt { position: relative; padding-top: 20px; display: grid; line-height: 1.25; }
 .fp-halt.v { text-align: right; }
 .fp-halt b { font: 600 calc(15.5px * var(--t-groesse)) / 1.2 var(--t-schrift); }
@@ -131,7 +131,8 @@ body.plan-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring) { display
 .fp-halt.v i { left: auto; right: 0; background: none; }
 .fp-halt::before { content: ''; position: absolute; top: 8px; height: 1px; left: 15px; right: 0; background: var(--t-linie-2); }
 .fp-halt.v::before { left: 0; right: 15px; }
-.fp-strecke { position: relative; text-align: center; padding-top: 20px; font-size: calc(14px * var(--t-groesse)); color: var(--t-leise); white-space: nowrap; }
+.fp-halt b { overflow-wrap: anywhere; hyphens: auto; }
+.fp-strecke { position: relative; min-width: 84px; text-align: center; padding: 20px 8px 0; font-size: calc(14px * var(--t-groesse)); color: var(--t-leise); white-space: nowrap; }
 .fp-strecke span { display: block; line-height: 1.32; }
 .fp-strecke b { color: var(--t-hell); }
 .fp-strecke::before { content: ''; position: absolute; top: 8px; left: 0; right: 0; height: 1px; background: var(--t-linie-2); }

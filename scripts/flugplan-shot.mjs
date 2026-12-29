@@ -1,6 +1,6 @@
 // Flugplan im echten Browser: Waren ordnen, Orte auf der Karte und in der Liste, „Zurück“, weiterer Käufer, Miner.
 // node scripts/flugplan-shot.mjs <ordner> [breite] [hoehe] [klar|bord] – bricht mit Fehler ab, wenn sich Schilder überdecken,
-// eine Liste falsch geordnet ist oder eine Wahl verloren geht. FOTOS=0 ohne Bilder
+// eine Liste falsch geordnet ist oder eine Wahl verloren geht. FOTOS=0 ohne Bilder, DIST=<ordner> für einen anderen Bau
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
@@ -12,7 +12,7 @@ const browser = await chromium.launch(launchOpts()), errors = [];
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 page.on('pageerror', (e) => errors.push(String(e.stack || e).slice(0, 400)));
 await page.addInitScript((s) => { try { localStorage.setItem('x4-sektorbau-flugplan-stil', s); } catch { /* egal */ } }, stil);
-await page.goto(await distUrl());
+await page.goto(await distUrl(process.env.DIST || undefined));
 await page.waitForSelector('.start-card[data-kind="mining"]', { timeout: 15000 });
 await page.click('.start-card[data-kind="mining"]');
 await page.waitForFunction(() => window.__game?.state?.ships.length, null, { timeout: 15000 });
@@ -87,6 +87,9 @@ if (await punkt.count()) {
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await ruhe(200);
   soll(JSON.stringify(await plan()) === JSON.stringify(vorher), 'Ein Punkt wurde gewählt, ohne vorher sein Schild zu zeigen');
   soll(!(await page.locator(`[data-sid="${sid}"]`).getAttribute('class')).includes('punkt'), 'Angetippter Punkt klappt nicht auf');
+  // Quer steht die Liste daneben: Dort wählt der erste Tipp, auch wenn der Ort auf der Karte nur ein Punkt ist
+  const noch = await page.locator('.sl.punkt:not(.kauf)').first().getAttribute('data-sid', { timeout: 500 }).catch(() => null);
+  if (quer && noch) { await klick(`.fz[data-k="${noch}"]`); soll((await plan()).nach[0] === noch, 'Zeile der Liste wählt einen Punkt nicht sofort'); await klick('.fw[data-k="nach"]'); await klick(`.fz[data-k="${vorher.nach[0]}"]`); await klick('.fw[data-k="nach"]'); }
 }
 await klick('.fp-zurueck');
 soll(JSON.stringify(await plan()) === JSON.stringify(erst), '„Zurück“ hat den Plan verändert');
