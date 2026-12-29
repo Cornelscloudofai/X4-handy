@@ -3,13 +3,15 @@ import { SECTOR_MAP, gatesOf } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
 import { WARES } from '../data/wares';
 import * as A from '../engine/actions';
-import { ortPlatz, ortZiel } from '../engine/fahrt';
+import { ortPlatz, ortZiel, quellen } from '../engine/fahrt';
+import { jeSektor, type OrtSort, type WarenSort } from '../engine/angebote';
 import { activeOpportunity } from '../engine/trading';
 import { offen } from '../engine/guide';
 import type { GameState, Ship } from '../engine/types';
 import type { Camera } from '../render/camera';
 import { morph } from './dom';
-import { ergaenze, flugplanHtml, flugplanShip, flugplanStil, kannFlugplan, neuerFlugplan, planSatz, planSchiffe, gebraucht, planVon, schilder, schilderHtml, setFlugplanStil, setzeSchilder, suchtKaeufer, tippOrt, type FlugplanUI, type Schild } from './flugplan';
+import { ergaenze, fahrtVon, flugplanHtml, flugplanShip, flugplanStil, gebraucht, istMiner, kannFlugplan, merke, messeSchilder, neuerFlugplan, nurPunkt, planSatz, planSchiffe, planVon, schilder, schilderHtml, schrittVon, setFlugplanStil, setzeSchilder, tippOrt, zeigtListe, type FlugplanUI, type Schild } from './flugplan';
+import { angeboteFuer, ansicht, ordnungNeu, setAnsicht } from './flugplanListen';
 import type { UIState } from './uistate';
 
 interface Ctx {
@@ -49,8 +51,10 @@ export function oeffneFlugplan(shipId: string | null, vor: Partial<FlugplanUI> =
   if (!fp) { c.toast('Dieses Schiff kann keine Waren fliegen.', 'warn'); return false; }
   if (!c.ui.fp) blickAlt = { x: c.cam.x, z: c.cam.z, zoom: c.cam.zoom, sector: c.ui.sector };
   Object.assign(c.ui, { fp, panel: null, modal: null, selection: null, placing: null, order: null, view: 'sector', follow: undefined, layerMenu: false });
-  c.ui.sector = (fp.von && ortPlatz(state, fp.von)?.sector) || (fp.feld ?? s.sector);
+  c.ui.sector = s.sector;
+  zeigeSektor(state, fp, true);
   blick = '';
+  ordnungNeu();
   c.refresh();
   return true;
 }
@@ -64,6 +68,22 @@ export function schliesseFlugplan(zurueck = true): void {
 
 /** Was nach „Losfliegen“ passiert (die Führung hört mit) */
 export const nachStart: ((s: Ship, fp: FlugplanUI) => void)[] = [];
+
+/** Lohnt der gezeigte Sektor für diesen Schritt? Sonst zeigt die Karte den nächsten, in dem es etwas gibt */
+function zeigeSektor(state: GameState, fp: FlugplanUI, neu = false): void {
+  const { ui } = c, s = flugplanShip(state, fp)!, schritt = schrittVon(state, fp), sek = (o: string | null | undefined): string | undefined => (o ? ortPlatz(state, o)?.sector : undefined);
+  if (schritt === 'von' || schritt === 'nach') {
+    if (istMiner(s)) { ui.sector = fp.feld!; return; }
+    const art = schritt === 'von' ? 'kauf' as const : 'verkauf' as const;
+    const l = jeSektor(state, angeboteFuer(state, s, { ...fahrtVon(fp), ...(art === 'kauf' && fp.auftrag == null ? { nach: [] } : {}) }, art), art, s.sector);
+    const jetzt = fp.dazu ? undefined : sek(art === 'kauf' ? fp.von : fp.nach[0]);
+    if (jetzt) ui.sector = jetzt;
+    else if (!l.some((x) => x.sector === ui.sector) && l.length) ui.sector = l[0].sector;
+  } else if (schritt === 'fertig') {
+    const start = fp.feld ?? sek(fp.von) ?? s.sector;
+    if (neu || ![start, ...fp.nach.map(sek)].includes(ui.sector)) ui.sector = start;
+  }
+}
 
 const PROZENT = [5, 10, 15, 20, 30];
 
@@ -85,26 +105,41 @@ export function flugplanKlick(a: string, d: DOMStringMap): boolean {
   if (a === 'fp-stil') { setFlugplanStil(flugplanStil() === 'klar' ? 'bord' : 'klar'); wendeStilAn(); c.refresh(); return true; }
   const fp = ui.fp, s = fp && flugplanShip(state, fp);
   if (!fp || !s) return true;
+  const schritt = schrittVon(state, fp);
   switch (a) {
     case 'fp-zu': schliesseFlugplan(); break;
     case 'fp-schiff': fp.wahl = !fp.wahl; break;
+    case 'fp-zurueck':
+      if (fp.wahl) fp.wahl = false;
+      else if (fp.suche) Object.assign(fp, { suche: undefined, dazu: undefined, zeig: undefined });
+      else if (fp.vorher && (schritt === 'ware' || schritt === 'feld')) Object.assign(fp, fp.vorher, { vorher: undefined });
+      else if (schritt === 'nach' && quellen(state, s, fp.ware!).length > 1) fp.von = null;
+      else if (fp.auftrag == null) Object.assign(fp, { ware: null, von: null, nach: [], menge: undefined, vorher: undefined });
+      break;
+    case 'fp-dazu': Object.assign(fp, { suche: 'nach', dazu: true }); break;
+    case 'fp-beste': Object.assign(fp, { nach: [], suche: undefined }); break;
+    case 'fp-sektor': ui.sector = d.k!; fp.zeig = undefined; c.refresh(); return true;
+    case 'fp-sicht': setAnsicht({ sicht: d.k as 'karte' | 'liste' }); blick = ''; break;
+    case 'fp-sort': setAnsicht({ waren: d.k as WarenSort }); ordnungNeu(); break;
+    case 'fp-sort-ort': setAnsicht({ orte: d.k as OrtSort }); ordnungNeu(); break;
     case 'fp-nimm': { const n = neuerFlugplan(state, ui, d.id!, fp.ware && !fp.ladung ? { ware: fp.ware, von: fp.von, nach: fp.nach, oft: fp.oft, pct: fp.pct, low: fp.low, auftrag: fp.auftrag } : {}); if (n) ui.fp = n; break; }
     case 'fp-ware':
-      Object.assign(fp, { ware: d.ware!, von: null, nach: d.st ? ['st:' + d.st] : [], feld: d.feld ?? null, alle: false, menge: undefined });
+      Object.assign(fp, { ware: d.ware!, von: d.von ?? null, nach: d.st ? ['st:' + d.st] : d.nach ? [d.nach] : [], feld: d.feld ?? null, alle: false, menge: undefined, vorher: undefined, suche: undefined });
       // Baumaterial: einmal fliegen und nur so viel holen, wie noch fehlt
       if (d.st) { fp.oft = false; fp.menge = gebraucht(state, s).find((x) => x.st === d.st && x.ware === d.ware)?.n; }
-      if (d.feld) ui.sector = d.feld;
       ergaenze(state, fp);
+      zeigeSektor(state, fp, true);
       break;
     case 'fp-wort':
       fp.wahl = false;
-      if (d.k === 'ware') { if (fp.auftrag == null) Object.assign(fp, { ware: null, von: null, nach: [], menge: undefined }); }
-      else if (d.k === 'von') { fp.von = null; if (fp.auftrag == null) fp.nach = []; ui.sector = s.sector; }
-      else if (d.k === 'nach') { if (fp.auftrag == null) fp.nach = []; }
+      // Die bisherige Wahl gilt weiter, bis etwas anderes angetippt ist; „Zurück“ lässt alles, wie es war
+      if (d.k === 'ware') { if (fp.auftrag == null && !fp.ladung && fp.ware) Object.assign(fp, { vorher: schritt === 'fertig' ? merke(fp) : undefined, ware: null, von: null, nach: [], feld: null, menge: undefined, suche: undefined, dazu: undefined }); }
+      else if (d.k === 'von') { if (fp.von) fp.suche = 'von'; }
+      else if (d.k === 'nach') { if (fp.auftrag == null && fp.ware && (fp.nach.length || fp.feld)) Object.assign(fp, { suche: 'nach', dazu: undefined }); }
       else if (d.k === 'oft') { fp.oft = ui.fpOft = !fp.oft; if (!fp.oft) fp.nach = fp.nach.slice(0, 1); }
       else if (d.k === 'pct') fp.pct = PROZENT[(PROZENT.indexOf(fp.pct) + 1) % PROZENT.length];
       break;
-    case 'fp-ort': if (!tippOrt(state, ui, fp, d.k!)) c.sfx.warn(); break;
+    case 'fp-ort': waehle(state, fp, d.k!, schritt); break;
     case 'fp-alle': fp.alle = true; break;
     case 'fp-mehr': fp.mehr = true; break;
     case 'fp-low': fp.low = fp.low === 'pause' ? 'end' : 'pause'; break;
@@ -133,8 +168,15 @@ export function flugplanKlick(a: string, d: DOMStringMap): boolean {
     }
     default: return false;
   }
+  if (ui.fp && schrittVon(state, ui.fp) !== schritt) { ordnungNeu(); zeigeSektor(state, ui.fp); }
   c.refresh();
   return true;
+}
+
+/** Ein Ort ist angetippt. War er nur ein Punkt, steht zuerst sein Schild ausgeschrieben da: Niemand soll blind wählen */
+function waehle(state: GameState, fp: FlugplanUI, ort: string, schritt: string): void {
+  if (nurPunkt(ort) && fp.zeig !== ort && !(ansicht.sicht === 'liste' && ebene.querySelector('.fz'))) { fp.zeig = ort; c.sfx.tap(); }
+  else if (!tippOrt(state, c.ui, fp, ort)) { c.sfx.warn(); if (schritt === 'nach' && fp.nach.length > 2) c.toast('Mehr als drei Käufer gehen nicht. Streich erst einen.', 'info'); }
 }
 
 /** Tippen auf die Karte bei offenem Plan: Station oder Feld in der Nähe des Fingers; leerer Raum tut nichts */
@@ -142,9 +184,12 @@ export function flugplanTipp(sx: number, sy: number): boolean {
   const fp = c.ui.fp;
   if (!fp || c.ui.view !== 'sector') return false;
   const nah = liste.map((q) => { const [x, y] = c.cam.toScreen(q.x, q.z); return { q, r: Math.hypot(x - sx, y - sy) }; }).filter((x) => x.r < 46 * c.hudScale()).sort((a, b) => a.r - b.r)[0];
-  if (nah && nah.q.art !== 'ort' && tippOrt(c.state(), c.ui, fp, nah.q.id)) { c.sfx.tap(); c.refresh(); }
+  if (nah && nah.q.art !== 'ort') flugplanKlick('fp-ort', { k: nah.q.id });
   return true;
 }
+
+/** Quer gehalten oder breiter Bildschirm: Der Plan steht rechts neben der Karte (gleiche Bedingung wie in flugplan.css) */
+const QUER = matchMedia('(orientation: landscape) and (max-height: 560px), (min-width: 900px)');
 
 /** Zeichnen: nur wenn sich an der Oberfläche etwas ändert (aus renderUI) */
 export function zeichneFlugplan(rat = false): void {
@@ -152,13 +197,15 @@ export function zeichneFlugplan(rat = false): void {
   if (ui.fp && (!flugplanShip(state, ui.fp) || !kannFlugplan(flugplanShip(state, ui.fp)!))) ui.fp = null;
   const an = !!ui.fp && ui.view === 'sector' && !ui.panel && !ui.modal;
   document.body.classList.toggle('plan-on', an);
-  const html = an ? flugplanHtml(state, ui, rat) : '';
+  const quer = QUER.matches, nurListe = an && !quer && zeigtListe(state, schrittVon(state, ui.fp!), false);
+  const html = an ? flugplanHtml(state, ui, rat, quer) : '';
   morph(ebene, html);
   ebene.hidden = !html;
-  liste = an ? schilder(state, ui) : [];
+  // Hochkant deckt die Liste die Karte zu
+  liste = an && !nurListe ? schilder(state, ui) : [];
   if (karte.hidden !== !an) karte.hidden = !an;
   morph(karte, an ? schilderHtml(liste) : '');
-  if (an) { messe(); stelleKamera(); richteAus(); }
+  if (an) { messeSchilder(karte, liste); messe(); if (!nurListe) stelleKamera(); richteAus(); }
 }
 
 /** Freier Teil der Karte in Bildpunkten: unter der Kopfzeile (und dem Funk), über oder links neben dem Plan */
@@ -173,8 +220,10 @@ function messe(): void {
 /** Karte so einstellen, dass alle Schilder zwischen Kopfzeile (oder Funk) und Plan liegen; wird der Funk oder der Plan höher, rückt sie nach */
 function stelleKamera(): void {
   const { ui, cam } = c, state = c.state(), fp = ui.fp!, s = flugplanShip(state, fp)!;
-  const sucht = suchtKaeufer(state, fp);
-  const key = [fp.ship, fp.ware, fp.von, fp.nach.length > 0, sucht, ui.sector, fp.feld, ebene.offsetHeight > 0, Math.round(frei.oben / 40), Math.round(frei.unten / 40)].join('|');
+  const schritt = schrittVon(state, fp);
+  // Beim Aussuchen der Ware wird die Karte nicht gebraucht
+  if (schritt === 'ware' || schritt === 'schiff') return;
+  const key = [schritt, fp.ship, fp.ware, fp.von, schritt === 'fertig' ? fp.nach.join() : '', ui.sector, fp.feld, ebene.offsetHeight > 0, Math.round(frei.oben / 40), Math.round(frei.unten / 40)].join('|');
   if (key === blick) return;
   blick = key;
   const k = c.hudScale(), oben = frei.oben + 58 * k, unten = cam.h - frei.unten + 56 * k;
@@ -186,10 +235,7 @@ function stelleKamera(): void {
     return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, zoom: Math.min(fit * 2.2, breit / Math.max(8, x1 - x0), hoch / Math.max(8, z1 - z0)) };
   };
   const mit = liste.filter((q) => q.art !== 'ort' && q.art !== 'tor'), alle = mit.length ? mit : liste.filter((q) => q.art === 'ort');
-  let p = passe(alle);
-  // Steht die Strecke fest und passt nicht alles gut lesbar ins Bild, zeigt die Karte nur die Strecke (außer es wird noch ein Käufer gesucht)
-  const strecke = mit.filter((q) => q.gewaehlt);
-  if (strecke.length && !sucht && p.zoom < fit * 0.95) { const q = passe(strecke); if (q.zoom > p.zoom) p = { ...q, zoom: Math.min(q.zoom, fit * 1.5) }; }
+  const p = passe(alle);
   cam.followPos = null;
   cam.flyTo(p.x + (cam.w - frei.rechts) / 2 / p.zoom, p.z + (unten - oben) / 2 / p.zoom, p.zoom);
 }

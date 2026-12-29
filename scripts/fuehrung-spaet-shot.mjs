@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
 import { distUrl } from './serve.mjs';
 
-const out = process.argv[2] ?? '.', width = Number(process.argv[3] ?? 412), height = Number(process.argv[4] ?? 870), von = process.argv[5] ?? 'metals', bis = process.argv[6] ?? 'license';
+const out = process.argv[2] ?? '.', width = Number(process.argv[3] ?? 412), height = Number(process.argv[4] ?? 758), von = process.argv[5] ?? 'metals', bis = process.argv[6] ?? 'license';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });

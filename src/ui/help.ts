@@ -59,8 +59,9 @@ export const HELP: HelpTopic[] = [
   {
     id: 'trade', title: 'Flugplan und Transporter', icon: 'trader', short: 'Waren fliegen, Lieferreihenfolge',
     body: [
-      p('Mit dem <b>Flugplan</b> sagst du einem Schiff in einem Satz, was es tun soll: Welche Ware, von wo, wohin, einmal oder immer wieder. Tippe dafür das Schiff auf der Karte an oder öffne es in der Flotte. Auf der Karte stehen dann an den Stationen Schilder mit den Preisen. Grün heißt: Dort wird eingekauft. Gelb heißt: Dort wird verkauft.'),
-      p('Bei „immer wieder“ kannst du bis zu drei Käufer eintragen. Das Schiff fliegt dann jedes Mal zu dem, der gerade am meisten zahlt. Bleibt zu wenig Gewinn übrig, macht es Pause.'),
+      p('Mit dem <b>Flugplan</b> sagst du einem Schiff in einem Satz, was es tun soll: Welche Ware, von wo, wohin, einmal oder immer wieder. Tippe dafür das Schiff auf der Karte an oder öffne es in der Flotte. Auf der Karte stehen dann an den Stationen Schilder mit den Preisen. Grün heißt: Dort wird eingekauft. Gelb heißt: Dort wird verkauft. Ist es an einer Stelle zu eng, siehst du statt des Schilds einen Punkt. Tippe ihn an, dann klappt das Schild auf.'),
+      p('Die <b>Waren</b> kannst du ordnen: nach Gewinn je Minute, nach Gewinn je Fahrt, nach Nähe, von A bis Z oder nach Art. „Nähe“ zeigt zuerst, womit du etwas verdienst, ohne den Sektor zu verlassen. Beim Aussuchen der <b>Orte</b> schaltest du oben zwischen Karte und Liste um. In der Liste steht bei jedem Ort der Preis, wie lange der Flug dauert, wie voll das Lager ist und was dir am Ende übrig bleibt.'),
+      p('Bei „immer wieder“ kannst du über „Weiterer Käufer“ bis zu drei Käufer eintragen. Das Schiff fliegt dann jedes Mal zu dem, der gerade am meisten zahlt. Bleibt zu wenig Gewinn übrig, macht es Pause.'),
       p('Ein Transporter kann auch <b>für eine deiner Stationen arbeiten</b>. Dann holt er, was ihr fehlt, und verkauft, was sie übrig hat.'),
       ul([
         '<b>Lieferreihenfolge:</b> Je Station legst du fest, welche eigenen Stationen Überschüsse zuerst bekommen (Prio 1, 2, …). Nimmt eine Station weniger als eine halbe Ladung ab, geht es eine Stufe tiefer; zuletzt wird zum besten Preis verkauft.',

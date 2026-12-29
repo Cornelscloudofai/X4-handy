@@ -46,7 +46,7 @@ const muede = (s: GameState): Ship | undefined => s.ships.find((x) => x.route &&
 const lohn = (s: GameState): void => { claimMission(s); };
 
 /** Im Laderaum liegt noch etwas, das niemandem versprochen ist: erst verkaufen */
-const restladung = (fp: FlugplanUI): Bitte => fp.nach.length
+const restladung = (fp: FlugplanUI): Bitte => fp.nach.length && !fp.suche
   ? { wer: 'vesh', text: 'Gut, dann flieg das erst mal weg.', ziel: '#flugplan .fp-los' }
   : { wer: 'vesh', text: 'Da liegt noch was im Laderaum. Tipp an, wer es haben soll, dann hast du wieder Platz.' };
 
@@ -55,7 +55,7 @@ function beimPlanen(s: GameState, fp: FlugplanUI, ware: string): Bitte {
   const sec = 'zhin', w = fp.ware;
   if (!w) return { wer: 'vesh', text: 'Als Erstes sagst du, was du bringen willst. Ich würde die Energiezellen nehmen.', ziel: `#flugplan .fk[data-ware="${ware}"]` };
   if (fp.ladung) return restladung(fp);
-  if (!fp.von) {
+  if (!fp.von || fp.suche === 'von') {
     const spruch: Record<string, string> = {
       energycells: 'Genau. Jetzt schau mal auf die Karte. Da steht bei jeder Station, was die Zellen dort kosten. Einkaufen willst du natürlich da, wo es am billigsten ist.',
       claytronics: 'Kannst du machen. Aber die ist so teuer, dass du für dein ganzes Geld nur ein paar Stück bekommst. Der Rest vom Laderaum bleibt dann leer.',
@@ -64,9 +64,10 @@ function beimPlanen(s: GameState, fp: FlugplanUI, ware: string): Bitte {
     return { wer: 'vesh', text: spruch[w] ?? `${WARES[w].name}, na gut. Schau auf die Karte, wo du sie am billigsten bekommst.` };
   }
   if (!fp.nach.length) return { wer: 'vesh', text: `Gut, du kaufst also ${vom(s, fp.von, sec)}. Und jetzt andersherum: Wer zahlt dir am meisten dafür? Tipp auf ein gelbes Schild.` };
+  if (fp.suche) return { wer: 'vesh', text: 'Schau mal, wer sonst noch was haben will, und tipp auf das Schild, das dir besser gefällt.' };
   const r = rechnungVon(s, fp);
-  if (!r || r.n < 1) return { wer: 'vesh', text: 'Das geht so nicht auf. Such dir noch mal einen anderen Käufer aus.' };
-  if (r.gewinn <= 0) return { wer: 'vesh', text: 'Moment, da würdest du ja draufzahlen. Such dir lieber einen anderen Käufer, tipp einfach auf ein anderes Schild.' };
+  if (!r || r.n < 1) return { wer: 'vesh', text: 'Das geht so nicht auf. Such dir noch mal einen anderen Käufer aus.', ziel: '#flugplan .fp-neben[data-k="nach"]' };
+  if (r.gewinn <= 0) return { wer: 'vesh', text: 'Moment, da würdest du ja draufzahlen. Such dir lieber einen anderen Käufer.', ziel: '#flugplan .fp-neben[data-k="nach"]' };
   if (gleichPause(fp, r) != null) return { wer: 'vesh', text: `Da bleibt dir aber wenig übrig, nur ${cr(r.gewinn)} Credits. Damit würde sie gleich wieder Pause machen. Nimm lieber einen anderen Käufer oder eine andere Ware.` };
   return { wer: 'vesh', text: `Das sieht gut aus. Du zahlst ${cr(r.kosten)} und bekommst ${cr(r.erloes)}, da bleiben dir ${cr(r.gewinn)} Credits. Dann flieg mal los.`, ziel: '#flugplan .fp-los' };
 }
@@ -121,8 +122,8 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
       {
         id: 'z2-immer', oeffnet: ['oft'], bis: (q) => q.ships.some((x) => x.route),
         bitte: (q, l) => !l.fp ? { wer: 'vesh', text: 'Weißt du was, lass das Schiff doch von allein hin und her fliegen. Dann hast du den Kopf frei. Tipp es noch mal an.', schiff: a.id }
-          : l.fp.ware && l.fp.nach.length && !l.fp.oft ? { wer: 'vesh', text: 'Im Satz steht noch „einmal“. Tipp mal auf das Wort.', ziel: '#flugplan .fw[data-k="oft"]' }
-            : l.fp.ware && l.fp.nach.length ? { wer: 'vesh', text: 'Siehst du, jetzt steht da „immer wieder“. Dann flieg mal los.', ziel: '#flugplan .fp-los' }
+          : l.fp.ware && l.fp.nach.length && !l.fp.suche && !l.fp.oft ? { wer: 'vesh', text: 'Im Satz steht noch „einmal“. Tipp mal auf das Wort.', ziel: '#flugplan .fw[data-k="oft"]' }
+            : l.fp.ware && l.fp.nach.length && !l.fp.suche ? { wer: 'vesh', text: 'Siehst du, jetzt steht da „immer wieder“. Dann flieg mal los.', ziel: '#flugplan .fp-los' }
               : beimPlanen(q, l.fp, 'energycells'),
       },
       {
@@ -160,7 +161,7 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
       {
         id: 'z3-claytronik', rede: (q) => (tut(b) ? [] : [
           nim(`Da gibt es ja Claytronik! Die kostet über ${cr(Math.floor(marketPrice(q, 'zhin', 'claytronics') / 100) * 100)} Credits, und zwar ein Stück! Wenn wir die fliegen, sind wir doch reich.`),
-          vesh('Dann schau mal auf die Zahl darunter, was dir davon übrig bleibt. Für dein ganzes Geld bekommst du nur ein paar Stück, und der Laderaum bleibt fast leer.'),
+          vesh('Dann schau mal auf die Zahl daneben, was dir davon übrig bleibt. Für dein ganzes Geld bekommst du nur ein paar Stück, und der Laderaum bleibt fast leer.'),
           nim('Und warum kauft das dann überhaupt jemand?'),
           vesh('Weil man ohne Claytronik keine Station bauen kann. Dafür brauchst du sie irgendwann auch noch. Heute würde ich etwas anderes nehmen.'),
         ]),
@@ -187,7 +188,7 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
           if (tut(b) && !b.routeNote?.includes('pausiert')) return null;
           if (!f) return { wer: 'vesh', text: `${b.name} steht gerade nur herum, weil dabei zu wenig übrig bleibt. Gib ihr mal eine andere Ware.`, ziel: l.panel === 'fleet' ? `#panel :is([data-act="fp-auf"], .tap)[data-id="${b.id}"]` : '#nav [data-tab="fleet"]' };
           if (f.ladung) return restladung(f);
-          if (!f.ware) return { wer: 'vesh', text: 'Unter jeder Ware steht, was dir gerade davon übrig bleibt. Nimm eine mit einer großen Zahl.' };
+          if (!f.ware) return { wer: 'vesh', text: 'Neben jeder Ware steht, was dir gerade davon übrig bleibt. Nimm eine mit einer großen Zahl.' };
           const r = rechnungVon(q, f);
           return r && (r.gewinn <= 0 || gleichPause(f, r) != null)
             ? { wer: 'vesh', text: `Damit bleibt dir zu wenig übrig. Tipp im Satz auf „${WARES[f.ware].name}“, dann kannst du etwas anderes aussuchen.`, ziel: '#flugplan .fw[data-k="ware"]' } : null;
@@ -230,8 +231,9 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
         if (!l.fp) return { wer: 'vesh', text: `Mach mal den Flugplan von ${x.name} auf.${l.panel && l.panel !== 'fleet' && l.panel !== 'ship' ? ' Du findest sie in der Flotte.' : ''}`,
           ziel: l.panel === 'fleet' ? `#panel :is([data-act="fp-auf"], .tap)[data-id="${x.id}"]` : l.panel === 'ship' ? '#panel [data-act="fp-auf"]' : l.panel ? '#nav [data-tab="fleet"]' : undefined, schiff: l.panel ? undefined : x.id };
         if (l.fp.ladung) return restladung(l.fp);
-        if (!l.fp.oft) return { wer: 'vesh', text: 'Mehrere Käufer gehen nur, wenn da „immer wieder“ steht.', ziel: '#flugplan .fw[data-k="oft"]' };
+        if (!l.fp.oft && !l.fp.suche) return { wer: 'vesh', text: 'Mehrere Käufer gehen nur, wenn da „immer wieder“ steht.', ziel: '#flugplan .fw[data-k="oft"]' };
         if (!l.fp.von || !l.fp.nach.length) return null;
+        if (l.fp.nach.length < 2 && !l.fp.dazu) return { wer: 'vesh', text: 'Drück mal auf „Weiterer Käufer“. Dann siehst du auf der Karte, wer sonst noch was haben will.', ziel: '#flugplan [data-act="fp-dazu"]' };
         if (l.fp.nach.length < 2) return { wer: 'vesh', text: 'Jetzt tipp noch ein zweites gelbes Schild an. Der kleine Balken zeigt dir, wie voll das Lager da ist. Je leerer, desto besser zahlen sie.' };
         return { wer: 'vesh', text: 'Genau so. Dann drück noch auf Losfliegen.', ziel: '#flugplan .fp-los' };
       },
@@ -303,7 +305,8 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
         id: 'z6-plan', bis: (q) => missionComplete(q) || auftrag()?.status === 'active',
         bitte: (q, l) => {
           const c = auftrag() ?? saeAuftrag(q);
-          if (l.fp?.auftrag === c.id) return { wer: 'vesh', text: 'Wohin es geht, steht hier schon fest. Schau nach, wo die Hüllenteile gerade am billigsten sind, und dann los.' };
+          if (l.fp?.auftrag === c.id) return !l.fp.von || l.fp.suche ? { wer: 'vesh', text: 'Wohin es geht, steht hier schon fest. Schau nach, wo die Hüllenteile gerade am billigsten sind.' }
+            : { wer: 'vesh', text: 'Gut, dann nimm den Auftrag an und flieg los. Sae wartet drauf.', ziel: '#flugplan .fp-los' };
           if (l.fp) return null;
           return l.panel === 'missions' ? { wer: 'vesh', text: 'Das hier ist der von Sae. Tipp auf Flugplan.', ziel: `#panel [data-act="fp-auf"][data-auftrag="${c.id}"]` } : { wer: 'vesh', text: 'Schau mal unter Aufträge.', ziel: '#nav [data-tab="missions"]' };
         },
@@ -498,7 +501,7 @@ const bauSchritte = (s: GameState): Schritt[] => {
       // einmal zeigen, wo das steht – danach weiß man, wie man baut
       id: 'bau-flug', bis: (q) => missionComplete(q) || q.ships.some((x) => [x.job, x.route, ...(x.orders ?? [])].some((o) => o?.to.kind === 'station')),
       bitte: (q, l) => {
-        if (l.fp && !l.fp.ware) return { wer: 'vesh', text: 'Ganz vorne steht, was für die Halle fehlt. Tipp einfach eins davon an.', ziel: '#flugplan .fk.bau' };
+        if (l.fp && !l.fp.ware) return { wer: 'vesh', text: 'Ganz oben steht, was für die Halle fehlt. Tipp einfach eins davon an.', ziel: '#flugplan .fk.bau' };
         if (l.fp?.nach.some((o) => o.startsWith('st:'))) {
           const r = rechnungVon(q, l.fp);
           return r?.grenze === 'geld' && r.n < 1 ? { wer: 'vesh', text: 'Dafür reicht dein Geld gerade nicht. Lass erst mal alle Schiffe noch ein paar Ladungen fliegen, das Material läuft dir ja nicht weg.' } : null;
@@ -533,7 +536,7 @@ const FRAGEN: Record<string, Zeile[]> = {
   'z-erste': [vesh('Du kaufst irgendwo ein, wo viel davon herumliegt, und verkaufst da, wo es fehlt. Das ist eigentlich schon alles.')],
   'z-immer': [vesh('Mach den Flugplan von der Tuatara auf und tipp auf das Wort „einmal“.')],
   'z-zwei': [vesh('Such dir eine Ware aus, bei der eine große Zahl steht. Die ist das, was für dich übrig bleibt.'), vesh('Die Metallhütte macht die Hüllenteile selber, und Sae braucht sie in der Werft. Das würde ich mal ausprobieren.')],
-  'z-voll': [vesh('Schau dir im Flugplan an, wer sonst noch Energiezellen haben will. Da hängt an jeder Station ein Schild.'), vesh('Du kannst einfach ein zweites gelbes Schild antippen, wenn der Flugplan offen ist.')],
+  'z-voll': [vesh('Im Flugplan steht jetzt unten „Weiterer Käufer“. Wenn du da draufdrückst, zeigt dir die Karte, wer sonst noch was davon haben will.'), vesh('Schau dabei auf die kleinen Balken an den Schildern. Wo das Lager leer ist, zahlen sie am besten.')],
   'z-huette': [vesh('Unter Handel stehen die Warenketten. Bei der Hütte ist gelb umrandet, was fehlt.'), vesh('Graphen gibt es beim Handelsposten. Eine Ladung reicht schon, damit die Öfen wieder angehen.')],
   'z-auftrag': [vesh('Geh auf Aufträge, da steht der von Sae. Die Hütte verkauft die Hüllenteile am billigsten.')],
   'z-allein': [nim('Vesh hat gesagt, wir sollen nachsehen, wem was fehlt. Unter Handel steht oben, was gerade am meisten bringt!'), nim('Wenn ein Schiff Pause macht, müssen wir ihm eine andere Ware geben. Das hat Vesh auch immer so gemacht.')],

@@ -3,23 +3,24 @@
 // Stationen. Er ersetzt die früheren Fenster für Kauf, Verkauf, Route, Lieferauftrag, Laderaum und Sektorbefehl.
 import { SECTOR_MAP, gatesOf } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
-import { UNTRADED_WARES, WARES } from '../data/wares';
+import { WARES } from '../data/wares';
 import type { Flugplan } from '../engine/actions';
-import { buildMissing, hasDockFor } from '../engine/economy';
-import { incoming } from '../engine/logistics';
-import { abnehmer, auftragVon, ausblick, besterWeg, felder, fuellung, geschaefte, istEigen, minenKaeufer, ortPlatz, ortZiel, quellen, rechne, rechneMiner, zielOrt, type Fahrt, type Geschaeft, type Ort, type Rechnung, type Stelle } from '../engine/fahrt';
+import { abnehmer, auftragVon, ausblick, besterWeg, felder, fuellung, istEigen, minenKaeufer, ortPlatz, ortZiel, quellen, rechne, rechneMiner, zielOrt, type Fahrt, type Ort, type Rechnung, type Stelle } from '../engine/fahrt';
 import { expectedCargo } from '../engine/fleet';
 import { knownSectors, stationById } from '../engine/logistics';
 import type { GameState, Ship } from '../engine/types';
 import { classSpriteUrl } from '../render/shipArt';
 import { esc } from './dom';
-import { fmtCr, fmtDur, fmtInt } from './format';
+import { fmtDur, fmtInt } from './format';
 import { icon } from './icons';
 import { der, gross, kurz, vom, zum } from './orte';
 import { wenFragen } from './fuehrung';
 import { offen } from '../engine/guide';
 import type { UIState } from './uistate';
-import { wareIcon } from './wareIcons';
+import { act, angeboteFuer, ansicht, cr, feldLeiste, feldListe, minenAngeboteFuer, ortListe, plus, sektorLeiste, warenListe } from './flugplanListen';
+import { SEITEN, verteile, type Platz, type Schildmass } from './schildPlatz';
+
+export { fliegtSchon, gebraucht, geschaefteFuer } from './flugplanListen';
 
 export interface FlugplanUI {
   ship: string;
@@ -41,7 +42,27 @@ export interface FlugplanUI {
   mehr?: boolean;
   /** Liste der Schiffe offen */
   wahl?: boolean;
+  /** Der Plan ist fertig, aber dieser Ort wird gerade noch einmal ausgesucht; der bisherige gilt, bis ein anderer angetippt ist */
+  suche?: 'von' | 'nach';
+  /** Der nächste Käufer kommt zu den bisherigen dazu, statt sie zu ersetzen */
+  dazu?: boolean;
+  /** Schild, das nur als Punkt zu sehen war und angetippt wurde: steht jetzt ausgeschrieben da */
+  zeig?: Ort;
+  /** Was vor dem Wechsel der Ware im Plan stand (für „Zurück“) */
+  vorher?: Pick<FlugplanUI, 'ware' | 'von' | 'nach' | 'menge' | 'feld' | 'oft'>;
 }
+
+/** Was gerade zu tun ist. Danach richtet sich, wie viel Platz Karte und Plan bekommen und welche Schilder zu sehen sind */
+export type PlanSchritt = 'schiff' | 'ware' | 'feld' | 'von' | 'nach' | 'fertig';
+export function schrittVon(state: GameState, fp: FlugplanUI): PlanSchritt {
+  const s = flugplanShip(state, fp);
+  if (fp.wahl) return 'schiff';
+  if (s && istMiner(s)) return !fp.ware || !fp.feld ? 'feld' : fp.suche === 'nach' ? 'nach' : 'fertig';
+  if (!fp.ware) return 'ware';
+  if (!fp.ladung && (!fp.von || fp.suche === 'von')) return 'von';
+  return !fp.nach.length || fp.suche === 'nach' ? 'nach' : 'fertig';
+}
+export const suchtOrt = (p: PlanSchritt): boolean => p === 'von' || p === 'nach' || p === 'feld';
 
 /** Aussehen: „klar“ (feine Linien auf Glas) oder „bord“ (alter Bordrechner mit Leuchtschrift) */
 export type FlugplanStil = 'klar' | 'bord';
@@ -52,11 +73,6 @@ export function setFlugplanStil(s: FlugplanStil): void {
   stil = s;
   try { globalThis.localStorage?.setItem(STIL_KEY, s); } catch { /* Speicher nicht verfügbar */ }
 }
-
-const act = (a: string, data: Record<string, string | number> = {}) =>
-  `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
-const cr = (n: number): string => `${n < 0 ? '−' : ''}${fmtInt(Math.abs(n))} Cr`;
-const plus = (n: number): string => (n > 0 ? '+' : '') + cr(n);
 
 export const flugplanShip = (state: GameState, fp: FlugplanUI): Ship | undefined => state.ships.find((s) => s.id === fp.ship);
 export const istMiner = (s: Ship): boolean => SHIP_MAP[s.cls].role === 'miner';
@@ -103,7 +119,7 @@ export function ergaenze(state: GameState, fp: FlugplanUI): void {
     const q = quellen(state, s, fp.ware);
     if (fp.von && !q.some((x) => x.ort === fp.von) && s.route?.ware !== fp.ware) fp.von = null;
     if (!fp.von && q.length === 1) fp.von = q[0].ort;
-    if (!fp.von && (schlaegtVor(state) || c)) fp.von = besterWeg(state, s, fp.ware, null, fp.nach[0] ?? null, fp.auftrag)?.von ?? null;
+    if (!fp.von && schlaegtVor(state)) fp.von = besterWeg(state, s, fp.ware, null, fp.nach[0] ?? null, fp.auftrag)?.von ?? null;
     if (!fp.von) { if (!c) fp.nach = []; return; }
   }
   if (c) return;
@@ -113,60 +129,62 @@ export function ergaenze(state: GameState, fp: FlugplanUI): void {
   if (!fp.nach.length && schlaegtVor(state)) { const b = fp.ladung ? v.find((x) => !x.eigen)?.ort : besterWeg(state, s, fp.ware, fp.von, null)?.nach; if (b) fp.nach = [b]; }
 }
 
-/** Tippen auf ein Schild oder eine Station, solange der Plan offen ist */
+/** Lassen sich noch Käufer dazunehmen? Bis zu drei; das Schiff fliegt dann zu dem, der gerade am meisten zahlt */
+export function darfDazu(state: GameState, fp: FlugplanUI): boolean {
+  const s = flugplanShip(state, fp);
+  return !!s && !istMiner(s) && !!fp.ware && fp.oft && fp.auftrag == null && !fp.ladung && offen(state, 'kaeufer') && fp.nach.length > 0 && fp.nach.length < 3 && !fp.nach.some(istEigen)
+    && abnehmer(state, s, fp.ware, fp.von).some((x) => !x.eigen && !fp.nach.includes(x.ort));
+}
+
+/** Tippen auf ein Schild, eine Zeile der Liste oder eine Station, solange der Plan offen ist */
 export function tippOrt(state: GameState, ui: UIState, fp: FlugplanUI, ort: string): boolean {
   const s = flugplanShip(state, fp);
   if (!s) return false;
+  const schritt = schrittVon(state, fp), gewaehlt = (): true => { fp.suche = undefined; fp.dazu = undefined; fp.zeig = undefined; return true; };
   if (ort.startsWith('feld:')) {
+    if (schritt === 'fertig') { Object.assign(fp, { vorher: merke(fp), ware: null, feld: null, nach: [] }); return true; }
     const f = felder(state, s).find((x) => x.id === ort.slice(5));
     if (!f || !f.frei) return false;
     fp.ware = f.ware; fp.feld = f.sector; fp.nach = [];
-    return true;
+    return gewaehlt();
   }
   if (ort.startsWith('tor:')) { ui.sector = ort.slice(4); return true; }
   if (!fp.ware) return false;
+  // Fertiger Plan: Ein Tipp auf eins der beiden Schilder heißt „das möchte ich ändern“
+  if (schritt === 'fertig') {
+    if (ort === fp.von && quellen(state, s, fp.ware).length > 1) { fp.suche = 'von'; return true; }
+    if (fp.nach.includes(ort) && fp.auftrag == null) { fp.suche = 'nach'; return true; }
+    return false;
+  }
   if (istMiner(s)) {
     if (!fp.feld || !minenKaeufer(state, s, fp.feld, fp.ware).some((x) => x.ort === ort)) return false;
-    fp.nach = fp.nach[0] === ort ? [] : [ort];
-    return true;
+    fp.nach = [ort];
+    return gewaehlt();
   }
-  const q = fp.ladung ? [] : quellen(state, s, fp.ware);
-  if (!fp.ladung && !fp.von) {
-    if (!q.some((x) => x.ort === ort)) return false;
+  if (schritt === 'von') {
+    if (!quellen(state, s, fp.ware).some((x) => x.ort === ort)) return false;
     fp.von = ort;
+    if (fp.auftrag == null) { const v = abnehmer(state, s, fp.ware, ort); fp.nach = fp.nach.filter((o) => v.some((x) => x.ort === o)); }
     ergaenze(state, fp);
-    return true;
+    return gewaehlt();
   }
-  if (ort === fp.von) {
-    if (q.length < 2) return false;
-    fp.von = null;
-    if (fp.auftrag == null) fp.nach = [];
-    return true;
-  }
-  // Beim Lieferauftrag steht der Abnehmer fest, angetippt wird ein anderer Verkäufer
-  if (fp.auftrag != null) { if (!q.some((x) => x.ort === ort)) return false; fp.von = ort; return true; }
   const v = abnehmer(state, s, fp.ware, fp.von).find((x) => x.ort === ort);
-  if (!v) return false;
-  if (fp.nach.includes(ort)) { if (fp.nach.length > 1) fp.nach = fp.nach.filter((o) => o !== ort); return true; }
-  // „Immer wieder“: bis zu drei Käufer, verkauft wird an den, der gerade am meisten zahlt
-  if (fp.oft && offen(state, 'kaeufer') && !v.eigen && fp.nach.length && fp.nach.length < 3 && !fp.nach.some(istEigen)) fp.nach = [...fp.nach, ort];
-  else fp.nach = [ort];
-  return true;
+  if (!v) { if (ort !== fp.von || quellen(state, s, fp.ware).length < 2) return false; fp.suche = 'von'; return true; }
+  // Noch einmal angetippt: von mehreren Käufern fällt dieser weg, der einzige bleibt
+  if (fp.nach.includes(ort)) { if (fp.nach.length > 1) fp.nach = fp.nach.filter((o) => o !== ort); return gewaehlt(); }
+  if (fp.dazu || (fp.nach.length > 1 && !v.eigen)) {
+    if (v.eigen || !darfDazu(state, fp)) return false;
+    fp.nach = [...fp.nach, ort];
+  } else fp.nach = [ort];
+  return gewaehlt();
 }
+export const merke = (fp: FlugplanUI): FlugplanUI['vorher'] => ({ ware: fp.ware, von: fp.von, nach: [...fp.nach], menge: fp.menge, feld: fp.feld, oft: fp.oft });
 
-const fahrtVon = (fp: FlugplanUI): Fahrt => ({ ware: fp.ware!, von: fp.von, nach: fp.nach, auftrag: fp.auftrag, ladung: fp.ladung, menge: fp.oft ? undefined : fp.menge, oft: fp.oft });
+export const fahrtVon = (fp: FlugplanUI): Fahrt => ({ ware: fp.ware!, von: fp.von, nach: fp.nach, auftrag: fp.auftrag, ladung: fp.ladung, menge: fp.oft ? undefined : fp.menge, oft: fp.oft });
 export const planVon = (fp: FlugplanUI): Flugplan => ({ ware: fp.ware!, von: fp.von ? ortZiel(fp.von) : null, nach: fp.nach.map(ortZiel), oft: fp.oft, pct: fp.pct, low: fp.low, menge: fp.menge, auftrag: fp.auftrag, ladung: fp.ladung });
 export function rechnungVon(state: GameState, fp: FlugplanUI): Rechnung | null {
   const s = flugplanShip(state, fp);
   return s && fp.ware && !istMiner(s) && fp.nach.length && (fp.von || fp.ladung) ? rechne(state, s, fahrtVon(fp)) : null;
-}
-
-/** Soll die Karte trotz fertiger Strecke alle Käufer zeigen? Ja, wenn sich die Strecke nicht (mehr) lohnt oder Vesh gerade um einen zweiten Käufer bittet */
-export function suchtKaeufer(state: GameState, fp: FlugplanUI): boolean {
-  if (fp.auftrag != null || !fp.nach.length || fp.nach.some(istEigen)) return false;
-  if (state.guide && state.story.id === 'z-voll' && fp.oft && fp.nach.length < 2) return true;
-  const r = rechnungVon(state, fp);
-  return !!r && (r.gewinn <= 0 || gleichPause(fp, r) != null);
 }
 
 /** Bliebe von einer „immer wieder“-Strecke schon jetzt weniger übrig als verlangt? Dann stünde das Schiff gleich wieder */
@@ -218,70 +236,26 @@ function wort(k: string, text: string | null, leer: string, jetzt: boolean, art 
   return `<span role="button" tabindex="0" class="fw ${text ? art : 'leer'} ${jetzt ? 'jetzt' : ''}" ${act('fp-wort', { k })}>${esc(text ?? leer)}</span>`;
 }
 
-function satz(state: GameState, fp: FlugplanUI, s: Ship): string {
+function satz(state: GameState, fp: FlugplanUI, s: Ship, schritt: PlanSchritt): string {
   const sec = s.sector;
   if (istMiner(s)) {
     const f = fp.ware && fp.feld ? `${WARES[fp.ware].name} in ${SECTOR_MAP[fp.feld].name}` : null;
     return `Baut ${wort('ware', f, 'welchen Rohstoff?', !f, 'k')} ab und bringt es ${wort('nach', !f ? null : fp.nach[0] ? zum(state, fp.nach[0], fp.feld!) : 'dem besten Käufer', 'wohin?', false, 'v')}.`;
   }
-  const w = fp.ware ? WARES[fp.ware].name : null;
+  const w = fp.ware ? WARES[fp.ware].name : null, sucht = suchtOrt(schritt);
   const ziele = fp.nach.map((o) => zum(state, o, sec)).join(' oder ');
-  const kopf = fp.ladung ? `Bringt die Ladung, <b>${fmtInt(fp.menge ?? 0)} ${esc(w ?? '')}</b>,` : `Bringt ${wort('ware', w, 'welche Ware?', !w)} ${wort('von', fp.von && vom(state, fp.von, sec), 'von wo?', !!w && !fp.von, 'k')}`;
-  let t = `${kopf} ${wort('nach', ziele || null, 'wohin?', !!w && (!!fp.von || !!fp.ladung) && !ziele, 'v')}`;
+  const kopf = fp.ladung ? `Bringt die Ladung, <b>${fmtInt(fp.menge ?? 0)} ${esc(w ?? '')}</b>,` : `Bringt ${wort('ware', w, 'welche Ware?', !w)} ${wort('von', fp.von && vom(state, fp.von, sec), 'von wo?', schritt === 'von', 'k')}`;
+  let t = `${kopf} ${wort('nach', ziele || null, 'wohin?', schritt === 'nach', 'v')}`;
+  // Beim Aussuchen eines Orts zählt nur dieser Teil, der Rest des Satzes macht der Karte Platz
+  if (sucht) return t + '.';
   if (fp.auftrag == null && !fp.ladung && offen(state, 'oft')) {
     t += `, ${wort('oft', fp.oft ? 'immer wieder' : 'einmal', '', false, 'o')}`;
-    if (fp.oft && !fp.nach.some(istEigen) && !(fp.von && istEigen(fp.von))) t += `, solange ${wort('pct', `${fp.pct} %`, '', false, 'o')} Gewinn übrig bleiben`;
+    if (schritt === 'fertig' && fp.oft && !fp.nach.some(istEigen) && !(fp.von && istEigen(fp.von))) t += `, solange ${wort('pct', `${fp.pct}\u00a0%`, '', false, 'o')} Gewinn übrig bleiben`;
   }
   return t + '.';
 }
 
 // ---------- Teile des Bildschirms ----------
-
-let merk: { t: number; key: string; list: Geschaeft[] } = { t: 0, key: '', list: [] };
-/** Gute Geschäfte für dieses Schiff, höchstens alle 3 Sekunden neu gerechnet */
-export function geschaefteFuer(state: GameState, s: Ship, oft = offen(state, 'oft')): Geschaeft[] {
-  const now = performance.now(), key = s.id + ':' + state.seed + ':' + oft + ':' + Math.round(state.credits / 5000);
-  if (merk.key !== key || now - merk.t > 3000) merk = { t: now, key, list: geschaefte(state, s, oft) };
-  return merk.list;
-}
-
-/** Eingereihte, noch nicht begonnene Fahrten mit dieser Ware zu einer eigenen Station */
-const bestellt = (state: GameState, st: string, ware: string): number => state.ships.reduce((n, x) => n + (x.orders ?? []).reduce((m, o) => m + (o.ware === ware && o.to.kind === 'station' && o.to.id === st ? o.amount : 0), 0), 0);
-
-/** Baumaterial, das eigene Stationen noch brauchen und das dieses Schiff tragen kann */
-export function gebraucht(state: GameState, s: Ship): { ware: string; st: string; name: string; n: number }[] {
-  const c = SHIP_MAP[s.cls];
-  return state.stations.filter((st) => hasDockFor(st, c.size)).flatMap((st) => Object.entries(buildMissing(st))
-    .map(([ware, n]) => ({ ware, st: st.id, name: st.name, n: Math.ceil(n - incoming(state, st.id, ware) - bestellt(state, st.id, ware)) }))
-    // was schon unterwegs ist, muss niemand noch einmal holen
-    .filter((x) => x.n >= 1 && WARES[x.ware].storage === c.storage));
-}
-
-function kachel(ware: string, unten: string, data: Record<string, string>, cls = ''): string {
-  return `<button class="fk ${cls}" data-key="${esc(ware)}${data.st ?? ''}" ${act('fp-ware', { ware, ...data })}><i style="color:${WARES[ware].color}">${wareIcon(ware, 26)}</i><span>${esc(WARES[ware].name)}</span>${unten}</button>`;
-}
-
-/** Fliegt ein anderes eigenes Schiff diese Ware schon dauerhaft? Zwei auf derselben Strecke füllen das Lager doppelt so schnell */
-export const fliegtSchon = (state: GameState, s: Ship, ware: string): boolean => state.ships.some((x) => x.id !== s.id && (x.route?.ware === ware || (x.sectorOrder?.kind === 'trade' && x.sectorOrder.ware === ware)));
-
-function warenWahl(state: GameState, fp: FlugplanUI, s: Ship): string {
-  if (istMiner(s)) {
-    const best = [...new Map(felder(state, s).filter((f) => f.frei).map((f) => [f.sector + f.ware, f])).values()]
-      .map((f) => ({ f, r: rechneMiner(state, s, f.sector, f.ware, null) })).sort((a, b) => (b.r ? b.r.erloes / b.r.sek : 0) - (a.r ? a.r.erloes / a.r.sek : 0));
-    if (!best.length) return '<p class="fp-hilf">Hier gibt es kein Feld, das dieses Schiff abbauen darf.</p>';
-    return `<p class="fp-hilf">Tippe auf der Karte ein Feld an oder such dir hier etwas aus.</p><div class="fp-waren">${best.map(({ f, r }) => kachel(f.ware, `<b>${r ? plus(r.erloes) : 'kein Käufer'}</b>${r ? `<small>je Ladung, ${fmtDur(r.sek)}</small>` : ''}`, { feld: f.sector })).join('')}</div>`;
-  }
-  const list = geschaefteFuer(state, s, fp.oft), brauch = offen(state, 'stationen') ? gebraucht(state, s) : [];
-  const c = SHIP_MAP[s.cls];
-  const rest = fp.alle ? Object.values(WARES).filter((w) => w.storage === c.storage && !UNTRADED_WARES.has(w.id) && !list.some((g) => g.ware === w.id)).sort((a, b) => a.name.localeCompare(b.name, 'de')) : [];
-  const kacheln = [
-    ...brauch.map((b) => kachel(b.ware, `<b class="b">${fmtInt(b.n)} fehlen</b><small>für ${esc(b.name)}</small>`, { st: b.st }, 'bau')),
-    ...list.map((g) => kachel(g.ware, `<b>${plus(g.r.gewinn)}</b><small>${fliegtSchon(state, s, g.ware) ? 'fliegt schon ein Schiff' : `in ${fmtDur(g.r.sek)}`}</small>`, {})),
-    ...rest.map((w) => kachel(w.id, '<small>gerade kein Gewinn</small>', {}, 'aus')),
-  ];
-  const mehr = !fp.alle && offen(state, 'handel') ? `<button class="fk mehr" data-key="alle" ${act('fp-alle')}>${icon('plus', 20)}<span>Alle Waren</span></button>` : '';
-  return `<p class="fp-hilf">${list.length ? 'Vorn steht, was dir gerade am meisten einbringt.' : 'Gerade ist mit nichts Gewinn zu machen.'}</p><div class="fp-waren ${fp.alle ? 'alle' : ''}">${kacheln.join('')}${mehr}</div>`;
-}
 
 function grenzText(state: GameState, fp: FlugplanUI, s: Ship, r: Rechnung): string {
   const p = gleichPause(fp, r);
@@ -300,11 +274,11 @@ export function wirdZu(state: GameState, ort: Ort, ware: string): string[] {
 }
 
 function kurs(state: GameState, fp: FlugplanUI, s: Ship, r: Rechnung): string {
-  const eigenZiel = istEigen(r.ziel), nEinheit = `${fmtInt(r.n)} Stück`;
-  const von = fp.ladung ? `<div class="fp-halt k"><i></i><b>Im Laderaum</b><span>${nEinheit}</span></div>`
-    : `<div class="fp-halt k"><i></i><b>${esc(kurz(state, fp.von!, s.sector))}</b><span>${nEinheit}</span><em>${r.kosten > 0 ? cr(-r.kosten) : 'eigenes Lager'}</em></div>`;
-  return `<div class="fp-kurs">${von}<div class="fp-strecke"><i></i><span>${fmtDur(r.sek)}</span></div>
-    <div class="fp-halt v"><i></i><b>${esc(kurz(state, r.ziel, s.sector))}</b><span>${nEinheit}</span><em>${eigenZiel ? 'ins eigene Lager' : plus(r.erloes)}</em></div></div>
+  const eigenZiel = istEigen(r.ziel), nEinheit = `<b>${fmtInt(r.n)}</b> Stück`;
+  const von = fp.ladung ? `<div class="fp-halt k"><i></i><b>Im Laderaum</b></div>`
+    : `<div class="fp-halt k"><i></i><b>${esc(kurz(state, fp.von!, s.sector))}</b><em>${r.kosten > 0 ? cr(-r.kosten) : 'eigenes Lager'}</em></div>`;
+  return `<div class="fp-kurs">${von}<div class="fp-strecke"><i></i><span>${nEinheit}</span><span>${fmtDur(r.sek)}</span></div>
+    <div class="fp-halt v"><i></i><b>${esc(kurz(state, r.ziel, s.sector))}</b><em>${eigenZiel ? 'ins eigene Lager' : plus(r.erloes)}</em></div></div>
     ${eigenZiel ? '' : `<div class="fp-rest ${r.gewinn < 0 ? 'minus' : ''}"><span>${r.gewinn < 0 ? 'Du zahlst drauf' : 'Bleibt für dich übrig'}</span><b>${plus(r.gewinn)}</b></div>`}`;
 }
 
@@ -316,16 +290,16 @@ export function ausblickHtml(state: GameState, s: Ship, f: Fahrt, pct: number): 
   if (!n) return `<div class="fp-aus"><p>Das lohnt sich gerade nicht. Das Schiff wartet, bis wieder mehr Gewinn übrig bleibt.</p></div>`;
   const wer = a.ende === 'leer' ? `gibt ${der(state, f.von!, s.sector)} nichts mehr billig ab` : f.nach.length > 1 ? 'haben alle Käufer genug' : `hat ${der(state, f.nach[0], s.sector)} genug`;
   const text = a.ende ? `${n === 1 ? 'Nach der ersten Fahrt' : `Nach etwa ${n} Fahrten`} ${wer}.` : 'Das geht noch lange so weiter.';
-  return `<div class="fp-aus"><div class="fp-balken" aria-hidden="true">${a.gewinne.map((g) => `<i style="--h:${Math.max(4, Math.round((g / top) * 100))}%"></i>`).join('')}</div>
-    <p>So viel bringen die nächsten Fahrten: erst ${cr(a.gewinne[0])}${n > 1 ? `, zuletzt ${cr(a.gewinne[n - 1])}` : ''}. ${text}</p></div>`;
+  return `<div class="fp-aus"><div class="fp-balken" aria-hidden="true">${a.gewinne.map((g) => `<i style="--h:${Math.max(6, Math.round((g / top) * 100))}%"></i>`).join('')}</div>
+    <p>${a.gewinne[n - 1] < a.gewinne[0] * 0.97 ? `Von Fahrt zu Fahrt weniger: zuletzt noch ${cr(a.gewinne[n - 1])}. ` : ''}${text}</p></div>`;
 }
 
 function minerKurs(state: GameState, fp: FlugplanUI, s: Ship): string {
   const r = rechneMiner(state, s, fp.feld!, fp.ware!, fp.nach[0] ?? null);
   if (!r) return '<p class="fp-hilf">Dafür gibt es gerade keinen Käufer.</p>';
   const zu = wirdZu(state, r.ziel, fp.ware!);
-  return `<div class="fp-kurs"><div class="fp-halt k"><i></i><b>${esc(WARES[fp.ware!].name)}feld</b><span>${fmtInt(r.n)} Stück</span><em>kostet nichts</em></div><div class="fp-strecke"><i></i><span>${fmtDur(r.sek)}</span></div>
-    <div class="fp-halt v"><i></i><b>${esc(kurz(state, r.ziel, fp.feld!))}</b><span>${fmtInt(r.n)} Stück</span><em>${istEigen(r.ziel) ? 'ins eigene Lager' : plus(r.erloes)}</em></div></div>
+  return `<div class="fp-kurs"><div class="fp-halt k"><i></i><b>${esc(WARES[fp.ware!].name)}feld</b><em>kostet nichts</em></div><div class="fp-strecke"><i></i><span><b>${fmtInt(r.n)}</b> Stück</span><span>${fmtDur(r.sek)}</span></div>
+    <div class="fp-halt v"><i></i><b>${esc(kurz(state, r.ziel, fp.feld!))}</b><em>${istEigen(r.ziel) ? 'ins eigene Lager' : plus(r.erloes)}</em></div></div>
     ${zu.length ? `<p class="fp-hilf">${gross(der(state, r.ziel, fp.feld!))} macht daraus ${zu.map((w) => esc(WARES[w].name)).join(' und ')}.</p>` : ''}`;
 }
 
@@ -344,7 +318,6 @@ function schiffWahl(state: GameState, s: Ship, ware: string | null): string {
 
 function mehrTeil(state: GameState, fp: FlugplanUI, s: Ship): string {
   if (!offen(state, 'mehr')) return '';
-  if (!fp.mehr) return `<button class="fp-mehr" ${act('fp-mehr')}>Weitere Möglichkeiten</button>`;
   const z: string[] = [];
   const passt = fp.ware && !istMiner(s) ? Math.floor(SHIP_MAP[s.cls].capacity / WARES[fp.ware].volume) : 0;
   if (passt && !fp.oft && !fp.ladung && fp.auftrag == null) z.push(`<label class="fp-menge"><span>Menge: <b>${fmtInt(Math.min(fp.menge ?? passt, passt))}</b> von ${fmtInt(passt)}</span><input type="range" data-change="fp-menge" min="1" max="${passt}" step="1" value="${Math.min(fp.menge ?? passt, passt)}" aria-label="Menge"></label>`);
@@ -356,37 +329,67 @@ function mehrTeil(state: GameState, fp: FlugplanUI, s: Ship): string {
   return `<div class="fp-liste">${z.join('')}</div>`;
 }
 
-export function flugplanHtml(state: GameState, ui: UIState, rat = false): string {
+/** Karte und Liste nebeneinander haben nur quer Platz; hochkant schaltet man um. In den ersten Aufgaben gibt es nur die Karte */
+export const zeigtListe = (state: GameState, schritt: PlanSchritt, quer: boolean): boolean => suchtOrt(schritt) && offen(state, 'handel') && (quer || ansicht.sicht === 'liste');
+
+/** Ort aussuchen: unter der großen Karte nur das Nötigste, oder die Liste */
+function ortWahl(state: GameState, ui: UIState, fp: FlugplanUI, s: Ship, schritt: PlanSchritt, liste: boolean): string {
+  if (schritt === 'feld') {
+    if (!felder(state, s).some((f) => f.frei)) return '<p class="fp-hilf">Hier gibt es kein Feld, das dieses Schiff abbauen darf.</p>';
+    return liste ? feldListe(state, s) : `<p class="fp-hilf">Tippe auf der Karte ein Feld an.</p>${feldLeiste(state, s, ui.sector)}`;
+  }
+  const art = schritt === 'von' ? 'kauf' : 'verkauf', ware = WARES[fp.ware!].name;
+  const l = istMiner(s) ? minenAngeboteFuer(state, s, fp.feld!, fp.ware!)
+    : angeboteFuer(state, s, { ...fahrtVon(fp), ...(schritt === 'von' && fp.auftrag == null ? { nach: [] } : {}) }, art).filter((a) => !fp.dazu || !a.q.eigen);
+  if (!l.length) return `<p class="fp-hilf">${art === 'kauf' ? `Gerade verkauft niemand, den du kennst, ${esc(ware)}.` : 'Gerade nimmt niemand diese Ware.'}</p>${mehrTeil(state, fp, s)}`;
+  const gewaehlt = schritt === 'von' ? (fp.von ? [fp.von] : []) : fp.nach;
+  const beste = istMiner(s) && fp.nach.length ? `<button class="fp-neben" ${act('fp-beste')}>Immer dem besten Käufer bringen</button>` : '';
+  const mehrere = schritt === 'nach' && fp.nach.length > 1;
+  const hilf = mehrere ? `Tippe einen deiner Käufer an, um ihn zu streichen${fp.nach.length < 3 ? ', oder einen neuen, um ihn dazuzunehmen' : '. Mehr als drei gehen nicht'}.` : fp.dazu ? 'Such noch einen Käufer aus. Das Schiff fliegt dann immer zu dem, der gerade am meisten zahlt.' : art === 'kauf' ? 'Tippe auf ein <b class="k">grünes Schild</b>. Dort wird eingekauft.' : 'Tippe auf ein <b class="v">gelbes Schild</b>. Dorthin geht die Ware.';
+  if (liste) return `${fp.dazu || mehrere ? `<p class="fp-hilf">${hilf}</p>` : ''}${beste}${ortListe(state, s, l, art, gewaehlt)}`;
+  // Wer schon eine Weile dabei ist, sieht am blinkenden Wort im Satz, was fehlt; der Platz gehört der Karte
+  return `${fp.dazu || mehrere || !offen(state, 'handel') ? `<p class="fp-hilf">${hilf}</p>` : ''}${beste}${sektorLeiste(state, l, art, ui.sector, s.sector)}`;
+}
+
+/** Die Strecke steht: was sie kostet und bringt */
+function ergebnis(state: GameState, fp: FlugplanUI, s: Ship, r: Rechnung | null): string {
+  if (istMiner(s)) return minerKurs(state, fp, s);
+  if (!r || r.n < 1) return `<p class="fp-hilf">${r?.grenze === 'geld' ? 'Dafür reicht dein Geld nicht.' : r?.grenze === 'platz' ? `${gross(der(state, r.ziel, s.sector))} nimmt gerade nichts mehr an.` : 'Hier ist gerade nichts zu holen.'}${fp.oft ? ' Das Schiff wartet, bis es wieder geht.' : ''}</p>`;
+  const g = grenzText(state, fp, s, r), zu = offen(state, 'ketten') ? wirdZu(state, r.ziel, fp.ware!) : [];
+  return kurs(state, fp, s, r)
+    + (g ? `<p class="fp-hilf">${g}</p>` : '')
+    + (zu.length ? `<p class="fp-hilf">${gross(der(state, r.ziel, s.sector))} macht daraus ${zu.map((w) => esc(WARES[w].name)).join(' und ')}.</p>` : '')
+    + (istEigen(r.ziel) ? `<p class="fp-hilf">Die Ware gehört dir und liegt dann in deinem Lager. Geld gibt es dafür nicht.</p>` : '')
+    + (fp.oft && offen(state, 'lager') ? ausblickHtml(state, s, fahrtVon(fp), fp.pct) : '');
+}
+
+export function flugplanHtml(state: GameState, ui: UIState, rat = false, quer = false): string {
   const fp = ui.fp, s = fp && flugplanShip(state, fp);
   if (!fp || !s) return '';
-  const miner = istMiner(s), r = rechnungVon(state, fp);
-  const fertig = miner ? !!fp.ware && !!fp.feld : !!r && r.n >= 1;
-  let mitte: string;
-  if (fp.wahl) mitte = schiffWahl(state, s, fp.ware);
-  else if (!fp.ware) mitte = warenWahl(state, fp, s);
-  else if (miner) mitte = minerKurs(state, fp, s);
-  else if (!fp.ladung && !fp.von) mitte = `<p class="fp-hilf">${quellen(state, s, fp.ware).length ? 'Tippe auf der Karte auf ein <b class="k">grünes Schild</b>. Dort wird eingekauft.' : `Gerade verkauft niemand, den du kennst, ${esc(WARES[fp.ware].name)}.`}</p>`;
-  else if (!fp.nach.length) mitte = `<p class="fp-hilf">${abnehmer(state, s, fp.ware, fp.von).length ? 'Tippe auf der Karte auf ein <b class="v">gelbes Schild</b>. Dorthin geht die Ware.' : 'Gerade nimmt niemand diese Ware.'}</p>`;
-  else if (!r || r.n < 1) mitte = `<p class="fp-hilf">${r?.grenze === 'geld' ? 'Dafür reicht dein Geld nicht.' : r?.grenze === 'platz' ? `${gross(der(state, r.ziel, s.sector))} nimmt gerade nichts mehr an.` : 'Hier ist gerade nichts zu holen.'}${fp.oft ? ' Das Schiff wartet, bis es wieder geht.' : ''}</p>`;
-  else {
-    const g = grenzText(state, fp, s, r), zu = offen(state, 'ketten') ? wirdZu(state, r.ziel, fp.ware) : [];
-    mitte = kurs(state, fp, s, r)
-      + (g ? `<p class="fp-hilf">${g}</p>` : '')
-      + (zu.length ? `<p class="fp-hilf">${gross(der(state, r.ziel, s.sector))} macht daraus ${zu.map((w) => esc(WARES[w].name)).join(' und ')}.</p>` : '')
-      + (istEigen(r.ziel) ? `<p class="fp-hilf">Die Ware gehört dir und liegt dann in deinem Lager. Geld gibt es dafür nicht.</p>` : '')
-      + (fp.oft && offen(state, 'lager') ? ausblickHtml(state, s, fahrtVon(fp), fp.pct) : '');
-  }
-  const plan = planSatz(state, s), hatPlan = s.mode === 'route' || !!s.sectorOrder;
-  const url = classSpriteUrl(s.cls);
-  const c = auftragVon(state, fp);
-  const los = !fp.wahl && fp.ware && (miner || fp.nach.length || fp.von || fp.ladung) ? `<div class="fp-fuss">${hatPlan && offen(state, 'mehr') ? `<button class="fp-halten" ${act('fp-halt')}>Anhalten</button>` : ''}<button class="fp-los" ${fertig || (fp.oft && fp.von && fp.nach.length) ? '' : 'disabled'} ${act('fp-los')}>${c?.status === 'offer' ? 'Annehmen und losfliegen' : s.cargo && !fp.ladung ? 'Danach so weiterfliegen' : 'Losfliegen'}</button></div>` : '';
-  return `<section class="fp" data-key="${s.id}" aria-label="Flugplan">
-    <header class="fp-kopf">${url ? `<img src="${url}" alt="">` : ''}${planSchiffe(state, fp.ladung ? null : fp.ware, miner).length > 1 && !fp.ladung ? `<button class="fp-name" ${act('fp-schiff')} aria-expanded="${!!fp.wahl}"><small>Flugplan</small>${esc(s.name)}${icon('down', 16)}</button>` : `<span class="fp-name"><small>Flugplan</small>${esc(s.name)}</span>`}
-      ${rat ? `<button class="fp-rat" ${act('fp-rat')}>${esc(wenFragen(state))} fragen</button>` : ''}<button class="fp-stil" ${act('fp-stil')} aria-label="Anderes Aussehen: ${stil === 'klar' ? 'alter Bordrechner' : 'klare Anzeige'}">${icon('terminal', 19)}</button><button class="fp-zu" ${act('fp-zu')} aria-label="Schließen">${icon('close', 20)}</button></header>
-    ${c ? `<p class="fp-hilf">Lieferauftrag: ${esc(gross(der(state, c.market ?? c.sector, s.sector)))} braucht ${fmtInt(c.amount - c.delivered)} ${esc(WARES[c.ware].name)} und zahlt ${cr(c.reward / c.amount)} je Stück.${plan && hatPlan ? ' Danach geht es mit dem bisherigen Plan weiter.' : ''}</p>` : ''}
-    <p class="fp-satz">${satz(state, fp, s)}</p>
-    <div class="fp-mitte">${mitte}</div>
-    ${fp.wahl ? '' : mehrTeil(state, fp, s)}${los}
+  const miner = istMiner(s), r = rechnungVon(state, fp), schritt = schrittVon(state, fp), sucht = suchtOrt(schritt), liste = zeigtListe(state, schritt, quer);
+  const mitte = schritt === 'schiff' ? `<div class="fp-rollt" data-key="schiffe">${schiffWahl(state, s, fp.ware)}</div>`
+    : schritt === 'ware' ? warenListe(state, fp, s, schlaegtVor(state))
+      : sucht ? ortWahl(state, ui, fp, s, schritt, liste) : ergebnis(state, fp, s, r);
+  const plan = planSatz(state, s), hatPlan = s.mode === 'route' || !!s.sectorOrder, url = classSpriteUrl(s.cls), c = auftragVon(state, fp);
+  const geht = miner ? !!fp.ware && !!fp.feld : !!r && r.n >= 1;
+  let unten = '', neben = '';
+  if (schritt === 'fertig') {
+    const schlecht = !miner && fp.auftrag == null && !fp.nach.some(istEigen) && (!r || r.gewinn <= 0 || gleichPause(fp, r) != null);
+    neben = (schlecht ? `<button class="fp-neben" ${act('fp-wort', { k: 'nach' })}>Anderen Käufer suchen</button>` : '') + (darfDazu(state, fp) ? `<button class="fp-neben" ${act('fp-dazu')}>${icon('plus', 16)}Weiterer Käufer</button>` : '')
+      + (offen(state, 'mehr') && !fp.mehr ? `<button class="fp-neben" ${act('fp-mehr')}>Mehr Möglichkeiten</button>` : '');
+    neben = (neben ? `<div class="fp-neben-reihe">${neben}</div>` : '') + (fp.mehr ? mehrTeil(state, fp, s) : '');
+    unten = `<div class="fp-fuss">${hatPlan && offen(state, 'mehr') ? `<button class="fp-halten" ${act('fp-halt')}>Anhalten</button>` : ''}<button class="fp-los" ${geht || fp.oft ? '' : 'disabled'} ${act('fp-los')}>${c?.status === 'offer' ? 'Annehmen und losfliegen' : s.cargo && !fp.ladung ? 'Danach so weiterfliegen' : 'Losfliegen'}</button></div>`;
+  } else if (schritt === 'ware' && offen(state, 'mehr')) unten = `<button class="fp-heim" ${act('home-modal', { id: s.id })}>${s.home ? `Arbeitet für ${esc(stationById(state, s.home)?.name ?? '')}. Ändern` : 'Für eine Station arbeiten lassen'}</button>`;
+  // Zurück geht es immer einen Schritt: zum fertigen Plan, zur vorherigen Ware oder zum Ort davor
+  const zurueck = schritt === 'schiff' || !!fp.suche || (schritt === 'ware' || schritt === 'feld' ? !!fp.vorher : schritt === 'von' ? fp.auftrag == null : schritt === 'nach' && !fp.ladung);
+  const sicht = sucht && !quer && offen(state, 'handel') ? `<div class="fp-sicht" role="group" aria-label="Orte zeigen als">${(['karte', 'liste'] as const).map((k) => `<button class="${(k === 'liste') === liste ? 'an' : ''}" aria-pressed="${(k === 'liste') === liste}" ${act('fp-sicht', { k })}>${k === 'karte' ? 'Karte' : 'Liste'}</button>`).join('')}</div>` : '';
+  const name = planSchiffe(state, fp.ladung ? null : fp.ware, miner).length > 1 && !fp.ladung ? `<button class="fp-name" ${act('fp-schiff')} aria-expanded="${!!fp.wahl}"><small>Flugplan</small>${esc(s.name)}${icon('down', 16)}</button>` : `<span class="fp-name"><small>Flugplan</small>${esc(s.name)}</span>`;
+  return `<section class="fp s-${schritt} ${(liste || schritt === 'ware') && offen(state, 'handel') ? 'voll' : ''} ${sucht ? 'sucht' : ''}" data-key="${s.id}" aria-label="Flugplan">
+    <header class="fp-kopf">${zurueck ? `<button class="fp-zurueck" ${act('fp-zurueck')} aria-label="Zurück">${icon('back', 20)}</button>` : url ? `<img src="${url}" alt="">` : ''}${name}
+      ${rat ? `<button class="fp-rat" ${act('fp-rat')}>${esc(wenFragen(state))} fragen</button>` : ''}${sicht}${sucht ? '' : `<button class="fp-stil" ${act('fp-stil')} aria-label="Anderes Aussehen: ${stil === 'klar' ? 'alter Bordrechner' : 'klare Anzeige'}">${icon('terminal', 19)}</button>`}<button class="fp-zu" ${act('fp-zu')} aria-label="Schließen">${icon('close', 20)}</button></header>
+    ${c && !sucht ? `<p class="fp-hilf">Lieferauftrag: ${esc(gross(der(state, c.market ?? c.sector, s.sector)))} braucht ${fmtInt(c.amount - c.delivered)} ${esc(WARES[c.ware].name)} und zahlt ${cr(c.reward / c.amount)} je Stück.${plan && hatPlan ? ' Danach geht es mit dem bisherigen Plan weiter.' : ''}</p>` : ''}
+    <p class="fp-satz">${satz(state, fp, s, schritt)}</p>
+    <div class="fp-mitte" data-key="${schritt}">${mitte}${neben}</div>${unten}
   </section>`;
 }
 
@@ -406,52 +409,51 @@ export interface Schild {
   leise?: boolean;
   /** Preis stammt von früher */
   alt?: string;
+  preis?: number;
+  /** 1 = bestes Angebot, danach aufsteigend */
+  rang?: number;
 }
 
-/** Schilder für den gezeigten Sektor; Käufer und Verkäufer in anderen Sektoren hängen am Sprungtor dorthin */
+/**
+ * Schilder für den gezeigten Sektor. Nur was zum Schritt gehört: beim Einkauf die Verkäufer, beim Verkauf die Käufer, beim
+ * fertigen Plan allein die Strecke. Liegt ein Halt in einem anderen Sektor, hängt sein Schild am Sprungtor dorthin.
+ */
 export function schilder(state: GameState, ui: UIState): Schild[] {
   const fp = ui.fp, s = fp && flugplanShip(state, fp);
   if (!fp || !s) return [];
-  const sec = ui.sector, out: Schild[] = [], belegt = new Set<string>();
-  const fern = new Map<string, { k: number; v: number; best: number }>();
-  // Wird noch ein Käufer gesucht, leuchten alle in voller Farbe, sonst treten die nicht gewählten zurück
-  const lager = offen(state, 'lager'), sucht = suchtKaeufer(state, fp);
-  const setze = (q: Stelle, art: 'kauf' | 'verkauf', gewaehlt: boolean, leise: boolean): void => {
-    const p = ortPlatz(state, q.ort);
+  const sec = ui.sector, out: Schild[] = [], belegt = new Set<string>(), fern = new Set<string>();
+  const lager = offen(state, 'lager'), schritt = schrittVon(state, fp), miner = istMiner(s);
+  const setze = (q: Stelle, art: 'kauf' | 'verkauf', gewaehlt: boolean): void => {
+    let p = ortPlatz(state, q.ort);
     if (!p) return;
-    if (p.sector !== sec) {
-      const e = fern.get(p.sector) ?? { k: 0, v: 0, best: art === 'kauf' ? Infinity : 0 };
-      e[art === 'kauf' ? 'k' : 'v']++;
-      if (!q.eigen) e.best = art === 'kauf' ? Math.min(e.best, q.preis) : Math.max(e.best, q.preis);
-      fern.set(p.sector, e);
-      return;
+    const hier = p.sector === sec;
+    if (!hier) {
+      const g = torNach(state, sec, p.sector);
+      if (!g) return;
+      if (!gewaehlt || schritt !== 'fertig') { fern.add(g.to); return; }
+      p = { sector: sec, x: g.x, z: g.z };
     }
     belegt.add(q.ort);
-    out.push({ id: q.ort, art: q.eigen ? 'eigen' : art, x: p.x, z: p.z, name: kurz(state, q.ort, sec), wert: q.eigen ? (art === 'kauf' ? `${fmtInt(q.menge)} im Lager` : 'dein Lager') : cr(q.preis), voll: lager ? q.voll : null, gewaehlt, leise, alt: q.alter > 600 ? `vor ${fmtDur(q.alter)}` : undefined });
+    out.push({ id: q.ort, art: q.eigen ? 'eigen' : art, x: p.x, z: p.z, name: kurz(state, q.ort, sec), wert: q.eigen ? (art === 'kauf' ? `${fmtInt(q.menge)} im Lager` : 'dein Lager') : cr(q.preis), voll: lager && !q.eigen ? q.voll : null, gewaehlt, preis: q.eigen ? undefined : q.preis, alt: q.alter > 600 ? `vor ${fmtDur(q.alter)}` : undefined });
   };
-  if (istMiner(s)) {
-    if (!fp.ware || !fp.feld) for (const f of felder(state, s)) {
-      if (f.sector !== sec) { const e = fern.get(f.sector) ?? { k: 0, v: 0, best: 0 }; if (f.frei) e.k++; if (e.k) fern.set(f.sector, e); continue; }
-      out.push({ id: 'feld:' + f.id, art: 'feld', x: f.x, z: f.z, name: WARES[f.ware].name, wert: f.frei ? `${Math.round(f.vorrat * 100)} % voll` : 'kein Schürfrecht', leise: !f.frei });
-    } else {
-      const f = SECTOR_MAP[fp.feld].fields.find((x) => x.ware === fp.ware);
-      if (f && fp.feld === sec) out.push({ id: 'feld:' + f.id, art: 'feld', x: f.x, z: f.z, name: WARES[f.ware].name, wert: 'abbauen', gewaehlt: true });
-      for (const q of minenKaeufer(state, s, fp.feld, fp.ware)) setze(q, 'verkauf', fp.nach[0] === q.ort, !!fp.nach[0] && fp.nach[0] !== q.ort);
-    }
+  if (miner && schritt === 'feld') for (const f of felder(state, s)) {
+    if (f.sector !== sec) { const g = f.frei && torNach(state, sec, f.sector); if (g) fern.add(g.to); continue; }
+    out.push({ id: 'feld:' + f.id, art: 'feld', x: f.x, z: f.z, name: WARES[f.ware].name, wert: f.frei ? `${Math.round(f.vorrat * 100)} % voll` : 'kein Schürfrecht', leise: !f.frei });
+  } else if (miner && fp.ware && fp.feld) {
+    const f = SECTOR_MAP[fp.feld].fields.find((x) => x.ware === fp.ware);
+    if (f && fp.feld === sec) out.push({ id: 'feld:' + f.id, art: 'feld', x: f.x, z: f.z, name: WARES[f.ware].name, wert: 'abbauen', gewaehlt: true });
+    const l = minenKaeufer(state, s, fp.feld, fp.ware);
+    for (const q of schritt === 'nach' ? l : l.filter((x) => x.ort === (fp.nach[0] ?? l[0].ort))) setze(q, 'verkauf', schritt !== 'nach' || fp.nach[0] === q.ort);
   } else if (fp.ware) {
-    const q = fp.ladung ? [] : quellen(state, s, fp.ware);
-    if (!fp.ladung && (!fp.von || fp.auftrag != null)) for (const x of q) setze(x, 'kauf', x.ort === fp.von, !!fp.von && x.ort !== fp.von);
-    else { const x = q.find((y) => y.ort === fp.von); if (x) setze(x, 'kauf', true, false); }
-    if (fp.von || fp.ladung || fp.auftrag != null) for (const x of abnehmer(state, s, fp.ware, fp.von, fp.auftrag)) if (!belegt.has(x.ort)) setze(x, 'verkauf', fp.nach.includes(x.ort), !sucht && fp.nach.length > 0 && !fp.nach.includes(x.ort));
+    if (!fp.ladung) for (const q of quellen(state, s, fp.ware)) if (schritt === 'von' || q.ort === fp.von) setze(q, 'kauf', q.ort === fp.von);
+    if (schritt !== 'von') for (const q of abnehmer(state, s, fp.ware, fp.von, fp.auftrag)) if (q.ort !== fp.von && (schritt === 'nach' ? !fp.dazu || !q.eigen : fp.nach.includes(q.ort))) setze(q, 'verkauf', fp.nach.includes(q.ort));
   }
-  for (const [to, e] of fern) {
-    const g = torNach(state, sec, to);
-    if (!g) continue;
-    const da = out.find((x) => x.id === 'tor:' + g.to);
-    const text = e.v ? `${e.v} Käufer, bis ${fmtCr(e.best)}` : istMiner(s) ? `${e.k} ${e.k === 1 ? 'Feld' : 'Felder'}` : e.best < Infinity ? `ab ${fmtCr(e.best)}` : 'dein Lager';
-    if (da) { da.wert = 'mehrere Angebote'; continue; }
-    out.push({ id: 'tor:' + g.to, art: 'tor', x: g.x, z: g.z, name: SECTOR_MAP[to].name, wert: text });
-  }
+  // Das beste Angebot behält immer Name und Preis
+  const offene = out.filter((q) => !q.gewaehlt && q.preis != null && (q.art === 'kauf' || q.art === 'verkauf'));
+  offene.sort((a, b) => (schritt === 'von' ? a.preis! - b.preis! : b.preis! - a.preis!));
+  offene.forEach((q, i) => { q.rang = i + 1; });
+  for (const q of out) if (q.id === fp.zeig) q.rang = -1;
+  for (const to of fern) { const g = gatesOf(sec).find((x) => x.to === to)!; out.push({ id: 'tor:' + to, art: 'tor', x: g.x, z: g.z, name: SECTOR_MAP[to].name, wert: '' }); }
   return [...out, ...ortsnamen(state, sec, belegt)];
 }
 
@@ -477,50 +479,53 @@ function torNach(state: GameState, sec: string, to: string): ReturnType<typeof g
 export function schilderHtml(list: Schild[]): string {
   return `<svg class="sl-linien" aria-hidden="true"><path class="an"/><path class="hof"/><path class="weg"/></svg><i class="sl-ich"></i>` + list.map((q) => q.art === 'ort'
     ? `<span class="sl-ort" data-key="${esc(q.id)}" data-sid="${esc(q.id)}">${esc(q.name)}</span>`
-    : `<button class="sl ${q.art} ${q.gewaehlt ? 'gew' : ''} ${q.leise ? 'leise' : ''} ${q.alt ? 'alt' : ''}" data-key="${esc(q.id)}" data-sid="${esc(q.id)}" ${act('fp-ort', { k: q.id })} aria-label="${esc(`${q.name}: ${q.art === 'kauf' ? 'kaufen für ' : q.art === 'verkauf' ? 'zahlt ' : ''}${q.wert}`)}">${q.voll != null ? `<i class="sl-lager" style="--f:${Math.round(q.voll * 100)}%"></i>` : ''}<small>${esc(q.name)}</small><b>${esc(q.wert)}</b>${q.alt ? `<em>${esc(q.alt)}</em>` : ''}</button>`).join('');
+    : `<button class="sl ${q.art} ${q.gewaehlt ? 'gew' : ''} ${q.rang === 1 ? 'best' : ''} ${q.leise ? 'leise' : ''} ${q.alt ? 'alt' : ''}" data-key="${esc(q.id)}" data-sid="${esc(q.id)}" ${act('fp-ort', { k: q.id })} aria-label="${esc(q.art === 'tor' ? `Sprungtor nach ${q.name}` : `${q.name}: ${q.art === 'kauf' ? 'kaufen für ' : q.art === 'verkauf' ? 'zahlt ' : ''}${q.wert}`)}">${q.voll != null ? `<i class="sl-lager" style="--f:${Math.round(q.voll * 100)}%"></i>` : ''}<small>${esc(q.name)}</small>${q.wert ? `<b>${esc(q.wert)}</b>` : ''}${q.alt ? `<em>${esc(q.alt)}</em>` : ''}</button>`).join('');
 }
 
-const seite = new Map<string, number>();
-/** Mögliche Plätze eines Schilds: unter oder über der Station, dabei mittig oder nach links bzw. rechts versetzt */
-const PLATZ: [unten: boolean, anteil: number][] = [[true, 0.5], [false, 0.5], [true, 0.16], [true, 0.84], [false, 0.16], [false, 0.84]];
+const masse = new Map<string, Schildmass>();
+let gemessen = '', plaetze = new Map<string, Platz>();
+/** Größe jedes Schilds ganz und verkleinert: nur neu gemessen, wenn sich Schilder oder Schrift geändert haben */
+export function messeSchilder(host: HTMLElement, list: Schild[]): void {
+  const key = [stil, document.fonts?.status, getComputedStyle(host).zoom, ...list.map((q) => q.id + q.name + q.wert + (q.alt ? 1 : 0) + (q.voll != null ? 1 : 0))].join('|');
+  if (key === gemessen) return;
+  gemessen = key;
+  masse.clear();
+  const els = [...host.querySelectorAll<HTMLElement>('[data-sid]')];
+  els.forEach((e) => e.classList.remove('klein', 'punkt'));
+  const gross = els.map((e): [number, number] => [e.offsetWidth, e.offsetHeight]);
+  els.forEach((e) => e.classList.add('klein'));
+  els.forEach((e, i) => masse.set(e.dataset.sid!, { gross: gross[i], klein: [e.offsetWidth, e.offsetHeight] }));
+  els.forEach((e) => e.classList.remove('klein'));
+}
+
+/** Ist dieses Schild gerade nur ein Punkt, weil der Platz nicht reicht? */
+export const nurPunkt = (id: string): boolean => plaetze.get(id)?.form === 'punkt';
+
 /**
- * Schilder an ihre Stationen setzen (jedes Bild). Überlappt ein Schild ein anderes, nimmt es einen anderen Platz an seiner
- * Station. Der einmal gewählte Platz bleibt, solange er passt – sonst springen Schilder beim Verschieben hin und her.
- * `oben`/`unten`: Bereich zwischen Kopfzeile und Flugplan, der frei ist.
+ * Schilder an ihre Stationen setzen (jedes Bild); wohin und wie groß, rechnet `verteile`. `oben`/`unten`/`b`: freier Bereich
+ * zwischen Kopfzeile (oder Funk) und Flugplan.
  */
 export function setzeSchilder(host: HTMLElement, list: Schild[], zuBild: (x: number, z: number) => [number, number], k: number, b: number, oben: number, unten: number): void {
-  const bel: [number, number, number, number][] = [];
-  const els = new Map([...host.querySelectorAll<HTMLElement>('[data-sid]')].map((e) => [e.dataset.sid!, e]));
-  const reihe = [...list].sort((a, c) => Number(!!c.gewaehlt) - Number(!!a.gewaehlt) || Number(a.art === 'ort') - Number(c.art === 'ort') || Number(!!a.leise) - Number(!!c.leise));
-  // Die Stationen selbst freihalten
-  const punkte = list.filter((q) => q.art !== 'ort').map((q) => zuBild(q.x, q.z)), B = b / k, O = oben / k, U = unten / k;
-  for (const q of reihe) {
-    const el = els.get(q.id);
-    if (!el) continue;
-    const w = el.offsetWidth, hh = el.offsetHeight, [px, py] = zuBild(q.x, q.z), tor = q.art === 'tor';
-    // Schilder zu anderen Sektoren bleiben am Rand stehen, auch wenn das Tor gerade außerhalb liegt
-    const X = tor ? Math.max(10, Math.min(B - 10, px / k)) : px / k, Y = tor ? Math.max(O + 8, Math.min(U - 8, py / k)) : py / k;
-    const da = tor || X > -20 && X < B + 20 && Y > O - 30 && Y < U + 20;
-    el.style.visibility = da ? '' : 'hidden';
-    if (!da) continue;
-    const ort = q.art === 'ort', abstand = ort ? 11 : 16;
-    // Preisschilder bleiben ganz zwischen Funk und Flugplan, Ortsnamen dürfen am Rand verschwinden
-    const hoehe = (y: number): number => (ort || tor ? y : Math.max(O + 5, Math.min(U - hh - 5, y)));
-    const kasten = (i: number): [number, number, number, number] => [Math.max(4, Math.min(B - w - 4, X - w * PLATZ[i][1])), hoehe(PLATZ[i][0] ? Y + abstand : Y - abstand - hh), w, hh];
-    const stoert = (r: [number, number, number, number]): number => {
-      let n = (Math.max(0, r[1] + r[3] - U) + Math.max(0, O - r[1])) * r[2];
-      for (const o of bel) n += Math.max(0, Math.min(r[0] + r[2], o[0] + o[2]) - Math.max(r[0], o[0]) + 3) * Math.max(0, Math.min(r[1] + r[3], o[1] + o[3]) - Math.max(r[1], o[1]) + 3);
-      for (const [ax, ay] of punkte) if (ax / k > r[0] - 4 && ax / k < r[0] + r[2] + 4 && ay / k > r[1] - 4 && ay / k < r[1] + r[3] + 4) n += 400;
-      return n;
+  const els = new Map([...host.querySelectorAll<HTMLElement>('[data-sid]')].map((e) => [e.dataset.sid!, e])), B = b / k, O = oben / k, U = unten / k;
+  plaetze = verteile(list.filter((q) => masse.has(q.id)).map((q) => {
+    const [px, py] = zuBild(q.x, q.z), tor = q.art === 'tor', name = q.art === 'ort';
+    return {
+      id: q.id, mass: masse.get(q.id)!, muss: !tor && !name, abstand: name ? 10 : 15, rang: q.rang === -1 ? -1 : q.gewaehlt ? 0 : name ? 200 : tor ? 100 : q.rang ?? (q.leise ? 60 : 50),
+      // Tore und die gewählte Strecke bleiben am Rand stehen, auch wenn sie gerade außerhalb liegen
+      x: tor || q.gewaehlt ? Math.max(10, Math.min(B - 10, px / k)) : px / k, y: tor || q.gewaehlt ? Math.max(O + 8, Math.min(U - 8, py / k)) : py / k,
     };
-    let s = seite.get(q.id) ?? 0, wert = stoert(kasten(s));
-    for (let i = 0; i < PLATZ.length && wert > 0; i++) { const v = i === s ? wert : stoert(kasten(i)); if (v < wert - 20) { s = i; wert = v; } }
-    seite.set(q.id, s);
-    if (ort && wert > 60) { el.style.visibility = 'hidden'; continue; }
-    const r = kasten(s);
-    bel.push(r);
-    el.style.transform = `translate(${r[0].toFixed(1)}px, ${r[1].toFixed(1)}px)`;
-    el.style.setProperty('--px', `${Math.max(9, Math.min(w - 9, X - r[0])).toFixed(1)}px`);
-    el.classList.toggle('oben', !PLATZ[s][0]);
+  }), { l: 0, o: O, r: B, u: U }, plaetze);
+  for (const [id, p] of plaetze) {
+    const el = els.get(id);
+    if (!el) continue;
+    el.style.visibility = p.form === 'weg' ? 'hidden' : '';
+    el.classList.toggle('klein', p.form === 'klein');
+    el.classList.toggle('punkt', p.form === 'punkt');
+    if (p.form === 'weg') continue;
+    el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+    const q = SEITEN[p.seite], [px] = zuBild(...(((l) => [l.x, l.z]) as (l: Schild) => [number, number])(list.find((x) => x.id === id)!));
+    el.style.setProperty('--px', `${Math.max(9, Math.min(p.w - 9, px / k - p.x)).toFixed(1)}px`);
+    el.classList.toggle('oben', !q.neben && !q.unten);
+    el.classList.toggle('neben', !!q.neben);
   }
 }

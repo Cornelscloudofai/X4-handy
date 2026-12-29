@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
 import { distUrl } from './serve.mjs';
 
-const out = process.argv[2] ?? '.', width = Number(process.argv[3] ?? 412), height = Number(process.argv[4] ?? 870), stil = process.argv[5] ?? 'klar';
+const out = process.argv[2] ?? '.', width = Number(process.argv[3] ?? 412), height = Number(process.argv[4] ?? 758), stil = process.argv[5] ?? 'klar';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
@@ -31,7 +31,7 @@ const lage = () => page.evaluate(() => {
   return {
     kap: s.story.id, wer: b?.querySelector('b')?.textContent ?? '', text: b?.querySelector('.fu-text')?.textContent ?? '', rede: !!b?.classList.contains('rede'),
     wahl: !document.getElementById('funkwahl').hidden, ring: box ? [box.left + box.width / 2, box.top + box.height / 2] : null, rund: r.classList.contains('rund'),
-    fp: g.ui.fp ? { ware: g.ui.fp.ware, von: g.ui.fp.von, nach: g.ui.fp.nach, oft: g.ui.fp.oft, ship: g.ui.fp.ship } : null, panel: g.ui.panel?.type ?? '', modal: g.ui.modal?.type ?? '', cr: Math.round(s.credits), t: Math.round(s.time),
+    fp: g.ui.fp ? { ware: g.ui.fp.ware, von: g.ui.fp.von, nach: g.ui.fp.nach, oft: g.ui.fp.oft, ship: g.ui.fp.ship, suche: g.ui.fp.suche } : null, panel: g.ui.panel?.type ?? '', modal: g.ui.modal?.type ?? '', cr: Math.round(s.credits), t: Math.round(s.time),
     ships: s.ships.map((x) => x.id), fahrten: s.ships.map((x) => x.fahrten ?? []), open: s.guide?.open ?? [], funkUnten: b?.getBoundingClientRect().bottom ?? 0,
   };
 });
@@ -81,6 +81,9 @@ while (Date.now() - t0 < GRENZE) {
     } else if (!fp.von) await waehleOrt('kauf');
     else if (!fp.nach.length) { await foto('ziele'); await waehleOrt('verkauf'); }
     else if (l.kap === 'z-immer' && !fp.oft) { await foto('einmal'); await klick('#flugplan .fw[data-k="oft"]'); }
+    else if (l.kap === 'z-voll' && fp.nach.length < 2 && l.text.includes('Weiterer Käufer')) await klick('#flugplan [data-act="fp-dazu"]');
+    else if (fp.suche === 'von') await waehleOrt('kauf');
+    else if (fp.suche && !l.text.includes('zweites gelbes')) await waehleOrt('verkauf');
     else if (l.kap === 'z-voll' && fp.nach.length < 2 && l.text.includes('zweites gelbes')) { await page.waitForTimeout(600); await foto('zweiter'); await waehleOrt('verkauf'); }
     else { await foto('plan'); if (!(await klick('#flugplan .fp-los'))) errors.push('Losfliegen fehlt: ' + JSON.stringify(fp)); }
   } else if (l.modal) {

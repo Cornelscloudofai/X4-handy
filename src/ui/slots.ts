@@ -12,7 +12,7 @@ export const SLOT_KEY = 'x4-sektorbau-spielstand';
 /** Einstellungen des Geräts. Alles andere mit „x4-sektorbau“ gilt als Fortschritt und wechselt mit dem Spiel */
 export const DEVICE_KEYS: readonly string[] = [
   // Ton, Bild, Oberfläche
-  'audio', 'sound', 'musikeffekte', 'vollbild', 'hud', 'hud-stil', 'flugplan-stil', 'effects', 'labels', 'bg', 'bgpick', 'icons', 'incmin', 'objmin', 'layers', 'intro', 'intro-aus', 'prolog', 'prolog-fertig', 'shipart2', 'fighter',
+  'audio', 'sound', 'musikeffekte', 'vollbild', 'hud', 'hud-stil', 'flugplan-stil', 'flugplan-ansicht', 'effects', 'labels', 'bg', 'bgpick', 'icons', 'incmin', 'objmin', 'layers', 'intro', 'intro-aus', 'prolog', 'prolog-fertig', 'shipart2', 'fighter',
   'stationslicht', 'feedback-entwurf',
   // Kampf: Steuerung, Kamera, Anzeige
   'steuerung', 'steuerwahl', 'sticks', 'tasten', 'lenkachse', 'feuerart', 'kamera', 'kampf-dreh', 'kampfzoom', 'stille-kamera', 'feindanzeige', 'massstab', 'funk', 'duell-film', 'messen',

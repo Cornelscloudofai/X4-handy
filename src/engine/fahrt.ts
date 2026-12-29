@@ -237,15 +237,15 @@ export function ausblick(state: GameState, ship: Ship, f: Fahrt, mindest = 0.1, 
 
 export interface Geschaeft { ware: string; von: Ort; nach: Ort; r: Rechnung }
 
-/** Beste Fahrt je Ware für dieses Schiff, nach Gewinn je Minute sortiert (nur Märkte: gekauft wird mit Geld) */
-export function geschaefte(state: GameState, ship: Ship, oft = false): Geschaeft[] {
+/** Beste Fahrt je Ware für dieses Schiff, nach Gewinn je Minute sortiert; `nur` beschränkt auf bestimmte Orte (z. B. den eigenen Sektor) */
+export function geschaefte(state: GameState, ship: Ship, oft = false, nur: (ort: Ort) => boolean = () => true): Geschaeft[] {
   const c = SHIP_MAP[ship.cls];
   if (c.role !== 'trader') return [];
   const geld = spendable(state, 10_000);
   const out: Geschaeft[] = [];
   for (const w of Object.values(WARES)) {
     if (w.storage !== c.storage || UNTRADED_WARES.has(w.id)) continue;
-    const kauf = quellen(state, ship, w.id).slice(0, 5), verk = abnehmer(state, ship, w.id, null).filter((x) => !x.eigen).slice(0, 6);
+    const kauf = quellen(state, ship, w.id).filter((x) => nur(x.ort)).slice(0, 5), verk = abnehmer(state, ship, w.id, null).filter((x) => !x.eigen && nur(x.ort)).slice(0, 6);
     const passt = Math.floor(c.capacity / w.volume);
     let best: { von: Ort; nach: Ort; wert: number } | null = null;
     for (const q of kauf) for (const v of verk) {
