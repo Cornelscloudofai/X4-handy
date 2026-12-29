@@ -26,5 +26,6 @@ Schnell und direkt, schimpft liebevoll: „Na klar wird das! Ich schimpfe nur, w
 
 ## Bilder
 
-- Vorlage: `vorlage.jpg` in diesem Ordner (Stimmung „ungeduldig“, bisher das einzige Bild).
-- Offen: `sae-zufrieden`, `sae-besorgt`, `sae-wuetend`, siehe [OFFENE-BILDER.md](../../../OFFENE-BILDER.md). Bisher schaut Sae in jeder Szene gleich, auch wenn sie sich freut.
+- Vorlage: `vorlage.jpg` in diesem Ordner (Stimmung „ungeduldig“); sie bleibt für Saes Gesicht und Ausrüstung maßgeblich.
+- Freigegeben und zur Übernahme im Eingang: [sae-zufrieden.png](../../eingang/sae-zufrieden.png) – breites stolzes Grinsen, Hände in die Hüften gestemmt.
+- Noch zu erstellen: `sae-besorgt` und `sae-wuetend`, siehe [OFFENE-BILDER.md](../../../OFFENE-BILDER.md).
