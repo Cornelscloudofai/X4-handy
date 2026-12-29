@@ -115,6 +115,10 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0al. **Wird eine Verdienstart geändert, die anderen mitmessen.** Als der Handel ehrlicher wurde, war der Miner plötzlich dreimal so gut (Warenfluss, Dezember 2026).
 0am. **Alles, was auf den Spieler wartet, braucht ein Ende.** Ein Schiff, das auf ein Antippen wartet, darf nach einer Weile allein weitermachen (Signale, Dezember 2026).
 0an. **Aussehen einer Figur an genau einer Stelle beschreiben.** Der Absatz „Aussehen“ im Profil wird in jeden Bild-Prompt übernommen; ein zweiter, abweichender Text ergibt eine andere Person (Bildaufträge, Dezember 2026).
+0ao. **Eine Regel, die nur im Hintergrund wirkt, ist für den Spieler keine.** Reparieren ging bisher von selbst, aber nur mit Heimatstation; ohne sie gab es
+   keinen Weg und keinen Hinweis. Zu jedem Zustand, der stört (beschädigt, wartet, voll), gehört ein Knopf an der Stelle, an der man ihn sieht (Dezember 2026).
+0ap. **Umwege über einen Mechanismus.** Signal, Fahrgast, Besuch und Reparatur laufen alle über `anflug`: unterbrechen, hinfliegen, erledigen, dort weitermachen.
+   Neue Sonderaufträge dort anhängen, dann stimmen Anzeige, Abbrechen und Weiterarbeiten von selbst (Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -132,6 +136,27 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-29 – Platz für die Porträts, Reparieren, Sonderaufträge sichtbar
+**Was:** Das Artifact hat wieder 61 MiB frei (vorher 5). Beschädigte Schiffe haben einen Knopf „Reparieren“. Zu einer unbekannten Station dürfen auch
+Kampfschiffe fliegen, freie Schiffe stehen in der Auswahl oben. Aktive Lieferaufträge nennen das Schiff, das sich kümmert. In der Flotte steht eine eigene
+Gruppe „Gerade mit Sonderauftrag“.
+**Warum:** Fragen des Nutzers beim Testen, dazu rund 100 neue Porträts in Vorbereitung.
+**Weg:**
+- *Platz:* 57 Bilder und Filme (56 MiB) liegen im Zusatzspeicher des Artifacts, unverändert. Das Packskript schreibt die Verweise um (`docs/artifact.md`).
+  Verworfen: bewegte Titelbilder weglassen (sichtbarer Verlust), Bilder verkleinern (Grundsatz).
+- *Reparieren* (`engine/reparatur.ts`): eigene Station (kostenlos, Hüllenteile aus dem Lager) oder Werft (1,5-facher Preis der Hüllenteile, aus ihrem echten
+  Bestand). Mamba von 38 % auf 100 %: 34 Hüllenteile, rund 12.000 Cr, 3 Minuten. Vorher konnten Kampfschiffe ohne Heimatstation gar nicht repariert werden.
+  Unter 50 % Hülle kommt für solche Schiffe einmal eine Meldung. Hat die Werft keine Teile, steht das dabei; man kann ihr welche liefern.
+  Eine bezahlte Reparatur wird immer zu Ende gebracht (sonst wäre das Geld weg); ein neuer Befehl gilt danach.
+- *Besuch:* Kampfschiffe und freie Miner fliegen über `anflug` und kehren zu Wache oder Patrouille zurück; Transporter wie bisher über die Befehlsliste.
+- *Auskunft* (`engine/einsatz.ts`): `sonder()` sagt, was ein Schiff außer der Reihe tut, `helfer()`, wer einen Auftrag beliefert, auch nebenbei auf fester
+  Strecke. Anzeigen dazu in `ui/einsatzTeile.ts`.
+- *Nebenbei behoben:* Ein freier Transporter auf dem Weg zu einem Signal stand unter „Wartet auf dich“. Ein neuer Kampfbefehl beendet jetzt einen Umweg
+  (vorher flog das Schiff trotzdem weiter zum Signal). Ein Besuch lässt sich abbrechen.
+**Alte Spielstände:** laufen unverändert weiter, es kommen nur neue, freiwillige Felder dazu.
+**Geprüft:** neue Tests `tests/einsatz.test.ts` und die betroffenen Testdateien, Volltest, Browserprüfungen `einsatz` (neu), `unterwegs` und `pack` (Artifact-Fassung samt ausgelagerter Bilder).
+**Gelernt:** Erkenntnisse 0ao und 0ap.
 
 ## 2026-12-29 – Alle offenen Bilder in einer Datei, Ordner und Profile je Figur
 

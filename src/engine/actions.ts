@@ -15,6 +15,8 @@ import { newModule, newShip, newStation } from './state';
 import type { FactionId, GameState, RouteOrder, Ship, Station, TradeEndpoint, TradeJob, TradeRule } from './types';
 import { log } from './util';
 import { acceptContract, isDelivery } from './contracts';
+import { inWerft } from './reparatur';
+import { schickeZurStation, weiterArbeiten } from './steuern';
 import { canMine } from './mineRights';
 import { activeOpportunity } from './trading';
 import { book } from './ledger';
@@ -565,11 +567,27 @@ export function clearFlugplan(state: GameState, shipId: string): Result {
 export function exploreOrder(state: GameState, shipId: string, key: string): Result {
   const s = state.ships.find((x) => x.id === shipId);
   if (!s) return fail('Schiff nicht gefunden.');
-  if (SHIP_MAP[s.cls].role !== 'trader') return fail('Nur Transporter nehmen solche Befehle an.');
-  const p = marketInfo(key);
+  const role = SHIP_MAP[s.cls].role, p = marketInfo(key);
+  if (role === 'tug') return fail('Bergungsschlepper holen nur liegengebliebene Schiffe ab.');
+  if (s.disabled) return fail(`${s.name} kann gerade nicht fliegen.`);
+  if (s.gast) return fail(`${s.name} hat ${s.gast.name} an Bord.`);
+  if (inWerft(s)) return fail(`${s.name} wird gerade repariert.`);
+  // Kampfschiffe und freie Miner fliegen sofort hin und nehmen danach ihre alte Aufgabe wieder auf
+  if (role !== 'trader') { schickeZurStation(s, key); return ok(`${s.name} macht sich auf den Weg (${p.name}).`); }
   const to: TradeEndpoint = key === p.sector ? { kind: 'market', sector: p.sector } : { kind: 'market', sector: p.sector, market: key };
   const busy = enqueue(s, { ware: 'energycells', amount: 0, from: to, to, stage: 'deliver', manual: true, explore: true });
   return ok(busy ? `${s.name} fliegt nach den laufenden Befehlen zu ${p.name}.` : `${s.name} fliegt zu ${p.name} und erfasst die Station.`);
+}
+
+/** Sonderauftrag abbrechen: Umweg oder Einzelfahrt streichen, das Schiff macht mit seiner gewöhnlichen Arbeit weiter */
+export function sonderAbbruch(state: GameState, shipId: string): Result {
+  const s = state.ships.find((x) => x.id === shipId);
+  if (!s) return fail('Schiff nicht gefunden.');
+  if (!s.anflug) return cancelJob(state, shipId);
+  if (s.gast) return fail(`${s.gast.name} ist noch an Bord.`);
+  if (inWerft(s)) return fail('Die Reparatur ist schon bezahlt und wird zu Ende gebracht.');
+  weiterArbeiten(state, s);
+  return ok(`${s.name} macht mit der gewöhnlichen Arbeit weiter.`);
 }
 
 /** Sektorbefehl für ein freies Schiff: Handel mit einer Ware (Transporter) oder Abbau eines Rohstoffs (Miner) */
@@ -613,7 +631,7 @@ export function moveOrderUp(state: GameState, shipId: string, i: number): Result
 export function cancelJob(state: GameState, shipId: string): Result {
   const s = state.ships.find((x) => x.id === shipId);
   if (!s?.job) return fail('Keine laufende Fahrt.');
-  if (s.cargo || s.job.stage !== 'pickup') return fail('Das Schiff ist schon beladen – die Fahrt wird zu Ende geflogen.');
+  if (!s.job.explore && (s.cargo || s.job.stage !== 'pickup')) return fail('Das Schiff ist schon beladen – die Fahrt wird zu Ende geflogen.');
   s.job = null;
   s.phase = 'idle';
   s.path = [];

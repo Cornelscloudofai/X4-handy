@@ -1,0 +1,233 @@
+{
+ "artifact": "9e71e1a2-cd03-4896-a318-5a9fec47a816",
+ "dateien": {
+  "87086f94304e6ba8498a219503e75a17f5402ec63e6723a8c43bc3e3a5ea530b": {
+   "id": "0065ecec925e6aab3ae0e7e431aaa29c",
+   "datei": "src/assets/filme/gefecht.mp4"
+  },
+  "251e3a0580864524dfdff61995942e70cc36683aee798cb2cd08b0f44d9a7d6f": {
+   "id": "b028d39f845683aa3e410ae6eda7e6a2",
+   "datei": "src/assets/filme/gefecht.webp"
+  },
+  "d477303cc28a1cd4887b8673e7a3555653953aa61d6849ea65d86107d3fc5239": {
+   "id": "33a3077d8ee7111d2cd8640cf55289c9",
+   "datei": "src/assets/filme/jagd.mp4"
+  },
+  "a56fad2675855d8d666ec22e95d97ecadc072f37f8cb7672b9554aa08f8cee2d": {
+   "id": "044824d3d016f6bf229ea8ac1ead4ee7",
+   "datei": "src/assets/filme/jagd.webp"
+  },
+  "81c499522703871dcdc52c20d5221bcab2d2ddc419d7289102e356d0a680d762": {
+   "id": "e1621a51e1d62c87ddd0fa33c16a0079",
+   "datei": "src/assets/filme/start.webp"
+  },
+  "eeb89a5931f90cc09cb79ff0e2f5f689be3f55ef63eb3476772c76d193c31335": {
+   "id": "7a6f5870040fa118143064184dad2544",
+   "datei": "src/assets/filme/stille.mp4"
+  },
+  "11f83474219b3e13fbd15d80efc250b7056360db6fed1157021ddaefeeb6218c": {
+   "id": "289ef07a145bcb5ca026ded01c7aac72",
+   "datei": "src/assets/filme/stille.webp"
+  },
+  "12b92d8626cbf9e5b5d563e2b547033137cb6b3550f4d847abb8d9462482a68f": {
+   "id": "7ea2f5ddb4bc992abc090ba2b65a54bd",
+   "datei": "src/assets/filme/wellen.mp4"
+  },
+  "788fc70d93654da24eb0dcbf863fa7e8329c5cced13db3ad362e63c9bc648f4a": {
+   "id": "8320c45b9b89d5d6932fe8e06e6461ab",
+   "datei": "src/assets/filme/wellen.webp"
+  },
+  "edc1d0eaca8a56eeab08187d38f1ab92f82ecce5182ac0a222c9ab701a0825bc": {
+   "id": "83b47654f7ae72c276b048577b9349c1",
+   "datei": "src/assets/gefecht/banner.webp"
+  },
+  "712ba97c190b866bce20b7dc5453ed04388f465055d719c6b7dfcc30da1e3f38": {
+   "id": "9f2f052a16c6fbcafd6aac7f48d6fb41",
+   "datei": "src/assets/gefecht/jagd-nest.webp"
+  },
+  "07705269c4820637cadcaa19efeac8b269854b689bc631c2033f7cadd2d9b51d": {
+   "id": "57e9ae32936e21fca8811f8b194f97ff",
+   "datei": "src/assets/gefecht/jagd-richtmass.webp"
+  },
+  "9dd0dff6f165600e7f5e1aa22998ddd76395a81bd1e42956e1b3088522e5746d": {
+   "id": "bb0c5611c67fcc4d32e5c9c371519a30",
+   "datei": "src/assets/gefecht/jagd-senkblei.webp"
+  },
+  "60a0f9c04ee4c2d26762238c7cedb13af333aec6db6e4d06b08c0877aef049da": {
+   "id": "1629b8f99c867a43e8e200369822b92d",
+   "datei": "src/assets/gefecht/khaak.webp"
+  },
+  "c1294cb961c8ec63a9f58b119e874be4632bb4ce81eb96add5e9fce6d767e647": {
+   "id": "8b041e9aded63dc8130897a9fecb2e39",
+   "datei": "src/assets/gefecht/rate.webp"
+  },
+  "09fae73c9b4c77d37fd654b6419af0820663ab52dddc46e68271ad41ab38fa51": {
+   "id": "7465c0179c3b067bb503149bf947ca82",
+   "datei": "src/assets/gefecht/reissbrett.webp"
+  },
+  "638894e3cb98230dcd2cb9de8ebe90d9816b0338b936b21534128511be071526": {
+   "id": "76acc06c1bd9f48e573227e4c82ae77f",
+   "datei": "src/assets/gefecht/richtmass.webp"
+  },
+  "0c00f9530f343b13fb02090ead0c8bbdfe742c1c5a1819a9ae2a3bf416561a87": {
+   "id": "4950d1f73de647fde89e8dcc2d87612b",
+   "datei": "src/assets/gefecht/senkblei.webp"
+  },
+  "501644938e41b3230f9c35a3bcd8fc48274d68260834d51e9773a61a71778d93": {
+   "id": "d3bbbe34d5924d3f65db8e1b93ba6f2e",
+   "datei": "src/assets/gefecht/urmeter.webp"
+  },
+  "2f09887a8afd6b26e499dba43b6a542ea0e2c007f69b448cb2ae8014319d4300": {
+   "id": "34fd901c52d5f8d34e92ad8265b353c5",
+   "datei": "src/assets/gefecht/xenon.webp"
+  },
+  "6948ffbe754e766d9fb014f7150663e9260d6f4a0316a506a25dfcf56612bf7b": {
+   "id": "2f853b96dbc7c2a5ba442052dbee6830",
+   "datei": "src/assets/hangar/grossdock.jpg"
+  },
+  "dd9f5ee909e8fc89246e4559c6bdbcf9bdcf07798fa3772c27ce27c98b1aeaa5": {
+   "id": "5f233d043233ce6939d1026aefcf9179",
+   "datei": "src/assets/hangar/hangar-deck-2.jpg"
+  },
+  "80b84f714a3b4619ceaf91b16b1e9cd60c2cf2ac3cd855d8106674d43792d402": {
+   "id": "e4c1de3e88215ff60d1167f76c6dad00",
+   "datei": "src/assets/hangar/hangar-deck.jpg"
+  },
+  "4c47b8703944c5701af9f0d7e5312e87c8989cb5436c9dfb7a95793991c42251": {
+   "id": "12de69fc6f9811bd520a48ffd4e3893f",
+   "datei": "src/assets/hangar/werkstatt-deck.jpg"
+  },
+  "211931cdcd100c9361aed3cb4094916d0e64405fc8be47965261169257c9ae97": {
+   "id": "1ded425ae115f103e22d269b394fb00d",
+   "datei": "src/assets/menu/einstellungen-werkhalle.jpg"
+  },
+  "da446a98bec600c81122820ed4fa54e6fdc873d3f0b665dec4a8814a0ac6c054": {
+   "id": "a5251afd53fc000a7caeef2d86067397",
+   "datei": "src/assets/menu/hilfe-drohne.jpg"
+  },
+  "b9dcf5de608204f5e3767fe9131e6de8f85cdaecd6c112c806bba16b69b781a1": {
+   "id": "4b658b5f018b1e20bda2cda61f49cbce",
+   "datei": "src/assets/menu/karriere-bergbau.jpg"
+  },
+  "a8293ba6c34aa1eb887c90afedd60f8f599bc6025dba513937e1c43f59b1faf9": {
+   "id": "05104d76477ecc4041203a1f5af9317f",
+   "datei": "src/assets/menu/karriere-handel.jpg"
+  },
+  "f054d99825fdcc973fb3e9a0e183fa935e8ea1609eca5bfaa60be1e1c1209edc": {
+   "id": "a49feb1b799fa3027dd3e4a87e02c9e6",
+   "datei": "src/assets/menu/karriere-hangar.jpg"
+  },
+  "6eb8d89156e5fef15e3efda2ef1f034f094be49070ea6be872d969d126e9863a": {
+   "id": "b91854d3e8651459788876780f2972c5",
+   "datei": "src/assets/menu/kopf-auftraege.jpg"
+  },
+  "a660122189ae5bec4a724d04aba9e8394a401a52c7325ef59dcf77a9731e320f": {
+   "id": "90f36a3d4f7f03ad4a8de5a0322613f4",
+   "datei": "src/assets/menu/kopf-flotte.jpg"
+  },
+  "9bd2c43f867213784b8b9ee15f35239d92b8cfaa5f870bb7598be9417b325284": {
+   "id": "cd91f352e6c30dad3dfdd6366f9d7495",
+   "datei": "src/assets/menu/kopf-handel.jpg"
+  },
+  "24e01f3fe486a28efa3e83e4d91253d008ed3146e9dc91b7ca6c227b34d090c9": {
+   "id": "1463b353914d391334bd380aad03d763",
+   "datei": "src/assets/menu/kopf-planer.jpg"
+  },
+  "55d0df61c410b7a219b78a7008e3bfb6a5296dd4f62412922e345861e33641c5": {
+   "id": "106c88493eaf8215f18006bece8775ab",
+   "datei": "src/assets/menu/kopf-stationen.jpg"
+  },
+  "c6df01f4b72becdc14444ea2463df0e10ffc8cc33d5dae626aae8093a14fb1e4": {
+   "id": "680dd83da0c6d96d2c91ba5e0784e57d",
+   "datei": "src/assets/menu/leitstand-banner.jpg"
+  },
+  "9ea5dba99b6e56791dbb420b32227583c4de59bd4439fcd0ba741580262cda31": {
+   "id": "c9bd29d6b06fe00f92c81e8936f8f2f9",
+   "datei": "src/assets/menu/minispiele-szene.jpg"
+  },
+  "cddb1f13e5ac1413fe0651623e326a4536ed2617261f388565a2f6631bf7535e": {
+   "id": "fb485dcca9b908cb95354366ff209f6c",
+   "datei": "src/assets/menu/spielstand-tresor.jpg"
+  },
+  "3ce8be3f56c748b05becbc7c7cbbe10bd93d2e63235b4496281595df21c0c93c": {
+   "id": "02a44743af36569a7ec55e1bbf142038",
+   "datei": "src/assets/menu/ueber-sprungtor.jpg"
+  },
+  "1f8814785b9d1132c6b2a80b1c2dcffb296cbdeb6a3d91bcd8db086bc08f4cab": {
+   "id": "23df891c09538de66fc95818540fe2ca",
+   "datei": "src/assets/menu/unternehmen-station.jpg"
+  },
+  "14a70ecbd2bc4bb696df278d06d127ddf50af5937277728e1a7eb69deb633987": {
+   "id": "a6278b833270383bc1e3e710066ea887",
+   "datei": "src/assets/schiffe/alligator_gas.jpg"
+  },
+  "3a0be77410a7c944f7ad9c5f2476fb68d164b36ebf65bc83b43b6d90f9f2aa32": {
+   "id": "4c5b61455bde5ff2722d5dc3a468e542",
+   "datei": "src/assets/schiffe/alligator_min.jpg"
+  },
+  "efb0d0a0c5e6064fc1e015e58287ce64b5b446048d491500ca1642c2590ae5bb": {
+   "id": "74fc586212f4c467847776956c4fce8d",
+   "datei": "src/assets/schiffe/boa.jpg"
+  },
+  "3db42e107e001bb200058f510abfc17109361d2c204c93758129c24e52a5ac8c": {
+   "id": "2e9080c0e5ea945eeaee6ef9ed6124c8",
+   "datei": "src/assets/schiffe/buffalo.jpg"
+  },
+  "db788ed99a7b678f22f45e03c878fe67f03a6c785c47284c50f328cc34d01c48": {
+   "id": "4d9f7b2db81e5d26778f8e28c0d6ebd5",
+   "datei": "src/assets/schiffe/wyvern_gas.jpg"
+  },
+  "d4245603acdd7184302bee8525205a20f1c37afbe80b8f20a1b5087c11aa5024": {
+   "id": "57ed0071d35075a9c4c018f36af38c1e",
+   "datei": "src/assets/schiffe/wyvern_min.jpg"
+  },
+  "f9feb625a64bc8b98b6740b62754b378758700a8348c262807229af705eb5a20": {
+   "id": "f548a5b54d2c1d91613b301e892992b9",
+   "datei": "src/assets/wellen/banner.webp"
+  },
+  "78dc33b5667605991920612d86b23fb44a8d0a05be7093b8abb00af12fbe8031": {
+   "id": "01fd30456a84c2fcd8d6989d87bfcb01",
+   "datei": "src/assets/wellen/bergung.webp"
+  },
+  "52af2f6b4c609f31a65b9a3ea908d89f981393b792d120c5b53a6506ded8cb14": {
+   "id": "e48f5404244a5cb245d8aa9a10153c2a",
+   "datei": "src/assets/wellen/endlos.webp"
+  },
+  "b6aa386b60bbd02b19687cfff3808f7c1060ecdc2debea4d7ef05f3664e97d9b": {
+   "id": "f39593eff1269e7746e3f4fc480089ff",
+   "datei": "src/assets/wellen/flucht.webp"
+  },
+  "403a35876bead2341f2ecf98dee3bddf8a1a14fadb27c490c701b6e8d440c67b": {
+   "id": "6e4c1cec472bb52973224489d85fc253",
+   "datei": "src/assets/wellen/geleit.webp"
+  },
+  "b0b75d1384291eaab25dff5a1338d1c454441865af3c4590796a1810dad45ed5": {
+   "id": "f9f80f213f1438dc3507f7fdb5efd3d2",
+   "datei": "src/assets/wellen/geleitend.webp"
+  },
+  "0637022a286a0b23e1d4daec1ecaf61c2dc4dc22464dbe301935839e40cac0d9": {
+   "id": "2b7d81cc3f978a877cf801618f61e36b",
+   "datei": "src/assets/wellen/hive.webp"
+  },
+  "af33f3908fad47ec51d5ec69f98c86936bceba3fe45b4ca8447e60fb76ec7f58": {
+   "id": "1e3911d3b307151ea6aa6182cdb1b2c1",
+   "datei": "src/assets/wellen/konvoi.webp"
+  },
+  "0dae56c45aee865a5c07b63a475441ca3b5c09ca7384d41ca14ea5276aded3b8": {
+   "id": "773fe5258231f4d50ffa0356d3ca9829",
+   "datei": "src/assets/wellen/nest.webp"
+  },
+  "0a36471dcdaa9024b1685886eff16f2248ed24b602892babbd2123c86fc3619c": {
+   "id": "f6c9c72d0cd87449c305b484700f866f",
+   "datei": "src/assets/wellen/station.webp"
+  },
+  "690c3207879d3544e97fba36048744a7b52cdef8ff72682bd6cfa6049972ae3f": {
+   "id": "9ecb4784e65f7a2a27a040e259ab2364",
+   "datei": "src/assets/wellen/ueberfall.webp"
+  },
+  "c199a2bfbb08e7adfee92eaff710225161f1b05ea08b8287eedb7f3a93ab2f12": {
+   "id": "7ce4a7f994d991f738d21d74404292a3",
+   "datei": "src/assets/wellen/ueberleben.webp"
+  }
+ }
+}

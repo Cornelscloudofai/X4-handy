@@ -6,6 +6,7 @@ import { SHIP_MAP } from '../data/ships';
 import { moveAlong, planPath, stationById } from './logistics';
 import { CARRIER_WING_MAX, FIGHT_R, RETREAT_AT, WING_CLS, autoRestockWing, dockInCarrier, hullOf, repairAtHome, wingOf } from './battle';
 import { foeName, hostileState, hostilesIn, type Hostile } from './hostiles';
+import { inWerft, meldeSchaden } from './reparatur';
 import type { CombatOrder, GameState, Ship } from './types';
 import { rand } from './util';
 import { stepDisabled } from './tow';
@@ -128,6 +129,7 @@ export function stepFighter(state: GameState, s: Ship, dt: number): void {
     return;
   }
   if (s.engage != null) { s.engage = undefined; s.path = []; s.timer = 0; }
+  meldeSchaden(state, s);
   // Träger außerhalb des Gefechts: verlorene Mambas nachkaufen (wenn eingeschaltet)
   autoRestockWing(state, s);
   // leicht beschädigt und an der Heimat: nebenbei reparieren
@@ -176,6 +178,8 @@ export function setCombatOrder(state: GameState, shipId: string, order: CombatOr
   if (!s) return fail('Schiff nicht gefunden.');
   if (SHIP_MAP[s.cls].role !== 'fighter') return fail('Nur Kampfschiffe nehmen Kampfbefehle an.');
   if (s.disabled) return fail(`${s.name} ist kampfunfähig und muss erst abgeschleppt werden.`);
+  // Ein neuer Befehl geht vor: Der Umweg (Besuch, Signal, Reparatur) endet. Nur eine schon bezahlte Reparatur wird erst fertig
+  if (!s.gast && !inWerft(s)) s.anflug = undefined;
   if (order.kind === 'guard') {
     const st = stationById(state, order.station);
     if (!st) return fail('Station nicht gefunden.');

@@ -223,7 +223,7 @@ export function planSatz(state: GameState, s: Ship): string | null {
   return null;
 }
 /** Wartet dieses Schiff auf den Spieler? */
-export const wartet = (state: GameState, s: Ship): boolean => kannFlugplan(s) && !s.job && !s.orders?.length && (planSatz(state, s) == null || !!s.holdCargo);
+export const wartet = (state: GameState, s: Ship): boolean => kannFlugplan(s) && !s.job && !s.anflug && state.steuer?.ship !== s.id && !s.orders?.length && (planSatz(state, s) == null || !!s.holdCargo);
 
 /** Warum die Strecke gerade ruht – in Alltagssprache statt „Route pausiert: Gewinn 7 % unter 10 %“ */
 export function pausenGrund(state: GameState, s: Ship): string | null {

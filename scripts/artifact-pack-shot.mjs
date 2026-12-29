@@ -26,6 +26,9 @@ page.on('requestfinished', async (r) => {
   { const b = u.match(/\/bilder-(\w+)-/); if (b) pics.add(b[1]); }
   if (/\/klaenge-[^/]+\.wasm$/.test(u)) packs.set(u.split('/').pop(), (await r.response())?.status());
 });
+// Ausgelagerte Bilder und Filme (/_blob/…): Jede Anfrage muss eine Datei liefern
+const blobs = { da: 0, film: 0 };
+page.on('response', (r) => { if (!r.url().includes('/_blob/')) return; if (r.status() >= 400) errors.push(`Ausgelagerte Datei fehlt: ${r.url()}`); else { blobs.da++; if (/video/.test(r.headers()['content-type'] ?? '')) blobs.film++; } });
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl(path.resolve(out) + '/'));
 await page.waitForTimeout(800);

@@ -27,6 +27,7 @@ import { HUNT_GOALS, cargoOf, goalOf, has, countHunt, type GoalId, type Hunt, pr
 import { duelStats, hangarShip } from './duelHangar';
 import { acceptContract } from '../engine/contracts';
 import { dockeAn, gibFrei, schickeZu, steuert, uebernimm } from '../engine/steuern';
+import { reparieren } from '../engine/reparatur';
 import { sagt } from '../data/personen';
 import { anfunken, bildSteuern, grussText, initSteuern, nachSpiel, signalGespraech, zeichneSteuern } from './unterwegs';
 import { defaultTradeRule } from '../engine/economy';
@@ -1618,6 +1619,9 @@ function onClick(e: MouseEvent): void {
       }
       case 'explore-modal': ui.modal = { type: 'explore', key: d.k! }; refresh(); break;
       case 'explore': ui.modal = null; result(A.exploreOrder(state, d.sh!, d.k!)); break;
+      case 'reparatur-modal': ui.modal = { type: 'reparatur', ship: d.id! }; refresh(); break;
+      case 'reparieren': ui.modal = null; result(reparieren(state, d.id!, d.ort!)); break;
+      case 'sonder-ab': result(A.sonderAbbruch(state, d.id!)); break;
       case 'order-up': result(A.moveOrderUp(state, d.id!, Number(d.i))); break;
       case 'order-cancel': result(A.cancelJob(state, d.id!)); break;
       case 'plan-full': openEditor(); break;

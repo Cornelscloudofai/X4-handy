@@ -6,6 +6,7 @@ import { noteMarket } from './intel';
 import { besuch, stationsPlus } from './kontakte';
 import { book } from './ledger';
 import { dockPoint, moveAlong, planPath } from './logistics';
+import { inWerft, reparaturBeginn, reparaturSchritt } from './reparatur';
 import type { GameState, Ship } from './types';
 import { log } from './util';
 
@@ -18,7 +19,7 @@ export const HAND_TEMPO = 1.6;
 export const DOCK_R = 9;
 const TOR_R = 5;
 
-export const kannSteuern = (s: Ship): boolean => { const r = SHIP_MAP[s.cls].role; return !s.disabled && (r === 'trader' || r === 'fighter'); };
+export const kannSteuern = (s: Ship): boolean => { const r = SHIP_MAP[s.cls].role; return !s.disabled && !inWerft(s) && (r === 'trader' || r === 'fighter'); };
 export const steuert = (state: GameState): Ship | undefined => (state.steuer ? state.ships.find((s) => s.id === state.steuer!.ship) : undefined);
 
 /** Stick übernehmen */
@@ -39,7 +40,7 @@ export function gibFrei(state: GameState): void {
 }
 
 /** Nach einem Umweg weitermachen: zum Ziel der laufenden Fahrt, sonst neu überlegen */
-function weiterArbeiten(state: GameState, s: Ship): void {
+export function weiterArbeiten(state: GameState, s: Ship): void {
   s.anflug = undefined;
   s.path = [];
   s.timer = 0;
@@ -86,10 +87,13 @@ export function stepSteuern(state: GameState, s: Ship, dt: number): boolean {
     return true;
   }
   if (z.warten) { s.status = 'Liegt längsseits und wartet auf dich'; return true; }
+  if (z.dran) { if (reparaturSchritt(state, s, dt)) weiterArbeiten(state, s); return true; }
   if (!s.path.length) s.path = planPath({ sector: s.sector, x: s.x, z: s.z }, { sector: z.sector, x: z.x, z: z.z });
-  s.status = z.key ? `Bringt ${s.gast?.name ?? 'einen Fahrgast'} zu ${marketInfo(z.key).name}` : 'Fliegt ein Signal an';
+  s.status = z.reparatur ? 'Fliegt zur Reparatur' : !z.key ? 'Fliegt ein Signal an' : s.gast ? `Bringt ${s.gast.name} zu ${marketInfo(z.key).name}` : `Fliegt zu einem Besuch (${marketInfo(z.key).name})`;
   if (moveAlong(s, c.speed, dt)) {
-    if (z.key) { dockeAn(state, s, z.key); weiterArbeiten(state, s); }
+    if (z.reparatur) { if (!reparaturBeginn(state, s)) weiterArbeiten(state, s); }
+    else if (z.key) {
+      if (!s.gast) log(state, `${s.name} hat sich bei ${marketInfo(z.key).name} umgesehen. Preise und Bestände dort sind jetzt aktuell.`, 'info', !unbekannt(state, z.key), { kind: 'market', key: z.key }); dockeAn(state, s, z.key); weiterArbeiten(state, s); }
     else {
       z.warten = true;
       log(state, `${s.name} ist am Signal in ${sektorKurz(s.sector)}. Tippe es an, dann seht ihr nach, was es ist.`, 'info', true, { kind: 'ship', id: s.id });
@@ -105,6 +109,14 @@ export function schickeZu(state: GameState, id: string, sig: { id: number; secto
   s.anflug = { signal: sig.id, sector: sig.sector, x: sig.x, z: sig.z };
   s.path = planPath({ sector: s.sector, x: s.x, z: s.z }, sig);
   return true;
+}
+/** Beim ersten Mal meldet sich jemand von der Station selbst, dann braucht es keine eigene Einblendung */
+const unbekannt = (state: GameState, key: string): boolean => !!state.start && !state.kontakte?.[key];
+/** Schiff zu einer Station schicken, damit es sie kennenlernt; danach macht es dort weiter, wo es aufgehört hat */
+export function schickeZurStation(s: Ship, key: string): void {
+  const o = marketInfo(key);
+  s.anflug = { key, sector: o.sector, ...dockPoint(o, s.id) };
+  s.path = planPath({ sector: s.sector, x: s.x, z: s.z }, s.anflug);
 }
 export function fertigMitSignal(state: GameState, s: Ship): void { if (s.anflug?.signal != null) weiterArbeiten(state, s); }
 

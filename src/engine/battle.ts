@@ -9,7 +9,7 @@ import { FOE_NAME, foeName, hostileState, type Hostile } from './hostiles';
 import { attackersAt, bigDown } from './heavy';
 import { RAID_BOUNTY, incidentById, repelRaid } from './incidents';
 import { book } from './ledger';
-import type { GameState, Ship } from './types';
+import type { GameState, Ship, Station } from './types';
 import { disableShip } from './tow';
 import { newShip } from './state';
 import { danke } from './flotten';
@@ -287,11 +287,16 @@ export function stepBattles(state: GameState, dt: number): void {
   for (let i = w.length - 1; i >= 0; i--) if (state.time >= w[i].until) w.splice(i, 1);
 }
 
-/** Reparatur eines Kampfschiffs an seiner Heimatstation (aus deren Hüllenteilen). true = repariert gerade */
+/** Reparatur an der Heimatstation (aus deren Hüllenteilen). true = repariert gerade */
 export function repairAtHome(state: GameState, s: Ship, dt: number): boolean {
-  if (hullOf(s) >= 1 || s.disabled) return false;
   const home = state.stations.find((x) => x.id === s.home);
-  if (!home || home.sector !== s.sector || Math.hypot(home.x - s.x, home.z - s.z) > 20) return false;
+  return !!home && repairAt(s, home, dt);
+}
+
+/** Reparatur an einer eigenen Station. true = repariert gerade (oder wartet dort auf Hüllenteile) */
+export function repairAt(s: Ship, home: Station, dt: number): boolean {
+  if (hullOf(s) >= 1 || s.disabled) return false;
+  if (home.sector !== s.sector || Math.hypot(home.x - s.x, home.z - s.z) > 20) return false;
   const per = (SHIP_MAP[s.cls].materials.hullparts ?? 0) * REPAIR_SHARE; // Hüllenteile für 0 → 100 %
   // große Schiffe brauchen länger (L: eine halbe Stunde, XL: eine Stunde von 0 auf 100 %)
   const step = Math.min(1 - hullOf(s), dt / (REPAIR_TIME * ({ S: 1, M: 1, L: 6, XL: 12 } as const)[SHIP_MAP[s.cls].size]));

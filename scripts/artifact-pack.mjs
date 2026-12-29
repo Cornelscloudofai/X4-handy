@@ -35,6 +35,26 @@ const others = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e)
 for (const n of others('src/assets')) spriteStems.delete(n);
 const LIMIT = { files: 511, bytes: 256 * 1024 * 1024 };
 
+/**
+ * Ausgelagerte Bilder und Filme: Sie liegen im Zusatzspeicher des Artifacts (eigene Grenze, unabhängig von der Version) und
+ * laden von dort als /_blob/<id>, unverändert. Nur Ordner, deren Bilder das Spiel bloß anzeigt; was auf eine Zeichenfläche
+ * oder in WebGL kommt, bleibt in der Version. Welche Datei wo liegt, steht in artifact-auslagerung.json (Prüfsumme → id).
+ *   --auslagern   schreibt die Dateien, die noch hochgeladen werden müssen, nach <ausgabe>-auslagern.json
+ */
+const AUSLAGERN = ['filme', 'menu', 'schiffe', 'hangar', 'gefecht', 'wellen'], LISTE = new URL('./artifact-auslagerung.json', import.meta.url);
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+const blobs = fs.existsSync(LISTE) ? JSON.parse(fs.readFileSync(LISTE, 'utf8')).dateien : {};
+const kandidat = new Map(AUSLAGERN.flatMap((d) => fs.readdirSync(path.join('src/assets', d)).filter((n) => !n.startsWith('.')).map((n) => { const p = path.join('src/assets', d, n); return [sha(fs.readFileSync(p)), p]; })));
+/** Dateiname im Bau → id im Zusatzspeicher */
+const draussen = new Map(), fehlen = [];
+for (const n of fs.readdirSync(path.join(dist, 'assets'))) {
+  if (!/\.(mp4|jpg|webp|png)$/.test(n)) continue;
+  const h = sha(fs.readFileSync(path.join(dist, 'assets', n)));
+  if (!kandidat.has(h)) continue;
+  if (blobs[h]) draussen.set(n, blobs[h].id); else fehlen.push({ sha256: h, path: path.resolve(kandidat.get(h)), size: fs.statSync(kandidat.get(h)).size });
+}
+if (process.argv.includes('--auslagern')) { fs.writeFileSync(`${out}-auslagern.json`, JSON.stringify(fehlen, null, 1)); console.log(`${fehlen.length} Dateien noch nicht im Zusatzspeicher (${(fehlen.reduce((n, q) => n + q.size, 0) / 1048576).toFixed(1)} MiB): ${out}-auslagern.json`); process.exit(0); }
+
 const SOUND = /^((es|kd|sn)-.+)-[A-Za-z0-9_-]{8}\.(ogg|wav)$/;
 
 fs.rmSync(out, { recursive: true, force: true });
@@ -47,6 +67,7 @@ for (const f of fs.readdirSync(dist)) {
 // Klänge sammeln, nach Gruppe (Vorsatz und Art: kd-schuss, sn-expl …) ordnen
 const sounds = [], pics = [];
 for (const f of fs.readdirSync(path.join(dist, 'assets')).sort()) {
+  if (draussen.has(f)) continue;
   const m = f.match(SOUND);
   const stem = f.replace(/-[A-Za-z0-9_-]{8}\.(webp|png|jpg)$/, '');
   if (!m && stem !== f && spriteStems.has(stem)) { pics.push({ file: f, group: stem.match(IMG_GROUP)[1], size: fs.statSync(path.join(dist, 'assets', f)).size }); continue; }
@@ -127,6 +148,15 @@ html = html.replace(/\s*<link rel="manifest"[^>]*>/, '');
 html = html.replace(/(\s*<script type="module")/, `\n<script>window.__SOUND_PACKS=${JSON.stringify(index)};window.__IMG_PACKS=${JSON.stringify(imgIndex)};</script>$1`);
 fs.writeFileSync(path.join(out, 'index.html'), html);
 
+// Verweise auf ausgelagerte Dateien umschreiben; bleibt einer übrig, würde das Bild im Spiel fehlen
+if (draussen.size) for (const f of ['index.html', ...fs.readdirSync(path.join(out, 'assets')).filter((n) => /\.(js|css)$/.test(n)).map((n) => `assets/${n}`)]) {
+  const p = path.join(out, f), alt = fs.readFileSync(p, 'utf8');
+  let neu = alt;
+  for (const [n, id] of draussen) if (neu.includes(n)) neu = neu.replaceAll(`"./assets/${n}"`, `"/_blob/${id}"`).replaceAll(`"${n}"`, `"/_blob/${id}"`).replaceAll(`url(./${n})`, `url(/_blob/${id})`).replaceAll(`url(${n})`, `url(/_blob/${id})`);
+  for (const n of draussen.keys()) if (neu.includes(n)) { console.error(`Verweis auf ausgelagerte Datei nicht umgeschrieben: ${n} in ${f}`); process.exit(1); }
+  if (neu !== alt) fs.writeFileSync(p, neu);
+}
+
 if (check) {
   for (const s of sounds) {
     const [name, at, len] = index[s.file];
@@ -152,6 +182,7 @@ while (sum > LIMIT.bytes && filme.length) { const { f, n } = filme.shift(); fs.r
 const loops = filme.reduce((n, q) => n + q.n, 0);
 const files = count(out), restMB = (LIMIT.bytes - sum) / 1024 / 1024, restN = LIMIT.files - files;
 for (const p of imgPacks) console.log(`  ${p.name}  ${p.items.length} Bilder, ${mb(p.size)} MB`);
+if (draussen.size || fehlen.length) console.log(`Im Zusatzspeicher: ${draussen.size} Dateien${fehlen.length ? `, ${fehlen.length} weitere könnten dorthin (--auslagern)` : ''}`);
 console.log(`Gesamt ${mb(sum)} von 256 MiB (Klänge verlustfrei verkleinert: ${mb(gespart / (check ? 2 : 1))} MiB gespart)`);
 console.log(`Reserve bis zu den Grenzen: ${restMB.toFixed(1).replace('.', ',')} MiB und ${restN} Dateien (im Notfall weitere ${mb(loops)} MiB: bewegte Titelbilder durch ihre Standbilder ersetzen)`);
 if (restMB < 0 || restN < 0) { console.error('Zu groß für das Artifact'); process.exit(1); }

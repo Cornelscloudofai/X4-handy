@@ -1,0 +1,56 @@
+/* Sonderaufträge, Reparatur, Schiff hinschicken, zuständige Schiffe auf Auftragskarten (ui/einsatzTeile.ts) */
+:root { --so: #b9a4ff; }
+.so-schild { display: inline-block; flex: none; padding: 2px 8px 1px; border-radius: 4px; background: var(--so); color: #150f2b; font: 700 11.5px/1.35 var(--font-display); letter-spacing: 0.05em; text-transform: uppercase; }
+.so-schild.reparatur { background: #ffb45e; color: #2a1700; }
+.so-schild.selbst { background: #96f0ff; color: #04222a; }
+.box.rows > .ship-row.sonder { background: linear-gradient(90deg, rgba(185, 164, 255, 0.13), transparent 70%); box-shadow: inset 3px 0 0 var(--so); }
+.box.rows > .ship-row.sonder.reparatur { background: linear-gradient(90deg, rgba(255, 180, 94, 0.12), transparent 70%); box-shadow: inset 3px 0 0 #ffb45e; }
+.box.rows > .ship-row.sonder.selbst { background: linear-gradient(90deg, rgba(150, 240, 255, 0.11), transparent 70%); box-shadow: inset 3px 0 0 #96f0ff; }
+.ship-row .so-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ship-row .so-was { color: var(--text); font-size: 13.5px; line-height: 1.35; }
+.ship-row .so-was b { white-space: nowrap; }
+.ship-row .so-dann { color: var(--muted); font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+.ship-row .huelle { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12.5px; color: #ffc45e; }
+.ship-row .huelle.schwer { color: #ff8d7c; }
+.so-kasten { padding: 12px 14px; border-radius: 10px; border-left: 3px solid var(--so); background: rgba(185, 164, 255, 0.1); }
+.so-kasten.reparatur { border-color: #ffb45e; background: rgba(255, 180, 94, 0.09); }
+.so-kasten.selbst { border-color: #96f0ff; background: rgba(150, 240, 255, 0.08); }
+.so-kasten p { margin: 0; }
+.so-kasten .so-text { margin: 8px 0 4px; font-size: 15.5px; line-height: 1.4; }
+.so-kasten .card-actions { margin-top: 10px; }
+
+.schaden { padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255, 196, 94, 0.4); background: rgba(255, 196, 94, 0.06); }
+.schaden.schwer { border-color: rgba(255, 110, 90, 0.55); background: rgba(255, 90, 70, 0.08); }
+.schaden p { margin: 8px 0 10px; }
+.sd-kopf { display: flex; align-items: center; gap: 12px; }
+.sd-kopf > div { flex: 1; min-width: 0; }
+.sd-kopf b { font: 600 16px/1.2 var(--font-display); white-space: nowrap; }
+.sd-kopf img { width: 64px; height: 64px; object-fit: contain; }
+.sd-balken { display: block; flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.sd-kopf > div .sd-balken { margin-top: 7px; }
+.sd-balken i { display: block; height: 100%; background: linear-gradient(90deg, #ff6a50, #ffc45e); }
+
+.ez-liste { display: grid; gap: 8px; }
+.ez-zeile { width: 100%; min-height: 60px; display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; text-align: left; color: var(--text); font: inherit; border: 1px solid var(--line); border-radius: 10px; background: rgba(143, 188, 255, 0.05); }
+button.ez-zeile:active { background: rgba(143, 188, 255, 0.14); }
+.ez-zeile img { width: 46px; height: 46px; object-fit: contain; }
+.ez-zeile .ez-ic { width: 46px; display: grid; place-items: center; color: var(--teal); }
+.ez-zeile b { display: block; font: 600 15.5px/1.2 var(--font-display); }
+.ez-zeile small { display: block; margin-top: 2px; color: var(--text-2); font-size: 13px; line-height: 1.35; }
+.ez-zeile em { font: 600 15px/1.15 var(--font-display); text-align: right; white-space: nowrap; }
+.ez-zeile em small { font: 400 11.5px/1.2 var(--font-body, inherit); color: var(--muted); }
+.ez-zeile.aus { opacity: 0.75; }
+.ez-zeile.schon { margin: 0 0 14px; border-color: rgba(185, 164, 255, 0.5); background: rgba(185, 164, 255, 0.1); }
+.sd-kopf + p { margin: 10px 0 14px; }
+
+.au-wer { display: grid; gap: 6px; margin: 2px 0; }
+.au-kopf { display: flex; align-items: center; gap: 6px; color: var(--teal); font: 600 13.5px/1.2 var(--font-display); }
+.au-wer .ez-zeile { min-height: 54px; border-color: rgba(63, 224, 197, 0.35); background: rgba(63, 224, 197, 0.06); }
+.au-wer .ez-zeile img, .au-wer .ez-zeile .ez-ic { width: 40px; height: 40px; }
+.au-wer .ez-zeile { grid-template-columns: 40px minmax(0, 1fr) auto; }
+.au-wer p { margin: 2px 0 0; }
+.au-wer.keiner { grid-template-columns: 22px 1fr; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; border: 1px dashed rgba(255, 181, 71, 0.55); color: var(--amber); }
+.au-wer.keiner b { display: block; font: 600 14.5px/1.25 var(--font-display); }
+.au-wer.keiner small { color: var(--text-2); font-size: 13px; }
+.job .laeuft { margin-left: 6px; }
+.infoline .btn .ic { flex: none; }

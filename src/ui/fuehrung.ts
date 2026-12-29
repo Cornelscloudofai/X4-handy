@@ -308,7 +308,7 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
           if (l.fp?.auftrag === c.id) return !l.fp.von || l.fp.suche ? { wer: 'vesh', text: 'Wohin es geht, steht hier schon fest. Schau nach, wo die Hüllenteile gerade am billigsten sind.' }
             : { wer: 'vesh', text: 'Gut, dann nimm den Auftrag an und flieg los. Sae wartet drauf.', ziel: '#flugplan .fp-los' };
           if (l.fp) return null;
-          return l.panel === 'missions' ? { wer: 'vesh', text: 'Das hier ist der von Sae. Tipp auf Flugplan.', ziel: `#panel [data-act="fp-auf"][data-auftrag="${c.id}"]` } : { wer: 'vesh', text: 'Schau mal unter Aufträge.', ziel: '#nav [data-tab="missions"]' };
+          return l.panel === 'missions' ? { wer: 'vesh', text: `Das hier ist der von Sae. Tipp auf ${c.status === 'active' ? '„Schiff schicken“' : 'Flugplan'}.`, ziel: `#panel [data-act="fp-auf"][data-auftrag="${c.id}"]` } : { wer: 'vesh', text: 'Schau mal unter Aufträge.', ziel: '#nav [data-tab="missions"]' };
         },
       },
       {

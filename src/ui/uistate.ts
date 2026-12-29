@@ -54,6 +54,7 @@ export type Modal =
   | { type: 'planDiagram' }
   | SellModal
   | { type: 'explore'; key: string }
+  | { type: 'reparatur'; ship: string }
   | { type: 'survey'; field: string }
   | { type: 'autoWares'; ship: string }
   | BuyModal;

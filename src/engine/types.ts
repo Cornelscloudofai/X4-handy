@@ -380,8 +380,14 @@ export interface Ship {
   rueckGeld?: number;
   /** Anzeige, warum die Handelsroute gerade ruht (z. B. Gewinn unter der Schwelle) */
   routeNote?: string;
-  /** Umweg im Auftrag des Spielers: zu einem Signal (wartet dort) oder mit Fahrgast zu einer Station (steuern.ts) */
-  anflug?: { signal?: number; key?: string; sector: string; x: number; z: number; warten?: boolean };
+  /** Umweg im Auftrag des Spielers: zu einem Signal (wartet dort), zu einer Station (Besuch, Fahrgast) oder zur Reparatur (steuern.ts) */
+  anflug?: {
+    signal?: number; key?: string; sector: string; x: number; z: number; warten?: boolean;
+    /** zur Reparatur: 'st:<Stations-ID>' oder Marktschlüssel der Werft (reparatur.ts); dran = liegt dort, bis = so heil wird es, preis = bezahlt */
+    reparatur?: string; dran?: boolean; bis?: number; preis?: number;
+  };
+  /** Meldung „nur noch wenig Hülle“ kam schon */
+  schadenMeld?: boolean;
   gast?: import('./steuern').Fahrgast;
   /** hat gerade abgeladen und fliegt gleich zum Anfang der Strecke zurück */
   leerZurueck?: boolean;

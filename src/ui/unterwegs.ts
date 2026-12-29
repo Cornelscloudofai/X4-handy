@@ -21,6 +21,7 @@ import { BG_IMAGES, sectorImageId } from '../render/bgImages';
 import { kopfBild } from '../render/portraits';
 import { classSpriteUrl } from '../render/shipArt';
 import { esc, morph } from './dom';
+import { schonUnterwegs } from './einsatzTeile';
 import { fmtCr, fmtDur, fmtInt } from './format';
 import { icon } from './icons';
 import { wareIcon } from './wareIcons';
@@ -47,13 +48,13 @@ export function beziehungZeile(state: GameState, key: string): string {
 }
 
 /** Karte einer Station, bei der man noch nie war: womit sie handelt, ohne Mengen */
-export function fremdBox(key: string): string {
+export function fremdBox(state: GameState, key: string): string {
   const n = NPC_MAP[key], sec = SECTOR_MAP[key], chips = (l: string[]): string => l.filter((w) => WARES[w]).map((w) => `<button class="fr-ware" ${act('open-ware', { id: w })}><i style="color:${WARES[w].color}">${wareIcon(w, 20)}</i>${esc(WARES[w].name)}</button>`).join('');
   const macht = n?.makes ?? [], kauft = n ? n.buys : sec?.demand ?? [];
   return `${macht.length ? `<div class="small muted" style="margin:0 0 6px">Stellt her</div><div class="fr-waren">${chips(macht)}</div>` : ''}
     ${kauft.length ? `<div class="small muted" style="margin:0 0 6px">${n ? 'Kauft an' : 'Sucht oft'}</div><div class="fr-waren">${chips(kauft)}</div>` : ''}
     <p class="small muted" style="margin:8px 0 10px">Handeln kannst du hier sofort. Wie viel davon da ist und was es genau kostet, weißt du, sobald eines deiner Schiffe angedockt hat.</p>
-    <div class="card-actions one"><button class="btn" ${act('explore-modal', { k: key })}>${icon('trader', 20)}Schiff hinschicken</button></div>`;
+    ${schonUnterwegs(state, key) || `<div class="card-actions one"><button class="btn" ${act('explore-modal', { k: key })}>${icon('trader', 20)}Schiff hinschicken</button></div>`}`;
 }
 
 function helling(v: Vorhaben): string {
@@ -80,7 +81,7 @@ export function besuchModal(state: GameState, key: string): string {
     <div class="bs-bild" style="${bild ? `background-image:url(${bild})` : ''}"><canvas class="st-portrait" data-npc="${key}"></canvas>${zu}<div class="bs-name"><small>${artVon(key)} · ${esc(sec.name)}</small><h1>${esc(o.name)}</h1></div></div>
     <div class="sheet-body">
       <div class="bs-person" style="--f:${p.farbe}">${st ? kopf(key) : '<span class="bs-kopf leer">?</span>'}<span><b>${st ? esc(p.name) : 'Noch niemand, den du kennst'}</b><small>${st ? esc(p.rolle) : 'Das ändert sich beim ersten Besuch'}</small></span>
-        ${st ? `<button class="btn small primary" ${act('besuch-rede', { key })}>Anfunken</button>` : `<button class="btn small primary" ${act('explore-modal', { k: key })}>Schiff hinschicken</button>`}</div>
+        ${st ? `<button class="btn small primary" ${act('besuch-rede', { key })}>Anfunken</button>` : schonUnterwegs(state, key) ? '' : `<button class="btn small primary" ${act('explore-modal', { k: key })}>Schiff hinschicken</button>`}</div>${st ? '' : schonUnterwegs(state, key)}
       <div class="bs-bez">${beziehung}</div>
       ${st || !vs.length ? '' : '<p class="small muted" style="margin:14px 0 0">Was hier gerade läuft, erfährst du ebenfalls beim ersten Besuch.</p>'}
       ${st ? vs.map((v) => `<section class="bs-vor"><h3>${esc(v.titel)}</h3>${v.art === 'schiff' ? helling(v) : v.fertig != null ? `<i class="bz-balken gross ${v.fertig < 0.5 ? 'knapp' : ''}"><s style="width:${Math.round(v.fertig * 100)}%"></s></i>` : ''}<p>${esc(v.satz)}</p>
