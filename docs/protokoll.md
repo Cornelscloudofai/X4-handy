@@ -104,6 +104,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0af. **Ein Schritt, ein Bild.** Wenn etwas unübersichtlich ist, zuerst fragen, was gerade entschieden wird, und alles andere weglassen, statt alles kleiner zu machen. Und in der Größe
     des Handys prüfen, die der Nutzer wirklich hat (412 × 758 in der Claude-App, nicht 412 × 870).
 0ag. **Geordnet wird nach der Zahl, die dasteht.** Eine Liste, die nach Gewinn je Minute geordnet ist und Gewinn je Fahrt zeigt, sieht falsch aus, auch wenn sie richtig rechnet.
+0ah. **Einen Hänger, der nur manchmal kommt, ohne Browser nachrechnen.** Dieselbe Lage mit 24 oder 60 Zufallsstarts dauert Sekunden und zeigt, ob das Spiel oder das Prüfskript schuld ist. Dreimal grün nach
+    einmal rot ist keine Erklärung.
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -169,6 +171,10 @@ Alte Spielstände: nichts zu tun, der Plan selbst wird nicht anders gespeichert.
    unterwegs. Das Schiff blieb hinter der Menüleiste → `Camera.update` holt das Ziel an die Grenze zurück (`tests/kamera.test.ts` mit den echten Zahlen, ohne die Korrektur rot).
 6. Quer ragte die Info-Karte eines Felds 82 Bildpunkte oben aus dem Bild, „Schließen“ war nicht zu erreichen → Karten sind nie höher als der freie Platz, der Kopf bleibt beim Scrollen stehen, quer
    sind sie 440 breit statt über die ganze Breite. Liegt eine Karte über dem gesuchten Schiff, zeigt der Leuchtkreis auf ihren Schließen-Knopf.
+7. **Bau, der nie fertig wird** (älterer Fehler, betraf alle Spielstände): Fehlte einem Bau weniger als eine ganze Einheit, zum Beispiel 0,95 Claytronik, bezahlte der Transporter diese Restmenge, und das
+   Spiel warf sie danach als „leere Ladung“ weg. Er flog endlos hin und her, jede Fahrt kostete Geld. Aufgefallen, weil das Kapitel „Hitzeschutz“ in einem von fünf Läufen stehen blieb; nachgerechnet
+   ohne Browser: Zufallsstart 21 von 24 hing 40 Stunden. → `tradeAtDock` in `engine/fleet.ts` prüft erst und bezahlt dann, Restmengen für einen Bau sind gültige Ladung. Danach 60 von 60 Starts
+   fertig (`tests/restmenge.test.ts`, ohne die Korrektur rot). Spielstände, in denen ein Bau so festhängt, laufen von selbst weiter.
 
 **Verworfen:** Schilder verkleinern, bis alle passen (nicht mehr lesbar); Schilder zu Haufen zusammenfassen („5 Käufer“, dann aufklappen): ein Schritt mehr, und den besten Preis sieht man nicht.
 

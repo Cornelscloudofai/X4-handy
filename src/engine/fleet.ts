@@ -1102,11 +1102,14 @@ function tradeAtDock(state: GameState, s: Ship): void {
   if (job.stage === 'pickup') {
     let n = 0;
     s.einkauf = undefined;
+    // Fehlt einem Bau weniger als eine ganze Einheit, ist auch das eine richtige Ladung. Erst prüfen, dann bezahlen: Früher wurde die
+    // Restmenge gekauft und danach als „leer“ weggeworfen – der Transporter flog endlos hin und her, und der Bau wurde nie fertig
+    const mindestens = Math.min(1, Math.max(BUILD_TOLERANCE, job.amount * 0.5));
     if (job.from.kind === 'station') {
       const st = stationById(state, job.from.id);
       if (st) {
         n = Math.min(job.amount, units, sellableStock(st, job.ware));
-        addWare(st, job.ware, -n);
+        if (n >= mindestens) addWare(st, job.ware, -n);
       }
     } else {
       const key = marketKey(job.from);
@@ -1114,7 +1117,7 @@ function tradeAtDock(state: GameState, s: Ship): void {
       // NPC-Käufer verkaufen nichts, NPC-Fabriken nur ihre eigenen Produkte
       const sells = !job.from.market || !!NPC_MAP[job.from.market]?.makes?.includes(job.ware);
       n = !sells ? 0 : Math.min(job.amount, units, buyableStock(state, key, job.ware), spendable(state, 10_000) / price);
-      if (n > 0) {
+      if (n >= mindestens) {
         let cost = applyMarketTrade(state, key, job.ware, -n, { who: s.name, link: { kind: 'ship', id: s.id } });
         // Angenommenes Sonderangebot: Rabatt auf die zugesagte Menge
         if (job.opp != null) cost -= applyOpportunity(state, key, job.ware, 'supply', n, cost, job.opp);
@@ -1124,7 +1127,7 @@ function tradeAtDock(state: GameState, s: Ship): void {
         s.einkauf = cost;
       }
     }
-    if (n < 1) { s.job = null; s.phase = 'idle'; return; }
+    if (n < mindestens) { s.job = null; s.phase = 'idle'; return; }
     s.cargo = { ware: job.ware, amount: n };
     job.amount = n;
     if (job.hold) {
