@@ -16,7 +16,7 @@ page.on('pageerror', (e) => errors.push(String(e.stack || e).slice(0, 400)));
 await page.addInitScript((s) => { try { localStorage.setItem('x4-sektorbau-flugplan-stil', s); } catch { /* egal */ } }, stil);
 const stand = process.env.STAND ? readFileSync(process.env.STAND, 'utf8') : null;
 if (stand) await page.addInitScript((t) => { localStorage.setItem('x4-sektorbau-save-v1', t); }, stand);
-await page.goto(await distUrl());
+await page.goto(await distUrl(process.env.DIST || undefined));
 if (stand) await page.waitForFunction(() => window.__game?.state?.guide, null, { timeout: 15000 });
 else {
   await page.waitForSelector('.start-card[data-kind="zhin"]', { timeout: 15000 });

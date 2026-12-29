@@ -168,8 +168,15 @@ export function richteFunk(): void {
     const s = c.state().ships.find((x) => x.id === b.schiff);
     if (s && s.sector === c.ui.sector) {
       const [x, y] = c.cam.toScreen(s.x, s.z), g = 27 * c.hudScale();
-      insBild(s.id + b.text, s.x, s.z, x, y, g);
-      r = [x - g, y - g, g * 2, g * 2]; rund = true;
+      const karte = document.getElementById('card')?.getBoundingClientRect();
+      if (karte?.width && x > karte.left && x < karte.right && y > karte.top && y < karte.bottom) {
+        // Eine offene Info-Karte liegt über dem Schiff: erst einmal auf ihren Schließen-Knopf zeigen
+        const q = document.querySelector('#card [data-act="select-clear"]')?.getBoundingClientRect();
+        if (q?.width) { r = [q.left - 4, q.top - 4, q.width + 8, q.height + 8]; rund = true; }
+      } else {
+        insBild(s.id + b.text, s.x, s.z, x, y, g);
+        r = [x - g, y - g, g * 2, g * 2]; rund = true;
+      }
     }
   } else if (b?.ziel) {
     const el = document.querySelector<HTMLElement>(b.ziel), q = el?.getBoundingClientRect(), da = q?.width ? b.ziel + b.text : '';

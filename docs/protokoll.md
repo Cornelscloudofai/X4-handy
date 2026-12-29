@@ -165,12 +165,17 @@ Alte Spielstände: nichts zu tun, der Plan selbst wird nicht anders gespeichert.
 2. Angetippter Punkt klappte im dichtesten Gedränge nicht auf, weil er keine andere Station zudecken durfte → angetippte dürfen das, zum Lesen.
 3. Listen und Leisten endeten 16 Bildpunkte vor dem Rand: Ein Behälter, der scrollt, schneidet auch seitlich ab → Rand im Behälter statt negativer Abstände darin (`--fp-rand`).
 4. Quer (Karte und Liste nebeneinander) klappte ein Tipp auf eine Zeile nur den Punkt auf der Karte auf, statt den Ort zu wählen → Zeilen wählen immer sofort.
+5. Der geführte Anfang blieb quer in einem von mehreren Läufen hängen: Lag ein Schiff nahe am Rand der Karte, zielte die Kamera auf einen Punkt hinter der Grenze, kam nie an und galt für immer als
+   unterwegs. Das Schiff blieb hinter der Menüleiste → `Camera.update` holt das Ziel an die Grenze zurück (`tests/kamera.test.ts` mit den echten Zahlen, ohne die Korrektur rot).
+6. Quer ragte die Info-Karte eines Felds 82 Bildpunkte oben aus dem Bild, „Schließen“ war nicht zu erreichen → Karten sind nie höher als der freie Platz, der Kopf bleibt beim Scrollen stehen, quer
+   sind sie 440 breit statt über die ganze Breite. Liegt eine Karte über dem gesuchten Schiff, zeigt der Leuchtkreis auf ihren Schließen-Knopf.
 
 **Verworfen:** Schilder verkleinern, bis alle passen (nicht mehr lesbar); Schilder zu Haufen zusammenfassen („5 Käufer“, dann aufklappen): ein Schritt mehr, und den besten Preis sieht man nicht.
 
 **Geprüft:** `npx tsc`, `npm run build`; `tests/flugplanListen.test.ts` (8, darunter 60 zufällige Lagen mit wandernder Karte ohne eine Überdeckung) und `tests/einstieg.test.ts` (16);
 `e2e:changed` mit 25 Prüfungen grün. Die neue Browserprüfung `flugplan-shot.mjs` läuft hochkant (412 × 758, „klar“) und quer (758 × 412, „bord“) und ist Teil von `npm run e2e`. Danach auf dem
-endgültigen Bau noch einmal: Flugplan in beiden Lagen und der geführte Anfang mit acht Kapiteln in beiden Lagen. Das volle `npx vitest run` lief nicht (keine Werte oder Spielregeln geändert).
+endgültigen Bau noch einmal: Flugplan in beiden Lagen und der geführte Anfang mit acht Kapiteln in beiden Lagen. Nach den Korrekturen 5 und 6 der Anfang quer
+sechsmal hintereinander ohne Hänger (vorher blieb er in 2 von 7 Läufen stehen). Das volle `npx vitest run` lief nicht (keine Werte oder Spielregeln geändert).
 
 **Offen:** auf dem echten Telefon noch nicht geprüft. Welcher Stil bleibt („klar“, „bord“ oder beide), entscheidet der Nutzer. Quer im Stil „bord“ passt nur das Ergebnis ohne Wischen auf den
 Bildschirm, der Ausblick auf die nächsten Fahrten steht darunter.

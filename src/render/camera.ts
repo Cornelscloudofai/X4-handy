@@ -79,6 +79,9 @@ export class Camera {
       }
     }
     if (this.target) {
+      // Ein Ziel hinter dem Rand der Karte ist nie zu erreichen: Die Kamera wäre sonst für immer unterwegs
+      const t = Math.hypot(this.target.x, this.target.z);
+      if (t > limit) { this.target.x *= limit / t; this.target.z *= limit / t; }
       const k = 1 - Math.exp(-dt * 6);
       this.x += (this.target.x - this.x) * k;
       this.z += (this.target.z - this.z) * k;

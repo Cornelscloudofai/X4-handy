@@ -133,6 +133,11 @@ soll(!!(await plan()).feld, 'Feld nicht übernommen');
 await klick('.fw[data-k="nach"]');
 soll(!(await page.locator('.fp').textContent()).includes('nichts möglich'), 'Miner: Käufer ohne Gewinn angezeigt');
 await klick('.fz.verkauf'); await klick('.fp-los');
+// ---------- Info-Karte eines Felds: Der Schließen-Knopf muss auch quer im Bild sein ----------
+await page.evaluate(() => { const g = window.__game; g.ui.fp = null; g.ui.panel = null; g.ui.view = 'sector'; g.ui.selection = { kind: 'field', id: 'zhin-methane' }; g.refresh(); });
+await page.waitForTimeout(400);
+const zuKnopf = await page.locator('#card [data-act="select-clear"]').boundingBox();
+soll(!!zuKnopf && zuKnopf.y > 40 && zuKnopf.y + zuKnopf.height < height, 'Schließen-Knopf der Info-Karte liegt nicht im Bild: ' + JSON.stringify(zuKnopf));
 await browser.close();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log(`Flugplan ${width}×${height} ${stil}: in Ordnung, ${nr} Bilder`);

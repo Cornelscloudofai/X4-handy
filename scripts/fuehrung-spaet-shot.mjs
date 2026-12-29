@@ -13,7 +13,7 @@ const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e.stack || e).slice(0, 400)));
-await page.goto(await distUrl());
+await page.goto(await distUrl(process.env.DIST || undefined));
 await page.waitForSelector('.start-card[data-kind="zhin"]', { timeout: 15000 });
 await page.click('.start-card[data-kind="zhin"]');
 await page.waitForTimeout(1500);
