@@ -105,7 +105,7 @@ if (e.kap !== ZIEL && !errors.length) errors.push('Zeit abgelaufen in ' + e.kap)
 // Nichts darf über den Rand ragen, Funk und Blatt dürfen sich nicht überdecken
 await page.click('#nav [data-tab="fleet"]').catch(() => undefined);
 await page.waitForTimeout(500);
-const ueber = await page.evaluate(() => { const f = document.getElementById('funk'), p = document.getElementById('panel'); return { breit: document.documentElement.scrollWidth > innerWidth + 1, deckt: !f.hidden && !p.hidden && f.firstElementChild.getBoundingClientRect().bottom > p.getBoundingClientRect().top + 2 }; });
+const ueber = await page.evaluate(() => { const f = document.getElementById('funk'), p = document.getElementById('panel'); return { breit: document.documentElement.scrollWidth > innerWidth + 1, deckt: !f.hidden && !p.hidden && f.firstElementChild.getBoundingClientRect().bottom > p.getBoundingClientRect().top + 2 && f.firstElementChild.getBoundingClientRect().right > p.getBoundingClientRect().left + 2 }; });
 if (ueber.breit) errors.push('Seite ist breiter als der Bildschirm');
 if (ueber.deckt) errors.push('Funk verdeckt das Blatt');
 console.log(`Kapitel: ${[...kapGesehen].join(', ')} · ${Math.round((Date.now() - t0) / 1000)} s · Spielzeit ${Math.round(e.t / 60)} min · ${e.cr} Cr · offen: ${e.open.join(', ')}`);

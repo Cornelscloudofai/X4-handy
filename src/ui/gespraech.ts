@@ -145,11 +145,15 @@ function insBild(k: string, wx: number, wz: number, x: number, y: number, g: num
   c.cam.flyTo(wx - (zx - c.cam.w / 2) / c.cam.zoom, wz - (zy - c.cam.h / 2) / c.cam.zoom);
 }
 
+/** Ziel, das im letzten Bild zu finden war: taucht es neu auf (Blatt geschlossen und wieder geöffnet), wird wieder hingescrollt */
+let zielDa = '';
+
 /** Leuchtender Rahmen um das, was gemeint ist (jedes Bild, damit er beim Scrollen und Verschieben mitgeht) */
 export function richteFunk(): void {
   if (!ring) return;
   const b = verdeckt() || zusatz.length ? null : bitte;
   let r: [number, number, number, number] | null = null, rund = false;
+  if (!b?.ziel) zielDa = '';
   if (b?.schiff && !c.ui.panel && !c.ui.fp) {
     const s = c.state().ships.find((x) => x.id === b.schiff);
     if (s && s.sector === c.ui.sector) {
@@ -158,7 +162,8 @@ export function richteFunk(): void {
       r = [x - g, y - g, g * 2, g * 2]; rund = true;
     }
   } else if (b?.ziel) {
-    const el = document.querySelector<HTMLElement>(b.ziel), q = el?.getBoundingClientRect();
+    const el = document.querySelector<HTMLElement>(b.ziel), q = el?.getBoundingClientRect(), da = q?.width ? b.ziel + b.text : '';
+    if (da !== zielDa) { zielDa = da; gescrollt = ''; }
     if (el && q?.width) {
       // einmal hinscrollen, wenn das Ziel im offenen Blatt weiter unten steht
       const blatt = el.closest('.sheet-body')?.getBoundingClientRect();

@@ -223,6 +223,7 @@ nach sechs Spielstunden 425.000 Cr ohne Miner, 661.000 Cr mit kleinem Miner und 
 10. Wer den Flugplan öffnete, während das Schiff beladen zum Käufer flog, sah statt seiner festen Strecke „Bringt die Ladung, wohin?“. Ursache: `expectedCargo` zählte auch Ladung als
     übrig, die gerade ausgeliefert wird. Im Kapitel `z-voll` war das eine Sackgasse, weil Vesh nach „immer wieder“ fragte, das im Satz nicht stand. Liegt wirklich einmal Restladung an
     Bord, sagt Vesh jetzt, dass sie zuerst verkauft werden muss.
+11. Wer „Aufträge“ schloss und wieder öffnete, sah weder den Rahmen noch Saes Auftrag, weil das Blatt nur beim ersten Mal zum Ziel gescrollt wurde. Jetzt geschieht das bei jedem Öffnen.
 
 **Verworfen:** Fahrzettel als Papier (Wunsch des Nutzers). Im Kapitel `z-huette` füllen fremde Händler das fehlende Graphen nicht auf, sonst ginge die Metallhütte ohne den Spieler wieder an.
 
