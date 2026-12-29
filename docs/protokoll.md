@@ -117,7 +117,7 @@ Inhalte verloren gehen. Zuerst ein Konzept, über das der Nutzer entscheidet.
 Seite mit einem Probestück, das man auf dem Handy durchspielen kann. Seine erste Fahrt bringt 14.094 Cr, im echten Spiel sind es 14.096.
 **Gemessen:** 6 Fenster für dieselbe Sache, 20 Knöpfe auf dem ersten Bild, 75 im Handel, 24 Warenpaare, davon 10 mit Gewinn.
 **Geprüft:** Typprüfung, Bau, Tests zu Routen, Handel und Lieferaufträgen; Probestück im Browser einmal ganz durchgespielt (412 Bildpunkte breit), die Seite auch quer.
-Kein e2e-Lauf.
+Vier Browserprüfungen rund um Handel und Schiffsbefehle (coachTrade, buyorder, flow, command) bestanden, kein voller e2e-Lauf.
 **Gelernt:** Den Einstieg nicht aus dem Code beurteilen, sondern ein neues Spiel anfangen und zählen. Der teuerste Fehler lag genau auf dem Weg, den neue Spieler gehen.
 
 ## 2026-12-29 – Prolog: Schluss verständlich, Hänger auf dem Grafikweg gefunden
