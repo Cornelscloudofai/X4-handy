@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame } from '../src/engine/state';
 import { step } from '../src/engine/sim';
 import { FIELD_STEPS, fieldUp, nextStepCheck, startFieldStep } from '../src/engine/fieldUp';
-import { fieldCap, mineRate } from '../src/engine/fleet';
+import { abbauTempo, fieldCap, mineRate } from '../src/engine/fleet';
 import { SECTOR_MAP } from '../src/data/sectors';
 import { SHIP_MAP } from '../src/data/ships';
 
@@ -46,7 +46,7 @@ describe('Feldausbau', () => {
     expect(fieldUp(s, silicon.id).level).toBe(3);
     // Leeres Feld fördert jetzt mit 50 % statt 25 %
     s.fieldStock = { [silicon.id]: 0 };
-    expect(mineRate(s, SHIP_MAP.alligator_min, silicon.id)).toBeCloseTo(SHIP_MAP.alligator_min.miningRate * 0.5, 5);
+    expect(mineRate(s, SHIP_MAP.alligator_min, silicon.id)).toBeCloseTo(SHIP_MAP.alligator_min.miningRate * abbauTempo(s) * 0.5, 5);
     expect(nextStepCheck(s, silicon).step).toBeNull();
   }, 60000);
 });

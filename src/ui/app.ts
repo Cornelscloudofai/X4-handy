@@ -26,6 +26,9 @@ import { duelWing, setDuelFoe, setDuelWing, setDuelScene, type FoeId, type RoamI
 import { HUNT_GOALS, cargoOf, goalOf, has, countHunt, type GoalId, type Hunt, prepare, decide, hunt, newHunt, onward, patch, saveHunt, travel } from '../minigames/duelHunt';
 import { duelStats, hangarShip } from './duelHangar';
 import { acceptContract } from '../engine/contracts';
+import { dockeAn, gibFrei, schickeZu, steuert, uebernimm } from '../engine/steuern';
+import { sagt } from '../data/personen';
+import { anfunken, bildSteuern, grussText, initSteuern, nachSpiel, signalGespraech, zeichneSteuern } from './unterwegs';
 import { defaultTradeRule } from '../engine/economy';
 import { fieldById, stationById } from '../engine/logistics';
 import { catchUp, step } from '../engine/sim';
@@ -53,7 +56,7 @@ import { playScene, sceneActive, sceneShot, warmScene } from './scene';
 import { oeffneAlles, offen } from '../engine/guide';
 import { forsche } from '../engine/forschung';
 import { uhrSteht } from './fuehrung';
-import { FELD, funkKlick, funkSchiff, initGespraech, nochZu, ratImPlan, richteFunk, zeichneFunk } from './gespraech';
+import { FELD, funkAn, funkWahl, rede, funkKlick, funkSchiff, initGespraech, nochZu, ratImPlan, richteFunk, zeichneFunk } from './gespraech';
 import { afterProlog, sceneFor } from '../data/scenes';
 import { tale, type TaleCtx, type TaleId } from '../data/tales';
 import { coreBoxes, moduleShape, placedModules, tubeCurve } from '../render/stationLayout';
@@ -191,6 +194,7 @@ export function start(): void {
   $('app').appendChild(cmdLayer);
   initFlugplan({ state: () => state, ui, cam, refresh, toast, hudScale, sfx }, $('app'));
   initGespraech({ state: () => state, ui, cam, refresh, save: requestSave, hudScale, sfx: { funk: sfx.voice } }, $('app'));
+  initSteuern({ state: () => state, refresh, frei: () => !ui.modal && !ui.panel && !ui.fp && !ui.placing && ui.view === 'sector' && !minigameOpen() && !funkWahl() }, $('app'));
   document.addEventListener('click', onClick);
   initZoomControl();
   // Hinweis-Rahmen folgt dem Ziel beim Scrollen
@@ -260,6 +264,12 @@ export function start(): void {
       const st = state.stations.find((x) => x.id === e.station);
       if (st) renderer.burstAt(st.sector, st.x, st.z, '#ffb547', 1.4);
     }
+    if (e.type === 'stapellauf') {
+      renderer.burstAt(e.sector, e.x, e.z, '#ffd27a', 1.6);
+      const b = state.rumpfbuch?.[state.rumpfbuch.length - 1];
+      // Dein Schiff: Die Werft meldet sich, und die Karte zeigt, wie es ablegt
+      if (b && b.t === state.time && b.werft === e.key) stapel = { key: e.key, nr: b.nr, fuer: b.fuer };
+    }
     if (e.type === 'contractDone') sfx.success();
     if (e.type === 'boom') renderer.burstAt(e.sector, e.x, e.z, '#ff9a4a', e.big ? 2.2 : 1.4);
     if (e.type === 'arty') { renderer.artyAt(e.sector, e.x, e.z, e.tx, e.tz); renderer.burstAt(e.sector, e.tx, e.tz, '#ffb070', 0.9); }
@@ -269,7 +279,7 @@ export function start(): void {
   fitSector();
   // Zugriff für automatisierte Tests
   (window as unknown as { __audio: unknown }).__audio = { names: SOUND_DEMO.map((x) => x[0]), render: (i: number, sec: number) => renderOffline(SOUND_DEMO[i][1], sec), meterPeak, ready: () => preloadSamples(new OfflineAudioContext(2, 1, 44100)), mood: (i: number, sec: number) => renderMood(i, sec) };
-  (window as unknown as { __game: unknown }).__game = { get state() { return state; }, cam, galaxyCam, ui, refresh, step: (sec: number) => step(state, sec), actions: A, yard: Y, claim: () => claimMission(state), discover: (id: string) => discover(state, id), openPanel, gotoSector, renderer, setSimGear, heavy: { spawnBig, heavyState, taleState }, newShip: (cls: string) => { const s = newShip(state, cls, state.stations[0]); state.ships.push(s); return s; } };
+  (window as unknown as { __game: unknown }).__game = { get state() { return state; }, marktOrt: marketInfo, cam, galaxyCam, ui, refresh, step: (sec: number) => step(state, sec), actions: A, yard: Y, claim: () => claimMission(state), discover: (id: string) => discover(state, id), openPanel, gotoSector, renderer, setSimGear, heavy: { spawnBig, heavyState, taleState }, newShip: (cls: string) => { const s = newShip(state, cls, state.stations[0]); state.ships.push(s); return s; } };
   requestAnimationFrame(frame);
   // Intro beim echten Start (App-Version): Startschirm und Trailer, danach Karrierewahl bzw. Karte mit Titelmusik
   if (startScreenDue()) {
@@ -394,6 +404,7 @@ function frame(now: number): void {
   placeOrb();
   richteAus();
   richteFunk();
+  bildSteuern();
   screenFx.enabled = !ui.reducedMotion;
   screenFx.draw(ctx, dt);
   tickCredits(dt);
@@ -448,10 +459,40 @@ function sceneCamera(now: number): void {
   cam.followPos = null; cam.cancelFlight(); cam.vx = cam.vz = 0; cam.x = p.x; cam.z = p.z; cam.zoom = Math.max(cam.minZoom, Math.min(cam.maxZoom, p.zoom * Math.max(0.8, Math.min(1.6, Math.min(cam.w, cam.h) / 390))));
 }
 
+/** Vergrößerung beim Selbstfliegen (Bildpunkte je km) */
+const HAND_ZOOM = 5.5;
+/** Eigenes Schiff gerade vom Stapel gelaufen: wird gezeigt, sobald nichts im Weg ist */
+let stapel: { key: string; nr: number; fuer?: string } | null = null;
+let grussAb = 0;
+/** Stationen melden sich über Funk: höchstens eine je Minute, und nur, wenn gerade nichts anderes offen ist. Auch Minispiele aus Begegnungen starten hier */
+function meldungen(): void {
+  if (!state.start || ui.modal || ui.panel || ui.fp || ui.placing || ui.view !== 'sector' || cineActive() || sceneActive() || minigameOpen() || funkAn()) return;
+  const sp = state.signale?.spiel;
+  if (sp) {
+    const nach = (n: number): void => { rede(nachSpiel(state, n)); requestSave(); refresh(); };
+    openMinigame(sp.game, { level: 1 }, (r) => nach(r?.stars ?? 0));
+    return;
+  }
+  if (stapel) {
+    const q = stapel, o = marketInfo(q.key);
+    stapel = null;
+    if (!state.steuer) focusOn(o.x, o.z, o.sector);
+    rede([sagt(q.key, `Leute, kommt mal kurz ans Fenster! Rumpf ${q.nr} legt gerade ab, und ein ganzer Haufen Teile da drin ist von euch.`), sagt(q.key, `${q.fuer ? `Er fliegt ab heute Streife in ${SECTOR_MAP[q.fuer].name}. ` : 'Der neue Eigner hat schon dreimal gefragt, ob er endlich los darf. '}Euren Namen haben wir innen ans Schott geschrieben, direkt neben die Kaffeemaschine.`)]);
+    return;
+  }
+  const g = state.gruss?.[0];
+  if (!g || performance.now() < grussAb) return;
+  state.gruss!.shift();
+  const z = grussText(state, g, (id) => { const r = acceptContract(state, id); if (!r.ok) toast(r.msg, 'warn'); });
+  if (z.length && rede(z)) grussAb = performance.now() + 60_000;
+}
+
 /** Kamera bleibt auf dem verfolgten Schiff – auch über Sprungtore; Verschieben der Karte beendet das Folgen */
 let pannedSeen = 0;
 let cinePos: { x: number; z: number } | null = null;
 function followShip(): void {
+  // Selbst geflogen: Die Karte bleibt beim Schiff, auch wenn man sie kurz verschoben hat
+  if (state.steuer) { ui.follow = state.steuer.ship; pannedSeen = cam.panned; }
   if (cam.panned !== pannedSeen) { pannedSeen = cam.panned; if (ui.follow) { ui.follow = undefined; dirtyUI = true; } }
   const s = ui.follow ? state.ships.find((x) => x.id === ui.follow) : undefined;
   if (!s || ui.view !== 'sector') {
@@ -785,7 +826,9 @@ function renderUI(): void {
   document.documentElement.style.setProperty('--bottom-stack', (ui.modal ? 96 : $('bottom').offsetHeight) + 'px');
   document.documentElement.classList.toggle('calm', ui.reducedMotion);
   renderCoach(state, ui);
+  meldungen();
   zeichneFunk();
+  zeichneSteuern();
   zeichneFlugplan(ratImPlan());
   drawPortraits();
 }
@@ -797,8 +840,8 @@ function drawPortraits(): void {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const now = performance.now();
   for (const c of list) {
-    const st = stationById(state, c.dataset.st ?? '');
-    if (!st) continue;
+    const st = stationById(state, c.dataset.st ?? ''), fremd = c.dataset.npc;
+    if (!st && !fremd) continue;
     const w = c.clientWidth, h = c.clientHeight;
     if (!w || !h) continue;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
@@ -807,6 +850,7 @@ function drawPortraits(): void {
     g.clearRect(0, 0, w, h);
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = 'high';
+    if (!st) { renderer.drawFremd(g, state, fremd!, w, h, cam, now); continue; }
     renderer.drawPortrait(g, st, w, h, cam, now, c.classList.contains('small') ? 0.05 : -0.1);
   }
 }
@@ -820,7 +864,7 @@ function panelKey(): string {
 function modalKey(): string {
   const m = ui.modal;
   if (!m) return '';
-  return m.type + ('station' in m ? m.station : '') + ('cat' in m ? m.cat : '') + ('role' in m ? m.role : '') + ('step' in m ? String(m.step) : '');
+  return m.type + ('station' in m ? m.station : '') + ('cat' in m ? m.cat : '') + ('role' in m ? m.role : '') + ('step' in m ? String(m.step) : '') + ('key' in m ? String(m.key) : '');
 }
 
 function refresh(): void {
@@ -1719,6 +1763,45 @@ function onClick(e: MouseEvent): void {
       case 'wing-auto': { const sh = state.ships.find((x) => x.id === d.id); if (sh) result(setWingAuto(state, sh.id, !sh.wingAuto)); break; }
       case 'wing-launch': result(launchWingFighter(state, d.id!)); break;
       case 'wing-dock': result(setCombatOrder(state, d.id!, { kind: 'dock', carrier: d.carrier! })); break;
+      case 'besuch': ui.selection = null; ui.panel = null; ui.modal = { type: 'besuch', key: d.key! }; refresh(); break;
+      case 'besuch-rede': ui.modal = null; rede(anfunken(state, d.key!)); refresh(); break;
+      case 'steuern': {
+        const s = state.ships.find((x) => x.id === d.id);
+        if (!s || !uebernimm(state, s.id)) { toast('Dieses Schiff lässt sich gerade nicht selbst fliegen.', 'info'); break; }
+        Object.assign(ui, { panel: null, modal: null, selection: null, order: null, view: 'sector', sector: s.sector, follow: s.id });
+        cam.flyTo(s.x, s.z, Math.max(cam.zoom, HAND_ZOOM));
+        sfx.launch();
+        refresh();
+        break;
+      }
+      case 'steuer-los': { const s = steuert(state); gibFrei(state); if (s) ui.selection = { kind: 'ship', id: s.id }; refresh(); requestSave(); break; }
+      case 'steuer-dock': {
+        const s = steuert(state);
+        if (!s) break;
+        const g = (state.gruss?.length ?? 0), key = d.key!;
+        dockeAn(state, s, key);
+        sfx.success();
+        // Beim ersten Mal wird man begrüßt, danach geht gleich das Stationsblatt auf
+        if ((state.gruss?.length ?? 0) > g) grussAb = 0; else ui.modal = { type: 'besuch', key };
+        refresh();
+        requestSave();
+        break;
+      }
+      case 'signal-hin': {
+        const q = state.signale?.list.find((x) => x.id === Number(d.id)), s = state.ships.find((x) => x.id === d.ship);
+        if (!q || !s || !schickeZu(state, s.id, q)) { toast('Das Signal ist schon wieder weg.', 'info'); refresh(); break; }
+        toast(`${s.name} fliegt hin.`, 'info');
+        refresh();
+        requestSave();
+        break;
+      }
+      case 'signal-funk': {
+        const z = signalGespraech(state, Number(d.id));
+        if (!z) { toast('Dafür muss erst ein Schiff dort sein.', 'info'); refresh(); break; }
+        if (rede(z)) ui.selection = null;
+        refresh();
+        break;
+      }
       case 'wreck-salvage': {
         const w = wrecksOf(state).find((x) => x.id === Number(d.id));
         if (!w) break;

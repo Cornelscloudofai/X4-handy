@@ -2,6 +2,7 @@
 // Draufsicht zum Durchblättern, dazu Werte im Vergleich und der Preis. Szenenbilder liegen in src/assets/schiffe/
 // (<Klasse>.jpg oder .webp, z. B. boa.jpg) und werden erst beim Anzeigen geladen; fehlt eins, steht die Draufsicht groß
 // vor einem Weltraum-Hintergrund.
+import { abbauTempo } from '../engine/fleet';
 import { TOW_SPEED } from '../engine/tow';
 import { SHIP_CLASSES } from '../data/ships';
 import { STORAGE_LABEL } from '../data/wares';
@@ -95,7 +96,7 @@ export function shipyardModal(state: GameState, m: Extract<Modal, { type: 'buySh
     statBar('Frachtraum', `${fmtInt(c.capacity)} m³`, c.capacity / max((x) => x.capacity), color),
     statBar('Reisetempo', `${fmtNum(c.speed, 1)} km/s`, c.speed / max((x) => x.speed), color),
     statBar('Höchsttempo', `${fmtInt(c.maxSpeed)} m/s`, c.maxSpeed / max((x) => x.maxSpeed), color),
-    c.miningRate ? statBar('Abbau*', `${c.miningRate} m³/s`, c.miningRate / max((x) => x.miningRate), color) : '',
+    c.miningRate ? statBar('Abbau*', `${fmtNum(c.miningRate * abbauTempo(state), 1)} m³/s`, c.miningRate / max((x) => x.miningRate), color) : '',
   ].join('');
   const body = `
     <div class="sy-show" style="--c:${color}">

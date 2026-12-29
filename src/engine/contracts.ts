@@ -1,4 +1,5 @@
 // Lieferaufträge der Fraktionen
+import { stationsPlus } from './kontakte';
 import { offen } from './guide';
 import { SECTOR_MAP, marketInfo, sector, FACTIONS } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
@@ -9,7 +10,7 @@ import { emit, log, pick, rand } from './util';
 import { knownSectors } from './logistics';
 import { marketPrice, marketRoom } from './economy';
 import { activeOpportunity } from './trading';
-import { knows, noteMarket, seenPrice, seenRoom, seenStock } from './intel';
+import { knows, noteMarket, seenPrice, seenRoom, seenStock, vermutet, wohlDa } from './intel';
 import { book } from './ledger';
 
 const TITLES = ['Nachschub für', 'Dringende Lieferung:', 'Großauftrag:', 'Wiederaufbau:', 'Bestellung von'];
@@ -42,6 +43,8 @@ function completeContract(state: GameState, c: Contract, lastPay = 0): number {
   book(state, rest, 'contract', `Lieferauftrag: ${c.title}`, { kind: 'contract', id: c.id });
   state.totals.sold += rest;
   c.paid = c.reward;
+  // Wer einer Station aus der Klemme hilft, bleibt in guter Erinnerung
+  if (!c.story) stationsPlus(state, c.market ?? c.sector, c.bitte ? 4 : 1.5);
   if (isDelivery(c)) state.totals.couriers = (state.totals.couriers ?? 0) + 1;
   const f = sector(c.sector).faction;
   state.rep[f] = Math.min(30, state.rep[f] + c.rep);
@@ -99,22 +102,27 @@ export function generateOffer(state: GameState): Contract | null {
 }
 
 /** Lieferaufträge zahlen so viel mehr als der aktuelle Preis am Ziel */
-export const COURIER_BONUS: [number, number] = [0.3, 0.5];
+export const COURIER_BONUS: [number, number] = [0.15, 0.3];
 
 /** Bedarfsauftrag (Lieferauftrag für die eigene Schiffsklasse): Ziel steht fest, wo eingekauft wird, entscheidet der Spieler */
 export function isDelivery(c: Contract): boolean {
   return !!c.size;
 }
 
-export interface WareSeller { key: string; sector: string; price: number; stock: number }
+export interface WareSeller { key: string; sector: string; price: number; stock: number; /** nie dort gewesen: Preis und Menge sind geschätzt */ vermutet?: boolean }
 
 /** Wer in bekannten Sektoren eine Ware verkauft: Handelsposten und NPC-Fabriken (nur eigene Produkte), günstigste zuerst */
-export function wareSellers(state: GameState, ware: string, exclude = ''): WareSeller[] {
+export function wareSellers(state: GameState, ware: string, exclude = '', auchVermutet = false): WareSeller[] {
   const out: WareSeller[] = [];
   for (const sec of knownSectors(state)) {
     const keys = [sec, ...sector(sec).npcStations.filter((n) => n.makes?.includes(ware)).map((n) => n.id)];
     for (const key of keys) {
-      if (key === exclude || !state.markets[key]?.[ware] || !knows(state, key)) continue;
+      if (key === exclude || !state.markets[key]?.[ware]) continue;
+      if (!knows(state, key)) {
+        const n = auchVermutet && vermutet(state, key) ? wohlDa(state, key, ware) : 0;
+        if (n >= 1) out.push({ key, sector: marketInfo(key).sector, price: WARES[ware].price.avg, stock: n, vermutet: true });
+        continue;
+      }
       // Bekannter Stand (live oder Momentaufnahme)
       const stock = seenStock(state, key, ware) ?? 0;
       if (stock >= 1) out.push({ key, sector: marketInfo(key).sector, price: seenPrice(state, key, ware) ?? marketPrice(state, key, ware), stock });
@@ -123,14 +131,19 @@ export function wareSellers(state: GameState, ware: string, exclude = ''): WareS
   return out.sort((a, b) => a.price - b.price);
 }
 
-export interface WareBuyer { key: string; name: string; sector: string; price: number; room: number; /** Gelegenheit: zahlt gerade mehr */ opp?: boolean }
+export interface WareBuyer { key: string; name: string; sector: string; price: number; room: number; /** Gelegenheit: zahlt gerade mehr */ opp?: boolean; vermutet?: boolean }
 
 /** Wer in bekannten Sektoren eine Ware ankauft: Handelsposten und NPC-Stationen, die sie brauchen – bester Preis zuerst */
-export function wareBuyers(state: GameState, ware: string, exclude = ''): WareBuyer[] {
+export function wareBuyers(state: GameState, ware: string, exclude = '', auchVermutet = false): WareBuyer[] {
   const out: WareBuyer[] = [];
   for (const sec of knownSectors(state)) {
     for (const key of [sec, ...sector(sec).npcStations.filter((n) => n.buys.includes(ware)).map((n) => n.id)]) {
-      if (key === exclude || !state.markets[key]?.[ware] || !knows(state, key)) continue;
+      if (key === exclude || !state.markets[key]?.[ware]) continue;
+      if (!knows(state, key)) {
+        const n = auchVermutet && vermutet(state, key) ? wohlDa(state, key, ware) : 0, q = marketInfo(key);
+        if (n >= 1) out.push({ key, name: q.name, sector: q.sector, price: WARES[ware].price.avg, room: n, vermutet: true });
+        continue;
+      }
       const room = seenRoom(state, key, ware) ?? 0;
       if (room < 1) continue;
       const p = marketInfo(key);
@@ -228,6 +241,7 @@ export function stepContracts(state: GameState, dt: number): void {
     if (c.status === 'active' && state.time > c.deadline) {
       c.status = 'failed';
       const f = sector(c.sector).faction;
+      stationsPlus(state, c.market ?? c.sector, -2);
       state.rep[f] = Math.max(-10, state.rep[f] - 1);
       log(state, `Frist verpasst: ${c.title}. Ruf −1.`, 'bad', true, { kind: 'contract', id: c.id });
     }

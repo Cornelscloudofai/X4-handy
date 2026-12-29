@@ -120,7 +120,7 @@ export function warenListe(state: GameState, fp: FlugplanUI, s: Ship, vorschlag:
 // ---------- Orte ----------
 
 export function ortZeile(state: GameState, s: Ship, ware: string, a: Angebot, art: 'kauf' | 'verkauf', an: boolean, mitSektor: boolean): string {
-  const { q } = a, teile = [mitSektor && a.sector !== s.sector ? SECTOR_MAP[a.sector].name : '', fmtDur(a.sek), mengeText(state, q.ort, ware, art), q.alter > 600 ? `Preis von vor ${fmtDur(q.alter)}` : ''].filter(Boolean);
+  const { q } = a, teile = [mitSektor && a.sector !== s.sector ? SECTOR_MAP[a.sector].name : '', fmtDur(a.sek), mengeText(state, q.ort, ware, art), q.vermutet ? 'Preis geschätzt' : q.alter > 600 ? `Preis von vor ${fmtDur(q.alter)}` : ''].filter(Boolean);
   const rechts = q.eigen ? (art === 'kauf' ? `${fmtInt(q.menge)}<small>in deinem Lager</small>` : 'dein Lager') : `${cr(q.preis)}<small>${a.gewinn == null ? 'gerade nichts möglich' : `${plus(a.gewinn)} Gewinn`}</small>`;
   const takt = umsatzText(state, q.ort, ware, art);
   return `<button class="fz ${q.eigen ? 'eigen' : art} ${an ? 'an' : ''} ${a.gewinn != null && a.gewinn <= 0 ? 'minus' : ''}" data-key="${esc(q.ort)}" aria-pressed="${an}" ${act('fp-ort', { k: q.ort, liste: 1 })}><i class="sl-lager" style="--f:${Math.round((q.voll ?? 0) * 100)}%"></i><span><b>${esc(kurz(state, q.ort, s.sector))}</b><small>${esc(teile.join(' · '))}</small>${takt ? `<small class="takt">${esc(takt)}</small>` : ''}</span><em>${rechts}</em></button>`;

@@ -279,6 +279,8 @@ export interface TradeJob {
   manual?: boolean;
   /** Fahrt einer Handelsroute: zählt für den Stammkunden-Bonus */
   route?: boolean;
+  /** Rückladung: unterwegs zurück zum Anfang der festen Strecke */
+  rueck?: boolean;
   /** Erkundungsflug: nur hinfliegen und andocken */
   explore?: boolean;
   /** Angenommenes Sonderangebot (Opportunity-ID): Rabatt beim Einkauf */
@@ -300,6 +302,8 @@ export interface RouteOrder {
   onLow?: 'pause' | 'end';
   /** Abgeschlossene Fahrten auf dieser Route (Stammkunden-Bonus) */
   streak?: number;
+  /** Rückweg nicht leer fliegen, wenn sich unterwegs etwas lohnt (rueckladung.ts) */
+  rueck?: boolean;
 }
 
 export type RestAction = 'auto' | 'topup' | 'sell' | 'wait';
@@ -372,8 +376,15 @@ export interface Ship {
   orders?: TradeJob[];
   /** Ladung aus einem einmaligen Kauf: nicht automatisch verkaufen, auf Befehl warten */
   holdCargo?: boolean;
+  /** Gewinn aus Rückladungen bisher */
+  rueckGeld?: number;
   /** Anzeige, warum die Handelsroute gerade ruht (z. B. Gewinn unter der Schwelle) */
   routeNote?: string;
+  /** Umweg im Auftrag des Spielers: zu einem Signal (wartet dort) oder mit Fahrgast zu einer Station (steuern.ts) */
+  anflug?: { signal?: number; key?: string; sector: string; x: number; z: number; warten?: boolean };
+  gast?: import('./steuern').Fahrgast;
+  /** hat gerade abgeladen und fliegt gleich zum Anfang der Strecke zurück */
+  leerZurueck?: boolean;
   /** Freies Schiff (home = ''): Sektorbefehl – Handel mit einer Ware oder Abbau eines Rohstoffs in einem Sektor.
    *  to: fester Abnehmer für Miner (Marktschlüssel oder 'st:<Stations-ID>'), sonst der Bestbietende im Sektor */
   sectorOrder?: { kind: 'trade' | 'mine'; sector: string; ware: string; to?: string };
@@ -489,6 +500,8 @@ export interface Contract {
   market?: string;
   /** Bedarfsauftrag: ausgelegt für Schiffe dieser Klasse */
   size?: 'S' | 'M' | 'L' | 'XL';
+  /** persönliche Bitte eines Bekannten (kontakte.ts) */
+  bitte?: boolean;
 }
 
 export interface LogEntry {
@@ -562,6 +575,30 @@ export interface GameState {
   /** Marktwissen (neue Spiele): Momentaufnahmen je Markt, Satelliten, Takt der Schiffsscans */
   intel?: Record<string, { t: number; stock: Record<string, number> }>;
   satellites?: { id: number; sector: string; q: 0 | 1 | 2 | 3 }[];
+  /** Warenfluss (neue Spiele): Einwohner und ihre Versorgung, Werften mit dem Schiff auf der Helling, Streifen der Familien, freie Händler */
+  leute?: Record<string, import('./verbrauch').Leute>;
+  verbrauchT?: number;
+  /** Bekanntschaften auf den Stationen (kontakte.ts) */
+  kontakte?: Record<string, import('./kontakte').Kontakt>;
+  /** Wer sich gleich über Funk meldet */
+  gruss?: import('./kontakte').Gruss[];
+  bitteT?: number;
+  signale?: import('./signale').SignalState;
+  /** Schiff, das der Spieler gerade selbst fliegt: Stick (dx, dz: −1 … 1), Schub und Sperre nach einem Torsprung */
+  steuer?: { ship: string; dx: number; dz: number; v: number; tor: number };
+  /** Fassung der Märkte (warenfluss.ts) */
+  fluss?: number;
+  werften?: Record<string, import('./werften').Werft>;
+  werftT?: number;
+  streifen?: import('./flotten').Streife[];
+  raidUhr?: Record<string, number>;
+  haendler?: import('./haendler').Haendler[];
+  haendlerT?: number;
+  /** Händlerschiffe, die eine Werft noch bauen soll */
+  haendlerWunsch?: number;
+  /** Schiffe, an denen der Spieler mitgebaut hat */
+  rumpfbuch?: { nr: number; werft: string; cls: string; zweck: string; fuer?: string; t: number; anteil: number; verloren?: number }[];
+  flottenbuch?: { verloren: number; abgewehrt: number };
   /** Vorfälle (Minispiele im Spiel) und Aufgaben an Stationen */
   incidents?: import('./incidents').IncidentState;
   /** Gegnerrotten auf der Karte (Kampf, Stufe 3) */
@@ -595,7 +632,7 @@ export interface GameState {
   funk?: string[];
   /** Geführter Anfang: welche Teile der Oberfläche schon eingeschaltet sind. Fehlt das Feld, ist alles offen */
   guide?: { open: string[]; /** Merker der Aufgaben (z. B. höchster Gewinn je Fahrt) */ werte?: Record<string, number> };
-  totals: { produced: Record<string, number>; sold: number; bought: number; mined: Record<string, number>; delivered: number; shipsBuilt?: number; shipsSold?: number; shipsBuiltL?: number; buildOwn?: Record<string, number>; couriers?: number; /** Von eigenen Schiffen an Märkte verkaufte Stück je „Markt:Ware“ */ lieferung?: Record<string, number>; /** Zahl der verkauften Ladungen eigener Schiffe und was dabei zusammen übrig blieb */ fahrten?: number; gewinn?: number };
+  totals: { produced: Record<string, number>; sold: number; bought: number; mined: Record<string, number>; delivered: number; shipsBuilt?: number; shipsSold?: number; shipsBuiltL?: number; buildOwn?: Record<string, number>; couriers?: number; /** Von eigenen Schiffen an Märkte verkaufte Stück je „Markt:Ware“ */ lieferung?: Record<string, number>; /** Zahl der verkauften Ladungen eigener Schiffe und was dabei zusammen übrig blieb */ fahrten?: number; gewinn?: number; /** davon aus Rückladungen */ rueck?: number; /** gerettete Raumfahrer */ gerettet?: number };
   log: LogEntry[];
   /** Verlaufsdaten der letzten 24 Spielstunden */
   history?: HistoryData;

@@ -88,6 +88,8 @@ import { shipyardModal } from './shipyardView';
 import { besterWeg, rechne } from '../engine/fahrt';
 import { allesOffen, offen } from '../engine/guide';
 import { wareBuyers } from '../engine/contracts';
+import { kannSteuern } from '../engine/steuern';
+import { beziehungZeile, besuchModal, fremdBox, haendlerKarte, raidSatz, signalKarte, streifeKarte, unterwegsAn } from './unterwegs';
 import { geschaefteTeil, herkunftTeil, kettenTeil, planKarte, planKnopf, shipSatz } from './planTeile';
 import { forschungTeil, herstellerVon, luckenTeil, umsatzText } from './computer';
 import { flugplanStil, pausenGrund, planSchiffe, wartet } from './flugplan';
@@ -274,6 +276,10 @@ export function cardHtml(state: GameState, ui: UIState): string {
     case 'ship': { const s = state.ships.find((x) => x.id === sel.id); return s ? shipLine(state, s, ui.follow === s.id) : ''; }
     case 'hostile': return hostileCard(state, Number(sel.id));
     case 'wreck': return wreckCard(state, Number(sel.id));
+    case 'streife': case 'haendler': case 'signal': {
+      const k = (sel.kind === 'streife' ? streifeKarte : sel.kind === 'haendler' ? haendlerKarte : signalKarte)(state, Number(sel.id));
+      return k ? cardShell(icon(k.icon as Parameters<typeof icon>[0], 24), k.titel, k.sub, k.body, sel.kind === 'signal') : '';
+    }
     case 'field': return fieldCard(state, sel.id);
     case 'trade': return tradeCard(state, sel.id);
     case 'npcst': return npcCard(state, sel.id);
@@ -325,14 +331,19 @@ function shipLine(state: GameState, s: Ship, following: boolean): string {
   const meter = c.combat
     ? `<span class="il-bar" title="Hülle"><i style="width:${Math.round(hullOf(s) * 100)}%;--c:${hullOf(s) > 0.5 ? '#7fe08a' : hullOf(s) > 0.25 ? '#ffc45e' : '#ff5a46'}"></i></span><small>${Math.round(hullOf(s) * 100)} %</small>`
     : s.cargo ? `<span class="il-bar" title="Laderaum"><i style="width:${Math.max(4, Math.round(fill * 100))}%;--c:${WARES[s.cargo.ware].color}"></i></span><small>${esc(WARES[s.cargo.ware].name)}</small>` : '';
-  return `<div class="infoline">${shipThumb(s, 's')}
-    <div class="il-txt"><b>${esc(s.name)}</b><small>${esc(c.combat ? combatOrderText(state, s.combat) : c.role === 'tug' || s.job ? s.status : shipSatz(state, s))}</small></div>
-    ${planKnopf(s)}
-    ${meter && c.combat ? `<div class="il-meter">${meter}</div>` : ''}
-    <button class="il-btn ${following ? 'on' : ''}" ${act(following ? 'follow-stop' : 'follow', { id: s.id })} aria-label="${following ? 'Nicht mehr folgen' : 'Folgen'}">${icon('target', 18)}</button>
+  const text = `<div class="il-txt"><b>${esc(s.name)}</b><small>${esc(c.combat ? combatOrderText(state, s.combat) : c.role === 'tug' || s.job || s.anflug ? s.status : shipSatz(state, s))}</small></div>`;
+  const messer = meter && c.combat ? `<div class="il-meter">${meter}</div>` : '', zu = `<button class="il-btn" ${act('select-clear')} aria-label="Schließen">${icon('close', 18)}</button>`;
+  const mehr = `<button class="il-btn ${following ? 'on' : ''}" ${act(following ? 'follow-stop' : 'follow', { id: s.id })} aria-label="${following ? 'Nicht mehr folgen' : 'Folgen'}">${icon('target', 18)}</button>
     <button class="il-btn" ${act('cine', { id: s.id })} aria-label="Kinoansicht">${icon('play', 18)}</button>
-    <button class="il-btn" ${act('open-ship', { id: s.id })} aria-label="Infoblatt">${icon('info', 18)}</button>
-    <button class="il-btn" ${act('select-clear')} aria-label="Schließen">${icon('close', 18)}</button></div>`;
+    <button class="il-btn" ${act('open-ship', { id: s.id })} aria-label="Infoblatt">${icon('info', 18)}</button>`;
+  // Lässt sich das Schiff selbst fliegen, stehen die Knöpfe in einer eigenen Zeile, sonst bliebe für den Namen kein Platz
+  if (unterwegsAn(state) && kannSteuern(s)) return `<div class="infoline zwei"><div class="il-oben">${shipThumb(s, 's')}${text}${messer}${zu}</div>
+    <div class="il-unten">${planKnopf(s)}<button class="btn small" ${act('steuern', { id: s.id })}>${icon('game', 18)}Selbst fliegen</button>${mehr}</div></div>`;
+  return `<div class="infoline">${shipThumb(s, 's')}${text}
+    ${planKnopf(s)}
+    ${messer}
+    ${mehr}
+    ${zu}</div>`;
 }
 
 function fieldCard(state: GameState, id: string): string {
@@ -391,7 +402,7 @@ function fieldUpBox(state: GameState, f: FieldDef): string {
 
 function tradeCard(state: GameState, secId: string): string {
   const s = SECTOR_MAP[secId];
-  if (!knows(state, secId)) return cardShell(icon('market', 24), s.tradeStation.name, `${esc(FACTIONS[s.faction].name)} · Handelsposten`, unknownBox(secId), true);
+  if (!knows(state, secId)) return cardShell(icon('market', 24), s.tradeStation.name, `${esc(FACTIONS[s.faction].name)} · Handelsposten`, unterwegsAn(state) ? beziehungZeile(state, secId) + fremdBox(secId) : unknownBox(secId), true);
   // Billig und reichlich da; teuer und noch Platz: Lagerfüllung entscheidet, die Menge steht daneben
   const m = state.markets[secId] ?? {}, da = (id: string): number => seenStock(state, secId, id) ?? 0, voll = (id: string): number => da(id) / m[id].cap;
   const wert = (id: string, n: number): number => n * WARES[id].price.avg;
@@ -399,7 +410,7 @@ function tradeCard(state: GameState, secId: string): string {
   const sucht = [...s.demand.filter((id) => m[id]), ...Object.keys(m).filter((id) => (herstellerVon(state, id).length > 0 || WARES[id].mined) && !s.demand.includes(id))].filter((id) => voll(id) < 0.4 && !viel.includes(id)).sort((x, y) => Number(s.demand.includes(y)) - Number(s.demand.includes(x)) || voll(x) - voll(y)).slice(0, 3);
   const liste = (titel: string, ids: string[], art: 'kauf' | 'verkauf'): string => (ids.length ? `<div class="small muted" style="margin:0 0 6px">${titel}</div><div class="box rows npc-buys" style="margin-bottom:10px">${ids.map((id) => `<div class="row tap" style="padding:7px 10px" ${act('open-ware', { id })}>${wareMark(id, 9)}<div class="grow"><div class="title" style="font-weight:500;font-size:14px">${esc(WARES[id].name)}</div><div class="sub wrap">${esc([art === 'kauf' ? `${fmtAmount(Math.floor(da(id)))} da` : `nimmt noch ${fmtAmount(Math.floor(m[id].cap - da(id)))}`, umsatzText(state, secId, id, art)].filter(Boolean).join(' · '))}</div></div><div class="right"><b>${fmtInt(seenPrice(state, secId, id) ?? 0)} Cr</b></div></div>`).join('')}</div>` : '');
   return cardShell(icon('market', 24), s.tradeStation.name, `${esc(FACTIONS[s.faction].name)} · Handelsposten ${intelTag(state, secId)}`, `
-    ${liste('Hat gerade viel davon', viel, 'kauf')}${liste('Zahlt gut dafür', sucht, 'verkauf')}
+    ${beziehungZeile(state, secId)}${liste('Hat gerade viel davon', viel, 'kauf')}${liste('Zahlt gut dafür', sucht, 'verkauf')}
     <div class="card-actions"><button class="btn primary" ${act('open-market', { id: secId })}>${icon('market', 20)}Marktpreise</button>${vendorButton(state, secId)}</div>
     ${taskList(state, secId, secId)}`, true);
 }
@@ -438,7 +449,7 @@ const NPC_KIND: Record<string, string> = { wharf: 'Werft', defence: 'Verteidigun
 function npcCard(state: GameState, id: string): string {
   const n = NPC_MAP[id];
   if (!n) return '';
-  if (!knows(state, id)) return cardShell(icon('market', 24), n.name, `${NPC_KIND[n.kind]} · ${esc(SECTOR_MAP[n.sector].name)}`, unknownBox(id), true);
+  if (!knows(state, id)) return cardShell(icon('market', 24), n.name, `${NPC_KIND[n.kind]} · ${esc(SECTOR_MAP[n.sector].name)}`, unterwegsAn(state) ? beziehungZeile(state, id) + fremdBox(id) : unknownBox(id), true);
   const rows = n.buys.map((w) => {
     const room = seenRoom(state, id, w) ?? 0;
     return `<div class="row" style="padding:7px 10px">${wareMark(w, 9)}<div class="grow"><div class="title" style="font-weight:500;font-size:14px">${esc(WARES[w].name)}</div><div class="sub wrap">${esc([`nimmt noch ${fmtAmount(Math.floor(room))}`, umsatzText(state, id, w, 'verkauf')].filter(Boolean).join(' · '))}</div></div><div class="right"><b>${fmtInt(seenPrice(state, id, w) ?? 0)} Cr</b></div></div>`;
@@ -447,7 +458,7 @@ function npcCard(state: GameState, id: string): string {
   // NPC-Fabrik: echte Produktion – Produkte mit Bestand und Preis, Module und Auslastung
   const made = eco ? Object.keys(eco.prod).map((w) => `<div class="row" style="padding:7px 10px">${wareMark(w, 9)}<div class="grow"><div class="title" style="font-weight:500;font-size:14px">${esc(WARES[w].name)}</div><div class="sub wrap">${esc([`${fmtAmount(Math.floor(seenStock(state, id, w) ?? 0))} da`, umsatzText(state, id, w, 'kauf') || `Fabrik läuft zu ${pct(eco.util[w] ?? 0)}`].join(' · '))}</div></div><div class="right"><b>${fmtInt(seenPrice(state, id, w) ?? 0)} Cr</b></div></div>`).join('') : '';
   return cardShell(icon('market', 24), n.name, `${NPC_KIND[n.kind]} · ${esc(SECTOR_MAP[n.sector].name)}${eco ? '' : ' · kauft an'} ${intelTag(state, id)}`, `
-    ${eco ? `<div class="small muted" style="margin:0 0 6px">Stellt her und verkauft ${helpBtn('economy')}</div><div class="box rows npc-buys" style="margin-bottom:10px">${made}</div>${rows ? '<div class="small muted" style="margin:0 0 6px">Kauft an (Vorprodukte)</div>' : ''}` : ''}
+    ${beziehungZeile(state, id)}${eco ? `<div class="small muted" style="margin:0 0 6px">Stellt her und verkauft ${helpBtn('economy')}</div><div class="box rows npc-buys" style="margin-bottom:10px">${made}</div>${rows ? '<div class="small muted" style="margin:0 0 6px">Kauft an (Vorprodukte)</div>' : ''}` : ''}
     ${rows ? `<div class="box rows npc-buys">${rows}</div>` : ''}
     <p class="small muted" style="margin:8px 0 0">${eco ? (n.buys.length ? 'Die eigenen Frachter bringen nur gut ein Drittel von dem, was die Fabrik braucht. Den Rest müssen andere liefern. Wer regelmäßig liefert, bekommt hier mehr Geld und kauft auch billiger ein (bis zu 10 %). Läuft die Fabrik gut, baut sie aus.' : `Macht Energiezellen aus Sonnenlicht (hier ${SECTOR_MAP[n.sector].sunlight} %) und bringt sie zum Handelsposten. Hier direkt kostet dich der Einkauf oft weniger.`) : 'Kleine Lager, meist gute Preise. Wer viel liefert, drückt den Preis – nach einigen Stunden ist wieder Bedarf da.'}</p>
     ${vendorsAt(n.sector, n.id).length ? `<div class="card-actions one" style="margin-top:10px">${vendorButton(state, n.sector, n.id)}</div>` : ''}
@@ -615,16 +626,18 @@ function hostileCard(state: GameState, id: number): string {
   if (!h) return '';
   const t = hostileText(state, h);
   if (h.big) return cardShell(icon('warn', 24), t.title, esc(t.sub), heavyCardBody(state, h), false);
+  const raid = raidSatz(state, h);
   const own = h.fighting ? fightersAt(state, h) : [];
   const ownPower = own.reduce((a, s) => a + powerOf(s), 0);
   const arty = artilleryAt(state, h);
   const near = state.ships.filter((s) => SHIP_MAP[s.cls].combat && s.sector === h.sector && Math.hypot(s.x - h.x, s.z - h.z) <= DEFEND_R).reduce((a, s) => a + SHIP_MAP[s.cls].combat!.power, 0);
   const info = h.fighting
     ? `<b>Gefecht:</b> ${own.map((s) => esc(s.name) + (wingOf(s) ? ` mit ${wingOf(s)} Mambas` : '')).join(', ')} (Kampfwert ${Math.round(ownPower)}) gegen die Rotte (noch ${Math.round(hostileHp(h))} von ${h.power}).${arty.length ? ` Fernfeuer: ${arty.map((s) => esc(s.name)).join(', ')}.` : ''} Selbst übernommen: ab einem Stern ist die Rotte vernichtet.`
+    : raid ? raid.info
     : h.foe === 'pirates' && DETER_ON
       ? `Kampfschiffe mit mindestens <b>Kampfwert ${Math.ceil(DETER * h.power)}</b> im Umkreis von ${DEFEND_R} km schrecken Piraten ab; schwächere kämpfen (${FIGHT_R} km Gefechtsabstand)${near ? ` – gerade in der Nähe: ${Math.round(near)}` : ''}.`
       : `${h.foe === 'xenon' ? 'Xenon' : h.foe === 'khaak' ? 'Kha’ak' : 'Piraten'} stellen sich jedem Kampf – eigene Kampfschiffe mit etwa <b>Kampfwert ${h.power}</b> gewinnen das Gefecht${near ? `; gerade in der Nähe: ${Math.round(near)}` : ''}.`;
-  return cardShell(icon('warn', 24), t.title, esc(t.sub), `
+  return cardShell(icon('warn', 24), t.title, esc(raid ? `${t.sub.split(' · ').slice(0, 2).join(' · ')} · ${raid.sub}` : t.sub), `
     <p class="small muted" style="margin:0 0 10px">${info}</p>
     <div class="card-actions">
       ${h.fighting ? `<button class="btn primary" ${act('battle-play', { id: h.id })}>${icon('game', 20)}${flagshipIn(state, h) ? `Mit ${esc(flagshipIn(state, h)!.name)} übernehmen` : 'Selbst übernehmen'}</button>` : h.phase !== 'leave' ? `<button class="btn primary" ${act('hostile-send', { id: h.id })}>${icon('fighter', 20)}Kampfschiffe schicken</button>` : ''}
@@ -1986,6 +1999,7 @@ export function modalHtml(state: GameState, ui: UIState): string {
       const s = state.ships.find((x) => x.id === m.ship);
       return modalShell('Heimatstation wählen', `<div class="box rows"><div class="row tap" ${act('set-home', { id: m.ship, st: '' })}>${icon('fleet', 20)}<div class="grow"><div class="title">Keiner Station (frei)</div><div class="sub wrap">Fliegt nur nach deinem Flugplan</div></div>${s && !s.home ? icon('check', 20, 'pos') : ''}</div>${state.stations.map((st) => `<div class="row tap" ${act('set-home', { id: m.ship, st: st.id })}>${icon('station', 20)}<div class="grow"><div class="title">${esc(st.name)}</div><div class="sub">${esc(sector(st.sector).name)}</div></div>${s?.home === st.id ? icon('check', 20, 'pos') : ''}</div>`).join('')}</div>`, `<button class="btn" ${act('modal-close')}>Abbrechen</button>`);
     }
+    case 'besuch': return besuchModal(state, m.key);
     case 'vendor': return vendorModal(state, ui, m);
     case 'storage': return storageModal(state, m.station, m.ware, !!m.back);
     case 'buildMove': return buildMoveModal(state, m);

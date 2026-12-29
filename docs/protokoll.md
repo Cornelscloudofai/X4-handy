@@ -110,6 +110,10 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
     geliefert werden musste. Ohne diesen Vergleich wäre „braucht 230 Siliziumscheiben je Stunde“ stehen geblieben; gemessen waren es 1.470 (Wirtschaft, Dezember 2026).
 0aj. **Kurze Stilnamen vor dem Vergeben suchen.** `.gs` gab es schon (Seite „Schweres Gefecht“); dieselben zwei Buchstaben in `flugplan.css` legten deren dunkle Verläufe
     über die Handel-Seite. Vor einem neuen Namen in `src/*.css` suchen (Wirtschaft, Dezember 2026).
+0ak. **Zu viel Verdienst nicht deckeln, sondern Konkurrenz und Verbrauch bauen.** Hohe Spannen verschwinden von selbst, wenn andere dieselben Lücken fliegen und die Ware am Ende wirklich verbraucht wird. Einen
+    Motor aus Bauen und Verlieren immer über mehrere Spieltage laufen lassen: Nach zwei Stunden sah alles gut aus, nach vier Tagen waren die Flotten leer (Warenfluss, Dezember 2026).
+0al. **Wird eine Verdienstart geändert, die anderen mitmessen.** Als der Handel ehrlicher wurde, war der Miner plötzlich dreimal so gut (Warenfluss, Dezember 2026).
+0am. **Alles, was auf den Spieler wartet, braucht ein Ende.** Ein Schiff, das auf ein Antippen wartet, darf nach einer Weile allein weitermachen (Signale, Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -127,6 +131,58 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-29 – Warenfluss mit echtem Ende, Stationen mit Gesicht, selbst fliegen und Signale
+
+**Anlass:** Wunsch des Nutzers: Man verdient zu schnell Geld, Gewinnspannen über 50 % soll es nur kurz geben, aber ohne künstliche Regeln. Die Waren sollen wirklich irgendwo
+hinfließen, so wie in X4 in die Werften und von dort in den Kampf. Dazu: Stationen kennenlernen, eine Beziehung aufbauen, und auf der Sektorkarte mehr selbst tun und entdecken.
+
+**Gemessen, bevor etwas geändert wurde** (`node scripts/verdienst.mjs`, neu: ein gedachter Spieler fliegt immer das beste Geschäft, das der Flugplan zeigt): 184.721 Cr je Stunde und
+Schiff am Anfang, 105.704 Cr später mit sechs Schiffen. Jede zweite Fahrt brachte mehr als 50 %. Grund: Fertige Waren verschwanden beim Käufer mit einer festen Menge je Stunde, egal was
+im Sektor geschah, und niemand außer dem Spieler flog die Lücken.
+
+**So läuft es jetzt (neue Spiele, auch bestehende Spielstände mit Startart):**
+- **Werften bauen echte Schiffe** (`engine/werften.ts`). Auf der Helling liegt ein bestimmtes Schiff mit Nummer („Rumpf 34“). Ohne Hüllenteile, Energie, Antriebe, Schilde und Waffen steht
+  der Bau. Ist es fertig, fliegt es in die Streife seines Sektors oder wird freier Händler. Die Thronwerft hat eine zweite, große Helling für Zerstörer.
+- **Streifen kämpfen und verlieren Schiffe** (`engine/flotten.ts`). Xenon- und Piratenrotten greifen Stationen an. Ist die Streife stark genug, vertreibt sie die Rotte, sonst wird die Station
+  geplündert. Verlorene Schiffe müssen die Werften ersetzen. Das ist der Motor.
+- **Leute verbrauchen Waren** (`engine/verbrauch.ts`): Essen, Wasser und Medizin nach Einwohnern, Munition und Ersatzteile bei den Wachen. Fehlt ihnen etwas, arbeiten auch die Fabriken langsamer.
+- **Fabriken brauchen zum Ausbau Baumaterial**, statt einfach größer zu werden.
+- **Freie Händler** (`engine/haendler.ts`) sehen dieselben Preisunterschiede wie der Spieler und fliegen sie. Eine große Lücke verschwindet, weil jemand liefert. Verdienen sie gut, wird ein
+  weiteres Schiff bestellt. Werden sie überfallen, treibt ihre Ladung als Fundstück im All.
+- **Handelsposten führen Unterschiedliches** (`data/sortiment.ts`): Zhin Bauteile, Tkr Metall und Bordtechnik, Cascade Gas und Elektronik, Ravine Waffen und haltbares Essen, Hoa Lebensmittel. Vier neue
+  Fabriken (`ravine-verbund`, `rhy-farm`, `hoa-farm`, `zyarth-ruestung`), damit jede Ware auch wirklich irgendwo herkommt.
+- **Rückladung** (`engine/rueckladung.ts`): Bei „immer wieder“ nimmt das Schiff auf dem Rückweg Fracht mit, wenn sie sich lohnt. Auf dem Schiffsblatt steht, was das bisher gebracht hat.
+
+**Was der Spieler erlebt:**
+- **Stationen kennenlernen** (`engine/kontakte.ts`, `data/personen.ts`): Von einer fremden Station sieht man nur, womit sie handelt. Handeln geht trotzdem sofort, der Flugplan schätzt dann den Preis
+  („etwa …“). Beim ersten Andocken meldet sich eine Person mit eigener Art zu reden. Danach vier Stufen: noch nie dort, bekannt, Stammkunde (Zahlen immer aktuell), vertraut (bittet um Gefallen, gut bezahlt).
+- **Stationsblatt** (`ui/unterwegs.ts`): großes Bild, Person, Beziehung, woran gerade gearbeitet wird und was fehlt. In der Werft liegt das Schiff als blasser Bauplan auf der Helling, und von hinten nach vorn wird
+  echtes Blech daraus. Eigene Teile sind markiert, und das fertige Schiff ist später in der Streife zu finden.
+- **Selbst fliegen** (`engine/steuern.ts`): Transporter und Jäger lassen sich auf der Sektorkarte mit einem Stick steuern, 1,6-mal so schnell wie der Autopilot. In der Nähe einer Station erscheint „Andocken“.
+- **Signale** (`engine/signale.ts`, `data/begegnungen.ts`): zehn Arten von Begegnungen mit Gespräch und Entscheidung, etwa ein Frachter mit Panne, eine Rettungskapsel (oft von einem wirklich verlorenen
+  Streifenschiff), treibende Kisten (vom wirklich überfallenen Händler), eine Falle, ein Schmuggler, ein Fahrgast unter Zeitdruck und das Logbuch der „Morgenrot“ in fünf Seiten.
+- Alles davon erst, wenn die Führung den Teil `mehr` freigegeben hat, damit der Anfang ruhig bleibt.
+
+**Werte vorher → nachher:** @WERTE@
+Abbau der Miner in neuen Spielen auf 55 % (`ABBAU_TEMPO` in `fleet.ts`): Ein Miner verdiente zuletzt knapp dreimal so viel wie ein Händler, weil die Händler jetzt gegen andere fliegen. Kurieraufträge zahlen
+15 bis 30 % Aufschlag statt 30 bis 50 %. Kreislauf über zwei Spieltage: 63 Schiffe verloren, 52 Überfälle abgewehrt, je Werft 31 bis 37 Schiffe gebaut, 16 bis 18 freie Händler, Einwohner überall versorgt.
+
+**Verworfen:** Preisdeckel oder Steuern auf hohe Gewinne (genau das wollte der Nutzer nicht). Pflichtbesuch vor dem ersten Handel (bremst nur). Freie Händler als bloße Rechnung ohne sichtbare Schiffe.
+
+**Fehler, die dabei auffielen:**
+- Die Rotten waren erst so stark, dass alle Streifen nach vier Tagen leer waren (230 Verluste). Rotten schwächer, Werften helfen einander aus, Zerstörer blockieren nicht mehr die einzige Helling.
+- Ein vergessenes Schiff an einem Signal hätte dort für immer gewartet. Jetzt erlischt das Signal 20 Minuten später, und das Schiff arbeitet weiter.
+- Ein Fundstück auf einem Schiff mit fester Strecke hätte die Strecke angehalten. Jetzt wird es beim besten bekannten Käufer verkauft, danach geht es weiter.
+- Die Hinweisblase der Kapitel lag über den Antwortknöpfen im Funkgespräch.
+- Auf der Schiffszeile blieb für den Namen kein Platz mehr, er stand Buchstabe für Buchstabe untereinander. Schiffe, die man selbst fliegen kann, haben jetzt eine zweite Zeile für die Knöpfe.
+- „in Familie Zhin“ statt „in Zhin“ in Meldungen: `sektorKurz()`.
+
+**Alte Spielstände:** Spiele mit Startart werden beim ersten Schritt umgestellt (`richteEin` in `engine/warenfluss.ts`, Feld `fluss`). Spiele von vor den knappen Märkten bleiben, wie sie waren.
+
+**Geprüft:** @PRUEF@
+
+**Offen:** Porträts für die Stationspersonen (bis dahin farbige Umrisse). Welcher Flugplan-Stil bleibt („klar“ oder „bord“).
 
 ## 2026-12-29 – Wirtschaft ohne Waren aus dem Nichts, Mengen an jeder Station, Forschung „Handelscomputer“
 

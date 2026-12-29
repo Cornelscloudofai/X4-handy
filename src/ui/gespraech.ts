@@ -109,7 +109,7 @@ export function zeichneFunk(): void {
   const wer: Wer | undefined = z?.wer ?? bitte?.wer, text = z?.text ?? bitte?.text ?? '';
   let html = '';
   if (offen && wer) {
-    const n = NAMEN[wer], name = namen(s, wer);
+    const n = z?.name ? { farbe: z.farbe ?? '#9fc3ff' } : NAMEN[wer], name = z?.name ?? namen(s, wer);
     html = klein && zu
       ? `<button class="fu klein" data-act="funk-auf" style="--f:${n.farbe}" aria-label="${esc(name)}: Bitte wieder zeigen"><i class="fu-welle" aria-hidden="true"><s></s><s></s><s></s><s></s></i><b>${esc(name)}</b></button>`
       : `<button class="fu ${z ? 'rede' : 'bitte'}" data-act="${z ? (z.wahl ? 'funk-nichts' : 'funk-weiter') : 'funk-zu'}" style="--f:${n.farbe}" data-key="${esc(name + text.slice(0, 40))}">
@@ -117,7 +117,7 @@ export function zeichneFunk(): void {
         <span class="fu-text">${esc(satz(s, text))}</span>${z && !z.wahl ? '<em class="fu-weiter" aria-label="Weiter"></em>' : ''}</button>`;
   }
   const neu = offen && wer ? wer + text : '';
-  if (neu !== gezeigt) { gezeigt = neu; if (neu && z) sprich(namen(s, wer!).toLowerCase(), text); }
+  if (neu !== gezeigt) { gezeigt = neu; if (neu && z) sprich((z.name ?? namen(s, wer!)).toLowerCase(), text); }
   morph(kasten, html);
   kasten.hidden = !html;
   const wahl = offen && z?.wahl ? z.wahl.map((w, i) => `<button data-act="funk-wahl" data-i="${i}" data-key="${esc(w.text)}">${esc(w.text)}</button>`).join('') : '';
@@ -215,6 +215,9 @@ export function funkKlick(a: string, d: DOMStringMap): boolean {
     case 'funk-wahl': {
       const w = zeile()?.wahl?.[Number(d.i)];
       if (!w) break;
+      const mehr = w.tat?.(s);
+      if (mehr?.length) w.dann = [...w.dann, ...mehr];
+      if (w.tat) c.save();
       if (zusatz.length) zusatz.splice(0, 1, ...w.dann);
       else if (jetzt) jetzt.zeilen = [...jetzt.zeilen.slice(0, jetzt.i), ...w.dann, ...jetzt.zeilen.slice(jetzt.i + 1)];
       break;
@@ -236,8 +239,16 @@ export function funkKlick(a: string, d: DOMStringMap): boolean {
   return true;
 }
 
+/** Ein Gespräch von außerhalb der Kampagne anfangen (Stationsleute, Begegnungen). false = es redet schon jemand */
+export function rede(zeilen: Zeile[]): boolean {
+  if (zeile() || !zeilen.length) return false;
+  zusatz = [...zeilen];
+  return true;
+}
 /** Spricht gerade jemand oder steht eine Bitte offen? */
 export const funkAn = (): boolean => !kasten.hidden;
+/** Stehen unten Antworten zur Wahl? */
+export const funkWahl = (): boolean => !!zeile()?.wahl && !verdeckt();
 /** Im Flugplan steht „Vesh fragen“, wenn gerade niemand von selbst etwas sagt */
 export const ratImPlan = (): boolean => imAnfang(c.state()) && !zeile() && !bitte;
 

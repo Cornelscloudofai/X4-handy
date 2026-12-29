@@ -6,6 +6,7 @@ import { NPC_STATIONS, SECTORS, marketInfo } from '../data/sectors';
 import { FRONTIER_MAP } from '../data/frontier';
 import { priceAt } from './economy';
 import { marketFactor } from './phenomena';
+import { offen } from './guide';
 import type { GameState } from './types';
 import { log } from './util';
 import { book } from './ledger';
@@ -55,6 +56,8 @@ export function quadrantCovered(state: GameState, sector: string, q: Quadrant): 
 /** Markt live sichtbar? */
 export function isLive(state: GameState, key: string): boolean {
   if (!limited(state)) return true;
+  // Stammkunden bekommen die Bestände jeden Tag geschickt (kontakte.ts)
+  if ((state.kontakte?.[key]?.stufe ?? 0) >= 2) return true;
   const p = marketInfo(key);
   return coveredQuadrants(state).has(`${p.sector}:${quadrantOf(p.x, p.z)}`);
 }
@@ -63,6 +66,14 @@ export function isLive(state: GameState, key: string): boolean {
 export function knows(state: GameState, key: string): boolean {
   return !limited(state) || isLive(state, key) || !!state.intel?.[key];
 }
+
+/**
+ * Eine Station, bei der man noch nie war (neue Spiele, sobald der ganze Flugplan offen ist): Womit sie handelt, weiß jeder. Mengen und Preise
+ * lassen sich nur schätzen – üblicher Preis, Lager halb voll. Hinfliegen geht trotzdem, danach kennt man sie.
+ */
+export const vermutet = (state: GameState, key: string): boolean => limited(state) && offen(state, 'mehr') && !!state.markets[key] && !knows(state, key);
+/** Bekannter oder geschätzter Bestand */
+export const wohlDa = (state: GameState, key: string, ware: string): number => seenStock(state, key, ware) ?? (vermutet(state, key) ? (state.markets[key]?.[ware]?.cap ?? 0) * 0.5 : 0);
 
 /** Alter der Information in Sekunden (0 = live, null = unbekannt) */
 export function intelAge(state: GameState, key: string): number | null {

@@ -5,7 +5,15 @@ import type { GameState } from '../engine/types';
 import { SHIP_MAP } from './ships';
 
 export type Wer = 'vesh' | 'nim' | 'sae' | 'kerra' | 'tevka' | 'dravo';
-export interface Zeile { wer: Wer; text: string; /** Antworten des Spielers, je mit dem, was danach gesagt wird */ wahl?: { text: string; dann: Zeile[] }[] }
+export interface Zeile {
+  wer: Wer;
+  /** Jemand außerhalb des festen Kreises (Stationsleute, Begegnungen): eigener Name und eigene Farbe statt `wer` */
+  name?: string;
+  farbe?: string;
+  text: string;
+  /** Antworten des Spielers, je mit dem, was danach gesagt wird. `tat` wird beim Antippen ausgeführt und darf weitere Zeilen liefern */
+  wahl?: { text: string; dann: Zeile[]; tat?: (s: GameState) => Zeile[] | void }[];
+}
 
 const z = (wer: Wer) => (text: string, wahl?: Zeile['wahl']): Zeile => ({ wer, text, ...(wahl ? { wahl } : {}) });
 export const vesh = z('vesh'), nim = z('nim'), sae = z('sae'), kerra = z('kerra'), tevka = z('tevka'), dravo = z('dravo');

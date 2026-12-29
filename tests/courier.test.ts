@@ -150,6 +150,7 @@ describe('Lieferaufträge nach Bedarf', () => {
     sh.route!.to = { kind: 'market', sector: 'zhin', market: 'zhin-silizium' };
     for (let t = 0; t < 600; t += 5) step(s, 5);
     expect(sh.trips).toBeGreaterThan(0);
-    expect(s.credits).toBeGreaterThan(before);
+    // Die nächste Ladung kann schon bezahlt und unterwegs sein
+    expect(s.credits + (sh.einkauf ?? 0)).toBeGreaterThan(before);
   }, 30000);
 });

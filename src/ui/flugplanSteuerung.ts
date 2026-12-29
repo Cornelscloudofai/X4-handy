@@ -123,7 +123,7 @@ export function flugplanKlick(a: string, d: DOMStringMap): boolean {
     case 'fp-sicht': setAnsicht({ sicht: d.k as 'karte' | 'liste' }); blick = ''; break;
     case 'fp-sort': setAnsicht({ waren: d.k as WarenSort }); ordnungNeu(); break;
     case 'fp-sort-ort': setAnsicht({ orte: d.k as OrtSort }); ordnungNeu(); break;
-    case 'fp-nimm': { const n = neuerFlugplan(state, ui, d.id!, fp.ware && !fp.ladung ? { ware: fp.ware, von: fp.von, nach: fp.nach, oft: fp.oft, pct: fp.pct, low: fp.low, auftrag: fp.auftrag } : {}); if (n) ui.fp = n; break; }
+    case 'fp-nimm': { const n = neuerFlugplan(state, ui, d.id!, fp.ware && !fp.ladung ? { ware: fp.ware, von: fp.von, nach: fp.nach, oft: fp.oft, pct: fp.pct, low: fp.low, rueck: fp.rueck, auftrag: fp.auftrag } : {}); if (n) ui.fp = n; break; }
     case 'fp-ware':
       Object.assign(fp, { ware: d.ware!, von: d.von ?? null, nach: d.st ? ['st:' + d.st] : d.nach ? [d.nach] : [], feld: d.feld ?? null, alle: false, menge: undefined, vorher: undefined, suche: undefined });
       // Baumaterial: einmal fliegen und nur so viel holen, wie noch fehlt
@@ -137,6 +137,7 @@ export function flugplanKlick(a: string, d: DOMStringMap): boolean {
       if (d.k === 'ware') { if (fp.auftrag == null && !fp.ladung && fp.ware) Object.assign(fp, { vorher: schritt === 'fertig' ? merke(fp) : undefined, ware: null, von: null, nach: [], feld: null, menge: undefined, suche: undefined, dazu: undefined }); }
       else if (d.k === 'von') { if (fp.von) fp.suche = 'von'; }
       else if (d.k === 'nach') { if (fp.auftrag == null && fp.ware && (fp.nach.length || fp.feld)) Object.assign(fp, { suche: 'nach', dazu: undefined }); }
+      else if (d.k === 'rueck') fp.rueck = !fp.rueck;
       else if (d.k === 'oft') { fp.oft = ui.fpOft = !fp.oft; if (!fp.oft) fp.nach = fp.nach.slice(0, 1); }
       else if (d.k === 'pct') fp.pct = PROZENT[(PROZENT.indexOf(fp.pct) + 1) % PROZENT.length];
       break;

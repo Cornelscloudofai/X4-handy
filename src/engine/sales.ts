@@ -3,11 +3,11 @@
 import { SECTOR_MAP, marketInfo, sector } from '../data/sectors';
 import { DOCK_TIME, SHIP_MAP } from '../data/ships';
 import { WARES } from '../data/wares';
-import { marketRoom, marketTradeValue, stationRates } from './economy';
+import { ladungsFaktor, manufactured, marketRoom, marketTradeValue, stationRates } from './economy';
 import { knownSectors, marketKey, sectorDistanceHint, stationById, travelDistance, type Place } from './logistics';
 import type { GameState, ShipClassDef, TradeEndpoint } from './types';
 import { productionUtil } from './analysis';
-import { isLive, knows, seenPrice, seenRoom } from './intel';
+import { isLive, knows, seenPrice, seenRoom, seenStock } from './intel';
 
 export type SalePriority = 'price' | 'perHour' | 'throughput';
 
@@ -88,7 +88,11 @@ export function saleOffers(state: GameState, stationId: string, ware: string, cl
   // Nur bekannte Käufer; ohne Live-Sicht gilt die letzte Momentaufnahme
   const known = (key: string) => knows(state, key);
   const roomAt = (key: string) => (isLive(state, key) ? marketRoom(state, key, ware) : seenRoom(state, key, ware) ?? 0);
-  const valueAt = (key: string, n: number) => (isLive(state, key) ? marketTradeValue(state, key, ware, n) : n * (seenPrice(state, key, ware) ?? 0));
+  const valueAt = (key: string, n: number) => {
+    if (isLive(state, key)) return marketTradeValue(state, key, ware, n);
+    const m = state.markets[key]?.[ware];
+    return n * (seenPrice(state, key, ware) ?? 0) * (m && manufactured(ware) ? ladungsFaktor(ware, seenStock(state, key, ware) ?? 0, m.cap, n) : 1);
+  };
   for (const secId of knownSectors(state)) {
     const sec = SECTOR_MAP[secId];
     // Handelsposten: großes Lager, Preis nach Bestand

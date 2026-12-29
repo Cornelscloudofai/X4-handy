@@ -4,6 +4,7 @@ import { stepContracts, setNetWorthCache } from './contracts';
 import { stepShip } from './fleet';
 import { stepNpcs } from './npc';
 import { stepNpcEconomy } from './npcEconomy';
+import { stepWarenfluss } from './warenfluss';
 import { stepOpportunities } from './trading';
 import { stepIntel } from './intel';
 import { stepFields } from './fleet';
@@ -45,6 +46,7 @@ function substep(state: GameState, dt: number): void {
   for (const s of state.ships) stepShip(state, s, dt);
   stepNpcs(state, dt);
   stepNpcEconomy(state, dt);
+  stepWarenfluss(state, dt);
   stepMarkets(state, dt);
   stepAnfang(state);
   stepForschung(state);

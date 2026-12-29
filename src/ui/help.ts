@@ -67,6 +67,19 @@ export const HELP: HelpTopic[] = [
         '<b>Lieferreihenfolge:</b> Je Station legst du fest, welche eigenen Stationen Überschüsse zuerst bekommen (Prio 1, 2, …). Nimmt eine Station weniger als eine halbe Ladung ab, geht es eine Stufe tiefer; zuletzt wird zum besten Preis verkauft.',
         '<b>NPC-Händler zurückhalten:</b> Optional kaufen NPC-Händler eine Ware erst, wenn die Stationen der Reihenfolge versorgt sind.',
         '<b>Baulager zuerst:</b> Lieferungen fürs Baulager haben Vorrang, auch kleine Restmengen.',
+        '<b>Rückladung:</b> Bei „immer wieder“ kann das Schiff auf dem Rückweg Fracht mitnehmen, wenn sich etwas lohnt. Das stellst du im Satz des Flugplans ein.',
+      ]),
+    ].join(''),
+  },
+  {
+    id: 'unterwegs', title: 'Stationen und Signale', icon: 'game', short: 'Leute kennenlernen, selbst fliegen, Funde bergen',
+    body: [
+      p('Von einer fremden Station weißt du zuerst nur, womit sie handelt. Dockt eines deiner Schiffe dort zum ersten Mal an, meldet sich jemand bei dir, und du siehst die genauen Mengen. Handeln kannst du auch vorher schon, der Flugplan schätzt dann den Preis.'),
+      ul([
+        '<b>Stammkunde:</b> Mit jeder Lieferung kennt man dich besser. Stammkunden sehen die Bestände immer aktuell. Wer vertraut ist, wird auch mal um einen Gefallen gebeten, und der wird gut bezahlt.',
+        '<b>Vorhaben:</b> Tippe in der Karte einer Station auf den Namen. Dort steht, woran die Leute arbeiten und was ihnen fehlt. Fliegt ein Schiff mit deinen Teilen aus der Werft, siehst du es später in der Streife wieder.',
+        '<b>Selbst fliegen:</b> Tippe einen Transporter oder Jäger an und nimm „Selbst fliegen“. Von Hand geflogen ist das Schiff schneller. Mit „Autopilot“ macht es dort weiter, wo es aufgehört hat.',
+        '<b>Signale:</b> Hin und wieder taucht ein unbekanntes Signal auf der Karte auf. Flieg hin oder schick ein Schiff. Es kann ein Frachter mit Panne sein, eine Rettungskapsel, treibende Kisten oder etwas Unangenehmes.',
       ]),
     ].join(''),
   },
@@ -107,6 +120,7 @@ export const HELP: HelpTopic[] = [
         '<b>NPC-Stationen mit S-Lager:</b> Fabriken, Werften und Wachposten haben kleine Lager. Sie füllen und leeren sich schnell, die Preise schwanken stark – gute Gelegenheiten für schnelle Händler.',
         '<b>Handelsposten:</b> Große Lager, ruhige Preise. Nichts wächst dort von selbst nach: Energiezellen kommen aus den Sonnenwerken, Rohstoffe von Minern, alles andere aus Fabriken und von dir.',
         '<b>Wie viel ist da?</b> Bei jeder Station steht, wie viel sie von einer Ware hat und wie viel sie noch nimmt. Mit dem Handelscomputer (Handel → Forschung) siehst du auch, wie viel sie in der Stunde braucht oder herstellt.',
+        '<b>Große Lücken halten nicht lange:</b> Freie Händler fliegen dieselben Strecken wie du. Wo eine Ware knapp und teuer ist, sind sie auch bald da, und der Preis sinkt wieder.',
         '<b>Marktwissen:</b> Live siehst du Preise nur in Quadranten mit eigener Station oder Satellit. Sonst gilt die letzte Momentaufnahme eines vorbeifliegenden oder angedockten Schiffs.',
       ]),
     ].join(''),
@@ -130,7 +144,8 @@ export const HELP: HelpTopic[] = [
       p('NPC-Fabriken arbeiten nach den X4-Rezepten. Fehlt ein Vorprodukt, steht das Modul still. Sie holen sich nur etwa ein Drittel ihres Bedarfs selbst – den Rest müssen andere liefern, vor allem du. Wer einer Fabrik regelmäßig etwas bringt, bekommt dort mehr dafür und kauft ihre Waren billiger ein (bis zu 10 %).'),
       ul([
         '<b>Zwei Zweige in Zhin:</b> Die <b>Metallhütte</b> macht aus Erz Veredelte Metalle und Hüllenteile, das <b>Siliziumwerk</b> aus Silizium Siliziumscheiben – der Grundstoff für Mikrochips und Claytronik im Tharka-Elektronikwerk (Cascade).',
-        '<b>Wachstum:</b> Läuft eine Fabrik gut (ab 70 % Auslastung), baut sie Module an. Ihre Produkte werden reichlicher und günstiger.',
+        '<b>Wachstum:</b> Läuft eine Fabrik gut (ab 70 % Auslastung), baut sie Module an. Dafür braucht sie Baumaterial wie Hüllenteile und Claytronik, auch von dir.',
+        '<b>Wohin alles fließt:</b> Die Werften bauen aus Hüllenteilen, Antrieben, Schilden und Waffen neue Schiffe für die Streifen. Die Streifen kämpfen gegen Xenon und verlieren dabei Schiffe, also bauen die Werften nach. Die Leute in den Sektoren essen, trinken und werden krank.',
         '<b>Nur Überschüsse:</b> Fabriken behalten Zwischenprodukte, die sie selbst weiterverarbeiten, und geben nur ab, was darüber liegt.',
         '<b>Auslastung ansehen:</b> Tippe eine NPC-Fabrik auf der Karte an – du siehst Module, Vorräte, was fehlt und was sie herstellt.',
       ]),

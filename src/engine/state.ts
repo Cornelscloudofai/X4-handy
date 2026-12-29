@@ -1,4 +1,6 @@
 // Neues Spiel, Speichern und Laden
+import { gibFrei } from './steuern';
+import { richteEin } from './warenfluss';
 import { MODULES, MODULE_MAP } from '../data/modules';
 import { SECTOR_MAP } from '../data/sectors';
 import { SHIP_MAP, shipName } from '../data/ships';
@@ -92,6 +94,7 @@ export function newGame(seed = Date.now() % 2147483647, start?: StartKind): Game
       for (const s of state.ships) Object.assign(s, { home: '', x: -5, z: -22 });
       state.guide = { open: [], werte: {} };
     }
+    richteEin(state);
     // Marktbericht der Familie: letzter bekannter Stand aller Stationen im Heimatsektor
     initIntel(state, st.sector);
     // Gleich zu Beginn ein passender Kurierauftrag, die nächsten folgen bald
@@ -133,7 +136,13 @@ function migrateBuild(s: Station): Station['build'] {
 }
 
 /** Lädt einen Spielstand und prüft ihn grob auf Gültigkeit */
+/** Mitten im Selbstflug gespeichert: Nach dem Laden fliegt wieder der Autopilot */
 export function deserialize(text: string): GameState {
+  const s = lies(text);
+  if (s.steuer) gibFrei(s);
+  return s;
+}
+function lies(text: string): GameState {
   const raw = JSON.parse(text) as GameState;
   if (!raw || typeof raw !== 'object' || !(raw.version >= 1 && raw.version <= SAVE_VERSION) || !Array.isArray(raw.stations)) {
     throw new Error('Kein gültiger Spielstand.');

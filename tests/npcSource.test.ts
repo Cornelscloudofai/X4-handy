@@ -15,10 +15,10 @@ describe('NPC-Händler: Anbieter mit genug Ware', () => {
   function scene() {
     const s = newGame(7, 'trading');
     const hut = s.markets['zhin-huette'].hullparts, post = s.markets.zhin.hullparts;
-    // Werte aus dem Fehlerfall: Handelsposten 3 565 Hüllenteile, Hütte 82 – im Verhältnis zu ihrem kleinen Lager etwas
+    // wie im Fehlerfall: Handelsposten mit Tausenden Hüllenteilen, Hütte 82 – im Verhältnis zu ihrem kleinen Lager etwas
     // voller und damit gut einen Credit billiger, aber unter einer Mindestladung (83)
-    post.stock = 3565;
-    hut.stock = 82;
+    post.cap = 9000; post.stock = 3565;
+    hut.cap = 200; hut.stock = 82;
     return s;
   }
 

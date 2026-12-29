@@ -7,6 +7,7 @@ import { SECTOR_MAP } from '../src/data/sectors';
 import { stepMarkets } from '../src/engine/economy';
 import { stepNpcs } from '../src/engine/npc';
 import { stepNpcEconomy } from '../src/engine/npcEconomy';
+import { stepWarenfluss } from '../src/engine/warenfluss';
 import { newGame } from '../src/engine/state';
 
 declare const process: { env: Record<string, string | undefined> };
@@ -24,6 +25,7 @@ it.skipIf(!o)('Wirtschaft messen', () => {
       s.time += dt;
       stepNpcs(s, dt);
       stepNpcEconomy(s, dt);
+      stepWarenfluss(s, dt);
       if (t === o!.ab * 86400) made0 = JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(s.npcEco!).map(([k, e]) => [k, e.made ?? {}]))));
       const vor = posten.map((k) => Object.fromEntries(Object.entries(s.markets[k]).map(([id, m]) => [id, m.stock])));
       stepMarkets(s, dt);

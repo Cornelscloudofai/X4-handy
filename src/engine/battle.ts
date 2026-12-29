@@ -12,6 +12,7 @@ import { book } from './ledger';
 import type { GameState, Ship } from './types';
 import { disableShip } from './tow';
 import { newShip } from './state';
+import { danke } from './flotten';
 import { emit, log, normalSpeed } from './util';
 
 /** Gefechtsabstand (km): so nah müssen eigene Kampfschiffe an der Rotte sein */
@@ -199,6 +200,7 @@ export function shipDown(state: GameState, s: Ship, h: Hostile): void {
 /** Rotte vernichtet: Kopfgeld, Piratenwracks, ein laufender Überfall ist abgewehrt */
 function hostileDown(state: GameState, h: Hostile, by: string): void {
   if (h.big) { bigDown(state, h, by); return; }
+  if (h.raid) danke(state, h);
   const hs = hostileState(state);
   hs.list.splice(hs.list.indexOf(h), 1);
   emit({ type: 'boom', sector: h.sector, x: h.x, z: h.z, big: true });

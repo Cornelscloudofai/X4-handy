@@ -36,6 +36,7 @@ const S = {
   sound: 'sound-demo-shot.mjs /tmp', pack: 'artifact-pack-shot.mjs /tmp/x4-artifact-pack',
   mg390: 'minigame-shot.mjs /tmp 390', mg360: 'minigame-shot.mjs /tmp 360', filme: 'filme-shot.mjs /tmp', prolog: 'prolog-shot.mjs /tmp',
   flugplan: 'flugplan-shot.mjs /tmp/x4-flugplan', flugplanQuer: 'flugplan-shot.mjs /tmp/x4-flugplan 758 412 bord',
+  unterwegs: 'unterwegs-shot.mjs /tmp/x4-unterwegs',
   wirtschaft: 'wirtschaft-shot.mjs /tmp/x4-wirtschaft', wirtschaftQuer: 'wirtschaft-shot.mjs /tmp/x4-wirtschaft 758 412 bord',
   fuehrung: 'fuehrung-shot.mjs /tmp/x4-fuehrung', fuehrungQuer: 'fuehrung-shot.mjs /tmp/x4-fuehrung-quer 870 412 bord',
   spaet1: 'fuehrung-spaet-shot.mjs /tmp/x4-spaet 412 758 metals graphene', spaet2: 'fuehrung-spaet-shot.mjs /tmp/x4-spaet 412 758 graphene license', spaetQuer: 'fuehrung-spaet-shot.mjs /tmp/x4-spaet-quer 870 412 graphene hull',
@@ -46,6 +47,7 @@ const RULES = [
   [/^src\/ui\/(flugplan\w*|schildPlatz|orte)\.ts$|^src\/engine\/(fahrt|angebote|guide)\.ts$|^src\/flugplan\.css$/, ['flugplan', 'flugplanQuer']],
   [/^src\/ui\/(fuehrung|gespraech|flugplan\w*|planTeile)\.ts$|^src\/engine\/(guide|anfang|fahrt|story|npc)\.ts$|^src\/data\/gespraeche\.ts$|^src\/flugplan\.css$/, ['fuehrung', 'fuehrungQuer', 'spaet1', 'spaet2', 'spaetQuer']],
   // Mengen, Handelscomputer, Forschung
+  [/^src\/ui\/unterwegs\.ts$|^src\/engine\/(kontakte|steuern|signale|flotten|haendler|werften|vorhaben)\.ts$|^src\/data\/(personen|begegnungen)\.ts$|^src\/unterwegs\.css$/, ['unterwegs']],
   [/^src\/ui\/(computer|planTeile|flugplan\w*|orte)\.ts$|^src\/engine\/(umsatz|forschung|nachschub|npcEconomy|economy)\.ts$|^src\/flugplan\.css$/, ['wirtschaft', 'wirtschaftQuer']],
   // Kampf und Simulator
   // Kampflogik und -werte: die Kampfprüfung genügt (Kulissen, Querformat, Raptor nur bei eigenen Dateien)

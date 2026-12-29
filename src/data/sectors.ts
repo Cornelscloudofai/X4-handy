@@ -1,5 +1,6 @@
 // Split-Sektoren rund um Familie Zhin. Rohstoffarten von Familie Zhin laut Egosoft-Wiki,
 // Lage der Felder, Nachbarschaft und alle weiteren Sektoren sind schematisch für das Spiel.
+import { WARES } from './wares';
 import type { FactionId, Gate, NpcStationDef, SectorDef } from '../engine/types';
 
 export const SECTOR_RADIUS = 200; // km, Eckpunkt-Abstand des Sektor-Sechsecks
@@ -25,7 +26,7 @@ export const SECTORS: SectorDef[] = [
     ],
     tradeStation: { name: 'Zhin-Handelsposten', x: 25, z: -40 },
     npcStations: [
-      { id: 'zhin-werft', name: 'Zhin-Werft', kind: 'wharf', x: 95, z: 50, buys: ['hullparts', 'claytronics', 'engineparts', 'advancedcomposites', 'scanningarrays', 'smartchips', 'dronecomponents', 'antimatterconverters', 'energycells'] },
+      { id: 'zhin-werft', name: 'Zhin-Werft', kind: 'wharf', x: 95, z: 50, buys: ['hullparts', 'claytronics', 'engineparts', 'advancedcomposites', 'scanningarrays', 'smartchips', 'dronecomponents', 'antimatterconverters', 'shieldcomponents', 'weaponscomponents', 'energycells'] },
       { id: 'zhin-wacht', name: 'Grenzposten Zhin', kind: 'defence', x: -80, z: 40, buys: ['weaponscomponents', 'turretcomponents', 'missilecomponents', 'shieldcomponents', 'medicalsupplies', 'cheltmeat', 'energycells'] },
       // Erz und Silizium getrennt: Die Hütte macht aus Erz Veredelte Metalle und Hüllenteile, das Siliziumwerk Siliziumscheiben
       // (die gehen weiter an das Elektronikwerk in Tharka's Cascade, das daraus Claytronik baut)
@@ -67,7 +68,7 @@ export const SECTORS: SectorDef[] = [
     ],
     tradeStation: { name: 'Kaskaden-Raffinerie', x: 20, z: -10 },
     npcStations: [
-      { id: 'cascade-werft', name: 'Kaskaden-Werft', kind: 'wharf', x: -90, z: 20, buys: ['hullparts', 'engineparts', 'claytronics', 'plasmaconductors', 'fieldcoils', 'energycells'] },
+      { id: 'cascade-werft', name: 'Kaskaden-Werft', kind: 'wharf', x: -90, z: 20, buys: ['hullparts', 'engineparts', 'claytronics', 'plasmaconductors', 'fieldcoils', 'shieldcomponents', 'weaponscomponents', 'energycells'] },
       { id: 'cascade-elektronik', name: 'Tharka-Elektronikwerk', kind: 'factory', x: 60, z: 60, buys: ['siliconwafers', 'graphene', 'superfluidcoolant', 'antimattercells', 'microchips', 'quantumtubes', 'energycells', 'helium'], makes: ['claytronics', 'microchips', 'quantumtubes', 'advancedelectronics', 'superfluidcoolant'], miner: { ware: 'helium' } },
     ],
     links: ['zhin', 'tkr'], licenseCost: 6_000_000, repRequired: 8,
@@ -85,6 +86,7 @@ export const SECTORS: SectorDef[] = [
     tradeStation: { name: 'Schluchtwacht', x: 30, z: -90 },
     npcStations: [
       { id: 'ravine-bastion', name: 'Schluchtbastion', kind: 'defence', x: 60, z: 60, buys: ['weaponscomponents', 'turretcomponents', 'shieldcomponents', 'missilecomponents', 'foodrations', 'medicalsupplies', 'energycells'] },
+      { id: 'ravine-verbund', name: 'Schlucht-Verbundwerk', kind: 'factory', x: -100, z: 10, buys: ['graphene', 'refinedmetals', 'hullparts', 'microchips', 'energycells'], makes: ['advancedcomposites', 'missilecomponents', 'antimatterconverters'], ausweich: { x: 10, z: 125 } },
     ],
     links: ['tkr', 'rhy'], licenseCost: 9_000_000, repRequired: 12,
     description: 'Eine Schlucht aus Gesteinstrümmern mit dem reichsten Nividium der Gegend und nur 60 % Licht. Etwa alle fünf Stunden kommt eine Xenon-Streife durch die Lücke im Nordosten. Solange sie da ist, fördert hier niemand.',
@@ -100,9 +102,10 @@ export const SECTORS: SectorDef[] = [
     ],
     tradeStation: { name: 'Patriarchenhafen', x: 10, z: 10 },
     npcStations: [
-      { id: 'rhy-werft', name: 'Patriarchenwerft', kind: 'wharf', x: -60, z: 70, buys: ['hullparts', 'engineparts', 'claytronics', 'shieldcomponents', 'weaponscomponents', 'advancedelectronics'] },
+      { id: 'rhy-werft', name: 'Patriarchenwerft', kind: 'wharf', x: -60, z: 70, buys: ['hullparts', 'engineparts', 'claytronics', 'shieldcomponents', 'weaponscomponents', 'advancedelectronics', 'energycells'] },
       { id: 'rhy-raffinerie', name: 'Rhy-Raffinerie', kind: 'factory', x: 80, z: 20, buys: ['ore', 'hydrogen', 'refinedmetals', 'antimattercells', 'energycells'], makes: ['refinedmetals', 'antimattercells', 'engineparts'] },
       { id: 'rhy-sonne', name: 'Rhy-Sonnenwerk', kind: 'factory', x: -20, z: -90, buys: [], makes: ['energycells'], ausweich: { x: 130, z: 70 } },
+      { id: 'rhy-farm', name: 'Rhy-Agrarring', kind: 'factory', x: -45, z: 128, buys: ['water', 'energycells'], makes: ['wheat', 'spices', 'medicalsupplies'], ausweich: { x: 128, z: -45 } },
     ],
     links: ['zhin', 'zyarth', 'ravine'], licenseCost: 5_000_000, repRequired: 3,
     description: 'Grenzsektor des Patriarchats und Haltepunkt der Nachschubflotte. Patrouillen halten den Korridor frei, Frachter kommen hier schneller durch als anderswo. Hinter dem Handelsposten liegt ein Tor, das seit 31 Jahren tot ist.',
@@ -120,6 +123,7 @@ export const SECTORS: SectorDef[] = [
     npcStations: [
       { id: 'hoa-habitat', name: 'Acrimony-Habitat', kind: 'habitat', x: 80, z: -70, buys: ['foodrations', 'medicalsupplies', 'spacefuel', 'water', 'cheltmeat', 'scruffinfruit', 'energycells'] },
       { id: 'hoa-chemie', name: 'Acrimony-Chemiewerk', kind: 'factory', x: 60, z: 80, buys: ['methane', 'graphene', 'superfluidcoolant', 'energycells'], makes: ['graphene', 'plasmaconductors', 'quantumtubes'] },
+      { id: 'hoa-farm', name: 'Acrimony-Zuchtstation', kind: 'factory', x: -115, z: 45, buys: ['ice', 'energycells'], makes: ['water', 'cheltmeat', 'scruffinfruit'], ausweich: { x: 10, z: -130 } },
     ],
     links: ['zhin', 'zyarth'], licenseCost: 7_000_000, repRequired: 6,
     description: 'Ein Komet zieht durch den Sektor und schüttet Eis und Methan nach – die Felder wachsen doppelt so schnell nach wie anderswo. Im Habitat leben 40.000 Split, und Nahrung ist immer knapp.',
@@ -136,9 +140,10 @@ export const SECTORS: SectorDef[] = [
     ],
     tradeStation: { name: 'Thron des Patriarchen', x: 0, z: 0 },
     npcStations: [
-      { id: 'zyarth-werft', name: 'Thronwerft', kind: 'wharf', x: -60, z: 50, buys: ['claytronics', 'advancedelectronics', 'dronecomponents', 'fieldcoils', 'hullparts', 'engineparts'] },
-      { id: 'zyarth-arsenal', name: 'Zyarth-Arsenal', kind: 'defence', x: 80, z: 20, buys: ['weaponscomponents', 'turretcomponents', 'shieldcomponents', 'missilecomponents', 'energycells'] },
+      { id: 'zyarth-werft', name: 'Thronwerft', kind: 'wharf', x: -60, z: 50, buys: ['claytronics', 'advancedelectronics', 'dronecomponents', 'fieldcoils', 'hullparts', 'engineparts', 'shieldcomponents', 'weaponscomponents', 'turretcomponents', 'energycells'] },
+      { id: 'zyarth-arsenal', name: 'Zyarth-Arsenal', kind: 'defence', x: 80, z: 20, buys: ['weaponscomponents', 'turretcomponents', 'shieldcomponents', 'missilecomponents', 'cheltmeat', 'energycells'] },
       { id: 'zyarth-sonne', name: 'Thron-Sonnenwerk', kind: 'factory', x: -10, z: -95, buys: [], makes: ['energycells'], ausweich: { x: 130, z: 60 } },
+      { id: 'zyarth-ruestung', name: 'Thron-Rüstungswerk', kind: 'factory', x: -115, z: 25, buys: ['hullparts', 'plasmaconductors', 'quantumtubes', 'microchips', 'scanningarrays', 'energycells'], makes: ['shieldcomponents', 'weaponscomponents', 'turretcomponents'], ausweich: { x: 20, z: 75 } },
     ],
     links: ['rhy', 'hoa'], licenseCost: 12_000_000, repRequired: 12,
     description: 'Thronwelt des Patriarchats. Thron und Thronwerft zahlen für Schiffstechnik mehr als jeder andere Markt. Eine Baulizenz bekommt nur, wer sich beim Patriarchen einen Namen gemacht hat.',
@@ -150,6 +155,13 @@ export const SECTORS: SectorDef[] = [
 export const SECTOR_MAP: Record<string, SectorDef> = Object.fromEntries(SECTORS.map((s) => [s.id, s]));
 
 export const NPC_STATIONS: (NpcStationDef & { sector: string })[] = SECTORS.flatMap((s) => s.npcStations.map((n) => ({ ...n, sector: s.id })));
+/** Fabriken kaufen auch Baumaterial: Nur damit können sie ein weiteres Modul anbauen (neue Spiele) */
+export const AUSBAU: Record<string, number> = { hullparts: 240, claytronics: 40 };
+for (const n of NPC_STATIONS) if (n.makes) for (const w of Object.keys(AUSBAU)) if (!n.buys.includes(w) && !n.makes.includes(w)) n.buys.push(w);
+/** Sektorname, wie man ihn im Satz sagt: „in Zhin“ statt „in Familie Zhin“ */
+export const sektorKurz = (id: string): string => (SECTOR_MAP[id]?.name ?? id).replace(/^Familie /, '');
+/** Kauft diese Fabrik die Ware nur zum Bauen, nicht zum Verarbeiten? */
+export const istBaumaterial = (n: NpcStationDef, ware: string): boolean => !!n.makes && !!AUSBAU[ware] && !n.makes.some((m) => WARES[m]?.inputs.some((i) => i.ware === ware));
 export const NPC_MAP: Record<string, NpcStationDef & { sector: string }> = Object.fromEntries(NPC_STATIONS.map((n) => [n.id, n]));
 
 /** Ort, Name und Sektor eines Marktes (Handelsposten = Sektor-ID, sonst NPC-Station) */

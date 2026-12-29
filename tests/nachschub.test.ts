@@ -1,4 +1,5 @@
 // Neue Spiele: Handelsposten bekommen nichts aus dem Nichts. Energie kommt aus Sonnenwerken, Rohstoffe aus Feldern oder vom Nachbarn.
+import { verbrauch } from '../src/engine/verbrauch';
 import { describe, expect, it } from 'vitest';
 import { NPC_MAP, SECTORS, SECTOR_MAP } from '../src/data/sectors';
 import { WARES } from '../src/data/wares';
@@ -90,9 +91,14 @@ describe('Nachschub der Handelsposten', () => {
     for (let i = 0; i < 200; i++) { const vor = summe(); marketEvent(s); expect(summe()).toBeLessThanOrEqual(vor + 1e-6); }
   });
 
-  it('Abfluss und Zulauf: Fabrikwaren leeren sich langsam, Energie kommt nur mit Sonnenwerk schnell nach', () => {
+  it('Abfluss und Zulauf: Fabrikwaren verbrauchen die Bewohner, Energie kommt nur mit Sonnenwerk schnell nach', () => {
     const s = neu();
-    for (const id of Object.keys(s.markets.zhin)) { const a = abfluss('zhin', id, s.markets.zhin[id]); expect(a.sek).toBeGreaterThan(3600); expect(a.rest).toBeLessThan(s.markets.zhin[id].cap); if (manufactured(id)) expect(a.rest).toBeLessThan(s.markets.zhin[id].cap * 0.5); }
+    for (const id of Object.keys(s.markets.zhin)) {
+      const m = s.markets.zhin[id];
+      // Ein volles Lager reicht mehrere Stunden, aber nicht ewig
+      if (manufactured(id)) { expect(m.cap / verbrauch(s, 'zhin', id)).toBeGreaterThan(5); expect(m.cap / verbrauch(s, 'zhin', id)).toBeLessThan(700); }
+      else { const a = abfluss('zhin', id, m); expect(a.sek).toBeGreaterThan(3600); expect(a.rest).toBeLessThan(m.cap); }
+    }
     expect(zulauf(s, 'zhin', 'energycells')).toBeGreaterThan(zulauf(s, 'cascade', 'energycells') * 2);
   });
 

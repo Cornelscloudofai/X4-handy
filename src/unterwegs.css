@@ -1,0 +1,104 @@
+/* Unterwegs auf der Sektorkarte: Stationsblatt, Bekanntschaften, Signale, Streifen und das Selbstfliegen (ui/unterwegs.ts) */
+
+/* ---------- Bekanntschaft in der Karte einer Station ---------- */
+.bz { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 8px 8px 6px; margin: 0 0 12px; text-align: left; color: inherit; font: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--f) 16%, transparent), rgba(255, 255, 255, 0.02) 70%); border: 1px solid color-mix(in srgb, var(--f) 34%, transparent); border-radius: 12px; }
+.bz > span:not(.bs-kopf) { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.bz b { font: 600 16px/1.15 var(--font-display); }
+.bz small { color: var(--text-2); font-size: 12.5px; line-height: 1.3; }
+.bz-balken { display: block; height: 3px; margin-top: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.bz-balken s { display: block; height: 100%; background: var(--f, #4be5cb); border-radius: 2px; transition: width 0.6s ease; }
+.bz-balken.gross { height: 6px; margin: 0; border-radius: 3px; }
+.bz-balken.gross s { background: linear-gradient(90deg, #2fb8a2, #7ff0dc); }
+.bz-balken.gross.knapp s { background: linear-gradient(90deg, #c9702f, #ffbe7a); }
+.bs-kopf { flex: none; width: 42px; height: 42px; border-radius: 50%; background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--f) 34%, #0b1a26), #07131f 78%); border: 1px solid color-mix(in srgb, var(--f) 55%, transparent); overflow: hidden; }
+.bs-kopf path { opacity: 0.88; }
+.bs-kopf.leer { display: grid; place-items: center; font: 600 22px var(--font-display); color: var(--muted); --f: #6d8794; }
+.fr-waren { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.fr-ware { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 3px 10px 3px 6px; font: 500 13.5px var(--font-body); color: var(--text); background: rgba(255, 255, 255, 0.045); border: 1px solid var(--line); border-radius: 8px; }
+.fr-ware i { display: grid; }
+
+/* ---------- Stationsblatt ---------- */
+.modal.besuch { overflow: hidden; }
+.bs-bild { position: relative; flex: none; height: min(38vh, 310px); background: #050d16 center / cover no-repeat; border-radius: 22px 22px 0 0; overflow: hidden; }
+.bs-bild::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4, 11, 19, 0.45), transparent 30%, transparent 45%, rgba(9, 24, 38, 0.72) 82%, #0b1c2c); pointer-events: none; }
+.bs-bild canvas { position: absolute; inset: 14px 0 34px; width: 100%; height: calc(100% - 48px); filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.75)); }
+.bs-bild .x { position: absolute; z-index: 2; right: 10px; top: 10px; background: rgba(5, 14, 23, 0.62); border-radius: 50%; }
+.bs-name { position: absolute; z-index: 1; left: 16px; right: 16px; bottom: 8px; }
+.bs-name small { font: 500 13px var(--font-display); color: var(--text-2); letter-spacing: 0.03em; }
+.bs-name h1 { margin: 0; font: 600 27px/1.05 var(--font-display); text-wrap: balance; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8); }
+.bs-person { display: flex; align-items: center; gap: 12px; }
+.bs-person .bs-kopf { width: 54px; height: 54px; }
+.bs-person > span:not(.bs-kopf) { flex: 1; min-width: 0; display: grid; }
+.bs-person b { font: 600 18px/1.15 var(--font-display); }
+.bs-person small { color: var(--text-2); font-size: 13px; }
+.bs-bez { margin-top: 12px; }
+.bs-stufen { display: flex; justify-content: space-between; margin-bottom: 5px; font: 500 12.5px var(--font-display); color: var(--muted); }
+.bs-stufen .da { color: var(--text-2); }
+.bs-stufen .jetzt { color: #7ff0dc; font-weight: 700; }
+.bs-vor { margin-top: 20px; }
+.bs-vor h3 { margin: 0 0 8px; font: 600 17px/1.2 var(--font-display); }
+.bs-vor > p { margin: 8px 0; font-size: 14.5px; line-height: 1.45; color: var(--text-2); }
+/* Schiff auf der Helling: erst nur als Bauplan, von hinten nach vorn wird echtes Blech daraus */
+.bs-helling { position: relative; height: 158px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: repeating-linear-gradient(90deg, rgba(130, 200, 230, 0.07) 0 1px, transparent 1px 22px), repeating-linear-gradient(0deg, rgba(130, 200, 230, 0.07) 0 1px, transparent 1px 22px), radial-gradient(120% 130% at 50% 50%, #10293a, #071420 75%); }
+.bs-helling img { position: absolute; left: 50%; top: 50%; width: min(300px, 78vw); height: min(300px, 78vw); margin: calc(min(300px, 78vw) / -2) 0 0 calc(min(300px, 78vw) / -2); object-fit: contain; transform: rotate(90deg); }
+.bs-helling .plan { opacity: 0.32; filter: grayscale(1) brightness(1.5) sepia(1) hue-rotate(150deg) saturate(3.2); }
+.bs-helling .da { clip-path: inset(calc((1 - var(--p)) * 100%) 0 0 0); filter: drop-shadow(0 0 8px rgba(0, 0, 0, 0.6)); }
+.bs-geruest { position: absolute; inset: 14px 0; border-block: 3px dashed rgba(255, 196, 110, 0.28); }
+.bs-naht { position: absolute; top: 20%; bottom: 20%; left: calc(50% - min(150px, 39vw) + var(--p) * min(300px, 78vw)); width: 3px; margin-left: -1px; border-radius: 3px; background: #fff3d2; box-shadow: 0 0 10px 3px rgba(255, 184, 82, 0.85), 0 0 30px 10px rgba(255, 140, 40, 0.35); animation: bs-naht 1.7s steps(9) infinite; }
+@keyframes bs-naht { 0%, 100% { opacity: 0.25; } 12% { opacity: 1; } 24% { opacity: 0.4; } 38% { opacity: 0.95; } 55% { opacity: 0.2; } 72% { opacity: 1; } 88% { opacity: 0.55; } }
+.calm .bs-naht { animation: none; opacity: 0.7; }
+.bs-helling b { position: absolute; right: 12px; bottom: 8px; font: 600 20px var(--font-display); text-shadow: 0 1px 8px #000; }
+.bs-teile { display: grid; gap: 6px; }
+.bs-teil { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 7px 12px 7px 9px; text-align: left; color: inherit; font: inherit; background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line); border-radius: 10px; }
+.bs-teil i { display: grid; flex: none; }
+.bs-teil span { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr; gap: 3px; }
+.bs-teil b { font-weight: 500; font-size: 14.5px; }
+.bs-teil u { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; text-decoration: none; }
+.bs-teil u s { display: block; height: 100%; background: #4be5cb; }
+.bs-teil.fehlt u s { background: #ffb45c; }
+.bs-teil small { color: var(--muted); font-size: 12.5px; }
+.bs-teil em { font: 600 14px var(--font-display); color: #7ff0dc; }
+
+/* Schiffszeile mit eigener Knopfreihe */
+.infoline.zwei { flex-direction: column; align-items: stretch; gap: 8px; }
+.infoline.zwei > div { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.infoline.zwei .il-txt { flex: 1; min-width: 0; }
+.infoline.zwei .il-unten { gap: 6px; }
+.infoline.zwei .il-unten .btn { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 10px; gap: 6px; font-size: 14px; white-space: nowrap; justify-content: center; }
+
+/* ---------- Karten: Streife, Signal ---------- */
+.str-reihe { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
+.str-schiff { flex: none; width: 86px; display: grid; justify-items: center; padding: 6px 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: rgba(143, 188, 255, 0.06); }
+.str-schiff.dein { border-color: rgba(75, 229, 203, 0.65); }
+.str-schiff img { width: 54px; height: 54px; object-fit: contain; }
+.str-schiff b { font: 600 13px var(--font-display); }
+.str-schiff small { font-size: 11.5px; color: var(--muted); text-align: center; line-height: 1.2; }
+.str-schiff i { width: 100%; height: 3px; margin-top: 5px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.str-schiff i s { display: block; height: 100%; background: #8fbcff; }
+.sg-wahl { display: grid; gap: 8px; }
+.sg-schiff { display: grid; grid-template-columns: 40px 1fr auto auto; align-items: center; gap: 8px; }
+.sg-schiff img { width: 40px; height: 40px; object-fit: contain; transform: rotate(90deg); }
+.sg-schiff b { display: block; font: 600 15px/1.15 var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-schiff > span { min-width: 0; }
+.sg-schiff small { color: var(--muted); font-size: 12.5px; }
+.fp-geschaetzt { margin: 8px 0 0 !important; font-size: 0.86em; color: var(--t-leise); }
+
+/* ---------- Selbst fliegen ---------- */
+body.steuer-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring, .zoom-ctl) { display: none !important; }
+#steuer { position: absolute; z-index: 30; left: 0; right: 0; bottom: 0; padding: 0 16px calc(var(--safe-bottom) + 18px); pointer-events: none; }
+.sf-peil { display: flex; align-items: center; justify-content: center; gap: 12px; width: fit-content; max-width: 100%; margin: 0 auto 14px; padding: 8px 16px 8px 12px; border-radius: 12px; background: rgba(5, 15, 24, 0.72); border: 1px solid rgba(150, 240, 255, 0.24); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.sf-peil b { display: block; font: 600 15px/1.2 var(--font-display); }
+.sf-peil small { color: var(--text-2); font-size: 13px; line-height: 1.3; }
+.sf-pfeil { flex: none; width: 24px; height: 24px; background: #96f0ff; clip-path: polygon(100% 50%, 18% 92%, 38% 50%, 18% 8%); }
+.sf-unten { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; }
+.sf-stick { position: relative; flex: none; width: 156px; height: 156px; border-radius: 50%; pointer-events: auto; touch-action: none; background: radial-gradient(circle, rgba(20, 52, 66, 0.55), rgba(5, 15, 24, 0.62) 72%); border: 1px solid rgba(150, 240, 255, 0.34); }
+.sf-ring { position: absolute; inset: 20px; border-radius: 50%; border: 1px dashed rgba(150, 240, 255, 0.22); }
+.sf-knauf { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #8df3e6, #238d86 62%, #12514f); box-shadow: 0 5px 16px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.28); will-change: transform; }
+.sf-rechts { display: grid; gap: 10px; justify-items: end; min-width: 0; }
+.sf-rechts button { pointer-events: auto; display: grid; gap: 1px; min-width: 132px; max-width: 200px; min-height: 54px; padding: 8px 16px; border-radius: 13px; text-align: right; color: var(--text); font: 600 16px/1.15 var(--font-display); background: rgba(8, 22, 34, 0.82); border: 1px solid var(--line-2); }
+.sf-rechts small { font: 500 12.5px/1.2 var(--font-body); color: var(--text-2); }
+.sf-tun.an { color: #04211d; background: linear-gradient(180deg, #6bf0d9, #36c9b2); border-color: transparent; }
+.sf-tun.an small { color: rgba(4, 33, 29, 0.78); }
+body.funk-wahl-an #steuer { display: none; }
+body.funk-wahl-an :is(.coach-bubble, .coach-ring, #coach) { display: none !important; }

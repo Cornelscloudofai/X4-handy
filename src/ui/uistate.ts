@@ -4,7 +4,7 @@ import type { BuyModal } from './buyView';
 import type { ChartSpec } from './charts';
 import type { LedgerFilter, NewsFilter } from './newsView';
 
-export type SelKind = 'station' | 'ship' | 'field' | 'trade' | 'gate' | 'npc' | 'npcst' | 'sector' | 'hostile' | 'wreck';
+export type SelKind = 'station' | 'ship' | 'field' | 'trade' | 'gate' | 'npc' | 'npcst' | 'sector' | 'hostile' | 'wreck' | 'streife' | 'haendler' | 'signal';
 export interface Selection { kind: SelKind; id: string }
 
 const PLAN_KEY = 'x4-sektorbau-planer-v1';
@@ -13,6 +13,8 @@ export type PanelType = 'stations' | 'fleet' | 'missions' | 'market' | 'more' | 
 export interface Panel { type: PanelType; id?: string; tab?: string; back?: Panel | null }
 
 export type Modal =
+  /** Stationsblatt mit Person, Beziehung und Vorhaben (unterwegs.ts) */
+  | { type: 'besuch'; key: string }
   | { type: 'modules'; station: string; cat: string; at?: number }
   | { type: 'buyShip'; station: string; role: 'miner' | 'trader' | 'fighter' | 'all'; /** gewählte Schiffsklasse im Schauraum */ sel?: string }
   | { type: 'confirm'; title: string; text: string; action: string; args: Record<string, string>; danger?: boolean; label: string }

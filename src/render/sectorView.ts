@@ -2,7 +2,7 @@
 import { drawBelow, hideBelow } from '../minigames/bgGL';
 import { hudScale } from '../ui/hudScale';
 import { MODULE_MAP } from '../data/modules';
-import { FACTIONS, SECTOR_MAP, SECTOR_RADIUS, gatesOf, hexCorners } from '../data/sectors';
+import { FACTIONS, NPC_MAP, SECTOR_MAP, SECTOR_RADIUS, gatesOf, hexCorners } from '../data/sectors';
 import { quadrantCovered } from '../engine/intel';
 import { SHIP_MAP } from '../data/ships';
 import { WARES } from '../data/wares';
@@ -23,6 +23,7 @@ import { Effects } from './effects';
 import { drawMiningRock, drawRockDetail, drawRockField } from './fields';
 import { drawWareGlyph } from './glyphs';
 import { ensurePlaced, layoutReach, plannedPlaces, productionKind, stationStyle, tubeCurve } from './stationLayout';
+import { SIGNAL_NAME, signaleIn } from '../engine/signale';
 import { sectorImageId, sectorLayers } from './bgImages';
 import { drawScene, hasScene } from './sceneBg';
 import { paintSun, nebulaLayer, sectorTheme, starParams } from './sectorTheme';
@@ -44,6 +45,8 @@ const C = {
   npc: '#9fb4c8',
 };
 
+/** Streifen der Familien und freie Händler */
+const STREIFE = '#8fbcff', HANDEL = '#e6cf9a';
 export const NPC_COLOR: Record<string, string> = { wharf: '#ffb547', defence: '#ff7a6b', factory: '#6fb6ff', habitat: '#8fe08a' };
 
 const FONT = '"Chakra Petch", "Barlow", system-ui, sans-serif';
@@ -481,6 +484,8 @@ export class SectorRenderer {
       this.drawShipGlyph(ctx, sx, sy, n.heading, 3.4 * shipS, col, false);
     }
 
+    if (state.fluss) this.drawVerkehr(ctx, state, ui, cam, now, dt, shipS, motion);
+
     // Eigene Schiffe
     const selShip = ui.selection?.kind === 'ship' ? ui.selection.id : '';
     for (const sh of state.ships) {
@@ -501,7 +506,8 @@ export class SectorRenderer {
       if (sh.phase === 'mining') this.drawMining(ctx, sh, sx, sy, cam, motion ? now : 0, shipS, dt);
       const size = (cls.size === 'XL' ? 8 : cls.size === 'L' ? 6.5 : cls.size === 'M' ? 5 : 4) * shipS;
       // Kinoansicht: das verfolgte Schiff ist Hauptdarsteller und groß im Bild (sonst maßstabsgetreu zu den Stationen)
-      this.heroL = ui.cine && sh.id === ui.follow ? Math.min(cam.w, cam.h) * 0.22 : 0;
+      // Selbst geflogen: ebenfalls gut zu sehen, aber kleiner, damit die Stationen daneben groß bleiben
+      this.heroL = ui.cine && sh.id === ui.follow ? Math.min(cam.w, cam.h) * 0.22 : state.steuer?.ship === sh.id ? Math.min(cam.w, cam.h) * 0.15 : 0;
       const drawn = this.drawShip(ctx, sh.cls, sx, sy, sh.heading, size, color, docked ? 0.55 : 1, moving, motion ? now : 0, hashStr(sh.id));
       this.heroL = 0;
       if (sh.id === selShip) this.selectionRing(ctx, sx, sy, 10 + drawn, now, color);
@@ -522,6 +528,8 @@ export class SectorRenderer {
     }
 
     litEnd();
+    if (state.signale?.list.length) this.drawSignale(ctx, state, ui, cam, motion ? now : 0, shipS);
+    if (state.steuer) this.drawHand(ctx, state, sec.id, cam, motion ? now : 0, shipS);
     // Wracks: graue Trümmer, die langsam treiben
     for (const w of wrecksOf(state)) {
       if (w.sector !== sec.id) continue;
@@ -1235,6 +1243,14 @@ export class SectorRenderer {
    * Porträt einer Station für Listen und Kopfbilder: derselbe Aufbau wie auf der Karte (Kern, Module, Rohre),
    * mittig und passend zur Ausdehnung skaliert. Ohne Partikel (dt = 0).
    */
+  /** Fremde Station groß im Stationsblatt: aus ihren Modulen zusammengesetzt, Handelsposten als Sinnbild */
+  drawFremd(ctx: CanvasRenderingContext2D, state: GameState, key: string, w: number, h: number, cam: Camera, now: number): void {
+    const n = NPC_MAP[key];
+    if (n) { this.drawPortrait(ctx, npcStation(n, state), w, h, cam, now, 0.4); return; }
+    const sec = SECTOR_MAP[key];
+    if (sec) this.drawTradeStation(ctx, w / 2, h / 2, Math.min(w, h) * 0.3, now, FACTIONS[sec.faction].color, false);
+  }
+
   drawPortrait(ctx: CanvasRenderingContext2D, st: Station, w: number, h: number, cam: Camera, now: number, pad = 0.35): void {
     ensurePlaced(st);
     const places = st.modules.filter((m) => m.at && MODULE_MAP[m.def]?.kind !== 'core').map((m) => ({ p: m.at!, def: m.def }));
@@ -2647,6 +2663,97 @@ export class SectorRenderer {
 
   // ---------- Treffertest ----------
 
+  /** Neue Spiele: Streifen der Familien und freie Händler – jedes Schiff gibt es wirklich */
+  private drawVerkehr(ctx: CanvasRenderingContext2D, state: GameState, ui: UIState, cam: Camera, now: number, dt: number, shipS: number, motion: boolean): void {
+    const rel = cam.zoom / (cam.fitZoom || 1), sel = ui.selection;
+    for (const h of state.haendler ?? []) {
+      if (h.sector !== ui.sector || h.phase === 'laedt' || h.phase === 'loescht') continue;
+      const [x, y] = cam.toScreen(h.x, h.z), an = sel?.kind === 'haendler' && sel.id === String(h.id);
+      if (x < -40 || x > cam.w + 40 || y < -40 || y > cam.h + 40) continue;
+      this.trail('hd' + h.id, ui.sector, h.x, h.z, dt);
+      if (!ui.cine) this.drawTrail(ctx, cam, 'hd' + h.id, HANDEL, 0.35, shipS);
+      const r = this.drawShip(ctx, h.cls, x, y, h.heading, 4.2 * shipS, HANDEL, 1, h.path.length > 0, motion ? now : 0, h.id);
+      if (h.ware && rel > 1.3) { ctx.fillStyle = WARES[h.ware].color; ctx.beginPath(); ctx.arc(x + r * 1.2, y - r * 1.2, 1.6 + shipS, 0, Math.PI * 2); ctx.fill(); }
+      if (an) this.selectionRing(ctx, x, y, 10 + r, now, HANDEL);
+      if (an || rel > 3) this.labels.push({ text: h.name, x, ys: [y + r + 13, y - r - 13], size: 10, color: 'rgba(232,214,176,0.9)', weight: 500, prio: 0, minRel: 0, force: an });
+    }
+    for (const s of state.streifen ?? []) {
+      if (s.sector !== ui.sector || !s.ships.length) continue;
+      const [x, y] = cam.toScreen(s.x, s.z), an = sel?.kind === 'streife' && sel.id === String(s.id);
+      if (x < -90 || x > cam.w + 90 || y < -90 || y > cam.h + 90) continue;
+      const h = s.ziel != null ? hostilesIn(state, ui.sector).find((q) => q.id === s.ziel && q.streife) : undefined, hp = h && cam.toScreen(h.x, h.z);
+      const sn = Math.sin(s.heading), cs = Math.cos(s.heading), abst = Math.max(9 * shipS, shipLength('S', cam.zoom) * 1.05);
+      let weit = 0;
+      s.ships.forEach((q, i) => {
+        // Keil: vorn das Führungsschiff, die anderen links und rechts versetzt; im Gefecht löst er sich auf
+        const reihe = Math.ceil(i / 2), seite = i % 2 ? 1 : -1, wild = h && motion ? 0.5 * Math.sin(now / 700 + i * 2.1) : 0;
+        const a = -reihe * abst * (1 + wild), b = seite * reihe * abst * (0.85 + wild), px = x + a * cs - b * sn, py = y + a * sn + b * cs;
+        const r = this.drawShip(ctx, q.cls, px, py, s.heading + wild * 0.5, 4 * shipS, STREIFE, 1, s.path.length > 0 || !!h, motion ? now : 0, hashStr(q.name));
+        weit = Math.max(weit, Math.hypot(px - x, py - y) + r);
+        if (q.dein) { ctx.fillStyle = '#4be5cb'; ctx.beginPath(); ctx.arc(px, py - r - 3 * shipS, 1.7 * shipS, 0, Math.PI * 2); ctx.fill(); }
+        if (hp && (!motion || Math.sin(now / 95 + i * 1.9) > 0.15)) {
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(150,205,255,0.85)'; ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(hp[0] + Math.sin(i * 3 + now / 210) * 8, hp[1] + Math.cos(i * 5 + now / 180) * 8); ctx.stroke();
+          if (Math.sin(now / 120 + i * 2.7) > 0.45) { ctx.strokeStyle = rgba(FOE_COLOR[h!.foe], 0.8); ctx.beginPath(); ctx.moveTo(hp[0], hp[1]); ctx.lineTo(px, py); ctx.stroke(); }
+          ctx.restore();
+        }
+      });
+      if (an) this.selectionRing(ctx, x, y, weit + 8, now, STREIFE);
+      const text = s.neu ? 'Neues Schiff für die Streife' : `Streife · ${s.ships.length}`;
+      if (an || h || rel > 1.3) this.labels.push({ text: h ? `${text} · im Gefecht` : text, x, ys: [y + weit + 13, y - weit - 13], size: 10, color: 'rgba(170,208,255,0.95)', weight: 600, prio: h ? 4 : 1, minRel: 0, force: an });
+    }
+  }
+
+  /** Signale: ein Punkt mit „?“, von dem Ortungswellen ausgehen. Erst aus der Nähe steht dort, was es ist */
+  private drawSignale(ctx: CanvasRenderingContext2D, state: GameState, ui: UIState, cam: Camera, now: number, shipS: number): void {
+    for (const q of signaleIn(state, ui.sector)) {
+      const [x, y] = cam.toScreen(q.x, q.z), an = ui.selection?.kind === 'signal' && ui.selection.id === String(q.id), r = 9 * shipS;
+      if (x < -40 || x > cam.w + 40 || y < -40 || y > cam.h + 40) continue;
+      ctx.save();
+      for (let i = 0; i < 2; i++) {
+        const f = now ? (now / 2600 + i / 2 + q.id * 0.37) % 1 : 0.4 + i * 0.3;
+        ctx.strokeStyle = `rgba(150,240,255,${(0.5 * (1 - f)).toFixed(3)})`;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.arc(x, y, r + f * 20 * shipS, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = 'rgba(6,30,40,0.92)';
+      ctx.strokeStyle = an ? '#ffffff' : '#96f0ff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.rect(-r * 0.75, -r * 0.75, r * 1.5, r * 1.5); ctx.fill(); ctx.stroke();
+      ctx.rotate(-Math.PI / 4);
+      ctx.fillStyle = '#d6fbff';
+      ctx.font = `700 ${(r * 1.35).toFixed(1)}px Rajdhani, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(q.erkannt ? '!' : '?', 0, r * 0.08);
+      ctx.restore();
+      this.labels.push({ text: q.erkannt ? SIGNAL_NAME[q.art] : 'Unbekanntes Signal', x, ys: [y + r + 14, y - r - 14], size: 11, color: 'rgba(170,240,255,0.95)', weight: 600, prio: 4, minRel: 0, force: an || q.erkannt });
+    }
+  }
+
+  /** Selbst geflogenes Schiff: Reichweite der Ortung, Kursstrich und die Entfernung zum Andocken */
+  private drawHand(ctx: CanvasRenderingContext2D, state: GameState, sec: string, cam: Camera, now: number, shipS: number): void {
+    const h = state.steuer!, s = state.ships.find((q) => q.id === h.ship);
+    if (!s || s.sector !== sec) return;
+    const [x, y] = cam.toScreen(s.x, s.z), kraft = Math.min(1, Math.hypot(h.dx, h.dz));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,230,220,0.32)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([3, 7]);
+    ctx.lineDashOffset = -now / 90;
+    ctx.beginPath(); ctx.arc(x, y, 26 * shipS, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    if (kraft > 0.05) {
+      const l = (40 + 70 * kraft) * shipS, g = ctx.createLinearGradient(x, y, x + Math.cos(s.heading) * l, y + Math.sin(s.heading) * l);
+      g.addColorStop(0.25, 'rgba(140,255,235,0.55)'); g.addColorStop(1, 'rgba(140,255,235,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(s.heading) * 14 * shipS, y + Math.sin(s.heading) * 14 * shipS); ctx.lineTo(x + Math.cos(s.heading) * l, y + Math.sin(s.heading) * l); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   hitTest(state: GameState, ui: UIState, cam: Camera, sx: number, sy: number): Selection | null {
     const sec = SECTOR_MAP[ui.sector];
     let best: { sel: Selection; d: number } | null = null;
@@ -2659,8 +2766,11 @@ export class SectorRenderer {
     const docked = (s: GameState['ships'][number]) => !s.path.length && s.phase !== 'mining';
     for (const h of hostilesIn(state, ui.sector)) consider({ kind: 'hostile', id: String(h.id) }, h.x, h.z, 24);
     for (const w of wrecksOf(state)) if (w.sector === ui.sector) consider({ kind: 'wreck', id: String(w.id) }, w.x, w.z, 18);
+    for (const q of signaleIn(state, ui.sector)) consider({ kind: 'signal', id: String(q.id) }, q.x, q.z, 24);
     if (best) return (best as { sel: Selection }).sel;
     for (const s of state.ships) if (s.sector === ui.sector && !docked(s)) consider({ kind: 'ship', id: s.id }, s.x, s.z, 16);
+    for (const q of state.streifen ?? []) if (q.sector === ui.sector && q.ships.length) consider({ kind: 'streife', id: String(q.id) }, q.x, q.z, 22);
+    for (const q of state.haendler ?? []) if (q.sector === ui.sector && q.path.length) consider({ kind: 'haendler', id: String(q.id) }, q.x, q.z, 15);
     if (best) return (best as { sel: Selection }).sel;
     for (const st of state.stations) if (st.sector === ui.sector) consider({ kind: 'station', id: st.id }, st.x, st.z, Math.max(28, Math.min(90, stationScale(cam.zoom) * 4.5)));
     if (best) return (best as { sel: Selection }).sel;

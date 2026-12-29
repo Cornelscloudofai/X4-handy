@@ -1,7 +1,8 @@
 // Stationswirtschaft: Lager, Produktion, Bau und Sektormärkte.
+import { WERFTEN } from './werften';
 import { MODULE_MAP, moduleDef } from '../data/modules';
 import { SHIP_CLASSES, SHIP_MAP } from '../data/ships';
-import { NPC_STATIONS, SECTORS, SECTOR_MAP, marketInfo, sector } from '../data/sectors';
+import { istBaumaterial, NPC_STATIONS, SECTORS, SECTOR_MAP, marketInfo, sector } from '../data/sectors';
 import { CORE_CELLS, UNTRADED_WARES, WARES, WARE_IDS, inputsPerHour, outputPerHour, ware } from '../data/wares';
 import type { GameState, LedgerCat, LogLink, Market, MarketWare, NpcEco, Station, StorageType, TradeRule } from './types';
 import { clamp, emit, log, rand } from './util';
@@ -523,9 +524,9 @@ export function initMarkets(state: GameState): void {
     if (state.markets[n.id]) continue;
     const m: Market = {};
     // Neue Spiele: S-Lager, auf die angekauften Waren verteilt (Fabriken legen ihr Lager in der NPC-Wirtschaft an)
-    const small = state.start ? npcStoreCaps(n.buys.filter((id) => WARES[id]), 0) : null;
-    for (const id of n.buys) {
-      if (!WARES[id]) continue;
+    // Baumaterial der Fabriken hat ein eigenes kleines Lager (npcEconomy.ts)
+    const kauft = n.buys.filter((id) => WARES[id] && !istBaumaterial(n, id)), small = state.start ? npcStoreCaps(kauft, 0) : null;
+    for (const id of kauft) {
       const eq = 0.12 + rand(state) * 0.18;
       const cap = small ? small[id] : baseDemand(id) * 2;
       m[id] = { stock: cap * eq, cap, eq };
@@ -580,13 +581,26 @@ export function buyableStock(state: GameState, key: string, id: string): number 
   return Math.max(0, marketStock(state, key, id) - factoryReserve(state, key, id));
 }
 
+/**
+ * Neue Spiele: Verhältnis des Preises für eine ganze Ladung zum Preis für das erste Stück. Mit jedem Stück füllt oder leert sich das Lager,
+ * und der Preis geht mit – wer ein kleines Lager mit einer großen Ladung vollkippt, bekommt am Ende weniger dafür. Ohne das ließe sich mit
+ * derselben Ware zwischen zwei Lagern hin und her Geld verdienen. n > 0: Verkauf an den Markt, n < 0: Einkauf.
+ */
+export function ladungsFaktor(ware: string, stock: number, cap: number, n: number): number {
+  const eins = priceAt(ware, stock / cap);
+  let s = 0;
+  for (const t of [0.1, 0.3, 0.5, 0.7, 0.9]) s += priceAt(ware, clamp((stock + n * t) / cap, 0, 1));
+  return s / 5 / eins;
+}
+
 /** Wert eines Handels (positive Menge: Spieler verkauft an den Markt). Preis gemittelt über die Bestandsänderung. */
 export function marketTradeValue(state: GameState, key: string, id: string, amount: number): number {
   const m = state.markets[key]?.[id];
   if (!m) return 0;
   // Ein Preis für die ganze Ladung: der Preis bei Abschluss (vor dem Handel) – wie in X4. Große Laderäume handeln so
   // eine ganze Fuhre zum selben Preis; erst die nächste Ladung sieht den veränderten Lagerstand.
-  return Math.abs(amount) * priceAt(id, m.stock / m.cap) * marketFactor(key, id);
+  // Neue Spiele haben kleine Lager; dort zählt der mittlere Preis über die Ladung (ladungsFaktor)
+  return Math.abs(amount) * priceAt(id, m.stock / m.cap) * marketFactor(key, id) * (state.start && manufactured(id) ? ladungsFaktor(id, m.stock, m.cap, amount) : 1);
 }
 
 /** Wer handelt (fürs Kontobuch): z. B. Schiffsname, Kategorie und Verweis */
@@ -668,9 +682,6 @@ export const RAW_POST_CAP = 0.4;
 /** Rohstoffe ohne Abnehmer in der Produktion (Luxusware): nur sehr kleine Nachfrage am Handelsposten */
 const LUXURY = ['nividium'];
 export const RAW_ABSORB_SECONDS = 16 * 3600;
-/** Hintergrundverbrauch: gefertigte Waren am Handelsposten sinken langsam auf diesen Anteil der Lagergröße */
-export const POST_FLOOR = 0.03;
-const CONSUME_SECONDS = 8 * 3600;
 
 export function stepMarkets(state: GameState, dt: number): void {
   const k = 1 - Math.exp(-dt / REVERT_SECONDS);
@@ -686,8 +697,11 @@ export function stepMarkets(state: GameState, dt: number): void {
       if (made) { m.stock += (m.eq * (post ? postShare(id, made) : 1) * m.cap - m.stock) * k; continue; }
       // Neue Spiele: Von selbst wird nur verbraucht. Fabrikwaren bringen die Fabriken und Spieler, Energie die Sonnenwerke, Rohstoffe
       // die Miner und Frachter (nachschub.ts)
-      const { rest, sek } = abfluss(key, id, m);
-      if (m.stock > rest) m.stock += (rest - m.stock) * (1 - Math.exp(-dt / sek));
+      // Fabrikwaren verbrauchen Bewohner, Werften und Wachen (verbrauch.ts, werften.ts, flotten.ts); hier nur Rohstoffe und Energie
+      if (!manufactured(id) && !(id === 'energycells' && WERFTEN[key])) {
+        const { rest, sek } = abfluss(key, id, m);
+        if (m.stock > rest) m.stock += (rest - m.stock) * (1 - Math.exp(-dt / sek));
+      }
       const t = post && TRICKLE[id];
       if (t && m.stock < t.upTo && ketteSteht(state, id)) m.stock = Math.min(t.upTo, m.stock + (t.perDay * dt) / 86400);
     }
@@ -695,12 +709,11 @@ export function stepMarkets(state: GameState, dt: number): void {
 }
 
 /**
- * So leert sich ein Lager in neuen Spielen von selbst: bis zum Bestand `rest`, in etwa `sek` Sekunden (Abklingzeit). Gilt für Handelsposten
- * und für Stationen, die nur verbrauchen (Werft, Wacht, Habitat). Grundlage für stepMarkets, Ausblick und Handelscomputer.
+ * So leeren sich Rohstoffe und Energie in neuen Spielen von selbst: bis zum Bestand `rest`, in etwa `sek` Sekunden (Abklingzeit).
+ * Fabrikwaren rechnet verbrauch.ts. Grundlage für stepMarkets, Ausblick und Handelscomputer.
  */
 export function abfluss(key: string, id: string, m: MarketWare): { rest: number; sek: number } {
   if (!SECTOR_MAP[key]) return { rest: m.eq * m.cap, sek: REVERT_SECONDS / Math.max(1, (baseDemand(id) * 2) / m.cap) };
-  if (manufactured(id)) return { rest: Math.max(POST_FLOOR * m.cap, START_STOCK[id]?.[1] ?? 0), sek: CONSUME_SECONDS };
   return { rest: m.eq * m.cap, sek: WARES[id]?.mined ? RAW_ABSORB_SECONDS : REVERT_SECONDS };
 }
 

@@ -27,7 +27,7 @@ export function fahrtenBalken(s: Ship): string {
   if (!f.length) return '';
   const top = Math.max(1, ...f.map((x) => Math.abs(x)));
   return `<div class="pt-fahrten"><div class="fp-balken" aria-hidden="true">${f.map((g) => `<i class="${g < 0 ? 'minus' : ''}" style="--h:${Math.max(5, Math.round((Math.abs(g) / top) * 100))}%"></i>`).join('')}</div>
-    <p>${f.length === 1 ? 'Die letzte Fahrt brachte' : `Die letzten ${f.length} Fahrten, zuletzt`} <b class="${f[f.length - 1] < 0 ? 'neg' : 'pos'}">${fmtCr(f[f.length - 1])}</b></p></div>`;
+    <p>${f.length === 1 ? 'Die letzte Fahrt brachte' : `Die letzten ${f.length} Fahrten, zuletzt`} <b class="${f[f.length - 1] < 0 ? 'neg' : 'pos'}">${fmtCr(f[f.length - 1])}</b>${s.rueckGeld ? `<br>Rückladungen brachten bisher ${fmtCr(s.rueckGeld)}` : ''}</p></div>`;
 }
 
 /** Plan-Karte auf dem Schiffsblatt */

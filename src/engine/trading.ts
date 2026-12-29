@@ -1,4 +1,5 @@
 // Handel: Pilotenrang (Autohandel), Gelegenheiten (Preisspitzen nur für eigene Befehle) und Stammkunden-Bonus für Routen
+import { stationsPlus } from './kontakte';
 import { offen } from './guide';
 import { NPC_MAP, marketInfo, sector } from '../data/sectors';
 import { WARES } from '../data/wares';
@@ -74,6 +75,7 @@ export const zuliefererRabatt = (state: GameState, key: string): number => (stat
 export function noteDelivery(state: GameState, key: string, ware: string, units: number): void {
   if (!state.start) return;
   const pts = relationPts(state, key) + Math.min(1, (units * WARES[ware].volume) / RELATION_LOAD);
+  stationsPlus(state, key, Math.min(1, (units * WARES[ware].volume) / RELATION_LOAD));
   (state.relations ??= {})[key] = { pts: Math.min(pts, RELATION_MAX / RELATION_STEP + 2), t: state.time };
 }
 

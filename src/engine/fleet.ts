@@ -1,5 +1,9 @@
 // Verhalten der eigenen Schiffe: Miner fördern für ihre Heimatstation,
 // Transporter handeln automatisch oder fliegen feste Versorgungslinien.
+import { rueckJob } from './rueckladung';
+import { besuch } from './kontakte';
+import { stepSteuern } from './steuern';
+import { beitrag } from './werften';
 import { fieldMining } from './phenomena';
 import { NPC_MAP, SECTOR_MAP, marketInfo, sector } from '../data/sectors';
 import { MODULE_MAP } from '../data/modules';
@@ -10,7 +14,7 @@ import {
   dockPoint, sellableStock, endpointName, endpointPlace, fieldById, fieldWare, incoming, knownSectors, marketKey, moveAlong, outgoing, planPath, reserveFor, stationById, surplus, travelDistance, wanted,
   type Place,
 } from './logistics';
-import { contractDeliver, isDelivery, wareSellers } from './contracts';
+import { contractDeliver, isDelivery, wareBuyers, wareSellers } from './contracts';
 import { endOf, fieldEnd, recordFlow, stationEnd } from './flows';
 import type { Contract, FieldDef, GameState, RouteOrder, RestAction, RestCase, Ship, ShipClassDef, Station, TradeEndpoint, TradeJob } from './types';
 import { emit, log, rand } from './util';
@@ -34,12 +38,16 @@ export function fieldCap(f: FieldDef, state?: GameState): number {
 export function fieldLevel(state: GameState, fieldId: string): number {
   return state.start ? state.fieldStock?.[fieldId] ?? 1 : 1;
 }
+/** Neue Spiele: Erz aus dem Fels zu holen dauert. Sonst brachte ein kleiner Miner im Alleingang dreimal so viel ein wie ein gut geplanter Händler */
+export const ABBAU_TEMPO = 0.55;
+export const abbauTempo = (state: GameState): number => (state.start ? ABBAU_TEMPO : 1);
 /** Abbaurate in m³/s an einem Feld (mit Erschöpfung) */
 export function mineRate(state: GameState, cls: ShipClassDef, fieldId?: string): number {
-  if (!fieldId) return cls.miningRate;
+  const rate = cls.miningRate * abbauTempo(state);
+  if (!fieldId) return rate;
   const floor = fieldFloor(state, fieldId);
   // Aschefelder: im Staub fördern Miner mehr
-  return cls.miningRate * fieldMining(fieldId) * (floor + (1 - floor) * fieldLevel(state, fieldId));
+  return rate * fieldMining(fieldId) * (floor + (1 - floor) * fieldLevel(state, fieldId));
 }
 function depleteField(state: GameState, f: FieldDef, m3: number): void {
   if (!state.start) return;
@@ -66,6 +74,7 @@ export function stepShip(state: GameState, s: Ship, dt: number): void {
   const cls = SHIP_MAP[s.cls];
   if (cls.role === 'tug') { stepTug(state, s, dt); return; }
   if (s.disabled && cls.role !== 'fighter') { stepDisabled(state, s); return; }
+  if ((s.anflug || s.gast || state.steuer?.ship === s.id) && stepSteuern(state, s, dt)) return;
   // nach dem Abschleppen: erst an der Heimat reparieren, dann wieder an die Arbeit
   if (cls.role !== 'fighter' && hullOf(s) < 1) {
     if (repairAtHome(state, s, dt)) { s.path = []; return; }
@@ -194,6 +203,7 @@ function sellCargo(state: GameState, s: Ship, key: string): number {
   const extra = value * relationBonus(state, key);
   if (extra > 0) { book(state, extra, 'trade', `Stammkundenbonus · ${info.name}`, { kind: 'market', key }); state.totals.sold += extra; value += extra; }
   noteDelivery(state, key, s.cargo.ware, n);
+  beitrag(state, key, s.cargo.ware, n);
   recordFlow(state, fieldEnd(s.miningField), { key: 'm:' + key, sector: info.sector, x: info.x, z: info.z }, s.cargo.ware, n);
   s.cargo.amount -= n;
   s.earned += value;
@@ -1035,7 +1045,9 @@ function stepTrader(state: GameState, s: Ship, dt: number): void {
           return;
         }
         // Restladung am nächsten Markt verkaufen
-        s.job = { ware: s.cargo.ware, amount: s.cargo.amount, from: { kind: 'market', sector: s.sector }, to: { kind: 'market', sector: s.sector }, stage: 'deliver' };
+        // Neue Spiele: Nicht jeder Handelsposten nimmt jede Ware, dann geht der Rest zum besten bekannten Käufer
+        const kauf = state.start && marketRoom(state, s.sector, s.cargo.ware) < 1 ? wareBuyers(state, s.cargo.ware)[0] : undefined;
+        s.job = { ware: s.cargo.ware, amount: s.cargo.amount, from: { kind: 'market', sector: s.sector }, to: kauf ? { kind: 'market', sector: kauf.sector, market: kauf.key } : { kind: 'market', sector: s.sector }, stage: 'deliver' };
         startLeg(state, s);
         return;
       }
@@ -1044,7 +1056,9 @@ function stepTrader(state: GameState, s: Ship, dt: number): void {
       if (order) { s.job = order; startLeg(state, s); return; }
       const so = s.sectorOrder;
       // Freie Schiffe: angenommene Lieferaufträge zuerst, dann der Sektorhandel
-      const job = s.mode === 'route' ? routeJob(state, s) : home ? findTradeJob(state, s) : courierJob(state, s) ?? (so?.kind === 'trade' ? sectorTradeJob(state, s, so.sector, so.ware) ?? sectorScoutJob(state, s, so.sector, so.ware) : null);
+      const leer = s.leerZurueck;
+      s.leerZurueck = undefined;
+      const job = s.mode === 'route' ? (leer && s.route?.rueck ? rueckJob(state, s) : null) ?? routeJob(state, s) : home ? findTradeJob(state, s) : courierJob(state, s) ?? (so?.kind === 'trade' ? sectorTradeJob(state, s, so.sector, so.ware) ?? sectorScoutJob(state, s, so.sector, so.ware) : null);
       if (!job) {
         s.status = s.mode === 'route' ? (s.routeNote ?? 'Route wartet auf Ware oder Platz')
           : !home ? (so ? `Sektorhandel ${WARES[so.ware].name}: gerade kein lohnendes Geschäft` : 'Frei – wartet auf Befehl') : home && !hasDockFor(home, cls.size) ? (cls.size === 'L' ? 'Heimat hat keinen Pier' : 'Heimat hat kein Dock') : 'Sucht Handelsgelegenheit';
@@ -1088,7 +1102,7 @@ function startLeg(state: GameState, s: Ship): void {
   if (!place) { s.job = null; s.phase = 'idle'; return; }
   goTo(s, place, s.id);
   const w = WARES[job.ware].name;
-  s.status = job.explore ? `Fliegt zu ${endpointName(state, ep)} und erfasst die Station` : job.stage === 'pickup' ? `Holt ${w} bei ${endpointName(state, ep)}` : `Liefert ${w} an ${endpointName(state, ep)}`;
+  s.status = job.explore ? `Fliegt zu ${endpointName(state, ep)} und erfasst die Station` : job.stage === 'pickup' ? `Holt ${job.rueck ? 'Rückladung ' : ''}${w} bei ${endpointName(state, ep)}` : `Liefert ${w} an ${endpointName(state, ep)}`;
 }
 
 /** Andocken und handeln; danach ist die Lage am Markt bekannt (Momentaufnahme nach dem eigenen Handel) */
@@ -1096,7 +1110,7 @@ function doTrade(state: GameState, s: Ship): void {
   const job = s.job;
   const ep = job ? (job.stage === 'pickup' ? job.from : job.to) : null;
   tradeAtDock(state, s);
-  if (ep?.kind === 'market') noteMarket(state, marketKey(ep));
+  if (ep?.kind === 'market') { noteMarket(state, marketKey(ep)); besuch(state, marketKey(ep)); }
 }
 
 function tradeAtDock(state: GameState, s: Ship): void {
@@ -1168,6 +1182,7 @@ function tradeAtDock(state: GameState, s: Ship): void {
     if (contractId != null) {
       const { used, pay } = contractDeliver(state, contractId, s.cargo.ware, s.cargo.amount);
       s.cargo.amount -= used;
+      beitrag(state, key, s.cargo.ware, used);
       // Der Lohn zählt als Ertrag des Schiffs und seiner Heimat – mit Credit-Anzeige am Ziel
       if (pay > 0) {
         s.earned += pay;
@@ -1188,6 +1203,7 @@ function tradeAtDock(state: GameState, s: Ship): void {
         const extra = value * relationBonus(state, key);
         if (extra > 0) { book(state, extra, 'trade', `Stammkundenbonus · ${marketInfo(key).name}`, { kind: 'market', key }); state.totals.sold += extra; value += extra; }
         noteDelivery(state, key, s.cargo.ware, n);
+        beitrag(state, key, s.cargo.ware, n);
         recordFlow(state, endOf(state, job.from), endOf(state, job.to), s.cargo.ware, n);
         s.cargo.amount -= n;
         s.earned += value;
@@ -1206,9 +1222,11 @@ function tradeAtDock(state: GameState, s: Ship): void {
       state.totals.fahrten = (state.totals.fahrten ?? 0) + 1;
       state.totals.gewinn = (state.totals.gewinn ?? 0) + g;
       s.einkauf = undefined;
+      if (job.rueck) { s.rueckGeld = (s.rueckGeld ?? 0) + g; state.totals.rueck = (state.totals.rueck ?? 0) + g; }
     }
   }
   s.trips++;
+  if (job.route) s.leerZurueck = true;
   noteTrip(state, s);
   if (s.cargo.amount < 0.5) { s.cargo = null; s.holdCargo = false; }
   if (s.cargo) {

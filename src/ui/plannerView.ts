@@ -1,4 +1,5 @@
 // Stationsplaner: Entwurf oder echte Station planen, Kette als Fließdiagramm bearbeiten
+import { abbauTempo } from '../engine/fleet';
 import { wareIcon, wareMark } from './wareIcons';
 import { canUndo, undoLabel } from './undo';
 import { matches, searchBox } from './search';
@@ -149,7 +150,7 @@ function detailsBlock(state: GameState, r: PlanResult, isStation: boolean): stri
   const raw = Object.values(r.nodes).filter((n) => n.kind !== 'module').sort((a, b) => b.use - a.use).map((n) => {
     const w = WARES[n.ware];
     return `<div class="row slim" data-key="r-${n.ware}">${wareMark(w.id, 9)}<div class="grow"><div class="title" style="font-weight:500">${esc(w.name)} <span class="small muted">${n.kind === 'mined' ? 'Abbau' : 'Zukauf'}</span></div>
-      <div class="sub">${fmtInt(n.use)} / h${n.kind === 'mined' ? ` · ${fmtAmount(n.use * w.volume)} m³/h · ca. ${fmtNum((n.use * w.volume) / minerThroughput(w.storage === 'Liquid' ? 'alligator_gas' : 'alligator_min'), 1)} M-Miner` : ` · ca. ${fmtCr(n.use * w.price.avg)}/h`}</div></div>
+      <div class="sub">${fmtInt(n.use)} / h${n.kind === 'mined' ? ` · ${fmtAmount(n.use * w.volume)} m³/h · ca. ${fmtNum((n.use * w.volume) / minerThroughput(w.storage === 'Liquid' ? 'alligator_gas' : 'alligator_min', abbauTempo(state)), 1)} M-Miner` : ` · ca. ${fmtCr(n.use * w.price.avg)}/h`}</div></div>
       ${n.kind === 'bought' && producible(n.ware) && !isStation ? `<button class="icon-btn sm" ${act('plan-buy', { ware: n.ware })} title="Selbst herstellen" aria-label="${esc(w.name)} selbst herstellen">${icon('factory', 15)}</button>` : ''}</div>`;
   }).join('');
   const mats = Object.entries(r.materials).sort((a, b) => b[1] * WARES[b[0]].price.avg - a[1] * WARES[a[0]].price.avg)
@@ -162,9 +163,9 @@ function detailsBlock(state: GameState, r: PlanResult, isStation: boolean): stri
 }
 
 /** Durchsatz eines Miners pro Stunde mit den Spielwerten (Abbau, 2 × 60 km Flug, Andocken) */
-function minerThroughput(cls: string): number {
+function minerThroughput(cls: string, tempo: number): number {
   const c = SHIP_MAP[cls];
-  const trip = c.capacity / c.miningRate + (2 * 60) / c.speed + 40;
+  const trip = c.capacity / (c.miningRate * tempo) + (2 * 60) / c.speed + 40;
   return (c.capacity * 3600) / trip;
 }
 

@@ -2,7 +2,7 @@
 // und wachsen langsam. Sie versorgen sich nur zu einem kleinen Teil selbst (wenige eigene Frachter) – den Rest
 // müssen andere liefern, vor allem der Spieler. Ihre Produkte verkaufen sie an der Station und bringen einen Teil
 // zum Handelsposten.
-import { FACTIONS, NPC_MAP, NPC_STATIONS, SECTORS, SECTOR_MAP, SECTOR_RADIUS, gatesOf, sector } from '../data/sectors';
+import { AUSBAU, FACTIONS, NPC_MAP, NPC_STATIONS, SECTORS, SECTOR_MAP, SECTOR_RADIUS, gatesOf, sector } from '../data/sectors';
 import { UNTRADED_WARES, WARES } from '../data/wares';
 import { baseDemand, factoryReserve, hasDockFor, manufactured, marketPrice, marketRoom, npcStoreCaps, tradeRule } from './economy';
 import { dockPoint, sellableStock, wanted } from './logistics';
@@ -12,6 +12,7 @@ import { makeNpc } from './npc';
 import type { GameState, Market, NpcEco, NpcStationDef, Station } from './types';
 import { emit, log, rand } from './util';
 import { book } from './ledger';
+import { arbeitskraft } from './verbrauch';
 
 /** Anteil des Vorproduktbedarfs (bei voller Produktion), den die Fraktion mit eigenen Frachtern heranschafft */
 export const SELF_SHARE = 0.35;
@@ -77,6 +78,8 @@ function ensureMarket(state: GameState, n: Factory): void {
   const want = new Map<string, number>();
   for (const id of factoryInputs(eco)) want.set(id, inputRate(eco, id) * 3 * 3600);
   for (const id of Object.keys(eco.prod)) want.set(id, Math.max(want.get(id) ?? 0, outputRate(eco, id) * 4 * 3600));
+  // Lager für Baumaterial: was für ein weiteres Modul nötig ist
+  if (state.start) for (const [id, menge] of Object.entries(AUSBAU)) if (!want.has(id)) m[id] ??= { stock: 0, cap: menge, eq: 0 };
   const small = state.start ? npcStoreCaps([...want.keys()], Object.values(eco.prod).reduce((a, b) => a + b, 0), eco) : null;
   for (const [id, size] of want) {
     const cap = small ? small[id] : Math.max(baseDemand(id) * 2, size);
@@ -157,11 +160,11 @@ export function factoryUtil(eco: NpcEco): number {
 }
 
 function produce(state: GameState, n: Factory, eco: NpcEco, dt: number): void {
-  const m = state.markets[n.id];
+  const m = state.markets[n.id], kraft = arbeitskraft(state, n.sector);
   for (const [w, count] of Object.entries(eco.prod)) {
     const def = WARES[w];
     const out = m[w];
-    const possible = (dt * count) / def.cycle;
+    const possible = (dt * count * kraft) / def.cycle;
     eco.t[w] = (eco.t[w] ?? 0) + possible;
     let done = 0;
     while (eco.t[w] >= 1) {
@@ -274,7 +277,8 @@ function haul(state: GameState, n: Factory, eco: NpcEco, dt: number): void {
     // Abgegeben wird nur der Überschuss: Zwischenprodukte, die die Fabrik selbst weiterverarbeitet, bleiben im Lager
     const spare = (id: string) => Math.max(0, (m[id]?.stock ?? 0) - factoryReserve(state, n.id, id));
     // Energie nur, bis der Posten seinen üblichen Vorrat hat – mehr braucht dort niemand
-    const satt = (id: string) => !manufactured(id) && !!post[id] && post[id].stock >= post[id].eq * post[id].cap;
+    // Fabrikwaren: Ist das Lager am Posten gut gefüllt, bleibt die Ware im Werk, bis ein Händler sie holt
+    const satt = (id: string) => !!post[id] && post[id].stock >= (manufactured(id) ? (state.start ? 0.55 : 9) : post[id].eq) * post[id].cap;
     const pick = Object.entries(eco.export)
       .filter(([id, b]) => !satt(id) && b >= haulLoad(m, id) * 0.4 && spare(id) >= haulLoad(m, id) * 0.4)
       .sort((a, b) => full(b[0]) - full(a[0]))[0];
@@ -340,16 +344,25 @@ export function bestBuyOrder(state: GameState, sec: string, id: string, min: num
   return best;
 }
 
+/** Liegt genug Baumaterial für ein weiteres Modul bereit? */
+export const ausbauBereit = (state: GameState, key: string): boolean => Object.entries(AUSBAU).every(([id, menge]) => (state.markets[key]?.[id]?.stock ?? 0) >= menge * 0.98);
+
 /** Ausbau: gut ausgelastete Fabriken bekommen ein Modul für das Produkt, das am Handelsposten am meisten fehlt */
 function grow(state: GameState, n: Factory, eco: NpcEco): void {
   if (state.time - eco.grown < GROW_CHECK) return;
   eco.grown = state.time;
   const total = Object.values(eco.prod).reduce((s, v) => s + v, 0);
-  if (total >= MAX_MODULES || factoryUtil(eco) < GROW_UTIL) return;
+  if (total >= MAX_MODULES || factoryUtil(eco) < (state.start ? 0.5 : GROW_UTIL)) return;
   // Ein Sonnenwerk wächst nur, wenn am Handelsposten wirklich Energie fehlt
   if (eco.prod.energycells && (state.markets[n.sector]?.energycells?.stock ?? 0) > (state.markets[n.sector]?.energycells?.cap ?? 0) * 0.3) return;
   const f = sector(n.sector).faction;
-  if (state.time - (state.npcGrow![f] ?? -Infinity) < FACTION_GROW_GAP) return;
+  if (state.time - (state.npcGrow![f] ?? -Infinity) < (state.start ? FACTION_GROW_GAP / 3 : FACTION_GROW_GAP)) return;
+  // Neue Spiele: Ohne Baumaterial kein Ausbau – jemand muss es liefern
+  const lager = state.markets[n.id];
+  if (state.start) {
+    if (!ausbauBereit(state, n.id)) return;
+    for (const [id, menge] of Object.entries(AUSBAU)) lager[id].stock = Math.max(0, lager[id].stock - menge);
+  }
   const post = state.markets[n.sector];
   const ratio = (w: string) => (post?.[w] ? post[w].stock / post[w].cap : 0.5);
   const w = Object.keys(eco.prod).sort((a, b) => ratio(a) - ratio(b) || a.localeCompare(b))[0];
@@ -411,7 +424,7 @@ function found(state: GameState): void {
     const sec = [...secs].sort((a, b) => Number(b.demand.includes(w)) - Number(a.demand.includes(w)) || a.npcStations.length - b.npcStations.length || a.id.localeCompare(b.id))[0];
     const spot = freeSpot(state, sec.id);
     if (!spot) continue;
-    const buys = [...new Set([...WARES[w].inputs.map((i) => i.ware), 'energycells'])];
+    const buys = [...new Set([...WARES[w].inputs.map((i) => i.ware), 'energycells', ...Object.keys(AUSBAU).filter((x) => x !== w)])];
     const n: Factory = { id: `npc-${sec.id}-${w}`, name: `${PLACE[sec.id] ?? sec.name}-Werk für ${WARES[w].name}`, kind: 'factory', x: spot.x, z: spot.z, buys, makes: [w], founded: true, sector: sec.id };
     if (NPC_MAP[n.id]) continue;
     (state.npcFounded ??= []).push(n);

@@ -11,6 +11,7 @@ import type { GameState, Ship } from './types';
 import { log, normalSpeed } from './util';
 import { bigDoing, stepBig, stepBigSpawn, type Big } from './heavy';
 import { FOES } from '../minigames/duelFoe';
+import type { Raid } from './flotten';
 
 /** heg nur als Großschiff (heavy.ts) */
 export type Foe = 'pirates' | 'xenon' | 'khaak' | 'heg';
@@ -43,6 +44,10 @@ export interface Hostile {
   fighting?: boolean;
   /** Großschiff: ein einzelner Gegner des Schweren Gefechts mit eigenem Vorhaben (heavy.ts) */
   big?: Big;
+  /** Überfall auf ein Lager der Familien: Darum kümmert sich die Streife des Sektors (flotten.ts) */
+  raid?: Raid;
+  /** kämpft gerade mit der Streife */
+  streife?: boolean;
 }
 
 export interface HostileState {
@@ -199,7 +204,7 @@ export function stepHostiles(state: GameState, dt: number): void {
   }
   if (state.time >= hs.next) {
     hs.next = state.time + HOSTILE_CHECK;
-    if (!early && hs.list.filter((h) => !h.big).length < MAX_HOSTILES) {
+    if (!early && hs.list.filter((h) => !h.big && !h.raid).length < MAX_HOSTILES) {
       // nur in Sektoren, in denen eigene Frachter oder Miner unterwegs sind
       const secs = [...new Set(state.ships.filter(isCargoShip).map((s) => s.sector))].filter((id) => SECTOR_MAP[id] && !hs.list.some((h) => h.sector === id));
       for (const [i, id] of secs.entries()) {
@@ -209,7 +214,7 @@ export function stepHostiles(state: GameState, dt: number): void {
     }
   }
   stepBigSpawn(state);
-  for (const h of [...hs.list]) if (h.big) stepBig(state, h, dt); else stepOne(state, h, dt);
+  for (const h of [...hs.list]) if (h.big) stepBig(state, h, dt); else if (!h.raid) stepOne(state, h, dt);
 }
 
 function stepOne(state: GameState, h: Hostile, dt: number): void {

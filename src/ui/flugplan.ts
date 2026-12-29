@@ -14,6 +14,7 @@ import { mengeText, rechnerHtml } from './computer';
 import { esc } from './dom';
 import { fmtDur, fmtInt } from './format';
 import { icon } from './icons';
+import { vermutet } from '../engine/intel';
 import { aufzaehlung, der, gross, kurz, vom, zum } from './orte';
 import { wenFragen } from './fuehrung';
 import { offen } from '../engine/guide';
@@ -31,6 +32,8 @@ export interface FlugplanUI {
   oft: boolean;
   pct: number;
   low: 'pause' | 'end';
+  /** Rückladung mitnehmen, wenn sie sich lohnt */
+  rueck?: boolean;
   menge?: number;
   auftrag?: number;
   /** Die Ware liegt schon im Laderaum */
@@ -89,7 +92,7 @@ const lerntOft = (state: GameState): boolean => !!state.guide && state.story.id 
 export function neuerFlugplan(state: GameState, ui: UIState, shipId: string, vor: Partial<FlugplanUI> = {}): FlugplanUI | null {
   const s = state.ships.find((x) => x.id === shipId);
   if (!s || !kannFlugplan(s)) return null;
-  const fp: FlugplanUI = { ship: s.id, ware: null, von: null, nach: [], oft: ui.fpOft ?? (offen(state, 'oft') && !lerntOft(state)), pct: 10, low: 'pause', ...vor };
+  const fp: FlugplanUI = { ship: s.id, ware: null, von: null, nach: [], oft: ui.fpOft ?? (offen(state, 'oft') && !lerntOft(state)), pct: 10, low: 'pause', rueck: offen(state, 'mehr'), ...vor };
   if (istMiner(s)) {
     const o = s.sectorOrder;
     if (o) { fp.ware = o.ware; fp.feld = o.sector; fp.nach = o.to ? [o.to] : []; }
@@ -101,7 +104,7 @@ export function neuerFlugplan(state: GameState, ui: UIState, shipId: string, vor
   if (cargo) { fp.ladung = true; fp.ware = cargo.ware; fp.menge = cargo.amount; fp.oft = false; }
   else if (leer && s.mode === 'route' && s.route) {
     const r = s.route;
-    Object.assign(fp, { ware: r.ware, von: zielOrt(r.from), nach: [r.to, ...(r.alt ?? [])].map(zielOrt), oft: true, pct: Math.round((r.minMargin ?? 0) * 100), low: r.onLow ?? 'pause' });
+    Object.assign(fp, { ware: r.ware, von: zielOrt(r.from), nach: [r.to, ...(r.alt ?? [])].map(zielOrt), oft: true, pct: Math.round((r.minMargin ?? 0) * 100), low: r.onLow ?? 'pause', rueck: !!r.rueck });
   }
   // Einmalige Fahrt ist vorbei: Der letzte Plan steht wieder da, meistens will man ihn nur leicht ändern
   else if (leer && ui.fpLetzt?.[s.id]) Object.assign(fp, ui.fpLetzt[s.id], { nach: [...ui.fpLetzt[s.id].nach] });
@@ -182,7 +185,7 @@ export function tippOrt(state: GameState, ui: UIState, fp: FlugplanUI, ort: stri
 export const merke = (fp: FlugplanUI): FlugplanUI['vorher'] => ({ ware: fp.ware, von: fp.von, nach: [...fp.nach], menge: fp.menge, feld: fp.feld, oft: fp.oft });
 
 export const fahrtVon = (fp: FlugplanUI): Fahrt => ({ ware: fp.ware!, von: fp.von, nach: fp.nach, auftrag: fp.auftrag, ladung: fp.ladung, menge: fp.oft ? undefined : fp.menge, oft: fp.oft });
-export const planVon = (fp: FlugplanUI): Flugplan => ({ ware: fp.ware!, von: fp.von ? ortZiel(fp.von) : null, nach: fp.nach.map(ortZiel), oft: fp.oft, pct: fp.pct, low: fp.low, menge: fp.menge, auftrag: fp.auftrag, ladung: fp.ladung });
+export const planVon = (fp: FlugplanUI): Flugplan => ({ ware: fp.ware!, von: fp.von ? ortZiel(fp.von) : null, nach: fp.nach.map(ortZiel), oft: fp.oft, pct: fp.pct, low: fp.low, rueck: fp.rueck, menge: fp.menge, auftrag: fp.auftrag, ladung: fp.ladung });
 export function rechnungVon(state: GameState, fp: FlugplanUI): Rechnung | null {
   const s = flugplanShip(state, fp);
   return s && fp.ware && !istMiner(s) && fp.nach.length && (fp.von || fp.ladung) ? rechne(state, s, fahrtVon(fp)) : null;
@@ -209,7 +212,7 @@ export function planSatz(state: GameState, s: Ship): string | null {
   if (c.role !== 'trader') return null;
   if (s.mode === 'route' && s.route) {
     const r = s.route, ziele = [r.to, ...(r.alt ?? [])].map((e) => zum(state, zielOrt(e), sec));
-    return `Bringt ${WARES[r.ware].name} ${vom(state, zielOrt(r.from), sec)} ${ziele.join(' oder ')}, immer wieder.`;
+    return `Bringt ${WARES[r.ware].name} ${vom(state, zielOrt(r.from), sec)} ${ziele.join(' oder ')}, immer wieder${r.rueck ? ', und nimmt auf dem Rückweg Fracht mit' : ''}.`;
   }
   const j = s.job ?? s.orders?.[0];
   if (j?.manual && !j.explore && !j.hold) return `Bringt ${fmtInt(j.amount)} ${WARES[j.ware].name} ${j.fromHold ? '' : vom(state, zielOrt(j.from), sec) + ' '}${zum(state, zielOrt(j.to), sec)}, einmal.`;
@@ -252,6 +255,7 @@ function satz(state: GameState, fp: FlugplanUI, s: Ship, schritt: PlanSchritt): 
   if (fp.auftrag == null && !fp.ladung && offen(state, 'oft')) {
     t += `, ${wort('oft', fp.oft ? 'immer wieder' : 'einmal', '', false, 'o')}`;
     if (schritt === 'fertig' && fp.oft && !fp.nach.some(istEigen) && !(fp.von && istEigen(fp.von))) t += `, solange ${wort('pct', `${fp.pct}\u00a0%`, '', false, 'o')} Gewinn übrig bleiben`;
+    if (schritt === 'fertig' && fp.oft && offen(state, 'mehr')) t += `. Zurück fliegt es ${wort('rueck', fp.rueck ? 'mit Fracht, wenn sich etwas lohnt' : 'leer', '', false, 'o')}`;
   }
   return t + '.';
 }
@@ -276,12 +280,13 @@ export function wirdZu(state: GameState, ort: Ort, ware: string): string[] {
 
 function kurs(state: GameState, fp: FlugplanUI, s: Ship, r: Rechnung): string {
   const stueck = (o: Ort, art: 'kauf' | 'verkauf'): string => { const t = fp.auftrag == null ? mengeText(state, o, fp.ware!, art) : ''; return t ? `<span>${esc(t)}</span>` : ''; };
+  const fremd = [fp.ladung ? null : fp.von, r.ziel].filter((o): o is string => !!o && !istEigen(o) && vermutet(state, o));
   const eigenZiel = istEigen(r.ziel), nEinheit = `<b>${fmtInt(r.n)}</b> Stück`;
   const von = fp.ladung ? `<div class="fp-halt k"><i></i><b>Im Laderaum</b></div>`
     : `<div class="fp-halt k"><i></i><b>${esc(kurz(state, fp.von!, s.sector))}</b><em>${r.kosten > 0 ? cr(-r.kosten) : 'eigenes Lager'}</em>${stueck(fp.von!, 'kauf')}</div>`;
   return `<div class="fp-kurs">${von}<div class="fp-strecke"><i></i><span>${nEinheit}</span><span>${fmtDur(r.sek)}</span></div>
     <div class="fp-halt v"><i></i><b>${esc(kurz(state, r.ziel, s.sector))}</b><em>${eigenZiel ? 'ins eigene Lager' : plus(r.erloes)}</em>${stueck(r.ziel, 'verkauf')}</div></div>
-    ${eigenZiel ? '' : `<div class="fp-rest ${r.gewinn < 0 ? 'minus' : ''}"><span>${r.gewinn < 0 ? 'Du zahlst drauf' : 'Bleibt für dich übrig'}</span><b>${plus(r.gewinn)}</b></div>`}`;
+    ${eigenZiel ? '' : `<div class="fp-rest ${r.gewinn < 0 ? 'minus' : ''}"><span>${r.gewinn < 0 ? 'Du zahlst drauf' : 'Bleibt für dich übrig'}</span><b>${plus(r.gewinn)}</b></div>`}${fremd.length ? `<p class="fp-geschaetzt">Bei ${esc(aufzaehlung(fremd.map((o) => kurz(state, o, s.sector))))} warst du noch nie. Preis und Menge sind geschätzt, genau weißt du es nach dem Andocken.</p>` : ''}`;
 }
 
 /** Balken der nächsten Fahrten: Das Lager des Käufers füllt sich, der Preis sinkt */
@@ -438,7 +443,7 @@ export function schilder(state: GameState, ui: UIState): Schild[] {
       p = { sector: sec, x: g.x, z: g.z };
     }
     belegt.add(q.ort);
-    out.push({ id: q.ort, art: q.eigen ? 'eigen' : art, x: p.x, z: p.z, name: kurz(state, q.ort, sec), wert: q.eigen ? (art === 'kauf' ? `${fmtInt(q.menge)} im Lager` : 'dein Lager') : cr(q.preis), voll: lager && !q.eigen ? q.voll : null, menge: lager && !q.eigen && fp.auftrag == null ? mengeText(state, q.ort, fp.ware!, art) : undefined, gewaehlt, preis: q.eigen ? undefined : q.preis, alt: q.alter > 600 ? `vor ${fmtDur(q.alter)}` : undefined });
+    out.push({ id: q.ort, art: q.eigen ? 'eigen' : art, x: p.x, z: p.z, name: kurz(state, q.ort, sec), wert: q.eigen ? (art === 'kauf' ? `${fmtInt(q.menge)} im Lager` : 'dein Lager') : (q.vermutet ? 'etwa ' : '') + cr(q.preis), voll: lager && !q.eigen && !q.vermutet ? q.voll : null, menge: lager && !q.eigen && fp.auftrag == null ? mengeText(state, q.ort, fp.ware!, art) : undefined, gewaehlt, preis: q.eigen ? undefined : q.preis, alt: q.vermutet ? 'geschätzt' : q.alter > 600 ? `vor ${fmtDur(q.alter)}` : undefined });
   };
   if (miner && schritt === 'feld') for (const f of felder(state, s)) {
     if (f.sector !== sec) { const g = f.frei && torNach(state, sec, f.sector); if (g) fern.add(g.to); continue; }

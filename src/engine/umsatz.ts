@@ -1,7 +1,7 @@
 // Umsatz je Stunde: Was verbraucht eine Station, was stellt sie her, und wie viel davon kann ein Spieler auf Dauer liefern oder
 // holen, ohne sich den Preis zu verderben? Grundlage des Handelscomputers (forschung.ts, ui/computer.ts). Reine Rechnung aus denselben
 // Regeln, nach denen Fabriken (npcEconomy.ts), Lager (economy.ts) und Nachschub (nachschub.ts) laufen.
-import { NPC_MAP, SECTOR_MAP } from '../data/sectors';
+import { AUSBAU, NPC_MAP, SECTOR_MAP } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
 import { WARES } from '../data/wares';
 import { abfluss, manufactured, priceAt } from './economy';
@@ -10,7 +10,9 @@ import { knows, seenPrice, seenStock } from './intel';
 import { knownSectors } from './logistics';
 import { marketFactor } from './phenomena';
 import { zulauf } from './nachschub';
-import { SELF_SHARE, inputRate, outputRate } from './npcEconomy';
+import { SELF_SHARE, exportShare, inputRate, outputRate } from './npcEconomy';
+import { verbrauch } from './verbrauch';
+import { WERFTEN, verbaut } from './werften';
 import type { GameState, NpcEco, Ship } from './types';
 
 const STUNDE = 3600;
@@ -75,19 +77,31 @@ export function umsatz(state: GameState, key: string, ware: string, fuell = 0.5)
     }
     const macht = eco.prod[ware] ? outputRate(eco, ware) * STUNDE * (eco.util[ware] ?? 0) : 0;
     const selbst = eco.prod[ware] ? macht : holbar(state, key, ware) ? SELF_SHARE * inputRate(eco, ware) * STUNDE : 0;
+    // Baumaterial für das nächste Modul: einmal füllen, dann ist erst nach dem Ausbau wieder Platz
+    if (AUSBAU[ware] && !eco.prod[ware] && !inputRate(eco, ware)) { const offen = Math.max(0, m.cap - (seenStock(state, key, ware) ?? m.stock)) / 6; return { verbraucht: 0, bedarf: offen, bedarfFrei: offen, nachschub: 0, bremse: null }; }
     // Auch wer nur ablöst, was sonst der eigene Frachter bringt, wird ein bisschen los
     const bedarf = Math.max(eco.prod[ware] ? 0 : selbst * 0.12, dauerhaft - selbst);
     return { verbraucht, bedarf, bedarfFrei: Math.max(bedarf, frei - selbst), nachschub: macht, bremse };
   }
-  const { rest, sek } = abfluss(key, ware, m), weg = (st: number): number => (Math.max(0, st - rest) * STUNDE) / sek;
-  const verbraucht = weg(seenStock(state, key, ware) ?? m.stock), post = !!SECTOR_MAP[key];
-  let bedarf: number, nachschub = 0;
-  if (manufactured(ware)) {
-    // Ruhiges Lager: Was hier verbraucht wird, kommt auch nach
-    if (post) nachschub = verbraucht;
-    bedarf = weg(fuell * m.cap) - (post ? Math.min(verbraucht, weg(fuell * m.cap)) : 0);
+  const post = !!SECTOR_MAP[key], fest = verbrauch(state, key, ware) + verbaut(state, key, ware);
+  let verbraucht: number, bedarf: number, nachschub = 0;
+  if (manufactured(ware) || WERFTEN[key]) {
+    // Bewohner, Werft und Wache brauchen eine feste Menge je Stunde. Am Handelsposten holen und bringen außerdem die Fabriken nebenan
+    verbraucht = (seenStock(state, key, ware) ?? m.stock) > m.cap * 0.04 ? fest : 0;
+    bedarf = fest;
+    if (post) {
+      for (const n of SECTOR_MAP[key].npcStations) {
+        const e = state.npcEco?.[n.id];
+        if (!e) continue;
+        if (!e.prod[ware]) bedarf += SELF_SHARE * inputRate(e, ware) * STUNDE;
+        else nachschub += exportShare(ware) * outputRate(e, ware) * STUNDE * (e.util[ware] ?? 0);
+      }
+      bedarf = Math.max(fest * 0.1, bedarf - nachschub);
+    }
   } else {
     // Rohstoffe und Energie: Ist genug da, bleiben Miner und Sonnenwerke weg. Dann lebt der Posten von dir, samt den Fabriken nebenan
+    const { rest, sek } = abfluss(key, ware, m), weg = (st: number): number => (Math.max(0, st - rest) * STUNDE) / sek;
+    verbraucht = weg(seenStock(state, key, ware) ?? m.stock);
     bedarf = weg(Math.max(fuell, post ? rest / m.cap + 0.15 : 0) * m.cap);
     if (post) {
       nachschub = zulauf(state, key, ware) * STUNDE;

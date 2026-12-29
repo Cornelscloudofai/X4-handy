@@ -494,6 +494,8 @@ export interface Flugplan {
   /** Mindestgewinn in Prozent, darunter wartet das Schiff oder hört auf */
   pct: number;
   low: 'pause' | 'end';
+  /** Rückweg nicht leer fliegen, wenn sich etwas lohnt */
+  rueck?: boolean;
   menge?: number;
   auftrag?: number;
   ladung?: boolean;
@@ -524,7 +526,7 @@ export function setFlugplan(state: GameState, shipId: string, p: Flugplan): Resu
   if (s.job && s.job.stage === 'pickup' && !s.cargo) { s.job = null; s.phase = 'idle'; s.path = []; }
   s.sectorOrder = undefined;
   if (p.oft) {
-    const r = setTradeRoute(state, shipId, { ware: p.ware, from: p.von, to, alt: alt.length ? alt : undefined, minMargin: p.pct / 100, onLow: p.low });
+    const r = setTradeRoute(state, shipId, { ware: p.ware, from: p.von, to, alt: alt.length ? alt : undefined, minMargin: p.pct / 100, onLow: p.low, rueck: p.rueck });
     if (!s.job && !s.cargo) { s.phase = 'idle'; s.path = []; }
     return r;
   }
