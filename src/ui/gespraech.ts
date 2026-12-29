@@ -45,7 +45,7 @@ const gehoert = (s: GameState, id: string): boolean => !!s.funk?.includes(id);
 const zeile = (): Zeile | null => zusatz[0] ?? jetzt?.zeilen[jetzt.i] ?? null;
 
 /** Solange etwas anderes den Bildschirm füllt, wartet der Funk */
-const verdeckt = (): boolean => !!c.ui.modal || c.ui.panel?.type === 'more' || c.ui.view === 'galaxy' || /\b(banner-on|sc-on|sc-map|cine-on|intro-on)\b/.test(document.body.className);
+const verdeckt = (): boolean => !!c.ui.modal || !!c.ui.placing || c.ui.panel?.type === 'more' || c.ui.view === 'galaxy' || /\b(banner-on|sc-on|sc-map|cine-on|intro-on)\b/.test(document.body.className);
 
 function fertig(): void {
   const s = c.state(), j = jetzt;
@@ -58,7 +58,7 @@ function fertig(): void {
 
 /** Nächsten Schritt suchen und beginnen, erfüllte Bitten abhaken */
 function weiter(): void {
-  const s = c.state(), ui = c.ui, l: Lage = { fp: ui.fp ?? null, panel: ui.panel?.type ?? null, tab: ui.panel?.tab };
+  const s = c.state(), ui = c.ui, l: Lage = { fp: ui.fp ?? null, panel: ui.panel?.type ?? null, tab: ui.panel?.tab, sektorenkarte: ui.view === 'galaxy' };
   for (let n = 0; n < 8; n++) {
     const kap = currentMission(s)?.id;
     if (!kap) { jetzt = null; break; }
@@ -125,6 +125,9 @@ export function zeichneFunk(): void {
   antworten.hidden = !wahl;
   document.body.classList.toggle('funk-wahl-an', !!wahl);
   const h = html && !(klein && zu) ? kasten.offsetHeight : 0;
+  // Höhe der Leiste unten, damit in jedem Blatt der letzte Knopf darüber stehen bleibt
+  const leiste = document.getElementById('nav')?.offsetHeight ?? 0;
+  if (leiste && ring.dataset.leiste !== String(leiste)) { ring.dataset.leiste = String(leiste); document.documentElement.style.setProperty('--nav-h', `${leiste}px`); }
   if (kasten.dataset.h !== String(h)) { kasten.dataset.h = String(h); document.documentElement.style.setProperty('--funk-h', h ? `${h + 6}px` : '0px'); }
   richteFunk();
 }
@@ -159,7 +162,7 @@ export function richteFunk(): void {
     if (el && q?.width) {
       // einmal hinscrollen, wenn das Ziel im offenen Blatt weiter unten steht
       const blatt = el.closest('.sheet-body')?.getBoundingClientRect();
-      if (blatt && gescrollt !== b.ziel + b.text) { gescrollt = b.ziel + b.text; if (q.top < blatt.top || q.bottom > blatt.bottom - 90) el.scrollIntoView({ block: 'center', behavior: c.ui.reducedMotion ? 'auto' : 'smooth' }); }
+      if (blatt && gescrollt !== b.ziel + b.text) { gescrollt = b.ziel + b.text; if (q.top < blatt.top || q.bottom > blatt.bottom - (document.getElementById('nav')?.offsetHeight ?? 80) - 8) el.scrollIntoView({ block: blatt.height < 420 ? 'nearest' : 'center', behavior: c.ui.reducedMotion ? 'auto' : 'smooth' }); }
       if (!blatt || (q.bottom > blatt.top + 8 && q.top < blatt.bottom)) r = [q.left - 5, q.top - 5, q.width + 10, q.height + 10];
     }
   }

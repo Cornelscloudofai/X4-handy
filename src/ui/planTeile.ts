@@ -37,7 +37,8 @@ export function planKarte(state: GameState, s: Ship): string {
     <p class="pt-satz">${esc(plan ?? 'Wartet auf dich.')}</p>
     ${grund ? `<p class="small">${esc(grund)}</p>` : `<p class="small muted">Gerade: ${esc(s.status)}</p>`}
     ${fahrtenBalken(s)}
-    <button class="btn ${warten ? 'primary' : ''} block" ${act('fp-auf', { id: s.id })}>${plan ? 'Flugplan ändern' : 'Flugplan machen'}</button></div>`;
+    <button class="btn ${warten ? 'primary' : ''} block" ${act('fp-auf', { id: s.id })}>${plan ? 'Flugplan ändern' : 'Flugplan machen'}</button>
+    ${!s.home && state.stations.length && offen(state, 'stationen') ? `<button class="btn block" style="margin-top:8px" ${act('home-modal', { id: s.id })}>Für deine Station arbeiten lassen</button>` : ''}</div>`;
 }
 
 /** Schmale Zeile auf der Karte, wenn ein Schiff angetippt ist */

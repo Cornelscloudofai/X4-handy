@@ -2,8 +2,10 @@
 // Teil der Oberfläche einschalten. Bittet er um etwas, bleibt der Satz stehen, bis es getan ist.
 // Die Kapitel selbst (Ziel, Lohn) stehen in src/engine/story.ts, die Gespräche der späteren Kapitel in src/data/gespraeche.ts
 import { GESPRAECHE, nim, sae, vesh, type Wer, type Zeile } from '../data/gespraeche';
+import { MODULE_MAP } from '../data/modules';
 import { SHIP_MAP } from '../data/ships';
 import { WARES } from '../data/wares';
+import { bestRepFor } from '../engine/actions';
 import { HUETTE, WERFT, graphenDa, huetteHatVorrat, huetteOhneGraphen, saeAuftrag, wert, zweiteTuatara } from '../engine/anfang';
 import { marketPrice } from '../engine/economy';
 import type { Teil } from '../engine/guide';
@@ -14,7 +16,7 @@ import { fmtInt } from './format';
 import { der, gross, vom } from './orte';
 
 /** Was der Spieler gerade offen hat */
-export interface Lage { fp: FlugplanUI | null; panel: string | null; tab?: string }
+export interface Lage { fp: FlugplanUI | null; panel: string | null; tab?: string; sektorenkarte?: boolean }
 /** Bitte an den Spieler: Satz, dazu ein leuchtender Rahmen um ein Teil der Oberfläche (Selektor) oder ein Schiff auf der Karte */
 export interface Bitte { wer: Wer; text: string; ziel?: string; schiff?: string }
 export interface Schritt {
@@ -351,17 +353,124 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
   ],
 };
 
+/** Weg zu „Modul einplanen“: je nachdem, was gerade offen ist, der passende Satz mit Rahmen (Leiste, Station, Reiter, Knopf) */
+function planen(l: Lage, st: string | undefined, wer: Wer, [leiste, station, reiter, knopf]: string[]): Bitte | null {
+  if (l.fp) return null;
+  if (l.panel === 'station') return l.tab === 'modules' ? { wer, text: knopf, ziel: '#panel [data-act="modal-modules"]' } : { wer, text: reiter, ziel: '#panel [data-act="station-tab"][data-tab="modules"]' };
+  return l.panel === 'stations' ? { wer, text: station, ziel: `#panel [data-act="open-station"][data-id="${st}"]` } : { wer, text: leiste, ziel: '#nav [data-tab="stations"]' };
+}
+/** Weg zu „Für deine Station arbeiten lassen“ bei einem freien Schiff (Leiste, Zeile in der Flotte, Knopf) */
+function zuteilen(l: Lage, x: Ship, [leiste, zeile, knopf]: string[]): Bitte {
+  return l.panel === 'ship' ? { wer: 'vesh', text: knopf, ziel: '#panel .plan-karte [data-act="home-modal"]' }
+    : l.panel === 'fleet' ? { wer: 'vesh', text: zeile, ziel: `#panel [data-act="open-ship"][data-id="${x.id}"]` } : { wer: 'vesh', text: leiste, ziel: '#nav [data-tab="fleet"]' };
+}
+/** Gibt es das Modul schon, oder ist es wenigstens eingeplant? */
+const modulDa = (s: GameState, re: RegExp): boolean => s.stations.some((x) => [...x.modules, ...(x.queue ?? []), ...(x.build ? [x.build] : [])].some((m) => re.test(m.def)));
+const miner = (s: GameState, gas: boolean): Ship[] => s.ships.filter((x) => istMiner(x) && (SHIP_MAP[x.cls].storage === 'Liquid') === gas);
+
+/**
+ * Spätere Kapitel: Geführt wird nur, was zum ersten Mal vorkommt (eigener Miner, zweite Zutat, neue Station, Bauplan, Nachbarsektor).
+ * Was man schon einmal gemacht hat, muss niemand mehr zeigen.
+ */
+const SPAETER: Record<string, (s: GameState) => Schritt[]> = {
+  metals: (s) => [
+    {
+      id: 'metall-miner', bis: (q) => missionComplete(q) || miner(q, false).some((x) => x.home || x.sectorOrder?.to),
+      rede: () => (miner(s, false).some((x) => x.home || x.sectorOrder?.to) ? [] : [
+        vesh('Das Erz kaufst du im Moment bei den Händlern. Das geht schon, aber da bleibt von jedem Stück Metall nicht mehr viel für dich übrig.'),
+        nim('In den Steinen liegt es doch umsonst herum!'),
+        vesh('Eben. Mit einem eigenen Miner kostet dich das Erz gar nichts, und der fliegt von ganz allein für deine Halle.'),
+      ]),
+      bitte: (q, l) => {
+        const frei = miner(q, false)[0];
+        if (l.fp) return null;
+        if (frei) return zuteilen(l, frei, ['Du hast ja schon einen Miner. Schau mal in die Flotte, der könnte auch für deine Halle fliegen.', `${frei.name} verkauft sein Erz noch an andere. Tipp mal drauf.`, 'Und jetzt hier, dann bringt er das Erz gleich zu dir.']);
+        const preis = SHIP_MAP.tuatara_min.price;
+        if (q.credits < preis) return { wer: 'vesh', text: `Der kleine Miner für Erz kostet ${cr(preis)} Credits. Das hast du bald zusammen, lass deine Schiffe einfach weiterfliegen.` };
+        return l.panel === 'fleet' ? { wer: 'vesh', text: 'Ganz unten auf „Schiff kaufen“. Nimm ruhig den kleinen Miner für Mineralien, der reicht für den Anfang.', ziel: '#panel [data-act="buyship-modal"]' }
+          : { wer: 'vesh', text: 'Miner gibt es da, wo du auch die Tuatara gekauft hast. Mach mal die Flotte auf.', ziel: '#nav [data-tab="fleet"]' };
+      },
+    },
+    {
+      id: 'metall-weg', ab: (q) => missionComplete(q) || (currentMission(q)?.progress(q).cur ?? 0) >= 500, rede: (q) => (missionComplete(q) ? [] : [
+        nim('Und wo geht das ganze Metall jetzt eigentlich hin?'),
+        sae('Das meiste holen die Händler ab. Die Metallhütte kauft auch immer was dazu, die macht Hüllenteile draus.'),
+        vesh('Merk dir das mal. Wenn ihr irgendwann noch Graphen habt, könnt ihr die Hüllenteile gleich hier machen, und dann muss keiner mehr für jede Zutat einzeln losfliegen.'),
+      ]),
+    },
+  ],
+  trader: () => [
+    {
+      id: 'haendler-heim', bis: missionComplete,
+      bitte: (q, l) => {
+        const t = q.ships.filter((x) => kannFlugplan(x) && !istMiner(x)), x = t.find((y) => wartet(q, y)) ?? t.find((y) => y.routeNote?.includes('pausiert')) ?? t[t.length - 1];
+        return x && !l.fp ? zuteilen(l, x, ['Such dir in der Flotte eins aus. Am besten das, das gerade am wenigsten verdient.', `Nimm doch ${x.name}.`, 'Hier, für die Station arbeiten lassen. Den Flugplan brauchst du dann nicht mehr, sie sieht selber nach, was fehlt.']) : null;
+      },
+    },
+  ],
+  graphene: (s) => [
+    {
+      id: 'graphen-plan', bis: (q) => missionComplete(q) || (modulDa(q, /^storage_liquid/) && modulDa(q, /^prod_graphene/) && miner(q, true).length > 0),
+      bitte: (q, l) => {
+        const st = (q.stations.find((x) => x.modules.some((m) => /^storage_liquid/.test(m.def))) ?? q.stations[0])?.id;
+        if (!modulDa(q, /^storage_liquid/)) return planen(l, st, 'vesh', ['Fang mit dem Flüssiglager an, sonst weiß das Schiff nachher nicht, wohin mit dem Methan. Das geht wieder über die Stationen.', 'Dann mal rein da.', 'Wieder oben auf „Module“.', 'Unter „Modul einplanen“ gibt es bei den Lagern auch eins für Flüssiges.']);
+        if (!modulDa(q, /^prod_graphene/)) return planen(l, st, 'vesh', ['Gut, das Lager ist bestellt. Jetzt fehlt noch die Halle, die aus dem Methan Graphen macht.', 'Nimm dieselbe Station, da kommt ja auch das Lager hin.', 'Und auf „Module“.', 'Das Graphen steht in der Liste bei der Produktion.']);
+        if (l.fp) return null;
+        return l.panel === 'fleet' ? { wer: 'vesh', text: 'Bei den Minern sind auch welche für Gas dabei. So einen brauchst du für das Methan.', ziel: '#panel [data-act="buyship-modal"]' }
+          : { wer: 'vesh', text: 'Fehlt nur noch das Schiff, das dir das Methan holt. Ein Gas-Miner, den kaufst du wie immer in der Flotte.', ziel: '#nav [data-tab="fleet"]' };
+      },
+    },
+    {
+      id: 'graphen-kette', ab: (q) => missionComplete(q) || (currentMission(q)?.progress(q).cur ?? 0) > 0, rede: (q) => (missionComplete(q) ? [] : [
+        nim(`Da kommt Graphen raus! Und Metall machen wir auch schon${s.stations.length > 1 ? '' : ', gleich daneben'}.`),
+        vesh('Und was macht die Hütte aus den beiden?'),
+        nim('Hüllenteile!'),
+        vesh('Siehst du. Dir fehlt eigentlich nur noch eine Halle, dann hast du alles beisammen, was Sae für ihre Rümpfe braucht.'),
+      ]),
+    },
+  ],
+  second: () => [
+    {
+      id: 'zweite-station', bis: (q) => missionComplete(q),
+      bitte: (_, l) => l.fp ? null
+        : l.panel === 'stations' ? { wer: 'sae', text: 'Hier unten auf „Neue Station gründen“. Danach tippst du auf der Karte auf einen freien Platz, am besten gleich neben ein Feld.', ziel: '#panel [data-act="place-start"]' }
+          : { wer: 'sae', text: 'Such dir den Platz selber aus. Das machst du auch bei den Stationen.', ziel: '#nav [data-tab="stations"]' },
+    },
+  ],
+  hull: () => [
+    {
+      id: 'huelle-plan', bis: (q) => missionComplete(q) || q.blueprints.includes('prod_hullparts'),
+      bitte: (q, l) => {
+        if (l.fp || l.panel) return null;
+        const braucht = MODULE_MAP.prod_hullparts.repRequired, hat = bestRepFor(q, 'prod_hullparts').rep;
+        if (hat < braucht) return { wer: 'vesh', text: `Der Vertreter gibt den Bauplan nur Leuten, die er kennt. Er will Ruf ${braucht} sehen, und du bist bei ${Math.floor(hat)}. Mit Lieferaufträgen geht das am schnellsten.` };
+        return { wer: 'vesh', text: 'Den Bauplan für die Hüllenteile kaufst du beim Vertreter. Tipp auf der Karte den Handelsposten an, dann siehst du ihn.', ziel: '#card [data-act="open-vendor"]' };
+      },
+    },
+  ],
+  license: () => [
+    {
+      id: 'lizenz-karte', bis: (q, l) => missionComplete(q) || !!l.sektorenkarte,
+      bitte: (_, l) => l.fp || l.panel ? null : { wer: 'vesh', text: 'Tipp mal ganz oben links auf Zhin, dann siehst du die Nachbarn. Wenn du einen davon antippst, steht da, was die Lizenz kostet und ob sie dich schon gut genug kennen.', ziel: '#hud .hb-sector' },
+    },
+  ],
+  'x-signal': () => [
+    {
+      id: 'spaeher-karte', bis: (q, l) => missionComplete(q) || !!l.sektorenkarte,
+      bitte: (_, l) => l.fp || l.panel ? null : { wer: 'tevka', text: 'Späher gibt es bei uns in Rhy’s Defiance! Oben auf den Namen vom Sektor, dann auf uns, und dann auf „Erkundung“. Ich mache schon mal Platz am Dock.', ziel: '#hud .hb-sector' },
+    },
+  ],
+};
+
 /** Beim ersten eigenen Bau: wo man das Modul einplant und woher das Material kommt */
 const bauSchritte = (s: GameState): Schritt[] => {
   const st = s.stations[0], geplant = (q: GameState): boolean => missionComplete(q) || q.stations.some((x) => x.build || x.queue?.length);
   return [
     {
       id: 'bau-planen', bis: geplant,
-      bitte: (_, l) => l.fp ? null
-        : l.panel === 'station' && l.tab === 'modules' ? { wer: 'sae', text: 'Hier auf „Modul einplanen“, und dann suchst du dir die Veredelten Metalle raus.', ziel: '#panel [data-act="modal-modules"]' }
-          : l.panel === 'station' ? { wer: 'sae', text: 'Jetzt oben auf „Module“.', ziel: '#panel [data-act="station-tab"][data-tab="modules"]' }
-            : l.panel === 'stations' ? { wer: 'sae', text: `Da ist ja ${st?.name ?? 'deine Station'}. Tipp mal drauf.`, ziel: `#panel [data-act="open-station"][data-id="${st?.id}"]` }
-              : { wer: 'sae', text: 'Unten sind jetzt die Stationen angegangen. Da legen wir fest, wo die Halle hinkommt.', ziel: '#nav [data-tab="stations"]' },
+      bitte: (_, l) => planen(l, st?.id, 'sae', [
+        'Unten sind jetzt die Stationen angegangen. Da legen wir fest, wo die Halle hinkommt.', `Da ist ja ${st?.name ?? 'deine Station'}. Tipp mal drauf.`,
+        'Jetzt oben auf „Module“.', 'Hier auf „Modul einplanen“, und dann suchst du dir die Veredelten Metalle raus.']),
     },
     {
       id: 'bau-holen', rede: (q) => (missionComplete(q) ? [] : [
@@ -399,7 +508,7 @@ export function schritteVon(state: GameState, kap: string): Schritt[] {
   const frisch = !!state.guide || state.time - state.story.startedAt < 300;
   return [
     { id: `${kap}-auf`, ...(kap === 'refinery' ? { oeffnet: ['stationen', 'vorfaelle'] as Teil[] } : kap === 'metals' ? { oeffnet: ['planer'] as Teil[] } : {}), rede: (s) => (frisch && !missionComplete(s) ? g.auf(s) : []) },
-    ...(kap === 'refinery' && state.guide ? bauSchritte(state) : []),
+    ...(!state.guide ? [] : kap === 'refinery' ? bauSchritte(state) : SPAETER[kap]?.(state) ?? []),
     { id: `${kap}-zu`, ab: missionComplete, rede: g.zu, danach: lohn },
   ];
 }

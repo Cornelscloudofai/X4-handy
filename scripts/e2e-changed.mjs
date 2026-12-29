@@ -37,11 +37,12 @@ const S = {
   sound: 'sound-demo-shot.mjs /tmp', pack: 'artifact-pack-shot.mjs /tmp/x4-artifact-pack',
   mg390: 'minigame-shot.mjs /tmp 390', mg360: 'minigame-shot.mjs /tmp 360', filme: 'filme-shot.mjs /tmp', prolog: 'prolog-shot.mjs /tmp',
   fuehrung: 'fuehrung-shot.mjs /tmp/x4-fuehrung', fuehrungQuer: 'fuehrung-shot.mjs /tmp/x4-fuehrung-quer 870 412 bord',
+  spaet1: 'fuehrung-spaet-shot.mjs /tmp/x4-spaet 412 870 metals graphene', spaet2: 'fuehrung-spaet-shot.mjs /tmp/x4-spaet 412 870 graphene license', spaetQuer: 'fuehrung-spaet-shot.mjs /tmp/x4-spaet-quer 870 412 graphene hull',
   laden: 'laden-shot.mjs /tmp', ladenKampf: 'laden-kampf.mjs',
 };
 const RULES = [
   // Geführter Anfang und Flugplan: einmal durchspielen (hochkant und quer)
-  [/^src\/ui\/(fuehrung|gespraech|flugplan\w*|planTeile)\.ts$|^src\/engine\/(guide|anfang|fahrt|story|npc)\.ts$|^src\/data\/gespraeche\.ts$|^src\/flugplan\.css$/, ['fuehrung', 'fuehrungQuer']],
+  [/^src\/ui\/(fuehrung|gespraech|flugplan\w*|planTeile)\.ts$|^src\/engine\/(guide|anfang|fahrt|story|npc)\.ts$|^src\/data\/gespraeche\.ts$|^src\/flugplan\.css$/, ['fuehrung', 'fuehrungQuer', 'spaet1', 'spaet2', 'spaetQuer']],
   // Kampf und Simulator
   // Kampflogik und -werte: die Kampfprüfung genügt (Kulissen, Querformat, Raptor nur bei eigenen Dateien)
   [/^src\/minigames\/(shooter|duel|duelSim|duelCrew|duelGear|duelShip|duelFoe|duelHunt|duelLoot|duelFilm|duelMemory|duelFleet|duelAlly|duelOrders|duelArms|duelBridge|duelParts|duelTricks|duelTrickView|duelQuests|funk|capital|gestures|shooterData|cover|flightSchool|hullMask|specialIcons|missions|records|tunePanel)\.ts$|^src\/render\/(engineFx|portraits|flakFx|explFx|weaponFx)\.ts$/, ['mg390']],

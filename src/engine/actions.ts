@@ -256,11 +256,13 @@ export function setShipHome(state: GameState, shipId: string, homeId: string): R
   const home = stationById(state, homeId);
   if (!home) return fail('Nicht gefunden.');
   s.sectorOrder = undefined;
+  // Ein freies Schiff arbeitet ab jetzt für die Station, sein alter Flugplan gilt nicht mehr (sonst flöge es einfach weiter seine Strecke)
+  if (!s.home) { s.mode = 'auto'; s.route = null; s.routeNote = undefined; }
   s.home = home.id;
   s.job = null;
   s.miningField = '';
   if (!s.cargo) { s.phase = 'idle'; s.path = []; }
-  return ok(`${s.name} gehört jetzt zu ${home.name}.`);
+  return ok(`${s.name} arbeitet jetzt für ${home.name}.`);
 }
 
 export function setMinerWare(state: GameState, shipId: string, ware: string): Result {

@@ -106,6 +106,34 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-29 – Neuer Einstieg: Flugplan in zwei Stilen, Vesh und Nim führen bis zur ersten eigenen Halle
+**Was:** Ein neues Spiel beginnt mit einem Schiff und nur der Karte. Vesh und Nim melden sich am Funk, sagen den nächsten Schritt und
+reden dabei miteinander. Acht Kapitel führen von der ersten Ladung bis zur dritten Tuatara, danach der erste Bau. Jedes Kapitel schaltet
+Teile der Oberfläche ein; „Alles einschalten“ (Menü → Hilfe) und „Ohne Einführung“ (beim Start) überspringen das. Statt sechs Fenstern gibt es
+den Flugplan: ein Satz („Bringt Energiezellen vom Handelsposten zur Werft, immer wieder …“), dessen Wörter man antippt, und Preisschilder
+direkt an den Stationen auf der Karte. Zwei Stile zum Umschalten: klare Anzeige und alter Bordrechner (grüne Röhre).
+Angebot und Nachfrage: Ein Balken im Schild zeigt, wie voll das Lager ist; im Plan stehen die Gewinne der nächsten Fahrten; ein pausierendes
+Schiff sagt, warum. Produktionsketten: Der Metallhütte fehlt Graphen, man bringt es hin, und sie läuft wieder; bei Claytronik wird gesagt, dass
+sie wenig Gewinn bringt und zum Bauen gebraucht wird – beim ersten eigenen Bau braucht man sie dann.
+Spätere Kapitel zeigen jeden Handgriff einmal, wenn er zum ersten Mal vorkommt: eigener Miner für die Halle, ein Transporter, der für die
+Station arbeitet, Flüssiglager und Gas-Miner fürs Graphen, zweite Station, Bauplan beim Vertreter, Sektorenkarte. Was man schon kann, wird nicht mehr gezeigt.
+**Warum:** Wunsch nach stärker geführten ersten Aufgaben mit Dialogen; Zustimmung zum Konzept; Fahrzettel soll nach Raumschiff aussehen, nicht nach Papier.
+**Weg:** Gesprächstexte in `src/data/gespraeche.ts`, Schritte in `src/ui/fuehrung.ts` (jeder Schritt kennt seine Bedingung aus dem Spielzustand, nicht
+„Knopf gedrückt“ – so darf man auch anders zum Ziel kommen), Funkkasten in `src/ui/gespraech.ts`, was eingeschaltet ist, in `src/engine/guide.ts`,
+Rechnung des Flugplans in `src/engine/fahrt.ts`. Alte Spielstände haben kein `guide`: dort ist alles offen, laufende Routen bleiben.
+**Behobene Fehler:** (1) Dauerstrecken rechneten den Aufschlag für gute Beziehungen nicht mit und pausierten zu Unrecht. (2) Eine Station kaufte für
+Hallen, die noch gar nicht standen, schon Erz für 30.000 Cr; das Geld fehlte dann für das Baumaterial. Jetzt geht das Baumaterial vor.
+(3) Nach dem ersten Bau
+kaufte die Station Vorräte für fünf Stunden und verbrauchte damit 413.000 Cr; jetzt kauft sie bei knappem Geld nur für die nächste Stunde. Die Halle stellt
+genauso viel her. Mit eigenem Miner sind es nach sechs Stunden 661.000 Cr, ohne 425.000 Cr. (4) Im geführten Spiel flog jedes Schiff frei, keines holte
+Baumaterial für die Station; der zweite Bau blieb für immer liegen. Kapitel „Handelswege“ verlangt jetzt ein Schiff, das für die Station arbeitet, und wer ein
+freies Schiff zuordnet, beendet damit dessen alten Flugplan. (5) Auf breiten Bildschirmen verdeckte die Leiste unten in jedem Blatt die letzten
+60 Bildpunkte (feste Höhe 64 statt gemessener 124). (6) Quer war die Karte beim Start winzig (0,16 statt 0,58), weil Zielanzeige und Werkzeuge wie im Hochformat von der Höhe abgezogen wurden.
+**Geprüft:** `scripts/fuehrung-shot.mjs` (Anfang) und `scripts/fuehrung-spaet-shot.mjs` (spätere Kapitel bis zur ersten Lizenz) spielen im Browser und tun nur, was gesagt wird (hochkant und quer, beide Stile);
+`tests/einstieg.test.ts` für Rechnung, Kapitel und Bau.
+**Gelernt:** Ein Durchspiel-Skript, das dem Rahmen folgt, findet Sackgassen, die man beim Lesen nicht sieht (Schiff liegt genau auf der
+Station, Plan pausiert sofort, Geld ist weg). Bei wenig Geld muss jede selbsttätige Ausgabe hinten anstehen.
+
 ## 2026-12-29 – Konzept „Einstieg und Handel“ mit spielbarem Probestück, Routenfehler behoben
 **Was:** Entwurf für einen leichteren Einstieg (`docs/konzept-einstieg.md`, Seite in `docs/design/einstieg/`): ein Fahrzettel statt sechs Fenster, Preise auf der
 Karte, eine Leiste, die nach und nach angeht, und Vesh und Nim statt Hinweisblasen. Im Spiel selbst ist nur ein Fehler behoben: Wer beim freien Schiff

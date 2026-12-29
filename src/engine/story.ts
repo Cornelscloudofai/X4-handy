@@ -81,9 +81,10 @@ export const STORY: StoryMission[] = [
     title: 'Handelswege',
     about: 'Transporter verbinden deine Stationen mit den Märkten. Sie verkaufen Überschüsse, kaufen fehlende Eingangswaren und liefern Aufträge aus – immer für ihre Heimatstation.',
     story: 'Dein Lager ist zu vier Fünfteln voll, die NPC-Händler kommen zweimal am Tag vorbei. Mit einem eigenen Transporter bestimmst du selbst, wann und wohin verkauft wird.',
-    goal: 'Besitze einen Transporter',
-    hint: 'Ein Transporter, der für deine Station arbeitet, verkauft, was übrig ist, und kauft ein, was fehlt.',
-    progress: (s) => ({ cur: countShips(s, 'trader'), target: 1 }),
+    goal: 'Lass einen Transporter für deine Station arbeiten',
+    hint: 'Tippe in der Flotte einen Transporter an, dann auf „Für deine Station arbeiten lassen“. Er verkauft, was übrig ist, und holt, was fehlt, auch das Baumaterial.',
+    // Im geführten Anfang fliegen alle Schiffe zuerst frei nach Flugplan; früher gehörte jeder Transporter von selbst zu einer Station
+    progress: (s) => ({ cur: s.guide ? s.ships.filter((x) => x.home && SHIP_MAP[x.cls].role === 'trader').length : countShips(s, 'trader'), target: 1 }),
     reward: { credits: 500_000, rep: { frf: 1 } },
   },
   {

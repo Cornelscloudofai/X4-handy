@@ -86,4 +86,8 @@ Stufe 1 und 2 gehören zusammen, danach testet der Nutzer.
 2. Sollen die Menüs erst nach und nach angehen? (ja, mit „Alles einschalten“)
 3. Sollen alle mit derselben ersten Fahrt beginnen statt mit der Wahl Handel oder Bergbau? (ja, Wahl kommt bei Aufgabe 6)
 
-Es fehlen Porträts von Vesh, Nim und Ollo.
+Entschieden am 29.12.2026: dreimal ja. Umgesetzt sind Stufe 1 und 2 sowie die Gespräche bis zum Ende der Kampagne; geführt mit Rahmen und
+Schritten sind die acht Einstiegskapitel, der erste Bau und danach jeder Handgriff, der zum ersten Mal vorkommt (bis zur Lizenz und zum ersten
+Späher). Ab „Mehr Platz“ gibt es Gespräche und auf Nachfrage einen Hinweis.
+
+Offen: Welcher Stil bleibt (klare Anzeige oder alter Bordrechner)? Es fehlen Porträts von Vesh, Nim und Ollo.

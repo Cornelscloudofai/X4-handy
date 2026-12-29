@@ -2,11 +2,11 @@
 // Hintergrundverkehr belebt die Sektoren.
 import { NPC_MAP, SECTOR_MAP, gatesOf, sector } from '../data/sectors';
 import { MODULE_MAP } from '../data/modules';
-import { WARES } from '../data/wares';
-import { BUILD_TOLERANCE, buildMissing, spendable, addWare, applyMarketTrade, buildRoom, hasDockFor, marketPrice, marketRoom, receiveWare, roomAt, stationWares, tradeRule, buyableStock } from './economy';
+import { WARES, inputsPerHour } from '../data/wares';
+import { BUILD_TOLERANCE, buildMissing, spendable, addWare, applyMarketTrade, buildRoom, hasDockFor, marketPrice, marketRoom, pendingNeeds, receiveWare, roomAt, stationWares, tradeRule, buyableStock } from './economy';
 import { contractDeliver } from './contracts';
 import { endOf, recordFlow } from './flows';
-import { dockPoint, prioNeeds, sellableStock, stationById, surplus, wanted } from './logistics';
+import { dockPoint, incoming, prioNeeds, sellableStock, stationById, surplus, wanted } from './logistics';
 import type { GameState, NpcShip } from './types';
 import { emit, pick, rand, randRange, weightedPick } from './util';
 import { book } from './ledger';
@@ -97,6 +97,20 @@ function laufend(st: GameState['stations'][number]): Set<string> {
   return out;
 }
 
+/**
+ * Knappes Geld: Würde das Auffüllen eines Lagers mehr als ein Zehntel des Guthabens kosten, kauft die Station nur so viel, wie ihre
+ * Hallen in der nächsten Stunde verbrauchen. Sonst wäre nach dem ersten eigenen Bau das ganze Geld in Rohstoffen gebunden.
+ * Wer selbst eine Kauforder mit Preis oder Füllstand gesetzt hat, bekommt, was er bestellt hat.
+ */
+function sparsam(state: GameState, st: GameState['stations'][number], id: string, want: number, bau: number, preis: number): number {
+  const rule = st.trade[id];
+  if (rule?.price != null || rule?.fill != null || (want - bau) * preis <= state.credits * 0.1) return want;
+  let stunde = 0;
+  for (const m of st.modules) { const w = MODULE_MAP[m.def]?.ware; if (w) stunde += inputsPerHour(w).find((i) => i.ware === id)?.amount ?? 0; }
+  if (!stunde) return want;
+  return Math.min(want, Math.max(0, stunde + (pendingNeeds(st)[id] ?? 0) - (st.inventory[id] ?? 0) - incoming(state, st.id, id)) + bau);
+}
+
 function trySpawnTrader(state: GameState, sectorId: string): void {
   // Ohne Dock beliefern NPC-Händler nur das Baulager (sofern die Station Zukauf erlaubt)
   const stations = state.stations.filter((s) => s.sector === sectorId && (hasDockFor(s, 'M') || (s.autoBuyBuild !== false && (s.build || s.queue.length))));
@@ -132,7 +146,7 @@ function trySpawnTrader(state: GameState, sectorId: string): void {
       if (!src || (limit != null && src.price > limit)) continue;
       const pay = limit ?? src.price;
       // Kleine Mengen fürs Baulager dürfen den Bestand ganz leeren, sonst höchstens die Hälfte
-      const buy = Math.min(need, units, Math.max(src.stock * 0.5, Math.min(src.stock, bRoom)), spendable(state, 100_000) / pay);
+      const buy = Math.min(sparsam(state, st, id, need, bRoom, pay), units, Math.max(src.stock * 0.5, Math.min(src.stock, bRoom)), spendable(state, 100_000) / pay);
       const bonus = limit != null ? 1 + (limit - src.price) / w.price.avg * 4 : 1;
       if (buy >= minBuy) offers.push({ item: { st: st.id, ware: id, kind: 'seller', amount: buy, market: src.key, price: limit }, w: buy * w.price.avg * 0.8 * bonus });
     }

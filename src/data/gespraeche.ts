@@ -2,6 +2,7 @@
 // Regeln (CLAUDE.md): Die Leute reden miteinander, in ganzen gesprochenen Sätzen, jede Figur auf ihre Art. Kein Spruch als Schluss.
 // Der geführte Anfang mit seinen Handgriffen steht in src/ui/fuehrung.ts
 import type { GameState } from '../engine/types';
+import { SHIP_MAP } from './ships';
 
 export type Wer = 'vesh' | 'nim' | 'sae' | 'kerra' | 'tevka' | 'dravo';
 export interface Zeile { wer: Wer; text: string; /** Antworten des Spielers, je mit dem, was danach gesagt wird */ wahl?: { text: string; dann: Zeile[] }[] }
@@ -59,13 +60,15 @@ export const GESPRAECHE: Record<string, Gespraech> = {
     ],
   },
   trader: {
-    auf: () => [
+    auf: (s) => [
       vesh('Dein Lager ist fast voll, hast du das gesehen? Und die fremden Händler kommen hier höchstens zweimal am Tag vorbei.'),
       nim('Können wir das nicht selber wegbringen?'),
-      vesh('Könntet ihr, wenn ihr einen Transporter hättet. Kauf dir einen und lass ihn für die Station arbeiten, dann musst du dich nicht um jede Kiste einzeln kümmern.'),
+      vesh(s.ships.some((x) => SHIP_MAP[x.cls].role === 'trader')
+        ? 'Doch, ihr habt ja genug Schiffe. Nehmt eins davon und lasst es fest für die Station arbeiten, dann müsst ihr euch nicht mehr um jede Kiste einzeln kümmern.'
+        : 'Könntet ihr, wenn ihr einen Transporter hättet. Kauf dir einen und lass ihn für die Station arbeiten, dann musst du dich nicht um jede Kiste einzeln kümmern.'),
     ],
     zu: () => [
-      vesh('Einen eigenen Transporter hast du ja. Lass ihn ruhig für deine Station arbeiten, dann holt er von selbst, was fehlt, und verkauft, was zu viel ist.'),
+      vesh('So, die holt jetzt von selbst, was fehlt, und verkauft, was zu viel ist. Und wenn du wieder was baust, bringt sie auch das Material mit.'),
       nim('Und wer fliegt dann zum Siliziumwerk?'),
       vesh('Na, ein anderer. Man muss ja nicht alles mit einem Schiff machen.'),
     ],
