@@ -226,6 +226,9 @@ nach sechs Spielstunden 425.000 Cr ohne Miner, 661.000 Cr mit kleinem Miner und 
 11. Wer „Aufträge“ schloss und wieder öffnete, sah weder den Rahmen noch Saes Auftrag, weil das Blatt nur beim ersten Mal zum Ziel gescrollt wurde. Jetzt geschieht das bei jedem Öffnen.
 12. Macht das zweite Schiff im Kapitel `z-zwei` Pause, bevor es etwas verdient hat, riet Vesh zwar zu einer anderen Ware, schwieg aber, sobald der Flugplan offen war. Dort stand noch der alte
     Plan, und „Losfliegen“ führte in dieselbe Pause. Jetzt zeigt sie auf das Wort im Satz, das man antippen muss.
+13. Bittet Vesh darum, ein Schiff anzutippen, fliegt die Karte es ins freie Feld. Ein Tipp während dieses Flugs brach ihn ab, und weil er schon als erledigt galt, blieb das Schiff samt Kreis
+    hinter ihrem Kasten liegen: Der Tipp traf den Kasten statt des Schiffs. Jetzt gilt er erst als erledigt, wenn das Schiff frei zu sehen ist (höchstens vier Anläufe). Wer den verkleinerten
+    Kasten wieder aufklappt, bekommt das Schiff noch einmal gezeigt.
 
 **Verworfen:** Fahrzettel als Papier (Wunsch des Nutzers). Im Kapitel `z-huette` füllen fremde Händler das fehlende Graphen nicht auf, sonst ginge die Metallhütte ohne den Spieler wieder an.
 

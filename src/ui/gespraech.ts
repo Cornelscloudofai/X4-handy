@@ -132,16 +132,26 @@ export function zeichneFunk(): void {
   richteFunk();
 }
 
-/** Liegt das gesuchte Schiff am Rand oder hinter Kasten und Leiste, rückt die Karte es einmal ins freie Feld */
+/** Letzte Berührung des Bildschirms und Zahl der Flüge zum gesuchten Schiff */
+let griff = 0, fluege = 0, flugZu = '';
+for (const e of ['pointerdown', 'pointermove', 'pointerup', 'wheel']) window.addEventListener(e, () => { griff = performance.now(); }, { capture: true, passive: true });
+
+/**
+ * Liegt das gesuchte Schiff am Rand oder hinter Kasten und Leiste, rückt die Karte es ins freie Feld. Erledigt ist das erst,
+ * wenn es dort wirklich steht: Ein Tipp während des Flugs bricht ihn ab, dann geht es kurz danach weiter.
+ */
 function insBild(k: string, wx: number, wz: number, x: number, y: number, g: number): void {
-  if (gescrollt === k) return;
-  gescrollt = k;
+  if (gescrollt === k || c.cam.fliegt) return;
+  if (flugZu !== k) { flugZu = k; fluege = 0; }
   const oben = Math.max(kasten.firstElementChild?.getBoundingClientRect().bottom ?? 0, 60) + g;
   const unten = Math.min(...['objective', 'nav'].map((id) => document.getElementById(id)?.getBoundingClientRect()).map((q) => (q?.height ? q.top : innerHeight)), innerHeight) - g;
-  if (y > oben && y < unten && x > g && x < c.cam.w - g) return;
+  if (y > oben && y < unten && x > g && x < c.cam.w - g) { gescrollt = k; return; }
   // quer bleibt zwischen Kasten und Zielanzeige kaum Platz: dann rechts daneben über der Leiste
   const leiste = document.getElementById('nav')?.getBoundingClientRect().top ?? innerHeight, eng = unten - oben < g * 2;
   const zy = eng ? (oben + leiste - g) / 2 : (oben + unten) / 2, zx = eng ? c.cam.w * 0.68 : c.cam.w / 2;
+  if (Math.hypot(x - zx, y - zy) < 4 || fluege >= 4) { gescrollt = k; return; }
+  if (fluege && performance.now() - griff < 600) return;
+  fluege++;
   c.cam.flyTo(wx - (zx - c.cam.w / 2) / c.cam.zoom, wz - (zy - c.cam.h / 2) / c.cam.zoom);
 }
 
@@ -203,7 +213,8 @@ export function funkKlick(a: string, d: DOMStringMap): boolean {
       break;
     }
     case 'funk-zu': zu = true; break;
-    case 'funk-auf': zu = false; break;
+    // Kasten wieder aufgeklappt: das gesuchte Schiff noch einmal zeigen, falls die Karte inzwischen woanders steht
+    case 'funk-auf': zu = false; gescrollt = flugZu = ''; break;
     case 'funk-fragen': case 'fp-rat': {
       if (bitte && a === 'funk-fragen') { zu = false; c.ui.panel = null; break; }
       const kap = currentMission(s)?.id ?? '';

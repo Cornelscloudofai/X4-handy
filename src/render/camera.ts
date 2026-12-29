@@ -51,6 +51,9 @@ export class Camera {
     this.vx = this.vz = 0;
   }
 
+  /** Ist die Kamera gerade von selbst unterwegs? */
+  get fliegt(): boolean { return !!this.target; }
+
   cancelFlight(): void {
     this.target = null;
   }
