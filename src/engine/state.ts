@@ -88,8 +88,9 @@ export function newGame(seed = Date.now() % 2147483647, start?: StartKind): Game
     }
     // Geführter Anfang: ein freies Schiff, kein Auftrag, die Oberfläche geht nach und nach an (guide.ts, fuehrung.ts)
     if (start === 'zhin') {
-      for (const s of state.ships) s.home = '';
-      state.guide = { open: [], gehoert: [], werte: {} };
+      // steht frei zwischen den Stationen, damit man es sieht und gut antippen kann
+      for (const s of state.ships) Object.assign(s, { home: '', x: -5, z: -22 });
+      state.guide = { open: [], werte: {} };
     }
     // Marktbericht der Familie: letzter bekannter Stand aller Stationen im Heimatsektor
     initIntel(state, st.sector);

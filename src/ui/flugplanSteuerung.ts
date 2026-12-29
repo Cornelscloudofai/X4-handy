@@ -125,6 +125,7 @@ export function flugplanKlick(a: string, d: DOMStringMap): boolean {
       if (!r.ok) { c.toast(r.msg, 'warn'); break; }
       c.sfx.launch();
       const p = { ...fp };
+      if (fp.ware && fp.auftrag == null && !fp.ladung) (ui.fpLetzt ??= {})[s.id] = { ware: fp.ware, von: fp.von, nach: [...fp.nach] };
       schliesseFlugplan(false);
       if (nachStart.length) for (const f of nachStart) f(s, p);
       break;

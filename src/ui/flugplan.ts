@@ -6,7 +6,7 @@ import { SHIP_MAP } from '../data/ships';
 import { UNTRADED_WARES, WARES } from '../data/wares';
 import type { Flugplan } from '../engine/actions';
 import { buildMissing, hasDockFor } from '../engine/economy';
-import { abnehmer, auftragVon, ausblick, besterWeg, felder, geschaefte, istEigen, minenKaeufer, ortPlatz, ortZiel, quellen, rechne, rechneMiner, zielOrt, type Fahrt, type Geschaeft, type Ort, type Rechnung, type Stelle } from '../engine/fahrt';
+import { abnehmer, auftragVon, ausblick, besterWeg, felder, fuellung, geschaefte, istEigen, minenKaeufer, ortPlatz, ortZiel, quellen, rechne, rechneMiner, zielOrt, type Fahrt, type Geschaeft, type Ort, type Rechnung, type Stelle } from '../engine/fahrt';
 import { expectedCargo } from '../engine/fleet';
 import { knownSectors, stationById } from '../engine/logistics';
 import type { GameState, Ship } from '../engine/types';
@@ -15,6 +15,7 @@ import { esc } from './dom';
 import { fmtCr, fmtDur, fmtInt } from './format';
 import { icon } from './icons';
 import { der, gross, kurz, vom, zum } from './orte';
+import { wenFragen } from './fuehrung';
 import { offen } from '../engine/guide';
 import type { UIState } from './uistate';
 import { wareIcon } from './wareIcons';
@@ -64,10 +65,13 @@ const schlaegtVor = (state: GameState): boolean => offen(state, 'vorschlag');
 
 // ---------- Öffnen und Ergänzen ----------
 
+/** Im zweiten Kapitel stellt man selbst von „einmal“ auf „immer wieder“ um */
+const lerntOft = (state: GameState): boolean => !!state.guide && state.story.id === 'z-immer' && !state.ships.some((s) => s.route);
+
 export function neuerFlugplan(state: GameState, ui: UIState, shipId: string, vor: Partial<FlugplanUI> = {}): FlugplanUI | null {
   const s = state.ships.find((x) => x.id === shipId);
   if (!s || !kannFlugplan(s)) return null;
-  const fp: FlugplanUI = { ship: s.id, ware: null, von: null, nach: [], oft: ui.fpOft ?? offen(state, 'oft'), pct: 10, low: 'pause', ...vor };
+  const fp: FlugplanUI = { ship: s.id, ware: null, von: null, nach: [], oft: ui.fpOft ?? (offen(state, 'oft') && !lerntOft(state)), pct: 10, low: 'pause', ...vor };
   if (istMiner(s)) {
     const o = s.sectorOrder;
     if (o) { fp.ware = o.ware; fp.feld = o.sector; fp.nach = o.to ? [o.to] : []; }
@@ -81,6 +85,8 @@ export function neuerFlugplan(state: GameState, ui: UIState, shipId: string, vor
     const r = s.route;
     Object.assign(fp, { ware: r.ware, von: zielOrt(r.from), nach: [r.to, ...(r.alt ?? [])].map(zielOrt), oft: true, pct: Math.round((r.minMargin ?? 0) * 100), low: r.onLow ?? 'pause' });
   }
+  // Einmalige Fahrt ist vorbei: Der letzte Plan steht wieder da, meistens will man ihn nur leicht ändern
+  else if (leer && ui.fpLetzt?.[s.id]) Object.assign(fp, ui.fpLetzt[s.id], { nach: [...ui.fpLetzt[s.id].nach] });
   ergaenze(state, fp);
   return fp;
 }
@@ -147,11 +153,18 @@ export function tippOrt(state: GameState, ui: UIState, fp: FlugplanUI, ort: stri
   return true;
 }
 
-const fahrtVon = (fp: FlugplanUI): Fahrt => ({ ware: fp.ware!, von: fp.von, nach: fp.nach, auftrag: fp.auftrag, ladung: fp.ladung, menge: fp.oft ? undefined : fp.menge });
+const fahrtVon = (fp: FlugplanUI): Fahrt => ({ ware: fp.ware!, von: fp.von, nach: fp.nach, auftrag: fp.auftrag, ladung: fp.ladung, menge: fp.oft ? undefined : fp.menge, oft: fp.oft });
 export const planVon = (fp: FlugplanUI): Flugplan => ({ ware: fp.ware!, von: fp.von ? ortZiel(fp.von) : null, nach: fp.nach.map(ortZiel), oft: fp.oft, pct: fp.pct, low: fp.low, menge: fp.menge, auftrag: fp.auftrag, ladung: fp.ladung });
 export function rechnungVon(state: GameState, fp: FlugplanUI): Rechnung | null {
   const s = flugplanShip(state, fp);
   return s && fp.ware && !istMiner(s) && fp.nach.length && (fp.von || fp.ladung) ? rechne(state, s, fahrtVon(fp)) : null;
+}
+
+/** Bliebe von einer „immer wieder“-Strecke schon jetzt weniger übrig als verlangt? Dann stünde das Schiff gleich wieder */
+export function gleichPause(fp: FlugplanUI, r: Rechnung | null): number | null {
+  if (!fp.oft || !r || r.kosten <= 0 || istEigen(r.ziel) || fp.nach.some(istEigen)) return null;
+  const p = Math.floor((r.gewinn / r.kosten) * 100);
+  return p < fp.pct ? p : null;
 }
 
 // ---------- Der Satz ----------
@@ -185,8 +198,10 @@ export const wartet = (state: GameState, s: Ship): boolean => kannFlugplan(s) &&
 export function pausenGrund(state: GameState, s: Ship): string | null {
   if (s.mode !== 'route' || !s.route || s.job || !s.routeNote?.startsWith('Route pausiert')) return null;
   const m = s.routeNote.match(/Gewinn (-?\d+) %/);
-  const ziel = der(state, zielOrt(s.route.to), s.sector);
-  return `Macht Pause: Mit ${WARES[s.route.ware].name} bleibt gerade ${m && Number(m[1]) <= 0 ? 'nichts' : `kaum etwas (${m?.[1] ?? '?'} %)`} übrig, weil ${ziel} genug hat.`;
+  const p = m ? Number(m[1]) : 0, ware = WARES[s.route.ware].name, von = zielOrt(s.route.from), nach = zielOrt(s.route.to);
+  // Zwei Gründe gibt es: Der Käufer hat genug, oder der Verkäufer hat kaum noch etwas und verlangt mehr
+  const teuer = !istEigen(von) && !istEigen(nach) && fuellung(state, nach, s.route.ware) < 0.5 && fuellung(state, von, s.route.ware) < 0.5;
+  return `Macht Pause, weil gerade ${p <= 0 ? 'nichts' : `kaum etwas (${p} %)`} übrig bleibt. ${teuer ? `${gross(der(state, von, s.sector))} verlangt zu viel für ${ware}.` : `${gross(der(state, nach, s.sector))} hat genug ${ware}.`}`;
 }
 
 function wort(k: string, text: string | null, leer: string, jetzt: boolean, art = ''): string {
@@ -215,9 +230,9 @@ function satz(state: GameState, fp: FlugplanUI, s: Ship): string {
 
 let merk: { t: number; key: string; list: Geschaeft[] } = { t: 0, key: '', list: [] };
 /** Gute Geschäfte für dieses Schiff, höchstens alle 3 Sekunden neu gerechnet */
-export function geschaefteFuer(state: GameState, s: Ship): Geschaeft[] {
-  const now = performance.now(), key = s.id + ':' + state.seed + ':' + Math.round(state.credits / 5000);
-  if (merk.key !== key || now - merk.t > 3000) merk = { t: now, key, list: geschaefte(state, s) };
+export function geschaefteFuer(state: GameState, s: Ship, oft = offen(state, 'oft')): Geschaeft[] {
+  const now = performance.now(), key = s.id + ':' + state.seed + ':' + oft + ':' + Math.round(state.credits / 5000);
+  if (merk.key !== key || now - merk.t > 3000) merk = { t: now, key, list: geschaefte(state, s, oft) };
   return merk.list;
 }
 
@@ -232,6 +247,9 @@ function kachel(ware: string, unten: string, data: Record<string, string>, cls =
   return `<button class="fk ${cls}" data-key="${esc(ware)}${data.st ?? ''}" ${act('fp-ware', { ware, ...data })}><i style="color:${WARES[ware].color}">${wareIcon(ware, 26)}</i><span>${esc(WARES[ware].name)}</span>${unten}</button>`;
 }
 
+/** Fliegt ein anderes eigenes Schiff diese Ware schon dauerhaft? Zwei auf derselben Strecke füllen das Lager doppelt so schnell */
+export const fliegtSchon = (state: GameState, s: Ship, ware: string): boolean => state.ships.some((x) => x.id !== s.id && (x.route?.ware === ware || (x.sectorOrder?.kind === 'trade' && x.sectorOrder.ware === ware)));
+
 function warenWahl(state: GameState, fp: FlugplanUI, s: Ship): string {
   if (istMiner(s)) {
     const best = [...new Map(felder(state, s).filter((f) => f.frei).map((f) => [f.sector + f.ware, f])).values()]
@@ -239,12 +257,12 @@ function warenWahl(state: GameState, fp: FlugplanUI, s: Ship): string {
     if (!best.length) return '<p class="fp-hilf">Hier gibt es kein Feld, das dieses Schiff abbauen darf.</p>';
     return `<p class="fp-hilf">Tippe auf der Karte ein Feld an oder such dir hier etwas aus.</p><div class="fp-waren">${best.map(({ f, r }) => kachel(f.ware, `<b>${r ? plus(r.erloes) : 'kein Käufer'}</b>${r ? `<small>je Ladung, ${fmtDur(r.sek)}</small>` : ''}`, { feld: f.sector })).join('')}</div>`;
   }
-  const list = geschaefteFuer(state, s), brauch = offen(state, 'stationen') ? gebraucht(state, s) : [];
+  const list = geschaefteFuer(state, s, fp.oft), brauch = offen(state, 'stationen') ? gebraucht(state, s) : [];
   const c = SHIP_MAP[s.cls];
   const rest = fp.alle ? Object.values(WARES).filter((w) => w.storage === c.storage && !UNTRADED_WARES.has(w.id) && !list.some((g) => g.ware === w.id)).sort((a, b) => a.name.localeCompare(b.name, 'de')) : [];
   const kacheln = [
     ...brauch.map((b) => kachel(b.ware, `<b class="b">${fmtInt(b.n)} fehlen</b><small>für ${esc(b.name)}</small>`, { st: b.st }, 'bau')),
-    ...list.map((g) => kachel(g.ware, `<b>${plus(g.r.gewinn)}</b><small>in ${fmtDur(g.r.sek)}</small>`, {})),
+    ...list.map((g) => kachel(g.ware, `<b>${plus(g.r.gewinn)}</b><small>${fliegtSchon(state, s, g.ware) ? 'fliegt schon ein Schiff' : `in ${fmtDur(g.r.sek)}`}</small>`, {})),
     ...rest.map((w) => kachel(w.id, '<small>gerade kein Gewinn</small>', {}, 'aus')),
   ];
   const mehr = !fp.alle && offen(state, 'handel') ? `<button class="fk mehr" data-key="alle" ${act('fp-alle')}>${icon('plus', 20)}<span>Alle Waren</span></button>` : '';
@@ -252,6 +270,8 @@ function warenWahl(state: GameState, fp: FlugplanUI, s: Ship): string {
 }
 
 function grenzText(state: GameState, fp: FlugplanUI, s: Ship, r: Rechnung): string {
+  const p = gleichPause(fp, r);
+  if (p != null && r.gewinn >= 0) return `<span class="warnt">Das sind nur ${p} % Gewinn. Das Schiff würde gleich Pause machen, bis sich die Preise erholt haben.</span>`;
   if (!r.grenze) return '';
   const q = `${fmtInt(r.n)} von ${fmtInt(r.passt)} Stück`;
   if (r.grenze === 'geld') return `Dein Geld reicht für ${q}. Der Rest vom Laderaum bleibt leer.`;
@@ -348,7 +368,7 @@ export function flugplanHtml(state: GameState, ui: UIState, rat = false): string
   const los = !fp.wahl && fp.ware && (miner || fp.nach.length || fp.von || fp.ladung) ? `<div class="fp-fuss">${hatPlan && offen(state, 'mehr') ? `<button class="fp-halten" ${act('fp-halt')}>Anhalten</button>` : ''}<button class="fp-los" ${fertig || (fp.oft && fp.von && fp.nach.length) ? '' : 'disabled'} ${act('fp-los')}>${c?.status === 'offer' ? 'Annehmen und losfliegen' : s.cargo && !fp.ladung ? 'Danach so weiterfliegen' : 'Losfliegen'}</button></div>` : '';
   return `<section class="fp" data-key="${s.id}" aria-label="Flugplan">
     <header class="fp-kopf">${url ? `<img src="${url}" alt="">` : ''}${planSchiffe(state, fp.ladung ? null : fp.ware, miner).length > 1 && !fp.ladung ? `<button class="fp-name" ${act('fp-schiff')} aria-expanded="${!!fp.wahl}"><small>Flugplan</small>${esc(s.name)}${icon('down', 16)}</button>` : `<span class="fp-name"><small>Flugplan</small>${esc(s.name)}</span>`}
-      ${rat ? `<button class="fp-rat" ${act('fp-rat')}>Vesh fragen</button>` : ''}<button class="fp-stil" ${act('fp-stil')} aria-label="Anderes Aussehen: ${stil === 'klar' ? 'alter Bordrechner' : 'klare Anzeige'}">${icon('terminal', 19)}</button><button class="fp-zu" ${act('fp-zu')} aria-label="Schließen">${icon('close', 20)}</button></header>
+      ${rat ? `<button class="fp-rat" ${act('fp-rat')}>${esc(wenFragen(state))} fragen</button>` : ''}<button class="fp-stil" ${act('fp-stil')} aria-label="Anderes Aussehen: ${stil === 'klar' ? 'alter Bordrechner' : 'klare Anzeige'}">${icon('terminal', 19)}</button><button class="fp-zu" ${act('fp-zu')} aria-label="Schließen">${icon('close', 20)}</button></header>
     ${c ? `<p class="fp-hilf">Lieferauftrag: ${esc(gross(der(state, c.market ?? c.sector, s.sector)))} braucht ${fmtInt(c.amount - c.delivered)} ${esc(WARES[c.ware].name)} und zahlt ${cr(c.reward / c.amount)} je Stück.${plan && hatPlan ? ' Danach geht es mit dem bisherigen Plan weiter.' : ''}</p>` : ''}
     <p class="fp-satz">${satz(state, fp, s)}</p>
     <div class="fp-mitte">${mitte}</div>

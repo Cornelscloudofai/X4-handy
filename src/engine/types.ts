@@ -587,8 +587,10 @@ export interface GameState {
   /** Einstieg: geführte erste Schritte (gesehene Hinweise, ausgeblendet) */
   /** coachOff: Kapitelführung aus; userOff: vom Spieler ausgeblendet (dann auch keine Tipps) */
   help?: { coachOff?: boolean; userOff?: boolean; seen?: string[] };
-  /** Geführter Anfang: welche Bereiche schon offen sind und welche Gespräche liefen. Fehlt das Feld, ist alles offen */
-  guide?: { open: string[]; gehoert: string[]; /** Merker der Aufgaben (z. B. höchster Gewinn je Fahrt) */ werte?: Record<string, number> };
+  /** Funkgespräche: Kennungen der schon gehörten Schritte */
+  funk?: string[];
+  /** Geführter Anfang: welche Teile der Oberfläche schon eingeschaltet sind. Fehlt das Feld, ist alles offen */
+  guide?: { open: string[]; /** Merker der Aufgaben (z. B. höchster Gewinn je Fahrt) */ werte?: Record<string, number> };
   totals: { produced: Record<string, number>; sold: number; bought: number; mined: Record<string, number>; delivered: number; shipsBuilt?: number; shipsSold?: number; shipsBuiltL?: number; buildOwn?: Record<string, number>; couriers?: number; /** Von eigenen Schiffen an Märkte verkaufte Stück je „Markt:Ware“ */ lieferung?: Record<string, number>; /** Zahl der verkauften Ladungen eigener Schiffe und was dabei zusammen übrig blieb */ fahrten?: number; gewinn?: number };
   log: LogEntry[];
   /** Verlaufsdaten der letzten 24 Spielstunden */

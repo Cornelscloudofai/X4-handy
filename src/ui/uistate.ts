@@ -18,7 +18,7 @@ export type Modal =
   | { type: 'confirm'; title: string; text: string; action: string; args: Record<string, string>; danger?: boolean; label: string }
   | { type: 'rename'; station: string }
   | { type: 'offline'; seconds: number; credits: number; produced: Record<string, number>; modules: number }
-  | { type: 'welcome'; /** 0 Geschichte, 1 Kernelemente, 2 Schiffswahl */ step?: number }
+  | { type: 'welcome'; /** 0 Geschichte vor dem Prolog, 2 Wahl des Anfangs */ step?: number }
   | { type: 'help'; topic?: string }
   | { type: 'wareIcons' }
   | { type: 'shipArt' }
@@ -108,6 +108,10 @@ export interface UIState {
   /** Offener Flugplan (flugplan.ts) und zuletzt gewähltes „immer wieder“/„einmal“ */
   fp?: import('./flugplan').FlugplanUI | null;
   fpOft?: boolean;
+  /** Zuletzt losgeschickter Plan je Schiff: Beim nächsten Öffnen steht er wieder da */
+  fpLetzt?: Record<string, { ware: string; von: string | null; nach: string[] }>;
+  /** Geführter Anfang: gerade eingeschaltete Teile (ihr Feld in der Leiste leuchtet) */
+  neuAn?: string[];
   panel: Panel | null;
   modal: Modal | null;
   paused: boolean;

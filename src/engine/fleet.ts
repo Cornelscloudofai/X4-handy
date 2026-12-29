@@ -933,6 +933,9 @@ function roomFor(state: GameState, to: TradeEndpoint, ware: string, own: boolean
   return marketRoom(state, marketKey(to), ware) + (c ? Math.max(0, c.amount - c.delivered - inTransitForContract(state, c.id)) : 0);
 }
 
+/** Was ein Markt dem Spieler wirklich zahlt: Preis mit Sonderangebot und Aufschlag für gute Beziehungen (wie beim Verkauf) */
+const sellPrice = (state: GameState, key: string, ware: string): number => effectivePrice(state, key, ware, 'demand') * (1 + relationBonus(state, key));
+
 /**
  * Ziel einer Route: Bei mehreren Abnehmern der, der gerade am besten zahlt (mit Gelegenheit) und noch Platz hat.
  * Eigene Stationen als Ziel haben immer Vorrang vor Märkten in der Liste.
@@ -942,7 +945,7 @@ export function routeTarget(state: GameState, r: RouteOrder, minRoom = 1): { to:
   for (const to of [r.to, ...(r.alt ?? [])]) {
     const room = roomFor(state, to, r.ware, r.from.kind === 'station');
     if (room < minRoom) continue;
-    const price = to.kind === 'station' ? Infinity : effectivePrice(state, marketKey(to), r.ware, 'demand');
+    const price = to.kind === 'station' ? Infinity : sellPrice(state, marketKey(to), r.ware);
     if (!best || price > best.price) best = { to, room, price };
   }
   return best;
@@ -952,7 +955,7 @@ export function routeTarget(state: GameState, r: RouteOrder, minRoom = 1): { to:
 export function routeMargin(state: GameState, r: RouteOrder): number | null {
   if (r.from.kind !== 'market' || r.to.kind !== 'market') return null;
   const buy = effectivePrice(state, marketKey(r.from), r.ware, 'supply');
-  const t = routeTarget(state, r) ?? { price: effectivePrice(state, marketKey(r.to), r.ware, 'demand') };
+  const t = routeTarget(state, r) ?? { price: sellPrice(state, marketKey(r.to), r.ware) };
   return buy > 0 ? (t.price - buy) / buy : null;
 }
 

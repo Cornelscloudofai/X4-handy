@@ -377,7 +377,7 @@ const soldSince = (s: GameState) => s.totals.sold - (s.story.base.sold ?? 0);
 
 /** Einstiegskapitel je Spielstart – danach geht es mit der gemeinsamen Kampagne weiter */
 export const INTRO: Record<StartKind, StoryMission[]> = {
-  // Geführter Anfang mit Vesh und Nim: Die Gespräche und Handgriffe dazu stehen in src/data/fuehrung.ts
+  // Geführter Anfang mit Vesh und Nim: Die Gespräche und Handgriffe dazu stehen in src/ui/fuehrung.ts
   zhin: [
     {
       id: 'z-erste',

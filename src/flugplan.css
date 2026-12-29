@@ -59,6 +59,7 @@ body.plan-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring) { display
 .fp-mitte { margin-top: 10px; display: grid; gap: 10px; }
 .fp-hilf { color: var(--t-leise); }
 .fp-hilf b { color: var(--t-hell); }
+.fp-hilf .warnt { color: var(--t-verkauf); }
 .fp-hilf .k { color: var(--t-kauf); }
 .fp-hilf .v { color: var(--t-verk); }
 
@@ -191,6 +192,7 @@ body[data-terminal='bord'] .sl-linien .weg { stroke-dasharray: 5 6; stroke-width
 /* ---------- Flotte, Schiffsblatt und Handel ---------- */
 .ship-row .sr-name { min-width: 0; padding: 0; background: none; border: 0; text-align: left; color: inherit; font: inherit; }
 .ship-row.wartet { box-shadow: inset 3px 0 0 var(--teal); }
+.ship-row.pause { box-shadow: inset 3px 0 0 var(--t-verkauf, #ffb347); }
 .infoline .il-plan { flex: none; padding: 0 12px; }
 .plan-karte { padding: 14px; background: linear-gradient(180deg, rgba(20, 46, 62, 0.75), rgba(12, 28, 41, 0.75)); border-top: 1px solid rgba(190, 235, 235, 0.4); }
 .plan-karte p { margin: 0 0 8px; }
@@ -230,3 +232,53 @@ body[data-terminal='bord'] .sl-linien .weg { stroke-dasharray: 5 6; stroke-width
 .kt-produkt small { font-size: 13.5px; color: var(--text-2); }
 .kt.steht .kt-produkt { opacity: 0.65; }
 body[data-terminal='bord'] .fp-fuss { margin: 10px -20px calc(-1 * (var(--safe-bottom) + 18px)); padding: 10px 20px calc(var(--safe-bottom) + 16px); bottom: calc(-1 * (var(--safe-bottom) + 18px)); }
+
+/* ---------- Funk: wer spricht, was gesagt wird ---------- */
+#funk { position: absolute; left: 0; right: 0; top: calc(var(--safe-top) + 58px); z-index: 46; display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
+#funk[hidden], #funkwahl[hidden], #funkring[hidden] { display: none; }
+.fu { pointer-events: auto; position: relative; width: 100%; max-width: 580px; min-height: 64px; padding: 9px 14px 12px; text-align: left; color: var(--t-hell); background: var(--t-grund);
+  border: 0; border-left: 2px solid var(--f); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  font: 500 calc(16.5px * var(--t-groesse)) / 1.4 var(--t-text); animation: fu-da 0.28s cubic-bezier(0.2, 0.9, 0.25, 1); }
+@keyframes fu-da { from { transform: translateY(-10px); opacity: 0; } }
+.fu-kopf { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; color: var(--f); }
+.fu b { font: 600 calc(14.5px * var(--t-groesse)) / 1.2 var(--t-schrift); }
+.fu-text { display: block; text-wrap: pretty; padding-right: 14px; }
+.fu.bitte { border-left-color: var(--t-kauf); }
+.fu-welle { display: inline-flex; align-items: center; gap: 2px; height: 12px; }
+.fu-welle s { width: 2px; height: 4px; background: var(--f); text-decoration: none; }
+.fu.rede .fu-welle s { animation: fu-welle 0.42s ease-in-out 6 alternate; }
+.fu-welle s:nth-child(2) { height: 9px; animation-delay: 0.1s !important; }
+.fu-welle s:nth-child(3) { height: 6px; animation-delay: 0.19s !important; }
+.fu-welle s:nth-child(4) { height: 3px; animation-delay: 0.04s !important; }
+@keyframes fu-welle { to { height: 12px; } }
+.fu-weiter { position: absolute; right: 12px; bottom: 11px; width: 0; height: 0; border: 6px solid transparent; border-top: 8px solid var(--f); border-bottom: 0; animation: fu-weiter 0.9s ease-in-out infinite alternate; }
+@keyframes fu-weiter { to { transform: translateY(4px); opacity: 0.45; } }
+.fu.klein { width: auto; min-height: 40px; margin-right: auto; padding: 0 14px 0 12px; display: flex; align-items: center; gap: 8px; color: var(--f); }
+#funkwahl { position: absolute; left: 0; right: 0; bottom: calc(var(--bottom-stack, 90px) + 10px); z-index: 52; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; zoom: var(--hud); }
+#funkwahl button { pointer-events: auto; width: 100%; max-width: 560px; min-height: 52px; padding: 10px 16px; text-align: left; color: var(--t-hell); background: var(--t-grund); border: 1px solid var(--t-linie-2); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  font: 500 calc(16.5px * var(--t-groesse)) / 1.3 var(--t-text); animation: fp-auf 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+#funkwahl button:nth-child(2) { animation-delay: 0.07s; }
+#funkwahl button:active { background: var(--t-taste); color: var(--t-taste-text); }
+body.funk-wahl-an :is(#objective, #card) { visibility: hidden; }
+#funkring { position: fixed; left: 0; top: 0; z-index: 61; pointer-events: none; border: 2px solid var(--t-kauf); animation: funkring 1.3s ease-in-out infinite; }
+#funkring.rund { border-radius: 50%; }
+@keyframes funkring { 0%, 100% { box-shadow: 0 0 0 0 rgba(75, 229, 203, 0.45); } 50% { box-shadow: 0 0 0 9px rgba(75, 229, 203, 0.04); } }
+body[data-terminal='bord'] :is(.fu, #funkwahl button) { border-radius: 8px; text-shadow: 0 0 6px rgba(120, 255, 150, 0.4); }
+body[data-terminal='bord'] .fu { border: 1px solid var(--t-linie-2); border-left: 4px solid var(--f); }
+.calm :is(.fu, #funkwahl button, #funkring, .fu-welle s, .fu-weiter) { animation: none; }
+/* Blätter und Werkzeuge rücken nach unten, solange jemand spricht */
+#panel { top: calc(var(--safe-top) + 58px + var(--funk-h, 0px)); }
+#hud .tool-row { margin-top: var(--funk-h, 0px); transition: margin-top 0.2s; }
+body.banner-on #funk { visibility: hidden; }
+
+/* Leiste: noch dunkle und gerade eingeschaltete Felder */
+#nav button.zu { color: rgba(150, 180, 190, 0.26); }
+#nav button.zu span { opacity: 0.5; }
+#nav button.zu .badge { display: none; }
+#nav button.neu { color: #fff; animation: feld-an 1.1s ease-in-out 5 alternate; }
+@keyframes feld-an { from { filter: drop-shadow(0 0 0 rgba(75, 229, 203, 0)); } to { filter: drop-shadow(0 0 9px rgba(75, 229, 203, 0.95)); } }
+
+/* Wahl des Anfangs */
+.start-card.wl-haupt { width: 100%; }
+.start-pick.klein { grid-template-columns: 1fr 1fr; }
+.start-pick.klein .start-card { min-height: 0; }

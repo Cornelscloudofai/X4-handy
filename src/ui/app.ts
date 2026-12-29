@@ -50,6 +50,9 @@ import { openFeedback } from './feedback';
 import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstStep } from './intro';
 import { initFullscreen, toggleFullscreen } from './fullscreen';
 import { playScene, sceneActive, sceneShot, warmScene } from './scene';
+import { oeffneAlles, offen } from '../engine/guide';
+import { uhrSteht } from './fuehrung';
+import { FELD, funkKlick, funkSchiff, initGespraech, nochZu, ratImPlan, richteFunk, zeichneFunk } from './gespraech';
 import { afterProlog, sceneFor } from '../data/scenes';
 import { tale, type TaleCtx, type TaleId } from '../data/tales';
 import { coreBoxes, moduleShape, placedModules, tubeCurve } from '../render/stationLayout';
@@ -186,6 +189,7 @@ export function start(): void {
   cmdLayer.id = 'cmd';
   $('app').appendChild(cmdLayer);
   initFlugplan({ state: () => state, ui, cam, refresh, toast, hudScale, sfx }, $('app'));
+  initGespraech({ state: () => state, ui, cam, refresh, save: requestSave, hudScale, sfx: { funk: sfx.voice } }, $('app'));
   document.addEventListener('click', onClick);
   initZoomControl();
   // Hinweis-Rahmen folgt dem Ziel beim Scrollen
@@ -359,7 +363,7 @@ function frame(now: number): void {
   // Stationsbrummen: je näher herangezoomt, desto deutlicher
   const nearV = ui.view === 'sector' ? Math.max(0, Math.min(1, (cam.zoom / (cam.fitZoom || 1) - 3) / 10)) : 0;
   if (Math.abs(nearV - lastNear) > 0.03) { lastNear = nearV; setNear(nearV); }
-  if (!ui.paused && !(ui.modal && (ui.modal.type === 'welcome' || ui.modal.type === 'offline')) && !sceneActive()) step(state, dt * state.speed);
+  if (!ui.paused && !(ui.modal && (ui.modal.type === 'welcome' || ui.modal.type === 'offline')) && !sceneActive() && !uhrSteht(state)) step(state, dt * state.speed);
   runTales();
   cinePos = cineTick(dt);
   followShip();
@@ -386,6 +390,7 @@ function frame(now: number): void {
   }
   placeOrb();
   richteAus();
+  richteFunk();
   screenFx.enabled = !ui.reducedMotion;
   screenFx.draw(ctx, dt);
   tickCredits(dt);
@@ -777,7 +782,8 @@ function renderUI(): void {
   document.documentElement.style.setProperty('--bottom-stack', (ui.modal ? 96 : $('bottom').offsetHeight) + 'px');
   document.documentElement.classList.toggle('calm', ui.reducedMotion);
   renderCoach(state, ui);
-  zeichneFlugplan();
+  zeichneFunk();
+  zeichneFlugplan(ratImPlan());
   drawPortraits();
 }
 
@@ -956,9 +962,36 @@ function playProlog(fresh: boolean, resume = false): void {
   warmScene(afterProlog({ kills: 0 }));
 }
 
-/** „Elf Wochen später“ beim ersten Start, danach geht es zu den Kernelementen und zur Schiffswahl */
+/** „Elf Wochen später“ beim ersten Start, danach fängt der geführte Anfang an. Wer schon Spielstände hat, wählt vorher */
 function prologScene(facts: PrologFacts): void {
-  playScene(afterProlog(facts), () => { setPrologEnd({ facts, seen: true }); ui.modal = { type: 'welcome', step: 1 }; refresh(); }, undefined, false);
+  playScene(afterProlog(facts), () => { setPrologEnd({ facts, seen: true }); if (ui.slots?.length || ui.restoreHint) { ui.modal = { type: 'welcome', step: 2 }; refresh(); } else starteSpiel('zhin'); }, undefined, false);
+}
+
+/** Neues Spiel: „zhin“ mit Vesh und Nim (geführt), „trading“ und „mining“ ohne Einführung */
+function starteSpiel(kind?: string): void {
+  // Startfreigabe: kurzer Lichtblitz mit Schriftzug, darunter beginnt das Spiel
+  const fx = document.createElement('div');
+  fx.className = 'launch-fx';
+  fx.innerHTML = `<b><small>Familie Zhin</small>${kind === 'zhin' ? `${readPrologEnd()?.facts.karrak === false ? 'Ollo' : 'Vesh'} ist am Funk` : kind === 'trading' ? 'Handelslizenz erteilt' : 'Schürflizenz erteilt'}</b>`;
+  document.body.appendChild(fx);
+  setTimeout(() => fx.remove(), 1700);
+  sfx.launch();
+  clearLocal();
+  ui.fresh = false;
+  ui.restoreHint = null;
+  if (!ui.slot) { const names = (ui.slots ?? []).map((q) => q.name); ui.slot = { id: SL.newId(), name: SL.nextName(names), created: Date.now() }; }
+  SL.writeIdent(localStorage, ui.slot);
+  lastPark = 0;
+  state = newGame(undefined, kind === 'trading' || kind === 'mining' ? kind : 'zhin');
+  { const e = readPrologEnd(); if (e) { state.prolog = e.facts; setPrologEnd(null); } }
+  ui.panel = null;
+  ui.selection = null;
+  ui.sector = 'zhin';
+  ui.view = 'sector';
+  ui.modal = null;
+  fitSector();
+  save();
+  refresh();
 }
 
 /** Aufgabe an einer Station annehmen: Minispiel, danach Lohn (Credits, Ruf mit Deckel, Modteile) */
@@ -982,6 +1015,10 @@ function playTask(sector: string, id: number): void {
 }
 
 function openPanel(type: PanelType, id?: string, tab?: string, stack = false): void {
+  // Geführter Anfang: Felder, die noch dunkel sind
+  const teil = FELD[type];
+  if (teil && !offen(state, teil)) { toast(nochZu(teil), 'info'); refresh(); return; }
+  ui.neuAn = undefined;
   const back = stack && ui.panel ? ui.panel : null;
   ui.panel = { type, id, tab, back } as Panel;
   ui.fp = null;
@@ -1003,6 +1040,7 @@ function onTap(sx: number, sy: number): void {
     return;
   }
   if (flugplanTipp(sx, sy)) return;
+  { const id = funkSchiff(sx, sy); if (id && oeffneFlugplan(id)) return; }
   if (ui.order) { orderTap(sx, sy); return; }
   if (ui.placing) {
     const [x, z] = cam.toWorld(sx, sy);
@@ -1022,6 +1060,8 @@ function onTap(sx: number, sy: number): void {
   ui.selection = sel;
   // Kampfschiff angetippt: es ist die Befehlsgruppe (Kugel daneben); leerer Raum hebt die Auswahl auf
   const ship = sel?.kind === 'ship' ? state.ships.find((x) => x.id === sel.id) : undefined;
+  // Bis es die Flotte gibt, führt ein Tipp auf das Schiff gleich zu seinem Flugplan
+  if (ship && !offen(state, 'flotte') && oeffneFlugplan(ship.id)) return;
   if (ship && SHIP_MAP[ship.cls].combat) setGroup([ship.id]);
   else if (!sel) setGroup([]);
   if (ui.panel) ui.panel = null;
@@ -1370,7 +1410,7 @@ function onClick(e: MouseEvent): void {
   else if (a.startsWith('open') || a === 'nav' || a.endsWith('modal')) sfx.open();
   else sfx.tap();
   const run = (): void => {
-    if (flugplanKlick(a, d)) return;
+    if (funkKlick(a, d) || flugplanKlick(a, d)) return;
     switch (a) {
       case 'undo': {
       const l = undo(state, (p) => { ui.plan = p; savePlan(); });
@@ -1386,8 +1426,8 @@ function onClick(e: MouseEvent): void {
       case 'help': ui.modal = { type: 'help', topic: d.topic || undefined }; refresh(); break;
       case 'prolog-start': case 'prolog-resume': playProlog(ui.modal?.type === 'welcome', d.act === 'prolog-resume'); break;
       case 'prolog-after': { const e = readPrologEnd(); if (e) prologScene(e.facts); break; }
-      case 'welcome-step': if (ui.modal?.type === 'welcome' && (ui.modal.step ?? 0) > 0) { ui.modal = { type: 'welcome', step: Math.max(1, Math.min(2, Number(d.step) || 0)) }; refresh(); } break;
-      case 'start-game': runConfirmed('start-game', { kind: d.kind ?? 'mining' }); break;
+      case 'start-game': runConfirmed('start-game', { kind: d.kind ?? 'zhin' }); break;
+      case 'alles-an': oeffneAlles(state); toast('Alles ist eingeschaltet. Die Gespräche und Aufgaben laufen weiter.', 'good'); refresh(); break;
       case 'coach-next': markCoachSeen(state, d.id!); if (d.id === 'finish') { state.help = { ...state.help, coachOff: true }; } refresh(); break;
       case 'coach-off': state.help = { ...state.help, coachOff: true, userOff: true }; toast('Hinweise ausgeblendet – im Menü unter „Erste Schritte zeigen“ wieder einschalten.', 'info'); refresh(); break;
       case 'coach-restart': state.help = { seen: [] }; ui.panel = null; ui.modal = null; toast('Hinweise sind wieder an.', 'good'); refresh(); break;
@@ -1568,6 +1608,7 @@ function onClick(e: MouseEvent): void {
           // „Sektor“ erneut antippen: Sektorenkarte auf/zu (mit offenem Fenster erst zurück zur Karte)
           if (ui.panel) ui.panel = null;
           else if (ui.view === 'galaxy') ui.view = 'sector';
+          else if (!offen(state, 'galaxie')) toast(nochZu('galaxie'), 'info');
           else { ui.view = 'galaxy'; ui.galaxySel = null; ui.placing = null; fitGalaxy(); requestAnimationFrame(fitGalaxy); }
           refresh();
         }
@@ -1713,6 +1754,7 @@ function onClick(e: MouseEvent): void {
         break;
       }
       case 'galaxy': {
+        if (ui.view !== 'galaxy' && !offen(state, 'galaxie')) { toast(nochZu('galaxie'), 'info'); break; }
         ui.panel = null;
         ui.placing = null;
         if (ui.view === 'galaxy') { ui.view = 'sector'; }
@@ -2289,32 +2331,7 @@ function onClick(e: MouseEvent): void {
         result(r);
         break;
       }
-      case 'start-game': {
-        // Startfreigabe: kurzer Lichtblitz mit Schriftzug, darunter beginnt das Spiel
-        const fx = document.createElement('div');
-        fx.className = 'launch-fx';
-        fx.innerHTML = `<b><small>Familie Zhin</small>${d.kind === 'trading' ? 'Handelslizenz erteilt' : 'Schürflizenz erteilt'}</b>`;
-        document.body.appendChild(fx);
-        setTimeout(() => fx.remove(), 1700);
-        sfx.launch();
-        clearLocal();
-        ui.fresh = false;
-        ui.restoreHint = null;
-        if (!ui.slot) { const names = (ui.slots ?? []).map((q) => q.name); ui.slot = { id: SL.newId(), name: SL.nextName(names), created: Date.now() }; }
-        SL.writeIdent(localStorage, ui.slot);
-        lastPark = 0;
-        state = newGame(undefined, d.kind === 'trading' ? 'trading' : 'mining');
-        { const e = readPrologEnd(); if (e) { state.prolog = e.facts; setPrologEnd(null); } }
-        ui.panel = null;
-        ui.selection = null;
-        ui.sector = 'zhin';
-        ui.view = 'sector';
-        ui.modal = null;
-        fitSector();
-        save();
-        refresh();
-        break;
-      }
+      case 'start-game': starteSpiel(args.kind); break;
       case 'slot-drop': void SL.dropSlot(args.id).then((ok) => { ui.slotNote = ok ? 'Spielstand gelöscht.' : 'Löschen hat nicht geklappt.'; return loadSlots(); }); refresh(); break;
       // nur wo der Browser keine Liste von Spielständen erlaubt
       case 'newgame': {

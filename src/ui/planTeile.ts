@@ -9,7 +9,7 @@ import { knows, seenPrice } from '../engine/intel';
 import { knownSectors } from '../engine/logistics';
 import type { GameState, Ship } from '../engine/types';
 import { esc } from './dom';
-import { geschaefteFuer, kannFlugplan, pausenGrund, planSatz, planSchiffe, wartet } from './flugplan';
+import { fliegtSchon, geschaefteFuer, kannFlugplan, pausenGrund, planSatz, planSchiffe, wartet } from './flugplan';
 import { fmtCr, fmtDur, fmtInt } from './format';
 import { kurz, vom, zum } from './orte';
 import { wareIcon } from './wareIcons';
@@ -50,7 +50,7 @@ export function geschaefteTeil(state: GameState): string {
   const list = geschaefteFuer(state, s).slice(0, 6);
   const rows = list.map((g) => `<button class="gs-zeile" data-key="g-${g.ware}" ${act('fp-auf', { id: s.id, ware: g.ware, von: g.von, nach: g.nach })}>
       <i style="color:${WARES[g.ware].color}">${wareIcon(g.ware, 28)}</i>
-      <span><b>${esc(WARES[g.ware].name)}</b><small>${esc(vom(state, g.von, s.sector))} ${esc(zum(state, g.nach, s.sector))}</small></span>
+      <span><b>${esc(WARES[g.ware].name)}</b><small>${esc(vom(state, g.von, s.sector))} ${esc(zum(state, g.nach, s.sector))}${fliegtSchon(state, s, g.ware) ? '. Fliegt schon ein Schiff' : ''}</small></span>
       <em>${fmtCr(g.r.gewinn)}<small>in ${fmtDur(g.r.sek)}</small></em></button>`).join('');
   return `<div class="section"><h3>Lohnt sich gerade</h3>${rows ? `<div class="gs">${rows}</div><p class="small muted" style="margin:8px 0 0">Gerechnet für ${esc(s.name)} und dein Geld. Je öfter alle dasselbe liefern, desto weniger zahlen die Käufer dafür.</p>` : '<div class="box empty">Gerade ist mit nichts Gewinn zu machen. Schau in ein paar Minuten wieder nach.</div>'}</div>`;
 }
@@ -75,7 +75,7 @@ export function ketteHtml(state: GameState, key: string, ware: string): string {
     const f = Math.min(1, t.hat / (t.braucht * 4)), leer = t.hat < t.braucht;
     const inhalt = `<i style="color:${WARES[t.ware].color}">${wareIcon(t.ware, 24)}</i><span>${esc(WARES[t.ware].name)}</span><u><s style="width:${Math.round(f * 100)}%"></s></u><small>${leer ? `fehlt, zahlt ${fmtInt(seenPrice(state, key, t.ware) ?? 0)} Cr` : `${fmtInt(t.hat)} da`}</small>`;
     return schiff && SHIP_MAP[schiff.cls].storage === WARES[t.ware].storage
-      ? `<button class="kt-zutat ${leer ? 'leer' : ''}" data-key="${t.ware}" ${act('fp-auf', { ware: t.ware, nach: key })}>${inhalt}</button>`
+      ? `<button class="kt-zutat ${leer ? 'leer' : ''}" data-key="${t.ware}" ${act('fp-auf', { ware: t.ware, nach: key, einmal: 1 })}>${inhalt}</button>`
       : `<div class="kt-zutat ${leer ? 'leer' : ''}" data-key="${t.ware}">${inhalt}</div>`;
   };
   const satz = fehlt.length ? `Steht still: ${fehlt.map((t) => esc(WARES[t.ware].name)).join(' und ')} ${fehlt.length > 1 ? 'fehlen' : 'fehlt'}.` : 'Läuft.';

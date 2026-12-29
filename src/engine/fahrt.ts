@@ -55,6 +55,8 @@ export interface Fahrt {
   /** Die Ware liegt schon im Laderaum */
   ladung?: boolean;
   menge?: number;
+  /** „immer wieder“: lässt dem Verkäufer ein Fünftel im Lager und hält mehr Geld zurück (wie routeJob) */
+  oft?: boolean;
 }
 
 export interface Rechnung {
@@ -71,7 +73,7 @@ export interface Rechnung {
   ziel: Ort;
 }
 
-const fuellung = (state: GameState, key: string, ware: string): number => (seenStock(state, key, ware) ?? 0) / Math.max(1, state.markets[key]?.[ware]?.cap ?? 1);
+export const fuellung = (state: GameState, key: string, ware: string): number => (seenStock(state, key, ware) ?? 0) / Math.max(1, state.markets[key]?.[ware]?.cap ?? 1);
 
 /** Wo ein Schiff die Ware laden kann: eigene Lager, Handelsposten, Fabriken (nur, was sie abgeben) – günstigste zuerst */
 export function quellen(state: GameState, ship: Ship, ware: string): Stelle[] {
@@ -157,9 +159,10 @@ export function rechne(state: GameState, ship: Ship, f: Fahrt): Rechnung | null 
   }
   const q = f.von ? quellen(state, ship, f.ware).find((x) => x.ort === f.von) : undefined;
   if (!q) return null;
-  const geld = q.preis > 0 ? spendable(state, 10_000) / q.preis : Infinity;
-  const n = Math.floor(Math.min(f.menge ?? passt, passt, q.menge, ziel.menge, geld));
-  const grenze = n >= Math.min(f.menge ?? passt, passt) ? null : n >= Math.floor(ziel.menge) ? 'platz' : n >= Math.floor(q.menge) ? 'bestand' : 'geld';
+  const geld = q.preis > 0 ? spendable(state, f.oft ? 50_000 : 10_000) / q.preis : Infinity;
+  const da = f.oft && !q.eigen ? q.menge * 0.8 : q.menge;
+  const n = Math.floor(Math.min(f.menge ?? passt, passt, da, ziel.menge, geld));
+  const grenze = n >= Math.min(f.menge ?? passt, passt) ? null : n >= Math.floor(ziel.menge) ? 'platz' : n >= Math.floor(da) ? 'bestand' : 'geld';
   const kosten = n * q.preis + (q.normal ? Math.max(0, n - q.extra!) * (q.normal - q.preis) : 0);
   return { n, passt, kosten, erloes: n * ziel.preis, gewinn: n * ziel.preis - kosten, sek: dauer(state, ship, f.von, ziel.ort), grenze, ziel: ziel.ort };
 }
@@ -233,7 +236,7 @@ export function ausblick(state: GameState, ship: Ship, f: Fahrt, mindest = 0.1, 
 export interface Geschaeft { ware: string; von: Ort; nach: Ort; r: Rechnung }
 
 /** Beste Fahrt je Ware für dieses Schiff, nach Gewinn je Minute sortiert (nur Märkte: gekauft wird mit Geld) */
-export function geschaefte(state: GameState, ship: Ship): Geschaeft[] {
+export function geschaefte(state: GameState, ship: Ship, oft = false): Geschaeft[] {
   const c = SHIP_MAP[ship.cls];
   if (c.role !== 'trader') return [];
   const geld = spendable(state, 10_000);
@@ -250,7 +253,7 @@ export function geschaefte(state: GameState, ship: Ship): Geschaeft[] {
       const wert = (n * (v.preis - q.preis)) / (dauer(state, ship, q.ort, v.ort, true) + 60);
       if (!best || wert > best.wert) best = { von: q.ort, nach: v.ort, wert };
     }
-    const r = best && rechne(state, ship, { ware: w.id, von: best.von, nach: [best.nach] });
+    const r = best && rechne(state, ship, { ware: w.id, von: best.von, nach: [best.nach], oft });
     if (best && r && r.gewinn > 0) out.push({ ware: w.id, von: best.von, nach: best.nach, r });
   }
   return out.sort((a, b) => b.r.gewinn / (b.r.sek + 60) - a.r.gewinn / (a.r.sek + 60));

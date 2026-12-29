@@ -85,10 +85,15 @@ function allOff(state: GameState): boolean {
   return !!h?.coachOff && (!!h.userOff || !h.seen?.includes('finish'));
 }
 
+/** Spricht gerade jemand über Funk? Dann keine zweite Blase */
+const funkOffen = (): boolean => document.getElementById('funk')?.hidden === false;
+
 export function coachStep(state: GameState, ui: UIState): CoachStep | null {
   if (allOff(state) || !state.stations[0] || ui.placing || ui.modal?.type === 'help') return null;
+  // Geführter Anfang: Vesh erklärt im Gespräch (fuehrung.ts), Blasen gibt es erst danach und nur als einmalige Tipps
+  if (state.guide && (state.story.id?.startsWith('z-') || funkOffen())) return null;
   if (ui.view === 'galaxy') return galaxyTip(state, ui);
-  return (state.help?.coachOff ? null : chapterStep(state, ui)) ?? tipStep(state, ui);
+  return (state.help?.coachOff || state.guide ? null : chapterStep(state, ui)) ?? tipStep(state, ui);
 }
 
 const once = (state: GameState, id: string, sel: string | null, text: string): CoachStep | null => (coachSeen(state, id) ? null : { id, sel, text, next: true });

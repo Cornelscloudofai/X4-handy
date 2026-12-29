@@ -86,10 +86,10 @@ import { sellModalHtml } from './sellView';
 import { buyModalHtml } from './buyView';
 import { shipyardModal } from './shipyardView';
 import { besterWeg, rechne } from '../engine/fahrt';
-import { offen } from '../engine/guide';
+import { allesOffen, offen } from '../engine/guide';
 import { wareBuyers } from '../engine/contracts';
 import { geschaefteTeil, kettenTeil, planKarte, planKnopf, shipSatz } from './planTeile';
-import { planSchiffe, wartet } from './flugplan';
+import { flugplanStil, pausenGrund, planSchiffe, wartet } from './flugplan';
 import { isDelivery } from '../engine/contracts';
 import { FIELD_STEPS, fieldFloor, fieldRegenFactor, fieldUp, nextStepCheck } from '../engine/fieldUp';
 import { hasMineRight, mineRightBlock, rightTerms, type MineRightKind } from '../engine/mineRights';
@@ -97,6 +97,9 @@ import { QUADRANT_NAME, SAT_COST, intelAge, knows, quadrantCovered, seenPrice, s
 import { RANK_RANGE, activeOpportunity, pilotRank, rankStars, tripsToNextRank } from '../engine/trading';
 import { computePlan, producible } from '../engine/planner';
 import { SPEEDS, type Modal, type Panel, type UIState } from './uistate';
+import { GESPRAECHE } from '../data/gespraeche';
+import { uhrSteht, wenFragen } from './fuehrung';
+import { FELD } from './gespraech';
 import { ledgerBody, newsBody, unreadNews } from './newsView';
 
 // ---------- Hilfen ----------
@@ -140,8 +143,9 @@ export function hudHtml(state: GameState, ui: UIState, creditFlash: string, show
   const speedLabel = `×${state.speed}`;
   const inGalaxy = ui.view === 'galaxy';
   const unread = unreadNews(state);
-  const newsBtn = `<button class="hud-icon news-btn" ${act('open-news')} aria-label="Nachrichten${unread ? ` – ${unread} neu` : ''}">${icon('chat', 20)}${unread ? `<b class="badge num">${unread > 99 ? '99+' : unread}</b>` : ''}</button>`;
-  const phen = inGalaxy ? '' : phenomenonShort(sec.id, state.time);
+  const erst = !offen(state, 'galaxie');
+  const newsBtn = !offen(state, 'handel') ? '' : `<button class="hud-icon news-btn" ${act('open-news')} aria-label="Nachrichten${unread ? ` – ${unread} neu` : ''}">${icon('chat', 20)}${unread ? `<b class="badge num">${unread > 99 ? '99+' : unread}</b>` : ''}</button>`;
+  const phen = inGalaxy || erst ? '' : phenomenonShort(sec.id, state.time);
   const thumb = inGalaxy ? '' : BG_IMAGES.find((b) => b.id === sectorImageId(sec.id))?.url;
   const known = SECTORS.filter((x) => !FRONTIER_MAP[x.id]).length + (state.frontier?.discovered.length ?? 0);
   const ms = menuStyle();
@@ -155,13 +159,13 @@ export function hudHtml(state: GameState, ui: UIState, creditFlash: string, show
       <i class="hb-thumb" style="--tint:${inGalaxy ? '#3fe0c5' : tintOf(sec.id)}${thumb ? `;background-image:url(${thumb})` : ''}">${inGalaxy ? icon('galaxy', 16) : ''}</i>
       <span class="hb-text"><b>${esc(inGalaxy ? 'Sektorenkarte' : sec.name)}</b><small>${inGalaxy ? `${known} Sektoren bekannt` : fmtClock(state.time)}</small></span>
     </button>
-    ${inGalaxy ? '' : `<button class="hb-info ${ui.selection?.kind === 'sector' ? 'on' : ''}" ${act('sector-info')} aria-label="Sektorinfo: Lizenz, Satelliten, Erkundung">${icon('info', 16)}<span>Sektorinfo</span></button>`}
+    ${inGalaxy || erst ? '' : `<button class="hb-info ${ui.selection?.kind === 'sector' ? 'on' : ''}" ${act('sector-info')} aria-label="Sektorinfo: Lizenz, Satelliten, Erkundung">${icon('info', 16)}<span>Sektorinfo</span></button>`}
     <button class="chip credits ${creditFlash}" ${act('open-ledger')} aria-label="Credits – Kontobuch öffnen">${icon('market', 15)}<b class="num">${fmtCr(shownCredits)}</b></button>
-    <div class="chip time ${ui.paused ? 'paused' : ''}">
+    ${uhrSteht(state) ? '' : `<div class="chip time ${ui.paused ? 'paused' : ''}">
       <button ${act('pause')} aria-label="${ui.paused ? 'Fortsetzen' : 'Pausieren'}">${icon(ui.paused ? 'play' : 'pause', 15)}</button>
       <button class="speed" ${act('speed')} aria-label="Spieltempo">${speedLabel}</button>
-    </div>
-    <button class="chip alert ${alerts.length ? 'on' : ''}" ${act('alerts')} aria-label="Engpässe">${icon('warn', 16)}<b class="num">${alerts.length}</b></button>
+    </div>`}
+    ${!offen(state, 'stationen') ? '' : `<button class="chip alert ${alerts.length ? 'on' : ''}" ${act('alerts')} aria-label="Engpässe">${icon('warn', 16)}<b class="num">${alerts.length}</b></button>`}
   </div>
   ${inGalaxy ? `<div class="tool-row"><button class="btn outline-teal" ${act('galaxy')}>${icon('back', 16)}Zum Sektor</button><button class="btn menu-btn" ${act('akte')} aria-label="Forschungsakte">${icon('star', 17)}</button><button class="btn dev-reveal ${devRevealAll() ? 'on' : ''}" ${act('dev-reveal')} aria-pressed="${devRevealAll()}" title="Entwicklerwerkzeug: nur die Ansicht">${devRevealAll() ? 'Alles' : 'Spiel'}</button><span class="hud-icons">${newsBtn}${menuBtn}</span></div>` : `<div class="tool-row">
     <span class="hud-icons">${newsBtn}${menuBtn}</span>
@@ -226,7 +230,7 @@ function objectiveInner(state: GameState, ui: UIState): string {
     return `<div class="objective-wrap min"><button class="obj-mini" ${act('obj-toggle')} aria-label="Kapitelziel einblenden">
       <i class="obj-ring"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15" class="bg"/><circle cx="18" cy="18" r="15" class="fg" style="stroke-dasharray:${(frac * C).toFixed(1)} ${C.toFixed(1)}"/></svg>${icon('target', 16)}</i><span>Kap. ${state.story.index + 1} · ${Math.round(frac * 100)} %</span></button></div>`;
   }
-  return `<div class="objective-wrap"><button class="objective ${done ? 'ready' : ''}" ${act('nav', { tab: 'missions' })}>
+  return `<div class="objective-wrap"><button class="objective ${done ? 'ready' : ''}" ${offen(state, 'auftraege') ? act('nav', { tab: 'missions' }) : act('funk-fragen')}>
       ${icon(done ? 'gift' : 'target', 22)}
       <div style="flex:1;min-width:0"><small>${done ? 'Ziel erreicht' : `Kapitel ${state.story.index + 1} · ${esc(m.title)}`}</small><span>${esc(done ? 'Belohnung abholen' : m.goal)}</span>
       ${done ? '' : `<div class="mini"><i style="width:${(frac * 100).toFixed(0)}%"></i></div>`}</div>
@@ -245,8 +249,9 @@ export function navHtml(state: GameState, ui: UIState): string {
     ['missions', 'missions', 'Aufträge', offers],
     ['market', 'market', 'Handel', 0],
   ];
+  const zu = (tab: string): boolean => !!FELD[tab] && !offen(state, FELD[tab]);
   const fr = frameStyle();
-  const btn = ([tab, ic, label, badge]: [string, string, string, number], style = '', hl = '') => `<button class="${active === tab ? 'active' : ''}" ${act('nav', { tab })} aria-label="${label}"${style}>${hl}${icon(ic, 23)}<span>${label}</span>${badge ? `<span class="badge">${badge}</span>` : ''}</button>`;
+  const btn = ([tab, ic, label, badge]: [string, string, string, number], style = '', hl = '') => `<button class="${active === tab ? 'active' : ''}${zu(tab) ? ' zu' : ''}${ui.neuAn?.includes(FELD[tab]) ? ' neu' : ''}" ${act('nav', { tab })} aria-label="${label}${zu(tab) ? ' (noch nicht eingeschaltet)' : ''}"${style}>${hl}${icon(ic, 23)}<span>${label}</span>${badge ? `<span class="badge">${badge}</span>` : ''}</button>`;
   if (!fr.url || !fr.cells) return items.map((it) => btn(it)).join('');
   // gemalter Rahmen: jeder Reiter genau in seinem Feld des Bilds; die Markierung folgt dem Umriss des Felds
   return `<div class="nav-frame frame-${fr.id}" style="aspect-ratio:${fr.ratio};background-image:url(${fr.url})">${items.map((it, i) => {
@@ -1268,6 +1273,8 @@ function shipThumb(s: Ship, size = 'm'): string {
 function shipRow(state: GameState, s: Ship): string {
   const c = SHIP_MAP[s.cls];
   if (wartet(state, s)) return `<div class="row ship-row wartet" data-key="${s.id}">${shipThumb(s)}<button class="grow sr-name" ${act('open-ship', { id: s.id })}><div class="title">${esc(s.name)}</div><div class="sub wrap">${s.cargo ? esc(shipSatz(state, s)) : 'Wartet auf dich.'}</div></button><button class="btn small primary" ${act('fp-auf', { id: s.id })}>Flugplan</button></div>`;
+  // Macht es Pause, liegt der Flugplan einen Tipp entfernt
+  if (pausenGrund(state, s)) return `<div class="row ship-row pause" data-key="${s.id}">${shipThumb(s)}<button class="grow sr-name" ${act('open-ship', { id: s.id })}><div class="title">${esc(s.name)}</div><div class="sub wrap">${esc(shipSatz(state, s))}</div></button><button class="btn small" ${act('fp-auf', { id: s.id })}>Flugplan</button></div>`;
   const fill = cargoFill(s);
   return `<div class="row tap ship-row" ${act('open-ship', { id: s.id })} data-key="${s.id}">
     ${shipThumb(s)}
@@ -1527,7 +1534,7 @@ function chapterTrack(idx: number, total: number): string {
 
 /** Szene zum aktuellen Kapitel: die Eröffnung gehört zum ersten Kapitel jedes Spielstarts */
 function sceneOf(state: GameState, id: string): string | null {
-  if (state.story.index === 0) return 'refinery';
+  if (state.start === 'zhin' ? id === 'refinery' : state.story.index === 0) return 'refinery';
   return id !== 'refinery' && hasStoryScene(id) ? id : null;
 }
 
@@ -1556,7 +1563,7 @@ function missionsPanel(state: GameState): string {
       ${m.about ? `<p class="about"><b>Wofür?</b> ${esc(m.about)}</p>` : ''}
       <div class="goal">${icon(done ? 'check' : 'target', 20)}<div style="flex:1;min-width:0"><b>${esc(m.goal)}</b>
         <div class="goal-num"><span>${fmtAmount(Math.min(p.cur, p.target))} / ${fmtAmount(p.target)}</span><span>${Math.floor(frac * 100)} %</span></div>${bar(frac, done ? '' : 'amber')}</div></div>
-      <p class="hint">${icon('info', 16)}<span>${esc(m.hint)}</span></p>
+      ${wenFragen(state) && (state.guide || GESPRAECHE[m.id]) ? `<button class="btn block" style="margin:0 0 10px" ${act('funk-fragen')}>${icon('chat', 18)}${esc(wenFragen(state))} fragen</button>` : `<p class="hint">${icon('info', 16)}<span>${esc(m.hint)}</span></p>`}
       <div class="reward-row"><span class="reward-label">Belohnung</span><span class="io gold">${icon('wallet', 15)}<b>${fmtCr(m.reward.credits)}</b></span>${Object.entries(m.reward.rep ?? {}).map(([f, n]) => `<span class="io">${icon('star', 15)}<b>+${n}</b> Ruf ${FACTIONS[f as 'frf'].short}</span>`).join('')}</div>
       ${m.delivery && !done ? courierButtons(state, state.contracts.find((c) => c.story && c.status === 'active')?.id) : ''}
       <button class="btn ${done ? 'primary' : 'disabled'} block" ${act('claim')}>${icon('gift', 20)}${done ? 'Belohnung abholen' : 'Noch nicht erreicht'}</button>
@@ -1801,7 +1808,8 @@ function morePanel(state: GameState, ui: UIState): string {
     case 'help':
       return page(`
         <div class="section"><h3>Einstieg</h3><div class="box rows">
-          ${linkRow('target', 'Erste Schritte zeigen', state.help?.coachOff ? 'Ausgeblendet – hier wieder einschalten' : 'Geführte Hinweise für den Einstieg', 'coach-restart')}
+          ${allesOffen(state) ? '' : linkRow('plus', 'Alles einschalten', 'Zeigt sofort alle Menüs und Möglichkeiten. Die Gespräche und Aufgaben laufen weiter.', 'alles-an')}
+          ${state.guide ? '' : linkRow('target', 'Erste Schritte zeigen', state.help?.coachOff ? 'Ausgeblendet – hier wieder einschalten' : 'Geführte Hinweise für den Einstieg', 'coach-restart')}
         </div></div>
         <div class="section"><h3>Themen</h3>${helpList()}</div>`);
     case 'settings': {
@@ -1815,6 +1823,7 @@ function morePanel(state: GameState, ui: UIState): string {
             <div class="range-row"><span class="small muted">wenig</span><input type="range" min="0" max="100" step="5" value="${ui.labelDensity}" data-change="label-density" aria-label="Beschriftungsdichte"><span class="small muted">viel</span></div></div></div>
         </div></div>
         <div class="section"><h3>Darstellung</h3><div class="box rows">
+          ${toggleRow('Aussehen von Flugplan und Funk', flugplanStil() === 'klar' ? 'Klare Anzeige: feine Linien auf dunklem Glas' : 'Alter Bordrechner: grüne Leuchtschrift und dicke Tasten', true, flugplanStil() === 'klar' ? 'Klar' : 'Bordrechner', 'fp-stil')}
           ${fullscreenSupported()
             ? toggleRow('Vollbild', 'Blendet Browserleiste und Taskleiste aus. Eingeschaltet startet das Spiel beim nächsten Mal mit dem ersten Tippen wieder im Vollbild.', isFullscreen(), isFullscreen() ? 'An' : 'Aus', 'fullscreen-toggle')
             : isStandalone() ? '' : `<div class="row"><div class="grow"><div class="title" style="font-weight:500">Vollbild</div><div class="sub wrap">Auf dem iPhone geht Vollbild nur als Web-App: in Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Von dort gestartet läuft das Spiel randlos ohne Browserleiste.</div></div></div>`}
@@ -2183,21 +2192,10 @@ const WELCOME_STORY = [
   'Nur über das Tor nach Tharka redet hier niemand gern. Seit Monaten ist dort keiner mehr durchgekommen.',
 ];
 
-/** Die Kernelemente des Spiels, je mit eigenem Bild */
-const WELCOME_CORE: { icon: string; title: string; text: string; img: string; pos: string }[] = [
-  { icon: 'factory', title: 'Bauen', text: 'Plane Module für deine Stationen. Schiffe liefern das Baumaterial ins Baulager.', img: PANEL_HERO.stations.src, pos: PANEL_HERO.stations.pos },
-  { icon: 'miner', title: 'Fördern und herstellen', text: 'Miner holen Erz, Silizium und Gas. Fabriken verarbeiten sie nach den echten X4-Rezepten.', img: PANEL_HERO.planner.src, pos: PANEL_HERO.planner.pos },
-  { icon: 'trader', title: 'Handeln', text: 'Transporter verkaufen Überschüsse und bringen, was fehlt – je cleverer die Route, desto mehr Gewinn.', img: PANEL_HERO.market.src, pos: PANEL_HERO.market.pos },
-  { icon: 'target', title: 'Der Kampagne folgen', text: 'Unten auf der Karte steht dein nächstes Ziel. Hinweise zeigen dir die ersten Handgriffe.', img: PANEL_HERO.missions.src, pos: PANEL_HERO.missions.pos },
-];
-
 function welcomeModal(ui: UIState, step = 0): string {
   const hint = ui.restoreHint, others = slotWelcome(ui);
   const restore = others ? others : hint ? `<div class="box rows wl-restore"><div class="row tap" ${act('backup-restore', { id: String(hint.id) })}>${icon('clock', 20)}<div class="grow"><div class="title" style="font-weight:500">Gesicherten Spielstand laden</div><div class="sub wrap">${esc(hint.label || 'Sicherung')} · ${esc(new Date(hint.created).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</div></div>${icon('chev', 20, 'chev')}</div></div>` : '';
   const embers = `<div class="welcome-embers">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37 + 11) % 96}%;animation-delay:${((i * 0.71) % 6).toFixed(2)}s;animation-duration:${(5 + (i % 4) * 0.8).toFixed(1)}s;--dx:${((i % 5) - 2) * 14}px"></i>`).join('')}</div>`;
-  const dots = `<div class="wl-dots" aria-label="Schritt ${step + 1} von 3">${[0, 1, 2].map((i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</div>`;
-  const foot = (back: string, next: string, delay: number) => `<div class="modal-foot wl-foot">${back}${dots}${next ? `<button class="btn primary wl-next" style="--d:${delay}s" ${act('welcome-step', { step: step + 1 })}>${next} ${icon('chev', 18)}</button>` : '<span></span>'}</div>`;
-  const backBtn = step > 1 ? `<button class="btn ghost" ${act('welcome-step', { step: step - 1 })}>Zurück</button>` : '';
   if (step === 0) {
     // Der Anfang gehört dazu und lässt sich nicht überspringen; wer unterbrochen hat, macht im begonnenen Teil weiter
     const m = readPrologMark(), go = readPrologEnd() ? ['Weiter', 'prolog-after'] : m ? [`Weiter bei „${AKTE[m.akt - 1]}“`, 'prolog-resume'] : ['Wache antreten', 'prolog-start'];
@@ -2205,22 +2203,18 @@ function welcomeModal(ui: UIState, step = 0): string {
     return `<div class="modal welcome wl-0" role="dialog" aria-modal="true" aria-label="Willkommen">
     <div class="welcome-hero art story" style="--hero:url(${CAREER.story})">${embers}<div class="wl-eyebrow">Prolog · Nachtwache</div><div class="logo">X4 <em>Sektorbau</em></div></div>
     <div class="sheet-body"><div class="wl-story">${WELCOME_STORY.map((t, i) => `<p style="--d:${(0.9 + i * 0.85).toFixed(2)}s"${i === WELCOME_STORY.length - 1 ? ' class="wl-key"' : ''}>${esc(t)}</p>`).join('')}</div>${restore}</div>
-    ${foot(neu, esc(go[0]), 0.9 + WELCOME_STORY.length * 0.85).replace(act('welcome-step', { step: 1 }), act(go[1]))}</div>`;
+    <div class="modal-foot wl-foot">${neu}<button class="btn primary wl-next" style="--d:${0.9 + WELCOME_STORY.length * 0.85}s" ${act(go[1])}>${esc(go[0])} ${icon('chev', 18)}</button></div></div>`;
   }
-  if (step === 1) {
-    return `<div class="modal welcome wl-1" role="dialog" aria-modal="true" aria-label="So funktioniert es">
-    <div class="sheet-body"><div class="wl-head"><span class="wl-eyebrow">So wächst dein Imperium</span><h2>Vier Dinge, die alles bewegen</h2></div>
-      <div class="wl-core">${WELCOME_CORE.map((c, i) => `<div class="wl-card" style="--d:${(0.35 + i * 0.45).toFixed(2)}s;--img:url(${c.img});--pos:${c.pos}"><span class="wl-ic">${icon(c.icon, 22)}<b>${i + 1}</b></span><div><b>${c.title}</b><span>${c.text}</span></div></div>`).join('')}</div></div>
-    ${foot(backBtn || '<span></span>', 'Zum Hangar', 0.35 + WELCOME_CORE.length * 0.45)}</div>`;
-  }
-  return `<div class="modal welcome wl-2" role="dialog" aria-modal="true" aria-label="Wähle deinen Start">
-    <div class="welcome-hero art pick" style="--hero:url(${CAREER.hero})">${embers}<div class="wl-eyebrow">Hangar Zhin</div><div class="logo">Wähle deinen <em>Start</em></div></div>
+  const vesh = readPrologEnd()?.facts.karrak !== false;
+  return `<div class="modal welcome wl-2" role="dialog" aria-modal="true" aria-label="Wähle deinen Anfang">
+    <div class="welcome-hero art pick" style="--hero:url(${CAREER.hero})">${embers}<div class="wl-eyebrow">Hangar Zhin</div><div class="logo">Wie willst du <em>anfangen</em>?</div></div>
     <div class="sheet-body">${restore}${restore ? '<div class="small muted" style="margin:0 0 8px">Oder neu anfangen:</div>' : ''}
-      <div class="start-pick">
-        <button class="start-card miner" ${act('start-game', { kind: 'mining' })}><span class="start-img" style="background-image:url(${CAREER.mining})"><em>${icon('miner', 16)}Bergbau</em></span><span class="start-txt"><b>Loslegen mit Bergbau</b><span>Tuatara-Miner (S) · 5.000 Cr</span><small>Erz oder Silizium fördern und damit einen Wirtschaftszweig voranbringen.</small></span></button>
-        <button class="start-card trader" ${act('start-game', { kind: 'trading' })}><span class="start-img" style="background-image:url(${CAREER.trading})"><em>${icon('trader', 16)}Handel</em></span><span class="start-txt"><b>Loslegen mit Handel</b><span>2 Tuatara-Transporter (S) · 30.000 Cr</span><small>Feste Routen, Lieferaufträge und gute Gelegenheiten – je aktiver, desto mehr.</small></span></button>
-      </div><p class="wl-hint">Beides lässt sich später ausbauen – deine Wahl bestimmt nur, womit du anfängst.</p></div>
-    ${foot(`<button class="btn ghost" ${act('welcome-step', { step: 1 })}>Zurück</button>`, '', 0)}</div>`;
+      <button class="start-card trader wl-haupt" ${act('start-game', { kind: 'zhin' })}><span class="start-img" style="background-image:url(${CAREER.trading})"><em>${icon('trader', 16)}Empfohlen</em></span><span class="start-txt"><b>Mit ${vesh ? 'Vesh' : 'Ollo'} und Nim anfangen</b><span>1 Tuatara (kleiner Transporter) · 30.000 Cr</span><small>Du fliegst eine erste Ladung und lernst dabei alles nach und nach. Auch gut, wenn du das Spiel schon kennst.</small></span></button>
+      <p class="wl-hint" style="margin:16px 0 8px">Ohne Einführung, alles ist sofort eingeschaltet:</p>
+      <div class="start-pick klein">
+        <button class="start-card trader" ${act('start-game', { kind: 'trading' })}><span class="start-txt"><b>Handel</b><span>2 Tuatara · 30.000 Cr</span></span></button>
+        <button class="start-card miner" ${act('start-game', { kind: 'mining' })}><span class="start-txt"><b>Bergbau</b><span>1 Miner · 5.000 Cr</span></span></button>
+      </div></div></div>`;
 }
 
 export { SPEEDS };
