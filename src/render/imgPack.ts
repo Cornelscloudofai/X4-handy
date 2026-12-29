@@ -2,7 +2,7 @@
 // zu wenigen Paketen zusammengefasst (scripts/artifact-pack.mjs), die Seite bringt das Verzeichnis mit: Dateiname →
 // [Paket, Anfang, Länge]. Jedes Bild wird byte-genau herausgeschnitten, also unverändert gezeigt. Ohne Verzeichnis (Netlify,
 // App, Tests) lädt jedes Bild wie gewohnt als eigene Datei.
-import { partly, track } from './ladestand';
+import { keepBlob, partly, track } from './ladestand';
 
 type Entry = [pack: string, at: number, len: number];
 const PACKS = (globalThis as { __IMG_PACKS?: Record<string, Entry> }).__IMG_PACKS;
@@ -10,6 +10,7 @@ const TYPE: Record<string, string> = { webp: 'image/webp', png: 'image/png', jpg
 const packs = new Map<string, Promise<ArrayBuffer>>();
 const left = new Map<string, number>();
 const blobs = new Map<string, Promise<string>>();
+const raw = new Map<string, Blob>();
 const ready = new Map<string, string>();
 if (PACKS) for (const [p] of Object.values(PACKS)) left.set(p, (left.get(p) ?? 0) + 1);
 
@@ -43,7 +44,8 @@ function blobUrl(file: string): Promise<string> {
       packs.set(pack, p);
     }
     b = p.then((all) => {
-      const url = URL.createObjectURL(new Blob([all.slice(at, at + len)], { type: TYPE[file.split('.').pop()!] ?? 'image/webp' }));
+      const part = new Blob([all.slice(at, at + len)], { type: TYPE[file.split('.').pop()!] ?? 'image/webp' }), url = URL.createObjectURL(part);
+      raw.set(file, part);
       ready.set(file, url);
       // alle Bilder entnommen: Paket freigeben
       const n = (left.get(pack) ?? 1) - 1;
@@ -62,9 +64,15 @@ function blobUrl(file: string): Promise<string> {
 export function setImgSrc(img: HTMLImageElement, url: string): void {
   track(img);
   const f = fileOf(url);
-  if (!PACKS?.[f]) { img.src = url; return; }
+  if (!PACKS) { img.src = url; return; }
+  if (!PACKS[f]) {
+    // im Artifact auch einzelne Dateien selbst holen: Aus den Rohdaten lässt sich das Bild nebenher entpacken (ladestand.ts)
+    fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+      .then((b) => { keepBlob(img, b); img.src = URL.createObjectURL(b); }).catch(() => { img.src = url; });
+    return;
+  }
   partly(img, () => got.get(PACKS[f][0]) ?? 0);
-  blobUrl(f).then((u) => { img.src = u; }, () => { img.src = url; });
+  blobUrl(f).then((u) => { const b = raw.get(f); if (b) keepBlob(img, b); img.src = u; }, () => { img.src = url; });
 }
 
 /** Adresse fürs Einsetzen in den Seitentext: aus dem Paket, sobald das Bild einmal entnommen ist, sonst die Datei */

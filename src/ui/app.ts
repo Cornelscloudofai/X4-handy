@@ -14,7 +14,7 @@ import { hostileState, hostilesIn, sendDefense, spawnHostile } from '../engine/h
 import { FLAGSHIP_GAME, applyWingLosses, battleLevel, buyWingFighter, launchWingFighter, restockWing, setWingAuto, flagshipIn, resolveBattle, salvageWreck, wrecksOf } from '../engine/battle';
 import { disableShip } from '../engine/tow';
 import { loadoutFor } from '../minigames/loadout';
-import { readPrologMark, setPrologMark, type PrologFacts } from '../minigames/prologMark';
+import { readPrologEnd, readPrologMark, setPrologEnd, setPrologMark, type PrologFacts } from '../minigames/prologMark';
 import { GUNS, duelGear, duelShip, setDuelGear, setDuelShip, type GearSlot, type GunId } from '../minigames/duelGear';
 import type { DuelShipId } from '../minigames/duelShip';
 import { bigById, bigs, takeTale, talePick, taleState, type TaleSeen, duelWorld, freeFire, stilleLage, heavyState, payOff, spawnBig } from '../engine/heavy';
@@ -938,11 +938,10 @@ function combatPlace(sectorId: string): Place {
   };
 }
 
-/** was im spielbaren Anfang geschah, bis das neue Spiel beginnt */
-let prologFacts: PrologFacts | null = null;
 /**
  * Spielbarer Anfang „Der Angriff auf Zhin“. Beim ersten Start (fresh) folgen die Szene „Elf Wochen später“ und die
- * Schiffswahl; aus dem Kampf-Simulator heraus geht es danach dorthin zurück
+ * Schiffswahl; aus dem Kampf-Simulator heraus geht es danach dorthin zurück. Überspringen lässt er sich nicht, nur
+ * unterbrechen: Das Lesezeichen (prologMark.ts) führt zum begonnenen Akt zurück
  */
 function playProlog(fresh: boolean, resume = false): void {
   const back = ui.modal, prologMark = resume ? readPrologMark() : null;
@@ -951,13 +950,15 @@ function playProlog(fresh: boolean, resume = false): void {
     if (!r?.prolog) { refresh(); return; }
     setPrologMark(null);
     const { skipped: _, ...facts } = r.prolog;
-    playScene(afterProlog(facts), () => {
-      if (fresh) { prologFacts = facts; ui.modal = { type: 'welcome', step: 1 }; } else ui.modal = back;
-      refresh();
-    });
+    if (fresh) { setPrologEnd({ facts, seen: false }); prologScene(facts); } else playScene(afterProlog(facts), () => { ui.modal = back; refresh(); });
   });
   // die Szene danach lädt, während man spielt
   warmScene(afterProlog({ kills: 0 }));
+}
+
+/** „Elf Wochen später“ beim ersten Start, danach geht es zu den Kernelementen und zur Schiffswahl */
+function prologScene(facts: PrologFacts): void {
+  playScene(afterProlog(facts), () => { setPrologEnd({ facts, seen: true }); ui.modal = { type: 'welcome', step: 1 }; refresh(); }, undefined, false);
 }
 
 /** Aufgabe an einer Station annehmen: Minispiel, danach Lohn (Credits, Ruf mit Deckel, Modteile) */
@@ -1224,7 +1225,7 @@ let lastMg: Extract<NonNullable<typeof ui.modal>, { type: 'minigames' | 'mgGame'
 let zBack = false;
 function toZentrale(): typeof ui.modal {
   // noch kein Spiel begonnen: zurück zum Willkommen
-  if (ui.fresh) return { type: 'welcome', step: prologFacts ? 1 : welcomeFirstStep() };
+  if (ui.fresh) return { type: 'welcome', step: welcomeFirstStep() };
   if (zBack && ui.modal && ui.modal.type !== 'zentrale') return { type: 'zentrale' };
   zBack = false;
   return null;
@@ -1380,7 +1381,8 @@ function onClick(e: MouseEvent): void {
       case 'music-next': toast(`Stimmung: ${nextMood()}`, 'info'); refresh(); break;
       case 'help': ui.modal = { type: 'help', topic: d.topic || undefined }; refresh(); break;
       case 'prolog-start': case 'prolog-resume': playProlog(ui.modal?.type === 'welcome', d.act === 'prolog-resume'); break;
-      case 'welcome-step': if (ui.modal?.type === 'welcome') { ui.modal = { type: 'welcome', step: Math.max(0, Math.min(2, Number(d.step) || 0)) }; refresh(); } break;
+      case 'prolog-after': { const e = readPrologEnd(); if (e) prologScene(e.facts); break; }
+      case 'welcome-step': if (ui.modal?.type === 'welcome' && (ui.modal.step ?? 0) > 0) { ui.modal = { type: 'welcome', step: Math.max(1, Math.min(2, Number(d.step) || 0)) }; refresh(); } break;
       case 'start-game': runConfirmed('start-game', { kind: d.kind ?? 'mining' }); break;
       case 'coach-next': markCoachSeen(state, d.id!); if (d.id === 'finish') { state.help = { ...state.help, coachOff: true }; } refresh(); break;
       case 'coach-off': state.help = { ...state.help, coachOff: true, userOff: true }; toast('Hinweise ausgeblendet – im Menü unter „Erste Schritte zeigen“ wieder einschalten.', 'info'); refresh(); break;
@@ -2384,7 +2386,7 @@ function onClick(e: MouseEvent): void {
         SL.writeIdent(localStorage, ui.slot);
         lastPark = 0;
         state = newGame(undefined, d.kind === 'trading' ? 'trading' : 'mining');
-        if (prologFacts) { state.prolog = prologFacts; prologFacts = null; }
+        { const e = readPrologEnd(); if (e) { state.prolog = e.facts; setPrologEnd(null); } }
         ui.panel = null;
         ui.selection = null;
         ui.sector = 'zhin';

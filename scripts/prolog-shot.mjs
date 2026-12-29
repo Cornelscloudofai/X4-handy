@@ -1,5 +1,6 @@
 // Spielbaren Anfang „Der Angriff auf Zhin“ prüfen: Willkommen → „Wache antreten“ → Nachtwache bis zur Stille → Szene „Elf
-// Wochen später“ → Schiffswahl → Spielstand merkt sich die Abschüsse; dazu Pause, Überspringen und der Eintrag im Simulator.
+// Wochen später“ → Schiffswahl → Spielstand merkt sich die Abschüsse; dazu Pause mit Gesprächsverlauf, Lesezeichen und der Eintrag im
+// Simulator. Überspringen darf er sich nirgends lassen.
 // node scripts/prolog-shot.mjs <outdir> [--quer] [--bilder dock3,still+7]   (--bilder: nur Bilder zu diesen Momenten, siehe WANN)
 import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
@@ -24,7 +25,10 @@ if (!(await page.locator('#modal .wl-story').count())) fail('Willkommensschirm o
 await page.click('#modal [data-act="prolog-start"]');
 await page.waitForFunction(() => window.__mg?.phase === 'play', null, { timeout: 15000 }).catch(() => fail('Prolog startet nicht von selbst'));
 await page.waitForTimeout(1200);
-if (!(await page.locator('#minigame.cine .mg-skip').count())) fail('Vorspann ohne „Überspringen“');
+const skip = async (wo) => { if (await page.locator('#minigame [data-mg="skip"], #minigame .mg-skip').count()) fail(`${wo}: Prolog lässt sich überspringen`); };
+await skip('Vorspann');
+/** Szene durchtippen, erste Antwort nehmen */
+const tippen = () => page.evaluate(async () => { for (let n = 0; n < 200 && document.querySelector('#scene.on'); n++) { (document.querySelector('#scene .sc-opt') ?? document.querySelector('#scene .sc-stage')).click(); await new Promise((r) => setTimeout(r, 30)); } });
 /** bis zu einem Moment vorspulen; spielt mit (Autopilot), solange die Steuerung frei ist */
 const to = (moment) => page.evaluate(async ([wann, name, plus]) => {
   const g = window.__mg?.game;
@@ -59,13 +63,14 @@ for (const m of momente) {
   console.log(m, JSON.stringify(z));
 }
 if (!only) {
-  // Pause: schlichtes Menü mit „Weiter“ und „Überspringen“
+  // bis zum Ende
   await page.evaluate(() => { const g = window.__mg.game; delete g.update; for (let k = 0; k < 60 * 120 && !g.done; k++) { if (g.prolog.still) g.prolog.auto(); g.update(1 / 60); } });
   if (!(await page.waitForFunction(() => document.querySelector('#scene.on'), null, { timeout: 6000 }).then(() => true, () => false))) fail('Nach dem Prolog kommt keine Szene');
   if (await page.locator('#minigame').count()) fail('Prolog bleibt offen');
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${out}/prolog-szene.png` });
-  await page.click('.sc-skip');
+  if (await page.locator('.sc-skip').isVisible()) fail('Szene nach dem Prolog lässt sich überspringen');
+  await tippen();
   await page.waitForTimeout(700);
   if (!(await page.locator('#modal .wl-card').count())) fail('Nach der Szene fehlen die „Vier Dinge“');
   await page.click('#modal .wl-next');
@@ -74,7 +79,7 @@ if (!only) {
   await page.waitForTimeout(600);
   const kills = await page.evaluate(() => window.__game.state.prolog?.kills ?? null);
   if (!(kills >= 0)) fail('Spielstand kennt die Abschüsse nicht');
-  // Eintrag im Simulator, Pause und Überspringen
+  // Eintrag im Simulator, Pause mit Gesprächsverlauf
   await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = { type: 'minigames', tab: 'combat' }; g.refresh(); });
   await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelector('#modal [data-act="mg-tab"][data-tab="combat"]')?.click());
@@ -85,13 +90,12 @@ if (!only) {
   await page.waitForTimeout(600);
   await page.click('#minigame [data-mg="pause"]');
   await page.waitForTimeout(200);
-  if (!(await page.locator('#minigame .mg-card [data-mg="skip"]').isVisible())) fail('Pausenmenü ohne „Überspringen“');
-  await page.click('#minigame .mg-card [data-mg="skip"]');
-  await page.waitForTimeout(700);
-  if (!(await page.locator('#scene.on').count())) fail('Überspringen führt nicht zur Szene');
-  await page.click('.sc-skip');
+  await skip('Pause');
+  if (!(await page.locator('#minigame .mg-gespraech p').count())) fail('Pausenmenü ohne Gesprächsverlauf');
+  await page.click('#minigame .mg-card [data-mg="park"]');
   await page.waitForTimeout(500);
-  if (!(await page.locator('#modal [data-act="prolog-start"]').count())) fail('Nach dem Überspringen nicht zurück im Simulator');
+  if (await page.locator('#scene.on').count()) fail('Aufhören springt in die Szene danach');
+  if (!(await page.locator('#modal [data-act="prolog-start"]').count())) fail('Nach dem Aufhören nicht zurück im Simulator');
   // Lesezeichen: mitten im Klopfen aufhören und dort weiterspielen
   await page.click('#modal [data-act="prolog-start"]');
   await page.waitForFunction(() => window.__mg?.phase === 'play' && window.__mg.game.prolog, null, { timeout: 8000 }).catch(() => fail('Prolog startet kein zweites Mal'));
@@ -99,6 +103,10 @@ if (!only) {
   await page.waitForTimeout(300);
   await page.click('#minigame [data-mg="pause"]');
   await page.waitForTimeout(200);
+  // Gesprächsverlauf: mehrere Zeilen, die neueste steht unten im Blick
+  const log = await page.evaluate(() => { const b = document.querySelector('#minigame .mg-gespraech'); return b ? { n: b.children.length, rest: b.scrollHeight - b.clientHeight - b.scrollTop } : null; });
+  if (!log || log.n < 5 || log.rest > 2) fail(`Gesprächsverlauf unvollständig oder nicht am Ende: ${JSON.stringify(log)}`);
+  await page.screenshot({ path: `${out}/prolog-pause${quer ? '-quer' : ''}.png` });
   if (await page.locator('#minigame .mg-card [data-mg="park"]').isVisible()) await page.click('#minigame .mg-card [data-mg="park"]'); else fail('Pausenmenü ohne „Später weiterspielen“');
   await page.waitForTimeout(600);
   if (await page.locator('#minigame').count()) fail('„Später weiterspielen“ schließt den Prolog nicht');

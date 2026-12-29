@@ -1,6 +1,7 @@
 // Schauplatz des spielbaren Anfangs „Der Angriff auf Zhin“: Anbindung an den Kampf (shooter.ts), Lage der Werft und des Tors,
 // Bilder und kleine Zeichenhelfer. Das Drehbuch steht in prolog.ts, Funk und Anzeigen in prologHud.ts.
-import { track, want } from '../render/ladestand';
+import { hush, ready } from '../render/ladestand';
+import { setImgSrc } from '../render/imgPack';
 import { storyImg } from '../data/scenes';
 import { projectileSprite, warmSprites } from '../render/shipArt';
 import type { Particles } from './common';
@@ -223,16 +224,39 @@ export function withShade(name: string): HTMLCanvasElement | null {
 const FACES = new Map<string, HTMLImageElement>();
 export function face(name: string): HTMLImageElement | null {
   let i = FACES.get(name);
-  if (!i) { const u = storyImg(name); if (!u || typeof Image === 'undefined') return null; i = track(new Image()); i.src = u; FACES.set(name, i); }
-  if (i.complete && i.naturalWidth) return i;
-  want(i);
-  return null;
+  if (!i) { const u = storyImg(name); if (!u || typeof Image === 'undefined') return null; i = new Image(); setImgSrc(i, u); FACES.set(name, i); }
+  return ready(i) ? i : null;
+}
+const TILES = new Map<string, HTMLCanvasElement>();
+/** Gesicht fürs Funkfeld: Ausschnitt in genau der Größe, in der er erscheint (px Bildpunkte), einmal gerechnet */
+export function faceTile(name: string, px: number): HTMLCanvasElement | null {
+  const n = Math.max(1, Math.round(px)), key = `${name}|${n}`, hit = TILES.get(key);
+  if (hit) return hit;
+  const img = face(name);
+  if (!img || typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'), q = Math.min(img.naturalWidth, img.naturalHeight) * 0.62;
+  c.width = c.height = n;
+  const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, img.naturalWidth * 0.5 - q / 2, img.naturalHeight * 0.05, q, q, 0, 0, n, n);
+  TILES.set(key, c);
+  return c;
 }
 /** alles, was im Kapitel vorkommt (außer den Xenon, die lädt der Kampf selbst): in der Reihenfolge, in der man es sieht */
-const CAST = [...new Set([...PARTS.map((p) => p.spr), 'split-station-kern-kasten-ki', 'sprungtor-ki', 'split-asp-ki', 'split-drohne-ki', 'split-klapperschlange-ki', 'split-boa-ki', 'split-alligator-min-ki', 'split-tuatara-ki', WRECK, SCRAP])];
+const CAST = [...new Set([...PARTS.map((p) => p.spr), 'split-station-kern-kasten-ki', 'sprungtor-ki', 'split-asp-ki', 'split-drohne-ki', 'split-klapperschlange-ki', 'split-boa-ki', 'split-alligator-min-ki', 'split-tuatara-ki', WRECK, SCRAP, 'split-rakete-ki', 'pirat-rakete-ki'])];
 const XENON = ['xenon-n-ki', 'xenon-m-ki', 'xenon-p-ki', 'xenon-k-gross-ki', 'xenon-turm-laser-ki', 'xenon-turm-plasma-l-ki', 'xenon-turm-repeater-ki'];
 /** Bilder vorab holen: Auf sie wartet der Ladebalken, damit im ganzen Kapitel kein Platzhalter zu sehen ist */
-export function preloadProlog(): void { for (const n of Object.values(FACE)) face(n); for (const n of [...CAST, ...XENON]) projectileSprite(n); }
+export function preloadProlog(): void { hush(); for (const n of Object.values(FACE)) face(n); for (const n of [...CAST, ...XENON]) projectileSprite(n); }
+/**
+ * Einmalige Rechnungen, die sonst mitten im Kapitel anfallen: Schatten unter den Schiffen im Dock, verkohlte Fassungen, Größe der
+ * Streben. Eine Rechnung je Eintrag; sie laufen nach und nach hinter dem Ladebild, wenn alle Bilder da sind.
+ */
+export function warmArt(charred: (img: HTMLImageElement) => unknown, fill: (img: HTMLImageElement) => unknown): (() => void)[] {
+  const mit = (n: string, f: (img: HTMLImageElement) => unknown) => () => { const i = projectileSprite(n); if (i) f(i); };
+  const schatten = [...new Set([...PARTS.map((p) => p.spr), 'split-drohne-ki', 'split-boa-ki', 'split-tuatara-ki'])];
+  const kohle = [...XENON.filter((x) => !/turm|-k-/.test(x)), 'split-asp-ki'];
+  return [...schatten.map((n) => () => { withShade(n); }), ...kohle.map((n) => mit(n, charred)), mit(SCRAP, fill)];
+}
 /** Schon auf dem Willkommensbildschirm im Hintergrund beginnen: Dann ist der Ladebalken meist gleich durch */
 export function warmProlog(): void { warmSprites([...CAST, ...XENON]); }
 

@@ -75,6 +75,13 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0u. **Nie mit Platzhaltern anfangen.** Neue Bilder immer über `track`/`want` (`render/ladestand.ts`) anmelden, dann wartet der Ladebalken auf sie. Was erst
    mitten im Spiel auftaucht, gehört in die Vorladeliste des Spiels. `node scripts/laden-kampf.mjs` bremst das Netz und nennt jedes Bild, das noch fehlt. Achtung:
    Der Service Worker liefert Bilder am Prüfskript vorbei, deshalb dort `serviceWorkers: 'block'`.
+0v. **Geladen heißt nicht zeichenbereit.** Der Browser entpackt ein Bild erst beim ersten Zeichnen, und das hält das Spiel an. Bilder im Kampf deshalb über
+   `ready(img)` (`render/ladestand.ts`) abfragen, nie über `complete`: Dann wartet der Ladebalken auch auf das Entpacken. Entpackt wird aus den Rohdaten
+   (`createImageBitmap(blob)`), denn `createImageBitmap(img)` hält selbst alles an. `laden-kampf.mjs` nennt jedes Bild, das unentpackt gezeichnet wurde.
+0w. **Lesezeit messen, nicht schätzen.** Beim Fliegen liest man etwa 15 Zeichen je Sekunde, dazu gut eine Sekunde zum Hinsehen (`lesen()` in
+   `prologHud.ts`). Neue Zeilen reihen sich ein und schneiden nichts ab; `hud.shout` nur, wenn es wirklich brennt. Ein Test misst jede Zeile.
+0x. **Erst sagen, was geschehen ist, dann fragen.** Wer eine Szene schreibt, kennt die Vorgeschichte, der Spieler hat sie vielleicht verpasst. Name, Ereignis und
+   Folge einmal klar aussprechen lassen, bevor jemand darauf anspielt oder eine Entscheidung verlangt.
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -92,6 +99,29 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-28 – Prolog: keine Hänger, lesbare Dialoge, verständliche Geschichte, nicht überspringbar
+**Was:** Im Prolog und in den Kämpfen fallen die kurzen Hänger beim ersten Auftauchen eines Bildes weg. Jede Zeile bleibt so lange stehen, wie man zum Lesen
+braucht. Antippen des Funkfelds führt weiter, und das Pausenmenü zeigt alles Gesagte zum Nachlesen. Drens Tod und die Szene „Elf Wochen später“ sagen jetzt klar,
+was geschehen ist. Die Einleitung lässt sich nicht mehr überspringen, nur unterbrechen.
+**Warum:** Rückmeldung nach dem Spielen: „häufig kurze Freezes … liegt das evtl. an den Dialogen?“, „Dialoge verschwinden zu schnell“, „ich verstehe nicht ganz, was
+hier besprochen wird“, „die Einleitung soll nicht überspringbar sein“.
+**Weg:**
+- *Hänger:* Die Vermutung stimmte zum Teil. Die Aufzeichnung im Browser zeigte bei jedem ersten Funkspruch einer Figur eine Bild-Entpackung, dazu bei neuen
+  Schiffen und Kamerafahrten. Solange ein Spiel läuft, halten wir seine Bilder nun selbst entpackt (`fest` in `ladestand.ts`), `drawImage` nimmt diese Fassung.
+  Der erste Versuch mit `createImageBitmap(img)` hielt den Hauptthread genauso an, aus dem Blob nicht. Bruchstücke eines zerstörten Schiffs entstehen jetzt schon,
+  während es brennt, eine Fläche je Bild statt 15 auf einmal. Schatten und verkohlte Fassungen rechnet der Ladebildschirm.
+- *Lesen:* 23 Zeichen je Sekunde waren zu schnell, jetzt 15. `speak` reiht sich ein, statt die laufende Zeile abzuschneiden; feste Wartezeiten im Drehbuch wurden zu
+  „warten, bis das Gespräch zu Ende ist“. Antworten auf Fragen haben 24 statt 12 Sekunden.
+- *Verstehen:* Dren sagt vorher, dass er das brennende Schiff rammen will und warum; Kerra spricht danach aus, dass er tot ist. In der Szene kommen Beerdigung und
+  Grund vor der Frage, ob sein Platz neu besetzt werden soll. Vesh, Rumpf 31 und Dock 3 werden kurz erklärt.
+- *Nicht überspringbar:* Knöpfe aus Willkommen, Kinobild, Pause und Szene danach entfernt. Dafür merkt sich das Spiel den Abschluss (`prolog-fertig`), sonst müsste
+  man die Nachtwache nach einem Neuladen noch einmal fliegen.
+- *Nebenbei:* Die Vorberechnungen liefen zuerst beim Spielbeginn und hielten das Ausblenden des Ladebilds auf; jetzt erledigt `warm()` sie hinter dem Ladebild in
+  Teilen von rund 30 ms. Wer den Endlosmodus vor der ersten Welle abbrach, las „−1 Wellen“, jetzt „0 Wellen“.
+**Gemessen:** Erstmals gezeichnete, noch nicht entpackte Bilder in den nachgemessenen Akten und Kämpfen: null (vorher mehrere je Akt). Länge ohne Zutun rund 16½ Minuten,
+mitspielend rund 12½. Auf dem Handy ist die Wirkung noch nicht gemessen.
+**Gelernt:** Erkenntnisse 0v, 0w, 0x.
 
 ## 2026-12-28 – Ladebalken vor jedem Spielstart
 **Was:** Der spielbare Anfang beginnt mit einem Ladebild („Der Angriff auf Zhin“, Balken, Prozent). Es verschwindet erst, wenn alle Bilder des ganzen Kapitels geladen

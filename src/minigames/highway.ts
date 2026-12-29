@@ -9,7 +9,7 @@
 // Flüssigkeit) – dort fließt das Feld langsamer und verwirbelt. Feldverstärker (Ringe in einer Spur) geben einen
 // Tempostoß und laden Δv nach, wenn man genau durch die Mitte driftet. Ab Stufe 2 fädeln Schiffe aus Feldschleusen ein.
 // Am Ende die Ausfahrt auf der richtigen Seite treffen.
-import { track, want } from '../render/ladestand';
+import { ready, track } from '../render/ladestand';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
 import { BG_IMAGES } from '../render/bgImages';
@@ -75,9 +75,7 @@ function background(): HTMLImageElement | null {
     bgImg.decoding = 'async';
     bgImg.src = BG_IMAGES.find((b) => b.id === 'nebelband-tuerkis')?.url ?? '';
   }
-  if (bgImg.complete && bgImg.naturalWidth) return bgImg;
-  want(bgImg);
-  return null;
+  return ready(bgImg) ? bgImg : null;
 }
 
 /** Sprites für den Verkehr: Masse, Breite, Länge, Kopplung */

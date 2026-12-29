@@ -1,4 +1,5 @@
-// Kämpfe und Spiele bei gebremstem Netz starten: Welche Bilder fehlen beim Spielen noch (window.__mg.late)?
+// Kämpfe und Spiele bei gebremstem Netz starten: Welche Bilder fehlen beim Spielen noch (window.__mg.late), welche muss der
+// Browser erst beim Zeichnen entpacken (window.__mg.cold, je ein kurzer Hänger)?
 //   node scripts/laden-kampf.mjs [xenon:ueberleben khaak:hive duell stille ore …] – ohne Angabe alle, drei zugleich
 import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
@@ -35,17 +36,18 @@ async function check(what) {
     await page.click('#minigame [data-mg="start"]');
     await page.waitForFunction(() => window.__mg?.phase === 'play', null, { timeout: 40000, polling: 50 });
     const wait = ((Date.now() - t0) / 1000).toFixed(1);
-    const late = await page.evaluate(async () => {
+    const { late, cold } = await page.evaluate(async () => {
       const g = window.__mg.game;
       for (let n = 0; n < 45; n++) {
         for (let k = 0; k < 120 && window.__mg?.phase === 'play'; k++) { g.autopilot?.(); if (typeof g.hull === 'number') g.hull = Math.max(g.hull, 60); g.update(1 / 60); if (g.result?.()) break; }
         if (window.__mg?.phase !== 'play') break;
         await new Promise((r) => requestAnimationFrame(r));
       }
-      return window.__mg?.late ?? [];
+      return { late: window.__mg?.late ?? [], cold: window.__mg?.cold ?? [] };
     });
-    if (late.length) bad++;
-    console.log(`${what}: Ladebild ${wait} s, ${late.length ? 'fehlte: ' + late.map((u) => u.split('/').pop().replace(/-[\w-]{8}\.\w+$/, '')).join(', ') : 'alles da'}`);
+    if (late.length || cold.length) bad++;
+    const names = (l) => l.map((u) => u.split('/').pop().replace(/-[\w-]{8}\.\w+$/, '').slice(0, 60)).join(', ');
+    console.log(`${what}: Ladebild ${wait} s, ${late.length ? 'fehlte: ' + names(late) : 'alles da'}${cold.length ? ', nicht entpackt: ' + names(cold) : ''}`);
   } catch (e) { bad++; console.log(`${what}: ${String(e).split('\n')[0]}`); }
   if (errors.length) { bad++; console.log(`${what}: ${errors[0]}`); }
   await ctx.close();

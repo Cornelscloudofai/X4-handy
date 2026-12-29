@@ -53,7 +53,8 @@ import { drawHudIcon, drawSpecialIcon } from './specialIcons';
 import { hullGap, hullMaskOf, type HullMask } from './hullMask';
 import { CMD_DT, CMD_SLOW, MAN_HELP, MAN_K, MAN_NAME, STURM_CD, STURM_T, distTo, inside, manIcon, recognize, resample, smooth as smoothLine, type ManKind, type Pt } from './gestures';
 import { CAP_HP, CORE_AT, CORE_K, REBOOT, ScarSheet, SYS_COLOR, TEAR, newCapState, hullContour, scheme, segSeg, sysIcon, sysPos, type CapKey, type CapState, type SysDef, type SysKind } from './capital';
-import { Prolog, preloadProlog, prologWards, type PrologFoe, type PrologHost, type PrologWard } from './prolog';
+import type { PrologHud } from './prologHud';
+import { Prolog, preloadProlog, prologWards, warmArt, type PrologFoe, type PrologHost, type PrologWard } from './prolog';
 import type { PrologMark } from './prologMark';
 import { FlightSchool, fmtTime, saveSchool, schoolBest, SCHOOL_NAME, type SchoolCtrl, type SchoolHost } from './flightSchool';
 export { enemyStats, enemyStatTable, drawFighterVector } from './shooterData';
@@ -1550,6 +1551,15 @@ export class ShooterGame implements MiniGame {
     if (this.looking) this.followCam(dt, false);
   }
 
+  /** spielbarer Anfang: alles Gesagte zum Nachlesen */
+  talkLog(): PrologHud['log'] { return this.prolog?.hud.log ?? []; }
+  private warmJobs: (() => void)[] | null = null;
+  /** hinter dem Ladebild, je Bild höchstens rund 30 ms: fertig? */
+  warm(): boolean {
+    this.warmJobs ??= this.prologOn ? warmArt(charred, spriteFill) : [];
+    for (const t0 = performance.now(); this.warmJobs.length && performance.now() - t0 < 30;) this.warmJobs.shift()!();
+    return !this.warmJobs.length;
+  }
   phase(p: 'play' | 'pause' | 'end'): void {
     if (p === 'play') {
       if (this.track) this.track.resume();
@@ -2004,7 +2014,7 @@ export class ShooterGame implements MiniGame {
   // viele Teilchen für große Explosionen (leistungsstarkes Gerät)
   private fx = Object.assign(new Particles(), { max: 1500 });
   /** zerbrechende große Schiffe (Abschuss-Folge) */
-  private dying: { e: Enemy; vis: number; t: number; max: number; next: number; key: string; /** das eigene Schiff: Bild auf quadratischer Fläche */ own?: HTMLCanvasElement; /** Bruchstücke (Großkampfschiff), nach und nach vorbereitet */ cut?: HullCut[]; parts?: { w: Wreck; ox: number; oy: number }[] }[] = [];
+  private dying: { e: Enemy; vis: number; t: number; max: number; next: number; key: string; /** das eigene Schiff: Bild auf quadratischer Fläche */ own?: HTMLCanvasElement; /** Bruchstücke (Großkampfschiff), nach und nach vorbereitet */ cut?: HullCut[]; /** Bruch eines kleineren Schiffs, während es brennt vorbereitet */ plan?: { steps: (() => void)[]; launch: () => void } | null; parts?: { w: Wreck; ox: number; oy: number }[] }[] = [];
   private floats = new Floaters();
   private stars = new Starfield(170, 31);
   /** Kampf-Schauplatz (wenn der Kampf nicht aus einem Sektor mit eigener Szene kommt) */
@@ -6137,6 +6147,7 @@ export class ShooterGame implements MiniGame {
       e.x += e.vx * dt; e.y += e.vy * dt;
       d.next -= dt;
       if (e.cap && d.t < d.max) { this.capDying(d, dt); continue; }
+      if (!e.cap) { if (d.plan === undefined) d.plan = this.breakPlan(d); d.plan?.steps.shift()?.(); }
       if (d.next <= 0 && d.t < d.max) {
         d.next = 0.06 + Math.random() * (d.vis > 400 ? 0.12 : 0.2);
         // Punkt auf dem Rumpf (längs gestreckt), in Flugrichtung gedreht
@@ -6147,7 +6158,7 @@ export class ShooterGame implements MiniGame {
         // Schlussexplosion
         this.explode(e.x, e.y, d.own ? '#ffb070' : SPEC[e.kind].color, 4, true, d.vis * (d.own ? 1.5 : 1.15), d.own ? 'std' : this.foeStyle(e));
         this.fx.add({ x: e.x, y: e.y, color: '#fff2c8', size: d.vis * 0.7, kind: 'ring', max: 0.9 });
-        if (e.cap) { this.releasePieces(d); this.shockwave(e, d.vis); } else this.shatter(d);
+        if (e.cap) { this.releasePieces(d); this.shockwave(e, d.vis); } else d.plan?.launch();
         this.shake = Math.max(this.shake, Math.min(0.6, 0.2 + d.vis / 1500));
       }
     }
@@ -6169,9 +6180,14 @@ export class ShooterGame implements MiniGame {
    * von einem Bruchpunkt aus) in Stücke zerteilt, die auseinandertreiben
    */
   private wreckBits: { body: HTMLCanvasElement; char: HTMLCanvasElement | null; glow: HTMLCanvasElement; bx: number; by: number; bw: number; bh: number; x: number; y: number; vx: number; vy: number; ang: number; vr: number; sz: number; t: number; max: number; seed: number }[] = [];
-  private shatter(d: { e: Enemy; vis: number; key: string; own?: HTMLCanvasElement }): void {
+  /**
+   * Der Bruch wird schon geplant, während das Schiff noch brennt: Fünf Stücke zu je drei großen Bildern auf einmal ließen das
+   * Spiel genau im Moment der Explosion stocken. So entsteht je Bild nur eine Fläche (steps), launch setzt die Stücke frei.
+   */
+  private breakPlan(d: { e: Enemy; vis: number; key: string; own?: HTMLCanvasElement }): { steps: (() => void)[]; launch: () => void } | null {
     const spr = d.own ? { img: d.own, scale: 1, oy: 0 } : enemySprite(d.key, this.side === 'pirate' ? 'pirat' : this.side);
-    if (!spr || !bildBreite(spr.img)) return;
+    if (!spr || !bildBreite(spr.img) || typeof document === 'undefined') return null;
+    const steps: (() => void)[] = [() => { charred(spr.img); }], launches: (() => void)[] = [];
     const e = d.e, size = e.r * spr.scale, h = size / 2, top = -h - spr.oy * size, bot = h - spr.oy * size, R = Math.random;
     const cx0 = (R() - 0.5) * size * 0.15, cy0 = (top + bot) / 2 + (R() - 0.5) * size * 0.15;
     const n = d.vis > 400 ? 6 : 5, step = (Math.PI * 2) / n, a0 = R() * step;
@@ -6192,7 +6208,6 @@ export class ShooterGame implements MiniGame {
     });
     const corners: [number, number][] = [[h, top], [h, bot], [-h, bot], [-h, top]];
     const angOf = ([x, y]: [number, number]) => Math.atan2(y - cy0, x - cx0);
-    const A = e.ang + Math.PI / 2, c = Math.cos(A), sn = Math.sin(A);
     for (let i = 0; i < n; i++) {
       const lo = angs[i], hi = i + 1 < n ? angs[i + 1] : angs[0] + Math.PI * 2;
       // Ecken des Bilds zwischen den beiden Schnitten (Winkel in den Bereich lo … lo + 2π gebracht)
@@ -6201,8 +6216,6 @@ export class ShooterGame implements MiniGame {
         .filter(([, a]) => a < hi).sort((x, y) => x[1] - y[1]).map(([q]) => q);
       const poly: [number, number][] = [[cx0, cy0], J[i], P[i], ...mid, P[(i + 1) % n], J[(i + 1) % n]];
       const ox = poly.reduce((s2, q) => s2 + q[0], 0) / poly.length, oy = poly.reduce((s2, q) => s2 + q[1], 0) / poly.length;
-      const wx = e.x + ox * c - oy * sn, wy = e.y + ox * sn + oy * c;
-      const dl = Math.hypot(wx - e.x, wy - e.y) || 1, v = d.vis * (0.25 + R() * 0.35);
       // einmal vorberechnet (volle Bildauflösung): Teilbild, verkohlte Fassung, Glut entlang der Bruchlinie
       const ps = bildBreite(spr.img) / size, pad = size * 0.03;
       const bx = Math.min(...poly.map((q) => q[0])) - pad, by = Math.min(...poly.map((q) => q[1])) - pad;
@@ -6214,8 +6227,9 @@ export class ShooterGame implements MiniGame {
         g.drawImage(src, -size / 2, top, size, size);
         return cv;
       };
-      const body = piece(e.cap?.sheet?.full ?? spr.img), chImg = charred(spr.img), char = chImg ? piece(chImg) : null;
-      const [glow, gg] = canvas();
+      let body: HTMLCanvasElement, char: HTMLCanvasElement | null = null, glow: HTMLCanvasElement;
+      steps.push(() => { body = piece(e.cap?.sheet?.full ?? spr.img); }, () => { const ch = charred(spr.img); char = ch ? piece(ch) : null; }, () => {
+      const [cv, gg] = canvas(); glow = cv;
       gg.lineCap = 'round'; gg.lineJoin = 'round';
       const cut: [number, number][] = [P[i], J[i], [cx0, cy0], J[(i + 1) % n], P[(i + 1) % n]];
       for (const [wdt, col] of [[0.06, 'rgba(255,110,30,0.45)'], [0.028, 'rgba(255,170,70,0.85)'], [0.01, 'rgba(255,240,200,1)']] as const) {
@@ -6226,11 +6240,17 @@ export class ShooterGame implements MiniGame {
       gg.setTransform(1, 0, 0, 1, 0, 0);
       gg.globalCompositeOperation = 'destination-in';
       gg.drawImage(body, 0, 0);
-      this.wreckBits.push({
-        body, char, glow, bx: bx - ox, by: by - oy, bw, bh, x: wx, y: wy, vx: e.vx + ((wx - e.x) / dl) * v, vy: e.vy + ((wy - e.y) / dl) * v, ang: A, vr: (R() - 0.5) * 1.4,
-        sz: size, t: 0, max: 1.8 + R() * 1.1, seed: R(),
+      });
+      launches.push(() => {
+        const A = e.ang + Math.PI / 2, c = Math.cos(A), sn = Math.sin(A), wx = e.x + ox * c - oy * sn, wy = e.y + ox * sn + oy * c;
+        const dl = Math.hypot(wx - e.x, wy - e.y) || 1, v = d.vis * (0.25 + R() * 0.35);
+        this.wreckBits.push({
+          body, char, glow, bx: bx - ox, by: by - oy, bw, bh, x: wx, y: wy, vx: e.vx + ((wx - e.x) / dl) * v, vy: e.vy + ((wy - e.y) / dl) * v, ang: A, vr: (R() - 0.5) * 1.4,
+          sz: size, t: 0, max: 1.8 + R() * 1.1, seed: R(),
+        });
       });
     }
+    return { steps, launch: () => { for (const f of steps.splice(0)) f(); for (const f of launches) f(); } };
   }
 
   private drawWreckBits(ctx: CanvasRenderingContext2D): void {
@@ -12330,7 +12350,8 @@ export class ShooterGame implements MiniGame {
     if (this.mission !== 'geleit') return this.finishMission();
     const f = this.wards[0].hull / this.wards[0].max;
     let ok: boolean, stars: 0 | 1 | 2 | 3, headline: string;
-    const waves = this.wave + (this.outcome === 'win' ? 1 : 0);
+    // vor der ersten Welle abgebrochen: null Wellen, nicht −1
+    const waves = Math.max(0, this.wave + (this.outcome === 'win' ? 1 : 0));
     if (this.mode === 'endless') {
       ok = waves >= 3;
       stars = waves >= 10 ? 3 : waves >= 7 ? 2 : waves >= 4 ? 1 : 0;

@@ -3,7 +3,7 @@
 // hin und einem echten Schlagschatten, den sie von der Lichtquelle weg in den Raum werfen. Getroffen wird genau dort, wo
 // man das Wrack sieht (Form aus dem Bild, siehe hullMask). Geschosse und Strahlen bleiben hängen, Raketen steuern herum.
 import { setImgSrc } from '../render/imgPack';
-import { want } from '../render/ladestand';
+import { ready } from '../render/ladestand';
 import { touchTexture } from './bgGL';
 import { hullGap, hullMaskOf, type HullMask } from './hullMask';
 import { drawBlurred } from '../render/canvasFx';
@@ -58,9 +58,7 @@ function img(src: string): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   let i = IMGS.get(src);
   if (!i) { i = new Image(); i.decoding = 'async'; setImgSrc(i, src); IMGS.set(src, i); }
-  if (i.complete && i.naturalWidth) return i;
-  want(i);
-  return null;
+  return ready(i) ? i : null;
 }
 export function preloadCover(): void { for (const a of WRECK_ART) for (const f of a.frames) img(f); }
 

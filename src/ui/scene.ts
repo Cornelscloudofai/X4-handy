@@ -242,8 +242,8 @@ function pictures(steps: Step[], out = new Set<string>()): Set<string> {
 export function hasScene(id: string): boolean { return !!SCENES[id]; }
 export function sceneList(): { id: string; title: string }[] { return Object.values(SCENES).map((x) => ({ id: x.id, title: x.title })); }
 
-/** Szene abspielen (onEnd: nach dem Ende oder Überspringen) */
-export function playScene(id: string | Scene, onEnd?: () => void, onPick?: (id: string) => void): void {
+/** Szene abspielen (onEnd: nach dem Ende oder Überspringen); skip = false: Sie lässt sich nicht überspringen */
+export function playScene(id: string | Scene, onEnd?: () => void, onPick?: (id: string) => void, skip = true): void {
   const sc = typeof id === 'string' ? SCENES[id] : id;
   if (!sc) return;
   queue = [...sc.steps];
@@ -252,5 +252,6 @@ export function playScene(id: string | Scene, onEnd?: () => void, onPick?: (id: 
   picked = onPick ?? null;
   preload(sc.steps);
   el().classList.add('on');
+  el().querySelector<HTMLElement>('.sc-skip')!.hidden = !skip;
   next();
 }

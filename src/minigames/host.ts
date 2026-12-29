@@ -15,7 +15,7 @@ import { logFlight } from './logbook';
 import { DEFAULT_LOADOUT, ROLES, SHIPS, applyLoadout, controlMode, fogTest, modsOff, setModsOff, loadout, loadoutChanged, loadoutLabel, savedLoadouts, setControlMode, setEnemyTune, setFogTest, type ControlMode, type Loadout } from './loadout';
 import { AKTE, readPrologMark } from './prologMark';
 import { loadScreen } from './loadScreen';
-import { begin as loadBegin, finish as loadFinish, late, loading as isLoading, progress } from '../render/ladestand';
+import { begin as loadBegin, finish as loadFinish, release as loadRelease, cold, late, loading as isLoading, progress } from '../render/ladestand';
 import { refreshTunePanel, tuneFromSlider, tunePanel, tuneToSlider } from './tunePanel';
 import { artPic } from '../ui/menuArt';
 import { hudScale } from '../ui/hudScale';
@@ -242,7 +242,6 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
       ${turnable(kind) ? `<button class="mg-pause mg-rot" data-mg="rot" aria-label="Querformat: Spielfeld drehen"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="17" rx="2"/><path d="M3.5 13.5a8.5 8.5 0 0 0 7 7.5M8.5 21l2 0 .1-2.3"/></svg></button>` : ''}
       <button class="mg-pause" data-mg="pause" aria-label="Pause"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="5" y="4" width="3.2" height="12" rx="1"/><rect x="11.8" y="4" width="3.2" height="12" rx="1"/></svg></button></div>
     <div class="mg-sub"></div>
-    ${opts.prolog ? '<button class="mg-skip" data-mg="skip">Überspringen</button>' : ''}
     <div class="mg-perf" hidden></div>
     <div class="mg-layer" hidden></div>`;
   (document.getElementById('app') ?? document.body).appendChild(root);
@@ -268,7 +267,7 @@ export function openMinigame(kind: MiniKind, opts: MiniOpts, onDone?: (r: GameRe
   cur.raf = requestAnimationFrame(loop);
   if (turnable(kind)) allowTurn(true);
   sfx.open();
-  (window as unknown as { __mg: unknown }).__mg = { get game() { return cur?.game; }, get phase() { return cur?.phase; }, get cfg() { return cur?.cfg; }, late, /** Prüfungen: ohne Ladebild sofort los */ start: () => { if (isLoading()) loadDone(); setPhase('play'); } };
+  (window as unknown as { __mg: unknown }).__mg = { get game() { return cur?.game; }, get phase() { return cur?.phase; }, get cfg() { return cur?.cfg; }, late, cold, /** Prüfungen: ohne Ladebild sofort los */ start: () => { if (isLoading()) loadDone(); setPhase('play'); } };
 }
 
 /**
@@ -314,7 +313,7 @@ function close(r: GameResult | null): void {
   const s = cur;
   if (!s) return;
   s.game.phase?.('end');
-  if (isLoading()) loadFinish();
+  loadRelease();
   cancelAnimationFrame(s.raf);
   if (turnable(s.kind)) allowTurn(false);
   s.root.remove();
@@ -421,7 +420,7 @@ function bindInput(s: Session): void {
       case 'menu': if (s.phase === 'hold') setPhase('pause'); break;
       case 'rot': cycleRot(s); break;
       case 'quit': close(s.phase === 'end' ? s.result : null); break;
-      case 'abort': case 'skip': finish(s, s.game.abort()); break;
+      case 'abort': finish(s, s.game.abort()); break;
       // Spiel ist gespeichert: ohne Wertung schließen
       case 'park': close(null); break;
       // langsames Netz: nicht länger warten
@@ -674,8 +673,12 @@ function loadStep(s: Session): void {
   const { done, all } = progress();
   s.calm = done >= all ? s.calm + 1 : 0;
   if (s.phase === 'load') s.screen?.set(done, all);
+  if (s.calm >= 4 && s.game.warm && !s.game.warm()) return;
   if (loaded(s)) { s.root.querySelector('.mg-dunkel')?.classList.add('weg'); if (s.phase === 'load') setPhase('play'); else loadDone(); }
 }
+
+/** Was zuletzt gesprochen wurde, zum Nachlesen in der Pause (neueste Zeile unten) */
+const talkLog = (l: readonly (readonly [string, string, string])[]): string => (l.length ? `<small class="eyebrow">Zuletzt im Funk</small><div class="mg-gespraech">${l.map(([n, c, t]) => `<p><b style="color:${c}">${esc(n)}</b>${esc(t)}</p>`).join('')}</div>` : '');
 
 function setPhase(p: Phase): void {
   const s = cur;
@@ -734,7 +737,9 @@ function setPhase(p: Phase): void {
     layer.innerHTML = `<div class="mg-hold"><b>Pause</b><small>${s.game.look ? 'Ziehen zum Umsehen · zwei Finger zoomen · ' : ''}Pause-Taste setzt fort</small><button class="btn ghost" data-mg="menu">Menü</button></div>`;
   } else if (p === 'pause' && s.cfg.prolog) {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
-      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button>${readPrologMark() ? '<button class="btn ghost" data-mg="park">Später weiterspielen</button>' : ''}<button class="btn ghost" data-mg="skip">Überspringen</button></div></div>`;
+      ${talkLog(g.talkLog?.() ?? [])}
+      <div class="mg-actions col"><button class="btn primary" data-mg="resume">Weiter</button><button class="btn ghost" data-mg="park">${readPrologMark() ? 'Später weiterspielen' : 'Aufhören (beginnt dann von vorn)'}</button></div></div>`;
+    const box = layer.querySelector('.mg-gespraech'); if (box) box.scrollTop = box.scrollHeight;
   } else if (p === 'pause') {
     layer.innerHTML = `<div class="mg-card"><small class="eyebrow">Pause</small><h2>${esc(g.title)}</h2>
       ${g.camCtrl ? `<div class="mg-cam"><small class="eyebrow">Kamera, Lenkung und Licht · wirkt sofort</small>${camPanelHtml(g.camCtrl())}</div>` : ''}

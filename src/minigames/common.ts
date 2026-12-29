@@ -190,6 +190,10 @@ export interface MiniGame {
   shot?(canvas: HTMLCanvasElement): HTMLCanvasElement;
   /** letzte Funksprüche (Pausenmenü: nachlesen und Größe einstellen) */
   funk?(): import('./funk').FunkLine[];
+  /** Alle Bilder da: einmalige Rechnungen hinter dem Ladebild erledigen, je Aufruf einen Teil; true, wenn nichts mehr offen ist */
+  warm?(): boolean;
+  /** Gespräche zum Nachlesen in der Pause: Name, Farbe, Text */
+  talkLog?(): readonly (readonly [string, string, string])[];
   /** Kampf: gewählte Steuerung (Kamera-Bedienfeld im Pause-Menü) */
   camCtrl?(): 'eins' | 'zwei' | 'lenk';
 }

@@ -2,7 +2,7 @@
 // Namen gefunden. Schema: <fraktion>-<schiff>[-ki], z. B. „split-jaeger-s“ (vorab gerendertes 3D-Modell) und
 // „split-jaeger-s-ki“ (Bild aus einem KI-Bildgenerator). Fehlt eine Datei, zeichnet das Spiel wie bisher per Code.
 import { packedUrl, setImgSrc } from './imgPack';
-import { later, track, want } from './ladestand';
+import { later, ready, track, want } from './ladestand';
 const files = import.meta.glob('../assets/sprites/*.{webp,png,jpg}', { eager: true, import: 'default' }) as Record<string, string>;
 const URLS = new Map<string, string>();
 for (const [path, url] of Object.entries(files)) URLS.set(path.split('/').pop()!.replace(/\.(webp|png|jpg)$/, ''), url);
@@ -105,7 +105,7 @@ function dress(name: string, img: HTMLImageElement, L = lookOf(name)): { img: HT
     try { im.src = L.paint(img).toDataURL('image/png'); } catch { plain(); }
     if (!n.done) { want(im); return { img: old, pending: true, jet: L.jet }; }
   }
-  return q.done ? { img: q.img, pending: false, jet: L.jet } : { img, pending: true, jet: L.jet };
+  return q.done && ready(q.img) ? { img: q.img, pending: false, jet: L.jet } : { img, pending: true, jet: L.jet };
 }
 function engines(name: string, jet: string | undefined, def: EngineDef): EngineDef { const e = ENGINES[name] ?? def; return jet ? { ...e, color: jet } : e; }
 
@@ -177,10 +177,7 @@ function raw(name: string): HTMLImageElement | null {
 }
 function load(name: string): HTMLImageElement | null {
   const img = raw(name);
-  if (!img) return null;
-  if (img.complete && img.naturalWidth) return img;
-  want(img);
-  return null;
+  return img && ready(img) ? img : null;
 }
 
 let queued = false;

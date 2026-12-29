@@ -32,14 +32,27 @@ if (!(await page.waitForFunction(() => !document.querySelector('#intro'), null, 
 if (!(await page.locator('#modal .wl-story').count())) fail('Nach dem Intro keine Geschichte');
 await page.waitForTimeout(5500);
 await page.screenshot({ path: `${out}/intro-3-geschichte.png` });
-// „Wache antreten“ startet den spielbaren Anfang (eigene Prüfung: prolog-shot.mjs) – hier gleich überspringen
+// Der spielbare Anfang lässt sich nicht überspringen: weder hier noch in der Pause noch in der Szene danach
+if (await page.locator('#modal [data-act="welcome-step"]').count()) fail('Willkommen führt am Prolog vorbei');
+// „Wache antreten“ startet ihn (eigene Prüfung: prolog-shot.mjs) – hier im Schnelllauf bis zum Ende
 await page.click('#modal .wl-next');
-if (!(await page.waitForSelector('#minigame.cine.playing .mg-skip', { timeout: 15000 }).then(() => true, () => false))) fail('„Wache antreten“ startet den Prolog nicht');
+if (!(await page.waitForSelector('#minigame.cine.playing', { timeout: 30000 }).then(() => true, () => false))) fail('„Wache antreten“ startet den Prolog nicht');
 await page.waitForTimeout(900);
-await page.click('#minigame .mg-skip');
-await page.waitForSelector('#scene.on', { timeout: 5000 }).catch(() => fail('Nach dem Prolog keine Szene'));
-await page.waitForTimeout(400);
-await page.click('#scene .sc-skip');
+if (await page.locator('#minigame [data-mg="skip"], #minigame .mg-skip').count()) fail('Prolog lässt sich überspringen');
+const durch = () => page.evaluate(async () => { const g = window.__mg.game; while (!g.done) { for (let k = 0; k < 600 && !g.done; k++) { if (g.prolog?.still) g.prolog.auto(); g.update(1 / 60); } await new Promise((r) => requestAnimationFrame(r)); } });
+/** Szene durchtippen, erste Antwort nehmen */
+const tippen = () => page.evaluate(async () => { for (let n = 0; n < 200 && document.querySelector('#scene.on'); n++) { (document.querySelector('#scene .sc-opt') ?? document.querySelector('#scene .sc-stage')).click(); await new Promise((r) => setTimeout(r, 30)); } });
+await durch();
+await page.waitForSelector('#scene.on', { timeout: 8000 }).catch(() => fail('Nach dem Prolog keine Szene'));
+if (await page.locator('#scene .sc-skip').isVisible()) fail('Szene nach dem Prolog lässt sich überspringen');
+// mitten in der Szene geschlossen: Danach geht es mit der Szene weiter, nicht wieder mit der Nachtwache
+await page.reload();
+await page.waitForTimeout(1500);
+await page.click('#intro').catch(() => undefined);
+await page.waitForFunction(() => !document.querySelector('#intro'), null, { timeout: 8000 }).catch(() => undefined);
+await page.click('#modal [data-act="prolog-after"]').catch(() => fail('Nach dem Neuladen beginnt die Nachtwache von vorn'));
+await page.waitForSelector('#scene.on', { timeout: 8000 }).catch(() => fail('Szene startet nach dem Neuladen nicht'));
+await tippen();
 await page.waitForTimeout(2600);
 if (!(await page.locator('#modal .wl-card').count())) fail('Kernelemente fehlen');
 await page.screenshot({ path: `${out}/intro-4-kern.png` });
@@ -47,14 +60,13 @@ await page.click('#modal .wl-next');
 await page.waitForTimeout(1500);
 if (!(await page.locator('text=Loslegen mit Bergbau').isVisible())) fail('Keine Karrierewahl nach den Kernelementen');
 await page.screenshot({ path: `${out}/intro-5-karriere.png` });
-// Zurück und Überspringen
+// Zurück zu den Kernelementen, nicht weiter
 await page.click('#modal [data-act="welcome-step"][data-step="1"]');
 await page.waitForTimeout(300);
-await page.click('#modal [data-act="welcome-step"][data-step="0"]');
-await page.waitForTimeout(300);
-await page.click('#modal [data-act="welcome-step"][data-step="2"]');
+if (await page.locator('#modal [data-act="welcome-step"][data-step="0"]').count()) fail('Von den Kernelementen geht es zurück zur Nachtwache');
+await page.click('#modal .wl-next');
 await page.waitForTimeout(600);
-if (!(await page.locator('text=Loslegen mit Handel').isVisible())) fail('Überspringen führt nicht zur Karrierewahl');
+if (!(await page.locator('text=Loslegen mit Handel').isVisible())) fail('Keine Karrierewahl nach „Zurück“');
 // gleicher Tag: Startschirm ja, Trailer nein – Antippen fliegt ins Tor und startet das Spiel
 await page.reload();
 await page.waitForTimeout(1500);

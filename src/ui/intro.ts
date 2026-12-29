@@ -4,6 +4,7 @@
 // abschaltbar. Ohne fälligen Trailer fliegt die Kamera beim Antippen ins Tor und das Spiel beginnt.
 import { liveContext, settings } from '../audio/engine';
 import { holdTitle, releaseTitle } from '../audio/music';
+import { readPrologEnd } from '../minigames/prologMark';
 import sprungtor from '../assets/menu/ueber-sprungtor.jpg';
 
 const KEY = 'x4-sektorbau-intro';
@@ -44,8 +45,12 @@ export function introAvailable(): boolean {
   return true;
 }
 
-/** Willkommen in drei Schritten (Geschichte, Kernelemente, Schiffswahl); automatisierte Tests springen zur Schiffswahl */
+/**
+ * Willkommen in drei Schritten (Geschichte, Kernelemente, Schiffswahl). Weiter als zur Geschichte kommt nur, wer den Anfang
+ * gespielt hat; automatisierte Tests springen zur Schiffswahl
+ */
 export function welcomeFirstStep(): number {
+  if (readPrologEnd()?.seen) return 1;
   return navigator.webdriver && !/[?&](intro|welcome)=1/.test(location.search) ? 2 : 0;
 }
 

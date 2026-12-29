@@ -3,7 +3,7 @@
 import { FIGURES } from '../data/scenes';
 import { sfx } from '../ui/sound';
 import { drawButton } from './common';
-import { clamp01, FACE, face, glow, wrapText, type PrologHost } from './prologStage';
+import { clamp01, FACE, faceTile, glow, wrapText, type PrologHost } from './prologStage';
 
 interface Say { who: string; text: string; t: number; dur: number; lines?: string[]; key?: string; typed: number }
 export interface Title { big?: string; small?: string; t: number; dur: number; low?: boolean }
@@ -13,8 +13,10 @@ export interface Goal { x: number; y: number; label: string }
 
 /** Zeile eines Gesprächs; mit Ort spricht jemand aus der Nähe (kleine Zeile dort) statt im Funkfeld */
 export type Line = [who: string, text: string, at?: () => [number, number]];
-/** so lange braucht man, um eine Zeile nebenbei zu lesen (s) */
-const lesen = (text: string) => text.length / 23 + 0.8;
+/** so lange braucht man, um eine Zeile beim Fliegen in Ruhe zu lesen (s): 15 Zeichen je Sekunde und ein Augenblick zum Hinsehen */
+export const lesen = (text: string): number => text.length / 15 + 1.2;
+/** Buchstaben je Sekunde, mit denen eine Zeile erscheint */
+const TIPP = 46;
 
 /** Funkpartner ohne Bild */
 const RADIO: Record<string, { name: string; color: string }> = {
@@ -58,34 +60,61 @@ export class PrologHud {
 
   private queue: Line[] = [];
   private gap = 0;
-  /** Gespräch: die Zeilen kommen nacheinander, jede hat Zeit zum Lesen */
-  talk(...lines: Line[]): void { this.queue.push(...lines); }
+  /** alles Gesagte zum Nachlesen im Pausenmenü: Name, Farbe, Text */
+  readonly log: [name: string, color: string, text: string][] = [];
+  private note(name: string, color: string, text: string): void { this.log.push([name, color, text]); if (this.log.length > 60) this.log.shift(); }
+  /** Gespräch: die Zeilen kommen nacheinander, jede hat Zeit zum Lesen. Wer dazukommt, wartet, bis die Zeile davor gelesen ist */
+  talk(...lines: Line[]): void { this.queue.push(...lines); if (this.gap <= 0 && !this.ask) this.next(); }
   /** Gespräch zu Ende und gelesen? */
   get idle(): boolean { return !this.queue.length && this.gap <= 0; }
-
-  /** sofort sprechen; was gerade besprochen wurde, bricht ab */
-  speak(who: string, text: string): void { this.queue = []; this.line(who, text); }
+  speak(who: string, text: string): void { this.talk([who, text]); }
+  /** Zuruf, der keinen Augenblick warten kann: Was noch kommen sollte, fällt weg */
+  shout(who: string, text: string): void { this.clear(); this.line(who, text); }
+  /** Funk aus */
+  clear(): void { this.queue = []; this.gap = 0; this.say = null; }
+  private next(): void {
+    const q = this.queue.shift();
+    if (!q) return;
+    const [who, text, at] = q;
+    if (at) { this.call(at, who, text); this.gap = lesen(text); } else this.line(who, text);
+  }
   private line(who: string, text: string): void {
     this.gap = lesen(text);
-    this.say = { who, text, t: 0, dur: Math.max(3.4, text.length / 30 + 2.6), typed: 0 };
-    if (RADIO[who]) sfx.ping(); else sfx.valve();
+    // ohne Nachfolger bleibt die Zeile noch etwas stehen
+    this.say = { who, text, t: 0, dur: this.gap + 1.8, typed: 0 };
+    const r = RADIO[who], f = FIGURES[who];
+    this.note(r?.name ?? f?.name ?? who, r?.color ?? f?.color ?? '#ffbe82', text);
+    if (r) sfx.ping(); else sfx.valve();
+  }
+  /** weiter im Gespräch: erst die ganze Zeile zeigen, beim zweiten Mal die nächste */
+  private skim(): void {
+    const s = this.say!;
+    if (s.typed < s.text.length) { s.t = Math.max(s.t, s.text.length / TIPP); return; }
+    this.gap = 0;
+    if (!this.queue.length) s.dur = Math.min(s.dur, s.t + 0.33);
   }
   /** Zuruf aus der Nähe: kleine Zeile neben dem, der spricht */
   call(at: Near['at'], who: string, text: string): void {
     this.near = this.near.filter((n) => n.who !== who).slice(-1);
-    this.near.push({ at, who, text, t: 0, dur: text.length / 22 + 2.4 });
+    this.near.push({ at, who, text, t: 0, dur: lesen(text) + 1 });
+    this.note(who, '#ffbe82', text);
     sfx.tick();
   }
-  show(t: Omit<Title, 't' | 'dur'>, dur: number): void { this.title = { ...t, t: 0, dur }; }
+  /** Titel und Erzähltext; Erzähltext (low) steht mindestens so lange, wie man zum Lesen braucht */
+  show(t: Omit<Title, 't' | 'dur'>, dur: number): void { this.title = { ...t, t: 0, dur: t.low && t.small ? Math.max(dur, lesen(t.small) + 0.8) : dur }; }
   answer(i: number): boolean {
     const a = this.ask;
     if (!a || a.done !== null || i < 0 || i >= a.opts.length || a.t < 0.35) return false;
     a.done = i; a.t = 0;
+    this.gap = 0; // Frage gelesen: Die Erwiderung kommt gleich
+    this.note('Du', '#8ff0e0', a.opts[i]);
     sfx.accept();
     return true;
   }
-  /** Finger auf eine Antwort? */
+  /** Finger auf eine Antwort oder auf das Funkfeld (weiter)? */
   tap(x: number, y: number): boolean {
+    const [sx, sy, sw] = this.sayRect;
+    if (this.say && !this.ask && x >= sx && x <= sx + sw && y >= sy && y <= sy + this.sayH) { this.skim(); return true; }
     const i = this.ask?.rects.findIndex(([rx, ry, rw, rh]) => x >= rx && x <= rx + rw && y >= ry && y <= ry + rh) ?? -1;
     return i >= 0 && (this.answer(i) || true);
   }
@@ -93,14 +122,11 @@ export class PrologHud {
   update(dt: number): void {
     this.t += dt;
     this.gap = Math.max(0, this.gap - dt);
-    if (this.queue.length && this.gap <= 0 && !this.ask) {
-      const [who, text, at] = this.queue.shift()!;
-      if (at) { this.call(at, who, text); this.gap = lesen(text); } else this.line(who, text);
-    }
+    if (this.queue.length && this.gap <= 0 && !this.ask) this.next();
     if (this.say) {
       const s = this.say;
       s.t += dt;
-      const n = Math.min(s.text.length, Math.floor(s.t * 40));
+      const n = Math.min(s.text.length, Math.floor(s.t * TIPP));
       if (n > s.typed) { if (Math.floor(n / 4) > Math.floor(s.typed / 4) && /\S/.test(s.text[n - 1])) sfx.voice(s.who); s.typed = n; }
       if (s.t > s.dur && !(this.ask && this.ask.done === null)) this.say = null;
     }
@@ -155,7 +181,7 @@ export class PrologHud {
     const [x, y, W] = this.sayRect, a = Math.min(1, s.t * 5) * (this.ask && this.ask.done === null ? 1 : Math.min(1, Math.max(0, (s.dur - s.t) * 3)));
     if (a <= 0) return;
     const fig = FIGURES[s.who], name = fig?.name ?? RADIO[s.who].name, col = fig?.color ?? RADIO[s.who].color;
-    const img = FACE[s.who] ? face(FACE[s.who]) : null, P = 54, tx = x + P + 20, tw = W - P - 32;
+    const P = 54, k = ctx.getTransform().a, img = FACE[s.who] ? faceTile(FACE[s.who], P * k) : null, tx = x + P + 20, tw = W - P - 32;
     ctx.save();
     ctx.globalAlpha = a;
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -172,8 +198,7 @@ export class PrologHud {
     ctx.save();
     ctx.beginPath(); ctx.roundRect(x + 8, y + 7, P, P, 7); ctx.clip();
     if (img) {
-      const q = Math.min(img.naturalWidth, img.naturalHeight) * 0.62, sx = img.naturalWidth * 0.5 - q / 2, sy = img.naturalHeight * 0.05;
-      ctx.drawImage(img, sx, sy, q, q, x + 8, y + 7, P, P);
+      ctx.drawImage(img, x + 8, y + 7, P, P);
     } else {
       ctx.fillStyle = 'rgba(20,40,52,0.9)'; ctx.fillRect(x + 8, y + 7, P, P);
       ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath();
@@ -186,6 +211,8 @@ export class PrologHud {
     ctx.fillText(name.toUpperCase(), tx, y + 19);
     ctx.fillStyle = 'rgba(236,244,242,0.96)'; ctx.font = '500 14px Barlow, sans-serif';
     let left = s.typed;
+    // ganz erschienen: Ein kleiner Winkel sagt, dass Antippen weiterführt
+    if (left >= s.text.length && !this.ask) { ctx.save(); ctx.globalAlpha = a * (0.4 + 0.25 * Math.sin(this.t * 4)); ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + W - 17, y + H - 14); ctx.lineTo(x + W - 12, y + H - 9); ctx.lineTo(x + W - 7, y + H - 14); ctx.stroke(); ctx.restore(); }
     lines.forEach((l, i) => { if (left > 0) ctx.fillText(l.slice(0, left), tx, y + 37 + i * 18); left -= l.length + 1; });
     ctx.restore();
   }

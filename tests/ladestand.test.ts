@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { begin, finish, late, later, loading, partly, progress, track, want } from '../src/render/ladestand';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { begin, finish, late, later, loading, partly, progress, ready, release, track, want } from '../src/render/ladestand';
 
 /** Bild ohne Browser: meldet auf Zuruf, dass es geladen oder fehlgeschlagen ist */
 function bild(src = 'a.webp') {
@@ -62,5 +62,50 @@ describe('Ladestand der Bilder', () => {
     alle[1].fehlt();
     expect(geholt).toEqual(['zuerst', '1', '2', '3', '4', '5']);
     alle.forEach((b) => b.da());
+  });
+});
+
+describe('Entpackte Bilder', () => {
+  afterEach(() => { release(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+  /** geladenes Bild; das Entpacken endet erst auf Zuruf */
+  function stub() {
+    const offen: (() => void)[] = [], zu = vi.fn();
+    vi.stubGlobal('createImageBitmap', () => new Promise((ok) => { offen.push(() => ok({ close: zu })); }));
+    const da = (src: string) => ({ src: `data:${src}`, currentSrc: '', complete: true, naturalWidth: 1024, addEventListener: () => undefined }) as unknown as HTMLImageElement;
+    return { offen, zu, da };
+  }
+  const ruhe = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+
+  it('der Ladebalken wartet, bis ein geladenes Bild auch entpackt ist', async () => {
+    const { offen, da } = stub();
+    begin();
+    const a = da('a');
+    expect(ready(a)).toBe(false);
+    expect(progress().all).toBe(1);
+    expect(progress().done).toBeLessThan(1);
+    offen[0]();
+    await ruhe();
+    expect(ready(a)).toBe(true);
+    expect(progress()).toEqual({ done: 1, all: 1 });
+    // jedes Bild wird nur einmal entpackt
+    expect(offen.length).toBe(1);
+  });
+
+  it('nach dem Spiel wird der Speicher frei, beim nächsten Start der Teil, den niemand mehr braucht', async () => {
+    vi.useFakeTimers();
+    const { offen, zu, da } = stub();
+    begin();
+    const a = da('a'), b = da('b');
+    ready(a); ready(b);
+    offen.forEach((f) => f());
+    await ruhe();
+    finish();
+    expect(zu).not.toHaveBeenCalled();
+    release();
+    begin(); ready(a); finish();
+    expect(zu).toHaveBeenCalledTimes(1);
+    release();
+    vi.advanceTimersByTime(21000);
+    expect(zu).toHaveBeenCalledTimes(2);
   });
 });

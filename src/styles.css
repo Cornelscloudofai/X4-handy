@@ -686,9 +686,10 @@ html.calm #banner.show.still .banner-in { animation-duration: 3.2s !important; }
 .mg-lade .btn { margin-top: 22px; }
 .mg-dunkel { position: absolute; inset: 0; background: #04090f; pointer-events: none; transition: opacity 0.5s; }
 .mg-dunkel.weg { opacity: 0; }
-.mg.loading .mg-top, .mg.loading .mg-sub, .mg.loading .mg-skip { visibility: hidden; }
-.mg-skip { position: absolute; right: 14px; bottom: calc(var(--safe-bottom, env(safe-area-inset-bottom)) + 14px); z-index: 2; padding: 9px 14px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; background: rgba(0, 0, 0, 0.45); color: rgba(240, 240, 232, 0.86); font: 500 14px Barlow, sans-serif; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
-.mg.cine.playing .mg-skip { opacity: 1; pointer-events: auto; }
+.mg.loading .mg-top, .mg.loading .mg-sub { visibility: hidden; }
+.mg-gespraech { max-height: min(42vh, 340px); margin: 6px 0 14px; padding-right: 6px; overflow-y: auto; text-align: left; -webkit-overflow-scrolling: touch; }
+.mg-gespraech p { margin: 0 0 11px; font-size: 14.5px; line-height: 1.42; color: rgba(232, 241, 240, 0.92); }
+.mg-gespraech b { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.03em; }
 .mg-title { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; line-height: 1.15; }
 .mg-title small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--font-display); font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .mg-title b { font-family: var(--font-display); font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

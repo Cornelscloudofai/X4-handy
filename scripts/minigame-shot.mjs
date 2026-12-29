@@ -399,6 +399,8 @@ await page.waitForTimeout(200);
 await page.click('#modal .sim-start[data-act="mg-mode"][data-kind="pirates"]');
 await page.waitForTimeout(300);
 await page.click('#minigame [data-mg="start"]');
+// abbrechen erst, wenn die erste Welle da ist: vorher gibt es keinen Rekord (auf langsamen Rechnern dauert das länger)
+await page.waitForFunction(() => window.__mg?.phase === 'play' && window.__mg.game.wave >= 0, null, { timeout: 40000 }).catch(() => fail('Endlos startet nicht'));
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${out}/mg-13-endless.png` });
 await page.click('#minigame [data-mg="pause"]'); await page.click('#minigame [data-mg="menu"]');

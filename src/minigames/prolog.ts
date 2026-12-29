@@ -13,7 +13,7 @@ import { PrologHud } from './prologHud';
 import { AKTE, RUMPF_NAMEN, setPrologMark, type PrologFacts, type PrologMark } from './prologMark';
 import { ARM, clamp01, coneArt, CORE, ease, GATE, GateArt, glow, mix, partPos, PARTS, SCRAP, SHADE_K, withShade, WRECK, wrap, type PrologFoe, type PrologHost, type PrologWard, type PrologWing } from './prologStage';
 
-export { preloadProlog, prologWards, type PrologFoe, type PrologHost, type PrologWard, type PrologWing } from './prologStage';
+export { preloadProlog, prologWards, warmArt, type PrologFoe, type PrologHost, type PrologWard, type PrologWing } from './prologStage';
 
 /** Zivilschiff oder Kulisse: liegt, fliegt auf Befehl los */
 interface Prop { spr: string; x: number; y: number; ang: number; size: number; v: number; vMax: number; go: boolean; gone: boolean; turn?: number }
@@ -104,6 +104,8 @@ export class Prolog {
   private dren: Prop;
   private wing: PrologWing | null = null;
   private dive: PrologFoe | null = null;
+  /** Dren fliegt neben der Korvette her, solange er sich verabschiedet */
+  private beside: { e: PrologFoe; dir: number } | null = null;
   /** brennende Korvette auf ihrem letzten Kurs */
   private push: { e: PrologFoe; dir: number; v: number } | null = null;
   /** Späher und Xenon K tragen einen Lichtkegel: Richtung, Reichweite, halber Winkel */
@@ -253,7 +255,7 @@ export class Prolog {
     // Wohnring: Nim ist noch wach; zweimal kurz heißt gute Nacht
     const [nx, ny] = this.nim(), win = () => this.nim();
     hud.goal = { x: nx, y: ny, label: 'Wohnring' }; hud.task = 'Zum Wohnring';
-    yield this.until(() => hud.idle && this.dist(nx, ny) < 430, 24);
+    yield this.until(() => hud.idle && this.dist(nx, ny) < 430, 36);
     hud.goal = null; hud.task = '';
     hud.talk(['Nim · Wohnring', 'Nachtlicht, bist du das? Ich bin’s, Nim. Ich kann schon wieder nicht schlafen.', win]);
     hud.lamp = true; hud.lampHint = true;
@@ -325,7 +327,7 @@ export class Prolog {
     hud.goal = null; hud.task = '';
     hud.talk(['sae', 'Also, morgen wird Rumpf 31 getauft, und wir haben immer noch keinen Namen. Kerra will ihn einfach „Einunddreißig“ nennen. Das geht doch nicht!']);
     yield () => hud.idle;
-    const n = yield* this.ask('sae', 'Du siehst ihn jede Nacht. Wie würdest du ihn denn nennen?', ['„Morgenschicht“, nach deinen Leuten.', '„Dickkopf“ würde passen.', 'Wie wäre es mit „Zhins Antwort“?'], 14);
+    const n = yield* this.ask('sae', 'Du siehst ihn jede Nacht. Wie würdest du ihn denn nennen?', ['„Morgenschicht“, nach deinen Leuten.', '„Dickkopf“ würde passen.', 'Wie wäre es mit „Zhins Antwort“?'], 24);
     this.facts.name = RUMPF_NAMEN[Math.max(0, n)];
     hud.speak('sae', ['Morgenschicht … Das gefällt mir. Die beschweren sich dann bestimmt, dass er pünktlicher ist als sie, aber gut.', 'Dickkopf? Du meinst jetzt aber das Schiff und nicht mich, oder? … Weißt du was, den nehme ich.', 'Das klingt so feierlich, da glaubt Kerra am Ende noch, es wäre ihre eigene Idee gewesen. Den nehmen wir.'][n] ?? 'Na gut, dann entscheide ich das. Morgenschicht. Die Leute da unten haben schließlich die meiste Arbeit mit ihm.');
     yield () => hud.idle;
@@ -359,7 +361,7 @@ export class Prolog {
     hud.goal = { x: wx, y: wy + 60, label: 'Wrack' }; hud.task = 'Zu Dren ans Tor';
     this.gateDark = 0.9;
     yield 1.6;
-    const why = yield* this.ask('dren', 'Erzähl mir irgendwas, solange du unterwegs bist, sonst werde ich hier noch nervös. Wieso machst du eigentlich freiwillig Nachtwache?', ['Nachts habe ich meine Ruhe.', 'Irgendwer muss ja wach bleiben.', 'Freiwillig? Es war nichts anderes frei.'], 12);
+    const why = yield* this.ask('dren', 'Erzähl mir irgendwas, solange du unterwegs bist, sonst werde ich hier noch nervös. Wieso machst du eigentlich freiwillig Nachtwache?', ['Nachts habe ich meine Ruhe.', 'Irgendwer muss ja wach bleiben.', 'Freiwillig? Es war nichts anderes frei.'], 24);
     hud.speak('dren', ['Ruhe hast du hier wirklich. Mein Vater ist deswegen auf jeder Wache eingeschlafen. … Obwohl, ein bisschen langweiliger wäre es mir gerade ganz recht.', 'Das hat mein Vater auch immer gesagt. Und dann ist er auf jeder Wache eingeschlafen.', 'So bin ich auch dazu gekommen. Eigentlich war das die Wache von meinem Vater, aber der ist hier jedes Mal eingeschlafen.'][why] ?? 'Musst du ja nicht sagen. Mein Vater hat auch nie viel geredet, der ist auf der Wache immer eingeschlafen.');
     this.drones = [];
     yield this.until(() => hud.idle && this.dist(wx, wy) < 430, 18);
@@ -408,7 +410,7 @@ export class Prolog {
     hud.speak('dren', 'Elf. Und jetzt ist es wieder still. … Zwei, das gefällt mir überhaupt nicht.');
     h.tension(0.7);
     yield () => hud.idle;
-    const a = yield* this.ask('dren', 'Was machen wir denn jetzt? Wenn ich Kerra wegen ein bisschen Klopfen aus dem Bett hole, reißt sie mir den Kopf ab.', ['Weck sie. Wir geben Alarm.', 'Lass uns erst nachsehen.'], 12);
+    const a = yield* this.ask('dren', 'Was machen wir denn jetzt? Wenn ich Kerra wegen ein bisschen Klopfen aus dem Bett hole, reißt sie mir den Kopf ab.', ['Weck sie. Wir geben Alarm.', 'Lass uns erst nachsehen.'], 24);
     this.facts.alarm = a === 0;
     if (a === 0) {
       siren(); this.red = true; h.towers(1.1);
@@ -464,7 +466,7 @@ export class Prolog {
     this.tween(1.8, (q) => { this.darkFix = 0.62 * (1 - q); });
     h.music('kampf'); h.wingFire(true);
     yield this.until(() => !h.foes.length, 14);
-    if (!h.foes.length) { hud.speak('dren', 'Den hätten wir. Aber der hat die ganze Zeit etwas gesendet, Zwei. Ich glaube, die wissen jetzt ziemlich genau, was hier wo steht.'); yield 5; }
+    if (!h.foes.length) { hud.speak('dren', 'Den hätten wir. Aber der hat die ganze Zeit etwas gesendet, Zwei. Ich glaube, die wissen jetzt ziemlich genau, was hier wo steht.'); yield () => hud.idle; }
 
     // drei Jäger
     this.flare();
@@ -500,7 +502,7 @@ export class Prolog {
     hud.task = ''; hud.goal = null;
     this.facts.karrak = !w.dead;
     if (w.dead) { yield 1.6; hud.talk(['sae', 'Die Karrak antwortet nicht mehr. … Dren, da waren sechs Leute drauf.'], ['dren', 'Ich weiß, Sae.']); yield () => hud.idle; }
-    else { hud.speak('vesh', 'Sie drehen ab, wir sind durch! Das vergesse ich dir nicht, Zwei. Und das Frühstück holen wir nach, hörst du?'); w.mortal = false; yield 5; w.dead = true; this.kw = null; }
+    else { hud.speak('vesh', 'Sie drehen ab, wir sind durch! Das vergesse ich dir nicht, Zwei. Und das Frühstück holen wir nach, hörst du?'); w.mortal = false; yield () => hud.idle; w.dead = true; this.kw = null; }
     yield this.until(() => !h.foes.length, 16);
     yield 0.8;
   }
@@ -529,31 +531,36 @@ export class Prolog {
     yield this.until(() => hud.idle && low(pd), 11);
 
     // Dren
-    hud.speak('dren', 'Zwei, der da vorne brennt schon und fliegt trotzdem weiter auf Dock 2 zu. Ich glaube, der will gar nicht mehr schießen. Der will da einfach reinfliegen.');
+    hud.talk(
+      ['dren', 'Zwei, siehst du den Großen da vorne? Der brennt schon und fliegt trotzdem weiter auf Dock 2 zu. Der will gar nicht mehr schießen, der will da reinfliegen!'],
+      ['sae', 'In mein Dock? Dren, hier unten sind noch über dreißig Leute!'],
+    );
     yield () => hud.idle;
-    hud.speak('dren', 'Ich käme noch ran, aber ich habe keine Munition mehr. … Ach, verdammt.');
+    hud.speak('dren', 'Ich weiß, Sae. Schießen kann ich nicht mehr, meine Munition ist alle. … Aber wenn ich ihn vorher ramme, dann kommt er nicht bei euch an.');
     { const w = this.wing; this.dren.gone = false; this.dren.go = false;
       if (w) { this.dren.x = w.x; this.dren.y = w.y; this.dren.ang = w.a; } }
     this.wingOn(false, true);
     pd.regie = true;
     const dir = Math.atan2(by - pd.y, bx - pd.x), dd = Math.hypot(pd.x - bx, pd.y - by);
-    // Dren kommt aus 620 Abstand schräg von vorn; die Korvette bleibt auf Kurs
+    // Dren setzt sich schräg vor die Korvette und fliegt neben ihr her, solange er spricht; sie bleibt auf Kurs
     if (Math.hypot(this.dren.x - pd.x, this.dren.y - pd.y) > 700) { this.dren.x = pd.x + Math.cos(dir + 0.7) * 640; this.dren.y = pd.y + Math.sin(dir + 0.7) * 640; }
-    this.dive = pd; this.dren.v = 150;
-    const pv = Math.min(52, Math.max(10, (dd - 420) / 7));
+    this.beside = { e: pd, dir };
+    const pv = Math.min(52, Math.max(7, (dd - 420) / 17));
     this.look((pd.x + this.dren.x) / 2, (pd.y + this.dren.y) / 2, 760, 860, 1.1);
     this.slow = 0.75;
     this.push = { e: pd, dir, v: pv };
-    const t0 = this.t;
-    yield () => { this.cam.x = (pd.x + this.dren.x) / 2; this.cam.y = (pd.y + this.dren.y) / 2; return this.t - t0 > 1.9; };
+    const mid = (ok: () => boolean, max: number): Wait => { const t0 = this.t; return () => { this.cam.x = (pd.x + this.dren.x) / 2; this.cam.y = (pd.y + this.dren.y) / 2; return ok() || this.t - t0 > max; }; };
+    yield mid(() => hud.idle, 14);
     hud.speak('dren', 'Du bleibst mir wach, Zwei, hörst du?');
-    yield () => Math.hypot(this.dren.x - pd.x, this.dren.y - pd.y) < 34 || this.t - t0 > 6;
+    yield mid(() => false, 1.7);
+    this.beside = null; this.dive = pd; this.dren.v = 60;
+    yield mid(() => Math.hypot(this.dren.x - pd.x, this.dren.y - pd.y) < 34, 6);
     this.dren.gone = true; this.dive = null; this.push = null;
     this.keeps.delete(pd);
     h.boom(pd.x, pd.y, 3.4, 230); h.shake(0.5); h.buzz(220);
     for (const [size, max] of [[260, 0.6], [560, 1]]) h.fx.add({ x: pd.x, y: pd.y, kind: 'ring', color: '#cfeaff', size, max });
     h.kill(pd);
-    hud.say = null;
+    hud.clear();
     h.music(null, 1.2);
     this.slow = 0.55;
     yield 2.8;
@@ -561,8 +568,14 @@ export class Prolog {
     this.back();
     yield 1.6;
     hud.speak('sae', 'Dren? Dren, melde dich bitte. … Dren?');
-    yield 4;
-    hud.speak('kerra', `Sae, lass den Funk frei. … Zwei, ${h.foes.length > 1 ? 'da sind noch zwei' : 'da ist noch einer'} übrig. Schaffst du das?`);
+    yield () => hud.idle;
+    yield 1;
+    hud.talk(
+      ['kerra', 'Er kann dir nicht mehr antworten, Sae. Er ist in das Schiff hineingeflogen, bevor es euch treffen konnte. … Dren ist tot.'],
+      ['sae', 'Nein. … Nein, der hat doch eben noch mit mir geredet.'],
+    );
+    yield () => hud.idle;
+    hud.speak('kerra', `Zwei, ich weiß, was ich da verlange. Aber ${h.foes.length > 1 ? 'da sind noch zwei von ihnen' : 'einer von ihnen ist noch da'}, und du bist der einzige Pilot, den wir noch haben. Schaffst du das?`);
     yield 2.4;
     h.music('kampf');
     yield () => hud.idle;
@@ -578,12 +591,12 @@ export class Prolog {
       b.hold = this.dock(2).flash > 0 || h.foes.some((e) => Math.hypot(e.x - bx, e.y - by) < 330);
       b.v = Math.min(1, b.v + (dt / 34) * (b.hold ? 0.45 : low(last) ? 1.7 : 1));
       this.charge31 = Math.max(0, (b.v - 0.55) / 0.45);
-      if (!said && b.v > 0.55) { said = true; hud.speak('sae', low(last) ? 'Der brennt ja schon! Lass ihn ruhig kommen, Zwei, ich habe ihn gleich vor dem Rohr.' : 'Ich nehme mir jetzt den Strom von der ganzen Werft. Also nicht erschrecken, wenn gleich überall das Licht ausgeht!'); this.tween(1.4, (q) => { this.power = 1 - 0.8 * q; }); }
+      if (!said && b.v > 0.55 && hud.idle) { said = true; hud.speak('sae', low(last) ? 'Der brennt ja schon! Lass ihn ruhig kommen, Zwei, ich habe ihn gleich vor dem Rohr.' : 'Ich nehme mir jetzt den Strom von der ganzen Werft. Also nicht erschrecken, wenn gleich überall das Licht ausgeht!'); this.tween(1.4, (q) => { this.power = 1 - 0.8 * q; }); }
       if (said && !dark && b.v > 0.72) { dark = true; hud.call(() => this.nim(), 'Nim · Wohnring', 'Nachtlicht? Hier ist alles dunkel. Bist du noch da?'); }
       return b.v >= 1;
     }; }
     hud.bar = null; hud.task = ''; hud.goal = null;
-    hud.speak('sae', 'Zwei, geh aus dem Weg, ich schieße jetzt!');
+    hud.shout('sae', 'Zwei, geh aus dem Weg, ich schieße jetzt!');
     if (h.foes.includes(p0)) { this.keeps.add(p0); p0.regie = true; }
     // der letzte steht, wo ihn das Rohr trifft
     last.regie = true;
@@ -598,18 +611,20 @@ export class Prolog {
     // sie glauben, es ist vorbei
     cheer(); this.party = 7;
     this.tween(2.5, (q) => { this.open = 1 - q; });
-    { const [x, y] = this.wpos(this.dock(1)); hud.call(() => [x, y], 'Kranführer Ollo', 'Hast du gerade aus dem Dock geschossen? Sae, du bist ja völlig irre!'); }
+    { const [x, y] = this.wpos(this.dock(1)); hud.talk(
+      ['Kranführer Ollo', 'Hast du gerade aus dem Dock geschossen? Sae, du bist ja völlig irre!', () => [x, y]],
+      ['sae', 'Er hat geschossen! Der hat noch nicht mal einen Boden im Maschinenraum, und er hat geschossen!'],
+    ); }
     yield 1.8;
     this.back();
-    hud.speak('sae', 'Er hat geschossen! Der hat noch nicht mal einen Boden im Maschinenraum, und er hat geschossen!');
     yield () => hud.idle;
-    hud.speak('kerra', 'Das waren zehn Schiffe, und mehr sehe ich auf dem Schirm nicht. Komm rein, Zwei. Das war gute Arbeit.');
+    hud.speak('kerra', 'Das waren zehn Schiffe, und mehr sehe ich auf dem Schirm nicht. Komm rein, Zwei. … Und dann holen wir Dren nach Hause.');
     hud.lamp = true;
     hud.goal = { x: h.cx, y: h.cy + 90, label: 'Landeplatz' }; hud.task = 'Landen';
     yield () => hud.idle;
     if (this.facts.karrak) hud.talk(['vesh', 'Zwei, hier ist noch mal die Karrak. Wir haben das alles mit angesehen und drehen jetzt um. Ich mache dir das Brot noch mal warm.']);
     else hud.talk(['Leitstand', 'Dein Tee steht hier noch, Zwei. Ich glaube, ich mache dir besser einen neuen.', () => [h.cx, h.cy]]);
-    yield this.until(() => hud.idle && this.dist(h.cx, h.cy) < 330, 11);
+    yield this.until(() => hud.idle && this.dist(h.cx, h.cy) < 330, 18);
     hud.goal = null; hud.task = '';
     yield 1.2;
   }
@@ -620,12 +635,15 @@ export class Prolog {
     this.red = false;
     if (this.t - this.aktT > 0.1 || this.t < 1) yield 2.2;
     // jemand hat mitgezählt
-    hud.lamp = false; hud.say = null; hud.near = []; this.party = 0;
+    hud.lamp = false; hud.clear(); hud.near = []; this.party = 0;
     this.tween(0.9, (q) => { this.power = Math.random() < 0.5 ? 1 - q : 0.1; });
     hud.tally = 10; this.hit();
     yield 2.6;
-    hud.speak('kerra', this.facts.alarm ? 'Moment mal. … Dren hat doch gesagt, es waren elf.' : 'Was war das denn für ein Schlag? … Zwei, warum sagst du nichts?');
-    yield 3.6;
+    hud.talk(
+      ['kerra', this.facts.alarm ? 'Was war das denn jetzt? … Moment mal. Dren hat doch elf Schläge am Tor gezählt.' : 'Was war das denn jetzt für ein Schlag?'],
+      ['Leitstand', this.facts.alarm ? 'Ja, elf. Und gekommen sind bis jetzt zehn Schiffe, Chefin.' : 'So hat es vorhin am Tor auch geklopft, Chefin. Dren hat mitgezählt, das waren elf Schläge. Und gekommen sind bis jetzt zehn Schiffe.', () => [h.cx, h.cy]],
+    );
+    yield () => hud.idle;
     sfx.boss();
     this.flare();
     this.tween(1.2, (q) => { this.open = q; });
@@ -652,7 +670,7 @@ export class Prolog {
     let pods = 0, next = start + 2.2, praised = false, towers = 0;
     yield () => {
       const t = this.t - start, down = n0 - h.guns(k);
-      if (!praised && down) { praised = true; hud.speak('sae', 'Ja, genau so! Das hält ihn auf, mach weiter!'); }
+      if (!praised && down && hud.idle) { praised = true; hud.speak('sae', 'Ja, genau so! Das hält ihn auf, mach weiter!'); }
       if (this.t > next && pods < 7) { next = this.t + 3.7; pods++; hud.pods = [pods, 8]; this.launchPod(dx, dy); }
       if (t > 6 + towers * 5 && towers < 3) this.tower([2, 5, 3][towers++]);
       const need = 20 + Math.min(9, down * 2.2);
@@ -662,9 +680,9 @@ export class Prolog {
     pods++; hud.pods = [pods, 8]; this.launchPod(dx, dy);
     this.facts.saved = pods * 4;
     hud.task = '';
-    hud.speak('sae', pods >= 8 ? 'Alle raus, ich bin die Letzte, ich sitze in der Kapsel! Jetzt hau ab da, Zwei, los!' : 'Es reicht nicht mehr für alle, ich muss jetzt in die Kapsel. … Hau ab da, Zwei. Hau ab!');
+    hud.shout('sae', pods >= 8 ? 'Alle raus, ich sitze in der letzten Kapsel! Jetzt hau ab da, Zwei, los!' : 'Es reicht nicht mehr für alle, ich muss jetzt in die Kapsel. … Hau ab da, Zwei!');
     this.tween(3.4, (q) => { this.charge = Math.max(this.charge, 0.8 + 0.2 * q); });
-    yield 2.2;
+    yield 2.8;
     // der Schuss ist immer im Bild, egal wo du gerade fliegst
     { const [mx, my] = this.muzzle(); this.look((mx + dx) / 2, (my + dy) / 2 + 40, 1350, 1500, 1.4); }
     yield 1.8;
@@ -679,7 +697,7 @@ export class Prolog {
     hud.white = 1; hud.black = 0; hud.title = null;
     this.locked = true; this.steers = true; this.still = true;
     this.hudGoal = 0; this.hudA = 0; this.barsGoal = 1;
-    hud.say = null; hud.ghost = 0; hud.pods = null; hud.goal = null; hud.near = []; hud.lamp = false; hud.task = '';
+    hud.clear(); hud.ghost = 0; hud.pods = null; hud.goal = null; hud.near = []; hud.lamp = false; hud.task = '';
     h.release();
     h.hull = 4;
     h.music(null, 0.05);
@@ -708,7 +726,7 @@ export class Prolog {
     this.tween(16, (q) => { this.camSpan = mix(250, 560, ease(q)); });
     yield 3.4;
     hud.show({ small: 'Der Antrieb ist tot und der Funk auch. Die Luft reicht noch für neun Stunden.', low: true }, 4.6);
-    yield 5;
+    yield 7.4;
     // er kommt, mit Licht
     this.hunt = true; this.kLight = 1;
     this.tween(2.5, (q) => { this.darkFix = 0.8 * q; });
@@ -720,9 +738,9 @@ export class Prolog {
     yield () => k.y > h.py + 420;
     this.hunt = false;
     yield 0.8;
-    hud.show({ small: 'Er hält gar nicht an. Und sein Licht zeigt nicht auf die Werft, sondern zurück zum Tor.', low: true }, 6.4);
+    hud.show({ small: 'Er hält gar nicht an. Und sein Licht zeigt nicht auf die Werft, sondern zurück zum Tor.', low: true }, 8);
     this.tween(6, (q) => { this.darkFix = mix(0.8, 0.35, q); this.kLight = 1 - Math.max(0, q - 0.6) * 2.5; });
-    yield 6.6;
+    yield 8.2;
     h.music(null, 3);
     // Stunde eins: das ganze Bild
     { const s0 = this.camSpan; this.tween(7, (q) => { const e = ease(q); this.camSpan = mix(s0, 1750, e); this.camOff = [-300 * e, -330 * e]; this.darkFix = 0.35 * (1 - q); }); }
@@ -741,7 +759,7 @@ export class Prolog {
     // Stunde acht: die Lampe
     yield* this.blink(() => { this.fire = [0, 0, 0, 0]; this.plate = null; this.camSpan = 430; this.darkFix = 0.93; this.spin = 0.07; const [x, y] = this.nim(); [h.px, h.py] = h.quer ? [x + 250, y + 70] : [x + 90, y + 290]; h.pvx = 1.5; h.pvy = 1; });
     hud.show({ small: 'Nach acht Stunden schmeckt die Luft nach Metall. Aber die Lampe geht noch.', low: true }, 6);
-    yield 2.6;
+    yield 5;
     const l0 = this.lampN;
     this.sos = true;
     yield this.until(() => this.lampN > l0, 9);
@@ -849,7 +867,9 @@ export class Prolog {
   /** Frage mit Antworten; −1 = geschwiegen. Auch Schweigen ist eine Antwort */
   private *ask(who: string, text: string, opts: readonly string[], dur: number): Play<number> {
     this.hud.speak(who, text);
-    yield Math.min(2.6, text.length / 46);
+    yield () => this.hud.say?.text === text;
+    // erst die Frage, dann die Antworten
+    yield Math.min(3.8, text.length / 46 + 0.4);
     const a = this.hud.ask = { opts, t: 0, dur, done: null as number | null, rects: [] };
     yield () => a.done !== null || a.t > a.dur;
     if (a.done === null) { a.done = -1; a.t = 0; }
@@ -1039,10 +1059,15 @@ export class Prolog {
   private moveProps(dt: number): void {
     const h = this.h;
     if (this.push) { const { e, dir, v } = this.push; h.put(e, e.x + Math.cos(dir) * v * dt, e.y + Math.sin(dir) * v * dt, e.ang + wrap(dir - e.ang) * Math.min(1, dt * 3)); }
+    if (this.beside) {
+      const { e, dir } = this.beside, d = this.dren, x = e.x + Math.cos(dir + 0.75) * 430, y = e.y + Math.sin(dir + 0.75) * 430, k = Math.min(1, dt * 0.9);
+      d.x += (x - d.x) * k; d.y += (y - d.y) * k; d.ang += wrap(dir - d.ang) * Math.min(1, dt * 1.6);
+      if (Math.random() < dt * 20) h.fx.add({ x: d.x - Math.cos(d.ang) * 20, y: d.y - Math.sin(d.ang) * 20, vx: -Math.cos(d.ang) * 50, vy: -Math.sin(d.ang) * 50, kind: 'ember', color: '#ffb070', size: 1.8, max: 0.6 });
+    }
     // Dren stürzt sich auf die Korvette
     if (this.dive && !this.dren.gone) {
       const d = this.dren, e = this.dive, a = Math.atan2(e.y - d.y, e.x - d.x);
-      d.ang += wrap(a - d.ang) * Math.min(1, dt * 3.4); d.v = Math.min(430, d.v + dt * 210);
+      d.ang += wrap(a - d.ang) * Math.min(1, dt * 3.4); d.v = Math.min(430, d.v + dt * 170);
       d.x += Math.cos(d.ang) * d.v * dt; d.y += Math.sin(d.ang) * d.v * dt;
       for (let i = 0; i < 2; i++) h.fx.add({ x: d.x - Math.cos(d.ang) * 20, y: d.y - Math.sin(d.ang) * 20, vx: -Math.cos(d.ang) * 90 + (Math.random() - 0.5) * 30, vy: -Math.sin(d.ang) * 90 + (Math.random() - 0.5) * 30, kind: 'fire', color: Math.random() < 0.5 ? '#bfe8ff' : '#ffb870', size: 5 + Math.random() * 5, max: 0.4, drag: 0.8 });
     }

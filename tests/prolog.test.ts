@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ShooterGame } from '../src/minigames/shooter';
 import { DEFAULT_LOADOUT } from '../src/minigames/loadout';
 import type { Prolog } from '../src/minigames/prolog';
-import { RUMPF_NAMEN, readPrologMark, setPrologMark, type PrologFacts, type PrologMark } from '../src/minigames/prologMark';
+import { lesen } from '../src/minigames/prologHud';
+import { RUMPF_NAMEN, readPrologEnd, readPrologMark, setPrologEnd, setPrologMark, type PrologFacts, type PrologMark } from '../src/minigames/prologMark';
 import { SCENES, afterProlog, sceneFor, type Scene, type Step } from '../src/data/scenes';
 
 type E = { kind: string; parent?: object; x: number; y: number; sh: number };
@@ -32,11 +33,14 @@ describe('Spielbarer Anfang', () => {
   it('läuft ohne Zutun durch: elf Kontakte, Dock 2 und 3 fallen, der Jäger überlebt', () => {
     const g = make();
     let t = 0, max = 0, low = 100, first = 0, kAt = 0, stillAt = 0;
-    const said = new Set<string>(), speak = g.prolog!.hud as unknown as { say: { text: string } | null };
-    for (; t < 900 && !g.result(); t += DT) {
+    const said = new Set<string>(), hud = g.prolog!.hud, kurz: string[] = [];
+    let zeile: { text: string } | null = null, seit = 0;
+    for (; t < 1100 && !g.result(); t += DT) {
       g.update(DT);
       const p = g.prolog!;
-      if (speak.say) said.add(speak.say.text);
+      if (hud.say) said.add(hud.say.text);
+      // wie lange stand die Zeile?
+      if (hud.say !== zeile) { if (zeile && t - seit < lesen(zeile.text) - 0.05) kurz.push(`${(t - seit).toFixed(1)} s statt ${lesen(zeile.text).toFixed(1)} s: ${zeile.text}`); zeile = hud.say; seit = t; }
       if (!p.still) low = Math.min(low, g.hull);
       max = Math.max(max, p.contacts);
       if (!first && p.contacts) first = t;
@@ -46,7 +50,7 @@ describe('Spielbarer Anfang', () => {
     }
     // Reihenfolge und Takt: erst die ruhige Nacht und das Klopfen, dann der Angriff, zuletzt das elfte Schiff und die Stille
     expect(first).toBeGreaterThan(240);
-    expect(first).toBeLessThan(450);
+    expect(first).toBeLessThan(560);
     expect(kAt).toBeGreaterThan(first + 120);
     expect(stillAt).toBeGreaterThan(kAt + 10);
     expect(max).toBe(11);
@@ -58,7 +62,9 @@ describe('Spielbarer Anfang', () => {
     expect(r.prolog).toMatchObject({ kills: 0, skipped: false, name: RUMPF_NAMEN[0], alarm: false });
     expect(r.points).toBe(0);
     expect(t).toBeGreaterThan(600);
-    expect(t).toBeLessThan(860);
+    expect(t).toBeLessThan(1020);
+    // jede Zeile bleibt so lange stehen, wie man zum Lesen braucht
+    expect(kurz).toEqual([]);
     // jede Funkzeile passt ins Funkfeld (vier Zeilen im Hochformat)
     expect(said.size).toBeGreaterThan(40);
     for (const s of said) expect(s.length, s).toBeLessThan(175);
@@ -113,6 +119,33 @@ describe('Spielbarer Anfang', () => {
   }, 60000);
 });
 
+describe('Funk', () => {
+  it('wer dazukommt, wartet, bis die Zeile davor gelesen ist; Antippen führt weiter', () => {
+    const g = make(), hud = g.prolog!.hud, a = 'Die erste Zeile ist lang genug, dass man sie nicht auf einen Blick liest.', b = 'Die zweite Zeile.';
+    hud.clear();
+    hud.speak('dren', a); hud.speak('sae', b);
+    for (let t = 0; t < lesen(a) - 0.1; t += DT) hud.update(DT);
+    expect(hud.say!.text).toBe(a);
+    for (let t = 0; t < 0.2; t += DT) hud.update(DT);
+    expect(hud.say!.text).toBe(b);
+    expect(hud.log.slice(-2).map((l) => l[2])).toEqual([a, b]);
+    // eine Zeile ohne Nachfolger verschwindet erst nach der Lesezeit
+    for (let t = 0; t < lesen(b); t += DT) hud.update(DT);
+    expect(hud.say?.text).toBe(b);
+    hud.clear();
+    hud.speak('dren', a); hud.speak('sae', b);
+    hud.update(DT);
+    (hud as unknown as { sayH: number }).sayH = 60;
+    const [x, y] = hud.sayRect;
+    expect(hud.tap(x + 20, y + 20)).toBe(true); hud.update(DT);
+    expect(hud.say!).toMatchObject({ text: a, typed: a.length });
+    hud.tap(x + 20, y + 20); hud.update(DT);
+    expect(hud.say!.text).toBe(b);
+    // daneben getippt: nicht für den Funk
+    expect(hud.tap(x + 20, y + 300)).toBe(false);
+  });
+});
+
 describe('Lesezeichen je Akt', () => {
   afterEach(() => vi.unstubAllGlobals());
   it('merkt sich Akt und Folgen, lehnt Unsinn ab', () => {
@@ -126,23 +159,39 @@ describe('Lesezeichen je Akt', () => {
     setPrologMark(null);
     expect(m.size).toBe(0);
   });
+  it('gespielt, aber noch kein Spiel begonnen: Die Nachtwache muss niemand zweimal fliegen', () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+    expect(readPrologEnd()).toBeNull();
+    setPrologEnd({ facts: { kills: 3, name: 'Dickkopf' }, seen: false });
+    expect(readPrologEnd()).toEqual({ facts: { kills: 3, name: 'Dickkopf' }, seen: false });
+    setPrologEnd(null);
+    expect(m.size).toBe(0);
+    m.set('x4-sektorbau-prolog-fertig', '{"facts":{}}');
+    expect(readPrologEnd()).toBeNull();
+  });
 });
 
 describe('Elf Wochen später', () => {
   const say = (f: PrologFacts) => texts(afterProlog(f).steps).join(' ');
   it('spricht über das, was in der Nacht wirklich geschehen ist', () => {
     const gut = say({ kills: 4, name: 'Dickkopf', alarm: true, karrak: true, saved: 32 });
-    expect(gut).toContain('Vier Schiffe');
+    expect(gut).toContain('Vier Xenon-Schiffe');
     expect(gut).toContain('„Dickkopf“');
-    expect(gut).toContain('Halle 3');
+    expect(gut).toContain('Einundvierzig');
     expect(gut).toContain('Vesh');
     expect(gut).toContain('alle zweiunddreißig');
     const schlecht = say({ kills: 0, name: 'Morgenschicht', alarm: false, karrak: false, saved: 12 });
-    expect(schlecht).toContain('keinen von ihnen erwischt');
-    expect(schlecht).toContain('zwölf von zweiunddreißig');
-    expect(schlecht).toContain('sechs von der Karrak');
-    expect(schlecht).not.toContain('Halle 3');
+    expect(schlecht).toContain('keinen von ihnen abgeschossen');
+    expect(schlecht).toContain('zweiunddreißig Leuten in Dock 2 haben es zwölf');
+    expect(schlecht).toContain('sechs vom Frachter Karrak');
+    expect(schlecht).not.toContain('Einundvierzig');
     expect(schlecht).not.toContain('Frühstück');
+  });
+  it('sagt erst, was mit Dren geschehen ist, und fragt dann', () => {
+    const t = texts(afterProlog({ kills: 2, name: 'Dickkopf', alarm: true, karrak: true, saved: 32 }).steps), tot = t.findIndex((x) => x.includes('beerdigt')), frage = t.findIndex((x) => x.includes('Soll ich jemand Neues'));
+    expect(tot).toBeGreaterThan(-1);
+    expect(frage).toBeGreaterThan(tot);
   });
   it('wer übersprungen hat, hört nichts von Dren, dem Schild oder dem Klopfen', () => {
     const s = say({ kills: 0 });

@@ -24,8 +24,8 @@ await page.waitForFunction(() => +(document.querySelector('.mg-lade-bar')?.getAt
 await page.screenshot({ path: `${out}/laden${quer ? '-quer' : ''}.png` });
 await page.waitForFunction(() => window.__mg?.phase === 'play', null, { timeout: 40000 }).catch(() => fail('Das Ladebild geht nicht weg'));
 console.log('Start nach', ((Date.now() - t0) / 1000).toFixed(1), 's');
-await page.waitForTimeout(500);
-if (await page.locator('.mg-lade').count()) fail('Das Ladebild bleibt nach dem Start stehen');
+// ausblenden dauert knapp eine halbe Sekunde
+await page.waitForFunction(() => !document.querySelector('.mg-lade'), null, { timeout: 1500 }).catch(() => fail('Das Ladebild bleibt nach dem Start stehen'));
 // das ganze Kapitel im Zeitraffer: Bilder, die erst jetzt angefordert werden, wären vorher Platzhalter gewesen
 langsam = false;
 const late = await page.evaluate(async () => {

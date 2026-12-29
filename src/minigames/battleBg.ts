@@ -9,7 +9,7 @@
 // damit sie nie wie Gegner oder Ziele wirken; die Mitte des Bildes bleibt ruhig.
 
 import { setImgSrc } from '../render/imgPack';
-import { want } from '../render/ladestand';
+import { ready } from '../render/ladestand';
 import wrackBruecke from '../assets/szenen/zhin/wrack-bruecke.webp';
 import wrackHeck from '../assets/szenen/zhin/wrack-heck.webp';
 import wrackMitte from '../assets/szenen/zhin/wrack-mitte.webp';
@@ -184,9 +184,7 @@ function img(src: string): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   let i = IMGS.get(src);
   if (!i) { i = new Image(); i.decoding = 'async'; setImgSrc(i, src); IMGS.set(src, i); }
-  if (i.complete && i.naturalWidth) return i;
-  want(i);
-  return null;
+  return ready(i) ? i : null;
 }
 /**
  * abgedunkelt und zur Färbung hin gezogen (Anteil 1 − light), Transparenz bleibt. aer: Luftperspektive – je ferner, desto

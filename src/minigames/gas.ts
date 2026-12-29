@@ -5,7 +5,7 @@
 // bei voller Ladung schlägt die Spannung über und ein Teil des Tanks geht verloren. Goldene Ströme zählen dreifach.
 // Sturmzellen kündigen ihre Blitze mit einem Ring an. Gesichert wird beim langsamen Andocken am Mutterschiff;
 // volle, reine Tanks in Folge erhöhen die Kombo.
-import { track, want } from '../render/ladestand';
+import { ready, track } from '../render/ladestand';
 import { WARES } from '../data/wares';
 import { sfx } from '../ui/sound';
 import { sustain } from '../audio/ambience';
@@ -91,9 +91,7 @@ function background(): HTMLImageElement | null {
     bgImg.decoding = 'async';
     bgImg.src = BG_IMAGES.find((b) => b.id === 'wirbel-violett')?.url ?? '';
   }
-  if (bgImg.complete && bgImg.naturalWidth) return bgImg;
-  want(bgImg);
-  return null;
+  return ready(bgImg) ? bgImg : null;
 }
 
 export class GasGame implements MiniGame {

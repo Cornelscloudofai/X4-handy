@@ -60,32 +60,37 @@ export function afterProlog(f: NonNullable<GameState['prolog']>): Scene {
   const played = f.name !== undefined, end = f.karrak !== undefined;
   const say = (who: string, mood: Mood, text: string): Step => ({ kind: 'say', who, mood, text });
   const steps: Step[] = [
-    { kind: 'image', img: storyImg('zhin-werft-heute', werft)!, title: 'Zhin-Werft, elf Wochen später', text: 'Zwei von drei Docks sind zerstört, und die Hütte läuft nur im Notbetrieb.', move: [[0.45, 0.5, 1.25], [0.55, 0.45, 1.05]] },
+    { kind: 'image', img: storyImg('zhin-werft-heute', werft)!, title: 'Zhin-Werft, elf Wochen nach dem Angriff', text: 'Zwei von drei Docks sind zerstört, und die Erzhütte läuft nur im Notbetrieb. Du bist gerade erst aus dem Krankenlager entlassen worden.', move: [[0.45, 0.5, 1.25], [0.55, 0.45, 1.05]] },
     say('sae', 'ungeduldig', 'Da bist du ja endlich. Setz dich, aber bitte nicht auf die Kiste da, die ist frisch gestrichen.'),
   ];
-  if (end) steps.push(say('sae', 'ungeduldig', 'Hat dir eigentlich schon jemand erzählt, wer dich gefunden hat? Nim aus dem Wohnring. Das Kind hat die halbe Nacht am Fenster gesessen und dann so lange Krach gemacht, bis endlich jemand nachgesehen hat.'),
-    say('sae', 'ungeduldig', f.karrak ? 'Und Vesh hat die Karrak gewendet, bevor Kerra überhaupt etwas sagen konnte. Die fragt übrigens jeden Tag, wann du endlich zum Frühstück kommst.' : 'Da bin ich dann mit dem Schlepper raus. Neun Stunden warst du da draußen, weißt du das? Neun!'));
-  else steps.push(say('sae', 'ungeduldig', 'Neun Stunden bist du da draußen herumgetrieben, bis wir dich aus dem Wrack geschnitten haben. Den Steuerknüppel habe ich dir aufgehoben, falls du ihn haben willst.'));
-  if (played) steps.push(say('sae', 'ungeduldig', `Das hier haben wir auch noch gefunden, das ist das Schild von Rumpf 31. „${f.name}“, siehst du? Eine Ecke fehlt, aber man kann es noch lesen. Das bleibt bei mir in der Werkstatt, bis ich wieder einen Rumpf dafür habe.`));
-  steps.push(say('kerra', 'ernst', f.kills <= 0 ? 'Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. Du hast keinen von ihnen erwischt, aber du bist auch keinen Augenblick weggeflogen. Das vergesse ich dir nicht.'
-    : f.kills === 1 ? 'Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. Einen hast du erwischt. Von uns hat in dieser Nacht sonst kaum jemand überhaupt getroffen.'
-      : f.kills <= 5 ? `Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. ${ZAHL[f.kills]} Schiffe hast du abgeschossen. Ich musste noch einmal von vorn anfangen, weil ich dachte, ich hätte mich verzählt.`
+  // wer dich gefunden hat
+  if (end) steps.push(say('sae', 'ungeduldig', 'Hat dir eigentlich schon jemand erzählt, wer dich gefunden hat? Nim, das Kind aus dem Wohnring. Es hat am Fenster deine Lampe blinken sehen und dann so lange Krach gemacht, bis endlich jemand nach draußen geflogen ist.'),
+    say('sae', 'ungeduldig', f.karrak ? 'Und zwar Vesh, mit der Karrak. Die hat gewendet, bevor Kerra überhaupt etwas sagen konnte. Sie fragt übrigens jeden Tag, wann du endlich zum Frühstück kommst.' : 'Da bin ich dann selbst mit dem Schlepper raus und habe dich reingeholt. Neun Stunden warst du da draußen, weißt du das? Neun!'));
+  else steps.push(say('sae', 'ungeduldig', 'Neun Stunden bist du nach dem Angriff da draußen herumgetrieben, bis wir dich aus deinem Wrack geschnitten haben. Den Steuerknüppel habe ich dir aufgehoben, falls du ihn haben willst.'));
+  if (played) steps.push(say('sae', 'ungeduldig', `Das hier haben wir auch noch gefunden. Das ist das Namensschild von Rumpf 31, unserem Zerstörer aus Dock 2. „${f.name}“, siehst du? Eine Ecke fehlt, aber man kann es noch lesen.`),
+    say('sae', 'ungeduldig', 'Vom Schiff selbst ist nichts mehr übrig. Aber das Schild hebe ich auf, und wenn ich irgendwann wieder einen Zerstörer bauen darf, dann kommt es da dran.'));
+  steps.push(say('kerra', 'ernst', f.kills <= 0 ? 'Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. Du hast keinen von ihnen abgeschossen, aber du bist auch keinen Augenblick weggeflogen. Das vergesse ich dir nicht.'
+    : f.kills === 1 ? 'Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. Ein Xenon-Schiff hast du abgeschossen. Von uns hat in dieser Nacht sonst kaum jemand überhaupt getroffen.'
+      : f.kills <= 5 ? `Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. ${ZAHL[f.kills]} Xenon-Schiffe hast du abgeschossen. Ich musste noch einmal von vorn anfangen, weil ich dachte, ich hätte mich verzählt.`
         : `Ich habe die Aufzeichnung aus deinem Jäger ans Patriarchat geschickt. ${ZAHL[Math.min(10, f.kills)]} Abschüsse in einer Nacht. Und weißt du, was die mir antworten? Sie halten das für eine Fälschung.`));
-  if (end) steps.push({
-    kind: 'choice', who: 'kerra', mood: 'nachdenklich', ask: 'Drens Platz in der Nachtwache ist immer noch frei. Ich schiebe das seit Wochen vor mir her. Was meinst du?', options: [
-      { text: 'Lass ihn noch eine Weile frei.', then: [say('kerra', 'ruhig', 'Ja, vielleicht hast du recht. Ollo spült sogar noch jeden Morgen seinen Becher, und ich bringe es nicht fertig, ihm zu sagen, dass er damit aufhören soll.')] },
-      { text: 'Irgendwer muss ja wach bleiben.', then: [say('kerra', 'nachdenklich', 'Das hätte jetzt auch von Dren kommen können. … Gut, dann frage ich herum, wer sich das zutraut.')] },
-      { text: 'Können wir über etwas anderes reden?', then: [say('kerra', 'ruhig', 'Natürlich. Entschuldige.')] },
-    ],
-  });
-  if (f.alarm === true) steps.push(say('sae', 'ungeduldig', 'Ach, und die Leute aus Halle 3 haben nach dir gefragt. Einundvierzig sind das, und jeder will dir einen ausgeben. An deiner Stelle würde ich das auf mehrere Abende verteilen.'));
-  if (f.alarm === false) steps.push(say('sae', 'ungeduldig', 'Ich habe noch Drens Aufnahme von dem Klopfen gefunden. Es klopft elfmal, und dann kommen elf Schiffe. Ich verstehe bis heute nicht, warum jemand anklopft, bevor er einen überfällt.'));
-  if (f.saved !== undefined) steps.push(say('sae', 'ungeduldig', f.saved >= 32 ? `Von meinen Leuten aus Dock 2 sind alle zweiunddreißig rausgekommen. Ich weiß ehrlich gesagt bis heute nicht, wie.${f.karrak ? '' : ' Nur die sechs von der Karrak … Ihre Namen stehen jetzt unten am Eingang.'}`
-    : `Aus Dock 2 haben es ${LEUTE[f.saved] ?? f.saved} von zweiunddreißig geschafft. Die anderen … na ja. Ihre Namen stehen jetzt unten am Eingang.${f.karrak ? '' : ' Die sechs von der Karrak stehen da auch.'}`));
+  // Dren: erst sagen, was geschehen ist, dann fragen
+  if (end) steps.push(
+    say('kerra', 'ruhig', 'Dren haben wir vor neun Wochen beerdigt, da lagst du noch im Krankenlager. Ohne ihn hätte das brennende Schiff Dock 2 getroffen, als noch alle drin waren. Er ist lieber selbst hineingeflogen.'),
+    {
+      kind: 'choice', who: 'kerra', mood: 'nachdenklich', ask: 'Du bist jede Nacht mit ihm Wache geflogen. Seit er tot ist, fliegt niemand auf seinem Platz. Soll ich jemand Neues dafür suchen, oder ist es dir noch zu früh?', options: [
+        { text: 'Es ist mir noch zu früh.', then: [say('kerra', 'ruhig', 'Mir auch, ehrlich gesagt. Der Kranführer spült jeden Morgen noch Drens Becher mit, und ich bringe es nicht fertig, ihm zu sagen, dass er damit aufhören soll. Dann warten wir eben noch.')] },
+        { text: 'Such jemanden. Einer muss ja wach bleiben.', then: [say('kerra', 'nachdenklich', 'Das hätte jetzt auch von Dren kommen können. … Gut, dann frage ich herum, wer sich das zutraut.')] },
+        { text: 'Ich möchte nicht über Dren reden.', then: [say('kerra', 'ruhig', 'Das verstehe ich. Dann ein andermal.')] },
+      ],
+    });
+  if (f.alarm === true) steps.push(say('sae', 'ungeduldig', 'Ach, und die Leute aus Dock 3 haben nach dir gefragt. Als das Dock zerbrochen ist, war ja keiner mehr drin, weil du vorher Alarm gegeben hast. Einundvierzig sind das, und jeder will dir einen ausgeben.'));
+  if (f.alarm === false) steps.push(say('sae', 'ungeduldig', 'Ich habe noch Drens Aufnahme von dem Klopfen am Tor gefunden. Es klopft elfmal, und kurz darauf kommen elf Schiffe durch. Ich verstehe bis heute nicht, warum jemand anklopft, bevor er einen überfällt.'));
+  if (f.saved !== undefined) steps.push(say('sae', 'ungeduldig', f.saved >= 32 ? `Meine Leute aus Dock 2 haben es alle zweiunddreißig in die Rettungskapseln geschafft. Ich weiß ehrlich gesagt bis heute nicht, wie.${f.karrak ? '' : ' Nur die sechs vom Frachter Karrak … Ihre Namen stehen jetzt unten am Eingang.'}`
+    : `Von meinen zweiunddreißig Leuten in Dock 2 haben es ${LEUTE[f.saved] ?? f.saved} in die Rettungskapseln geschafft. Die anderen … na ja. Ihre Namen stehen jetzt unten am Eingang.${f.karrak ? '' : ' Die sechs vom Frachter Karrak stehen da auch.'}`));
   steps.push(
-    say('sae', 'ungeduldig', 'Weißt du, was mir nicht in den Kopf will? Nach Dock 2 war doch niemand mehr da, der sie aufgehalten hätte. Und trotzdem fliegen sie einfach an uns vorbei nach Süden, als hätten sie es eilig.'),
-    say('kerra', 'kuehl', 'Darüber denke ich auch seit elf Wochen nach. Das Patriarchat offenbar nicht, von denen haben wir bisher nur ein Beileidsschreiben bekommen.'),
-    say('kerra', 'ruhig', 'Ich möchte dir einen Vorschlag machen. Du bekommst Baurecht in Zhin und baust hier, was du für richtig hältst, und wir kaufen dir ab, was du herstellst. Das ist kein Geschenk. Ich verspreche mir etwas davon.'),
+    say('sae', 'ungeduldig', 'Weißt du, was mir nicht in den Kopf will? Als Dock 2 weg war, hat die Xenon doch niemand mehr aufgehalten. Sie hätten uns alle umbringen können. Und trotzdem fliegen sie einfach an uns vorbei nach Süden, als hätten sie es eilig.'),
+    say('kerra', 'kuehl', 'Darüber denke ich auch seit elf Wochen nach. Das Patriarchat offenbar nicht. Von denen haben wir bisher nur ein Beileidsschreiben bekommen und keinen einzigen Credit für den Wiederaufbau.'),
+    say('kerra', 'ruhig', 'Deshalb möchte ich dir einen Vorschlag machen. Du darfst hier in Zhin eigene Stationen bauen, was du für richtig hältst, und wir kaufen dir ab, was du herstellst. Das ist kein Geschenk. Ich verspreche mir etwas davon.'),
     say('sae', 'ungeduldig', 'Im Hangar steht sogar noch das eine oder andere, was fliegt. Komm mit, dann suchst du dir etwas aus.'),
   );
   return { id: 'nach-prolog', title: 'Elf Wochen später', steps };

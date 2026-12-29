@@ -11,7 +11,8 @@ import { TALE_NAME, type TaleId } from '../data/tales';
 import { hasScene as hasStoryScene, sceneList as storySceneList } from './scene';
 import { tunePanel } from '../minigames/tunePanel';
 import { lageBody, zentraleHtml } from './zentrale';
-import { prologResume, simGameHtml, simGear, simHomeHtml } from './simView';
+import { AKTE, readPrologEnd, readPrologMark } from '../minigames/prologMark';
+import { simGameHtml, simGear, simHomeHtml } from './simView';
 import { flugbuchHtml } from './logbookView';
 import { FRAME_STYLES, MENU_STYLES, frameStyle, menuStyle } from './hudStyle';
 import { loadoutView } from './loadoutView';
@@ -2265,22 +2266,24 @@ const WELCOME_CORE: { icon: string; title: string; text: string; img: string; po
 function welcomeModal(ui: UIState, step = 0): string {
   const hint = ui.restoreHint, others = slotWelcome(ui);
   const restore = others ? others : hint ? `<div class="box rows wl-restore"><div class="row tap" ${act('backup-restore', { id: String(hint.id) })}>${icon('clock', 20)}<div class="grow"><div class="title" style="font-weight:500">Gesicherten Spielstand laden</div><div class="sub wrap">${esc(hint.label || 'Sicherung')} · ${esc(new Date(hint.created).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}</div></div>${icon('chev', 20, 'chev')}</div></div>` : '';
-  const pm = prologResume(), mark = pm ? `<div class="box rows wl-restore">${pm}</div>` : '';
   const embers = `<div class="welcome-embers">${Array.from({ length: 14 }, (_, i) => `<i style="left:${(i * 37 + 11) % 96}%;animation-delay:${((i * 0.71) % 6).toFixed(2)}s;animation-duration:${(5 + (i % 4) * 0.8).toFixed(1)}s;--dx:${((i % 5) - 2) * 14}px"></i>`).join('')}</div>`;
   const dots = `<div class="wl-dots" aria-label="Schritt ${step + 1} von 3">${[0, 1, 2].map((i) => `<i class="${i === step ? 'on' : i < step ? 'done' : ''}"></i>`).join('')}</div>`;
   const foot = (back: string, next: string, delay: number) => `<div class="modal-foot wl-foot">${back}${dots}${next ? `<button class="btn primary wl-next" style="--d:${delay}s" ${act('welcome-step', { step: step + 1 })}>${next} ${icon('chev', 18)}</button>` : '<span></span>'}</div>`;
-  const backBtn = step > 0 ? `<button class="btn ghost" ${act('welcome-step', { step: step - 1 })}>Zurück</button>` : `<button class="btn ghost" ${act('welcome-step', { step: 2 })}>Überspringen</button>`;
+  const backBtn = step > 1 ? `<button class="btn ghost" ${act('welcome-step', { step: step - 1 })}>Zurück</button>` : '';
   if (step === 0) {
+    // Der Anfang gehört dazu und lässt sich nicht überspringen; wer unterbrochen hat, macht im begonnenen Teil weiter
+    const m = readPrologMark(), go = readPrologEnd() ? ['Weiter', 'prolog-after'] : m ? [`Weiter bei „${AKTE[m.akt - 1]}“`, 'prolog-resume'] : ['Wache antreten', 'prolog-start'];
+    const neu = m && !readPrologEnd() ? `<button class="btn ghost" ${act('prolog-start')}>Von vorn</button>` : '<span></span>';
     return `<div class="modal welcome wl-0" role="dialog" aria-modal="true" aria-label="Willkommen">
     <div class="welcome-hero art story" style="--hero:url(${CAREER.story})">${embers}<div class="wl-eyebrow">Prolog · Nachtwache</div><div class="logo">X4 <em>Sektorbau</em></div></div>
-    <div class="sheet-body"><div class="wl-story">${WELCOME_STORY.map((t, i) => `<p style="--d:${(0.9 + i * 0.85).toFixed(2)}s"${i === WELCOME_STORY.length - 1 ? ' class="wl-key"' : ''}>${esc(t)}</p>`).join('')}</div>${mark}${restore}</div>
-    ${foot(backBtn, 'Wache antreten', 0.9 + WELCOME_STORY.length * 0.85).replace(act('welcome-step', { step: 1 }), act('prolog-start'))}</div>`;
+    <div class="sheet-body"><div class="wl-story">${WELCOME_STORY.map((t, i) => `<p style="--d:${(0.9 + i * 0.85).toFixed(2)}s"${i === WELCOME_STORY.length - 1 ? ' class="wl-key"' : ''}>${esc(t)}</p>`).join('')}</div>${restore}</div>
+    ${foot(neu, esc(go[0]), 0.9 + WELCOME_STORY.length * 0.85).replace(act('welcome-step', { step: 1 }), act(go[1]))}</div>`;
   }
   if (step === 1) {
     return `<div class="modal welcome wl-1" role="dialog" aria-modal="true" aria-label="So funktioniert es">
     <div class="sheet-body"><div class="wl-head"><span class="wl-eyebrow">So wächst dein Imperium</span><h2>Vier Dinge, die alles bewegen</h2></div>
       <div class="wl-core">${WELCOME_CORE.map((c, i) => `<div class="wl-card" style="--d:${(0.35 + i * 0.45).toFixed(2)}s;--img:url(${c.img});--pos:${c.pos}"><span class="wl-ic">${icon(c.icon, 22)}<b>${i + 1}</b></span><div><b>${c.title}</b><span>${c.text}</span></div></div>`).join('')}</div></div>
-    ${foot(backBtn, 'Zum Hangar', 0.35 + WELCOME_CORE.length * 0.45)}</div>`;
+    ${foot(backBtn || '<span></span>', 'Zum Hangar', 0.35 + WELCOME_CORE.length * 0.45)}</div>`;
   }
   return `<div class="modal welcome wl-2" role="dialog" aria-modal="true" aria-label="Wähle deinen Start">
     <div class="welcome-hero art pick" style="--hero:url(${CAREER.hero})">${embers}<div class="wl-eyebrow">Hangar Zhin</div><div class="logo">Wähle deinen <em>Start</em></div></div>

@@ -6,7 +6,7 @@ import type { Camera } from './camera';
 import { rgba, rng } from './sprites';
 import { spriteNames, spriteUrl } from './shipArt';
 import { setImgSrc } from './imgPack';
-import { want } from './ladestand';
+import { ready } from './ladestand';
 
 interface Rock {
   /** Versatz zur Feldmitte in km */
@@ -389,9 +389,7 @@ function img(name: string): HTMLImageElement | null {
   if (typeof Image === 'undefined') return null;
   let im = imgCache.get(name);
   if (!im) { im = new Image(); im.decoding = 'async'; setImgSrc(im, spriteUrl(name)!); imgCache.set(name, im); }
-  if (im.complete && im.naturalWidth > 0) return im;
-  want(im);
-  return null;
+  return ready(im) ? im : null;
 }
 /** true, sobald die Bilder geladen sind (für Bildzwischenspeicher: erst ohne, dann mit Texturen) */
 let allReady = false;
