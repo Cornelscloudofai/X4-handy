@@ -91,7 +91,9 @@ export function afterProlog(f: NonNullable<GameState['prolog']>): Scene {
     say('sae', 'ungeduldig', 'Weißt du, was mir nicht in den Kopf will? Als Dock 2 weg war, hat die Xenon doch niemand mehr aufgehalten. Sie hätten uns alle umbringen können. Und trotzdem fliegen sie einfach an uns vorbei nach Süden, als hätten sie es eilig.'),
     say('kerra', 'kuehl', 'Darüber denke ich auch seit elf Wochen nach. Das Patriarchat offenbar nicht. Von denen haben wir bisher nur ein Beileidsschreiben bekommen und keinen einzigen Credit für den Wiederaufbau.'),
     say('kerra', 'ruhig', 'Deshalb möchte ich dir einen Vorschlag machen. Du darfst hier in Zhin eigene Stationen bauen, was du für richtig hältst, und wir kaufen dir ab, was du herstellst. Das ist kein Geschenk. Ich verspreche mir etwas davon.'),
-    say('sae', 'ungeduldig', 'Im Hangar steht sogar noch das eine oder andere, was fliegt. Komm mit, dann suchst du dir etwas aus.'),
+    say('sae', 'ungeduldig', f.karrak === false
+      ? 'Im Hangar steht noch eine Tuatara, die habe ich gestern wieder zum Fliegen gebracht. Ollo wartet da schon auf dich, der hat sich extra vom Kran freigenommen. Und Nim sitzt vermutlich längst im Laderaum.'
+      : 'Im Hangar steht noch eine Tuatara, die habe ich gestern wieder zum Fliegen gebracht. Vesh wartet da schon auf dich, die zeigt dir, wie das mit den Ladungen geht. Und Nim sitzt vermutlich längst im Laderaum.'),
   );
   return { id: 'nach-prolog', title: 'Elf Wochen später', steps };
 }

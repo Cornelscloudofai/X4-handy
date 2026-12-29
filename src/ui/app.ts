@@ -319,7 +319,9 @@ function nearZoomMax(): number {
 }
 
 function fitSector(): void {
-  cam.fit(SECTOR_RADIUS, bottomHeight() + 50, Math.min(hudHeight(), cam.h * 0.4));
+  // Quer ist die Höhe knapp: Zielanzeige und Werkzeuge liegen am Rand, die Karte darf dazwischen bis an Kopfzeile und Leiste reichen
+  const quer = cam.w > cam.h * 1.25, kopf = document.querySelector('#hud > :first-child')?.getBoundingClientRect().bottom ?? 60;
+  cam.fit(SECTOR_RADIUS, bottomHeight() + (quer ? 0 : 50), quer ? kopf + 8 : Math.min(hudHeight(), cam.h * 0.4));
   cam.maxZoom = nearZoomMax();
 }
 

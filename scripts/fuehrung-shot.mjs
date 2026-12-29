@@ -2,12 +2,13 @@
 // node scripts/fuehrung-shot.mjs <ordner> [breite] [hoehe] [stil] – bricht mit Fehler ab, wenn ein Schritt hängen bleibt.
 // Zu Beginn jedes Kapitels legt es den Spielstand als stand-<kapitel>.json in den Ordner. Mit STAND=<datei> geht es dort weiter,
 // mit BIS=<kapitel> hört es dort auf – so lassen sich Abschnitte einzeln und gleichzeitig prüfen. FOTOS=0 ohne Bilder, TEXT=1 mit Gesprächen
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
 import { distUrl } from './serve.mjs';
 
 const out = process.argv[2] ?? '.', width = Number(process.argv[3] ?? 412), height = Number(process.argv[4] ?? 870), stil = process.argv[5] ?? 'klar';
+mkdirSync(out, { recursive: true });
 const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 const errors = [];
@@ -59,13 +60,14 @@ while (Date.now() - t0 < 100000) {
   if (l.kap === ZIEL && ZIEL !== 'refinery') { kapGesehen.add(l.kap); writeFileSync(`${out}/stand-${l.kap}.json`, await page.evaluate(() => JSON.stringify(window.__game.state))); break; }
   if (l.text && l.text !== alt) { if (process.env.TEXT) console.log(`${Math.round((Date.now() - t0) / 1000)}s ${l.kap} ${l.wer}: ${l.text}`); alt = l.text; haengt = 0; if (!kapGesehen.has(l.kap)) { kapGesehen.add(l.kap); writeFileSync(`${out}/stand-${l.kap}.json`, await page.evaluate(() => JSON.stringify(window.__game.state))); await foto(l.kap); } } else haengt++;
   if (l.kap === ZIEL && !l.rede && !l.wahl) { await foto('ende'); break; }
-  if (haengt > (['z-allein', 'z-drittes'].includes(l.kap) ? 400 : 60)) { errors.push(`hängt in ${l.kap}: ${l.text} · ${JSON.stringify(l.fp)} · Blatt ${l.panel} · Fenster ${l.modal}`); await foto('haengt'); break; }
-  if (process.env.TEXT && Date.now() - t0 > naechste * 1000) { naechste += 10; console.log(`${Math.round((Date.now() - t0) / 1000)}s … ${Math.round(l.t / 60)} min, ${l.cr} Cr, Fahrten ${l.fahrten.map((f) => f.length).join('/')}, Blatt ${l.panel}, Plan ${JSON.stringify(l.fp)}`); }
+  if (haengt > (['z-allein', 'z-drittes', 'refinery'].includes(l.kap) ? 400 : 60)) { errors.push(`hängt in ${l.kap}: ${l.text} · ${JSON.stringify(l.fp)} · Blatt ${l.panel} · Fenster ${l.modal}`); await foto('haengt'); break; }
+  if (process.env.TEXT && Date.now() - t0 > naechste * 1000) { naechste += 10; writeFileSync(`${out}/stand-jetzt.json`, await page.evaluate(() => JSON.stringify(window.__game.state))); console.log(`${Math.round((Date.now() - t0) / 1000)}s … ${Math.round(l.t / 60)} min, ${l.cr} Cr, Fahrten ${l.fahrten.map((f) => f.length).join('/')}, Blatt ${l.panel}, Plan ${JSON.stringify(l.fp)}`); }
   if (l.wahl) { await foto('wahl'); await klick('#funkwahl button'); }
   else if (l.rede) await klick('#funk .fu.rede');
   else if (l.fp) {
     const fp = l.fp;
-    if (!fp.ware) {
+    if (!fp.ware && l.kap === 'refinery' && l.cr > 9000 && (await page.locator('#flugplan .fk.bau').count())) { await foto('bau'); await klick('#flugplan .fk.bau'); }
+    else if (!fp.ware) {
       const ware = l.kap !== 'z-erste' && l.kap !== 'z-immer' ? 'hullparts' : 'energycells';
       if (l.kap === 'z-erste' || l.kap === 'z-zwei') await foto('waren');
       if (!(await klick(`#flugplan .fk[data-ware="${ware}"]`))) await klick('#flugplan .fk');
@@ -77,15 +79,17 @@ while (Date.now() - t0 < 100000) {
   } else if (l.modal) {
     // Schiff kaufen
     await foto('fenster-' + l.modal);
-    if (l.modal === 'buyShip' && l.cr < 284000) await klick('#modal [data-act="modal-close"]');
+    if (l.modal === 'buyShip' && (l.cr < 284000 || l.kap === 'refinery')) await klick('#modal [data-act="modal-close"]');
     else if (l.modal === 'buyShip') { if (!(await klick('#modal [data-act="buyship"][data-cls="tuatara"]'))) { await klick('#modal [data-act="buyship-sel"][data-cls="tuatara"]'); await page.waitForTimeout(300); await klick('#modal [data-act="buyship"][data-cls="tuatara"]'); } }
+    else if (l.modal === 'modules' && !(await page.evaluate(() => { const s = window.__game.state.stations[0]; return s.build || s.queue.length; }))) await klick('#modal [data-act="queue"][data-def="prod_refinedmetals"]');
     else await klick('#modal [data-act="modal-close"]');
   } else if (l.ring) { await page.mouse.click(l.ring[0], l.ring[1]); }
   else if (l.kap === 'z-drittes' && l.cr >= 284000) {
     if (l.panel !== 'fleet') await klick('#nav [data-tab="fleet"]'); else await klick('#panel [data-act="buyship-modal"]');
   } else {
     // Warten: Zeit schneller laufen lassen, bei „allein“ wartenden Schiffen neue Geschäfte geben
-    await page.evaluate((k) => { const g = window.__game; g.step(k); g.refresh(); }, ['z-allein', 'z-drittes'].includes(l.kap) ? 150 : 45);
+    await page.evaluate((k) => { const g = window.__game; g.step(k); g.refresh(); }, ['z-allein', 'z-drittes', 'refinery'].includes(l.kap) ? 150 : 45);
+    if (l.kap === 'refinery' && haengt % 3 === 2) { const bau = await page.evaluate(() => { const g = window.__game, s = g.state, x = s.ships.find((y) => !y.job && !y.cargo && !y.orders?.length); if (!x || s.stations[0].modules.some((m) => m.def === 'prod_refinedmetals')) return false; g.ui.panel = null; g.openPanel('ship', x.id); return true; }); if (bau) { await page.waitForTimeout(150); await klick('#panel [data-act="fp-auf"]'); await page.waitForTimeout(150); if ((await lage()).fp?.ware) await klick('#flugplan .fw[data-k="ware"]'); await page.waitForTimeout(150); if (l.cr <= 9000 || !(await page.locator('#flugplan .fk.bau').count())) await klick('#flugplan .fk:not(.bau)'); } }
     if (['z-allein', 'z-drittes'].includes(l.kap) && haengt % 3 === 2) {
       if (l.panel !== 'market') { await klick('#nav [data-tab="market"]'); await page.waitForTimeout(250); }
       // eine Ware nehmen, die noch keiner fliegt

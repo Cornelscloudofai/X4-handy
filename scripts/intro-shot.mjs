@@ -28,12 +28,12 @@ if (await page.locator('#intro:not(.out)').count()) {
 }
 // Ausblenden dauert 0,9 s; im Test-Chromium ohne Grafikkarte zeichnet die Szene dahinter langsamer – daher warten statt fester Pause
 if (!(await page.waitForFunction(() => !document.querySelector('#intro'), null, { timeout: 6000 }).then(() => true, () => false))) fail('Intro endet nicht');
-// Willkommen in drei Schritten: Geschichte → Kernelemente → Schiffswahl
+// Willkommen: Geschichte → Nachtwache → Szene → geführter Anfang mit Vesh und Nim am Funk
 if (!(await page.locator('#modal .wl-story').count())) fail('Nach dem Intro keine Geschichte');
 await page.waitForTimeout(5500);
 await page.screenshot({ path: `${out}/intro-3-geschichte.png` });
 // Der spielbare Anfang lässt sich nicht überspringen: weder hier noch in der Pause noch in der Szene danach
-if (await page.locator('#modal [data-act="welcome-step"]').count()) fail('Willkommen führt am Prolog vorbei');
+if (await page.locator('#modal .start-card').count()) fail('Willkommen führt am Prolog vorbei');
 // „Wache antreten“ startet ihn (eigene Prüfung: prolog-shot.mjs) – hier im Schnelllauf bis zum Ende
 await page.click('#modal .wl-next');
 if (!(await page.waitForSelector('#minigame.cine.playing', { timeout: 30000 }).then(() => true, () => false))) fail('„Wache antreten“ startet den Prolog nicht');
@@ -54,19 +54,9 @@ await page.click('#modal [data-act="prolog-after"]').catch(() => fail('Nach dem 
 await page.waitForSelector('#scene.on', { timeout: 8000 }).catch(() => fail('Szene startet nach dem Neuladen nicht'));
 await tippen();
 await page.waitForTimeout(2600);
-if (!(await page.locator('#modal .wl-card').count())) fail('Kernelemente fehlen');
-await page.screenshot({ path: `${out}/intro-4-kern.png` });
-await page.click('#modal .wl-next');
-await page.waitForTimeout(1500);
-if (!(await page.locator('text=Loslegen mit Bergbau').isVisible())) fail('Keine Karrierewahl nach den Kernelementen');
-await page.screenshot({ path: `${out}/intro-5-karriere.png` });
-// Zurück zu den Kernelementen, nicht weiter
-await page.click('#modal [data-act="welcome-step"][data-step="1"]');
-await page.waitForTimeout(300);
-if (await page.locator('#modal [data-act="welcome-step"][data-step="0"]').count()) fail('Von den Kernelementen geht es zurück zur Nachtwache');
-await page.click('#modal .wl-next');
-await page.waitForTimeout(600);
-if (!(await page.locator('text=Loslegen mit Handel').isVisible())) fail('Keine Karrierewahl nach „Zurück“');
+if (!(await page.locator('#funk .rede').count())) fail('Nach der Szene meldet sich niemand am Funk');
+if (!(await page.evaluate(() => !!window.__game.state.guide))) fail('Das Spiel beginnt nicht geführt');
+await page.screenshot({ path: `${out}/intro-4-anfang.png` });
 // gleicher Tag: Startschirm ja, Trailer nein – Antippen fliegt ins Tor und startet das Spiel
 await page.reload();
 await page.waitForTimeout(1500);

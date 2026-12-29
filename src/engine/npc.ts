@@ -1,8 +1,9 @@
 // NPC-Verkehr: Händler besuchen deine Stationen, Kuriere liefern Aufträge,
 // Hintergrundverkehr belebt die Sektoren.
 import { NPC_MAP, SECTOR_MAP, gatesOf, sector } from '../data/sectors';
+import { MODULE_MAP } from '../data/modules';
 import { WARES } from '../data/wares';
-import { BUILD_TOLERANCE, spendable, addWare, applyMarketTrade, buildRoom, hasDockFor, marketPrice, marketRoom, receiveWare, roomAt, stationWares, tradeRule, buyableStock } from './economy';
+import { BUILD_TOLERANCE, buildMissing, spendable, addWare, applyMarketTrade, buildRoom, hasDockFor, marketPrice, marketRoom, receiveWare, roomAt, stationWares, tradeRule, buyableStock } from './economy';
 import { contractDeliver } from './contracts';
 import { endOf, recordFlow } from './flows';
 import { dockPoint, prioNeeds, sellableStock, stationById, surplus, wanted } from './logistics';
@@ -83,13 +84,26 @@ export function makeNpc(state: GameState, partial: Partial<NpcShip> & Pick<NpcSh
   };
 }
 
+/** Fehlt auf der Bauliste noch Material, und ist das Geld dafür nicht reichlich da? Dann geht der Bau vor */
+function bauGehtVor(state: GameState, st: GameState['stations'][number]): boolean {
+  let kosten = 0;
+  for (const [id, n] of Object.entries(buildMissing(st))) kosten += n * WARES[id].price.avg;
+  return kosten > 0 && kosten * 2 + 100_000 > spendable(state, 100_000);
+}
+/** Waren, die schon stehende Module verbrauchen, und eigene Kauforders */
+function laufend(st: GameState['stations'][number]): Set<string> {
+  const out = new Set(Object.keys(st.trade).filter((id) => st.trade[id].buy));
+  for (const m of st.modules) { const w = MODULE_MAP[m.def]?.ware; if (w) for (const i of WARES[w].inputs) out.add(i.ware); }
+  return out;
+}
+
 function trySpawnTrader(state: GameState, sectorId: string): void {
   // Ohne Dock beliefern NPC-Händler nur das Baulager (sofern die Station Zukauf erlaubt)
   const stations = state.stations.filter((s) => s.sector === sectorId && (hasDockFor(s, 'M') || (s.autoBuyBuild !== false && (s.build || s.queue.length))));
   if (!stations.length) return;
   const offers: { item: { st: string; ware: string; kind: 'buyer' | 'seller'; amount: number; market: string; price?: number }; w: number }[] = [];
   for (const st of stations) {
-    const dock = hasDockFor(st, 'M');
+    const dock = hasDockFor(st, 'M'), schonGebraucht = bauGehtVor(state, st) ? laufend(st) : null;
     for (const id of stationWares(st)) {
       const w = WARES[id];
       const units = NPC_CAPACITY / w.volume;
@@ -106,7 +120,8 @@ function trySpawnTrader(state: GameState, sectorId: string): void {
       if (sink && sell >= Math.min(units * 0.25, 200)) offers.push({ item: { st: st.id, ware: id, kind: 'buyer', amount: sell, market: sink.key, price: ask }, w: sell * sink.price * sellBonus });
       const want = wanted(state, st, id, false, true);
       const bRoom = buildRoom(st, id, undefined, true);
-      const need = dock ? want : Math.min(want, bRoom);
+      // Rohstoffe für eine Halle, die noch gebaut wird, warten, bis ihr Baumaterial bezahlt ist
+      const need = dock && (!schonGebraucht || schonGebraucht.has(id)) ? want : Math.min(want, bRoom);
       // Bezug beim günstigsten Anbieter (Hersteller oder Handelsposten); eine Kauforder der Station legt den Preis fest –
       // liegt der Einkauf darüber, kommt kein Händler, liegt er darunter, kommen sie umso lieber
       // Kleine Restmengen fürs Baulager werden auch geliefert

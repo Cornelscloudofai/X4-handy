@@ -267,8 +267,14 @@ body[data-terminal='bord'] :is(.fu, #funkwahl button) { border-radius: 8px; text
 body[data-terminal='bord'] .fu { border: 1px solid var(--t-linie-2); border-left: 4px solid var(--f); }
 .calm :is(.fu, #funkwahl button, #funkring, .fu-welle s, .fu-weiter) { animation: none; }
 /* Blätter und Werkzeuge rücken nach unten, solange jemand spricht */
-#panel { top: calc(var(--safe-top) + 58px + var(--funk-h, 0px)); }
-#hud .tool-row { margin-top: var(--funk-h, 0px); transition: margin-top 0.2s; }
+@media (max-width: 759.9px) { #panel { top: calc(var(--safe-top) + 58px + var(--funk-h, 0px)); } }
+/* Breit: Blatt und Flugplan stehen rechts, gesprochen wird links daneben */
+@media (min-width: 760px) { #app:has(#panel:not([hidden])) #funk { right: 480px; } }
+@media (orientation: landscape) and (max-height: 560px) {
+  #app:has(#flugplan:not([hidden])) #funk { right: calc(min(400px, 46vw) / var(--hud)); }
+}
+#hud .tool-row { margin-top: var(--funk-h, 0px); transition: margin-top 0.2s; pointer-events: none; }
+#hud .tool-row > * { pointer-events: auto; }
 body.banner-on #funk { visibility: hidden; }
 
 /* Leiste: noch dunkle und gerade eingeschaltete Felder */

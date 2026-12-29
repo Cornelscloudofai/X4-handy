@@ -129,6 +129,19 @@ export function zeichneFunk(): void {
   richteFunk();
 }
 
+/** Liegt das gesuchte Schiff am Rand oder hinter Kasten und Leiste, rückt die Karte es einmal ins freie Feld */
+function insBild(k: string, wx: number, wz: number, x: number, y: number, g: number): void {
+  if (gescrollt === k) return;
+  gescrollt = k;
+  const oben = Math.max(kasten.firstElementChild?.getBoundingClientRect().bottom ?? 0, 60) + g;
+  const unten = Math.min(...['objective', 'nav'].map((id) => document.getElementById(id)?.getBoundingClientRect()).map((q) => (q?.height ? q.top : innerHeight)), innerHeight) - g;
+  if (y > oben && y < unten && x > g && x < c.cam.w - g) return;
+  // quer bleibt zwischen Kasten und Zielanzeige kaum Platz: dann rechts daneben über der Leiste
+  const leiste = document.getElementById('nav')?.getBoundingClientRect().top ?? innerHeight, eng = unten - oben < g * 2;
+  const zy = eng ? (oben + leiste - g) / 2 : (oben + unten) / 2, zx = eng ? c.cam.w * 0.68 : c.cam.w / 2;
+  c.cam.flyTo(wx - (zx - c.cam.w / 2) / c.cam.zoom, wz - (zy - c.cam.h / 2) / c.cam.zoom);
+}
+
 /** Leuchtender Rahmen um das, was gemeint ist (jedes Bild, damit er beim Scrollen und Verschieben mitgeht) */
 export function richteFunk(): void {
   if (!ring) return;
@@ -136,7 +149,11 @@ export function richteFunk(): void {
   let r: [number, number, number, number] | null = null, rund = false;
   if (b?.schiff && !c.ui.panel && !c.ui.fp) {
     const s = c.state().ships.find((x) => x.id === b.schiff);
-    if (s && s.sector === c.ui.sector) { const [x, y] = c.cam.toScreen(s.x, s.z), g = 27 * c.hudScale(); r = [x - g, y - g, g * 2, g * 2]; rund = true; }
+    if (s && s.sector === c.ui.sector) {
+      const [x, y] = c.cam.toScreen(s.x, s.z), g = 27 * c.hudScale();
+      insBild(s.id + b.text, s.x, s.z, x, y, g);
+      r = [x - g, y - g, g * 2, g * 2]; rund = true;
+    }
   } else if (b?.ziel) {
     const el = document.querySelector<HTMLElement>(b.ziel), q = el?.getBoundingClientRect();
     if (el && q?.width) {

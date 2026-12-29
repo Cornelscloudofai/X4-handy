@@ -1,5 +1,5 @@
 // Spielbaren Anfang „Der Angriff auf Zhin“ prüfen: Willkommen → „Wache antreten“ → Nachtwache bis zur Stille → Szene „Elf
-// Wochen später“ → Schiffswahl → Spielstand merkt sich die Abschüsse; dazu Pause mit Gesprächsverlauf, Lesezeichen und der Eintrag im
+// Wochen später“ → geführter Anfang → Spielstand merkt sich die Abschüsse; dazu Pause mit Gesprächsverlauf, Lesezeichen und der Eintrag im
 // Simulator. Überspringen darf er sich nirgends lassen.
 // node scripts/prolog-shot.mjs <outdir> [--quer] [--bilder dock3,still+7]   (--bilder: nur Bilder zu diesen Momenten, siehe WANN)
 import { chromium } from 'playwright';
@@ -72,11 +72,8 @@ if (!only) {
   if (await page.locator('.sc-skip').isVisible()) fail('Szene nach dem Prolog lässt sich überspringen');
   await tippen();
   await page.waitForTimeout(700);
-  if (!(await page.locator('#modal .wl-card').count())) fail('Nach der Szene fehlen die „Vier Dinge“');
-  await page.click('#modal .wl-next');
-  await page.waitForTimeout(400);
-  await page.click('text=Loslegen mit Bergbau');
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1800);
+  if (!(await page.locator('#funk .rede').count())) fail('Nach der Szene meldet sich niemand am Funk');
   const kills = await page.evaluate(() => window.__game.state.prolog?.kills ?? null);
   if (!(kills >= 0)) fail('Spielstand kennt die Abschüsse nicht');
   // Eintrag im Simulator, Pause mit Gesprächsverlauf

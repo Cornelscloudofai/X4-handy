@@ -36,9 +36,12 @@ const S = {
   hangar: 'hangar-size-shot.mjs /tmp', battleBg: 'battle-bg-shot.mjs /tmp', quer: 'quer-shot.mjs /tmp',
   sound: 'sound-demo-shot.mjs /tmp', pack: 'artifact-pack-shot.mjs /tmp/x4-artifact-pack',
   mg390: 'minigame-shot.mjs /tmp 390', mg360: 'minigame-shot.mjs /tmp 360', filme: 'filme-shot.mjs /tmp', prolog: 'prolog-shot.mjs /tmp',
+  fuehrung: 'fuehrung-shot.mjs /tmp/x4-fuehrung', fuehrungQuer: 'fuehrung-shot.mjs /tmp/x4-fuehrung-quer 870 412 bord',
   laden: 'laden-shot.mjs /tmp', ladenKampf: 'laden-kampf.mjs',
 };
 const RULES = [
+  // Geführter Anfang und Flugplan: einmal durchspielen (hochkant und quer)
+  [/^src\/ui\/(fuehrung|gespraech|flugplan\w*|planTeile)\.ts$|^src\/engine\/(guide|anfang|fahrt|story|npc)\.ts$|^src\/data\/gespraeche\.ts$|^src\/flugplan\.css$/, ['fuehrung', 'fuehrungQuer']],
   // Kampf und Simulator
   // Kampflogik und -werte: die Kampfprüfung genügt (Kulissen, Querformat, Raptor nur bei eigenen Dateien)
   [/^src\/minigames\/(shooter|duel|duelSim|duelCrew|duelGear|duelShip|duelFoe|duelHunt|duelLoot|duelFilm|duelMemory|duelFleet|duelAlly|duelOrders|duelArms|duelBridge|duelParts|duelTricks|duelTrickView|duelQuests|funk|capital|gestures|shooterData|cover|flightSchool|hullMask|specialIcons|missions|records|tunePanel)\.ts$|^src\/render\/(engineFx|portraits|flakFx|explFx|weaponFx)\.ts$/, ['mg390']],
@@ -66,7 +69,7 @@ const RULES = [
   [/^src\/ui\/duelHuntView\.ts$|^src\/minigames\/duelHunt\.ts$|^src\/styles\.css$/, ['jagd']],
   [/^src\/engine\//, ['flow', 'incident', 'command', 'tow', 'discovery', 'buyorder']],
   [/^src\/ui\/(coach|help|intro)\.ts$/, ['coach390', 'coachTrade', 'intro', 'guide', 'tips']],
-  [/^src\/ui\/(newsView|peilung|zentrale|feedback|buyView|sellView|tradeView|deliveryView|plannerView)\.ts$/, ['news', 'peil', 'command', 'feedback', 'buyorder', 'flow']],
+  [/^src\/ui\/(newsView|peilung|zentrale|feedback|buyView|sellView|flugplan\w*|planTeile|plannerView)\.ts$/, ['news', 'peil', 'command', 'feedback', 'buyorder', 'flow']],
   [/^src\/ui\/(hudScale|hudStyle|menuArt)\.ts$/, ['hud', 'app', 'clip']],
   [/^src\/audio\//, ['sound']],
   // allgemeine Oberfläche: Rauchtest über die Hauptbereiche

@@ -6,6 +6,7 @@ import { SHIP_MAP } from '../data/ships';
 import { UNTRADED_WARES, WARES } from '../data/wares';
 import type { Flugplan } from '../engine/actions';
 import { buildMissing, hasDockFor } from '../engine/economy';
+import { incoming } from '../engine/logistics';
 import { abnehmer, auftragVon, ausblick, besterWeg, felder, fuellung, geschaefte, istEigen, minenKaeufer, ortPlatz, ortZiel, quellen, rechne, rechneMiner, zielOrt, type Fahrt, type Geschaeft, type Ort, type Rechnung, type Stelle } from '../engine/fahrt';
 import { expectedCargo } from '../engine/fleet';
 import { knownSectors, stationById } from '../engine/logistics';
@@ -58,7 +59,7 @@ const cr = (n: number): string => `${n < 0 ? '−' : ''}${fmtInt(Math.abs(n))} C
 const plus = (n: number): string => (n > 0 ? '+' : '') + cr(n);
 
 export const flugplanShip = (state: GameState, fp: FlugplanUI): Ship | undefined => state.ships.find((s) => s.id === fp.ship);
-const istMiner = (s: Ship): boolean => SHIP_MAP[s.cls].role === 'miner';
+export const istMiner = (s: Ship): boolean => SHIP_MAP[s.cls].role === 'miner';
 export const kannFlugplan = (s: Ship): boolean => !s.disabled && ['miner', 'trader'].includes(SHIP_MAP[s.cls].role);
 /** In den ersten Aufgaben sucht man die Orte selbst auf der Karte; später schlägt der Plan den besten Weg gleich vor */
 const schlaegtVor = (state: GameState): boolean => offen(state, 'vorschlag');
@@ -236,11 +237,16 @@ export function geschaefteFuer(state: GameState, s: Ship, oft = offen(state, 'of
   return merk.list;
 }
 
+/** Eingereihte, noch nicht begonnene Fahrten mit dieser Ware zu einer eigenen Station */
+const bestellt = (state: GameState, st: string, ware: string): number => state.ships.reduce((n, x) => n + (x.orders ?? []).reduce((m, o) => m + (o.ware === ware && o.to.kind === 'station' && o.to.id === st ? o.amount : 0), 0), 0);
+
 /** Baumaterial, das eigene Stationen noch brauchen und das dieses Schiff tragen kann */
-function gebraucht(state: GameState, s: Ship): { ware: string; st: string; name: string; n: number }[] {
+export function gebraucht(state: GameState, s: Ship): { ware: string; st: string; name: string; n: number }[] {
   const c = SHIP_MAP[s.cls];
   return state.stations.filter((st) => hasDockFor(st, c.size)).flatMap((st) => Object.entries(buildMissing(st))
-    .filter(([w, n]) => n >= 1 && WARES[w].storage === c.storage).map(([ware, n]) => ({ ware, st: st.id, name: st.name, n })));
+    .map(([ware, n]) => ({ ware, st: st.id, name: st.name, n: Math.ceil(n - incoming(state, st.id, ware) - bestellt(state, st.id, ware)) }))
+    // was schon unterwegs ist, muss niemand noch einmal holen
+    .filter((x) => x.n >= 1 && WARES[x.ware].storage === c.storage));
 }
 
 function kachel(ware: string, unten: string, data: Record<string, string>, cls = ''): string {
@@ -273,8 +279,8 @@ function grenzText(state: GameState, fp: FlugplanUI, s: Ship, r: Rechnung): stri
   const p = gleichPause(fp, r);
   if (p != null && r.gewinn >= 0) return `<span class="warnt">Das sind nur ${p} % Gewinn. Das Schiff würde gleich Pause machen, bis sich die Preise erholt haben.</span>`;
   if (!r.grenze) return '';
-  const q = `${fmtInt(r.n)} von ${fmtInt(r.passt)} Stück`;
-  if (r.grenze === 'geld') return `Dein Geld reicht für ${q}. Der Rest vom Laderaum bleibt leer.`;
+  const soll = Math.min(fp.menge ?? r.passt, r.passt), q = `${fmtInt(r.n)} von ${fmtInt(soll)} Stück`;
+  if (r.grenze === 'geld') return `Dein Geld reicht für ${q}.${soll === r.passt ? ' Der Rest vom Laderaum bleibt leer.' : ''}`;
   if (r.grenze === 'bestand') return `${gross(der(state, fp.von!, s.sector))} kann dir gerade nur ${q} abgeben.`;
   return `${gross(der(state, r.ziel, s.sector))} hat gerade nur Platz für ${q}.`;
 }

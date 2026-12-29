@@ -1,4 +1,4 @@
-// Handy-Test des Verkaufsdialogs: node scripts/sell-shot.mjs <outdir>
+// Handy-Test des Verkaufsdialogs und seines Wegs in den Flugplan: node scripts/sell-shot.mjs <outdir>
 import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
 import path from 'node:path';
@@ -10,7 +10,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(await distUrl());
 await page.waitForTimeout(600);
-await page.click('text=Loslegen');
+await page.click('.start-card[data-kind="trading"]');
 await page.evaluate(() => {
   const g = window.__game, A = g.actions, s = g.state;
   s.credits = 20_000_000;
@@ -29,20 +29,16 @@ await page.screenshot({ path: `${out}/sell-0-storage.png` });
 await page.click('[data-act="sell-open"][data-ware="refinedmetals"]');
 await page.waitForTimeout(400);
 await page.screenshot({ path: `${out}/sell-1.png` });
-await page.evaluate(() => document.querySelector('#modal .offers').scrollIntoView());
-await page.screenshot({ path: `${out}/sell-2-offers.png` });
-await page.click('[data-act="sell-prio"][data-p="price"]');
-await page.waitForTimeout(200);
-await page.locator('.offer').first().click();
-await page.waitForTimeout(200);
-await page.screenshot({ path: `${out}/sell-3-picked.png` });
-await page.click('[data-act="sell-go"]');
-await page.waitForTimeout(300);
-const job = await page.evaluate(() => { const s = window.__game.state.ships.find((x) => x.cls === 'boa'); return { status: s.status, job: s.job, orders: s.orders }; });
-console.log(JSON.stringify(job).slice(0, 300));
+// „Einmal verkaufen“ führt in den Flugplan: Ware und Lager stehen schon drin, der Abnehmer fehlt noch
+await page.locator('#modal [data-act="fp-auf"]').first().click();
+await page.waitForSelector('#flugplan .fp', { timeout: 5000 });
+await page.screenshot({ path: `${out}/sell-2-flugplan.png` });
+const plan = await page.evaluate(() => window.__game.ui.fp);
+if (plan?.ware !== 'refinedmetals' || !plan.von) errors.push('Flugplan ohne Ware oder Lager');
 // Karte mit NPC-Station
 await page.evaluate(() => { const g = window.__game; g.ui.panel = null; g.ui.selection = { kind: 'npcst', id: 'zhin-werft' }; g.refresh(); });
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${out}/sell-4-map.png` });
 console.log('errors', errors);
 await browser.close();
+if (errors.length) process.exit(1);

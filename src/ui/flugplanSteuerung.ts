@@ -9,7 +9,7 @@ import { offen } from '../engine/guide';
 import type { GameState, Ship } from '../engine/types';
 import type { Camera } from '../render/camera';
 import { morph } from './dom';
-import { ergaenze, flugplanHtml, flugplanShip, flugplanStil, kannFlugplan, neuerFlugplan, planSatz, planSchiffe, planVon, schilder, schilderHtml, setFlugplanStil, setzeSchilder, tippOrt, type FlugplanUI, type Schild } from './flugplan';
+import { ergaenze, flugplanHtml, flugplanShip, flugplanStil, kannFlugplan, neuerFlugplan, planSatz, planSchiffe, gebraucht, planVon, schilder, schilderHtml, setFlugplanStil, setzeSchilder, tippOrt, type FlugplanUI, type Schild } from './flugplan';
 import type { UIState } from './uistate';
 
 interface Ctx {
@@ -91,7 +91,8 @@ export function flugplanKlick(a: string, d: DOMStringMap): boolean {
     case 'fp-nimm': { const n = neuerFlugplan(state, ui, d.id!, fp.ware && !fp.ladung ? { ware: fp.ware, von: fp.von, nach: fp.nach, oft: fp.oft, pct: fp.pct, low: fp.low, auftrag: fp.auftrag } : {}); if (n) ui.fp = n; break; }
     case 'fp-ware':
       Object.assign(fp, { ware: d.ware!, von: null, nach: d.st ? ['st:' + d.st] : [], feld: d.feld ?? null, alle: false, menge: undefined });
-      if (d.st) fp.oft = false;
+      // Baumaterial: einmal fliegen und nur so viel holen, wie noch fehlt
+      if (d.st) { fp.oft = false; fp.menge = gebraucht(state, s).find((x) => x.st === d.st && x.ware === d.ware)?.n; }
       if (d.feld) ui.sector = d.feld;
       ergaenze(state, fp);
       break;

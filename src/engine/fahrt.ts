@@ -6,6 +6,7 @@ import { UNTRADED_WARES, WARES } from '../data/wares';
 import { wareBuyers, wareSellers } from './contracts';
 import { REVERT_SECONDS, factoryReserve, hasDockFor, marketPrice, npcMade, manufactured, postShare, priceAt, roomAt, spendable, wareLimit } from './economy';
 import { fieldLevel, inTransitForContract, marketEndpoint, mineRate, openContractAt, shipPlace } from './fleet';
+import { offen } from './guide';
 import { intelAge, isLive, seenPrice, seenRoom, seenStock } from './intel';
 import { endpointName, knownSectors, marketKey, sellableStock, stationById, travelDistance, type Place } from './logistics';
 import { canMine } from './mineRights';
@@ -113,7 +114,8 @@ export function abnehmer(state: GameState, ship: Ship, ware: string, von: Ort | 
   }
   out.sort((a, b) => b.preis - a.preis);
   const size = SHIP_MAP[ship.cls].size;
-  for (const st of state.stations) {
+  // Im geführten Anfang kommt die eigene Station erst dazu, wenn dort etwas gebaut wird
+  if (offen(state, 'stationen')) for (const st of state.stations) {
     if ('st:' + st.id === von || !hasDockFor(st, size) || wareLimit(st, ware) <= 0) continue;
     const n = roomAt(st, ware, von && istEigen(von) ? 'own' : 'market');
     if (n >= 1) out.push({ ort: 'st:' + st.id, preis: 0, menge: n, voll: null, alter: 0, eigen: true });

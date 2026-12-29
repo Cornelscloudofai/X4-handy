@@ -182,7 +182,7 @@ export const STORY: StoryMission[] = [
     id: 'wafers',
     title: 'Silizium veredeln',
     about: 'Siliziumscheiben (Silizium + Energiezellen) sind die Grundlage aller Elektronik: Mikrochips, Smartchips für Drohnen und Scannerarrays für Geschütze.',
-    story: 'Für eigene Steuertechnik braucht Zhin Siliziumscheiben. Bisher kommen sie aus Tharka, mit drei Wochen Lieferzeit. Das Siliziumfeld im Norden gibt mehr her.',
+    story: 'Für eigene Steuertechnik braucht Zhin Siliziumscheiben. Das Siliziumwerk schafft davon nur einen kleinen Teil, der Rest kommt aus Tharka, mit drei Wochen Lieferzeit. Das Siliziumfeld im Norden gibt mehr her.',
     goal: 'Produziere 3.000 Siliziumscheiben',
     hint: 'Eine Station nahe dem Siliziumfeld mit Feststofflager, Siliziumscheiben-Fabriken und Mineral-Minern.',
     progress: (s) => ({ cur: producedSince(s, 'siliconwafers'), target: 3000 }),
@@ -457,7 +457,7 @@ export const INTRO: Record<StartKind, StoryMission[]> = {
       goal: 'Besitze drei Schiffe',
       hint: 'Flotte → „Schiff kaufen“. Danach braucht das neue Schiff noch einen Flugplan.',
       progress: (s) => ({ cur: s.ships.length, target: 3 }),
-      reward: { credits: 30_000, rep: { frf: 1 } },
+      reward: { credits: 100_000, rep: { frf: 1 } },
     },
   ],
   mining: [

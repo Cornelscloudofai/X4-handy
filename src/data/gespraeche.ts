@@ -18,7 +18,7 @@ export interface Gespraech { auf: (s: GameState) => Zeile[]; zu: (s: GameState) 
 export const GESPRAECHE: Record<string, Gespraech> = {
   refinery: {
     auf: (s) => [
-      sae('Hast du kurz Zeit? Kerra hat unterschrieben, du darfst hier jetzt bauen.'),
+      sae(s.guide ? 'Hast du kurz Zeit? Kerra hat unterschrieben, du darfst hier jetzt bauen. Und das Geld fürs Material hat sie gleich mitgeschickt.' : 'Hast du kurz Zeit? Kerra hat unterschrieben, du darfst hier jetzt bauen.'),
       nim('Was denn bauen?'),
       sae('Eine Halle für veredelte Metalle. Die Hütte schafft einfach nicht genug, und am Tor nach Tharka sind mir vierzig Streben verbogen.'),
       nim('Und woraus baut man so eine Halle?'),

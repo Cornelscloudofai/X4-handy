@@ -1,4 +1,5 @@
 // Spieleraktionen. Jede Aktion prüft ihre Voraussetzungen und liefert eine Meldung.
+import { offen } from './guide';
 import { FRONTIER_MAP } from '../data/frontier';
 import { baseSun } from './phenomena';
 import { MODULE_MAP, PLOT_COST, moduleDef } from '../data/modules';
@@ -219,10 +220,13 @@ export function buyShip(state: GameState, clsId: string, homeId: string): Result
   if (state.credits < c.price) return fail(`Es fehlen ${cr(c.price - state.credits)}.`);
   const ts = sector(home.sector).tradeStation;
   const ship = newShip(state, clsId, home, { sector: home.sector, x: ts.x + 2, z: ts.z + 2 });
+  // Geführter Anfang: Die eigene Station hat noch nichts zu tun, das neue Schiff wartet frei bei der Werft auf einen Flugplan
+  const frei = !offen(state, 'stationen') && !c.combat;
+  if (frei) Object.assign(ship, { home: '', x: 74, z: 28 });
   state.ships.push(ship);
   book(state, -c.price, 'ships', `Schiffskauf: ${ship.name} (${c.name})`, { kind: 'ship', id: ship.id });
-  log(state, `${ship.name} (${c.name}) gekauft – fliegt nach ${home.name}.`, 'good', false, { kind: 'ship', id: ship.id });
-  const warn = hasDockFor(home, c.size) ? '' : (c.size === 'L' || c.size === 'XL') ? ' Achtung: Die Station braucht einen Pier.' : ' Achtung: Die Station braucht ein Dock.';
+  log(state, `${ship.name} (${c.name}) gekauft – ${frei ? 'wartet auf deinen Flugplan' : `fliegt nach ${home.name}`}.`, 'good', false, { kind: 'ship', id: ship.id });
+  const warn = frei || hasDockFor(home, c.size) ? '' : (c.size === 'L' || c.size === 'XL') ? ' Achtung: Die Station braucht einen Pier.' : ' Achtung: Die Station braucht ein Dock.';
   return ok(`${c.name} gekauft.${warn}`);
 }
 

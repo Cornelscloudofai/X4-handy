@@ -9,7 +9,7 @@ import { marketPrice } from '../engine/economy';
 import type { Teil } from '../engine/guide';
 import { claimMission, currentMission, missionComplete } from '../engine/story';
 import type { GameState, Ship } from '../engine/types';
-import { gleichPause, rechnungVon, type FlugplanUI } from './flugplan';
+import { gleichPause, istMiner, kannFlugplan, rechnungVon, wartet, type FlugplanUI } from './flugplan';
 import { fmtInt } from './format';
 import { der, gross, vom } from './orte';
 
@@ -367,8 +367,24 @@ const bauSchritte = (s: GameState): Schritt[] => {
       id: 'bau-holen', rede: (q) => (missionComplete(q) ? [] : [
         sae('Gut, der Platz ist abgesteckt. Jetzt fehlt nur noch das ganze Material.'),
         nim('Bringt das jemand vorbei?'),
-        vesh('Manchmal kommt ein Händler und bringt was mit, aber darauf würde ich mich nicht verlassen. Hol es lieber selber. Im Flugplan steht jetzt vorne, was deine Station zum Bauen braucht.'),
+        vesh('Manchmal kommt ein Händler und bringt was mit, aber darauf würde ich mich nicht verlassen. Hol es lieber selber. Im Flugplan steht jetzt vorne, was deine Station zum Bauen braucht. Und gib nicht alles auf einmal aus, sonst können die anderen Schiffe nichts mehr einkaufen.'),
       ]),
+    },
+    {
+      // einmal zeigen, wo das steht – danach weiß man, wie man baut
+      id: 'bau-flug', bis: (q) => missionComplete(q) || q.ships.some((x) => [x.job, x.route, ...(x.orders ?? [])].some((o) => o?.to.kind === 'station')),
+      bitte: (q, l) => {
+        if (l.fp && !l.fp.ware) return { wer: 'vesh', text: 'Ganz vorne steht, was für die Halle fehlt. Tipp einfach eins davon an.', ziel: '#flugplan .fk.bau' };
+        if (l.fp?.nach.some((o) => o.startsWith('st:'))) {
+          const r = rechnungVon(q, l.fp);
+          return r?.grenze === 'geld' && r.n < 1 ? { wer: 'vesh', text: 'Dafür reicht dein Geld gerade nicht. Lass erst mal alle Schiffe noch ein paar Ladungen fliegen, das Material läuft dir ja nicht weg.' } : null;
+        }
+        if (l.fp) return { wer: 'vesh', text: 'Das ist noch der alte Flugplan. Tipp mal auf die Ware, dann zeigt er dir auch, was für die Halle fehlt.', ziel: '#flugplan .fw[data-k="ware"]' };
+        const frei = q.ships.filter((y) => kannFlugplan(y) && !istMiner(y)), x = frei.find((y) => wartet(q, y)) ?? frei.find((y) => !y.job && !y.cargo) ?? frei[0] ?? q.ships[0];
+        return l.panel === 'fleet' ? { wer: 'vesh', text: `${x.name} hat gerade Zeit, nimm die.`, ziel: `#panel :is([data-act="fp-auf"], .tap)[data-id="${x.id}"]` }
+          : l.panel === 'ship' ? { wer: 'vesh', text: 'Jetzt noch auf den Flugplan.', ziel: '#panel [data-act="fp-auf"]' }
+            : { wer: 'vesh', text: 'Such dir in der Flotte ein Schiff aus, das das Material holt.', ziel: '#nav [data-tab="fleet"]' };
+      },
     },
   ];
 };
