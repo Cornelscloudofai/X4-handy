@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Einstieg und Handel</title>
+<meta name="claude:search" content="Bedienkonzept für ein Weltraum-Aufbauspiel auf dem Handy: ein leichterer Einstieg und eine neue Handelsbedienung. Enthält ein spielbares Probestück im dunklen Spiellook, in dem man mit einem Fahrzettel und Preisen auf der Karte eine erste Handelsfahrt macht, dazu Befund, Aufgabenfolge, Dialoge und offene Entscheidungen.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Chakra+Petch:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+
+<header class="band auf">
+  <div class="kopf">
+    <h1>Neuer Einstieg: ein Schiff, ein Zettel, eine Fahrt</h1>
+    <p class="lead">Am Anfang siehst du nur die Karte und dein Schiff. Jede Fahrt schreibst du auf denselben Zettel: welche Ware, wo kaufen, wo verkaufen. Alles Weitere kommt nach und nach dazu, und jemand zeigt es dir.</p>
+    <p class="lead">Es fällt nichts weg. Was das Spiel heute kann, kann es danach auch, nur an einer Stelle statt an sechs.</p>
+    <p class="hin">Hier kannst du es gleich ausprobieren: Tippe auf den Funkspruch, dann geht es los. Karte, Preise und Gewinne stammen aus dem echten Spiel.</p>
+  </div>
+  <div class="halter" id="halter"><div class="buehne" id="buehne" aria-label="Probestück: die erste Handelsfahrt"></div></div>
+</header>
+
+<nav class="sprung scroll" aria-label="Abschnitte">
+  <a href="#heute">Was heute schwer ist</a><a href="#zettel">Der Fahrzettel</a><a href="#karte">Preise auf der Karte</a><a href="#aufgaben">Die ersten Aufgaben</a><a href="#ordnung">Wo alles hinkommt</a><a href="#bau">Reihenfolge</a><a href="#fragen">Drei Fragen</a>
+</nav>
+
+<section class="band hell" id="heute">
+  <h2>Was heute schwer ist</h2>
+  <p class="text">Ich habe ein neues Spiel angefangen und jeden Schritt bis zur ersten Handelsroute mitgezählt.</p>
+  <div class="befund">
+    <ul class="zahlen">
+      <li><b>6</b><p><strong>Sechs Fenster für dieselbe Sache.</strong> „Bring Ware von A nach B“ gibt es als Lieferauftrag, Einkauf, Verkauf, Handelsfenster, Route im Schiff und „Laderaum verkaufen“. Jedes sieht anders aus und fragt anders.</p></li>
+      <li><b>20</b><p><strong>Rund zwanzig Knöpfe auf dem ersten Bild.</strong> Alle sechs Menüs sind von Anfang an offen, auch der Planer, den man erst mit eigenen Fabriken braucht.</p></li>
+      <li><b class="rot">▼ 24 %</b><p><strong>Das beste Geschäft sieht aus wie eine Warnung.</strong> Energiezellen stehen rot in der Handelsliste, weil sie gerade billig sind. Dabei bringen sie mit deinem Startgeld 14.000 Cr je Fahrt, mehr als jede andere Ware im Sektor. Den Gewinn zeigt die Liste gar nicht.</p></li>
+      <li><b>53.000</b><p><strong>Das Spiel verdient ohne dich.</strong> Ein Schiff handelt vom ersten Augenblick an allein und hat nach zehn Minuten 53.000 Cr verdient. Dein Guthaben springt, ohne dass du weißt, warum. Für das erste Kapitel bekommst du dann 15.000.</p></li>
+    </ul>
+    <div class="fotos">
+      <figure><img src="heute-handel.jpg" alt="Handelsliste im heutigen Spiel mit vielen Waren, Energiezellen in Rot" loading="lazy"><figcaption>Handel heute: fast fünf Bildschirme lang, und nur die Preise eines einzigen Handelspostens.</figcaption></figure>
+      <figure><img src="heute-route.jpg" alt="Handelsroute im heutigen Spiel mit drei Auswahllisten, Von und Nach zeigen denselben Handelsposten" loading="lazy"><figcaption>Route heute: „Von“ und „Nach“ waren derselbe Ort, und das Schiff fuhr sofort los und kaufte für 15.000 Cr ein. Diesen Fehler habe ich schon behoben.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="zettel">
+  <h2>Ein Fahrzettel für alles, was fährt</h2>
+  <p class="text">Jeder Befehl an ein Schiff ist ein ganzer Satz. Die markierten Wörter tippt man an und ändert sie. Was es nur einmal gibt, trägt das Spiel selbst ein. Kein Schiff fährt los und kein Geld wird ausgegeben, bevor du auf „Losfliegen“ tippst.</p>
+  <div class="saetze" id="saetze"></div>
+  <p class="text">Am Anfang hat der Zettel nur drei Wörter. „Immer wieder“, der Mindestgewinn und ein zweiter Abnehmer kommen erst dazu, wenn sie zum ersten Mal nützlich sind. So bleibt er kurz, und trotzdem steckt später alles darin.</p>
+</section>
+
+<section class="band hell" id="karte">
+  <div class="zwei">
+    <div>
+      <h2>Die Karte zeigt die Preise</h2>
+      <p class="text">Du wählst eine Ware, und an jeder Station hängt ein Schild. Grün heißt: Hier kannst du kaufen. Gelb heißt: Hier wirst du sie los. Preise vergleichen heißt dann einfach hinschauen.</p>
+      <ul class="punkte">
+        <li><strong>Waren nach Gewinn geordnet.</strong> Vorn steht, was auf deinem Schiff mit deinem Geld am meisten bringt, nicht was mit A anfängt.</li>
+        <li><strong>Alte Preise sind blass.</strong> Wo kein Schiff von dir ist, steht dabei, wie alt die Nachricht ist.</li>
+        <li><strong>Sonderangebote blinken.</strong> Sie hängen direkt an der Station und nicht in einer eigenen Liste.</li>
+        <li><strong>Mehrere Sektoren.</strong> Zoomst du heraus, zeigt jeder Sektor seinen besten Preis.</li>
+        <li><strong>Die Liste bleibt.</strong> Ein Schalter „Karte / Liste“ zeigt alle Waren mit Suche, Preiskurve, Rezept und „wird gebraucht für“.</li>
+      </ul>
+    </div>
+    <figure class="kartenbild" id="kartenbild"><div class="mini" id="mini"></div><figcaption>So sähe die Handelskarte für Hüllenteile aus. Das Alter des Preises und das Angebot sind Beispiele.</figcaption></figure>
+  </div>
+</section>
+
+<section class="band" id="aufgaben">
+  <h2>Die ersten sieben Aufgaben</h2>
+  <p class="text">Jede neue Sache kommt dreimal vor: Erst zeigt sie dir jemand, dann machst du sie mit, dann machst du sie allein. Wer sie dir zeigt, kennst du aus dem Prolog: Vesh vom Frachter Karrak und Nim aus dem Wohnring. Nim stellt die Fragen, die man sich als neuer Spieler auch stellt.</p>
+  <p class="text">In der Leiste unten leuchtet am Anfang nur der Sektor. Die anderen Felder sind dunkel und gehen an, sobald du sie zum ersten Mal brauchst.</p>
+  <ol class="weg" id="weg"></ol>
+  <p class="text">Danach geht es mit der Kampagne weiter wie heute. Der Planer geht an, wenn zwei Module voneinander abhängen, die Sektorenkarte mit „Kanal 9“, die Kampfschiffe beim ersten Angriff.</p>
+
+  <h3>So würden sie reden</h3>
+  <div class="szenen" id="szenen"></div>
+  <p class="text">Ist die Karrak im Prolog verloren gegangen, lebt Vesh nicht mehr. Dann hilft dir Ollo, der Kranführer. Er liest dir aus dem Heft vor, in das Vesh ihre Strecken und Preise geschrieben hat. Deine Nacht am Tor hat dann auch hier Folgen.</p>
+</section>
+
+<section class="band hell" id="ordnung">
+  <h2>Wo alles hinkommt</h2>
+  <p class="text">Die sechs Felder unten bleiben. In jedem steht künftig oben, was dich braucht. Alles andere liegt eine Ebene tiefer unter „Mehr dazu“.</p>
+  <table class="stack">
+    <thead><tr><th>Feld</th><th>Das siehst du zuerst</th><th>Das liegt darunter</th></tr></thead>
+    <tbody id="felder"></tbody>
+  </table>
+  <p class="text">Wer das Spiel schon kennt, schaltet in den Einstellungen mit „Alles einschalten“ sofort alles frei. In deinen vorhandenen Spielständen ist von Anfang an alles an.</p>
+</section>
+
+<section class="band" id="bau">
+  <h2>In dieser Reihenfolge würde ich bauen</h2>
+  <ol class="stufen">
+    <li><strong>Fahrzettel und Handelskarte.</strong> Sie ersetzen die sechs Fenster. Gerechnet wird im Hintergrund wie bisher, laufende Routen in alten Spielständen bleiben erhalten.</li>
+    <li><strong>Die ersten sieben Aufgaben</strong> mit Funk, Antworten zur Wahl und der Leiste, die nach und nach angeht. Die heutigen Hinweisblasen fallen dafür weg.</li>
+    <li><strong>Flotte, Aufträge und Stationen</strong> nach demselben Muster: oben, was dich braucht, und für jedes Schiff sein Satz.</li>
+    <li><strong>Feinschliff nach deinem Test:</strong> Wo bleibst du hängen, was liest du nicht, was fehlt dir?</li>
+  </ol>
+  <p class="text">Stufe 1 und 2 gehören zusammen, denn erst mit beiden merkt man den neuen Einstieg. Danach würdest du ihn auf dem Handy testen, bevor es weitergeht.</p>
+</section>
+
+<section class="band hell" id="fragen">
+  <h2>Drei Dinge, die du entscheidest</h2>
+  <ol class="fragen">
+    <li><strong>Sollen Vesh und Nim dich einführen?</strong><p>Meine Empfehlung: ja. Vesh fährt selbst Frachter, und die beiden kennst du schon. Sae übernimmt, sobald es ums Bauen geht.</p></li>
+    <li><strong>Sollen die Menüs erst nach und nach angehen?</strong><p>Meine Empfehlung: ja, mit dem Schalter „Alles einschalten“ für Leute, die das Spiel kennen.</p></li>
+    <li><strong>Sollen alle mit derselben ersten Fahrt beginnen?</strong><p>Heute wählst du Handel oder Bergbau, bevor du weißt, was das bedeutet. Meine Empfehlung: Alle fangen mit einem kleinen Frachter an, und bei der sechsten Aufgabe entscheidest du mit etwas Erfahrung, ob das dritte Schiff ein Miner oder ein Transporter wird.</p></li>
+  </ol>
+  <p class="text">Antworte einfach im Chat, zum Beispiel „1 ja, 2 ja, 3 lieber nicht“, und schreib dazu, was dir am Probestück nicht gefällt.</p>
+</section>
+
+<script src="probe.js"></script>
+<script src="seite.js"></script>
+</body>
+</html>

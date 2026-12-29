@@ -956,10 +956,17 @@ export function routeMargin(state: GameState, r: RouteOrder): number | null {
   return buy > 0 ? (t.price - buy) / buy : null;
 }
 
+/** Beginnt und endet die Route am selben Ort? Dann gibt es nichts zu verdienen */
+export function sameEnds(r: RouteOrder): boolean {
+  return r.from.kind === 'station' ? r.to.kind === 'station' && r.to.id === r.from.id : r.to.kind === 'market' && marketKey(r.from) === marketKey(r.to);
+}
+
 function routeJob(state: GameState, s: Ship): TradeJob | null {
   const r = s.route;
   s.routeNote = undefined;
   if (!r) return null;
+  // Frisch angelegte Route ohne eigenes Ziel: warten, statt Ware vom Handelsposten zum selben Handelsposten zu fahren
+  if (sameEnds(r) && !r.alt?.length) { s.routeNote = 'Wartet: Wähle Start und Ziel der Route'; return null; }
   // Gewinnschwelle: unter dem Mindestgewinn pausieren oder die Route beenden
   const margin = r.minMargin != null ? routeMargin(state, r) : null;
   if (margin != null && margin < r.minMargin!) {

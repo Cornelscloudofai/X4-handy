@@ -7,7 +7,7 @@ import { SHIP_MAP } from '../data/ships';
 import { WARES } from '../data/wares';
 import { BUILD_STORAGE_COST, addBuildStore, defaultTradeRule, hasDockFor, moveBuildStock } from './economy';
 import { spawnCourier } from './npc';
-import { courierTrip, expectedCargo } from './fleet';
+import { courierTrip, expectedCargo, sameEnds } from './fleet';
 import { knownSectors, sellableStock, stationById } from './logistics';
 import { VENDOR_MAP, vendorPlace, vendorsFor, type Vendor } from '../data/vendors';
 import { newModule, newShip, newStation } from './state';
@@ -275,6 +275,7 @@ export function setTraderMode(state: GameState, shipId: string, mode: 'auto' | '
   }
   s.mode = mode;
   if (!s.cargo) { s.job = null; if (s.phase !== 'toTarget' && s.phase !== 'docking') s.phase = 'idle'; }
+  if (mode === 'route' && s.route && sameEnds(s.route) && !s.route.alt?.length) return ok('Wähle Start, Ziel und Ware. So lange wartet das Schiff.');
   return ok(mode === 'auto' ? 'Autohandel aktiviert.' : 'Versorgungslinie eingerichtet.');
 }
 

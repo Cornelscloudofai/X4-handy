@@ -134,4 +134,22 @@ describe('Lieferaufträge nach Bedarf', () => {
     expect(c.delivered).toBe(1500);
     expect(s.totals.sold - sold).toBeGreaterThanOrEqual(300_000);
   }, 60000);
+
+  it('Route mit gleichem Start und Ziel wartet und gibt kein Geld aus', () => {
+    const s = newGame(7, 'trading');
+    s.ships.splice(1);
+    const sh = s.ships[0];
+    delete sh.sectorOrder;
+    const zhin = { kind: 'market' as const, sector: 'zhin' };
+    expect(setTraderMode(s, sh.id, 'route', { from: { ...zhin }, to: { ...zhin }, ware: 'energycells' }).ok).toBe(true);
+    const before = s.credits;
+    for (let t = 0; t < 600; t += 5) step(s, 5);
+    expect(s.credits).toBe(before);
+    expect(sh.status).toContain('Wähle Start und Ziel');
+    // sobald ein anderes Ziel feststeht, fährt es los
+    sh.route!.to = { kind: 'market', sector: 'zhin', market: 'zhin-silizium' };
+    for (let t = 0; t < 600; t += 5) step(s, 5);
+    expect(sh.trips).toBeGreaterThan(0);
+    expect(s.credits).toBeGreaterThan(before);
+  }, 30000);
 });

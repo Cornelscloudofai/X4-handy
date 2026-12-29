@@ -106,6 +106,20 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-29 – Konzept „Einstieg und Handel“ mit spielbarem Probestück, Routenfehler behoben
+**Was:** Entwurf für einen leichteren Einstieg (`docs/konzept-einstieg.md`, Seite in `docs/design/einstieg/`): ein Fahrzettel statt sechs Fenster, Preise auf der
+Karte, eine Leiste, die nach und nach angeht, und Vesh und Nim statt Hinweisblasen. Im Spiel selbst ist nur ein Fehler behoben: Wer beim freien Schiff
+„Handelsroute“ antippte, löste sofort einen Einkauf für 15.000 Cr aus, weil Start und Ziel derselbe Handelsposten waren. Jetzt wartet das Schiff, bis Start,
+Ziel und Ware gewählt sind.
+**Warum:** Wunsch des Nutzers: „Vieles ist noch sehr unübersichtlich und kann schnell überfordern … neu denken, sortieren, darstellen, bedienbar machen“, ohne dass
+Inhalte verloren gehen. Zuerst ein Konzept, über das der Nutzer entscheidet.
+**Weg:** Neues Spiel begonnen und jeden Schritt bis zur ersten Handelsroute gezählt, 23 Ansichten vermessen, Preise und Gewinne aus dem Spiel gerechnet. Daraus die
+Seite mit einem Probestück, das man auf dem Handy durchspielen kann. Seine erste Fahrt bringt 14.094 Cr, im echten Spiel sind es 14.096.
+**Gemessen:** 6 Fenster für dieselbe Sache, 20 Knöpfe auf dem ersten Bild, 75 im Handel, 24 Warenpaare, davon 10 mit Gewinn.
+**Geprüft:** Typprüfung, Bau, Tests zu Routen, Handel und Lieferaufträgen; Probestück im Browser einmal ganz durchgespielt (412 Bildpunkte breit), die Seite auch quer.
+Kein e2e-Lauf.
+**Gelernt:** Den Einstieg nicht aus dem Code beurteilen, sondern ein neues Spiel anfangen und zählen. Der teuerste Fehler lag genau auf dem Weg, den neue Spieler gehen.
+
 ## 2026-12-29 – Prolog: Schluss verständlich, Hänger auf dem Grafikweg gefunden
 
 **Was:** Schlussszene neu geführt: Der Antrieb hustet und geht aus, das Schiff rutscht aus und bleibt liegen, die Kamera auch; Splitter hängen reglos daneben. Der Xenon K kommt
