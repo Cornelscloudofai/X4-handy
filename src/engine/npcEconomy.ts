@@ -157,6 +157,7 @@ function produce(state: GameState, n: Factory, eco: NpcEco, dt: number): void {
       eco.t[w] -= 1;
       done++;
     }
+    if (done) (eco.made ??= {})[w] = (eco.made[w] ?? 0) + done * def.batch;
     // Auslastung: tatsächlich gelaufene Zyklen gegenüber möglichen, über etwa zwei Stunden gemittelt
     const k = Math.min(1, dt / 7200);
     eco.util[w] = Math.max(0, Math.min(1, (eco.util[w] ?? 0) + (done / Math.max(possible, 1e-9) - (eco.util[w] ?? 0)) * k));

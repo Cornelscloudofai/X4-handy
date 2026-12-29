@@ -64,17 +64,14 @@ function deliveryStep(state: GameState, ui: UIState, chapter: boolean): CoachSte
   if (coachSeen(state, 'dl-done')) return undefined;
   const live = state.contracts.filter((c) => isDelivery(c) && (c.status === 'offer' || c.status === 'active'));
   const sent = live.some((c) => c.status === 'active' && inTransitForContract(state, c.id) > 0);
-  if (ui.modal?.type === 'courierShip') {
-    if (!coachSeen(state, 'dl-src')) return { id: 'dl-src', sel: '#modal .dl-sources h3', text: 'Hier wählst du, wo du einkaufst. Der Abnehmer zahlt einen festen Preis je Einheit – je günstiger du einkaufst, desto größer dein Gewinn. Das beste Angebot ist vorausgewählt.', next: true };
-    return { id: 'dl-go', sel: '#modal [data-act="cs-go"]', text: 'Schiff und Einkaufsort passen? Dann losschicken – der Transporter kauft ein und liefert ab.' };
-  }
-  if (sent) return { id: 'dl-done', sel: null, text: 'Unterwegs! Der Lohn kommt mit der Lieferung und zählt als Ertrag des Schiffs. Aufträge, die du annimmst, erledigen Transporter im Autohandel auch selbst.', next: true };
+  if (ui.fp) return null;
+  if (sent) return { id: 'dl-done', sel: null, text: 'Unterwegs! Der Lohn kommt mit der Lieferung und zählt als Ertrag des Schiffs. Transporter, die für eine Station arbeiten, erledigen angenommene Aufträge auch selbst.', next: true };
   // Ohne Kapitel nur, wenn schon ein Auftrag angenommen ist, der noch auf ein Schiff wartet
   const waiting = live.find((c) => c.status === 'active');
   if (!chapter && !waiting) return undefined;
   if (!live.length || ui.modal) return null;
   const target = waiting ?? live[0];
-  if (ui.panel?.type === 'missions') return { id: 'dl-open', sel: `#panel [data-key="c${target.id}"] [data-act="courier-ship-modal"]`, text: waiting ? 'Dieser Auftrag wartet noch auf ein Schiff. Tippe hier, um Einkaufsort und Transporter zu wählen.' : 'Ein Lieferauftrag: Eine Station braucht dringend Ware und zahlt gut. Tippe hier, um ihn dir anzusehen.' };
+  if (ui.panel?.type === 'missions') return { id: 'dl-open', sel: `#panel [data-key="c${target.id}"] [data-act="fp-auf"]`, text: waiting ? 'Dieser Auftrag wartet noch auf ein Schiff. Tippe hier, um den Flugplan dafür zu wählen.' : 'Ein Lieferauftrag: Eine Station braucht dringend Ware und zahlt gut. Tippe hier, um ihn dir anzusehen.' };
   if (ui.panel) return null;
   return { id: 'dl-nav', sel: '#nav [data-tab="missions"]', text: waiting ? 'Dein Lieferauftrag wartet auf ein Schiff. Tippe auf „Aufträge“.' : 'Willkommen, Kommandant! Unter „Aufträge“ warten Lieferaufträge – Stationen, die dringend Ware brauchen und gut zahlen. Tippe hier.' };
 }
@@ -163,8 +160,8 @@ function combatTip(state: GameState, ui: UIState): CoachStep | null {
 function tipStep(state: GameState, ui: UIState): CoachStep | null {
   const tip = (id: string, sel: string | null, text: string): CoachStep | null => (coachSeen(state, id) ? null : { id, sel, text, next: true });
   const m = ui.modal;
-  if (m?.type === 'buy' && m.mode === 'order') return tip('tip-order-buy', '#modal #buyOrderPrice', 'Kauforder: Du legst nur Höchstpreis und Füllstand fest – fremde Händler und Fabrikfrachter liefern an, ganz ohne eigenes Schiff. Je besser dein Gebot, desto öfter kommen sie.');
-  if (m?.type === 'sell' && m.mode === 'order') return tip('tip-order-sell', '#modal #sellOrderPrice', 'Verkaufsorder: Mindestpreis und Restbestand festlegen – fremde Händler kaufen direkt an deiner Station. Mit einer Kauforder derselben Ware wird deine Station zum Handelsplatz.');
+  if (m?.type === 'buy') return tip('tip-order-buy', '#modal #buyOrderPrice', 'Kauforder: Du legst nur Höchstpreis und Füllstand fest – fremde Händler und Fabrikfrachter liefern an, ganz ohne eigenes Schiff. Je besser dein Gebot, desto öfter kommen sie.');
+  if (m?.type === 'sell') return tip('tip-order-sell', '#modal #sellOrderPrice', 'Verkaufsorder: Mindestpreis und Restbestand festlegen – fremde Händler kaufen direkt an deiner Station. Mit einer Kauforder derselben Ware wird deine Station zum Handelsplatz.');
   if (m) return null;
   const p = ui.panel;
   if (p?.type === 'sector' && state.start && !state.sectors.includes(p.id ?? '')) {
@@ -184,11 +181,11 @@ function tipStep(state: GameState, ui: UIState): CoachStep | null {
   }
   const mission = currentMission(state)?.id;
   if (mission === 'm-buyers') {
-    const t = tip('tip-economy', null, 'Erz geht an die Metallhütte (daraus werden Hüllenteile), Silizium an das Siliziumwerk (Grundstoff für Claytronik). Welchen Zweig du versorgst, entscheidest du: Flotte → dein Miner → Rohstoff fest einstellen.');
+    const t = tip('tip-economy', null, 'Erz geht an die Metallhütte (daraus werden Hüllenteile), Silizium an das Siliziumwerk (Grundstoff für Claytronik). Welchen Zweig du versorgst, entscheidest du: Tippe deinen Miner an und öffne den Flugplan.');
     if (t) return t;
   }
   if (state.start === 'trading' && coachSeen(state, 'dl-done')) {
-    const t = tip('tip-two-ships', '#nav [data-tab="fleet"]', 'Zwei Tuatara: Der erste handelt Energiezellen im Sektorhandel, der zweite ist frei – für Lieferaufträge, Einkäufe oder eine eigene Route. In der Flotte gibst du ihm Befehle.');
+    const t = tip('tip-two-ships', '#nav [data-tab="fleet"]', 'Zwei Tuatara: Der erste handelt schon mit Energiezellen, der zweite wartet auf dich. In der Flotte machst du ihm einen Flugplan.');
     if (t) return t;
   }
   if (state.story.index >= 1 && (state.ledger?.length ?? 0) >= 5) {

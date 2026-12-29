@@ -1,4 +1,5 @@
 // Lieferaufträge der Fraktionen
+import { offen } from './guide';
 import { SECTOR_MAP, marketInfo, sector, FACTIONS } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
 import { MODULE_MAP } from '../data/modules';
@@ -235,6 +236,8 @@ export function stepContracts(state: GameState, dt: number): void {
   const keep = state.contracts.filter((c) => c.status === 'offer' || c.status === 'active' || c.story);
   const finished = state.contracts.filter((c) => !keep.includes(c)).slice(-12);
   state.contracts = [...finished, ...keep];
+  // Geführter Anfang: Aufträge gibt es erst, wenn Sae den ersten vergeben hat
+  if (!offen(state, 'auftraege')) state.contractTimer = Math.max(state.contractTimer, 15 * 60);
   if (state.contractTimer <= 0) {
     state.contractTimer = (state.start ? 12 + rand(state) * 18 : 25 + rand(state) * 25) * 60;
     const offers = state.contracts.filter((c) => c.status === 'offer').length;

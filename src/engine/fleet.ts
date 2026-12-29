@@ -17,7 +17,7 @@ import { emit, log, rand } from './util';
 import { canMine } from './mineRights';
 import { intelAge, knows, noteMarket, seenPrice, seenRoom, seenStock } from './intel';
 import { FIELD_STEPS, fieldCapFactor, fieldFloor, fieldRegenFactor, finishSurvey, stepFieldUp } from './fieldUp';
-import { RANK_RANGE, applyOpportunity, effectivePrice, noteDelivery, noteTrip, pilotRank, relationBonus } from './trading';
+import { RANK_RANGE, activeOpportunity, applyOpportunity, effectivePrice, noteDelivery, noteTrip, pilotRank, relationBonus } from './trading';
 import { book } from './ledger';
 import { stepFighter } from './combat';
 import { hullOf, repairAtHome } from './battle';
@@ -997,7 +997,9 @@ function routeJob(state: GameState, s: Ship): TradeJob | null {
   if (!t) return null;
   const n = Math.min(units, have, t.room);
   if (n < Math.min(units * 0.2, 100)) return null;
-  return { ware: r.ware, amount: n, from: r.from, to: t.to, stage: 'pickup', manual: true, route: true };
+  // Sonderangebot beim Verkäufer: Die Gewinnrechnung zählt den Rabatt mit, also muss ihn die Fahrt auch bekommen
+  const opp = r.from.kind === 'market' ? activeOpportunity(state, marketKey(r.from), r.ware, 'supply')?.id : undefined;
+  return { ware: r.ware, amount: n, from: r.from, to: t.to, stage: 'pickup', manual: true, route: true, opp };
 }
 
 function stepTrader(state: GameState, s: Ship, dt: number): void {
@@ -1095,6 +1097,7 @@ function tradeAtDock(state: GameState, s: Ship): void {
   const units = unitsFor(s, job.ware);
   if (job.stage === 'pickup') {
     let n = 0;
+    s.einkauf = undefined;
     if (job.from.kind === 'station') {
       const st = stationById(state, job.from.id);
       if (st) {
@@ -1114,6 +1117,7 @@ function tradeAtDock(state: GameState, s: Ship): void {
         const home = stationById(state, s.home);
         if (home) home.expenses += cost;
         s.earned -= cost;
+        s.einkauf = cost;
       }
     }
     if (n < 1) { s.job = null; s.phase = 'idle'; return; }
@@ -1144,6 +1148,7 @@ function tradeAtDock(state: GameState, s: Ship): void {
     }
   } else {
     const key = marketKey(job.to);
+    const an = s.cargo.amount, vorher = s.earned;
     // Jede Lieferung an ein Auftragsziel zählt für den Auftrag – auch über Versorgungslinien, Einzelverkäufe oder freien Handel
     const contractId = job.contract ?? openContractAt(state, key, s.cargo.ware)?.id;
     if (contractId != null) {
@@ -1177,6 +1182,16 @@ function tradeAtDock(state: GameState, s: Ship): void {
         const place = marketInfo(key);
         emit({ type: 'sale', station: '', sector: place.sector, x: place.x, z: place.z, value });
       }
+    }
+    const los = an - s.cargo.amount;
+    if (los > 0.5) {
+      const k = key + ':' + s.cargo.ware;
+      (state.totals.lieferung ??= {})[k] = (state.totals.lieferung[k] ?? 0) + los;
+      const g = Math.round(s.earned - vorher - (s.einkauf ?? 0));
+      s.fahrten = [...(s.fahrten ?? []), g].slice(-12);
+      state.totals.fahrten = (state.totals.fahrten ?? 0) + 1;
+      state.totals.gewinn = (state.totals.gewinn ?? 0) + g;
+      s.einkauf = undefined;
     }
   }
   s.trips++;

@@ -32,7 +32,7 @@ import { catchUp, step } from '../engine/sim';
 import { loadLocal, newGame, newShip, saveLocal, clearLocal, serialize, SAVE_KEY } from '../engine/state';
 import { SaveGuard } from './saveGuard';
 import { claimMission } from '../engine/story';
-import type { CombatOrder, RestAction, GameState, LogLink, Ship, TradeEndpoint } from '../engine/types';
+import type { CombatOrder, RestAction, GameState, LogLink, Ship } from '../engine/types';
 import { onGameEvent } from '../engine/util';
 import { Camera, attachInput } from '../render/camera';
 import { drawScene, hasScene, preloadScene } from '../render/sceneBg';
@@ -89,6 +89,7 @@ import type { Level, Mode, Place } from '../minigames/common';
 import { stormNow } from '../engine/phenomena';
 import { FACTIONS } from '../data/sectors';
 import { $, morph } from './dom';
+import { flugplanKlick, flugplanTipp, initFlugplan, oeffneFlugplan, richteAus, schliesseFlugplan, zeichneFlugplan } from './flugplanSteuerung';
 import { fmtClock, fmtCr } from './format';
 import { icon } from './icons';
 import { setSound, sfx, soundEnabled } from './sound';
@@ -99,15 +100,11 @@ import { SOUND_DEMO } from '../audio/sounds';
 import { sceneChanged as musicScene } from '../audio/music';
 import { setMusicFx } from '../audio/rhythm';
 import { initDragLists, isDragging } from './dragList';
-import { defaultSellModal, shipClass } from './sellView';
-import { buyOffers, defaultBuyModal } from './buyView';
-import { deliveryShips, deliverySources } from './deliveryView';
-import { marketEndpoint, tradeShips } from './tradeView';
-import { activeOpportunity } from '../engine/trading';
+import { defaultSellModal } from './sellView';
+import { defaultBuyModal } from './buyView';
 import { deploySatellite } from '../engine/intel';
 import { buyMineRight } from '../engine/mineRights';
 import { startFieldStep } from '../engine/fieldUp';
-import { saleOffers } from '../engine/sales';
 import { SPEEDS, saveBgMode, saveIconStyle, saveLayers, saveLabelDensity, saveMotionSetting, savePlan, ui, type Panel, type PanelType } from './uistate';
 import { computePlan, producible } from '../engine/planner';
 import { activePlan, buildOrder, planMissing, diagramBounds, diagramEditor, nodePositions } from './plannerView';
@@ -188,6 +185,7 @@ export function start(): void {
   const cmdLayer = document.createElement('div');
   cmdLayer.id = 'cmd';
   $('app').appendChild(cmdLayer);
+  initFlugplan({ state: () => state, ui, cam, refresh, toast, hudScale, sfx }, $('app'));
   document.addEventListener('click', onClick);
   initZoomControl();
   // Hinweis-Rahmen folgt dem Ziel beim Scrollen
@@ -207,13 +205,13 @@ export function start(): void {
   initLifecycle();
   initEditor();
   // Schieberegler live nachführen
-  document.addEventListener('input', (e) => { const f = (e.target as HTMLElement).dataset?.change ?? ''; if (['sell-amount', 'buy-amount', 'trade-amount', 'trade-margin', 'storage-share', 'storage-reserve', 'buy-price', 'buy-order-price', 'buy-order-fill', 'sell-order-price', 'sell-order-keep', 'sell-reserve', 'search', 'build-move-in', 'build-move-out', 'label-density', 'enemy-tune', 'hud-scale'].includes(f)) onChange(e); });
+  document.addEventListener('input', (e) => { const f = (e.target as HTMLElement).dataset?.change ?? ''; if (['fp-menge', 'storage-share', 'storage-reserve', 'buy-price', 'buy-order-price', 'buy-order-fill', 'sell-order-price', 'sell-order-keep', 'sell-reserve', 'search', 'build-move-in', 'build-move-out', 'label-density', 'enemy-tune', 'hud-scale'].includes(f)) onChange(e); });
   initDragLists((list, uid, to) => {
     const st = list.dataset.st;
     if (st) { withUndo(state, () => ui.plan, 'Verschieben', () => A.moveQueued(state, st, Number(uid), to)); sfx.tap(); }
     refresh();
   });
-  for (const id of ['bottom', 'hud', 'panel', 'modal']) {
+  for (const id of ['bottom', 'hud', 'panel', 'modal', 'flugplan', 'schilder']) {
     const el = $(id);
     el.addEventListener('pointerdown', () => (pointerInUI = true));
   }
@@ -368,7 +366,7 @@ function frame(now: number): void {
   zoomTick(dt);
   sceneCamera(now);
   const c = ui.view === 'galaxy' ? galaxyCam : cam;
-  c.update(dt, ui.view === 'galaxy' ? GALAXY_HEX * 14 : SECTOR_RADIUS * 1.1);
+  c.update(dt, ui.view === 'galaxy' ? GALAXY_HEX * 14 : SECTOR_RADIUS * (ui.fp ? 3 : 1.1));
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // Solange das Intro den Bildschirm ganz verdeckt, nichts zeichnen (erst beim Ausblenden wieder)
   const covered = document.body.classList.contains('intro-on') && !document.querySelector('#intro.out');
@@ -387,6 +385,7 @@ function frame(now: number): void {
     cineAfterDraw();
   }
   placeOrb();
+  richteAus();
   screenFx.enabled = !ui.reducedMotion;
   screenFx.draw(ctx, dt);
   tickCredits(dt);
@@ -778,6 +777,7 @@ function renderUI(): void {
   document.documentElement.style.setProperty('--bottom-stack', (ui.modal ? 96 : $('bottom').offsetHeight) + 'px');
   document.documentElement.classList.toggle('calm', ui.reducedMotion);
   renderCoach(state, ui);
+  zeichneFlugplan();
   drawPortraits();
 }
 
@@ -884,14 +884,14 @@ function followLink(l: LogLink): void {
     }
     case 'opp': {
       const o = state.opportunities?.find((x) => x.id === l.id);
-      // Noch gültiges Sonderangebot: direkt der Kaufdialog (damit wird das Angebot angenommen), sonst die Station
-      if (o && o.until > state.time && o.left >= 1) { ui.modal = { type: 'trade', ware: l.ware, from: l.key, mode: 'buy', minPct: 10, onLow: 'pause' }; refresh(); }
+      // Noch gültiges Sonderangebot: direkt der Flugplan dorthin, sonst die Station
+      if (o && o.until > state.time && o.left >= 1) oeffneFlugplan(null, { ware: l.ware, von: l.key, oft: false });
       else followLink({ kind: 'market', key: l.key });
       break;
     }
     case 'contract': {
       const c = state.contracts.find((x) => x.id === l.id);
-      if (c?.status === 'offer' && c.size) { ui.modal = { type: 'courierShip', contract: c.id }; refresh(); }
+      if (c?.status === 'offer' && c.size) oeffneFlugplan(null, { auftrag: c.id });
       else openPanel('missions', undefined, undefined, back);
       break;
     }
@@ -984,6 +984,7 @@ function playTask(sector: string, id: number): void {
 function openPanel(type: PanelType, id?: string, tab?: string, stack = false): void {
   const back = stack && ui.panel ? ui.panel : null;
   ui.panel = { type, id, tab, back } as Panel;
+  ui.fp = null;
   ui.placing = null;
   refresh();
 }
@@ -1001,6 +1002,7 @@ function onTap(sx: number, sy: number): void {
     refresh();
     return;
   }
+  if (flugplanTipp(sx, sy)) return;
   if (ui.order) { orderTap(sx, sy); return; }
   if (ui.placing) {
     const [x, z] = cam.toWorld(sx, sy);
@@ -1273,7 +1275,8 @@ function goBack(): boolean {
     else if (ui.modal.type === 'mgGame') ui.modal = simHome();
     else if (ui.modal.type === 'flugbuch') ui.modal = ui.modal.back ?? { type: 'minigames', tab: 'combat' };
     else ui.modal = toZentrale();
-  } else if (ui.placing) ui.placing = null;
+  } else if (ui.fp && !ui.panel) { if (ui.fp.wahl) ui.fp.wahl = false; else schliesseFlugplan(); }
+  else if (ui.placing) ui.placing = null;
   else if (ui.order) ui.order = null;
   else if (ui.orbOpen) ui.orbOpen = false;
   else if (ui.group.length && !ui.panel) setGroup([]);
@@ -1367,6 +1370,7 @@ function onClick(e: MouseEvent): void {
   else if (a.startsWith('open') || a === 'nav' || a.endsWith('modal')) sfx.open();
   else sfx.tap();
   const run = (): void => {
+    if (flugplanKlick(a, d)) return;
     switch (a) {
       case 'undo': {
       const l = undo(state, (p) => { ui.plan = p; savePlan(); });
@@ -1469,8 +1473,7 @@ function onClick(e: MouseEvent): void {
       case 'storage-open': ui.modal = { type: 'storage', station: d.st!, ware: d.ware!, back: ui.modal?.type === 'courier' ? ui.modal : undefined }; refresh(); break;
       case 'modal-back': ui.modal = ui.modal?.type === 'storage' ? ui.modal.back ?? null : null; refresh(); break;
       case 'storage-auto': (d.k === 'share' ? A.setStorageShare : A.setReserve)(state, d.st!, d.ware!, null); refresh(); break;
-      case 'sell-open': ui.modal = defaultSellModal(state, d.st!, d.ware!); if (d.ship && ui.modal.type === 'sell') { ui.modal.ship = d.ship; ui.modal.mode = 'ship'; } refresh(); break;
-      case 'sell-mode': if (ui.modal?.type === 'sell') { ui.modal = { ...ui.modal, mode: d.mode === 'ship' ? 'ship' : 'order' }; refresh(); } break;
+      case 'sell-open': if (d.ship) oeffneFlugplan(d.ship, { ware: d.ware!, von: 'st:' + d.st, oft: false }); else { ui.modal = defaultSellModal(state, d.st!, d.ware!); refresh(); } break;
       case 'sell-order-set': {
         const m = ui.modal;
         if (m?.type !== 'sell') break;
@@ -1488,8 +1491,7 @@ function onClick(e: MouseEvent): void {
         result({ ok: true, msg: `Verkaufsorder für ${WARES[m.ware].name} aufgehoben.` });
         break;
       }
-      case 'buy-open': ui.modal = defaultBuyModal(state, d.st!, d.ware!); if (d.ship && ui.modal.type === 'buy') { ui.modal.ship = d.ship; ui.modal.mode = 'ship'; } refresh(); break;
-      case 'buy-mode': if (ui.modal?.type === 'buy') { ui.modal = { ...ui.modal, mode: d.mode === 'ship' ? 'ship' : 'order' }; refresh(); } break;
+      case 'buy-open': if (d.ship) oeffneFlugplan(d.ship, d.ware ? { ware: d.ware, nach: ['st:' + d.st], oft: false } : {}); else { ui.modal = defaultBuyModal(state, d.st!, d.ware!); refresh(); } break;
       case 'buy-order-set': {
         const m = ui.modal;
         if (m?.type !== 'buy') break;
@@ -1508,31 +1510,6 @@ function onClick(e: MouseEvent): void {
         break;
       }
       case 'order-del': result(A.removeOrder(state, d.id!, Number(d.i))); break;
-      case 'trade-open': ui.modal = { type: 'trade', ware: d.ware!, from: d.from!, mode: 'buy', minPct: 10, onLow: 'pause' }; refresh(); break;
-      case 'trade-mode': if (ui.modal?.type === 'trade') { ui.modal = { ...ui.modal, mode: d.mode === 'route' ? 'route' : 'buy' }; refresh(); } break;
-      case 'trade-ship': if (ui.modal?.type === 'trade') { ui.modal = { ...ui.modal, ship: d.id, amount: undefined }; refresh(); } break;
-      case 'trade-amount': if (ui.modal?.type === 'trade') { ui.modal = { ...ui.modal, amount: Math.floor(Number(d.v)) }; refresh(); } break;
-      case 'trade-to': if (ui.modal?.type === 'trade') {
-        // Abnehmer an-/abwählen, höchstens drei (ohne Auswahl gilt der beste)
-        const cur = ui.modal.to ?? [];
-        const next = cur.includes(d.k!) ? cur.filter((k) => k !== d.k) : [...cur, d.k!].slice(-3);
-        ui.modal = { ...ui.modal, to: next };
-        refresh();
-      } break;
-      case 'trade-low': if (ui.modal?.type === 'trade') { ui.modal = { ...ui.modal, onLow: d.v === 'end' ? 'end' : 'pause' }; refresh(); } break;
-      case 'trade-buy': case 'trade-route': {
-        const m = ui.modal;
-        if (m?.type !== 'trade') break;
-        const ship = tradeShips(state, m.ware).find((s) => s.id === m.ship) ?? tradeShips(state, m.ware)[0];
-        if (!ship) { toast('Kein passender Transporter.', 'warn'); break; }
-        const r = a === 'trade-buy'
-          ? A.holdBuyOrder(state, ship.id, m.ware, marketEndpoint(m.from), Number(d.amount), activeOpportunity(state, m.from, m.ware, 'supply')?.id)
-          : d.to ? (() => { const ks = d.to!.split(','); return A.setTradeRoute(state, ship.id, { from: marketEndpoint(m.from), to: marketEndpoint(ks[0]), alt: ks.slice(1).map(marketEndpoint), ware: m.ware, minMargin: m.minPct / 100, onLow: m.onLow }); })() : { ok: false, msg: 'Wähle einen Käufer.' };
-        if (r.ok) ui.modal = null;
-        result(r);
-        break;
-      }
-      case 'route-margin-off': { const sh = state.ships.find((x) => x.id === d.id); if (sh?.route) { delete sh.route.minMargin; delete sh.route.onLow; } refresh(); break; }
       case 'satellite': result(deploySatellite(state, d.sec!, Number(d.q) as 0 | 1 | 2 | 3)); break;
       case 'buy-mine-right': result(buyMineRight(state, d.sec!, d.kind === 'nividium' ? 'nividium' : 'base')); break;
       case 'auto-wares-modal': ui.modal = { type: 'autoWares', ship: d.id! }; refresh(); break;
@@ -1543,7 +1520,6 @@ function onClick(e: MouseEvent): void {
         refresh();
         break;
       }
-      case 'so-apply': result(A.setSectorOrder(state, d.id!, { sector: d.sec!, ware: d.ware! })); break;
       case 'survey-modal': ui.modal = { type: 'survey', field: d.f! }; refresh(); break;
       case 'field-up': {
         const info = fieldById(d.f!);
@@ -1555,38 +1531,8 @@ function onClick(e: MouseEvent): void {
       }
       case 'explore-modal': ui.modal = { type: 'explore', key: d.k! }; refresh(); break;
       case 'explore': ui.modal = null; result(A.exploreOrder(state, d.sh!, d.k!)); break;
-      case 'hold-sell-modal': ui.modal = { type: 'holdSell', ship: d.id! }; refresh(); break;
-      case 'hold-sell': { const r = A.holdSellOrder(state, d.id!, marketEndpoint(d.k!)); if (r.ok) ui.modal = null; result(r); break; }
       case 'order-up': result(A.moveOrderUp(state, d.id!, Number(d.i))); break;
       case 'order-cancel': result(A.cancelJob(state, d.id!)); break;
-      case 'buy-ship': if (ui.modal?.type === 'buy') { const cls = shipClass(state, d.id!); ui.modal = { ...ui.modal, ship: d.id!, amount: Math.min(ui.modal.amount || Infinity, cls.capacity / WARES[ui.modal.ware].volume) }; refresh(); } break;
-      case 'buy-pick': if (ui.modal?.type === 'buy') { ui.modal = { ...ui.modal, picked: ui.modal.picked === d.id ? '' : d.id! }; refresh(); } break;
-      case 'buy-amount': if (ui.modal?.type === 'buy') { ui.modal = { ...ui.modal, amount: Math.floor(Number(d.v)) }; refresh(); } break;
-      case 'buy-go': {
-        const m = ui.modal;
-        if (m?.type !== 'buy') break;
-        const offer = buyOffers(state, m.station, m.ware, shipClass(state, m.ship).speed).find((o) => o.key === m.picked);
-        if (!offer) { toast('Dieser Verkäufer ist nicht mehr verfügbar.', 'warn'); refresh(); break; }
-        const r = A.buyOrder(state, m.ship, m.station, m.ware, Math.min(m.amount, offer.stock), offer.endpoint, m.repeat);
-        if (r.ok) ui.modal = null;
-        result(r);
-        break;
-      }
-      case 'sell-ship': if (ui.modal?.type === 'sell') { const cls = shipClass(state, d.id!); ui.modal = { ...ui.modal, ship: d.id!, picked: '', amount: Math.min(ui.modal.amount || Infinity, cls.capacity / WARES[ui.modal.ware].volume) }; refresh(); } break;
-      case 'sell-pick': if (ui.modal?.type === 'sell') { ui.modal = { ...ui.modal, picked: ui.modal.picked === d.id ? '' : d.id! }; refresh(); } break;
-      case 'sell-prio': if (ui.modal?.type === 'sell') { ui.modal = { ...ui.modal, prio: d.p as 'price' }; refresh(); } break;
-      case 'sell-amount': if (ui.modal?.type === 'sell') { ui.modal = { ...ui.modal, amount: Math.floor(Number(d.v)) }; refresh(); } break;
-      case 'sell-go': {
-        const m = ui.modal;
-        if (m?.type !== 'sell') break;
-        const cls = shipClass(state, m.ship);
-        const offer = saleOffers(state, m.station, m.ware, cls, m.amount).find((o) => o.id === m.picked);
-        if (!offer) { toast('Dieser Käufer ist nicht mehr verfügbar.', 'warn'); refresh(); break; }
-        const r = A.sellOrder(state, m.ship, m.station, m.ware, offer.accept, offer.endpoint, offer.contract, m.repeat);
-        if (r.ok) ui.modal = null;
-        result(r);
-        break;
-      }
       case 'plan-full': openEditor(); break;
       case 'plan-build-modal': ui.modal = { type: 'planBuild' }; refresh(); break;
       case 'plan-build': {
@@ -2262,16 +2208,6 @@ function onClick(e: MouseEvent): void {
       }
       case 'prio-remove': { const st = stationById(state, d.st!); if (st) result(A.setDeliveryPrio(state, st.id, (st.deliveryPrio ?? []).filter((x) => x !== d.id))); break; }
       case 'miner-rest': { const sh = state.ships.find((x) => x.id === d.id); if (sh) { sh.restAction = d.v as RestAction; sh.fullAction = undefined; } refresh(); break; }
-      case 'trader-mode': {
-        const s = state.ships.find((x) => x.id === d.id);
-        if (!s) break;
-        if (d.mode === 'route' && !s.route) {
-          const home = stationById(state, s.home);
-          s.route = home ? { from: { kind: 'station', id: home.id }, to: { kind: 'market', sector: home.sector }, ware: 'energycells' } : { from: { kind: 'market', sector: s.sector }, to: { kind: 'market', sector: s.sector }, ware: 'energycells' };
-        }
-        result(A.setTraderMode(state, s.id, d.mode as 'auto' | 'route', s.route ?? undefined));
-        break;
-      }
       case 'home-modal': ui.modal = { type: 'home', ship: d.id! }; refresh(); break;
       case 'set-home': ui.modal = null; result(A.setShipHome(state, d.id!, d.st!)); break;
       case 'rename-modal': ui.modal = { type: 'rename', station: d.st! }; refresh(); setTimeout(() => (document.getElementById('renameInput') as HTMLInputElement | null)?.focus(), 50); break;
@@ -2286,24 +2222,6 @@ function onClick(e: MouseEvent): void {
       case 'yard-build': result(queueShipBuild(state, d.st!, d.cls!)); break;
       case 'yard-cancel': result(cancelShipBuild(state, d.st!, Number(d.uid))); break;
       case 'courier-modal': ui.modal = { type: 'courier', contract: Number(d.id) }; refresh(); break;
-      case 'courier-ship-modal': ui.modal = { type: 'courierShip', contract: Number(d.id) }; refresh(); break;
-      case 'cs-src': if (ui.modal?.type === 'courierShip') { ui.modal = { ...ui.modal, source: d.k }; refresh(); } break;
-      case 'cs-ship': if (ui.modal?.type === 'courierShip') { ui.modal = { ...ui.modal, ship: d.id }; refresh(); } break;
-      case 'cs-accept': ui.modal = null; result(acceptContract(state, Number(d.id))); break;
-      case 'cs-go': {
-        const m = ui.modal;
-        if (m?.type !== 'courierShip') break;
-        const c = state.contracts.find((x) => x.id === m.contract);
-        if (!c) break;
-        const ship = deliveryShips(state, c).find((s) => s.id === m.ship) ?? deliveryShips(state, c)[0];
-        if (!ship) { toast('Kein passender Transporter.', 'warn'); break; }
-        const srcs = deliverySources(state, c, ship);
-        const src = srcs.find((x) => x.id === m.source) ?? srcs[0];
-        const r = A.courierOrder(state, ship.id, c.id, src?.endpoint);
-        if (r.ok) ui.modal = null;
-        result(r);
-        break;
-      }
       case 'courier': ui.modal = null; result(A.courierDeliver(state, Number(d.c), d.st!)); break;
       case 'courier-station': if (ui.modal?.type === 'courier') { ui.modal = { ...ui.modal, station: d.st ?? '' }; refresh(); } break;
       case 'deliver-ship': { const r = deliverWithShip(state, Number(d.c), d.st!, d.ship!); if (r.ok) ui.modal = null; result(r); break; }
@@ -2418,13 +2336,6 @@ function onClick(e: MouseEvent): void {
   const label = UNDO_LABEL[a];
   if (label) withUndo(state, () => ui.plan, label, run);
   else run();
-}
-
-function parseEp(v: string): TradeEndpoint | null {
-  const [kind, id, npc] = v.split(':');
-  if (kind === 'station' && stationById(state, id)) return { kind: 'station', id };
-  if (kind === 'market' && SECTOR_MAP[id]) return npc && NPC_MAP[npc] ? { kind: 'market', sector: id, market: npc } : { kind: 'market', sector: id };
-  return null;
 }
 
 // ---------- Planer und Fließdiagramm ----------
@@ -2578,34 +2489,13 @@ function onChange(e: Event): void {
     return;
   }
   if (field === 'slot-name') { void nameSlot(el.dataset.id ?? '', el.value); return; }
-  if (field === 'sell-amount' && ui.modal?.type === 'sell') {
-    ui.modal = { ...ui.modal, amount: Math.floor(Number(el.value)) };
-    refresh();
-    return;
-  }
-  if (field === 'trade-amount' && ui.modal?.type === 'trade') {
-    ui.modal = { ...ui.modal, amount: Math.floor(Number(el.value)) };
-    refresh();
-    return;
-  }
-  if (field === 'trade-margin' && ui.modal?.type === 'trade') {
-    ui.modal = { ...ui.modal, minPct: Math.round(Number(el.value)) };
-    refresh();
-    return;
-  }
-  if (field === 'buy-amount' && ui.modal?.type === 'buy') {
-    ui.modal = { ...ui.modal, amount: Math.floor(Number(el.value)) };
-    refresh();
-    return;
-  }
   if ((field === 'sell-order-price' || field === 'sell-order-keep') && ui.modal?.type === 'sell') {
     ui.modal = field === 'sell-order-price' ? { ...ui.modal, price: Number(el.value) } : { ...ui.modal, keep: Number(el.value) / 100 };
     refresh();
     return;
   }
   if (field === 'sell-ware' && ui.modal?.type === 'sell') {
-    const mode = ui.modal.mode;
-    ui.modal = { ...defaultSellModal(state, ui.modal.station, el.value), mode };
+    ui.modal = defaultSellModal(state, ui.modal.station, el.value);
     refresh();
     return;
   }
@@ -2615,21 +2505,11 @@ function onChange(e: Event): void {
     return;
   }
   if (field === 'buy-ware' && ui.modal?.type === 'buy') {
-    const mode = ui.modal.mode;
-    ui.modal = { ...defaultBuyModal(state, ui.modal.station, el.value), mode };
+    ui.modal = defaultBuyModal(state, ui.modal.station, el.value);
     refresh();
     return;
   }
-  if (field === 'buy-repeat' && ui.modal?.type === 'buy') {
-    ui.modal = { ...ui.modal, repeat: (el as unknown as HTMLInputElement).checked };
-    refresh();
-    return;
-  }
-  if (field === 'sell-repeat' && ui.modal?.type === 'sell') {
-    ui.modal = { ...ui.modal, repeat: (el as unknown as HTMLInputElement).checked };
-    refresh();
-    return;
-  }
+  if (field === 'fp-menge' && ui.fp) { ui.fp.menge = Math.max(1, Math.floor(Number(el.value))); refresh(); return; }
   if (field === 'enemy-tune') {
     const key = el.dataset.key === 'shield' ? 'shield' : 'hull';
     setEnemyTune({ [key]: tuneFromSlider(Number(el.value)) });
@@ -2684,27 +2564,6 @@ function onChange(e: Event): void {
     refresh();
     return;
   }
-  const s = state.ships.find((x) => x.id === el.dataset.id);
-  if (!s) return;
-  if (field === 'so-sector' || field === 'so-ware' || field === 'so-to') {
-    const o = s.sectorOrder;
-    const sec = field === 'so-sector' ? el.value : o?.sector ?? s.sector;
-    let ware = field === 'so-ware' ? el.value : o?.ware ?? '';
-    // Miner: im neuen Sektor den ersten passenden Rohstoff nehmen, wenn der bisherige dort fehlt
-    if (SHIP_MAP[s.cls].role === 'miner' && !SECTOR_MAP[sec].fields.some((f) => f.ware === ware)) ware = SECTOR_MAP[sec].fields.find((f) => WARES[f.ware].storage === SHIP_MAP[s.cls].storage)?.ware ?? '';
-    if (!ware) ware = 'energycells';
-    const to = field === 'so-to' ? el.value : field === 'so-sector' ? '' : o?.to;
-    result(A.setSectorOrder(state, s.id, { sector: sec, ware, to }));
-    return;
-  }
-  const home = stationById(state, s.home);
-  const route = s.route ?? { from: (home ? { kind: 'station', id: home.id } : { kind: 'market', sector: s.sector }) as TradeEndpoint, to: { kind: 'market', sector: home?.sector ?? s.sector } as TradeEndpoint, ware: 'energycells' };
-  if (field === 'route-from') { const ep = parseEp(el.value); if (ep) route.from = ep; }
-  if (field === 'route-to') { const ep = parseEp(el.value); if (ep) route.to = ep; }
-  if (field === 'route-ware') route.ware = el.value;
-  // Geänderte Route: Stammkunden-Bonus beginnt neu
-  if (field === 'route-from' || field === 'route-to' || field === 'route-ware') { delete route.streak; if (field === 'route-to') delete route.alt; }
-  result(A.setTraderMode(state, s.id, 'route', route));
 }
 
 // ---------- Gekürzte Texte ----------

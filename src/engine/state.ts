@@ -20,6 +20,7 @@ export const START_CREDITS = 2_500_000;
 export const START_KIT: Record<StartKind, { credits: number; ships: string[] }> = {
   trading: { credits: 30_000, ships: ['tuatara', 'tuatara'] },
   mining: { credits: 5_000, ships: ['tuatara_min'] },
+  zhin: { credits: 30_000, ships: ['tuatara'] },
 };
 
 export function newModule(state: GameState, def: string): ModuleInst {
@@ -85,10 +86,15 @@ export function newGame(seed = Date.now() % 2147483647, start?: StartKind): Game
       for (const s of state.ships) s.home = '';
       state.ships[0].sectorOrder = { kind: 'trade', sector: st.sector, ware: 'energycells' };
     }
+    // Geführter Anfang: ein freies Schiff, kein Auftrag, die Oberfläche geht nach und nach an (guide.ts, fuehrung.ts)
+    if (start === 'zhin') {
+      for (const s of state.ships) s.home = '';
+      state.guide = { open: [], gehoert: [], werte: {} };
+    }
     // Marktbericht der Familie: letzter bekannter Stand aller Stationen im Heimatsektor
     initIntel(state, st.sector);
     // Gleich zu Beginn ein passender Kurierauftrag, die nächsten folgen bald
-    const c = generateCourier(state);
+    const c = state.guide ? null : generateCourier(state);
     if (c) state.contracts.push(c);
     state.contractTimer = 8 * 60;
   } else {
@@ -98,7 +104,7 @@ export function newGame(seed = Date.now() % 2147483647, start?: StartKind): Game
     state.ships.push(newShip(state, 'alligator_min', st));
   }
   startMission(state);
-  state.log.push({ t: 0, text: start ? 'Willkommen in Familie Zhin. Deine kleine Station steht – jetzt heißt es Geld verdienen.' : 'Willkommen in Familie Zhin. Deine erste Station steht.', kind: 'info' });
+  state.log.push({ t: 0, text: start === 'zhin' ? 'Familie Zhin, elf Wochen nach dem Angriff. Deine Tuatara steht vor dem Handelsposten.' : start ? 'Willkommen in Familie Zhin. Deine kleine Station steht – jetzt heißt es Geld verdienen.' : 'Willkommen in Familie Zhin. Deine erste Station steht.', kind: 'info' });
   return state;
 }
 

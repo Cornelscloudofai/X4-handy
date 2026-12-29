@@ -1,4 +1,5 @@
 // Handel: Pilotenrang (Autohandel), Gelegenheiten (Preisspitzen nur für eigene Befehle) und Stammkunden-Bonus für Routen
+import { offen } from './guide';
 import { NPC_MAP, marketInfo, sector } from '../data/sectors';
 import { WARES } from '../data/wares';
 import { marketPrice, marketStock } from './economy';
@@ -117,6 +118,7 @@ export function applyOpportunity(state: GameState, key: string, ware: string, ki
 export function stepOpportunities(state: GameState, dt: number): void {
   state.opportunities = (state.opportunities ?? []).filter((o) => o.until > state.time && o.left >= 1);
   state.oppTimer = (state.oppTimer ?? 10 * 60) - dt;
+  if (!offen(state, 'mehr')) { state.oppTimer = 10 * 60; return; }
   if (state.oppTimer > 0) return;
   state.oppTimer = (15 + rand(state) * 20) * 60;
   if (state.opportunities.length >= MAX_OPEN) return;

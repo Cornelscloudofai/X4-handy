@@ -462,7 +462,7 @@ export function hasDockFor(st: Station, size: 'S' | 'M' | 'L' | 'XL'): boolean {
 
 // ---------- Märkte ----------
 
-const REVERT_SECONDS = 4 * 3600;
+export const REVERT_SECONDS = 4 * 3600;
 
 export function baseDemand(id: string): number {
   return clamp(300_000 / WARES[id].price.avg, 40, 30_000);

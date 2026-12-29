@@ -4,7 +4,7 @@
 // Nähe schrecken sie ab: Ist ihr Kampfwert hoch genug, drehen die Angreifer ab. Gekämpft wird erst ab Stufe 4.
 import { SECTOR_MAP, SECTOR_RADIUS, insideHex } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
-import { INCIDENT_CHAPTER, incidentById, repelRaid, startRaid } from './incidents';
+import { nochRuhe, incidentById, repelRaid, startRaid } from './incidents';
 import { moveAlong } from './logistics';
 import { xenonClock } from './phenomena';
 import type { GameState, Ship } from './types';
@@ -191,7 +191,7 @@ const crew = (h: Hostile): string => { const n = alive(h); return `${words[n] ??
 /** Je Simulationsschritt: Rotten erscheinen lassen, bewegen, angreifen oder abdrehen */
 export function stepHostiles(state: GameState, dt: number): void {
   const hs = hostileState(state);
-  const early = (state.story?.index ?? 99) < INCIDENT_CHAPTER;
+  const early = nochRuhe(state);
   // Xenon-Streife in der Schlucht: kommt mit dem Ereignis durch die Lücke im Nordosten, geht mit ihm
   if (!early && state.sectors.includes('ravine') && xenonClock(state.time).active && !hs.list.some((h) => h.foe === 'xenon' && !h.big && h.sector === 'ravine')) {
     const h = spawnHostile(state, 'ravine', 'xenon', -Math.PI / 4);

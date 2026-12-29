@@ -60,18 +60,18 @@ import { byName, matches, searchBox } from './search';
 import { allAlerts, productionUtil, shortestRunway, stationAlerts, stationOutputValue, storageUse } from '../engine/analysis';
 import { BUILD_STORAGE_COST, buildDemand, buildMoveLimits, buildProgress, consumesWare, hasDockFor, marketSupply, marketPrice, storageShare, stationRates, stationWares, storageCap, tradeRule, wareLimit } from '../engine/economy';
 import { npcSource } from '../engine/npc';
-import { FIELD_REGEN, expectedCargo, fieldCap, fieldLevel, restMode, routeMargin, shipEta } from '../engine/fleet';
+import { FIELD_REGEN, fieldCap, fieldLevel, restMode, shipEta } from '../engine/fleet';
 import { combatOrderText } from '../engine/combat';
 import { DEFEND_R, DETER, DETER_ON, hostileState, hostileText, hostilesIn, sectorSecurity } from '../engine/hostiles';
 import { ARTY_R, CARRIER_WING_MAX, FIGHT_R, WING_CLS, artilleryAt, fightersAt, flagshipIn, hostileHp, hullOf, powerOf, wingOf, wrecksOf } from '../engine/battle';
 import { TOW_SPEED, tugFor } from '../engine/tow';
 import { shipColor, shipIcon } from './shipyardView';
-import { endpointName, fieldById, incoming, knownSectors, marketKey, reserveFor, sellableStock, stationById, wanted } from '../engine/logistics';
+import { endpointName, fieldById, incoming, knownSectors, reserveFor, stationById, wanted } from '../engine/logistics';
 import { netWorth } from '../engine/stats';
 import { currentMission, missionComplete, storyOf } from '../engine/story';
 import { deliveryOptions } from '../engine/delivery';
 import { SHIP_BUILD_TIME, hasYard, materialValue, missingFor, yardSizes, yardStations } from '../engine/yard';
-import type { Contract, FactionId, FieldDef, GameState, ModuleDef, RestAction, RestCase, Ship, Station, TradeEndpoint } from '../engine/types';
+import type { Contract, FactionId, FieldDef, GameState, ModuleDef, RestAction, RestCase, Ship, Station } from '../engine/types';
 import { esc } from './dom';
 import { helpBtn, helpList, helpModalParts } from './help';
 import { canUndo, undoLabel } from './undo';
@@ -85,13 +85,16 @@ import { buildModal, diagramEditor, pickerModal, plannerPanel } from './plannerV
 import { sellModalHtml } from './sellView';
 import { buyModalHtml } from './buyView';
 import { shipyardModal } from './shipyardView';
-import { holdSellModalHtml, tradeModalHtml, wareBuyers } from './tradeView';
-import { deliverySources, deliveryModalHtml } from './deliveryView';
+import { besterWeg, rechne } from '../engine/fahrt';
+import { offen } from '../engine/guide';
+import { wareBuyers } from '../engine/contracts';
+import { geschaefteTeil, kettenTeil, planKarte, planKnopf, shipSatz } from './planTeile';
+import { planSchiffe, wartet } from './flugplan';
 import { isDelivery } from '../engine/contracts';
 import { FIELD_STEPS, fieldFloor, fieldRegenFactor, fieldUp, nextStepCheck } from '../engine/fieldUp';
 import { hasMineRight, mineRightBlock, rightTerms, type MineRightKind } from '../engine/mineRights';
 import { QUADRANT_NAME, SAT_COST, intelAge, knows, quadrantCovered, seenPrice, seenRoom, seenStock } from '../engine/intel';
-import { RANK_RANGE, activeOpportunity, pilotRank, rankStars, relationBonus, tripsToNextRank } from '../engine/trading';
+import { RANK_RANGE, activeOpportunity, pilotRank, rankStars, tripsToNextRank } from '../engine/trading';
 import { computePlan, producible } from '../engine/planner';
 import { SPEEDS, type Modal, type Panel, type UIState } from './uistate';
 import { ledgerBody, newsBody, unreadNews } from './newsView';
@@ -113,14 +116,6 @@ function wareTile(id: string): string {
 
 function bar(frac: number, cls = ''): string {
   return `<div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(100, frac * 100)).toFixed(1)}%"></i></div>`;
-}
-
-function stationName(state: GameState, id: string): string {
-  return id ? stationById(state, id)?.name ?? '—' : 'frei';
-}
-
-function epName(state: GameState, ep: TradeEndpoint): string {
-  return endpointName(state, ep);
 }
 
 /** Stand der Marktdaten: „live“, „vor 25 min“ oder „unbekannt“ (nur neue Spiele) */
@@ -325,8 +320,9 @@ function shipLine(state: GameState, s: Ship, following: boolean): string {
     ? `<span class="il-bar" title="Hülle"><i style="width:${Math.round(hullOf(s) * 100)}%;--c:${hullOf(s) > 0.5 ? '#7fe08a' : hullOf(s) > 0.25 ? '#ffc45e' : '#ff5a46'}"></i></span><small>${Math.round(hullOf(s) * 100)} %</small>`
     : s.cargo ? `<span class="il-bar" title="Laderaum"><i style="width:${Math.max(4, Math.round(fill * 100))}%;--c:${WARES[s.cargo.ware].color}"></i></span><small>${esc(WARES[s.cargo.ware].name)}</small>` : '';
   return `<div class="infoline">${shipThumb(s, 's')}
-    <div class="il-txt"><b>${esc(s.name)}</b><small>${esc(c.combat ? combatOrderText(state, s.combat) : s.status)}</small></div>
-    ${meter ? `<div class="il-meter">${meter}</div>` : ''}
+    <div class="il-txt"><b>${esc(s.name)}</b><small>${esc(c.combat ? combatOrderText(state, s.combat) : c.role === 'tug' || s.job ? s.status : shipSatz(state, s))}</small></div>
+    ${planKnopf(s)}
+    ${meter && c.combat ? `<div class="il-meter">${meter}</div>` : ''}
     <button class="il-btn ${following ? 'on' : ''}" ${act(following ? 'follow-stop' : 'follow', { id: s.id })} aria-label="${following ? 'Nicht mehr folgen' : 'Folgen'}">${icon('target', 18)}</button>
     <button class="il-btn" ${act('cine', { id: s.id })} aria-label="Kinoansicht">${icon('play', 18)}</button>
     <button class="il-btn" ${act('open-ship', { id: s.id })} aria-label="Infoblatt">${icon('info', 18)}</button>
@@ -1269,12 +1265,13 @@ function shipThumb(s: Ship, size = 'm'): string {
   return `<span class="ship-thumb ${size}" style="--c:${shipColor(c)}">${url ? `<img src="${url}" alt="" loading="lazy" decoding="async">` : icon(shipIcon(c), 18)}<i class="dot ${shipState(s)}"></i></span>`;
 }
 
-function shipRow(_state: GameState, s: Ship): string {
+function shipRow(state: GameState, s: Ship): string {
   const c = SHIP_MAP[s.cls];
+  if (wartet(state, s)) return `<div class="row ship-row wartet" data-key="${s.id}">${shipThumb(s)}<button class="grow sr-name" ${act('open-ship', { id: s.id })}><div class="title">${esc(s.name)}</div><div class="sub wrap">${s.cargo ? esc(shipSatz(state, s)) : 'Wartet auf dich.'}</div></button><button class="btn small primary" ${act('fp-auf', { id: s.id })}>Flugplan</button></div>`;
   const fill = cargoFill(s);
   return `<div class="row tap ship-row" ${act('open-ship', { id: s.id })} data-key="${s.id}">
     ${shipThumb(s)}
-    <div class="grow"><div class="title">${esc(s.name)}</div><div class="sub wrap"><span class="muted">${esc(c.name)}</span> · ${esc(s.status)}</div>
+    <div class="grow"><div class="title">${esc(s.name)}</div><div class="sub wrap">${esc(c.combat || c.role === 'tug' ? `${c.name} · ${s.status}` : shipSatz(state, s))}</div>
       ${s.cargo ? `<div class="cargo-line"><span class="cbar"><i style="width:${Math.max(4, Math.round(fill * 100))}%;--c:${WARES[s.cargo.ware].color}"></i></span><span>${fmtAmount(s.cargo.amount)} ${esc(WARES[s.cargo.ware].name)}</span></div>` : ''}</div>
     ${icon('chev', 20, 'chev')}</div>`;
 }
@@ -1331,11 +1328,15 @@ function fleetPanel(state: GameState): string {
   const traders = state.ships.filter((s) => SHIP_MAP[s.cls].role === 'trader');
   const fighters = state.ships.filter((s) => SHIP_MAP[s.cls].role === 'fighter');
   const home = state.stations[0]?.id ?? '';
-  return sheet('Flotte', `${state.ships.length} Schiffe`, `
+  const frei = state.ships.filter((s) => wartet(state, s));
+  const weg = (l: Ship[]) => l.filter((s) => !frei.includes(s));
+  const gruppe = (titel: string, l: Ship[], leer = '') => (l.length ? `<div class="section"><h3>${titel}</h3><div class="box rows">${l.map((s) => shipRow(state, s)).join('')}</div></div>` : leer ? `<div class="section"><h3>${titel}</h3><div class="box empty">${leer}</div></div>` : '');
+  return sheet('Flotte', `${state.ships.length} ${state.ships.length === 1 ? 'Schiff' : 'Schiffe'}`, `
     ${panelHero('fleet', [`<b>${miners.length}</b> Miner`, `<b>${traders.length}</b> Transporter`, ...(fighters.length ? [`<b>${fighters.length}</b> Kampfschiffe`] : []), `<b>${state.ships.filter((x) => shipState(x) === 'move').length}</b> unterwegs`])}
-    <div class="section"><h3>Miner</h3>${miners.length ? `<div class="box rows">${miners.map((s) => shipRow(state, s)).join('')}</div>` : '<div class="box empty">Keine Miner.</div>'}</div>
-    <div class="section"><h3>Transporter</h3>${traders.length ? `<div class="box rows">${traders.map((s) => shipRow(state, s)).join('')}</div>` : '<div class="box empty">Noch keine Transporter. Sie verkaufen Überschüsse und versorgen Stationen untereinander.</div>'}</div>
-    <div class="section"><h3>Kampfschiffe</h3>${fighters.length ? `<div class="box rows">${fighters.map((s) => shipRow(state, s)).join('')}</div>` : '<div class="box empty">Noch keine Kampfschiffe. Sie bewachen Stationen, patrouillieren und begleiten Frachter – Werft oder Schiff kaufen → „Kampf“.</div>'}</div>
+    ${gruppe('Wartet auf dich', frei)}
+    ${gruppe('Transporter', weg(traders), traders.length ? '' : 'Noch keine Transporter. Sie kaufen Waren ein und verkaufen sie dort weiter, wo sie gebraucht werden.')}
+    ${gruppe('Miner', weg(miners), miners.length ? '' : offen(state, 'stationen') ? 'Noch keine Miner. Sie bauen Erz, Silizium, Eis und Gas ab.' : '')}
+    ${gruppe('Kampfschiffe', fighters, offen(state, 'vorfaelle') ? 'Noch keine Kampfschiffe. Sie bewachen Stationen, fliegen Patrouille und begleiten Frachter.' : '')}
     <button class="btn primary block" ${act('buyship-modal', { st: home, role: 'all' })}>${icon('plus', 20)}Schiff kaufen</button>`);
 }
 
@@ -1351,112 +1352,42 @@ function contractPayNote(state: GameState, c: Contract): string {
   return `Lohn = Gesamtpreis für alle ${fmtInt(c.amount)} Einheiten statt Marktverkauf (dort gerade ca. ${fmtCr(market)}${more > 0 ? `, also ${fmtCr(more)} mehr` : ''}). Gezahlt wird mit jeder Lieferung${paid > 0 ? ` – bisher ${fmtCr(paid)} erhalten` : ''}.`;
 }
 
-/** Fahrt in Worten: „Kauf 1.350 Energiezellen · Zhin-Handelsposten → Station Alpha“ */
+/** Fahrt in Worten: „Bringt 1.350 Energiezellen · Zhin-Handelsposten → Station Alpha“ */
 function jobText(state: GameState, j: NonNullable<Ship['job']>): { title: string; sub: string } {
   const c = j.contract != null ? state.contracts.find((x) => x.id === j.contract) : undefined;
   const w = WARES[j.ware].name;
   if (j.explore) return { title: 'Station erfassen', sub: `${endpointName(state, j.to)} anfliegen` };
-  if (j.hold) return { title: `Kauf in den Laderaum: ${fmtAmount(j.amount)} ${w}`, sub: `bei ${endpointName(state, j.from)}, danach warten` };
-  if (j.fromHold) return { title: `Laderaum verkaufen: ${w}`, sub: `an ${endpointName(state, j.to)}` };
-  const verb = c ? 'Lieferauftrag' : j.from.kind === 'market' && j.to.kind === 'station' ? 'Einkauf' : j.from.kind === 'station' && j.to.kind === 'market' ? 'Verkauf' : j.from.kind === 'market' && j.to.kind === 'market' ? 'Handel' : 'Transport';
-  return { title: `${verb}: ${fmtAmount(j.amount)} ${w}`, sub: `${endpointName(state, j.from)} → ${endpointName(state, j.to)}` };
+  if (j.hold) return { title: `${fmtAmount(j.amount)} ${w} einkaufen`, sub: `bei ${endpointName(state, j.from)}, danach warten` };
+  if (j.fromHold) return { title: `Ladung wegbringen: ${w}`, sub: `an ${endpointName(state, j.to)}` };
+  return { title: `${c ? 'Lieferauftrag: ' : ''}${fmtAmount(j.amount)} ${w}`, sub: `${endpointName(state, j.from)} → ${endpointName(state, j.to)}` };
 }
 
-/** Warteschlange eines Transporters: laufende Fahrt, erteilte Befehle (umsortieren, streichen) und neue einreihen */
+/** Fahrten eines Transporters: die laufende und alle, die danach kommen (umsortieren, streichen) */
 function orderQueue(state: GameState, s: Ship): string {
   const list = s.orders ?? [];
+  if (!s.job && !list.length) return '';
   const cur = s.job ? jobText(state, s.job) : null;
   const curRow = cur
     ? `<div class="row">${icon('trader', 20)}<div class="grow"><div class="title two-lines">${esc(cur.title)}</div><div class="sub wrap">${esc(cur.sub)} · <b>läuft</b>${s.job!.stage === 'deliver' ? ' (beladen)' : ''}</div></div>${s.job!.stage === 'pickup' && !s.cargo ? `<button class="icon-btn" ${act('order-cancel', { id: s.id })} aria-label="Fahrt abbrechen">${icon('close', 18)}</button>` : ''}</div>`
-    : `<div class="row">${icon('info', 20)}<div class="grow"><div class="sub wrap">${esc(s.status)}</div></div></div>`;
+    : '';
   const rows = list.map((o, i) => {
     const t = jobText(state, o);
     return `<div class="row" data-key="o${i}"><span class="num muted" style="width:18px;text-align:center">${i + 1}</span><div class="grow"><div class="title two-lines">${esc(t.title)}</div><div class="sub wrap">${esc(t.sub)}</div></div>
       ${i > 0 ? `<button class="icon-btn" ${act('order-up', { id: s.id, i })} aria-label="Nach vorn">${icon('up', 18)}</button>` : ''}
       <button class="icon-btn" ${act('order-del', { id: s.id, i })} aria-label="Streichen">${icon('close', 18)}</button></div>`;
   }).join('');
-  const home = stationById(state, s.home);
-  const sellWare = home ? Object.keys(home.inventory).filter((id) => WARES[id]?.storage === SHIP_MAP[s.cls].storage && sellableStock(home, id) >= 1).sort((a, b) => (home.inventory[b] ?? 0) * WARES[b].price.avg - (home.inventory[a] ?? 0) * WARES[a].price.avg)[0] : undefined;
-  const deliveries = state.contracts.filter((c) => isDelivery(c) && (c.status === 'offer' || c.status === 'active'));
-  return `<div class="section"><h3>Warteschlange${list.length ? ` · ${list.length}` : ''}</h3><div class="box rows">${curRow}${rows}</div>
-    <p class="small muted" style="margin:8px 0">Befehle arbeitet das Schiff der Reihe nach ab, danach geht es im gewählten Modus weiter.</p>
-    <div class="pills">
-      ${expectedCargo(s) ? `<button class="pill teal" ${act('hold-sell-modal', { id: s.id })}>${icon('plus', 14)}Laderaum verkaufen (${fmtAmount(expectedCargo(s)!.amount)} ${esc(WARES[expectedCargo(s)!.ware].name)})</button>` : ''}
-      ${home ? `<button class="pill" ${act('buy-open', { st: home.id, ware: '', ship: s.id })}>${icon('plus', 14)}Einkauf für ${esc(home.name)}</button>` : ''}
-      ${home && sellWare ? `<button class="pill" ${act('sell-open', { st: home.id, ware: sellWare, ship: s.id })}>${icon('plus', 14)}Verkauf</button>` : ''}
-      ${deliveries.length ? `<button class="pill" ${act('nav', { tab: 'missions' })}>${icon('plus', 14)}Lieferauftrag (${deliveries.length})</button>` : ''}
-    </div></div>`;
-}
-
-/** Formular für Handelsroute / Versorgungslinie */
-function routeForm(state: GameState, s: Ship): string {
-  const c = SHIP_MAP[s.cls];
-  const r = s.route;
-    const eps: { v: string; label: string }[] = [
-      ...state.stations.map((st) => ({ v: 'station:' + st.id, label: st.name })),
-      ...knownSectors(state).flatMap((sec) => [
-        { v: 'market:' + sec, label: SECTOR_MAP[sec].tradeStation.name + ' (Markt)' },
-        // NPC-Stationen: Fabriken (kaufen Vorprodukte, verkaufen ihre Produkte), Werften und andere Abnehmer
-        ...sector(sec).npcStations.map((n) => ({ v: `market:${sec}:${n.id}`, label: n.name })),
-      ]),
-    ];
-    const epVal = (ep?: TradeEndpoint) => (ep ? (ep.kind === 'station' ? 'station:' + ep.id : ep.market ? `market:${ep.sector}:${ep.market}` : 'market:' + ep.sector) : '');
-    const wares = WARE_IDS.filter((id) => WARES[id].storage === c.storage).sort((a, b) => WARES[a].name.localeCompare(WARES[b].name));
-    const sel = (field: string, value: string, opts: { v: string; label: string }[]) =>
-      `<select data-change="${field}" data-id="${s.id}">${opts.map((o) => `<option value="${esc(o.v)}" ${o.v === value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>`;
-  return `<div class="form">
-          <div class="field"><label>Von</label>${sel('route-from', epVal(r?.from), eps)}</div>
-          <div class="field"><label>Nach</label>${sel('route-to', epVal(r?.to), eps)}</div>
-          <div class="field"><label>Ware</label>${sel('route-ware', r?.ware ?? '', wares.map((id) => ({ v: id, label: WARES[id].name })))}</div>
-          ${r ? `<p class="small muted" style="margin:0">Pendelt dauerhaft: ${esc(epName(state, r.from))} → ${esc(epName(state, r.to))} mit ${esc(WARES[r.ware].name)}. Märkte kaufen und verkaufen zum Tagespreis.</p>` : ''}
-          ${r?.alt?.length ? `<p class="small muted" style="margin:0">Weitere Abnehmer: ${r.alt.map((e) => esc(epName(state, e))).join(', ')} – verkauft wird an den, der gerade am besten zahlt.</p>` : ''}
-          ${r && r.to.kind === 'market' && relationBonus(state, marketKey(r.to)) > 0 ? `<p class="small pos" style="margin:0">Stammkunde bei ${esc(epName(state, r.to))}: +${Math.round(relationBonus(state, marketKey(r.to)) * 100)} % beim Verkauf</p>` : ''}
-          ${r?.minMargin != null ? (() => { const m = routeMargin(state, r); return `<p class="small ${m != null && m < r.minMargin ? 'warn-text' : 'muted'}" style="margin:0">Gewinnschwelle ${Math.round(r.minMargin * 100)} % – darunter ${r.onLow === 'end' ? 'endet die Route' : 'pausiert die Route'}. Gerade ${m == null ? '–' : `${Math.round(m * 100)} %`}. <button class="linkish" ${act('route-margin-off', { id: s.id })}>Schwelle entfernen</button></p>`; })() : ''}
-        </div>`;
-}
-
-/** Befehle für freie Schiffe: Sektorbefehl (Handel bzw. Abbau), bei Transportern alternativ eine Handelsroute */
-function freeOrders(state: GameState, s: Ship): string {
-  const c = SHIP_MAP[s.cls];
-  const o = s.sectorOrder;
-  const secs = knownSectors(state);
-  const sec = o?.sector && secs.includes(o.sector) ? o.sector : (secs.includes(s.sector) ? s.sector : secs[0]);
-  const sel = (field: string, value: string, opts: { v: string; label: string }[]) =>
-    `<select data-change="${field}" data-id="${s.id}">${opts.map((x) => `<option value="${esc(x.v)}" ${x.v === value ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`;
-  const secOpts = secs.map((id) => ({ v: id, label: SECTOR_MAP[id].name }));
-  if (c.role === 'miner') {
-    const wares = [...new Set(SECTOR_MAP[sec].fields.filter((f) => WARES[f.ware].storage === c.storage).map((f) => f.ware))];
-    const ware = o?.ware && wares.includes(o.ware) ? o.ware : wares[0] ?? '';
-    const buyers = ware ? [sec, ...sector(sec).npcStations.filter((n) => n.buys.includes(ware)).map((n) => n.id)].filter((k) => state.markets[k]?.[ware] && knows(state, k)) : [];
-    const toOpts = [{ v: '', label: 'Bestbietender im Sektor' }, ...buyers.map((k) => ({ v: k, label: marketInfo(k).name })), ...state.stations.map((st) => ({ v: 'st:' + st.id, label: `${st.name} (eigene Station)` }))];
-    return `<div class="section"><h3>Sektorbefehl: Abbau ${helpBtn('ships')}</h3><div class="form">
-      <div class="field"><label>Sektor</label>${sel('so-sector', sec, secOpts)}</div>
-      <div class="field"><label>Rohstoff</label>${wares.length ? sel('so-ware', ware, wares.map((w) => ({ v: w, label: WARES[w].name }))) : '<p class="small muted" style="margin:0">Kein passendes Feld in diesem Sektor.</p>'}</div>
-      <div class="field"><label>Abnehmer</label>${sel('so-to', o?.to ?? '', toOpts)}</div>
-      </div><p class="small muted" style="margin:8px 0 0">${o ? `Aktiv: baut ${esc(WARES[o.ware].name)} in ${esc(SECTOR_MAP[o.sector].name)} ab und ${o.to ? `liefert an ${esc(o.to.startsWith('st:') ? stationName(state, o.to.slice(3)) : marketInfo(o.to).name)}` : 'verkauft an den Bestbietenden im Sektor'}.` : 'Noch kein Befehl – wähle Sektor, Rohstoff und Abnehmer.'}</p>
-      ${!o && wares.length ? `<button class="btn primary block" style="margin-top:8px" ${act('so-apply', { id: s.id, sec, ware })}>Abbau starten</button>` : ''}</div>`;
-  }
-  const wares = WARE_IDS.filter((id) => WARES[id].storage === c.storage).sort((a, b) => WARES[a].name.localeCompare(WARES[b].name, 'de'));
-  const ware = o?.ware ?? 'energycells';
-  return `${orderQueue(state, s)}<div class="section"><h3>Befehl ${helpBtn('ships')}</h3>
-    <div class="segment" style="margin-bottom:12px"><button class="${s.mode === 'auto' ? 'on' : ''}" ${act('trader-mode', { id: s.id, mode: 'auto' })}>Sektorhandel</button><button class="${s.mode === 'route' ? 'on' : ''}" ${act('trader-mode', { id: s.id, mode: 'route' })}>Handelsroute</button></div>
-    ${s.mode === 'auto' ? `<div class="form">
-      <div class="field"><label>Sektor</label>${sel('so-sector', sec, secOpts)}</div>
-      <div class="field"><label>Ware</label>${sel('so-ware', ware, wares.map((w) => ({ v: w, label: WARES[w].name })))}</div></div>
-      <p class="small muted" style="margin:8px 0 0">${o ? `Aktiv: kauft ${esc(WARES[o.ware].name)} beim günstigsten bekannten Verkäufer in ${esc(SECTOR_MAP[o.sector].name)} und verkauft an den Bestbietenden dort – unabhängig vom Pilotenrang. Angenommene Lieferaufträge erledigt er zuerst.` : 'Noch kein Befehl – wähle Sektor und Ware.'}</p>
-      ${!o ? `<button class="btn primary block" style="margin-top:8px" ${act('so-apply', { id: s.id, sec, ware })}>Sektorhandel starten</button>` : ''}` : routeForm(state, s)}
-  </div>`;
+  return `<div class="section"><h3>${list.length ? 'Jetzt und danach' : 'Jetzt'}</h3><div class="box rows">${curRow}${rows}</div></div>`;
 }
 
 function shipPanel(state: GameState, s: Ship, p: Panel): string {
   const c = SHIP_MAP[s.cls];
   if (c.combat) return fighterPanel(state, s, p);
   if (c.role === 'tug') return tugPanel(state, s, p);
-  const rank = pilotRank(s);
+  const rank = pilotRank(s), mehr = p.tab === 'mehr';
   const home = stationById(state, s.home);
   let orders = '';
   if (!home) {
-    orders = freeOrders(state, s);
+    orders = orderQueue(state, s);
   } else if (c.role === 'miner') {
     const fields = home ? sector(home.sector).fields.filter((f) => WARES[f.ware].storage === c.storage) : [];
     const wares = [...new Set(fields.map((f) => f.ware))];
@@ -1466,12 +1397,7 @@ function shipPanel(state: GameState, s: Ship, p: Panel): string {
     </div><p class="small muted" style="margin-top:8px">${wares.length ? 'Automatisch: fördert, was im Lager am knappsten ist – Rohstoffe, auf die Module warten, zuerst. Mehrere Miner teilen sich die Waren so von selbst auf.' : 'Im Heimatsektor gibt es kein passendes Feld für diesen Miner.'}</p></div>
     ${restSection(state, s)}`;
   } else {
-    orders = `${orderQueue(state, s)}<div class="section"><h3>Befehl</h3>
-      <div class="segment" style="margin-bottom:12px"><button class="${s.mode === 'auto' ? 'on' : ''}" ${act('trader-mode', { id: s.id, mode: 'auto' })}>Stationshandel</button><button class="${s.mode === 'route' ? 'on' : ''}" ${act('trader-mode', { id: s.id, mode: 'route' })}>Versorgungslinie</button></div>
-      ${s.mode === 'auto'
-        ? `<p class="small muted">Versorgt zuerst die Heimatstation: verkauft ihre Überschüsse und kauft fehlende Eingangswaren und Baumaterial. Angenommene Lieferaufträge erledigt er auch.${state.start ? ` Gehandelt wird nur mit Stationen, die du kennst. Der Pilotenrang bestimmt die Reichweite: Rang ${rank} handelt für die Station ${RANK_RANGE[rank] ? 'im Heimatsektor und in den Nachbarsektoren' : 'nur im Heimatsektor (ab Rang 3 auch in den Nachbarsektoren)'}. Freien Handel zwischen fremden Stationen machen freie Schiffe mit einem Sektorbefehl.` : ''}</p>`
-        : routeForm(state, s)}
-    </div>`;
+    orders = `${s.mode === 'route' ? '' : `<p class="small muted" style="margin:-4px 0 14px">Holt zuerst, was ${esc(home.name)} braucht, und verkauft, was übrig ist. Angenommene Lieferaufträge erledigt es auch. ${state.start ? (RANK_RANGE[rank] ? 'Der Pilot fliegt dafür auch in die Nachbarsektoren.' : 'Der Pilot bleibt dafür im Heimatsektor, ab Rang 3 fliegt er auch in die Nachbarsektoren.') : ''}</p>`}${orderQueue(state, s)}`;
   }
   const dockWarn = home && !hasDockFor(home, c.size) ? `<div class="section"><div class="box rows"><div class="row">${icon('warn', 20, 'warn-text')}<div class="grow"><div class="sub wrap" style="color:var(--text)">${esc(home.name)} braucht ${c.size === 'L' ? 'einen Pier' : 'ein Dock'}, damit dieses Schiff andocken kann.</div></div><button class="btn small amber" ${act('queue', { st: home.id, def: c.size === 'L' ? 'pier_l' : 'dock_m' })}>Bauen</button></div></div></div>` : '';
   const url = classSpriteUrl(s.cls), fill = cargoFill(s);
@@ -1482,16 +1408,17 @@ function shipPanel(state: GameState, s: Ship, p: Panel): string {
     ${hero}
     ${towBox(state, s)}
     ${dockWarn}
-    <div class="section"><div class="kv">
+    ${planKarte(state, s)}
+    ${orders}
+    ${mehr ? `<div class="section"><div class="kv">
       <div><small>Fracht</small><b style="font-size:15px">${s.cargo ? `${fmtAmount(s.cargo.amount)} ${esc(WARES[s.cargo.ware].name)}` : 'leer'}</b></div>
       <div><small>Frachtraum</small><b style="font-size:15px">${fmtInt(c.capacity)} m³ ${esc(STORAGE_LABEL[c.storage])}</b></div>
       <div><small>Fahrten</small><b>${fmtInt(s.trips)}</b></div>
       <div><small>${c.role === 'miner' ? 'Geförderter Wert' : 'Handelsergebnis'}</small><b class="${s.earned >= 0 ? 'pos' : 'neg'}">${fmtCr(s.earned)}</b></div>
       ${c.role === 'trader' ? `<div class="wide"><small>Pilot</small><b style="font-size:15px"><span class="teal-text">${rankStars(rank)}</span> Rang ${rank}${tripsToNextRank(s) != null ? ` · noch ${tripsToNextRank(s)} Fahrten bis Rang ${rank + 1}` : ' · Bestwert'}</b></div>` : ''}
     </div></div>
-    ${orders}
-    <div class="section"><h3>Heimatstation</h3><div class="box rows"><div class="row tap" ${act('home-modal', { id: s.id })}>${icon(home ? 'station' : 'fleet', 20)}<div class="grow"><div class="title">${esc(home?.name ?? 'Frei – keiner Station zugeordnet')}</div><div class="sub">${esc(home ? `${sector(home.sector).name} · Stationshändler` : 'Sektorbefehle, Routen, Einzelaufträge')}</div></div><span class="small muted">Ändern</span>${icon('chev', 20, 'chev')}</div></div>
-      ${home ? `<button class="linkish" style="margin-top:6px" ${act('set-home', { id: s.id, st: '' })}>Zuordnung lösen – Schiff wird frei</button>` : ''}</div>
+    <div class="section"><h3>Heimatstation</h3><div class="box rows"><div class="row tap" ${act('home-modal', { id: s.id })}>${icon(home ? 'station' : 'fleet', 20)}<div class="grow"><div class="title">${esc(home?.name ?? 'Frei – keiner Station zugeordnet')}</div><div class="sub">${esc(home ? `${sector(home.sector).name} · arbeitet für diese Station` : 'Fliegt nur nach deinem Flugplan')}</div></div><span class="small muted">Ändern</span>${icon('chev', 20, 'chev')}</div></div>
+      ${home ? `<button class="linkish" style="margin-top:6px" ${act('set-home', { id: s.id, st: '' })}>Zuordnung lösen – Schiff wird frei</button>` : ''}</div>` : `<button class="btn block" style="margin-bottom:14px" ${act('station-tab', { tab: 'mehr' })}>Mehr zu diesem Schiff</button>`}
     <div class="card-actions"><button class="btn" ${act('focus', { kind: 'ship', id: s.id })}>${icon('target', 20)}Auf Karte folgen</button><button class="btn danger" ${act('ask-sell-ship', { id: s.id })}>Verkaufen</button></div>`,
   { back: !!p.back });
 }
@@ -1604,6 +1531,15 @@ function sceneOf(state: GameState, id: string): string | null {
   return id !== 'refinery' && hasStoryScene(id) ? id : null;
 }
 
+/** Bester Einkauf für einen Lieferauftrag: was eine Fahrt des am ehesten freien Schiffs übrig lässt */
+function bestSource(state: GameState, c: Contract): { name: string; price: number; units: number; profit: number } | undefined {
+  const s = planSchiffe(state, c.ware)[0], key = c.market ?? c.sector;
+  const b = s && besterWeg(state, s, c.ware, null, key, c.id);
+  if (!s || !b || b.von.startsWith('st:')) return undefined;
+  const r = rechne(state, s, { ware: c.ware, von: b.von, nach: [key], auftrag: c.id });
+  return r && r.n >= 1 ? { name: marketInfo(b.von).name, price: r.kosten / r.n, units: r.n, profit: r.gewinn } : undefined;
+}
+
 function missionsPanel(state: GameState): string {
   const m = currentMission(state);
   let story = '';
@@ -1639,13 +1575,13 @@ function missionsPanel(state: GameState): string {
     const destKey = c.market ?? c.sector;
     const dest = courier ? marketInfo(destKey).name : s.tradeStation.name;
     // Bester Einkauf (ohne Schiffsposition): was bei diesem Auftrag hängen bleibt
-    const best = courier ? deliverySources(state, c, null).filter((x) => !x.own).sort((a, b) => b.profit - a.profit)[0] : undefined;
+    const best = courier ? bestSource(state, c) : undefined;
     const unit = c.reward / c.amount;
     const over = w.price.avg > 0 ? unit / w.price.avg - 1 : 0;
     const left = c.deadline - state.time;
     const urgent = left < Math.min(1800, c.duration * 0.25);
     const btn = courier
-      ? `<button class="btn small ${offer ? 'primary' : ''}" ${act('courier-ship-modal', { id: c.id })}>${icon('trader', 16)}${offer ? 'Ansehen und annehmen' : 'Schiff schicken'}</button>`
+      ? `<button class="btn small ${offer ? 'primary' : ''}" ${act('fp-auf', { auftrag: c.id })}>${icon('trader', 16)}Flugplan</button>${offer ? `<button class="btn small" ${act('accept', { id: c.id })}>Nur annehmen</button>` : ''}`
       : offer ? `<button class="btn small primary" ${act('accept', { id: c.id })}>Annehmen</button>` : `<button class="btn small" ${act('courier-modal', { id: c.id })}>Aus Lager liefern</button>`;
     // Weg der Ware: günstigster bekannter Einkauf → Ziel (Linie fließt)
     const route = `<div class="job-route">
@@ -1673,7 +1609,7 @@ function missionsPanel(state: GameState): string {
   return sheet('Aufträge', 'Familie Zhin und Nachbarn', `
     ${panelHero('missions', [...chap, `<b>${active.length}</b> aktiv`, `<b>${offers.length}</b> Angebot${offers.length === 1 ? '' : 'e'}`])}
     <div class="section">${story}</div>
-    <div class="section"><h3>Aktive Lieferaufträge${count(active.length)}</h3>${active.length ? `<div class="jobs">${active.map((c) => contractRow(c, false)).join('')}</div>` : '<div class="box empty">Keine aktiven Aufträge. Transporter im Autohandel liefern automatisch für angenommene Aufträge.</div>'}</div>
+    <div class="section"><h3>Aktive Lieferaufträge${count(active.length)}</h3>${active.length ? `<div class="jobs">${active.map((c) => contractRow(c, false)).join('')}</div>` : '<div class="box empty">Keine aktiven Aufträge. Transporter, die für eine Station arbeiten, liefern für angenommene Aufträge von selbst.</div>'}</div>
     <div class="section"><h3>Angebote${count(offers.length)}</h3>${offers.length ? `<div class="jobs">${offers.map((c) => contractRow(c, true)).join('')}</div>` : `<div class="box empty">Gerade keine Angebote. Neue kommen etwa alle ${state.start ? '12–30' : '30–50'} Minuten Spielzeit.</div>`}</div>
     ${shipOrdersSection(state)}
     <div class="section"><h3>Ruf</h3><div class="kv">${metFactions(state).map((f) => `<div><small>${esc(FACTIONS[f].name)}</small><b>${fmtNum(state.rep[f], 1)}</b>${bar(Math.max(0, state.rep[f]) / 30, 'amber')}</div>`).join('')}</div>
@@ -1724,11 +1660,14 @@ function marketPanel(state: GameState, ui: UIState): string {
       <div class="right"><b>${tw(price)} Cr</b><div class="small ${rel > 0.05 ? 'pos' : rel < -0.05 ? 'neg' : 'muted'}">${rel >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(rel * 100))} %</div></div></div>`;
   }).join('');
   const opps = (state.opportunities ?? []).filter((o) => o.until > state.time && o.left >= 1);
-  const oppRows = opps.map((o) => `<div class="row tap" ${act('trade-open', { ware: o.ware, from: o.key })}>${wareTile(o.ware)}<div class="grow"><div class="title" style="font-weight:500">${esc(WARES[o.ware].name)}</div>
+  const oppRows = opps.map((o) => `<div class="row tap" ${act('fp-auf', { ware: o.ware, von: o.key })}>${wareTile(o.ware)}<div class="grow"><div class="title" style="font-weight:500">${esc(WARES[o.ware].name)}</div>
       <div class="sub wrap">${esc(marketInfo(o.key).name)} · noch ${fmtAmount(o.left)} Einheiten · ${fmtDur(o.until - state.time)}</div></div><span class="deal-badge">−${Math.round((1 - o.mult) * 100)} %</span>${icon('chev', 20, 'chev')}</div>`).join('');
   return sheet('Handel', SECTOR_MAP[secId].tradeStation.name, `
     ${panelHero('market', [`<b>${esc(SECTOR_MAP[secId].name)}</b>`, opps.length ? `<b>${opps.length}</b> Sonderangebot${opps.length === 1 ? '' : 'e'}` : 'keine Sonderangebote'])}
-    ${opps.length ? `<div class="section"><h3>Sonderangebote · ${opps.length}</h3><div class="box rows">${oppRows}</div><p class="small muted" style="margin:6px 0 0">Antippen zum Kaufen – der Autohandel nimmt Sonderangebote nicht selbst an.</p></div>` : ''}
+    ${opps.length ? `<div class="section"><h3>Sonderangebote · ${opps.length}</h3><div class="box rows">${oppRows}</div><p class="small muted" style="margin:6px 0 0">Tippe eins an, um ein Schiff hinzuschicken.</p></div>` : ''}
+    ${geschaefteTeil(state)}
+    ${kettenTeil(state)}
+    <h3 class="gs-kopf">Alle Preise</h3>
     <details class="explain"><summary>${icon('info', 16)}Wie entstehen die Preise?</summary><p>Preise folgen dem Bestand: Leere Lager zahlen den Höchstpreis, volle nur den Mindestpreis. Große Verkäufe drücken die Preise. ▲/▼ zeigt die Abweichung vom Durchschnittspreis – grün ist ein guter Verkaufsort.</p></details>
     <div class="pills scroll" style="margin-bottom:8px">${known.map((id) => `<button class="pill ${id === secId ? 'teal' : ''}" ${act('market-sector', { id })}>${esc(SECTOR_MAP[id].name)}</button>`).join('')}</div>
     <div class="pills scroll" style="margin-bottom:14px">${groups.map((g) => `<button class="pill ${ui.marketGroup === g ? 'amber' : ''}" ${act('market-group', { g })}>${g === 'all' ? 'Alle' : esc(GROUP_LABEL[g as 'mineral'])}</button>`).join('')}</div>
@@ -1756,10 +1695,10 @@ function warePanel(state: GameState, id: string, p: Panel): string {
     </div>${bp === 'buyable' ? `<button class="btn amber block" style="margin-top:10px" ${act('buy-bp', { def: d.id })}>Bauplan kaufen · ${fmtCr(d.blueprintCost)}</button>` : ''}</div>`;
   }
   const users = WARE_IDS.filter((x) => WARES[x].inputs.some((i) => i.ware === id));
-  // Verkäufer antippen: einmal kaufen oder Handelsroute einrichten
+  // Verkäufer antippen: Flugplan ab dort
   const sellerRow = (key: string, name: string, secName: string) => {
     const o = activeOpportunity(state, key, id, 'supply');
-    return `<div class="row tap" ${act('trade-open', { ware: id, from: key })}><div class="grow"><div class="title" style="font-weight:500">${esc(name)}${o ? ' <span class="pill amber" style="padding:1px 6px;font-size:10px">GELEGENHEIT</span>' : ''}</div><div class="sub">${esc(secName)} · Vorrat ${fmtAmount(seenStock(state, key, id) ?? 0)}${o ? ` · Sonderpreis noch ${fmtDur(o.until - state.time)}` : ''} ${intelTag(state, key)}</div></div><div class="right"><b>${fmtInt((seenPrice(state, key, id) ?? 0) * (o ? o.mult : 1))} Cr</b><div class="small teal-text">Kaufen ›</div></div></div>`;
+    return `<div class="row tap" ${act('fp-auf', { ware: id, von: key })}><div class="grow"><div class="title" style="font-weight:500">${esc(name)}${o ? ' <span class="pill amber" style="padding:1px 6px;font-size:10px">GELEGENHEIT</span>' : ''}</div><div class="sub">${esc(secName)} · Vorrat ${fmtAmount(seenStock(state, key, id) ?? 0)}${o ? ` · Sonderpreis noch ${fmtDur(o.until - state.time)}` : ''} ${intelTag(state, key)}</div></div><div class="right"><b>${fmtInt((seenPrice(state, key, id) ?? 0) * (o ? o.mult : 1))} Cr</b><div class="small teal-text">Kaufen ›</div></div></div>`;
   };
   const has = (key: string) => knows(state, key) && (seenStock(state, key, id) ?? 0) >= 1;
   const sellers = known.flatMap((sec) => [
@@ -1777,7 +1716,7 @@ function warePanel(state: GameState, id: string, p: Panel): string {
     ${producible(id) ? `<div class="section"><button class="btn outline-teal block" ${act('plan-from-ware', { ware: id })}>${icon('planner', 20)}Im Stationsplaner öffnen</button></div>` : ''}
     ${users.length ? `<div class="section"><h3>Wird verbraucht für</h3><div class="pills">${users.map((u) => `<button class="pill" ${act('open-ware', { id: u })}>${wareMark(u, 8)}${esc(WARES[u].name)}</button>`).join('')}</div></div>` : ''}
     <div class="section"><h3>Kaufen bei · günstigste zuerst</h3><div class="box rows">${prices}</div>
-      <p class="small muted" style="margin:6px 0 0">Antippen: einmal kaufen oder eine Handelsroute mit Gewinnschwelle einrichten.</p></div>
+      <p class="small muted" style="margin:6px 0 0">Tippe einen Verkäufer an, um einen Flugplan zu machen.</p></div>
     <div class="section"><h3>Verkaufen an · bester Preis zuerst</h3><div class="box rows">${buyerRows || '<div class="empty">Gerade kauft niemand diese Ware.</div>'}</div></div>`, { back: !!p.back });
 }
 
@@ -2024,7 +1963,7 @@ export function modalHtml(state: GameState, ui: UIState): string {
     case 'import': return modalShell('Text einfügen', `<p class="lead">Füge hier den Text eines gesicherten Spielstands ein. Er kommt als eigenes Spiel dazu, nichts wird ersetzt.</p><textarea id="importText" placeholder="{&quot;format&quot;:&quot;x4-sektorbau-sicherung&quot;, …}"></textarea>${m.error ? `<p class="small neg">${esc(m.error)}</p>` : ''}`, `<button class="btn" ${act('modal-close')}>Abbrechen</button><button class="btn primary" ${act('import-do')}>Laden</button>`);
     case 'home': {
       const s = state.ships.find((x) => x.id === m.ship);
-      return modalShell('Heimatstation wählen', `<div class="box rows"><div class="row tap" ${act('set-home', { id: m.ship, st: '' })}>${icon('fleet', 20)}<div class="grow"><div class="title">Keiner Station (frei)</div><div class="sub wrap">Sektorbefehle, Handelsrouten und Einzelaufträge</div></div>${s && !s.home ? icon('check', 20, 'pos') : ''}</div>${state.stations.map((st) => `<div class="row tap" ${act('set-home', { id: m.ship, st: st.id })}>${icon('station', 20)}<div class="grow"><div class="title">${esc(st.name)}</div><div class="sub">${esc(sector(st.sector).name)}</div></div>${s?.home === st.id ? icon('check', 20, 'pos') : ''}</div>`).join('')}</div>`, `<button class="btn" ${act('modal-close')}>Abbrechen</button>`);
+      return modalShell('Heimatstation wählen', `<div class="box rows"><div class="row tap" ${act('set-home', { id: m.ship, st: '' })}>${icon('fleet', 20)}<div class="grow"><div class="title">Keiner Station (frei)</div><div class="sub wrap">Fliegt nur nach deinem Flugplan</div></div>${s && !s.home ? icon('check', 20, 'pos') : ''}</div>${state.stations.map((st) => `<div class="row tap" ${act('set-home', { id: m.ship, st: st.id })}>${icon('station', 20)}<div class="grow"><div class="title">${esc(st.name)}</div><div class="sub">${esc(sector(st.sector).name)}</div></div>${s?.home === st.id ? icon('check', 20, 'pos') : ''}</div>`).join('')}</div>`, `<button class="btn" ${act('modal-close')}>Abbrechen</button>`);
     }
     case 'vendor': return vendorModal(state, ui, m);
     case 'storage': return storageModal(state, m.station, m.ware, !!m.back);
@@ -2038,12 +1977,6 @@ export function modalHtml(state: GameState, ui: UIState): string {
     case 'planDiagram': return diagramEditor(state, ui);
     case 'planBuild': return modalShell('Plan in Station bauen', buildModal(state, computePlan(ui.plan)), `<button class="btn" ${act('modal-close')}>Abbrechen</button>`, 'Stationsplaner');
     case 'courier': return deliveryModal(state, m);
-    case 'trade':
-    case 'holdSell': {
-      const v = m.type === 'trade' ? tradeModalHtml(state, m) : holdSellModalHtml(state, m);
-      if (!v) return modalShell('Laderaum verkaufen', '<div class="box empty">Der Laderaum ist leer.</div>', `<button class="btn" ${act('modal-close')}>Schließen</button>`);
-      return `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(v.title)}"><div class="sheet-head"><h1><span class="eyebrow">${esc(v.eyebrow)}</span>${esc(v.title)}</h1><button class="icon-btn" ${act('modal-close')} aria-label="Schließen">${icon('close', 22)}</button></div><div class="sheet-body">${v.body}</div><div class="modal-foot">${v.foot}</div></div>`;
-    }
     case 'autoWares': {
       const sh = state.ships.find((x) => x.id === m.ship);
       if (!sh) return '';
@@ -2064,11 +1997,6 @@ export function modalHtml(state: GameState, ui: UIState): string {
       const p = marketInfo(m.key);
       const rows = ships.map((x) => `<div class="row tap" ${act('explore', { k: m.key, sh: x.id })}>${icon('trader', 20)}<div class="grow"><div class="title">${esc(x.name)}</div><div class="sub wrap">${esc(x.status)}</div></div>${icon('chev', 20, 'chev')}</div>`).join('');
       return modalShell('Station erfassen', `<p class="small muted" style="margin-top:0">Das Schiff fliegt zu <b>${esc(p.name)}</b> (${esc(SECTOR_MAP[p.sector].name)}), dockt an und erfasst Preise und Bestände. Unterwegs erfasst es auch Stationen, an denen es vorbeifliegt.</p>${ships.length ? `<div class="box rows">${rows}</div>` : '<div class="box empty">Dafür brauchst du einen Transporter.</div>'}`, `<button class="btn" ${act('modal-close')}>Abbrechen</button>`);
-    }
-    case 'courierShip': {
-      const v = deliveryModalHtml(state, m);
-      if (!v) return modalShell('Lieferauftrag', '<div class="box empty">Der Auftrag ist nicht mehr verfügbar.</div>', `<button class="btn" ${act('modal-close')}>Schließen</button>`);
-      return `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(v.title)}"><div class="sheet-head"><h1><span class="eyebrow">${esc(v.eyebrow)}</span>${esc(v.title)}</h1><button class="icon-btn" ${act('modal-close')} aria-label="Schließen">${icon('close', 22)}</button></div><div class="sheet-body">${v.body}</div><div class="modal-foot">${v.foot}</div></div>`;
     }
   }
 }

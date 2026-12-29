@@ -78,7 +78,7 @@ function extraButton(state: GameState, l: LogLink | undefined): string {
   }
   if (l?.kind === 'contract') {
     const c = state.contracts.find((x) => x.id === l.id);
-    if (c?.status === 'offer' && c.size) return `<button class="linkish" ${act('courier-ship-modal', { id: c.id })}>Annehmen …</button>`;
+    if (c?.status === 'offer' && c.size) return `<button class="linkish" ${act('fp-auf', { auftrag: c.id })}>Annehmen …</button>`;
   }
   return '';
 }

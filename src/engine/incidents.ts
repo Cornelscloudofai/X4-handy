@@ -8,6 +8,7 @@
 // Aufgaben an Stationen: In jedem bekannten Sektor bieten zwei Stationen je eine Aufgabe an (alle 3 h neu).
 // Lohn: Credits, Modteile (in der Oberfläche) und etwas Ruf – Ruf aber nur bis Stufe 3 und höchstens 0,5 je Fraktion
 // und Spieltag. Das hilft beim Einstieg in einen neuen Sektor, ersetzt aber nicht Handel und Aufträge.
+import { offen } from './guide';
 import { NPC_STATIONS, SECTOR_MAP } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
 import { MODULE_MAP } from '../data/modules';
@@ -75,6 +76,8 @@ export const INCIDENT_GAP: [number, number] = [50 * 60, 80 * 60];
 export const MAX_OPEN = 2;
 /** Erst ab diesem Kapitel (Index, 0 = erstes) – die Einführung bleibt ungestört */
 export const INCIDENT_CHAPTER = 4;
+/** Am Anfang bleibt es ruhig: bis Kapitel 5, im geführten Anfang bis zur ersten eigenen Halle */
+export const nochRuhe = (state: GameState): boolean => (state.guide ? !offen(state, 'vorfaelle') : (state.story?.index ?? 99) < INCIDENT_CHAPTER);
 export const DEADLINE: Record<IncidentKind, number> = { raid: 20 * 60, fault: 90 * 60, vein: 30 * 60, tide: 30 * 60, freight: 30 * 60, rush: 20 * 60, dock: 15 * 60 };
 /** Überfall: verlorener Anteil der Ladung ohne Eingreifen bzw. je Sterne (0–3) beim Selbstspielen */
 export const RAID_AUTO_LOSS = 0.15;
@@ -127,7 +130,7 @@ export function stepIncidents(state: GameState): void {
   for (const inc of [...s.open]) if (state.time >= inc.expires) autoResolve(state, inc);
   if (state.time < s.next) return;
   // Die geführte Einführung bleibt ungestört: Vorfälle erst ab Kapitel 5
-  if ((state.story?.index ?? 99) < INCIDENT_CHAPTER) { s.next = state.time + 10 * 60; return; }
+  if (nochRuhe(state)) { s.next = state.time + 10 * 60; return; }
   s.n++;
   const r = (k: number) => hash(s.n * 7 + k, state.seed ^ 0x51ed);
   s.next = state.time + INCIDENT_GAP[0] + (INCIDENT_GAP[1] - INCIDENT_GAP[0]) * r(1);

@@ -46,7 +46,7 @@ input, select, textarea { font: inherit; color: var(--text); }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 /* HUD-Größe: die Oberfläche über der Karte wird gezoomt; Sicherheitsränder und Bildschirmanteile (vh/vw) rechnen
    darin auf echte Bildschirmmaße zurück, damit Kerbe und Fensterhöhen beim Vergrößern nicht mitwachsen */
-#hud, #bottom, #panel, #modal, #toasts, #banner, #cmd, .coach-bubble, .fb-layer, .peil, .full-text, .mg-top, .mg-sub, .mg-layer, .mg-loading {
+#hud, #bottom, #panel, #modal, #toasts, #banner, #cmd, #flugplan, #schilder, #funk, .coach-bubble, .fb-layer, .peil, .full-text, .mg-top, .mg-sub, .mg-layer, .mg-loading {
   zoom: var(--hud);
   --safe-top: calc(env(safe-area-inset-top, 0px) / var(--hud));
   --safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--hud));
@@ -2174,7 +2174,7 @@ button.crumb svg { margin-left: 6px; opacity: 0.8; flex: none; }
 .lo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); }
 
 /* Kinoansicht: alle Anzeigen aus, schmale Balken, Bildunterschrift, Sprung-Übergang, Bedienleiste auf Antippen */
-body.cine-on #hud, body.cine-on #bottom, body.cine-on #panel, body.cine-on #toasts, body.cine-on #banner, body.cine-on #cmd,
+body.cine-on #hud, body.cine-on #bottom, body.cine-on #panel, body.cine-on #toasts, body.cine-on #banner, body.cine-on #cmd, body.cine-on #flugplan, body.cine-on #schilder, body.cine-on #funk,
 body.cine-on .coach-bubble, body.cine-on .fb-layer, body.cine-on .peil { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.6s; }
 #cine { position: fixed; inset: 0; z-index: 60; display: none; pointer-events: auto; -webkit-tap-highlight-color: transparent;
   box-shadow: inset 0 0 18vmin rgba(0, 0, 0, 0.55); }
@@ -2569,7 +2569,7 @@ body.cine-on .cine-bar { transform: none; }
 
 /* Szenen: Kamerafahrt auf der echten Karte, Bauzeichnung, Funkbild, Folgen einer Wahl */
 #scene.map { background: none; }
-body.sc-map :is(#hud, #bottom, #panel, #toasts, #banner, #cmd, .coach-bubble, .fb-layer) { opacity: 0 !important; pointer-events: none !important; }
+body.sc-map :is(#hud, #bottom, #panel, #toasts, #banner, #cmd, #flugplan, #schilder, #funk, .coach-bubble, .fb-layer) { opacity: 0 !important; pointer-events: none !important; }
 .sc-bars::before, .sc-bars::after { content: ""; position: absolute; left: 0; right: 0; height: 7vh; background: #000; animation: sc-bar 0.8s ease both; }
 .sc-bars::before { top: 0; --o: -100%; } .sc-bars::after { bottom: 0; --o: 100%; }
 @keyframes sc-bar { from { transform: translateY(var(--o)); } }

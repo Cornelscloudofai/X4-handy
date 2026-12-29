@@ -460,7 +460,7 @@ export class SectorRenderer {
     // Versorgungslinien und Flugrouten
     // Kartenebenen: Warenflüsse und Handelsrouten einzeln schaltbar
     if (ui.flows && !ui.cine) this.drawFlows(ctx, state, ui, cam, now, motion);
-    if (ui.routes && !ui.cine) this.drawTradeRoutes(ctx, state, ui, cam, now);
+    if (ui.routes && !ui.cine && !ui.fp) this.drawTradeRoutes(ctx, state, ui, cam, now);
 
     // Stationen
     for (const st of state.stations) {
@@ -714,7 +714,8 @@ export class SectorRenderer {
     // Effekte (Funken, Splitter, Gas)
     this.fx.draw(ctx, cam, sec.id, s);
 
-    if (!ui.cine) this.flushLabels(ctx, rel, ui.labelDensity);
+    // Bei offenem Flugplan stehen die Namen auf den Schildern
+    if (!ui.cine && !ui.fp) this.flushLabels(ctx, rel, ui.labelDensity);
 
     // Schwebende Texte (Verkäufe)
     // Ein- und Ausgaben folgen dem Regler „Beschriftung“ – herausgezoomt standardmäßig ausgeblendet

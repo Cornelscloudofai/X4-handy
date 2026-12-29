@@ -410,6 +410,9 @@ export interface Ship {
   repair?: boolean;
   trips: number;
   earned: number;
+  /** Gewinn der letzten Fahrten (höchstens 12, neueste zuletzt) und Einkaufspreis der Ladung an Bord */
+  fahrten?: number[];
+  einkauf?: number;
 }
 
 export interface NpcShip {
@@ -449,6 +452,8 @@ export interface NpcEco {
   t: Record<string, number>;
   /** gleitende Auslastung je Ware (0..1) */
   util: Record<string, number>;
+  /** hergestellte Stück je Ware seit Spielbeginn */
+  made?: Record<string, number>;
   /** letzte Ausbauprüfung (Spielzeit) */
   grown: number;
   /** angesparte Mengen für eigene Frachter: Vorprodukte herbei, Produkte zum Handelsposten */
@@ -527,8 +532,8 @@ export interface Opportunity {
   until: number;
 }
 
-/** Spielstart: Bergbau mit Tuatara (Mineral) oder Handel mit Tuatara – beide S */
-export type StartKind = 'mining' | 'trading';
+/** Spielstart: Bergbau mit Tuatara (Mineral), Handel mit Tuatara – beide S – oder der geführte Anfang mit Vesh („zhin“) */
+export type StartKind = 'mining' | 'trading' | 'zhin';
 
 export interface GameState {
   version: number;
@@ -582,7 +587,9 @@ export interface GameState {
   /** Einstieg: geführte erste Schritte (gesehene Hinweise, ausgeblendet) */
   /** coachOff: Kapitelführung aus; userOff: vom Spieler ausgeblendet (dann auch keine Tipps) */
   help?: { coachOff?: boolean; userOff?: boolean; seen?: string[] };
-  totals: { produced: Record<string, number>; sold: number; bought: number; mined: Record<string, number>; delivered: number; shipsBuilt?: number; shipsSold?: number; shipsBuiltL?: number; buildOwn?: Record<string, number>; couriers?: number };
+  /** Geführter Anfang: welche Bereiche schon offen sind und welche Gespräche liefen. Fehlt das Feld, ist alles offen */
+  guide?: { open: string[]; gehoert: string[]; /** Merker der Aufgaben (z. B. höchster Gewinn je Fahrt) */ werte?: Record<string, number> };
+  totals: { produced: Record<string, number>; sold: number; bought: number; mined: Record<string, number>; delivered: number; shipsBuilt?: number; shipsSold?: number; shipsBuiltL?: number; buildOwn?: Record<string, number>; couriers?: number; /** Von eigenen Schiffen an Märkte verkaufte Stück je „Markt:Ware“ */ lieferung?: Record<string, number>; /** Zahl der verkauften Ladungen eigener Schiffe und was dabei zusammen übrig blieb */ fahrten?: number; gewinn?: number };
   log: LogEntry[];
   /** Verlaufsdaten der letzten 24 Spielstunden */
   history?: HistoryData;

@@ -82,7 +82,7 @@ export const STORY: StoryMission[] = [
     about: 'Transporter verbinden deine Stationen mit den Märkten. Sie verkaufen Überschüsse, kaufen fehlende Eingangswaren und liefern Aufträge aus – immer für ihre Heimatstation.',
     story: 'Dein Lager ist zu vier Fünfteln voll, die NPC-Händler kommen zweimal am Tag vorbei. Mit einem eigenen Transporter bestimmst du selbst, wann und wohin verkauft wird.',
     goal: 'Besitze einen Transporter',
-    hint: 'Transporter im Autohandel verkaufen Überschüsse am Handelsposten und kaufen fehlende Waren ein.',
+    hint: 'Ein Transporter, der für deine Station arbeitet, verkauft, was übrig ist, und kauft ein, was fehlt.',
     progress: (s) => ({ cur: countShips(s, 'trader'), target: 1 }),
     reward: { credits: 500_000, rep: { frf: 1 } },
   },
@@ -371,10 +371,95 @@ export const STORY: StoryMission[] = [
   },
 ];
 
+/** Verkaufte Ladungen seit Beginn des Kapitels */
+const fahrtenSince = (s: GameState) => (s.totals.fahrten ?? 0) - (s.story.base.fahrten ?? 0);
 const soldSince = (s: GameState) => s.totals.sold - (s.story.base.sold ?? 0);
 
 /** Einstiegskapitel je Spielstart – danach geht es mit der gemeinsamen Kampagne weiter */
 export const INTRO: Record<StartKind, StoryMission[]> = {
+  // Geführter Anfang mit Vesh und Nim: Die Gespräche und Handgriffe dazu stehen in src/data/fuehrung.ts
+  zhin: [
+    {
+      id: 'z-erste',
+      title: 'Zellen fürs Siliziumwerk',
+      about: 'Beim Handelsposten liegen mehr Energiezellen, als jemand braucht. Darum sind sie dort billig. Beim Siliziumwerk sind sie fast aufgebraucht, darum zahlt es viel. Vom Unterschied lebst du.',
+      story: 'Dem Siliziumwerk gehen die Energiezellen aus, und beim Handelsposten stapeln sie sich. Der Werksfrachter steht seit dem Angriff bei Sae in der Werft. Vesh meint, das wäre etwas für die Tuatara.',
+      goal: 'Bring eine Ladung Energiezellen zu jemandem, der sie braucht',
+      hint: 'Tippe deine Tuatara an. Im Flugplan wählst du die Ware, dann auf der Karte, wo du einkaufst und wo du verkaufst.',
+      progress: (s) => ({ cur: Math.min(1, fahrtenSince(s)), target: 1 }),
+      reward: { credits: 5_000 },
+    },
+    {
+      id: 'z-immer',
+      title: 'Gleich noch mal',
+      about: 'Mit „immer wieder“ fliegt ein Schiff seine Strecke von selbst. Bleibt zu wenig übrig, macht es Pause, bis sich die Preise erholt haben.',
+      story: 'Eine Ladung reicht dem Siliziumwerk nicht lange. Wenn die Tuatara von allein hin und her fliegt, hast du den Kopf für anderes frei.',
+      goal: 'Lass die Tuatara zwei Ladungen von selbst fliegen',
+      hint: 'Öffne den Flugplan der Tuatara und tippe auf das Wort „einmal“. Dann steht dort „immer wieder“.',
+      progress: (s) => ({ cur: s.ships.some((x) => x.route) ? Math.min(2, fahrtenSince(s)) : 0, target: 2 }),
+      reward: { credits: 5_000 },
+    },
+    {
+      id: 'z-zwei',
+      title: 'Die zweite Tuatara',
+      about: 'Teuer heißt nicht, dass viel übrig bleibt. Es zählt, wie viel zwischen Einkauf und Verkauf liegt und wie viele Stück dein Geld und der Laderaum hergeben.',
+      story: 'Sae hat in der Werft eine zweite Tuatara wieder flott bekommen. Der Sitz quietscht, aber sie fliegt.',
+      goal: 'Verdiene auch mit dem zweiten Schiff Geld',
+      hint: 'In der Flotte steht das neue Schiff ganz oben. Nimm für den Flugplan eine andere Ware als beim ersten.',
+      progress: (s) => ({ cur: Math.min(2, s.ships.filter((x) => x.fahrten?.length).length), target: 2 }),
+      reward: { credits: 5_000 },
+    },
+    {
+      id: 'z-voll',
+      title: 'Das Lager wird voll',
+      about: 'Jede Lieferung füllt das Lager des Käufers, und sein Preis sinkt. Jeder Einkauf leert das Lager des Verkäufers, und dort wird es teurer. Lässt du beide eine Weile in Ruhe, erholen sich die Preise wieder.',
+      story: 'Die ersten Fahrten haben gut gezahlt. Jetzt bleibt jedes Mal weniger übrig, obwohl die Tuatara genau dasselbe tut wie vorher.',
+      goal: 'Trag bei einem Schiff einen zweiten Käufer ein',
+      hint: 'Öffne den Flugplan der Tuatara mit den Energiezellen und tippe auf der Karte eine zweite Station mit gelbem Schild an.',
+      progress: (s) => ({ cur: s.ships.some((x) => x.route?.alt?.length) ? 1 : 0, target: 1 }),
+      reward: { credits: 10_000, rep: { frf: 1 } },
+    },
+    {
+      id: 'z-huette',
+      title: 'Die Hütte steht',
+      about: 'Die Metallhütte schmilzt Erz mit Energiezellen zu Veredelten Metallen. Zusammen mit Graphen werden daraus Hüllenteile. Fehlt nur eins davon, steht alles still.',
+      story: 'In der Metallhütte sind die Lichter aus. Erz liegt genug auf dem Hof, trotzdem kommt kein einziges Hüllenteil mehr heraus. Und Sae braucht welche.',
+      goal: 'Bring die Metallhütte dazu, wieder 200 Hüllenteile herzustellen',
+      hint: 'Unter „Handel“ steht bei der Metallhütte, was ihr fehlt (gelb umrandet). Tippe es an und bring es ihr.',
+      progress: (s) => ({ cur: Math.min(200, (s.npcEco?.['zhin-huette']?.made?.hullparts ?? 0) - (s.story.base['huette:hullparts'] ?? 0)), target: 200 }),
+      reward: { credits: 15_000, rep: { frf: 1 } },
+    },
+    {
+      id: 'z-auftrag',
+      title: 'Jemand wartet',
+      about: 'Ein Lieferauftrag zahlt mehr als der normale Verkauf, weil es eilt. Dafür steht fest, wohin die Ware geht und bis wann. Wo du einkaufst, entscheidest du.',
+      story: 'In der Werft liegt ein Schiff ohne Heckplatten auf dem Dock. Sae hat keine Hüllenteile mehr und zahlt dir einen festen Preis, wenn du schnell bist.',
+      goal: 'Erfülle Saes Lieferauftrag',
+      hint: 'Unter „Aufträge“ öffnet „Flugplan“ die Lieferung. Das Ziel ist schon eingetragen, du wählst den Verkäufer.',
+      progress: (s) => ({ cur: Math.min(1, (s.totals.couriers ?? 0) - (s.story.base.couriers ?? 0)), target: 1 }),
+      reward: { credits: 15_000, rep: { frf: 1 } },
+    },
+    {
+      id: 'z-allein',
+      title: 'Zwei Tage allein',
+      about: 'Preise steigen, wo etwas fehlt, und fallen, wo zu viel liegt. Wer alle Waren im Blick hat, findet fast immer jemanden, der gerade etwas braucht.',
+      story: 'Zwei Tage lang ist niemand da, den ihr fragen könnt. Nim hat eine Strichliste angefangen, damit hinterher auch jeder glaubt, was ihr verdient habt.',
+      goal: 'Verdiene 100.000 Cr mit deinen Fahrten',
+      hint: 'Unter „Handel“ steht oben, was sich gerade lohnt. Macht ein Schiff Pause, gib ihm eine andere Ware.',
+      progress: (s) => ({ cur: Math.max(0, Math.floor((s.totals.gewinn ?? 0) - (s.story.base.gewinn ?? 0))), target: 100_000 }),
+      reward: { credits: 20_000 },
+    },
+    {
+      id: 'z-drittes',
+      title: 'Das dritte Schiff',
+      about: 'Ein Miner holt Rohstoffe aus dem Feld, da kostet der Einkauf nichts. Ein Transporter ist beweglicher und kann jede Ware fliegen.',
+      story: 'Zwei Schiffe kommen nicht mehr überall hin, wo etwas fehlt. Sae hätte noch Platz auf dem Dock, um dir ein drittes fertig zu machen.',
+      goal: 'Besitze drei Schiffe',
+      hint: 'Flotte → „Schiff kaufen“. Danach braucht das neue Schiff noch einen Flugplan.',
+      progress: (s) => ({ cur: s.ships.length, target: 3 }),
+      reward: { credits: 30_000, rep: { frf: 1 } },
+    },
+  ],
   mining: [
     {
       id: 'm-first',
@@ -414,17 +499,17 @@ export const INTRO: Record<StartKind, StoryMission[]> = {
       about: 'Lieferaufträge entstehen dort, wo eine Station dringend Ware braucht: Ihr Lager ist fast leer, sie zahlt 30–50 % über ihrem ohnehin hohen Preis. Wo du einkaufst, entscheidest du – wer günstig kauft, verdient doppelt.',
       story: 'Am Handelsposten hängen Lieferaufträge, die keiner annimmt – zu klein für die großen Frachter. Für zwei Tuatara genau richtig.',
       goal: 'Erfülle einen Lieferauftrag',
-      hint: 'Unter „Aufträge“ einen Lieferauftrag ansehen, Einkaufsort und Transporter wählen, losschicken. Der Lohn kommt mit der Lieferung.',
+      hint: 'Unter „Aufträge“ bei einem Lieferauftrag auf „Flugplan“ tippen, Verkäufer wählen, losfliegen. Der Lohn kommt mit der Lieferung.',
       progress: (s) => ({ cur: (s.totals.couriers ?? 0) - (s.story.base.couriers ?? 0), target: 1 }),
       reward: { credits: 15_000, rep: { frf: 1 } },
     },
     {
       id: 't-trade',
       title: 'Händlerblut',
-      about: 'Im Autohandel sucht der Transporter selbst das beste Geschäft. Mit einer festen Route fliegt er immer dieselbe Strecke – wenig Arbeit, verlässlicher Gewinn.',
+      about: 'Mit „immer wieder“ im Flugplan fliegt ein Schiff dieselbe Strecke von selbst. Trag mehrere Käufer ein, dann nimmt es jedes Mal den, der gerade am besten zahlt.',
       story: 'Energiezellen bringen in Tharka\'s Cascade deutlich mehr als in Zhin, wo sie im Überfluss produziert werden. Solche Unterschiede gibt es bei vielen Waren; man muss sie nur kennen.',
       goal: 'Verkaufe Waren für 400.000 Cr',
-      hint: 'Lass den Transporter im Autohandel laufen oder lege unter Flotte eine feste Route an. Lieferaufträge zahlen meist am besten.',
+      hint: 'Unter „Handel“ steht, was sich gerade lohnt. Lieferaufträge zahlen meist am besten.',
       progress: (s) => ({ cur: Math.floor(soldSince(s)), target: 400_000 }),
       reward: { credits: 25_000, rep: { frf: 1 } },
     },
@@ -462,7 +547,7 @@ export function startMission(state: GameState): void {
   if (!m) return;
   state.story.claimed = false;
   state.story.startedAt = state.time;
-  state.story.base = { ...state.totals.produced, 'buildOwn:claytronics': state.totals.buildOwn?.claytronics ?? 0, 'shipsSold': state.totals.shipsSold ?? 0, sold: state.totals.sold, couriers: state.totals.couriers ?? 0 };
+  state.story.base = { ...state.totals.produced, 'buildOwn:claytronics': state.totals.buildOwn?.claytronics ?? 0, 'shipsSold': state.totals.shipsSold ?? 0, fahrten: state.totals.fahrten ?? 0, gewinn: state.totals.gewinn ?? 0, 'huette:hullparts': state.npcEco?.['zhin-huette']?.made?.hullparts ?? 0, sold: state.totals.sold, couriers: state.totals.couriers ?? 0 };
   state.story.id = m.id;
   state.story.contractFloor = state.nextId;
   if (m.delivery) {

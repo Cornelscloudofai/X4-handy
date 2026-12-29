@@ -1,8 +1,6 @@
 import { defaultPlan, type PlanSettings } from '../engine/planner';
 import type { SellModal } from './sellView';
 import type { BuyModal } from './buyView';
-import type { DeliveryModal } from './deliveryView';
-import type { HoldSellModal, TradeModal } from './tradeView';
 import type { ChartSpec } from './charts';
 import type { LedgerFilter, NewsFilter } from './newsView';
 
@@ -46,7 +44,6 @@ export type Modal =
   | { type: 'import'; error?: string }
   | { type: 'home'; ship: string }
   | { type: 'courier'; contract: number; station?: string }
-  | DeliveryModal
   | { type: 'planPick'; group: string; back?: boolean }
   | { type: 'vendor'; sector: string; npc?: string; vendor?: string }
   | { type: 'storage'; station: string; ware: string; back?: Modal }
@@ -54,11 +51,9 @@ export type Modal =
   | { type: 'planBuild' }
   | { type: 'planDiagram' }
   | SellModal
-  | TradeModal
   | { type: 'explore'; key: string }
   | { type: 'survey'; field: string }
   | { type: 'autoWares'; ship: string }
-  | HoldSellModal
   | BuyModal;
 
 export interface UIState {
@@ -110,6 +105,9 @@ export interface UIState {
   bgMode: 'image' | 'procedural';
   /** Stil der Warensymbole: leuchtend (gefüllt) oder Linie */
   iconStyle: 'glow' | 'line';
+  /** Offener Flugplan (flugplan.ts) und zuletzt gewähltes „immer wieder“/„einmal“ */
+  fp?: import('./flugplan').FlugplanUI | null;
+  fpOft?: boolean;
   panel: Panel | null;
   modal: Modal | null;
   paused: boolean;

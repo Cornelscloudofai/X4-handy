@@ -57,14 +57,15 @@ export const HELP: HelpTopic[] = [
     ].join(''),
   },
   {
-    id: 'trade', title: 'Transporter und Lieferreihenfolge', icon: 'trader', short: 'Autohandel, Prioritäten, feste Routen',
+    id: 'trade', title: 'Flugplan und Transporter', icon: 'trader', short: 'Waren fliegen, Lieferreihenfolge',
     body: [
-      p('Jeder Transporter gehört zu einer <b>Heimatstation</b>. Im Autohandel ist sie immer einer der beiden Handelspartner: Er verkauft ihre Überschüsse oder bringt ihr, was fehlt – nie Handel zwischen zwei fremden Stationen.'),
+      p('Mit dem <b>Flugplan</b> sagst du einem Schiff in einem Satz, was es tun soll: Welche Ware, von wo, wohin, einmal oder immer wieder. Tippe dafür das Schiff auf der Karte an oder öffne es in der Flotte. Auf der Karte stehen dann an den Stationen Schilder mit den Preisen. Grün heißt: Dort wird eingekauft. Gelb heißt: Dort wird verkauft.'),
+      p('Bei „immer wieder“ kannst du bis zu drei Käufer eintragen. Das Schiff fliegt dann jedes Mal zu dem, der gerade am meisten zahlt. Bleibt zu wenig Gewinn übrig, macht es Pause.'),
+      p('Ein Transporter kann auch <b>für eine deiner Stationen arbeiten</b>. Dann holt er, was ihr fehlt, und verkauft, was sie übrig hat.'),
       ul([
         '<b>Lieferreihenfolge:</b> Je Station legst du fest, welche eigenen Stationen Überschüsse zuerst bekommen (Prio 1, 2, …). Nimmt eine Station weniger als eine halbe Ladung ab, geht es eine Stufe tiefer; zuletzt wird zum besten Preis verkauft.',
         '<b>NPC-Händler zurückhalten:</b> Optional kaufen NPC-Händler eine Ware erst, wenn die Stationen der Reihenfolge versorgt sind.',
         '<b>Baulager zuerst:</b> Lieferungen fürs Baulager haben Vorrang, auch kleine Restmengen.',
-        '<b>Feste Route:</b> Statt Autohandel kann ein Transporter dauerhaft zwischen zwei Punkten pendeln.',
       ]),
     ].join(''),
   },
@@ -149,11 +150,11 @@ export const HELP: HelpTopic[] = [
     id: 'ships', title: 'Freie Schiffe und Sektorhandel', icon: 'trader', short: 'Stationshändler, freie Händler und Miner',
     body: [
       ul([
-        '<b>Stationshändler:</b> Einer Station zugeordnete Transporter kaufen, was sie braucht, und verkaufen ihre Überschüsse – Reichweite nach Pilotenrang (ab drei Sternen auch Nachbarsektoren).',
-        '<b>Freie Transporter:</b> Ohne Station. Sektorhandel mit einer Ware in einem Sektor: beim günstigsten bekannten Verkäufer kaufen, an den Bestbietenden verkaufen. Angenommene Lieferaufträge erledigen sie zuerst.',
-        '<b>Eine Ware je Schiff:</b> Für eine zweite Ware brauchst du ein zweites Schiff – oder du änderst den Befehl selbst. Feste Routen und Einzelbefehle gehen jederzeit zusätzlich.',
+        '<b>Transporter mit Station:</b> Sie kaufen, was sie braucht, und verkaufen ihre Überschüsse – Reichweite nach Pilotenrang (ab drei Sternen auch Nachbarsektoren).',
+        '<b>Transporter ohne Station:</b> Sie fliegen nach deinem Flugplan. Unter „Weitere Möglichkeiten“ kannst du sie mit einer Ware auch selbst den besten Käufer im Sektor suchen lassen. Angenommene Lieferaufträge erledigen sie dann zuerst.',
+        '<b>Eine Ware je Schiff:</b> Für eine zweite Ware brauchst du ein zweites Schiff, oder du änderst den Flugplan. Einmalige Fahrten gehen jederzeit dazwischen.',
         '<b>Mindestgewinn:</b> Automatische Fahrten müssen sich lohnen – S 500 Cr, M 2.000 Cr, L 5.000 Cr je Fahrt.',
-        '<b>Freie Miner:</b> Sektorbefehl für einen Rohstoff; verkauft wird an den Bestbietenden oder einen fest eingestellten Abnehmer.',
+        '<b>Miner ohne Station:</b> Im Flugplan wählst du das Feld und wer den Rohstoff bekommt. Ohne Angabe geht er an den, der am meisten zahlt.',
       ]),
     ].join(''),
   },

@@ -8,13 +8,14 @@ import { WARES } from '../data/wares';
 import { BUILD_STORAGE_COST, addBuildStore, defaultTradeRule, hasDockFor, moveBuildStock } from './economy';
 import { spawnCourier } from './npc';
 import { courierTrip, expectedCargo, sameEnds } from './fleet';
-import { knownSectors, sellableStock, stationById } from './logistics';
+import { knownSectors, marketKey, sellableStock, stationById } from './logistics';
 import { VENDOR_MAP, vendorPlace, vendorsFor, type Vendor } from '../data/vendors';
 import { newModule, newShip, newStation } from './state';
 import type { FactionId, GameState, RouteOrder, Ship, Station, TradeEndpoint, TradeJob, TradeRule } from './types';
 import { log } from './util';
 import { acceptContract, isDelivery } from './contracts';
 import { canMine } from './mineRights';
+import { activeOpportunity } from './trading';
 import { book } from './ledger';
 
 export interface Result { ok: boolean; msg: string }
@@ -246,7 +247,7 @@ export function setShipHome(state: GameState, shipId: string, homeId: string): R
     s.survey = undefined;
     if (s.mode === 'auto') s.sectorOrder = undefined;
     if (!s.cargo) { s.phase = 'idle'; s.path = []; }
-    return ok(`${s.name} ist jetzt frei – gib ihm einen Sektorbefehl oder eine Route.`);
+    return ok(`${s.name} ist jetzt frei – mach ihm einen Flugplan.`);
   }
   const home = stationById(state, homeId);
   if (!home) return fail('Nicht gefunden.');
@@ -476,6 +477,82 @@ export function setTradeRoute(state: GameState, shipId: string, route: RouteOrde
   return ok(`${s.name} fliegt jetzt die Handelsroute${route.minMargin != null ? ` (${route.onLow === 'end' ? 'endet' : 'pausiert'} unter ${Math.round(route.minMargin * 100)} % Gewinn)` : ''}.`);
 }
 
+/** Was auf dem Flugplan eines Transporters steht (siehe ui/flugplan.ts) */
+export interface Flugplan {
+  ware: string;
+  /** Einkaufsort; null nur bei Ware, die schon im Laderaum liegt */
+  von: TradeEndpoint | null;
+  /** Bis zu drei Abnehmer – verkauft wird an den, der gerade am besten zahlt */
+  nach: TradeEndpoint[];
+  oft: boolean;
+  /** Mindestgewinn in Prozent, darunter wartet das Schiff oder hört auf */
+  pct: number;
+  low: 'pause' | 'end';
+  menge?: number;
+  auftrag?: number;
+  ladung?: boolean;
+}
+
+/**
+ * Flugplan übernehmen: einmalige Fahrt, dieselbe Fahrt immer wieder, Lieferauftrag oder Ladung an Bord verkaufen.
+ * Der neue Plan ersetzt den alten; eine schon beladene Fahrt wird noch zu Ende geflogen, eine leere bricht das Schiff ab.
+ * Ein Lieferauftrag und die Ladung an Bord schieben sich nur dazwischen.
+ */
+export function setFlugplan(state: GameState, shipId: string, p: Flugplan): Result {
+  const s = state.ships.find((x) => x.id === shipId);
+  if (!s) return fail('Schiff nicht gefunden.');
+  const cls = SHIP_MAP[s.cls];
+  if (cls.role !== 'trader') return fail('Nur Transporter bringen Waren von einem Ort zum anderen.');
+  if (p.ladung) return p.nach[0] ? holdSellOrder(state, shipId, p.nach[0]) : fail('Wohin soll die Ladung?');
+  if (!WARES[p.ware] || WARES[p.ware].storage !== cls.storage) return fail('Diese Ware passt nicht in den Frachtraum.');
+  if (!p.von || !p.nach.length) return fail('Es fehlt noch, woher und wohin.');
+  if (p.auftrag != null) return courierOrder(state, shipId, p.auftrag, p.von);
+  for (const ep of [p.von, ...p.nach]) {
+    if (ep.kind !== 'station') continue;
+    const st = stationById(state, ep.id);
+    if (!st || !hasDockFor(st, cls.size)) return fail('Die Station hat kein passendes Dock.');
+  }
+  const [to, ...alt] = p.nach;
+  if (sameEnds({ from: p.von, to, ware: p.ware })) return fail('Start und Ziel sind derselbe Ort.');
+  // Noch leer unterwegs nach dem alten Plan: abbrechen und gleich den neuen fliegen
+  if (s.job && s.job.stage === 'pickup' && !s.cargo) { s.job = null; s.phase = 'idle'; s.path = []; }
+  s.sectorOrder = undefined;
+  if (p.oft) {
+    const r = setTradeRoute(state, shipId, { ware: p.ware, from: p.von, to, alt: alt.length ? alt : undefined, minMargin: p.pct / 100, onLow: p.low });
+    if (!s.job && !s.cargo) { s.phase = 'idle'; s.path = []; }
+    return r;
+  }
+  s.mode = 'auto';
+  s.route = null;
+  const n = Math.floor(Math.min(p.menge ?? Infinity, cls.capacity / WARES[p.ware].volume));
+  if (n < 1) return fail('Keine Menge gewählt.');
+  const busy = enqueue(s, { ware: p.ware, amount: n, from: p.von, to, stage: 'pickup', manual: true, opp: p.von.kind === 'market' ? activeOpportunity(state, marketKey(p.von), p.ware, 'supply')?.id : undefined });
+  return ok(busy ? `${s.name} fliegt das nach der laufenden Fahrt.` : `${s.name} fliegt los.`);
+}
+
+/** Plan eines Miners: Rohstoff in einem Sektor abbauen und dort verkaufen (oder an `nach` bringen). Löst die Zuordnung zu einer Station */
+export function setMinerPlan(state: GameState, shipId: string, sec: string, ware: string, nach?: string): Result {
+  const s = state.ships.find((x) => x.id === shipId);
+  if (!s || SHIP_MAP[s.cls].role !== 'miner') return fail('Schiff nicht gefunden.');
+  const alt = s.home;
+  if (alt) setShipHome(state, shipId, '');
+  const r = setSectorOrder(state, shipId, { sector: sec, ware, to: nach });
+  if (!r.ok && alt) setShipHome(state, shipId, alt);
+  return r;
+}
+
+/** Flugplan löschen: laufende Fahrt mit Ladung wird beendet, danach wartet das Schiff (oder arbeitet wieder für seine Station) */
+export function clearFlugplan(state: GameState, shipId: string): Result {
+  const s = state.ships.find((x) => x.id === shipId);
+  if (!s) return fail('Schiff nicht gefunden.');
+  s.mode = 'auto';
+  s.route = null;
+  s.sectorOrder = undefined;
+  s.orders = [];
+  if (!s.cargo) { s.job = null; s.phase = 'idle'; s.path = []; s.miningField = ''; }
+  return ok(s.cargo ? `${s.name} bringt noch die Ladung weg und wartet dann.` : `${s.name} wartet auf dich.`);
+}
+
 /** Erkunden: Schiff fliegt zu einer Station und dockt an – danach ist ihre Lage bekannt */
 export function exploreOrder(state: GameState, shipId: string, key: string): Result {
   const s = state.ships.find((x) => x.id === shipId);
@@ -491,7 +568,7 @@ export function exploreOrder(state: GameState, shipId: string, key: string): Res
 export function setSectorOrder(state: GameState, shipId: string, order: { sector: string; ware: string; to?: string } | null): Result {
   const s = state.ships.find((x) => x.id === shipId);
   if (!s) return fail('Schiff nicht gefunden.');
-  if (s.home) return fail('Sektorbefehle gibt es nur für freie Schiffe – erst die Zuordnung zur Station lösen.');
+  if (s.home) return fail('Das Schiff arbeitet für eine Station. Löse erst die Zuordnung.');
   if (!order) { s.sectorOrder = undefined; return ok('Sektorbefehl aufgehoben.'); }
   const cls = SHIP_MAP[s.cls];
   if (cls.role === 'fighter') return fail('Kampfschiffe bekommen Kampfbefehle (Wache, Patrouille, Geleit, Flieg zu).');

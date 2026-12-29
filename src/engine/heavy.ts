@@ -26,7 +26,7 @@ import { isOwnId, type OwnId } from '../minigames/stille/ships';
 import { FIGHT_R, addWreck, hostileHp, hullOf, shipDown } from './battle';
 import { addWare, freeUnits } from './economy';
 import { hostileState, type Hostile } from './hostiles';
-import { INCIDENT_CHAPTER } from './incidents';
+import { nochRuhe } from './incidents';
 import { book } from './ledger';
 import { moveAlong, stationById } from './logistics';
 import { newShip } from './state';
@@ -233,7 +233,7 @@ export function stepBigSpawn(state: GameState): void {
   }
   if (state.time < v.next) return;
   const r = (k: number) => hash(v.n * 17 + k, state.seed ^ Math.floor(state.time / 60));
-  if ((state.story?.index ?? 99) < INCIDENT_CHAPTER) { v.next = state.time + 20 * 60; return; }
+  if (nochRuhe(state)) { v.next = state.time + 20 * 60; return; }
   const cargo = state.ships.filter(isCargo), armed = flyable(state).length > 0, secs = [...new Set(cargo.map((s) => s.sector))].filter((id) => SECTOR_MAP[id]);
   // ohne eigenes Kampfschiff kommt nur Kantor, und der nur halb so oft
   v.next = state.time + (BIG_GAP[0] + (BIG_GAP[1] - BIG_GAP[0]) * r(1)) * (armed ? 1 : 2);
