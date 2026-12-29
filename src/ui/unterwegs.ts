@@ -18,6 +18,7 @@ import type { GameState, Ship } from '../engine/types';
 import { auskunft, vorhaben, type Vorhaben } from '../engine/vorhaben';
 import type { Zeile } from '../data/gespraeche';
 import { BG_IMAGES, sectorImageId } from '../render/bgImages';
+import { kopfBild } from '../render/portraits';
 import { classSpriteUrl } from '../render/shipArt';
 import { esc, morph } from './dom';
 import { fmtCr, fmtDur, fmtInt } from './format';
@@ -32,7 +33,7 @@ export const unterwegsAn = (state: GameState): boolean => !!state.start && offen
 
 // ---------- Stationen ----------
 
-const kopf = (key: string): string => `<svg viewBox="0 0 200 200" class="bs-kopf" aria-hidden="true"><path d="M100 22c-25 0-38 24-38 54 0 29 12 49 25 60l-5 18c-32 5-52 22-56 46h148c-4-24-24-41-56-46l-5-18c13-11 25-31 25-60 0-30-13-54-38-54z" fill="${personAn(key).farbe}"/></svg>`;
+const kopf = (key: string): string => kopfBild(personAn(key).name, 'bs-kopf') || `<svg viewBox="0 0 200 200" class="bs-kopf" aria-hidden="true"><path d="M100 22c-25 0-38 24-38 54 0 29 12 49 25 60l-5 18c-32 5-52 22-56 46h148c-4-24-24-41-56-46l-5-18c13-11 25-31 25-60 0-30-13-54-38-54z" fill="${personAn(key).farbe}"/></svg>`;
 const ladungen = (state: GameState, key: string): number => { const k = kontakt(state, key)!; return Math.max(1, Math.ceil(AB[k.stufe + 1] - k.pkt)); };
 const NAECHSTE = ['', 'Dann schickt dir die Station jeden Tag ihre Bestände, und du siehst die Zahlen immer aktuell.', 'Dann funkt man dich direkt an, wenn etwas fehlt, und zahlt dafür mehr als den Marktpreis.', ''];
 

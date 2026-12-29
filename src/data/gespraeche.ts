@@ -151,7 +151,7 @@ export const GESPRAECHE: Record<string, Gespraech> = {
   'x-gate': {
     auf: () => [
       tevka('Ich habe meinen Onkel Dravo dabei, der hat früher an dem Tor gearbeitet.'),
-      dravo('Früher ist gut, da hatte ich noch Haare. Also, die Ringe sind heil, da kann man nichts sagen. Aber die Kopplung ist durchgebrannt, und eigentlich hat die schon damals komisch gerochen. Das habe ich denen auch gemeldet, nur hört auf mich ja keiner.'),
+      dravo('Früher ist gut, da hatte ich noch alle Zähne. Also, die Ringe sind heil, da kann man nichts sagen. Aber die Kopplung ist durchgebrannt, und eigentlich hat die schon damals komisch gerochen. Das habe ich denen auch gemeldet, nur hört auf mich ja keiner.'),
       tevka('Onkel, sag doch bitte, was du brauchst.'),
       dravo('Zweihundertfünfzig Hüllenteile und tausend Energiezellen. Und falls jemand Tee mitbringt, sage ich auch nicht Nein.'),
     ],

@@ -6,6 +6,7 @@ import { TEILE, oeffne, type Teil } from '../engine/guide';
 import { currentMission } from '../engine/story';
 import type { GameState } from '../engine/types';
 import type { Camera } from '../render/camera';
+import { kopfBild } from '../render/portraits';
 import { esc, morph } from './dom';
 import { fragen, imAnfang, namen, NAMEN, satz, schritteVon, type Bitte, type Lage, type Schritt } from './fuehrung';
 import type { UIState } from './uistate';
@@ -109,11 +110,11 @@ export function zeichneFunk(): void {
   const wer: Wer | undefined = z?.wer ?? bitte?.wer, text = z?.text ?? bitte?.text ?? '';
   let html = '';
   if (offen && wer) {
-    const n = z?.name ? { farbe: z.farbe ?? '#9fc3ff' } : NAMEN[wer], name = z?.name ?? namen(s, wer);
+    const n = z?.name ? { farbe: z.farbe ?? '#9fc3ff' } : NAMEN[wer], name = z?.name ?? namen(s, wer), bild = kopfBild(name, 'fu-bild');
     html = klein && zu
       ? `<button class="fu klein" data-act="funk-auf" style="--f:${n.farbe}" aria-label="${esc(name)}: Bitte wieder zeigen"><i class="fu-welle" aria-hidden="true"><s></s><s></s><s></s><s></s></i><b>${esc(name)}</b></button>`
-      : `<button class="fu ${z ? 'rede' : 'bitte'}" data-act="${z ? (z.wahl ? 'funk-nichts' : 'funk-weiter') : 'funk-zu'}" style="--f:${n.farbe}" data-key="${esc(name + text.slice(0, 40))}">
-        <span class="fu-kopf"><i class="fu-welle" aria-hidden="true"><s></s><s></s><s></s><s></s></i><b>${esc(name)}</b></span>
+      : `<button class="fu ${z ? 'rede' : 'bitte'}${bild ? ' mit-bild' : ''}" data-act="${z ? (z.wahl ? 'funk-nichts' : 'funk-weiter') : 'funk-zu'}" style="--f:${n.farbe}" data-key="${esc(name + text.slice(0, 40))}">
+        ${bild}<span class="fu-kopf"><i class="fu-welle" aria-hidden="true"><s></s><s></s><s></s><s></s></i><b>${esc(name)}</b></span>
         <span class="fu-text">${esc(satz(s, text))}</span>${z && !z.wahl ? '<em class="fu-weiter" aria-label="Weiter"></em>' : ''}</button>`;
   }
   const neu = offen && wer ? wer + text : '';

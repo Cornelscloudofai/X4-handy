@@ -12,7 +12,7 @@ Stand: Flugbuch, Aufgaben mit neuen Fähigkeiten, Bemalungen und die Türme sind
 2. **Geschichten zu den Schiffen:** Einträge vom Vorbesitzer, die am Ende zu einem besonderen Gefecht führen. Zusammen mit der Kampagne.
 3. **Texte im Spiel auf Verständlichkeit durchsehen** (Regel in `CLAUDE.md`), bisher nur Flugbuch und Jagd.
 4. **Kampagne:** offene Fragen in `docs/kampagne.md`; Zerstörer Urmeter und Träger Reißbrett als Finale von Akt III.
-5. **Bilder:** Porträts und Reißzahn-Bild, Prompts in `docs/bild-prompts.md`.
+5. **Bilder:** Porträts und Reißzahn-Bild, Prompts in `OFFENE-BILDER.md` (Hauptverzeichnis).
 
 ## Stille Fahrt (Vorbild Falling Frontier, gebaut 26.12.2026)
 
@@ -179,7 +179,7 @@ Reparatur), Elite-Begegnungen; Schaden und Verbesserungen bleiben über mehrere 
 - Mods: Testphase mit stark angehobenen Werten (außergewöhnlich bis +100 %, Zusatzeffekte ×2,5, volle Rückgabe beim
   Zerlegen) – später fürs Balancing anpassen (Schalter MOD_TEST in src/minigames/mods.ts; ohne ihn alte Spannen, ¼ zurück).
 - Verdoppelte L-Schadensstufe der Schnellfeuerwaffen ggf. zurücknehmen.
-- Eigenes Bild für den Strahlenturm (Prompt schreiben).
+- Eigenes Bild für den Strahlenturm (Prompt steht in `OFFENE-BILDER.md`; danach in `TURRET_ART` eintragen).
 
 ## Waffen testen und Ausrüstung (vorgemerkt)
 

@@ -114,6 +114,7 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
     Motor aus Bauen und Verlieren immer über mehrere Spieltage laufen lassen: Nach zwei Stunden sah alles gut aus, nach vier Tagen waren die Flotten leer (Warenfluss, Dezember 2026).
 0al. **Wird eine Verdienstart geändert, die anderen mitmessen.** Als der Handel ehrlicher wurde, war der Miner plötzlich dreimal so gut (Warenfluss, Dezember 2026).
 0am. **Alles, was auf den Spieler wartet, braucht ein Ende.** Ein Schiff, das auf ein Antippen wartet, darf nach einer Weile allein weitermachen (Signale, Dezember 2026).
+0an. **Aussehen einer Figur an genau einer Stelle beschreiben.** Der Absatz „Aussehen“ im Profil wird in jeden Bild-Prompt übernommen; ein zweiter, abweichender Text ergibt eine andere Person (Bildaufträge, Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -131,6 +132,24 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-29 – Alle offenen Bilder in einer Datei, Ordner und Profile je Figur
+
+**Was:** `OFFENE-BILDER.md` im Hauptverzeichnis sammelt alle 111 Bilder, die noch fehlen: Anweisung an die Bild-KI, gemeinsamer Stil,
+je Auftrag Dateiname, Vorlage und fertiger Prompt, sieben Stufen nach Wichtigkeit. 15 Figuren haben unter `bild-auftraege/figuren/`
+einen Ordner mit Profil und, wo vorhanden, Vorlagenbild. Im Spiel sieht man jetzt schon Sae und Kerra mit Gesicht im Funk und auf dem
+Stationsblatt; jedes weitere Porträt erscheint dort von selbst.
+**Warum:** Wunsch des Nutzers. ChatGPT ist mit dem Projekt auf GitHub verbunden und soll die Bilder aus der Datei erstellen.
+**Weg:** Quelle ist `bild-auftraege/liste.mjs`, das Skript `scripts/bild-auftraege.mjs` schreibt die Datei und stellt den Stand selbst fest
+(liegt das Bild schon in `src/assets`?). `--einbau` übernimmt Bilder aus `bild-auftraege/eingang/`; das erste Bild einer Figur wird
+zu ihrer Vorlage. Mit drei Probebildern geprüft und zurückgesetzt. Ein Test meldet jede Person im Spiel, die weder Bild noch Auftrag hat.
+Prompts aus Chats vor dem 26.12.2026 waren nicht mehr zu finden; die Liste entstand deshalb aus den Lücken im Spiel.
+**Dabei behoben:** „Oda Rhy“ gab es zweimal und hätte ein gemeinsames Gesicht bekommen (die Funkerin heißt jetzt Olva Rhy). Dravo sprach
+von früheren Haaren, Split haben keine (jetzt Zähne). Der alte Prompt für den Reißzahn ließ das Rohr in die falsche Richtung zeigen.
+**Festgelegt:** Bram, Mira Tal, der alte Joss, Pell, Doktor Ven, Marta Quen, Alder, Jun, Ollis, Notar Feld und Mirelle sind Menschen, die
+übrigen Stationsleute Split. Vorher stand das nirgends.
+**Offen:** Im Artifact sind nur noch 5 MiB frei, das reicht für etwa zehn bis fünfzehn Porträts. Vor dem Einbau größerer Mengen Platz
+schaffen (`docs/artifact.md`). Saes neue Stimmungen müssen nach dem Einbau den Sätzen in `src/data/scenes.ts` zugeordnet werden.
 
 ## 2026-12-29 – Warenfluss mit echtem Ende, Stationen mit Gesicht, selbst fliegen und Signale
 

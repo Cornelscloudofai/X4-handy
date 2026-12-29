@@ -336,6 +336,11 @@ body[data-terminal='bord'] .sl-linien .weg { stroke-dasharray: 5 6; stroke-width
 .fu-kopf { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; color: var(--f); }
 .fu b { font: 600 calc(14.5px * var(--t-groesse)) / 1.2 var(--t-schrift); }
 .fu-text { display: block; text-wrap: pretty; padding-right: 14px; }
+/* Gesicht links neben dem Text; Ausschnitt um den Kopf aus dem hohen Porträt */
+.kopfbild { display: block; position: relative; overflow: hidden; background: #0b1a26; }
+.kopfbild img { position: absolute; left: -30%; top: -10%; width: 160%; max-width: none; height: auto; display: block; }
+.fu.mit-bild { padding-left: 82px; min-height: 80px; }
+.fu-bild { position: absolute; left: 10px; top: 10px; width: 60px; height: 60px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--f) 55%, transparent); }
 .fu.bitte { border-left-color: var(--t-kauf); }
 .fu-welle { display: inline-flex; align-items: center; gap: 2px; height: 12px; }
 .fu-welle s { width: 2px; height: 4px; background: var(--f); text-decoration: none; }

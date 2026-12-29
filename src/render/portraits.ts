@@ -3,12 +3,28 @@
  * (Import: scripts/import-crew.mjs) und erscheinen von selbst, sobald es sie gibt. Bis dahin steht dort ein Umriss im
  * Gegenlicht; Xenon und Kha’ak haben kein Gesicht, sie zeigen ihr eigenes Signal.
  */
+import { storyImg } from '../data/scenes';
+
 const FILES = import.meta.glob('../assets/crew/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export type FaceKind = 'split' | 'mensch' | 'xenon' | 'khaak';
 export interface Face { /** Dateiname ohne Endung, aus dem Namen gebildet */ id: string; kind: FaceKind; color: string }
 
 export const slug = (name: string): string => name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-export const faceUrl = (id: string): string | undefined => FILES[`../assets/crew/${id}.webp`];
+/** dieselbe Person unter zwei Namen: Kommandanten, die im „Schweren Gefecht“ und in der „Stillen Fahrt“ vorkommen */
+const DOPPELT: Record<string, string> = { 'kommandant-vierling': 'kommandant-richtmass', 'kommandant-tals': 'kommandant-senkblei' };
+export const faceUrl = (id: string): string | undefined => FILES[`../assets/crew/${id}.webp`] ?? (DOPPELT[id] ? FILES[`../assets/crew/${DOPPELT[id]}.webp`] : undefined);
+/** Kurznamen aus Funk und Szenen und das Szenenbild, das bis zu einem eigenen Porträt einspringt */
+const FIGUR: Record<string, { id: string; szene?: string }> = {
+  sae: { id: 'sae-zhin', szene: 'sae-ungeduldig' }, 'sae-zhin': { id: 'sae-zhin', szene: 'sae-ungeduldig' }, kerra: { id: 'kerra-zhin', szene: 'kerra-ruhig' },
+  tevka: { id: 'tevka-rhy' }, dravo: { id: 'dravo-rhy' },
+};
+/** Bild einer Figur nach ihrem Namen im Spiel („Sae“, „Tar Zhin“, „Ollis, Frachter …“); undefined, solange es keins gibt */
+export function figurBild(name: string): string | undefined {
+  const s = slug(name.split(',')[0]), f = FIGUR[s];
+  return faceUrl(f?.id ?? s) ?? (f?.szene ? storyImg(f.szene) : undefined);
+}
+/** Kleines Bild mit dem Gesicht, Ausschnitt wie im Funk der Einleitung; leer, wenn es noch kein Bild gibt */
+export const kopfBild = (name: string, cls: string): string => { const u = figurBild(name); return u ? `<span class="kopfbild ${cls}"><img src="${u}" alt="" decoding="async"></span>` : ''; };
 const cache = new Map<string, HTMLImageElement | null>();
 function faceImg(id: string): HTMLImageElement | null {
   let im = cache.get(id);

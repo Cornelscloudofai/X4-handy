@@ -21,7 +21,7 @@ export const NAMES: Record<Job, string[]> = {
   geschuetz: ['Orrek Zhin', 'Bansa Tkr', 'Murro Zhin', 'Ketta Rhak', 'Dalvo Zhin'],
   maschine: ['Vaska Zhin', 'Dorro Rhy', 'Senna Tkr', 'Hurl Zhin', 'Mavi Rhak'],
   steuer: ['Jorun Tkr', 'Liska Zhin', 'Arrek Rhy', 'Toma Rhak', 'Benno Tkr'],
-  funk: ['Nilai Rhy', 'Perrin Zhin', 'Sulka Tkr', 'Oda Rhy', 'Fenn Zhin'],
+  funk: ['Nilai Rhy', 'Perrin Zhin', 'Sulka Tkr', 'Olva Rhy', 'Fenn Zhin'],
 };
 export interface CrewFile { mates: { job: Job; name: string; xp: number }[]; /** Gefallene, in der Reihenfolge der Gefechte */ fallen: string[]; /** schon besetzte Namen je Platz */ used: number[] }
 export const NEW_CREW: CrewFile = { mates: JOBS.map((job) => ({ job, name: NAMES[job][0], xp: 0 })), fallen: [], used: [1, 1, 1, 1] };

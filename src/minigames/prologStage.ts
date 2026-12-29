@@ -3,6 +3,7 @@
 import { hush, ready } from '../render/ladestand';
 import { setImgSrc } from '../render/imgPack';
 import { storyImg } from '../data/scenes';
+import { faceUrl } from '../render/portraits';
 import { projectileSprite, warmSprites } from '../render/shipArt';
 import { hullMaskOf } from './hullMask';
 import { wreckHalves } from './prologWreck';
@@ -110,7 +111,7 @@ export function prologWards(hull: number, towerHp: number): PrologWard[] {
 /** Versorger „Ilva“ (treibt am Tor) und die losen Streben bei Dock 3 */
 export const WRECK = 'wrack-frachter-3', SCRAP = 'wrack-geruest';
 /** Funkbilder */
-export const FACE: Record<string, string> = { sae: 'sae-ungeduldig', kerra: 'kerra-ernst' };
+export const FACE: Record<string, string> = { sae: 'sae-ungeduldig', kerra: 'kerra-ernst', ...(faceUrl('dren') ? { dren: 'dren' } : {}), ...(faceUrl('vesh') ? { vesh: 'vesh' } : {}) };
 
 export const ease = (q: number) => (q < 0.5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2);
 export const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -228,7 +229,7 @@ export function withShade(name: string): HTMLCanvasElement | null {
 const FACES = new Map<string, HTMLImageElement>();
 export function face(name: string): HTMLImageElement | null {
   let i = FACES.get(name);
-  if (!i) { const u = storyImg(name); if (!u || typeof Image === 'undefined') return null; i = new Image(); setImgSrc(i, u); FACES.set(name, i); }
+  if (!i) { const u = storyImg(name) ?? faceUrl(name); if (!u || typeof Image === 'undefined') return null; i = new Image(); setImgSrc(i, u); FACES.set(name, i); }
   return ready(i) ? i : null;
 }
 const TILES = new Map<string, HTMLCanvasElement>();

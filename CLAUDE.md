@@ -39,6 +39,9 @@
 - **Sparsam mit dem Kontingent:** Bilder nur ansehen, wenn der Nutzer etwas beurteilen soll oder ein Aussehen wirklich geprüft
   werden muss (dann eines, keine Variantenreihen); gezielt suchen und nur nötige Zeilen lesen; Artifact einmal am Ende einer
   Aufgabe aktualisieren; Antworten knapp (Ergebnis und Wichtiges), keine Zwischenmeldungen zu kleinen Schritten.
+- **Offene Bilder stehen gesammelt in `OFFENE-BILDER.md`** (der Nutzer lässt ChatGPT darauf zugreifen). Jeder neue Bild-Prompt kommt in
+  `bild-auftraege/liste.mjs`, wiederkehrende Figuren bekommen einen Ordner mit `profil.md` unter `bild-auftraege/figuren/`; danach
+  `node scripts/bild-auftraege.mjs`. Fertige Bilder in `bild-auftraege/eingang/` legen und mit `--einbau` übernehmen.
 - Bild-Prompts immer als Codeblock (```text … ```) ausgeben, damit sie per Kopieren-Knopf übernommen werden können – nicht als Zitat.
 - **Mitdenken und vorausdenken:** eigene, passende Ideen einbringen und naheliegende Verbesserungen gleich mit umsetzen
   (z. B. Farben passend zur Fraktion, nebenbei entdeckte Bremsen beheben) – und im Ergebnis kurz sagen, was davon eigene

@@ -19,6 +19,8 @@ einem Solarkraftwerk und einem Miner.
   Spielstil) und setzt ihn mit ffmpeg zur MP4 zusammen. Braucht die Schriften `@fontsource/barlow` und
   `@fontsource/chakra-petch` (Ordner über `TRAILER_FONTS`) und ffmpeg (`FFMPEG`); `--preview` macht nur Stichbilder,
   `--only=szene1,szene2` nimmt einzelne Szenen neu auf (mit `--encode` danach wieder zusammensetzen).
+- **Offene Bilder:** [OFFENE-BILDER.md](OFFENE-BILDER.md) enthält alle Bilder, die noch erstellt werden müssen, mit Anweisung für die
+  Bild-KI und fertigen Prompts. Die Ordner der Figuren liegen in `bild-auftraege/figuren/`.
 - **Sicherungen:** Beim Spielen wird alle 20 Minuten und bei jedem Start automatisch gesichert (IndexedDB im Browser;
   es bleiben die letzten zehn und je Tag eine der vergangenen zwei Wochen). Mehr → Spielstand → „Frühere
   Stände“ zeigt sie und stellt sie wieder her (der aktuelle Stand wird vorher selbst gesichert). Fehlt der

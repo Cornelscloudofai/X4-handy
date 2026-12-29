@@ -21,7 +21,8 @@ export interface DuelHangarModal { level: 1 | 2 | 3 | 4 | 5; slot?: GearSlot; /*
 const act = (a: string, data: Record<string, string | number> = {}) => `data-act="${a}"` + Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
 
 /** Bild einer Waffe; ohne eigenes Bild das der nächstverwandten */
-const gunImg = (id: GunId): string | undefined => spriteUrl(`waffe-${id === 'stoerblitz' ? 'blitz' : id === 'massdriver' ? 'boson' : id === 'reisszahn' ? 'plasmasalve' : id}-ki`);
+const VERWANDT: Partial<Record<GunId, string>> = { stoerblitz: 'blitz', massdriver: 'boson', reisszahn: 'plasmasalve' };
+const gunImg = (id: GunId): string | undefined => spriteUrl(`waffe-${id}-ki`) ?? (VERWANDT[id] ? spriteUrl(`waffe-${VERWANDT[id]}-ki`) : undefined);
 /** Rohr eines Schulterturms (nur das Rohr ist zu sehen) */
 const rohrImg = (id: TurId): string | undefined => (id in LTURRETS ? spriteUrl(LTURRETS[id as keyof typeof LTURRETS].barrel) : undefined);
 const turImg = (id: TurId, art = 'split-dragon'): string | undefined => turretSprite(id, art)?.img.src;
