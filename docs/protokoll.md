@@ -164,7 +164,8 @@ im Sektor geschah, und niemand außer dem Spieler flog die Lücken.
   Streifenschiff), treibende Kisten (vom wirklich überfallenen Händler), eine Falle, ein Schmuggler, ein Fahrgast unter Zeitdruck und das Logbuch der „Morgenrot“ in fünf Seiten.
 - Alles davon erst, wenn die Führung den Teil `mehr` freigegeben hat, damit der Anfang ruhig bleibt.
 
-**Werte vorher → nachher:** @WERTE@
+**Werte vorher → nachher:** Verdienst je Stunde und Schiff am Anfang 184.721 → 71.174 Cr (drei Starts: 68.831 bis 74.972), später mit sechs Schiffen 105.704 → 41.054 Cr (40.947 bis
+41.213). Fahrten mit mehr als 50 % Gewinnspanne: 51 % → 6 %, mehr als 100 %: 0 %.
 Abbau der Miner in neuen Spielen auf 55 % (`ABBAU_TEMPO` in `fleet.ts`): Ein Miner verdiente zuletzt knapp dreimal so viel wie ein Händler, weil die Händler jetzt gegen andere fliegen. Kurieraufträge zahlen
 15 bis 30 % Aufschlag statt 30 bis 50 %. Kreislauf über zwei Spieltage: 63 Schiffe verloren, 52 Überfälle abgewehrt, je Werft 31 bis 37 Schiffe gebaut, 16 bis 18 freie Händler, Einwohner überall versorgt.
 
@@ -180,7 +181,9 @@ Abbau der Miner in neuen Spielen auf 55 % (`ABBAU_TEMPO` in `fleet.ts`): Ein Min
 
 **Alte Spielstände:** Spiele mit Startart werden beim ersten Schritt umgestellt (`richteEin` in `engine/warenfluss.ts`, Feld `fluss`). Spiele von vor den knappen Märkten bleiben, wie sie waren.
 
-**Geprüft:** @PRUEF@
+**Geprüft:** alle Tests (982 bestanden), davon neu `tests/warenfluss.test.ts` (Werft, Streife, ein ganzer Tag, alter Stand) und `tests/unterwegs.test.ts` (Kontakte, Selbstfliegen, jede Antwort in allen
+zehn Begegnungen). Im Browser hochkant: Wirtschaft, Flugplan, geführter Anfang komplett (8 Kapitel, 133 min Spielzeit) und neu `scripts/unterwegs-shot.mjs`. Nicht geprüft: Querformat und die Bildrate auf dem
+Telefon des Nutzers; `scripts/wirtschaft.mjs` wurde nicht neu gemessen.
 
 **Offen:** Porträts für die Stationspersonen (bis dahin farbige Umrisse). Welcher Flugplan-Stil bleibt („klar“ oder „bord“).
 
