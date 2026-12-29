@@ -6,13 +6,15 @@ Tevkas Onkel. Er hat früher als Techniker am Sprungtor gearbeitet, das seit ein
 
 ## Aussehen
 
-Alter Tortechniker, Anfang siebzig, leicht gebeugt, mit faltigem, verschmitztem Gesicht. Er lächelt mit einer Zahnlücke vorn. Dunkle, ledrige Ockerhaut, abgeschliffene Knochenkämme, lange, etwas hängende spitze Ohren, im rechten ein breiter Messingring. Verblichene graubraune Technikerjacke mit einem alten goldenen Ringabzeichen auf der Brust, angesengter linker Ärmel, in der Hand ein Teebecher aus Blech.
+Alter Tortechniker, Anfang siebzig, leicht gebeugt, mit breitem, faltigem und verschmitztem außerirdischem Split-Gesicht, flacher Nase, markanten knöchernen Wangen und dunklen Augen. Er lächelt mit einer Zahnlücke vorn. Dunkle, ledrige ockerbraune Haut, abgeschliffene Knochenkämme, lange spitze Ohren, im rechten ein breiter Messingring. Verblichene graubraune Technikerjacke mit abgenutzten dunklen Schulterplatten und einem alten goldenen Ringabzeichen auf der Brust, angesengter linker Ärmel, in der Hand ein Teebecher aus Blech.
 
 ## Daran erkennt man die Figur sofort
 
 - breiter Messingring im rechten Ohr
 - Zahnlücke im Lächeln
 - Teebecher aus Blech
+- dunkle ockerbraune Haut und breite, stark gefurchte Gesichtszüge
+- graubraune Technikerjacke mit dunklen Schulterplatten und goldenem Ringabzeichen
 
 Diese Merkmale bleiben in jedem Bild gleich. Ändern dürfen sich Gesichtsausdruck, Haltung, Licht und Ort.
 
@@ -26,7 +28,7 @@ Plaudert und schweift ab: „Und falls jemand Tee mitbringt, sage ich auch nicht
 
 ## Bilder
 
-- Noch kein Bild. Das erste Bild (`dravo-rhy`) steht als offener Auftrag in [OFFENE-BILDER.md](../../../OFFENE-BILDER.md).
-- Sobald es fertig ist, liegt es hier als `vorlage`. Jedes weitere Bild dieser Figur entsteht mit dieser Vorlage.
+- Freigegebenes Bild: [dravo-rhy.png](../../eingang/dravo-rhy.png) im Eingang, bis es eingebaut wird.
+- Beim Einbau wird das Bild zur Datei `vorlage` in diesem Ordner. Für spätere Bilder dieselbe Person anhand dieser Vorlage beibehalten.
 
 Später denkbar, noch nicht beauftragt: ernst, gerührt.
