@@ -10,10 +10,11 @@ import { expectedCargo } from '../engine/fleet';
 import { knownSectors, stationById } from '../engine/logistics';
 import type { GameState, Ship } from '../engine/types';
 import { classSpriteUrl } from '../render/shipArt';
+import { mengeText, rechnerHtml } from './computer';
 import { esc } from './dom';
 import { fmtDur, fmtInt } from './format';
 import { icon } from './icons';
-import { der, gross, kurz, vom, zum } from './orte';
+import { aufzaehlung, der, gross, kurz, vom, zum } from './orte';
 import { wenFragen } from './fuehrung';
 import { offen } from '../engine/guide';
 import type { UIState } from './uistate';
@@ -274,11 +275,12 @@ export function wirdZu(state: GameState, ort: Ort, ware: string): string[] {
 }
 
 function kurs(state: GameState, fp: FlugplanUI, s: Ship, r: Rechnung): string {
+  const stueck = (o: Ort, art: 'kauf' | 'verkauf'): string => { const t = fp.auftrag == null ? mengeText(state, o, fp.ware!, art) : ''; return t ? `<span>${esc(t)}</span>` : ''; };
   const eigenZiel = istEigen(r.ziel), nEinheit = `<b>${fmtInt(r.n)}</b> Stück`;
   const von = fp.ladung ? `<div class="fp-halt k"><i></i><b>Im Laderaum</b></div>`
-    : `<div class="fp-halt k"><i></i><b>${esc(kurz(state, fp.von!, s.sector))}</b><em>${r.kosten > 0 ? cr(-r.kosten) : 'eigenes Lager'}</em></div>`;
+    : `<div class="fp-halt k"><i></i><b>${esc(kurz(state, fp.von!, s.sector))}</b><em>${r.kosten > 0 ? cr(-r.kosten) : 'eigenes Lager'}</em>${stueck(fp.von!, 'kauf')}</div>`;
   return `<div class="fp-kurs">${von}<div class="fp-strecke"><i></i><span>${nEinheit}</span><span>${fmtDur(r.sek)}</span></div>
-    <div class="fp-halt v"><i></i><b>${esc(kurz(state, r.ziel, s.sector))}</b><em>${eigenZiel ? 'ins eigene Lager' : plus(r.erloes)}</em></div></div>
+    <div class="fp-halt v"><i></i><b>${esc(kurz(state, r.ziel, s.sector))}</b><em>${eigenZiel ? 'ins eigene Lager' : plus(r.erloes)}</em>${stueck(r.ziel, 'verkauf')}</div></div>
     ${eigenZiel ? '' : `<div class="fp-rest ${r.gewinn < 0 ? 'minus' : ''}"><span>${r.gewinn < 0 ? 'Du zahlst drauf' : 'Bleibt für dich übrig'}</span><b>${plus(r.gewinn)}</b></div>`}`;
 }
 
@@ -300,7 +302,7 @@ function minerKurs(state: GameState, fp: FlugplanUI, s: Ship): string {
   const zu = wirdZu(state, r.ziel, fp.ware!);
   return `<div class="fp-kurs"><div class="fp-halt k"><i></i><b>${esc(WARES[fp.ware!].name)}feld</b><em>kostet nichts</em></div><div class="fp-strecke"><i></i><span><b>${fmtInt(r.n)}</b> Stück</span><span>${fmtDur(r.sek)}</span></div>
     <div class="fp-halt v"><i></i><b>${esc(kurz(state, r.ziel, fp.feld!))}</b><em>${istEigen(r.ziel) ? 'ins eigene Lager' : plus(r.erloes)}</em></div></div>
-    ${zu.length ? `<p class="fp-hilf">${gross(der(state, r.ziel, fp.feld!))} macht daraus ${zu.map((w) => esc(WARES[w].name)).join(' und ')}.</p>` : ''}`;
+    ${zu.length ? `<p class="fp-hilf">${gross(der(state, r.ziel, fp.feld!))} macht daraus ${aufzaehlung(zu.map((w) => esc(WARES[w].name)))}.</p>` : ''}`;
 }
 
 /** Schiffe, die für diesen Plan infrage kommen: wartende zuerst, dann nach Laderaum */
@@ -346,7 +348,7 @@ function ortWahl(state: GameState, ui: UIState, fp: FlugplanUI, s: Ship, schritt
   const beste = istMiner(s) && fp.nach.length ? `<button class="fp-neben" ${act('fp-beste')}>Immer dem besten Käufer bringen</button>` : '';
   const mehrere = schritt === 'nach' && fp.nach.length > 1;
   const hilf = mehrere ? `Tippe einen deiner Käufer an, um ihn zu streichen${fp.nach.length < 3 ? ', oder einen neuen, um ihn dazuzunehmen' : '. Mehr als drei gehen nicht'}.` : fp.dazu ? 'Such noch einen Käufer aus. Das Schiff fliegt dann immer zu dem, der gerade am meisten zahlt.' : art === 'kauf' ? 'Tippe auf ein <b class="k">grünes Schild</b>. Dort wird eingekauft.' : 'Tippe auf ein <b class="v">gelbes Schild</b>. Dorthin geht die Ware.';
-  if (liste) return `${fp.dazu || mehrere ? `<p class="fp-hilf">${hilf}</p>` : ''}${beste}${ortListe(state, s, l, art, gewaehlt)}`;
+  if (liste) return `${fp.dazu || mehrere ? `<p class="fp-hilf">${hilf}</p>` : ''}${beste}${ortListe(state, s, fp.ware!, l, art, gewaehlt)}`;
   // Wer schon eine Weile dabei ist, sieht am blinkenden Wort im Satz, was fehlt; der Platz gehört der Karte
   return `${fp.dazu || mehrere || !offen(state, 'handel') ? `<p class="fp-hilf">${hilf}</p>` : ''}${beste}${sektorLeiste(state, l, art, ui.sector, s.sector)}`;
 }
@@ -358,9 +360,9 @@ function ergebnis(state: GameState, fp: FlugplanUI, s: Ship, r: Rechnung | null)
   const g = grenzText(state, fp, s, r), zu = offen(state, 'ketten') ? wirdZu(state, r.ziel, fp.ware!) : [];
   return kurs(state, fp, s, r)
     + (g ? `<p class="fp-hilf">${g}</p>` : '')
-    + (zu.length ? `<p class="fp-hilf">${gross(der(state, r.ziel, s.sector))} macht daraus ${zu.map((w) => esc(WARES[w].name)).join(' und ')}.</p>` : '')
+    + (zu.length ? `<p class="fp-hilf">${gross(der(state, r.ziel, s.sector))} macht daraus ${aufzaehlung(zu.map((w) => esc(WARES[w].name)))}.</p>` : '')
     + (istEigen(r.ziel) ? `<p class="fp-hilf">Die Ware gehört dir und liegt dann in deinem Lager. Geld gibt es dafür nicht.</p>` : '')
-    + (fp.oft && offen(state, 'lager') ? ausblickHtml(state, s, fahrtVon(fp), fp.pct) : '');
+    + (fp.oft && offen(state, 'lager') ? ausblickHtml(state, s, fahrtVon(fp), fp.pct) + rechnerHtml(state, s, fahrtVon(fp), fp.pct, darfDazu(state, fp)) : '');
 }
 
 export function flugplanHtml(state: GameState, ui: UIState, rat = false, quer = false): string {
@@ -403,6 +405,8 @@ export interface Schild {
   z: number;
   name: string;
   wert: string;
+  /** Was da ist oder noch hineinpasst („12.400 da“) */
+  menge?: string;
   /** Lagerfüllung 0…1 */
   voll?: number | null;
   gewaehlt?: boolean;
@@ -434,7 +438,7 @@ export function schilder(state: GameState, ui: UIState): Schild[] {
       p = { sector: sec, x: g.x, z: g.z };
     }
     belegt.add(q.ort);
-    out.push({ id: q.ort, art: q.eigen ? 'eigen' : art, x: p.x, z: p.z, name: kurz(state, q.ort, sec), wert: q.eigen ? (art === 'kauf' ? `${fmtInt(q.menge)} im Lager` : 'dein Lager') : cr(q.preis), voll: lager && !q.eigen ? q.voll : null, gewaehlt, preis: q.eigen ? undefined : q.preis, alt: q.alter > 600 ? `vor ${fmtDur(q.alter)}` : undefined });
+    out.push({ id: q.ort, art: q.eigen ? 'eigen' : art, x: p.x, z: p.z, name: kurz(state, q.ort, sec), wert: q.eigen ? (art === 'kauf' ? `${fmtInt(q.menge)} im Lager` : 'dein Lager') : cr(q.preis), voll: lager && !q.eigen ? q.voll : null, menge: lager && !q.eigen && fp.auftrag == null ? mengeText(state, q.ort, fp.ware!, art) : undefined, gewaehlt, preis: q.eigen ? undefined : q.preis, alt: q.alter > 600 ? `vor ${fmtDur(q.alter)}` : undefined });
   };
   if (miner && schritt === 'feld') for (const f of felder(state, s)) {
     if (f.sector !== sec) { const g = f.frei && torNach(state, sec, f.sector); if (g) fern.add(g.to); continue; }
@@ -479,14 +483,14 @@ function torNach(state: GameState, sec: string, to: string): ReturnType<typeof g
 export function schilderHtml(list: Schild[]): string {
   return `<svg class="sl-linien" aria-hidden="true"><path class="an"/><path class="hof"/><path class="weg"/></svg><i class="sl-ich"></i>` + list.map((q) => q.art === 'ort'
     ? `<span class="sl-ort" data-key="${esc(q.id)}" data-sid="${esc(q.id)}">${esc(q.name)}</span>`
-    : `<button class="sl ${q.art} ${q.gewaehlt ? 'gew' : ''} ${q.rang === 1 ? 'best' : ''} ${q.leise ? 'leise' : ''} ${q.alt ? 'alt' : ''}" data-key="${esc(q.id)}" data-sid="${esc(q.id)}" ${act('fp-ort', { k: q.id })} aria-label="${esc(q.art === 'tor' ? `Sprungtor nach ${q.name}` : `${q.name}: ${q.art === 'kauf' ? 'kaufen für ' : q.art === 'verkauf' ? 'zahlt ' : ''}${q.wert}`)}">${q.voll != null ? `<i class="sl-lager" style="--f:${Math.round(q.voll * 100)}%"></i>` : ''}<small>${esc(q.name)}</small>${q.wert ? `<b>${esc(q.wert)}</b>` : ''}${q.alt ? `<em>${esc(q.alt)}</em>` : ''}</button>`).join('');
+    : `<button class="sl ${q.art} ${q.gewaehlt ? 'gew' : ''} ${q.rang === 1 ? 'best' : ''} ${q.leise ? 'leise' : ''} ${q.alt ? 'alt' : ''}" data-key="${esc(q.id)}" data-sid="${esc(q.id)}" ${act('fp-ort', { k: q.id })} aria-label="${esc(q.art === 'tor' ? `Sprungtor nach ${q.name}` : `${q.name}: ${q.art === 'kauf' ? 'kaufen für ' : q.art === 'verkauf' ? 'zahlt ' : ''}${q.wert}${q.menge ? ', ' + q.menge : ''}`)}">${q.voll != null ? `<i class="sl-lager" style="--f:${Math.round(q.voll * 100)}%"></i>` : ''}<small>${esc(q.name)}</small>${q.wert ? `<b>${esc(q.wert)}</b>` : ''}${q.menge ? `<span class="sl-mg">${esc(q.menge)}</span>` : ''}${q.alt ? `<em>${esc(q.alt)}</em>` : ''}</button>`).join('');
 }
 
 const masse = new Map<string, Schildmass>();
 let gemessen = '', plaetze = new Map<string, Platz>();
 /** Größe jedes Schilds ganz und verkleinert: nur neu gemessen, wenn sich Schilder oder Schrift geändert haben */
 export function messeSchilder(host: HTMLElement, list: Schild[]): void {
-  const key = [stil, document.fonts?.status, getComputedStyle(host).zoom, ...list.map((q) => q.id + q.name + q.wert + (q.alt ? 1 : 0) + (q.voll != null ? 1 : 0))].join('|');
+  const key = [stil, document.fonts?.status, getComputedStyle(host).zoom, ...list.map((q) => q.id + q.name + q.wert + (q.menge ?? '') + (q.alt ? 1 : 0) + (q.voll != null ? 1 : 0))].join('|');
   if (key === gemessen) return;
   gemessen = key;
   masse.clear();

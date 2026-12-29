@@ -105,7 +105,8 @@ export const HELP: HelpTopic[] = [
       ul([
         '<b>Ein Preis je Ladung:</b> Eine Fuhre wird ganz zum Preis bei Abschluss gehandelt. Erst die nächste Ladung sieht den neuen Lagerstand – große Laderäume handeln so länger zum guten Preis.',
         '<b>NPC-Stationen mit S-Lager:</b> Fabriken, Werften und Wachposten haben kleine Lager. Sie füllen und leeren sich schnell, die Preise schwanken stark – gute Gelegenheiten für schnelle Händler.',
-        '<b>Handelsposten:</b> Große Lager, ruhige Preise. Fabrikwaren wachsen dort nicht von selbst nach – Nachschub kommt nur von Fabriken und Spielern.',
+        '<b>Handelsposten:</b> Große Lager, ruhige Preise. Nichts wächst dort von selbst nach: Energiezellen kommen aus den Sonnenwerken, Rohstoffe von Minern, alles andere aus Fabriken und von dir.',
+        '<b>Wie viel ist da?</b> Bei jeder Station steht, wie viel sie von einer Ware hat und wie viel sie noch nimmt. Mit dem Handelscomputer (Handel → Forschung) siehst du auch, wie viel sie in der Stunde braucht oder herstellt.',
         '<b>Marktwissen:</b> Live siehst du Preise nur in Quadranten mit eigener Station oder Satellit. Sonst gilt die letzte Momentaufnahme eines vorbeifliegenden oder angedockten Schiffs.',
       ]),
     ].join(''),
@@ -126,7 +127,7 @@ export const HELP: HelpTopic[] = [
   {
     id: 'economy', title: 'Wirtschaftszweige und Fabriken', icon: 'factory', short: 'Wem du lieferst, dessen Zweig wächst',
     body: [
-      p('NPC-Fabriken arbeiten nach den X4-Rezepten. Fehlt ein Vorprodukt, steht das Modul still. Sie holen sich nur etwa ein Drittel ihres Bedarfs selbst – den Rest müssen andere liefern, vor allem du.'),
+      p('NPC-Fabriken arbeiten nach den X4-Rezepten. Fehlt ein Vorprodukt, steht das Modul still. Sie holen sich nur etwa ein Drittel ihres Bedarfs selbst – den Rest müssen andere liefern, vor allem du. Wer einer Fabrik regelmäßig etwas bringt, bekommt dort mehr dafür und kauft ihre Waren billiger ein (bis zu 10 %).'),
       ul([
         '<b>Zwei Zweige in Zhin:</b> Die <b>Metallhütte</b> macht aus Erz Veredelte Metalle und Hüllenteile, das <b>Siliziumwerk</b> aus Silizium Siliziumscheiben – der Grundstoff für Mikrochips und Claytronik im Tharka-Elektronikwerk (Cascade).',
         '<b>Wachstum:</b> Läuft eine Fabrik gut (ab 70 % Auslastung), baut sie Module an. Ihre Produkte werden reichlicher und günstiger.',

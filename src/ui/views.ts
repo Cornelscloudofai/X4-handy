@@ -88,7 +88,8 @@ import { shipyardModal } from './shipyardView';
 import { besterWeg, rechne } from '../engine/fahrt';
 import { allesOffen, offen } from '../engine/guide';
 import { wareBuyers } from '../engine/contracts';
-import { geschaefteTeil, kettenTeil, planKarte, planKnopf, shipSatz } from './planTeile';
+import { geschaefteTeil, herkunftTeil, kettenTeil, planKarte, planKnopf, shipSatz } from './planTeile';
+import { forschungTeil, herstellerVon, luckenTeil, umsatzText } from './computer';
 import { flugplanStil, pausenGrund, planSchiffe, wartet } from './flugplan';
 import { isDelivery } from '../engine/contracts';
 import { FIELD_STEPS, fieldFloor, fieldRegenFactor, fieldUp, nextStepCheck } from '../engine/fieldUp';
@@ -390,10 +391,15 @@ function fieldUpBox(state: GameState, f: FieldDef): string {
 
 function tradeCard(state: GameState, secId: string): string {
   const s = SECTOR_MAP[secId];
-  const top = [...s.demand].slice(0, 3);
   if (!knows(state, secId)) return cardShell(icon('market', 24), s.tradeStation.name, `${esc(FACTIONS[s.faction].name)} · Handelsposten`, unknownBox(secId), true);
+  // Billig und reichlich da; teuer und noch Platz: Lagerfüllung entscheidet, die Menge steht daneben
+  const m = state.markets[secId] ?? {}, da = (id: string): number => seenStock(state, secId, id) ?? 0, voll = (id: string): number => da(id) / m[id].cap;
+  const wert = (id: string, n: number): number => n * WARES[id].price.avg;
+  const viel = Object.keys(m).filter((id) => WARES[id].storage === 'Container' && wert(id, da(id)) > 40_000).sort((x, y) => voll(y) - voll(x) || wert(y, da(y)) - wert(x, da(x))).slice(0, 3);
+  const sucht = [...s.demand.filter((id) => m[id]), ...Object.keys(m).filter((id) => (herstellerVon(state, id).length > 0 || WARES[id].mined) && !s.demand.includes(id))].filter((id) => voll(id) < 0.4 && !viel.includes(id)).sort((x, y) => Number(s.demand.includes(y)) - Number(s.demand.includes(x)) || voll(x) - voll(y)).slice(0, 3);
+  const liste = (titel: string, ids: string[], art: 'kauf' | 'verkauf'): string => (ids.length ? `<div class="small muted" style="margin:0 0 6px">${titel}</div><div class="box rows npc-buys" style="margin-bottom:10px">${ids.map((id) => `<div class="row tap" style="padding:7px 10px" ${act('open-ware', { id })}>${wareMark(id, 9)}<div class="grow"><div class="title" style="font-weight:500;font-size:14px">${esc(WARES[id].name)}</div><div class="sub wrap">${esc([art === 'kauf' ? `${fmtAmount(Math.floor(da(id)))} da` : `nimmt noch ${fmtAmount(Math.floor(m[id].cap - da(id)))}`, umsatzText(state, secId, id, art)].filter(Boolean).join(' · '))}</div></div><div class="right"><b>${fmtInt(seenPrice(state, secId, id) ?? 0)} Cr</b></div></div>`).join('')}</div>` : '');
   return cardShell(icon('market', 24), s.tradeStation.name, `${esc(FACTIONS[s.faction].name)} · Handelsposten ${intelTag(state, secId)}`, `
-    <div class="stats3">${top.map((id) => `<div>${wareMark(id, 10)}<span><b>${fmtInt(seenPrice(state, secId, id) ?? 0)} Cr</b>${esc(WARES[id].name)}</span></div>`).join('')}</div>
+    ${liste('Hat gerade viel davon', viel, 'kauf')}${liste('Zahlt gut dafür', sucht, 'verkauf')}
     <div class="card-actions"><button class="btn primary" ${act('open-market', { id: secId })}>${icon('market', 20)}Marktpreise</button>${vendorButton(state, secId)}</div>
     ${taskList(state, secId, secId)}`, true);
 }
@@ -435,15 +441,15 @@ function npcCard(state: GameState, id: string): string {
   if (!knows(state, id)) return cardShell(icon('market', 24), n.name, `${NPC_KIND[n.kind]} · ${esc(SECTOR_MAP[n.sector].name)}`, unknownBox(id), true);
   const rows = n.buys.map((w) => {
     const room = seenRoom(state, id, w) ?? 0;
-    return `<div class="row" style="padding:7px 10px">${wareMark(w, 9)}<div class="grow"><div class="title" style="font-weight:500;font-size:14px">${esc(WARES[w].name)}</div><div class="sub">nimmt noch ${fmtAmount(room)}</div></div><div class="right"><b>${fmtInt(seenPrice(state, id, w) ?? 0)} Cr</b></div></div>`;
+    return `<div class="row" style="padding:7px 10px">${wareMark(w, 9)}<div class="grow"><div class="title" style="font-weight:500;font-size:14px">${esc(WARES[w].name)}</div><div class="sub wrap">${esc([`nimmt noch ${fmtAmount(Math.floor(room))}`, umsatzText(state, id, w, 'verkauf')].filter(Boolean).join(' · '))}</div></div><div class="right"><b>${fmtInt(seenPrice(state, id, w) ?? 0)} Cr</b></div></div>`;
   }).join('');
   const eco = state.npcEco?.[id];
   // NPC-Fabrik: echte Produktion – Produkte mit Bestand und Preis, Module und Auslastung
-  const made = eco ? Object.entries(eco.prod).map(([w, k]) => `<div class="row" style="padding:7px 10px">${wareMark(w, 9)}<div class="grow"><div class="title" style="font-weight:500;font-size:14px">${esc(WARES[w].name)}</div><div class="sub wrap">${k} Module · ${pct(eco.util[w] ?? 0)} ausgelastet · ${fmtAmount(seenStock(state, id, w) ?? 0)} auf Lager</div></div><div class="right"><b>${fmtInt(seenPrice(state, id, w) ?? 0)} Cr</b></div></div>`).join('') : '';
+  const made = eco ? Object.keys(eco.prod).map((w) => `<div class="row" style="padding:7px 10px">${wareMark(w, 9)}<div class="grow"><div class="title" style="font-weight:500;font-size:14px">${esc(WARES[w].name)}</div><div class="sub wrap">${esc([`${fmtAmount(Math.floor(seenStock(state, id, w) ?? 0))} da`, umsatzText(state, id, w, 'kauf') || `Fabrik läuft zu ${pct(eco.util[w] ?? 0)}`].join(' · '))}</div></div><div class="right"><b>${fmtInt(seenPrice(state, id, w) ?? 0)} Cr</b></div></div>`).join('') : '';
   return cardShell(icon('market', 24), n.name, `${NPC_KIND[n.kind]} · ${esc(SECTOR_MAP[n.sector].name)}${eco ? '' : ' · kauft an'} ${intelTag(state, id)}`, `
-    ${eco ? `<div class="small muted" style="margin:0 0 6px">Stellt her und verkauft ${helpBtn('economy')}</div><div class="box rows npc-buys" style="margin-bottom:10px">${made}</div><div class="small muted" style="margin:0 0 6px">Kauft an (Vorprodukte)</div>` : ''}
-    <div class="box rows npc-buys">${rows}</div>
-    <p class="small muted" style="margin:8px 0 0">${eco ? 'Produziert nach X4-Rezepten. Eigene Frachter bringen nur gut ein Drittel der Vorprodukte – der Rest muss geliefert werden. Gut ausgelastete Fabriken bauen langsam aus.' : 'Kleine Lager, meist gute Preise. Wer viel liefert, drückt den Preis – nach einigen Stunden ist wieder Bedarf da.'}</p>
+    ${eco ? `<div class="small muted" style="margin:0 0 6px">Stellt her und verkauft ${helpBtn('economy')}</div><div class="box rows npc-buys" style="margin-bottom:10px">${made}</div>${rows ? '<div class="small muted" style="margin:0 0 6px">Kauft an (Vorprodukte)</div>' : ''}` : ''}
+    ${rows ? `<div class="box rows npc-buys">${rows}</div>` : ''}
+    <p class="small muted" style="margin:8px 0 0">${eco ? (n.buys.length ? 'Die eigenen Frachter bringen nur gut ein Drittel von dem, was die Fabrik braucht. Den Rest müssen andere liefern. Wer regelmäßig liefert, bekommt hier mehr Geld und kauft auch billiger ein (bis zu 10 %). Läuft die Fabrik gut, baut sie aus.' : `Macht Energiezellen aus Sonnenlicht (hier ${SECTOR_MAP[n.sector].sunlight} %) und bringt sie zum Handelsposten. Hier direkt kostet dich der Einkauf oft weniger.`) : 'Kleine Lager, meist gute Preise. Wer viel liefert, drückt den Preis – nach einigen Stunden ist wieder Bedarf da.'}</p>
     ${vendorsAt(n.sector, n.id).length ? `<div class="card-actions one" style="margin-top:10px">${vendorButton(state, n.sector, n.id)}</div>` : ''}
     ${taskList(state, n.sector, n.id)}`, true);
 }
@@ -1103,7 +1109,7 @@ function buildStoreBox(state: GameState, st: Station): string {
     return `<div class="row" data-key="bs-${id}">${wareMark(id, 9)}<div class="grow"><div class="title">${esc(WARES[id].name)}</div>
       <div class="sub wrap ${done ? '' : 'warn-text'}"><b class="num">${fmtAmount(have)}</b> von <b class="num">${fmtAmount(need)}</b> vorhanden${way >= 0.5 ? ` · ${fmtAmount(way)} unterwegs` : ''}${need < have - 0.5 ? ` · ${fmtAmount(have - need)} übrig` : ''}</div>
       ${local >= 0.5 ? `<div class="sub wrap">Im Stationslager: ${fmtAmount(local)}</div>` : ''}${bar(f, done ? '' : 'amber')}</div>
-      ${canMove ? `<button class="btn small" ${act('build-move-open', { st: st.id, ware: id })}>Umladen</button>` : ''}</div>`;
+      ${!done && state.start && herstellerVon(state, id).length ? `<button class="btn small" ${act('open-ware', { id })}>Woher?</button>` : ''}${canMove ? `<button class="btn small" ${act('build-move-open', { st: st.id, ware: id })}>Umladen</button>` : ''}</div>`;
   }).join('');
   return `<div class="box buildstore" style="margin-bottom:10px"><div class="row" style="padding-bottom:4px">${icon('box', 20, 'muted')}<div class="grow"><div class="title">Baulager ${helpBtn('buildstore')}</div>
       <details class="job-more"><summary>Wie funktioniert das Baulager?</summary><p>Schiffe liefern das Baumaterial hierher – auch ohne Dock. Ware aus dem eigenen Stationslager lädst du mit „Umladen“ selbst hin und her. Fehlt etwas, bleibt der Bau beim erreichten Prozentwert stehen und läuft mit jeder Lieferung weiter.</p></details></div></div>
@@ -1662,7 +1668,7 @@ function marketPanel(state: GameState, ui: UIState): string {
     const m = { stock: seenStock(state, secId, id) ?? 0, cap: state.markets[secId][id].cap };
     const mine = state.stations.some((st) => st.modules.some((mm) => MODULE_MAP[mm.def]?.ware === id));
     return `<div class="row tap" ${act('open-ware', { id })} data-key="${id}">${wareTile(id)}<div class="grow"><div class="title" style="font-weight:500">${esc(w.name)}${mine ? ' <span class="pill teal" style="padding:1px 6px;font-size:10px">EIGEN</span>' : ''}</div>
-      <div class="sub">Bestand ${pct(m.stock / m.cap)} · Spanne ${fmtInt(w.price.min)}–${fmtInt(w.price.max)}</div></div>
+      <div class="sub wrap">${fmtAmount(Math.floor(m.stock))} da · nimmt noch ${fmtAmount(Math.floor(m.cap - m.stock))}</div>${computerZeile(state, secId, id)}</div>
       ${sparkline(state, { key: H.price(secId, id), title: `Preis ${w.name}`, sub: SECTOR_MAP[secId].tradeStation.name, color: w.color, kind: 'level', unit: 'price' }, 52, 22)}
       <div class="right"><b>${tw(price)} Cr</b><div class="small ${rel > 0.05 ? 'pos' : rel < -0.05 ? 'neg' : 'muted'}">${rel >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(rel * 100))} %</div></div></div>`;
   }).join('');
@@ -1673,14 +1679,19 @@ function marketPanel(state: GameState, ui: UIState): string {
     ${panelHero('market', [`<b>${esc(SECTOR_MAP[secId].name)}</b>`, opps.length ? `<b>${opps.length}</b> Sonderangebot${opps.length === 1 ? '' : 'e'}` : 'keine Sonderangebote'])}
     ${opps.length ? `<div class="section"><h3>Sonderangebote · ${opps.length}</h3><div class="box rows">${oppRows}</div><p class="small muted" style="margin:6px 0 0">Tippe eins an, um ein Schiff hinzuschicken.</p></div>` : ''}
     ${geschaefteTeil(state)}
+    ${luckenTeil(state, planSchiffe(state, null)[0])}
+    ${forschungTeil(state)}
     ${kettenTeil(state)}
-    <h3 class="gs-kopf">Alle Preise</h3>
+    <h3 class="gl-kopf">Alle Preise</h3>
     <details class="explain"><summary>${icon('info', 16)}Wie entstehen die Preise?</summary><p>Preise folgen dem Bestand: Leere Lager zahlen den Höchstpreis, volle nur den Mindestpreis. Große Verkäufe drücken die Preise. ▲/▼ zeigt die Abweichung vom Durchschnittspreis – grün ist ein guter Verkaufsort.</p></details>
     <div class="pills scroll" style="margin-bottom:8px">${known.map((id) => `<button class="pill ${id === secId ? 'teal' : ''}" ${act('market-sector', { id })}>${esc(SECTOR_MAP[id].name)}</button>`).join('')}</div>
     <div class="pills scroll" style="margin-bottom:14px">${groups.map((g) => `<button class="pill ${ui.marketGroup === g ? 'amber' : ''}" ${act('market-group', { g })}>${g === 'all' ? 'Alle' : esc(GROUP_LABEL[g as 'mineral'])}</button>`).join('')}</div>
     ${secKnown ? `<p class="small muted" style="margin:0 0 6px">${SECTOR_MAP[secId].tradeStation.name}: ${intelTag(state, secId)}</p><div class="box rows">${rows}</div>` : unknownBox(secId)}
     <p class="small muted" style="margin-top:10px">${state.start ? 'Live sind nur Quadranten mit eigener Station oder Satellit – sonst gilt der Stand, als zuletzt ein Schiff dort war.' : ''}</p>`);
 }
+
+const takt = (t: string): string => (t ? ` · ${esc(t)}` : '');
+const computerZeile = (state: GameState, key: string, id: string): string => { const t = umsatzText(state, key, id, 'verkauf'); return t ? `<div class="sub wrap teal-text">${esc(t)}</div>` : ''; };
 
 function warePanel(state: GameState, id: string, p: Panel): string {
   const w = WARES[id];
@@ -1705,20 +1716,21 @@ function warePanel(state: GameState, id: string, p: Panel): string {
   // Verkäufer antippen: Flugplan ab dort
   const sellerRow = (key: string, name: string, secName: string) => {
     const o = activeOpportunity(state, key, id, 'supply');
-    return `<div class="row tap" ${act('fp-auf', { ware: id, von: key })}><div class="grow"><div class="title" style="font-weight:500">${esc(name)}${o ? ' <span class="pill amber" style="padding:1px 6px;font-size:10px">GELEGENHEIT</span>' : ''}</div><div class="sub">${esc(secName)} · Vorrat ${fmtAmount(seenStock(state, key, id) ?? 0)}${o ? ` · Sonderpreis noch ${fmtDur(o.until - state.time)}` : ''} ${intelTag(state, key)}</div></div><div class="right"><b>${fmtInt((seenPrice(state, key, id) ?? 0) * (o ? o.mult : 1))} Cr</b><div class="small teal-text">Kaufen ›</div></div></div>`;
+    return `<div class="row tap" ${act('fp-auf', { ware: id, von: key })}><div class="grow"><div class="title" style="font-weight:500">${esc(name)}${o ? ' <span class="pill amber" style="padding:1px 6px;font-size:10px">GELEGENHEIT</span>' : ''}</div><div class="sub">${esc(secName)} · ${fmtAmount(Math.floor(seenStock(state, key, id) ?? 0))} da${takt(umsatzText(state, key, id, 'kauf'))}${o ? ` · Sonderpreis noch ${fmtDur(o.until - state.time)}` : ''} ${intelTag(state, key)}</div></div><div class="right"><b>${fmtInt((seenPrice(state, key, id) ?? 0) * (o ? o.mult : 1))} Cr</b><div class="small teal-text">Kaufen ›</div></div></div>`;
   };
   const has = (key: string) => knows(state, key) && (seenStock(state, key, id) ?? 0) >= 1;
   const sellers = known.flatMap((sec) => [
     ...(state.markets[sec]?.[id] && has(sec) ? [{ key: sec, name: SECTOR_MAP[sec].tradeStation.name, sec }] : []),
     ...SECTOR_MAP[sec].npcStations.filter((n) => n.makes?.includes(id) && has(n.id)).map((n) => ({ key: n.id, name: n.name, sec })),
   ]).sort((a, b) => (seenPrice(state, a.key, id) ?? 0) - (seenPrice(state, b.key, id) ?? 0));
-  const buyerRows = wareBuyers(state, id).map((b) => `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${esc(b.name)}${b.opp ? ' <span class="pill amber" style="padding:1px 6px;font-size:10px">GELEGENHEIT</span>' : ''}</div><div class="sub">${esc(SECTOR_MAP[b.sector].name)} · nimmt ${fmtAmount(b.room)} ${intelTag(state, b.key)}</div></div><div class="right"><b>${fmtInt(b.price)} Cr</b></div></div>`).join('');
+  const buyerRows = wareBuyers(state, id).map((b) => `<div class="row"><div class="grow"><div class="title" style="font-weight:500">${esc(b.name)}${b.opp ? ' <span class="pill amber" style="padding:1px 6px;font-size:10px">GELEGENHEIT</span>' : ''}</div><div class="sub">${esc(SECTOR_MAP[b.sector].name)} · nimmt ${fmtAmount(Math.floor(b.room))}${takt(umsatzText(state, b.key, id, 'verkauf'))} ${intelTag(state, b.key)}</div></div><div class="right"><b>${fmtInt(b.price)} Cr</b></div></div>`).join('');
   const prices = `${sellers.length ? sellers.map((x) => sellerRow(x.key, x.name, SECTOR_MAP[x.sec].name)).join('') : '<div class="empty">Gerade bietet niemand diese Ware an.</div>'}`;
   return sheet(w.name, `${GROUP_LABEL[w.group]} · Stufe ${w.tier}`, `
     <div class="section"><div class="kv">
       <div><small>Ø-Preis</small><b>${fmtInt(w.price.avg)} Cr</b></div><div><small>Spanne</small><b style="font-size:15px">${fmtInt(w.price.min)} – ${fmtInt(w.price.max)}</b></div>
       <div><small>Volumen</small><b>${w.volume} m³</b></div><div><small>Lager</small><b style="font-size:15px">${esc(STORAGE_LABEL[w.storage])}</b></div>
     </div>${w.estimated ? '<p class="small muted">Preis geschätzt – nicht im Datensatz.</p>' : ''}</div>
+    ${herkunftTeil(state, id)}
     ${recipe}${module}
     ${producible(id) ? `<div class="section"><button class="btn outline-teal block" ${act('plan-from-ware', { ware: id })}>${icon('planner', 20)}Im Stationsplaner öffnen</button></div>` : ''}
     ${users.length ? `<div class="section"><h3>Wird verbraucht für</h3><div class="pills">${users.map((u) => `<button class="pill" ${act('open-ware', { id: u })}>${wareMark(u, 8)}${esc(WARES[u].name)}</button>`).join('')}</div></div>` : ''}

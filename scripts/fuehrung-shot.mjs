@@ -103,7 +103,7 @@ while (Date.now() - t0 < GRENZE) {
     if (['z-allein', 'z-drittes'].includes(l.kap) && haengt % 3 === 2) {
       if (l.panel !== 'market') { await klick('#nav [data-tab="market"]'); await page.waitForTimeout(250); }
       // eine Ware nehmen, die noch keiner fliegt
-      if (!(await klick('#panel .gs-zeile:not(:has-text("Fliegt schon"))'))) await klick('#panel .gs-zeile');
+      if (!(await klick('#panel .gl-zeile:not(:has-text("Fliegt schon"))'))) await klick('#panel .gl-zeile');
     }
   }
   await page.waitForTimeout(180);

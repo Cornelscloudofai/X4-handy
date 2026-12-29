@@ -106,6 +106,10 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0ag. **Geordnet wird nach der Zahl, die dasteht.** Eine Liste, die nach Gewinn je Minute geordnet ist und Gewinn je Fahrt zeigt, sieht falsch aus, auch wenn sie richtig rechnet.
 0ah. **Einen Hänger, der nur manchmal kommt, ohne Browser nachrechnen.** Dieselbe Lage mit 24 oder 60 Zufallsstarts dauert Sekunden und zeigt, ob das Spiel oder das Prüfskript schuld ist. Dreimal grün nach
     einmal rot ist keine Erklärung.
+0ai. **Vorhersagen im Spiel gegen das Spiel messen.** Der Handelscomputer sagt Zahlen voraus. Ein Prüflauf hält ein Lager sechs Stunden lang halb voll und zählt, wie viel dafür
+    geliefert werden musste. Ohne diesen Vergleich wäre „braucht 230 Siliziumscheiben je Stunde“ stehen geblieben; gemessen waren es 1.470 (Wirtschaft, Dezember 2026).
+0aj. **Kurze Stilnamen vor dem Vergeben suchen.** `.gs` gab es schon (Seite „Schweres Gefecht“); dieselben zwei Buchstaben in `flugplan.css` legten deren dunkle Verläufe
+    über die Handel-Seite. Vor einem neuen Namen in `src/*.css` suchen (Wirtschaft, Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -123,6 +127,58 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-29 – Wirtschaft ohne Waren aus dem Nichts, Mengen an jeder Station, Forschung „Handelscomputer“
+
+**Anlass:** Wunsch des Nutzers: Man soll sehen, wie viel eine Station von einer Ware hat und wie viel sie noch nimmt. Eine Forschung soll einen Handelscomputer bringen, der
+ungefähr sagt, wie viel eine Station in einer Stunde umsetzt, damit man Strecken plant, die genau dazu passen. Und der Handelsposten soll Energiezellen und Ähnliches nicht
+mehr aus dem Nichts erzeugen, höchstens Waren, ohne die ein Spiel stehen bleiben würde (Claytronik).
+
+**Gemessen, bevor etwas geändert wurde** (`node scripts/wirtschaft.mjs`, vier Spiele, je Spieltag): Aus dem Nichts kamen rund 230.000 Energiezellen, 213.000 Erz, 161.000
+Wasserstoff, 88.000 Methan, 81.000 Silizium und 16.000 Helium. Claytronik (3.000) und Hüllenteile (39.500) wurden schon wirklich hergestellt. Die Sorge um
+Claytronik war also unbegründet: Sie entsteht im Tharka-Elektronikwerk, das aber nur zu 13 % arbeitet, weil ihm Vorprodukte fehlen.
+
+**Was sich für den Spieler ändert (neue Spiele):**
+- **Drei Sonnenwerke** (Zhin 100 %, Rhy, Thron) machen Energiezellen aus Sonnenlicht und bringen sie zum Handelsposten. Man kann auch direkt dort kaufen.
+- **Miner der Familien** holen Rohstoffe aus dem Feld im Sektor. Wo es kein Feld gibt, bringt ein Frachter etwas vom Nachbarposten, und dort fehlt es dann. Alle Flüge sind zu sehen.
+- **Notreserve:** Claytronik und Hüllenteile kommen nur noch dann von selbst, wenn keine einzige Fabrik sie herstellt und man selbst nichts hat (8 und 30 am Tag, höchstens 40 und 150).
+- **Mengen** stehen an den Kartenschildern („176 da“, „nimmt 185“), in der Ortsliste, unter beiden Halten im Flugplan, auf den Karten der Stationen und in den Preislisten.
+  Die Karte des Handelspostens zeigt jetzt „Hat gerade viel davon“ und „Zahlt gut dafür“.
+- **Forschung** (Handel → Forschung), beginnt im geführten Anfang mit Veshs Lieferheft (neues Gespräch `z7-heft` im Kapitel `z-allein`):
+  - *Handelscomputer*: 15.000 Cr, 10 min, ab 10 Lieferungen. Danach steht überall „braucht etwa 200 je Stunde“ oder „macht etwa 700 je Stunde“. Der Flugplan sagt, ob das
+    Schiff dazu passt, ob noch Platz für weitere ist oder ob es zu viel bringt, und wann das Lager voll ist.
+  - *Mithören am Dockfunk*: 120.000 Cr, 30 min, ab 40 Lieferungen. Genauere Zahlen und unter Handel die Liste „Wem auf Dauer etwas fehlt“, jede Zeile öffnet den fertigen Flugplan.
+- **Zulieferer-Rabatt:** Wer eine Fabrik regelmäßig beliefert, bekommt dort nicht nur mehr Geld, sondern kauft auch bis zu 10 % billiger. So lohnt es sich, das Elektronikwerk zu versorgen,
+  bevor man Claytronik kauft.
+- **Warenseite „Hier wird es hergestellt“:** Welche Fabrik eine Ware macht, was ihr gerade fehlt und was sie dafür zahlt. Im Baulager führt „Woher?“ dorthin.
+
+**Wo es steht:** `engine/nachschub.ts` (Miner und Frachter der Posten), `engine/umsatz.ts` (Umsatz je Stunde, Urteil über eine Strecke, offener Bedarf), `engine/forschung.ts`,
+`ui/computer.ts` (alle Anzeigen dazu). Geändert: `economy.ts` (`stepMarkets`, `abfluss`, `ketteSteht`, `factoryReserve`, `marketEvent`), `npcEconomy.ts` (Sonnenlicht, `haul`, Ausweichplatz),
+`fahrt.ts` (`bestandNach`), `fleet.ts` (Rabatt, Stammkundenbonus für Miner), `data/sectors.ts`. Messungen: `scripts/wirtschaft.mjs`, `tests/wirtschaft.worker.test.ts`,
+`tests/umsatz.worker.test.ts` (`UMSATZ=0,4 npx vitest run tests/umsatz.worker.test.ts --silent=false`).
+
+**Werte vorher → nachher (je Spieltag):** aus dem Nichts → überall 0. Energie aus Sonnenwerken 0 → rund 300.000. Veredelte Metalle 78.000 → 106.000, Graphen 26.000 → 48.000,
+Claytronik und Hüllenteile unverändert. Neun Tage lang stabil. Kauft jemand alle 30 Minuten alles leer, wachsen die Sonnenwerke mit, und die Ketten laufen weiter.
+
+**Wie genau der Handelscomputer ist:** Handelsposten, Werften, Wachen und Habitate liegen meist 5 bis 30 % neben der Messung. Fabriken treffen die Größenordnung (Raffinerie Energie
+444 zu 403, Elektronikwerk Siliziumscheiben 1.560 zu 1.469, Metallhütte Erz 484 zu 206), weil dort mehrere Vorprodukte zusammenkommen. Deshalb heißt es in der ersten Stufe „etwa“.
+
+**Alte Spielstände:** Spiele von vor den knappen Märkten (`start` fehlt) behalten ihren großzügigen Handelsposten. Alle anderen bekommen die Sonnenwerke beim Laden; steht dort schon eine
+eigene Station, weicht das Werk auf einen zweiten Platz aus. Ohne Führung ist die Forschung sofort da.
+
+**Fehler, die dabei auffielen:**
+- Das Chemiewerk stand still, weil es auf seinem eigenen Vorprodukt sitzen blieb: Rücklage höchstens das halbe Lager. Außerdem wartete sein Frachter auf eine Ware, die es nirgends gab,
+  statt die nächste zu holen.
+- Miner-Verkäufe zeigten den Stammkundenbonus im Flugplan, ausgezahlt wurde er nie. Jetzt schon.
+- Stand eine eigene Station in der Ortsliste, stürzte die Anzeige mit fertigem Handelscomputer ab (`umsatzText` fragte nach ihrem Markt). Gefunden vom neuen Prüfskript im Querformat.
+- Über „Lohnt sich gerade“ lagen seit dem neuen Einstieg dunkle Balken, und das Blatt ließ sich seitlich verschieben: doppelter Stilname `.gs`, jetzt `.gl-…`.
+- Der Computer nannte im Flugplan „braucht 20“, auf der Karte der Werft „braucht 200“. Beides stimmte (einmal nur zu einem Preis, der sich lohnt), war aber nicht zu verstehen. Der Flugplan sagt es jetzt dazu.
+
+**Geprüft:** alle 957 Tests grün, dazu 16 neue (`nachschub.test.ts`, `forschung.test.ts`). Neues Prüfskript `scripts/wirtschaft-shot.mjs` (Forschung, Mengen, Kasten im Flugplan, Warenseite,
+Lücken; hochkant und quer, meldet auch seitlich verrutschte Blätter) in Ordnung, Flugplan hochkant und quer in Ordnung, geführter Anfang einmal komplett durchgespielt.
+Die übrigen Browserprüfungen (`npm run e2e:changed`, 34 Stück) laufen beim ersten Commit noch; das Ergebnis wird hier nachgetragen.
+
+**Offen:** Welcher Stil des Flugplans bleibt („klar“, „bord“ oder beide). Weitere Forschungen sind möglich, die Liste in `forschung.ts` ist dafür gebaut.
 
 ## 2026-12-29 – Flugplan übersichtlicher: Karte oder Liste, keine überdeckten Schilder, Waren und Orte ordnen
 

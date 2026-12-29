@@ -31,6 +31,8 @@ export const SECTORS: SectorDef[] = [
       // (die gehen weiter an das Elektronikwerk in Tharka's Cascade, das daraus Claytronik baut)
       { id: 'zhin-huette', name: 'Zhin-Metallhütte', kind: 'factory', x: 80, z: -60, buys: ['ore', 'refinedmetals', 'graphene', 'energycells'], makes: ['refinedmetals', 'hullparts'] },
       { id: 'zhin-silizium', name: 'Zhin-Siliziumwerk', kind: 'factory', x: -80, z: -150, buys: ['silicon', 'energycells'], makes: ['siliconwafers'] },
+      // Von hier kommen die Energiezellen, die sich beim Handelsposten stapeln
+      { id: 'zhin-sonne', name: 'Zhin-Sonnenwerk', kind: 'factory', x: 5, z: 50, buys: [], makes: ['energycells'], ausweich: { x: -20, z: 130 } },
     ],
     links: ['tkr', 'rhy', 'hoa', 'cascade'], licenseCost: 0, repRequired: 0,
     description: 'Stammsektor der Familie Zhin. Seit dem Xenon-Angriff stehen zwei der drei Werftdocks leer, die Hütte läuft im Notbetrieb. Für Hüllenteile und Claytronik zahlt die Werft einen Aufschlag.',
@@ -100,6 +102,7 @@ export const SECTORS: SectorDef[] = [
     npcStations: [
       { id: 'rhy-werft', name: 'Patriarchenwerft', kind: 'wharf', x: -60, z: 70, buys: ['hullparts', 'engineparts', 'claytronics', 'shieldcomponents', 'weaponscomponents', 'advancedelectronics'] },
       { id: 'rhy-raffinerie', name: 'Rhy-Raffinerie', kind: 'factory', x: 80, z: 20, buys: ['ore', 'hydrogen', 'refinedmetals', 'antimattercells', 'energycells'], makes: ['refinedmetals', 'antimattercells', 'engineparts'] },
+      { id: 'rhy-sonne', name: 'Rhy-Sonnenwerk', kind: 'factory', x: -20, z: -90, buys: [], makes: ['energycells'], ausweich: { x: 130, z: 70 } },
     ],
     links: ['zhin', 'zyarth', 'ravine'], licenseCost: 5_000_000, repRequired: 3,
     description: 'Grenzsektor des Patriarchats und Haltepunkt der Nachschubflotte. Patrouillen halten den Korridor frei, Frachter kommen hier schneller durch als anderswo. Hinter dem Handelsposten liegt ein Tor, das seit 31 Jahren tot ist.',
@@ -135,6 +138,7 @@ export const SECTORS: SectorDef[] = [
     npcStations: [
       { id: 'zyarth-werft', name: 'Thronwerft', kind: 'wharf', x: -60, z: 50, buys: ['claytronics', 'advancedelectronics', 'dronecomponents', 'fieldcoils', 'hullparts', 'engineparts'] },
       { id: 'zyarth-arsenal', name: 'Zyarth-Arsenal', kind: 'defence', x: 80, z: 20, buys: ['weaponscomponents', 'turretcomponents', 'shieldcomponents', 'missilecomponents', 'energycells'] },
+      { id: 'zyarth-sonne', name: 'Thron-Sonnenwerk', kind: 'factory', x: -10, z: -95, buys: [], makes: ['energycells'], ausweich: { x: 130, z: 60 } },
     ],
     links: ['rhy', 'hoa'], licenseCost: 12_000_000, repRequired: 12,
     description: 'Thronwelt des Patriarchats. Thron und Thronwerft zahlen für Schiffstechnik mehr als jeder andere Markt. Eine Baulizenz bekommt nur, wer sich beim Patriarchen einen Namen gemacht hat.',

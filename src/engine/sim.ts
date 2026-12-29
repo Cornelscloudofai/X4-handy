@@ -18,6 +18,7 @@ import { stepHostiles } from './hostiles';
 import { sleepBigs } from './heavy';
 import { stepBattles } from './battle';
 import { stepAnfang } from './anfang';
+import { stepForschung } from './forschung';
 import type { GameState } from './types';
 import { log, muteEvents, rand } from './util';
 
@@ -46,6 +47,7 @@ function substep(state: GameState, dt: number): void {
   stepNpcEconomy(state, dt);
   stepMarkets(state, dt);
   stepAnfang(state);
+  stepForschung(state);
   stepContracts(state, dt);
   stepOpportunities(state, dt);
   stepIntel(state, dt);

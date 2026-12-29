@@ -51,6 +51,7 @@ import { introEnabled, runIntro, setIntroEnabled, startScreenDue, welcomeFirstSt
 import { initFullscreen, toggleFullscreen } from './fullscreen';
 import { playScene, sceneActive, sceneShot, warmScene } from './scene';
 import { oeffneAlles, offen } from '../engine/guide';
+import { forsche } from '../engine/forschung';
 import { uhrSteht } from './fuehrung';
 import { FELD, funkKlick, funkSchiff, initGespraech, nochZu, ratImPlan, richteFunk, zeichneFunk } from './gespraech';
 import { afterProlog, sceneFor } from '../data/scenes';
@@ -1731,6 +1732,7 @@ function onClick(e: MouseEvent): void {
       }
       case 'open-ware': ui.modal = null; openPanel('ware', d.id, undefined, !!ui.panel); break;
       case 'open-sector': openPanel('sector', d.id, undefined, !!ui.panel); break;
+      case 'forsche': { const f = forsche(state, d.id!); if (f) toast(f, 'warn'); else sfx.launch(); refresh(); break; }
       case 'open-market': ui.marketSector = d.id!; openPanel('market'); break;
       case 'station-tab': if (ui.panel) { ui.panel = { ...ui.panel, tab: d.tab }; refresh(); } break;
       case 'incident-play': playIncident(Number(d.id)); break;

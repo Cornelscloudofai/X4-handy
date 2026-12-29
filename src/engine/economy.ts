@@ -3,7 +3,7 @@ import { MODULE_MAP, moduleDef } from '../data/modules';
 import { SHIP_CLASSES, SHIP_MAP } from '../data/ships';
 import { NPC_STATIONS, SECTORS, SECTOR_MAP, marketInfo, sector } from '../data/sectors';
 import { CORE_CELLS, UNTRADED_WARES, WARES, WARE_IDS, inputsPerHour, outputPerHour, ware } from '../data/wares';
-import type { GameState, LedgerCat, LogLink, Market, NpcEco, Station, StorageType, TradeRule } from './types';
+import type { GameState, LedgerCat, LogLink, Market, MarketWare, NpcEco, Station, StorageType, TradeRule } from './types';
 import { clamp, emit, log, rand } from './util';
 import { book } from './ledger';
 import { marketFactor } from './phenomena';
@@ -571,7 +571,8 @@ export function factoryReserve(state: GameState, key: string, id: string): numbe
   if (!eco) return 0;
   let r = 0;
   for (const [p, n] of Object.entries(eco.prod)) for (const i of WARES[p].inputs) if (i.ware === id) r += i.amount * n * FACTORY_RESERVE_CYCLES;
-  return r;
+  // Nie mehr als das halbe Lager: Sonst bleibt eine volle Fabrik auf ihrem eigenen Vorprodukt sitzen und steht für immer
+  return Math.min(r, (state.markets[key]?.[id]?.cap ?? Infinity) * 0.5);
 }
 
 /** Was ein Markt verkauft: Handelsposten alles, NPC-Fabriken nur den Überschuss über ihrem eigenen Bedarf */
@@ -652,22 +653,28 @@ export function manufactured(id: string): boolean {
 
 /** Startbestand je Handelsposten [min, max] für die Grundwaren – im Umlauf für die ersten paar Module */
 export const START_STOCK: Record<string, [number, number]> = { claytronics: [60, 100], hullparts: [250, 400] };
-/** Notreserve: Grundwaren tröpfeln je Handelsposten langsam nach (Einheiten je Spieltag, bis höchstens) – nie ganz gesperrt */
+/**
+ * Notreserve für Baumaterial (Einheiten je Spieltag und Handelsposten, bis höchstens): Nur diese Waren dürfen aus dem Nichts kommen, und
+ * nur, solange keine einzige Fabrik sie herstellt. Sonst könnte ein Spiel stehen bleiben, weil es nirgends mehr Claytronik gibt.
+ */
 export const TRICKLE: Record<string, { perDay: number; upTo: number }> = { claytronics: { perDay: 8, upTo: 40 }, hullparts: { perDay: 30, upTo: 150 } };
+/** Steht die Herstellung einer Ware überall still? */
+export function ketteSteht(state: GameState, id: string): boolean {
+  for (const key in state.npcEco ?? {}) { const e = state.npcEco![key]; if (e.prod[id] && (e.util[id] ?? 0) > 0.01) return false; }
+  return !state.stations.some((st) => (st.inventory[id] ?? 0) > 0);
+}
 /** Neue Spiele: Rohstofflager der Handelsposten kleiner, Überschuss wird langsamer abgebaut (begrenzte Abnahme) */
 export const RAW_POST_CAP = 0.4;
 /** Rohstoffe ohne Abnehmer in der Produktion (Luxusware): nur sehr kleine Nachfrage am Handelsposten */
 const LUXURY = ['nividium'];
-const RAW_ABSORB_SECONDS = 16 * 3600;
+export const RAW_ABSORB_SECONDS = 16 * 3600;
 /** Hintergrundverbrauch: gefertigte Waren am Handelsposten sinken langsam auf diesen Anteil der Lagergröße */
-const POST_FLOOR = 0.03;
+export const POST_FLOOR = 0.03;
 const CONSUME_SECONDS = 8 * 3600;
 
 export function stepMarkets(state: GameState, dt: number): void {
   const k = 1 - Math.exp(-dt / REVERT_SECONDS);
-  const kc = 1 - Math.exp(-dt / CONSUME_SECONDS);
-  const made = npcMade(state);
-  const scarce = !!state.start;
+  const made = state.start ? null : npcMade(state);
   for (const key in state.markets) {
     // NPC-Fabriken: Bestand ändert sich nur durch Produktion, Verbrauch und Lieferungen
     if (state.npcEco?.[key]) continue;
@@ -675,24 +682,26 @@ export function stepMarkets(state: GameState, dt: number): void {
     const post = !!SECTOR_MAP[key];
     for (const id in market) {
       const m = market[id];
-      // Neue Spiele (mit Startwahl): knapper Handelsposten; alte Spielstände behalten den großzügigen
-      if (post && scarce && manufactured(id)) {
-        // Handelsposten: Fabrikwaren wachsen nicht nach – Nachschub nur von NPC-Fabriken und Spielern; der Sektor
-        // verbraucht sie langsam (so bleibt Nachfrage). Grundwaren tröpfeln als Notreserve nach.
-        const floor = Math.max(POST_FLOOR * m.cap, START_STOCK[id]?.[1] ?? 0);
-        if (m.stock > floor) m.stock += (floor - m.stock) * kc;
-        const t = TRICKLE[id];
-        if (t && m.stock < t.upTo) m.stock = Math.min(t.upTo, m.stock + (t.perDay * dt) / 86400);
-        continue;
-      }
-      const target = m.eq * (post ? postShare(id, made) : 1);
-      // Neue Spiele: verkaufte Rohstoffe baut der Handelsposten nur langsam ab
-      const slow = post && scarce && WARES[id]?.mined && m.stock > target * m.cap;
-      // NPC-Käufer mit S-Lager verbrauchen so viel wie mit großem Lager – das kleine Lager leert sich nur schneller
-      const fast = !post && scarce ? Math.max(1, (baseDemand(id) * 2) / m.cap) : 1;
-      m.stock += (target * m.cap - m.stock) * (slow ? 1 - Math.exp(-dt / RAW_ABSORB_SECONDS) : fast > 1 ? 1 - Math.exp((-dt * fast) / REVERT_SECONDS) : k);
+      // Alte Spielstände behalten den großzügigen Handelsposten, der sein Lager von selbst wieder auffüllt
+      if (made) { m.stock += (m.eq * (post ? postShare(id, made) : 1) * m.cap - m.stock) * k; continue; }
+      // Neue Spiele: Von selbst wird nur verbraucht. Fabrikwaren bringen die Fabriken und Spieler, Energie die Sonnenwerke, Rohstoffe
+      // die Miner und Frachter (nachschub.ts)
+      const { rest, sek } = abfluss(key, id, m);
+      if (m.stock > rest) m.stock += (rest - m.stock) * (1 - Math.exp(-dt / sek));
+      const t = post && TRICKLE[id];
+      if (t && m.stock < t.upTo && ketteSteht(state, id)) m.stock = Math.min(t.upTo, m.stock + (t.perDay * dt) / 86400);
     }
   }
+}
+
+/**
+ * So leert sich ein Lager in neuen Spielen von selbst: bis zum Bestand `rest`, in etwa `sek` Sekunden (Abklingzeit). Gilt für Handelsposten
+ * und für Stationen, die nur verbrauchen (Werft, Wacht, Habitat). Grundlage für stepMarkets, Ausblick und Handelscomputer.
+ */
+export function abfluss(key: string, id: string, m: MarketWare): { rest: number; sek: number } {
+  if (!SECTOR_MAP[key]) return { rest: m.eq * m.cap, sek: REVERT_SECONDS / Math.max(1, (baseDemand(id) * 2) / m.cap) };
+  if (manufactured(id)) return { rest: Math.max(POST_FLOOR * m.cap, START_STOCK[id]?.[1] ?? 0), sek: CONSUME_SECONDS };
+  return { rest: m.eq * m.cap, sek: WARES[id]?.mined ? RAW_ABSORB_SECONDS : REVERT_SECONDS };
 }
 
 /** Gelegentliche Nachfrageschwankungen */
@@ -702,11 +711,12 @@ export function marketEvent(state: GameState): { text: string; sector: string } 
   const candidates = WARE_IDS.filter((id) => WARES[id].tier >= 1 && !!state.markets[s.id][id]);
   const id = candidates[Math.floor(rand(state) * candidates.length)];
   const m = state.markets[s.id][id];
-  // Fabrikwaren entstehen nicht aus dem Nichts: bei ihnen gibt es nur steigende Nachfrage
+  // Fabrikwaren entstehen nicht aus dem Nichts: bei ihnen gibt es nur steigende Nachfrage. Bei Energie legt der Handelsposten im
+  // anderen Fall einen größeren Vorrat an, den die Sonnenwerke erst liefern müssen
   const up = (!!state.start && manufactured(id)) || rand(state) < 0.5;
   m.eq = clamp(m.eq + (up ? -0.25 : 0.25), 0.1, 0.9);
   // Neue Spiele: Grundwaren (Baumaterial) bleiben unangetastet – sonst könnte ein Ereignis jeden Bau blockieren
-  if (!(state.start && up && ESSENTIAL_WARES.includes(id))) m.stock = clamp(m.stock + (up ? -0.25 : 0.2) * m.cap, 0, m.cap);
+  if (!(state.start && up && ESSENTIAL_WARES.includes(id))) m.stock = clamp(m.stock + (up ? -0.25 : state.start ? 0 : 0.2) * m.cap, 0, m.cap);
   const text = up
     ? `Nachfrage nach ${WARES[id].name} in ${s.name} steigt.`
     : `Überangebot an ${WARES[id].name} in ${s.name} – Preise fallen.`;

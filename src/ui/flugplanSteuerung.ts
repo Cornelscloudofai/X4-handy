@@ -97,6 +97,7 @@ export function flugplanKlick(a: string, d: DOMStringMap): boolean {
     if (d.von) vor.von = d.von;
     if (d.nach) vor.nach = [d.nach];
     if (d.einmal) vor.oft = false;
+    if (d.oft) vor.oft = true;
     if (d.auftrag) vor.auftrag = Number(d.auftrag);
     if (d.auftrag) vor.ware = state.contracts.find((x) => x.id === vor.auftrag)?.ware ?? null;
     oeffneFlugplan(d.id || null, vor);

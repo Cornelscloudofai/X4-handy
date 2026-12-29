@@ -332,6 +332,18 @@ const ANFANG: Record<string, (s: GameState) => Schritt[]> = {
       ],
     },
     {
+      // Aus Veshs Heft wird der Handelscomputer (engine/forschung.ts)
+      id: 'z7-heft', oeffnet: ['forschung'], ab: (q) => { const m = currentMission(q), p = m?.progress(q); return !!p && p.cur >= p.target * 0.2; }, rede: () => [
+        nim('Vesh hat ihr Heft hiergelassen! Das lag auf dem Tisch, unter dem Frühstück.'),
+        sae('Dann leg es bitte wieder hin. Da steht drin, was hier in elf Jahren irgendwer irgendwohin geflogen hat.'),
+        nim('Ja, eben! Da steht, wann die Hütte Erz gekriegt hat und wann sie wieder neues wollte. Wenn man das ausrechnet, weiß man doch, wie viel die in der Stunde braucht.'),
+        sae('Elf Jahre willst du ausrechnen? Im Kopf?'),
+        nim('Nein, mit dem alten Rechner aus der Werkstatt! Der geht noch, der braucht bloß neue Speicher.'),
+        sae('Die kosten aber was. Da musst du schon fragen, wer das bezahlt.'),
+        nim('Ich hab es unter Handel aufgeschrieben. Dann wissen wir immer, ob ein Schiff reicht oder ob wir zwei schicken müssen.'),
+      ],
+    },
+    {
       id: 'z7-halb', ab: (q) => { const m = currentMission(q), p = m?.progress(q); return !!p && p.cur >= p.target * 0.5; }, rede: (q) => (missionComplete(q) ? [] : [
         nim('Wir haben schon über die Hälfte! Soll ich Vesh Bescheid sagen?', [
           { text: 'Ja, mach das.', dann: [nim('Hab ich schon! Vesh hat gesagt, wir sollen das Schlafen nicht vergessen.')] },

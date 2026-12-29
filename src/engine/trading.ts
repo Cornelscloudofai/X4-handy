@@ -67,6 +67,9 @@ export function relationBonus(state: GameState, key: string): number {
   return Math.min(RELATION_MAX, Math.floor(relationPts(state, key)) * RELATION_STEP);
 }
 
+/** Zulieferer: Wer eine Fabrik regelmäßig mit Vorprodukten beliefert, kauft dort auch billiger ein (0–10 %) */
+export const zuliefererRabatt = (state: GameState, key: string): number => (state.npcEco?.[key] ? relationBonus(state, key) : 0);
+
 /** Nach einem Verkauf an eine Station: Beziehung wächst mit der gelieferten Menge (höchstens ein Punkt je Lieferung) */
 export function noteDelivery(state: GameState, key: string, ware: string, units: number): void {
   if (!state.start) return;
@@ -92,7 +95,7 @@ export function activeOpportunity(state: GameState, key: string, ware: string, k
 
 /** Preis inklusive Gelegenheit – für Anzeigen und eigene Befehle (der freie Autohandel rechnet ohne) */
 export function effectivePrice(state: GameState, key: string, ware: string, kind: Opportunity['kind']): number {
-  const p = marketPrice(state, key, ware);
+  const p = marketPrice(state, key, ware) * (kind === 'supply' ? 1 - zuliefererRabatt(state, key) : 1);
   const o = activeOpportunity(state, key, ware, kind);
   return o ? p * o.mult : p;
 }

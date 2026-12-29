@@ -17,7 +17,7 @@ import { emit, log, rand } from './util';
 import { canMine } from './mineRights';
 import { intelAge, knows, noteMarket, seenPrice, seenRoom, seenStock } from './intel';
 import { FIELD_STEPS, fieldCapFactor, fieldFloor, fieldRegenFactor, finishSurvey, stepFieldUp } from './fieldUp';
-import { RANK_RANGE, activeOpportunity, applyOpportunity, effectivePrice, noteDelivery, noteTrip, pilotRank, relationBonus } from './trading';
+import { RANK_RANGE, activeOpportunity, applyOpportunity, effectivePrice, noteDelivery, noteTrip, pilotRank, relationBonus, zuliefererRabatt } from './trading';
 import { book } from './ledger';
 import { stepFighter } from './combat';
 import { hullOf, repairAtHome } from './battle';
@@ -189,7 +189,11 @@ function sellCargo(state: GameState, s: Ship, key: string): number {
   const info = marketInfo(key);
   const n = info.npc ? Math.min(s.cargo.amount, marketRoom(state, key, s.cargo.ware)) : s.cargo.amount;
   if (n < 0.5) return 0;
-  const value = applyMarketTrade(state, key, s.cargo.ware, n, { who: s.name, link: { kind: 'ship', id: s.id } });
+  let value = applyMarketTrade(state, key, s.cargo.ware, n, { who: s.name, link: { kind: 'ship', id: s.id } });
+  // Auch wer Rohstoffe bringt, wird Stammkunde
+  const extra = value * relationBonus(state, key);
+  if (extra > 0) { book(state, extra, 'trade', `Stammkundenbonus · ${info.name}`, { kind: 'market', key }); state.totals.sold += extra; value += extra; }
+  noteDelivery(state, key, s.cargo.ware, n);
   recordFlow(state, fieldEnd(s.miningField), { key: 'm:' + key, sector: info.sector, x: info.x, z: info.z }, s.cargo.ware, n);
   s.cargo.amount -= n;
   s.earned += value;
@@ -1119,6 +1123,9 @@ function tradeAtDock(state: GameState, s: Ship): void {
       n = !sells ? 0 : Math.min(job.amount, units, buyableStock(state, key, job.ware), spendable(state, 10_000) / price);
       if (n >= mindestens) {
         let cost = applyMarketTrade(state, key, job.ware, -n, { who: s.name, link: { kind: 'ship', id: s.id } });
+        // Zulieferer: Wer die Fabrik regelmäßig beliefert, bekommt ihre Ware billiger (bis 10 %)
+        const nachlass = cost * zuliefererRabatt(state, key);
+        if (nachlass > 0) { book(state, nachlass, 'trade', `Zuliefererrabatt · ${marketInfo(key).name}`, { kind: 'market', key }); state.totals.bought -= nachlass; cost -= nachlass; }
         // Angenommenes Sonderangebot: Rabatt auf die zugesagte Menge
         if (job.opp != null) cost -= applyOpportunity(state, key, job.ware, 'supply', n, cost, job.opp);
         const home = stationById(state, s.home);

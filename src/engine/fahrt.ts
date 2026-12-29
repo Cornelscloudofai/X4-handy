@@ -4,15 +4,16 @@ import { SECTOR_MAP, marketInfo } from '../data/sectors';
 import { DOCK_TIME, SHIP_MAP } from '../data/ships';
 import { UNTRADED_WARES, WARES } from '../data/wares';
 import { wareBuyers, wareSellers } from './contracts';
-import { REVERT_SECONDS, factoryReserve, hasDockFor, marketPrice, npcMade, manufactured, postShare, priceAt, roomAt, spendable, wareLimit } from './economy';
+import { REVERT_SECONDS, abfluss, factoryReserve, hasDockFor, manufactured, marketPrice, npcMade, postShare, priceAt, roomAt, spendable, wareLimit } from './economy';
 import { fieldLevel, inTransitForContract, marketEndpoint, mineRate, openContractAt, shipPlace } from './fleet';
 import { offen } from './guide';
 import { intelAge, isLive, seenPrice, seenRoom, seenStock } from './intel';
 import { endpointName, knownSectors, marketKey, sellableStock, stationById, travelDistance, type Place } from './logistics';
 import { canMine } from './mineRights';
-import { EXPORT_SHARE, SELF_SHARE, outputRate } from './npcEconomy';
+import { zulauf } from './nachschub';
+import { SELF_SHARE, exportShare, outputRate } from './npcEconomy';
 import { marketFactor } from './phenomena';
-import { activeOpportunity, relationBonus } from './trading';
+import { activeOpportunity, relationBonus, zuliefererRabatt } from './trading';
 import type { Contract, GameState, NpcEco, Ship, TradeEndpoint } from './types';
 
 /** Ort einer Fahrt als kurzer Schlüssel: Marktschlüssel (Handelsposten = Sektor, NPC-Station = Kennung) oder „st:“ + eigene Station */
@@ -86,8 +87,8 @@ export function quellen(state: GameState, ship: Ship, ware: string): Stelle[] {
   }
   for (const s of wareSellers(state, ware)) {
     const opp = activeOpportunity(state, s.key, ware, 'supply');
-    const n = s.stock - factoryReserve(state, s.key, ware);
-    if (n >= 1) out.push({ ort: s.key, preis: s.price * (opp?.mult ?? 1), menge: n, voll: fuellung(state, s.key, ware), alter: intelAge(state, s.key) ?? 0, eigen: false, extra: opp?.left, normal: opp && s.price });
+    const n = s.stock - factoryReserve(state, s.key, ware), billiger = 1 - zuliefererRabatt(state, s.key);
+    if (n >= 1) out.push({ ort: s.key, preis: s.price * billiger * (opp?.mult ?? 1), menge: n, voll: fuellung(state, s.key, ware), alter: intelAge(state, s.key) ?? 0, eigen: false, extra: opp?.left, normal: opp && s.price * billiger });
   }
   return out.sort((a, b) => a.preis - b.preis);
 }
@@ -187,11 +188,17 @@ export function bestandNach(state: GameState, key: string, ware: string, stand: 
     const braucht = verbrauch(eco, ware);
     let r = -braucht;
     if (braucht && !eco.prod[ware] && stand < m.cap * 0.8) r += (SELF_SHARE * braucht) / 2;
-    if (eco.prod[ware]) r += outputRate(eco, ware) * (eco.util[ware] ?? 0) - EXPORT_SHARE * outputRate(eco, ware) * (eco.util[ware] ?? 0);
+    if (eco.prod[ware]) r += outputRate(eco, ware) * (eco.util[ware] ?? 0) * (1 - exportShare(ware));
     return Math.max(0, Math.min(m.cap, stand + r * t));
   }
   const post = !!SECTOR_MAP[key];
-  if (post && state.start && manufactured(ware)) return stand;
+  if (state.start) {
+    // Neue Spiele: Fabrikwaren am Handelsposten halten sich ungefähr die Waage; Energie und Rohstoffe kommen bis zum üblichen Vorrat nach
+    if (post && manufactured(ware)) return stand;
+    const { rest, sek } = abfluss(key, ware, m);
+    if (stand > rest) return rest + (stand - rest) * Math.exp(-t / sek);
+    return post ? Math.min(rest, stand + zulauf(state, key, ware) * t) : stand;
+  }
   const target = m.eq * (post ? postShare(ware, npcMade(state)) : 1) * m.cap;
   return stand + (target - stand) * (1 - Math.exp(-t / REVERT_SECONDS));
 }
@@ -214,11 +221,11 @@ export function ausblick(state: GameState, ship: Ship, f: Fahrt, mindest = 0.1, 
   let vorrat = seenStock(state, f.von, f.ware) ?? 0, geld = state.credits;
   const lager = nach.filter((k) => state.markets[k]?.[f.ware]).map((k) => ({ k, st: seenStock(state, k, f.ware) ?? 0 }));
   const gewinne: number[] = [];
-  const reserve = factoryReserve(state, f.von, f.ware);
+  const reserve = factoryReserve(state, f.von, f.ware), billiger = 1 - zuliefererRabatt(state, f.von);
   // Woran es am Ende liegt: ob eher der Einkauf teurer oder der Verkauf billiger geworden ist
-  const ek0 = preis(f.von, vorrat), vk0 = Math.max(...lager.map((l) => preis(l.k, l.st)));
+  const ek0 = preis(f.von, vorrat) * billiger, vk0 = Math.max(...lager.map((l) => preis(l.k, l.st)));
   for (let i = 0; i < max; i++) {
-    const ek = preis(f.von, vorrat);
+    const ek = preis(f.von, vorrat) * billiger;
     const best = lager.map((l) => ({ l, p: preis(l.k, l.st) * (1 + relationBonus(state, l.k)), platz: state.markets[l.k][f.ware].cap - l.st })).filter((x) => x.platz >= Math.min(passt * 0.2, 100)).sort((a, b) => b.p - a.p)[0];
     const da = Math.max(0, vorrat - reserve) * 0.8;
     if (da < Math.min(passt * 0.2, 100)) return { gewinne, ende: 'leer' };

@@ -9,6 +9,7 @@ import { felder, geschaefte, rechneMiner, type Fahrt, type Feld, type Geschaeft,
 import { offen } from '../engine/guide';
 import { incoming } from '../engine/logistics';
 import type { GameState, Ship } from '../engine/types';
+import { mengeText, umsatzText } from './computer';
 import { esc } from './dom';
 import type { FlugplanUI } from './flugplan';
 import { fmtCr, fmtDur, fmtInt } from './format';
@@ -118,19 +119,18 @@ export function warenListe(state: GameState, fp: FlugplanUI, s: Ship, vorschlag:
 
 // ---------- Orte ----------
 
-const lager = (voll: number | null): string => (voll == null ? '' : `Lager ${Math.round(voll * 100)}\u00a0% voll`);
-
-export function ortZeile(state: GameState, s: Ship, a: Angebot, art: 'kauf' | 'verkauf', an: boolean, mitSektor: boolean): string {
-  const { q } = a, teile = [mitSektor && a.sector !== s.sector ? SECTOR_MAP[a.sector].name : '', fmtDur(a.sek), offen(state, 'lager') && !(mitSektor && a.sector !== s.sector) ? lager(q.voll) : '', q.alter > 600 ? `Preis von vor ${fmtDur(q.alter)}` : ''].filter(Boolean);
+export function ortZeile(state: GameState, s: Ship, ware: string, a: Angebot, art: 'kauf' | 'verkauf', an: boolean, mitSektor: boolean): string {
+  const { q } = a, teile = [mitSektor && a.sector !== s.sector ? SECTOR_MAP[a.sector].name : '', fmtDur(a.sek), mengeText(state, q.ort, ware, art), q.alter > 600 ? `Preis von vor ${fmtDur(q.alter)}` : ''].filter(Boolean);
   const rechts = q.eigen ? (art === 'kauf' ? `${fmtInt(q.menge)}<small>in deinem Lager</small>` : 'dein Lager') : `${cr(q.preis)}<small>${a.gewinn == null ? 'gerade nichts möglich' : `${plus(a.gewinn)} Gewinn`}</small>`;
-  return `<button class="fz ${q.eigen ? 'eigen' : art} ${an ? 'an' : ''} ${a.gewinn != null && a.gewinn <= 0 ? 'minus' : ''}" data-key="${esc(q.ort)}" aria-pressed="${an}" ${act('fp-ort', { k: q.ort, liste: 1 })}><i class="sl-lager" style="--f:${Math.round((q.voll ?? 0) * 100)}%"></i><span><b>${esc(kurz(state, q.ort, s.sector))}</b><small>${esc(teile.join(' · '))}</small></span><em>${rechts}</em></button>`;
+  const takt = umsatzText(state, q.ort, ware, art);
+  return `<button class="fz ${q.eigen ? 'eigen' : art} ${an ? 'an' : ''} ${a.gewinn != null && a.gewinn <= 0 ? 'minus' : ''}" data-key="${esc(q.ort)}" aria-pressed="${an}" ${act('fp-ort', { k: q.ort, liste: 1 })}><i class="sl-lager" style="--f:${Math.round((q.voll ?? 0) * 100)}%"></i><span><b>${esc(kurz(state, q.ort, s.sector))}</b><small>${esc(teile.join(' · '))}</small>${takt ? `<small class="takt">${esc(takt)}</small>` : ''}</span><em>${rechts}</em></button>`;
 }
 
 const SORT_ORTE: [OrtSort, string][] = [['gewinn', 'Gewinn'], ['preis', 'Preis'], ['nah', 'Nähe'], ['name', 'A bis Z']];
 
-export function ortListe(state: GameState, s: Ship, l: Angebot[], art: 'kauf' | 'verkauf', gewaehlt: Ort[]): string {
+export function ortListe(state: GameState, s: Ship, ware: string, l: Angebot[], art: 'kauf' | 'verkauf', gewaehlt: Ort[]): string {
   const g = ruhig(`o:${s.id}:${art}:${ansicht.orte}`, ordneOrte(state, l, ansicht.orte, art, s.sector), (a) => a.q.ort);
-  return `${wahlReihe('fp-sort-ort', ansicht.orte, SORT_ORTE, 'Orte ordnen')}<div class="fp-rollt" data-key="o-${art}-${ansicht.orte}">${gruppen(g, (a) => ortZeile(state, s, a, art, gewaehlt.includes(a.q.ort), ansicht.orte !== 'nah'))}</div>`;
+  return `${wahlReihe('fp-sort-ort', ansicht.orte, SORT_ORTE, 'Orte ordnen')}<div class="fp-rollt" data-key="o-${art}-${ansicht.orte}">${gruppen(g, (a) => ortZeile(state, s, ware, a, art, gewaehlt.includes(a.q.ort), ansicht.orte !== 'nah'))}</div>`;
 }
 
 /** Leiste unter der Karte: In welchem Sektor gibt es etwas? Tippen zeigt ihn */

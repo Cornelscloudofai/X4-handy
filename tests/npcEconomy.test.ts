@@ -23,7 +23,8 @@ function run(s: GameState, seconds: number, each?: () => void, dt = 2): void {
 describe('NPC-Wirtschaft', () => {
   it('jede NPC-Fabrik hat Produktion und verkauft ihre Produkte am eigenen Markt', () => {
     const s = newGame();
-    expect(NPC_FACTORIES.length).toBe(6);
+    // sechs Fabriken und drei Sonnenwerke
+    expect(NPC_FACTORIES.length).toBe(9);
     for (const n of NPC_FACTORIES) {
       const eco = s.npcEco![n.id];
       expect(Object.keys(eco.prod).sort()).toEqual([...n.makes!].sort());
@@ -87,9 +88,11 @@ describe('NPC-Wirtschaft', () => {
     const s = newGame();
     for (const n of NPC_FACTORIES) for (const id of Object.keys(s.markets[n.id])) s.markets[n.id][id].stock = 0;
     const posts = Object.keys(s.markets).filter((k) => !s.npcEco![k]).map((k) => Object.values(s.markets[k]));
-    const before = JSON.stringify(Object.fromEntries(NPC_FACTORIES.map((n) => [n.id, s.npcEco![n.id].prod])));
+    // Sonnenwerke brauchen nur Sonne und zählen hier nicht mit
+    const stand = (): string => JSON.stringify(Object.fromEntries(NPC_FACTORIES.filter((n) => n.buys.length).map((n) => [n.id, s.npcEco![n.id].prod])));
+    const before = stand();
     run(s, 2 * 24 * 3600, () => { for (const p of posts) for (const w of p) w.stock = 0; }, 10);
-    expect(JSON.stringify(Object.fromEntries(NPC_FACTORIES.map((n) => [n.id, s.npcEco![n.id].prod])))).toBe(before);
+    expect(stand()).toBe(before);
   }, 30000);
 
   it('alte Spielstände bekommen die Fabrikdaten beim Laden', () => {
@@ -97,7 +100,7 @@ describe('NPC-Wirtschaft', () => {
     delete s.npcEco;
     delete s.npcGrow;
     const t = deserialize(serialize(s));
-    expect(Object.keys(t.npcEco ?? {}).length).toBe(6);
+    expect(Object.keys(t.npcEco ?? {}).length).toBe(9);
     step(t, 60);
     expect(Object.values(t.markets[huette.id]).every((w) => Number.isFinite(w.stock))).toBe(true);
     expect(WARES.hullparts).toBeTruthy();

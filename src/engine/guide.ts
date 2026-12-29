@@ -15,6 +15,8 @@ export const TEILE = {
   auftraege: 'Aufträge',
   /** Der Flugplan trägt den besten Weg gleich ein */
   vorschlag: 'Der Flugplan schlägt den besten Weg vor',
+  /** Veshs Heft: daraus wird der Handelscomputer */
+  forschung: 'Forschung',
   mehr: 'Weitere Möglichkeiten im Flugplan',
   galaxie: 'Sektorenkarte',
   stationen: 'Stationen',

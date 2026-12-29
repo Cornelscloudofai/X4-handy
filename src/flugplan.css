@@ -104,6 +104,7 @@ body.plan-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring) { display
 :is(.fk, .fz) em { text-align: right; white-space: nowrap; font: 600 calc(17px * var(--t-groesse)) / 1.2 var(--t-schrift); font-variant-numeric: tabular-nums; color: var(--t-kauf); }
 :is(.fk, .fz) em small { font: 500 calc(13.5px * var(--t-groesse)) / 1.25 var(--t-text); }
 .fk .schon { color: var(--t-verk); }
+.fz .takt { color: var(--t-hell); opacity: 0.82; }
 .fk.bau em { color: var(--t-eigen); }
 .fk.aus :is(b, i) { opacity: 0.62; }
 .fp :is(.fk, .fz).an { background: linear-gradient(90deg, rgba(150, 215, 220, 0.18), transparent); box-shadow: -16px 0 0 rgba(150, 215, 220, 0.18), inset 2px 0 0 -0px var(--t-hell); }
@@ -142,6 +143,16 @@ body.plan-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring) { display
 .fp-rest { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 8px; border-top: 1px solid var(--t-linie); }
 .fp-rest b { font: 700 calc(23px * var(--t-groesse)) / 1.1 var(--t-schrift); font-variant-numeric: tabular-nums; }
 .fp-rest.minus b { color: var(--t-schlecht); }
+
+/* Handelscomputer: Balken = was die Schiffe bringen, Strich = was der Käufer auf Dauer braucht */
+.fp-rechner { display: grid; gap: 7px; padding: 11px 13px 12px; border: 1px solid var(--t-linie-2); background: rgba(120, 220, 230, 0.05); color: var(--t-leise); font-size: calc(14.5px * var(--t-groesse)); --urteil: var(--t-kauf); }
+.fp-rechner.voll, .fp-rechner.leer { --urteil: var(--t-verk); }
+.fpr-kopf { display: flex; align-items: center; gap: 8px; color: var(--urteil); font: 600 calc(16px * var(--t-groesse)) / 1.2 var(--t-schrift); }
+.fpr-balken { position: relative; display: flex; height: 9px; margin: 3px 0 4px; background: rgba(190, 235, 235, 0.13); }
+.fpr-balken i { height: 100%; }
+.fpr-balken .schon { background: var(--t-eigen); }
+.fpr-balken .neu { background: var(--urteil); }
+.fpr-balken u { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--t-hell); }
 
 /* Ausblick: So viel bringen die nächsten Fahrten */
 .fp-aus { display: flex; align-items: flex-end; gap: 12px; }
@@ -208,6 +219,8 @@ body.plan-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring) { display
 .sl small { display: block; font: 500 calc(13px * var(--t-groesse)) / 1.2 var(--t-schrift); }
 .sl b { font-size: calc(17px * var(--t-groesse)); font-weight: 700; color: var(--f1); font-variant-numeric: tabular-nums; }
 .sl.feld b { font-size: calc(14.5px * var(--t-groesse)); }
+.sl-mg { margin-left: 7px; font: 500 calc(13px * var(--t-groesse)) / 1.2 var(--t-text); color: var(--t-hell); opacity: 0.86; font-variant-numeric: tabular-nums; }
+.sl.gew .sl-mg { color: #04110f; }
 .sl em { display: block; font: 500 calc(12.5px * var(--t-groesse)) / 1.2 var(--t-text); color: var(--t-leise); }
 .sl.gew { background: var(--f1); color: #04110f; }
 .sl.gew :is(b, em) { color: #04110f; }
@@ -216,7 +229,7 @@ body.plan-on :is(#bottom, #cmd, .tool-row, .coach-bubble, .coach-ring) { display
 .sl.best:not(.gew) { background: color-mix(in srgb, var(--f1) 38%, rgba(4, 12, 20, 0.94)); }
 /* Wenig Platz: nur der Preis; gar keiner: ein Punkt an der Station */
 .sl.klein { min-width: 0; min-height: 0; padding: 3px 8px 4px; }
-.sl.klein :is(em, .sl-lager), .sl.klein:not(.feld, .tor) small, .sl.feld.klein b { display: none; }
+.sl.klein :is(em, .sl-mg, .sl-lager), .sl.klein:not(.feld, .tor) small, .sl.feld.klein b { display: none; }
 .sl.klein b { display: block; font-size: calc(15px * var(--t-groesse)); }
 .sl.punkt { width: 16px; height: 16px; min-width: 0; min-height: 0; margin: -8px 0 0 -8px; padding: 0; border-radius: 50%; border: 2px solid rgba(4, 12, 20, 0.9); background: var(--f1); }
 .sl.punkt > *, .sl.punkt::after { display: none; }
@@ -272,14 +285,24 @@ body[data-terminal='bord'] .sl-linien .weg { stroke-dasharray: 5 6; stroke-width
 .pt-fahrten { margin: 12px 0 4px; --t-hell: #cfeeea; --t-kauf: var(--teal); --t-linie-2: rgba(190, 235, 235, 0.45); }
 .pt-fahrten p { margin: 6px 0 0; font-size: 14.5px; color: var(--text-2); }
 .pt-fahrten .minus { background: linear-gradient(180deg, var(--red), rgba(255, 92, 108, 0.35)); }
-.gs { display: grid; }
-.gs-zeile { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; min-height: 60px; padding: 8px 0; text-align: left; color: var(--text); background: none; border: 0; border-top: 1px solid var(--line); font: inherit; }
-.gs-zeile:last-child { border-bottom: 1px solid var(--line); }
-.gs-zeile b { display: block; font-weight: 600; }
-.gs-zeile small { display: block; font-size: 13.5px; line-height: 1.25; color: var(--text-2); }
-.gs-zeile em { text-align: right; font: 600 17px/1.2 var(--font-display); color: var(--teal); white-space: nowrap; }
-.gs-zeile em small { font: 500 13px/1.3 var(--font-body); }
-.gs-kopf { margin: 22px 0 10px; }
+.gl-liste { display: grid; }
+.gl-zeile { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; align-items: center; min-height: 60px; padding: 8px 0; text-align: left; color: var(--text); background: none; border: 0; border-top: 1px solid var(--line); font: inherit; }
+.gl-zeile:last-child { border-bottom: 1px solid var(--line); }
+.gl-zeile b { display: block; font-weight: 600; }
+.gl-zeile small { display: block; font-size: 13.5px; line-height: 1.25; color: var(--text-2); }
+.gl-zeile em { text-align: right; font: 600 17px/1.2 var(--font-display); color: var(--teal); white-space: nowrap; }
+.gl-zeile em small { font: 500 13px/1.3 var(--font-body); }
+.gl-kopf { margin: 22px 0 10px; }
+.fo { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: radial-gradient(120% 130% at 100% 0%, rgba(63, 224, 197, 0.13), transparent 60%), rgba(255, 255, 255, 0.025); }
+.fo + .fo { margin-top: 10px; }
+.fo-kopf { display: flex; align-items: center; gap: 10px; color: var(--teal); }
+.fo-kopf b { font: 600 18px/1.2 var(--font-display); color: var(--text); }
+.fo p { margin: 9px 0 0; font-size: 14.5px; line-height: 1.42; color: var(--text-2); }
+.fo .fo-bringt { color: var(--text); }
+.fo .btn { margin-top: 12px; }
+.fo-lauf { height: 8px; margin: 14px 0 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
+.fo-lauf i { display: block; height: 100%; background: var(--teal); transition: width 0.4s linear; }
+.fo small { color: var(--text-2); font-size: 13.5px; }
 .kt { padding: 14px 0 16px; border-top: 1px solid var(--line); }
 .kt p { margin: 0 0 10px; }
 .kt p b { font: 600 17px var(--font-display); }

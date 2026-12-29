@@ -4,7 +4,7 @@ import { istEigen, ortName, type Ort } from '../engine/fahrt';
 import type { GameState } from '../engine/types';
 
 const DIE = /(werft|hütte|schmiede|station|raffinerie|bastion|wacht|fabrik|anlage|halle|gießerei)$/i;
-const DAS = /(werk|arsenal|habitat|lager)$/i;
+const DAS = /(werk|arsenal|habitat|lager)$|werk für /i;
 
 /** Kurzer Name: im eigenen Sektor ohne den Sektor davor („Zhin-Metallhütte“ → „Metallhütte“) */
 export function kurz(state: GameState, ort: Ort, sektor: string): string {
@@ -21,3 +21,5 @@ export const zum = (state: GameState, ort: Ort, sektor: string): string => { con
 export const der = (state: GameState, ort: Ort, sektor: string): string => { const n = kurz(state, ort, sektor); return eigenname(state, ort) ? n : `${DIE.test(n) ? 'die' : DAS.test(n) ? 'das' : 'der'} ${n}`; };
 export const den = (state: GameState, ort: Ort, sektor: string): string => der(state, ort, sektor).replace(/^der /, 'den ');
 export const gross = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+/** „Erz“, „Erz und Silizium“, „Erz, Silizium und Helium“ */
+export const aufzaehlung = (l: string[]): string => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} und ${l[l.length - 1]}`);

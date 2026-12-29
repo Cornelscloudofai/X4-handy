@@ -114,6 +114,8 @@ export interface NpcStationDef {
   makes?: string[];
   /** Eigener Sammler der Fabrik: fördert diesen Rohstoff im Sektor und bringt ihn zur Station */
   miner?: { ware: string };
+  /** Ausweichplatz, falls in einem alten Spielstand am Ort schon eine eigene Station steht */
+  ausweich?: { x: number; z: number };
   /** im Spiel von einer Fraktion gegründet (steht im Spielstand, nicht in den Sektordaten) */
   founded?: boolean;
 }
@@ -446,6 +448,8 @@ export interface NpcShip {
 export interface NpcEco {
   /** Eigener Sammler: Zeit seit der letzten Runde (s) */
   minerT?: number;
+  /** Solarkraftwerk: Sonnenlicht des Sektors in % (fehlt = 100) */
+  sun?: number;
   /** Produktionsmodule je Ware */
   prod: Record<string, number>;
   /** angefangene Modulzyklen je Ware */
@@ -597,6 +601,10 @@ export interface GameState {
   history?: HistoryData;
   nextId: number;
   npcTimer: Record<string, number>;
+  /** Erforschtes und das, woran gerade gearbeitet wird (forschung.ts) */
+  forschung?: { fertig: string[]; laeuft?: { id: string; bis: number } };
+  /** Zeit bis zum nächsten Nachschubflug je Handelsposten (s) */
+  nachschub?: Record<string, number>;
   /** NPC-Fabriken: Produktion, Auslastung, Ausbau (fehlt in alten Spielständen) */
   npcEco?: Record<string, NpcEco>;
   /** Letzter Ausbau je Fraktion (Spielzeit) */
