@@ -147,6 +147,23 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 
 ---
 
+## 2026-12-31 – 66 Bilder von ChatGPT eingebaut
+**Was:** Fast alle Personen im Spiel haben jetzt ein Gesicht: Vesh, Nim, Dren, Tevka, Dravo und Ollo, 30 Leute auf den Stationen, die Besatzung im Schweren Gefecht und in der
+Stillen Fahrt, 13 Kommandanten und weitere Sprecher der Hegemonie. Sae hat drei neue Gesichtsausdrücke. In der Werft gibt es Szenenbilder für Tuatara, Tuatara-Miner und Jaguar.
+
+**Warum:** Der Nutzer lässt ChatGPT die Aufträge aus `OFFENE-BILDER.md` malen und wollte die fertigen Bilder im Spiel sehen.
+
+**Weg**
+- `node scripts/bild-auftraege.mjs --einbau`: WebP in voller Auflösung ins Spiel, Originale nach `grafik-vorrat/`, das erste Bild jeder Hauptfigur wird ihre Vorlage.
+- **Ausschnitt:** Hauptfiguren sind hoch gemalt (bis zur Hüfte), alle anderen quadratisch. Der bisherige Ausschnitt passte nur für hohe Bilder und hätte die anderen Gesichter
+  abgeschnitten. Welche hoch sind, steht in `HOCH` (`src/render/portraits.ts`); ein Test vergleicht das mit den Bilddateien.
+- **Größer zeigen:** Gesicht im Funk 90 statt 60 Punkte, im Stationsblatt 92 statt 54, eckig statt rund, damit man von den Bildern etwas hat.
+- **Sae:** zufrieden, besorgt oder wütend, passend zum Satz, in der Szene nach dem Angriff, im Feldzug der Stillen Fahrt und im spielbaren Anfang. Dort steht die Stimmung hinter dem Namen (`sae:besorgt`).
+- Schiffsszenen liegen im Zusatzspeicher des Artifacts, Porträts in der Version selbst, weil sie auch auf Zeichenflächen kommen.
+
+**Geprüft:** betroffene Tests, Browser: Führung, spielbarer Anfang, Szenen; Gesichter in Funk, Stationsblatt und Anfang angesehen.
+**Offen:** 51 Bildaufträge. `bild-auftraege/eingang/varianten/nim-krieger.png` ist eine zweite Fassung von Nim und nicht eingebaut.
+
 ## 2026-12-30 – Sieben neue Fabriken, Rohstoffe je Sektor gebündelt, Handelsketten über mehrere Sektoren
 **Was:** Jeder Sektor hat jetzt nur noch ein bis drei Rohstoffe und Fabriken, die dazu passen. Sieben neue Stationen stellen die 21 Waren her, die bisher niemand
 gemacht hat. Auf der Sektorenkarte stehen unter jedem Namen kleine Zeichen für die Rohstoffe; die Sektorinfo zeigt unter „Wirtschaft“, was dort hergestellt wird

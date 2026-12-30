@@ -228,6 +228,18 @@
   "c199a2bfbb08e7adfee92eaff710225161f1b05ea08b8287eedb7f3a93ab2f12": {
    "id": "7ce4a7f994d991f738d21d74404292a3",
    "datei": "src/assets/wellen/ueberleben.webp"
+  },
+  "9064d381cd3a5d1587a1ec9e993169fb34e282b5f79b15a99ad47b42987ad2eb": {
+   "id": "076a8ff1354b83b96827d98fedf3e5cc",
+   "datei": "src/assets/schiffe/jaguar.webp"
+  },
+  "4e1b8fdeb0c84f8108039e4a25516eb806e4abf8684d156e8c482de104b48fb4": {
+   "id": "1f9caa71daf2cb8c410c8dbbeddbd1c5",
+   "datei": "src/assets/schiffe/tuatara.webp"
+  },
+  "0d57ec0523874a5b3551434d269c39db5574e7ebbbb983a191ed02c6c6cfde32": {
+   "id": "6e85b3dd7692c47ae96eadcaa0135c18",
+   "datei": "src/assets/schiffe/tuatara_min.webp"
   }
  }
 }

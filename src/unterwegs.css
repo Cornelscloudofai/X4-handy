@@ -29,6 +29,7 @@
 .bs-name h1 { margin: 0; font: 600 27px/1.05 var(--font-display); text-wrap: balance; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8); }
 .bs-person { display: flex; align-items: center; gap: 12px; }
 .bs-person .bs-kopf { width: 54px; height: 54px; }
+.bs-person .bs-kopf.kopfbild { width: 92px; height: 92px; border-radius: 14px; }
 .bs-person > span:not(.bs-kopf) { flex: 1; min-width: 0; display: grid; }
 .bs-person b { font: 600 18px/1.15 var(--font-display); }
 .bs-person small { color: var(--text-2); font-size: 13px; }

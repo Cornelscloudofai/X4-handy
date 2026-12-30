@@ -7,7 +7,7 @@
 const p = (datei, wer, volk, aussehen, ort, licht, mehr = {}) => ({ art: 'portraet', ziel: 'crew', datei, wer, volk, aussehen, ort, licht, ...mehr });
 const b = (datei, wer, ziel, vorlage, prompt, mehr = {}) => ({ art: 'bild', datei, wer, ziel, vorlage, prompt, ...mehr });
 const hoch = { hoch: true };
-const sae = (datei, stimmung, ausdruck) => p(datei, `Sae Zhin, ${stimmung}`, 'split', '@sae-zhin', 'Werfthalle mit Gerüsten und Kränen', 'warmes bernsteinfarbenes Licht', { ziel: 'story', hoch: true, ausdruck, hand: true });
+const sae = (datei, stimmung, ausdruck) => p(datei, `Sae Zhin, ${stimmung}`, 'split', '@sae-zhin', 'Werfthalle mit Gerüsten und Kränen', 'warmes bernsteinfarbenes Licht', { ziel: 'story', hoch: true, ausdruck });
 const schiff = (cls, name, sprite, prompt) => b(cls, `${name} (Bild in der Werft)`, 'schiffe', `src/assets/sprites/${sprite}.webp`, prompt);
 
 export const STUFEN = [

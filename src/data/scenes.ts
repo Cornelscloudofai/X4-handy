@@ -64,11 +64,11 @@ export function afterProlog(f: NonNullable<GameState['prolog']>): Scene {
     say('sae', 'ungeduldig', 'Da bist du ja endlich. Setz dich, aber bitte nicht auf die Kiste da, die ist frisch gestrichen.'),
   ];
   // wer dich gefunden hat
-  if (end) steps.push(say('sae', 'ungeduldig', 'Hat dir eigentlich schon jemand erzählt, wer dich gefunden hat? Nim, das Kind aus dem Wohnring. Es hat am Fenster deine Lampe blinken sehen und dann so lange Krach gemacht, bis endlich jemand nach draußen geflogen ist.'),
-    say('sae', 'ungeduldig', f.karrak ? 'Und zwar Vesh, mit der Karrak. Die hat gewendet, bevor Kerra überhaupt etwas sagen konnte. Sie fragt übrigens jeden Tag, wann du endlich zum Frühstück kommst.' : 'Da bin ich dann selbst mit dem Schlepper raus und habe dich reingeholt. Neun Stunden warst du da draußen, weißt du das? Neun!'));
-  else steps.push(say('sae', 'ungeduldig', 'Neun Stunden bist du nach dem Angriff da draußen herumgetrieben, bis wir dich aus deinem Wrack geschnitten haben. Den Steuerknüppel habe ich dir aufgehoben, falls du ihn haben willst.'));
+  if (end) steps.push(say('sae', 'zufrieden', 'Hat dir eigentlich schon jemand erzählt, wer dich gefunden hat? Nim, das Kind aus dem Wohnring. Es hat am Fenster deine Lampe blinken sehen und dann so lange Krach gemacht, bis endlich jemand nach draußen geflogen ist.'),
+    say('sae', 'zufrieden', f.karrak ? 'Und zwar Vesh, mit der Karrak. Die hat gewendet, bevor Kerra überhaupt etwas sagen konnte. Sie fragt übrigens jeden Tag, wann du endlich zum Frühstück kommst.' : 'Da bin ich dann selbst mit dem Schlepper raus und habe dich reingeholt. Neun Stunden warst du da draußen, weißt du das? Neun!'));
+  else steps.push(say('sae', 'besorgt', 'Neun Stunden bist du nach dem Angriff da draußen herumgetrieben, bis wir dich aus deinem Wrack geschnitten haben. Den Steuerknüppel habe ich dir aufgehoben, falls du ihn haben willst.'));
   if (played) steps.push(say('sae', 'ungeduldig', `Das hier haben wir auch noch gefunden. Das ist das Namensschild von Rumpf 31, unserem Zerstörer aus Dock 2. „${f.name}“, siehst du? Eine Ecke fehlt, aber man kann es noch lesen.`),
-    say('sae', 'ungeduldig', 'Vom Schiff selbst ist nichts mehr übrig. Aber das Schild hebe ich auf, und wenn ich irgendwann wieder einen Zerstörer bauen darf, dann kommt es da dran.'));
+    say('sae', 'besorgt', 'Vom Schiff selbst ist nichts mehr übrig. Aber das Schild hebe ich auf, und wenn ich irgendwann wieder einen Zerstörer bauen darf, dann kommt es da dran.'));
   steps.push(say('kerra', 'ernst', f.kills <= 0 ? 'Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. Du hast keinen von ihnen abgeschossen, aber du bist auch keinen Augenblick weggeflogen. Das vergesse ich dir nicht.'
     : f.kills === 1 ? 'Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. Ein Xenon-Schiff hast du abgeschossen. Von uns hat in dieser Nacht sonst kaum jemand überhaupt getroffen.'
       : f.kills <= 5 ? `Ich habe mir die Aufzeichnung aus deinem Jäger angesehen. ${ZAHL[f.kills]} Xenon-Schiffe hast du abgeschossen. Ich musste noch einmal von vorn anfangen, weil ich dachte, ich hätte mich verzählt.`
@@ -83,12 +83,12 @@ export function afterProlog(f: NonNullable<GameState['prolog']>): Scene {
         { text: 'Ich möchte nicht über Dren reden.', then: [say('kerra', 'ruhig', 'Das verstehe ich. Dann ein andermal.')] },
       ],
     });
-  if (f.alarm === true) steps.push(say('sae', 'ungeduldig', 'Ach, und die Leute aus Dock 3 haben nach dir gefragt. Als das Dock zerbrochen ist, war ja keiner mehr drin, weil du vorher Alarm gegeben hast. Einundvierzig sind das, und jeder will dir einen ausgeben.'));
-  if (f.alarm === false) steps.push(say('sae', 'ungeduldig', 'Ich habe noch Drens Aufnahme von dem Klopfen am Tor gefunden. Es klopft elfmal, und kurz darauf kommen elf Schiffe durch. Ich verstehe bis heute nicht, warum jemand anklopft, bevor er einen überfällt.'));
-  if (f.saved !== undefined) steps.push(say('sae', 'ungeduldig', f.saved >= 32 ? `Meine Leute aus Dock 2 haben es alle zweiunddreißig in die Rettungskapseln geschafft. Ich weiß ehrlich gesagt bis heute nicht, wie.${f.karrak ? '' : ' Nur die sechs vom Frachter Karrak … Ihre Namen stehen jetzt unten am Eingang.'}`
+  if (f.alarm === true) steps.push(say('sae', 'zufrieden', 'Ach, und die Leute aus Dock 3 haben nach dir gefragt. Als das Dock zerbrochen ist, war ja keiner mehr drin, weil du vorher Alarm gegeben hast. Einundvierzig sind das, und jeder will dir einen ausgeben.'));
+  if (f.alarm === false) steps.push(say('sae', 'besorgt', 'Ich habe noch Drens Aufnahme von dem Klopfen am Tor gefunden. Es klopft elfmal, und kurz darauf kommen elf Schiffe durch. Ich verstehe bis heute nicht, warum jemand anklopft, bevor er einen überfällt.'));
+  if (f.saved !== undefined) steps.push(say('sae', f.saved >= 32 ? 'zufrieden' : 'besorgt', f.saved >= 32 ? `Meine Leute aus Dock 2 haben es alle zweiunddreißig in die Rettungskapseln geschafft. Ich weiß ehrlich gesagt bis heute nicht, wie.${f.karrak ? '' : ' Nur die sechs vom Frachter Karrak … Ihre Namen stehen jetzt unten am Eingang.'}`
     : `Von meinen zweiunddreißig Leuten in Dock 2 haben es ${LEUTE[f.saved] ?? f.saved} in die Rettungskapseln geschafft. Die anderen … na ja. Ihre Namen stehen jetzt unten am Eingang.${f.karrak ? '' : ' Die sechs vom Frachter Karrak stehen da auch.'}`));
   steps.push(
-    say('sae', 'ungeduldig', 'Weißt du, was mir nicht in den Kopf will? Als Dock 2 weg war, hat die Xenon doch niemand mehr aufgehalten. Sie hätten uns alle umbringen können. Und trotzdem fliegen sie einfach an uns vorbei nach Süden, als hätten sie es eilig.'),
+    say('sae', 'besorgt', 'Weißt du, was mir nicht in den Kopf will? Als Dock 2 weg war, hat die Xenon doch niemand mehr aufgehalten. Sie hätten uns alle umbringen können. Und trotzdem fliegen sie einfach an uns vorbei nach Süden, als hätten sie es eilig.'),
     say('kerra', 'kuehl', 'Darüber denke ich auch seit elf Wochen nach. Das Patriarchat offenbar nicht. Von denen haben wir bisher nur ein Beileidsschreiben bekommen und keinen einzigen Credit für den Wiederaufbau.'),
     say('kerra', 'ruhig', 'Deshalb möchte ich dir einen Vorschlag machen. Du darfst hier in Zhin eigene Stationen bauen, was du für richtig hältst, und wir kaufen dir ab, was du herstellst. Das ist kein Geschenk. Ich verspreche mir etwas davon.'),
     say('sae', 'ungeduldig', f.karrak === false

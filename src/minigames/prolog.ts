@@ -345,14 +345,14 @@ export class Prolog {
     yield () => hud.idle;
     const n = yield* this.ask('sae', 'Du siehst ihn jede Nacht. Wie würdest du ihn denn nennen?', ['„Morgenschicht“, nach deinen Leuten.', '„Dickkopf“ würde passen.', 'Wie wäre es mit „Zhins Antwort“?'], 24);
     this.facts.name = RUMPF_NAMEN[Math.max(0, n)];
-    hud.speak('sae', ['Morgenschicht … Das gefällt mir. Die beschweren sich dann bestimmt, dass er pünktlicher ist als sie, aber gut.', 'Dickkopf? Du meinst jetzt aber das Schiff und nicht mich, oder? … Weißt du was, den nehme ich.', 'Das klingt so feierlich, da glaubt Kerra am Ende noch, es wäre ihre eigene Idee gewesen. Den nehmen wir.'][n] ?? 'Na gut, dann entscheide ich das. Morgenschicht. Die Leute da unten haben schließlich die meiste Arbeit mit ihm.');
+    hud.speak('sae:zufrieden', ['Morgenschicht … Das gefällt mir. Die beschweren sich dann bestimmt, dass er pünktlicher ist als sie, aber gut.', 'Dickkopf? Du meinst jetzt aber das Schiff und nicht mich, oder? … Weißt du was, den nehme ich.', 'Das klingt so feierlich, da glaubt Kerra am Ende noch, es wäre ihre eigene Idee gewesen. Den nehmen wir.'][n] ?? 'Na gut, dann entscheide ich das. Morgenschicht. Die Leute da unten haben schließlich die meiste Arbeit mit ihm.');
     yield () => hud.idle;
     const [lx, ly] = [this.hull31.x, this.hull31.y];
     this.look(lx, ly, 330, 250, 1.4);
     yield 1.3;
     this.tween(3.4, (q) => { this.painted = Math.ceil(q * this.name.length); });
     yield 4;
-    hud.speak('sae', 'So, jetzt steht es drauf. Dann kann Kerra morgen früh auch nichts mehr daran ändern.');
+    hud.speak('sae:zufrieden', 'So, jetzt steht es drauf. Dann kann Kerra morgen früh auch nichts mehr daran ändern.');
     yield 2.4;
     this.back();
     yield 3.4;
@@ -370,7 +370,7 @@ export class Prolog {
     yield 2.3;
     this.power = 1; this.darkFix = 0;
     const post = () => [h.cx, h.cy] as [number, number];
-    hud.talk(['Leitstand', 'Äh, Leute, jetzt ist bei mir wirklich alles ausgegangen. War das jemand von euch?', post], ['sae', 'Nein, von uns kam das nicht. Das muss draußen gewesen sein, irgendwo beim Tor.'], ['dren', 'Zwei, kommst du bitte mal her? Hier ist ein Schiff. Ich weiß auch nicht, wo das herkommt, eben war da noch nichts.']);
+    hud.talk(['Leitstand', 'Äh, Leute, jetzt ist bei mir wirklich alles ausgegangen. War das jemand von euch?', post], ['sae:besorgt', 'Nein, von uns kam das nicht. Das muss draußen gewesen sein, irgendwo beim Tor.'], ['dren', 'Zwei, kommst du bitte mal her? Hier ist ein Schiff. Ich weiß auch nicht, wo das herkommt, eben war da noch nichts.']);
     yield 4;
     h.music('unruhe'); h.tension(0.15);
     yield () => hud.idle;
@@ -473,7 +473,7 @@ export class Prolog {
     const hurt = () => !h.foes.includes(e) || e.hp < e.max * 0.98 || e.sh < e.shMax * 0.6;
     const p0 = this.scout;
     yield this.until(() => hurt() || p0.i >= 3, 14);
-    if (!hurt()) { hud.talk(['sae', 'Wer ist das denn da über meinem Dock? Gehört der zu uns?'], ['dren', 'Das ist ein Xenon, Sae. Geh bitte vom Fenster weg.']); yield this.until(() => hurt() || p0.i >= 5, 12); }
+    if (!hurt()) { hud.talk(['sae:besorgt', 'Wer ist das denn da über meinem Dock? Gehört der zu uns?'], ['dren', 'Das ist ein Xenon, Sae. Geh bitte vom Fenster weg.']); yield this.until(() => hurt() || p0.i >= 5, 12); }
     if (!hurt()) { yield this.until(hurt, 2.2); }
     if (!hurt()) hud.speak('kerra', this.facts.alarm ? 'Der sucht hier etwas, oder er zählt uns. Holt ihn runter, bevor er damit fertig ist.' : 'Hier ist Kerra. Wieso steht ein Xenon über meiner Werft, und mich weckt keiner? Holt den da runter!');
     // ab hier wehrt er sich
@@ -517,7 +517,7 @@ export class Prolog {
     if (!out()) { hud.call(() => this.wpos(w), 'Karrak · Vesh', 'Ich kann dich sehen, Zwei. Bitte bleib bei uns, ja?'); yield this.until(out, 34); }
     hud.task = ''; hud.goal = null;
     this.facts.karrak = !w.dead;
-    if (w.dead) { yield 1.6; hud.talk(['sae', 'Die Karrak antwortet nicht mehr. … Dren, da waren sechs Leute drauf.'], ['dren', 'Ich weiß, Sae.']); yield () => hud.idle; }
+    if (w.dead) { yield 1.6; hud.talk(['sae:besorgt', 'Die Karrak antwortet nicht mehr. … Dren, da waren sechs Leute drauf.'], ['dren', 'Ich weiß, Sae.']); yield () => hud.idle; }
     else { hud.speak('vesh', 'Sie drehen ab, wir sind durch! Das vergesse ich dir nicht, Zwei. Und das Frühstück holen wir nach, hörst du?'); w.mortal = false; yield () => hud.idle; w.dead = true; this.kw = null; }
     yield this.until(() => !h.foes.length, 16);
     yield 0.8;
@@ -534,13 +534,13 @@ export class Prolog {
     const [p0, pd, last] = this.swarm('p', 3, [this.dock(3), this.dock(2), this.dock(3)], 1.45);
     this.keeps.add(pd); this.keeps.add(last);
     yield 1.4;
-    hud.speak('sae', 'Da kommen noch mal drei, und die sind richtig groß. Das sind jetzt schon zehn! Wie viele kommen denn da noch?');
+    hud.speak('sae:besorgt', 'Da kommen noch mal drei, und die sind richtig groß. Das sind jetzt schon zehn! Wie viele kommen denn da noch?');
     yield 6;
     this.tower(1); yield 0.8; this.tower(4);
     this.fire[3] = 0.6;
     yield 4;
     yield* this.breakDock3();
-    hud.speak('sae', this.facts.alarm ? 'Dock 3 bricht auseinander! … Nein, da ist keiner mehr drin. Die sind alle draußen, Zwei, alle einundvierzig, weil ihr sie geweckt habt.' : 'Dock 3 bricht auseinander! Macht die Druckschotten zu! Wer noch in Halle 3 ist, raus da, sofort raus!');
+    hud.speak('sae:wuetend', this.facts.alarm ? 'Dock 3 bricht auseinander! … Nein, da ist keiner mehr drin. Die sind alle draußen, Zwei, alle einundvierzig, weil ihr sie geweckt habt.' : 'Dock 3 bricht auseinander! Macht die Druckschotten zu! Wer noch in Halle 3 ist, raus da, sofort raus!');
     this.fire[0] = 0.3; this.fire[1] = 0.12;
     last.wd = this.dock(2);
     const low = (e: PrologFoe) => e.hp < e.max * 0.16;
@@ -549,7 +549,7 @@ export class Prolog {
     // Dren
     hud.talk(
       ['dren', 'Zwei, siehst du den Großen da vorne? Der brennt schon und fliegt trotzdem weiter auf Dock 2 zu. Der will gar nicht mehr schießen, der will da reinfliegen!'],
-      ['sae', 'In mein Dock? Dren, hier unten sind noch über dreißig Leute!'],
+      ['sae:wuetend', 'In mein Dock? Dren, hier unten sind noch über dreißig Leute!'],
     );
     yield () => hud.idle;
     hud.speak('dren', 'Ich weiß, Sae. Schießen kann ich nicht mehr, meine Munition ist alle. … Aber wenn ich ihn vorher ramme, dann kommt er nicht bei euch an.');
@@ -583,12 +583,12 @@ export class Prolog {
     this.slow = 1;
     this.back();
     yield 1.6;
-    hud.speak('sae', 'Dren? Dren, melde dich bitte. … Dren?');
+    hud.speak('sae:besorgt', 'Dren? Dren, melde dich bitte. … Dren?');
     yield () => hud.idle;
     yield 1;
     hud.talk(
       ['kerra', 'Er kann dir nicht mehr antworten, Sae. Er ist in das Schiff hineingeflogen, bevor es euch treffen konnte. … Dren ist tot.'],
-      ['sae', 'Nein. … Nein, der hat doch eben noch mit mir geredet.'],
+      ['sae:besorgt', 'Nein. … Nein, der hat doch eben noch mit mir geredet.'],
     );
     yield () => hud.idle;
     hud.speak('kerra', `Zwei, ich weiß, was ich da verlange. Aber ${h.foes.length > 1 ? 'da sind noch zwei von ihnen' : 'einer von ihnen ist noch da'}, und du bist der einzige Pilot, den wir noch haben. Schaffst du das?`);
@@ -612,7 +612,7 @@ export class Prolog {
       return b.v >= 1;
     }; }
     hud.bar = null; hud.task = ''; hud.goal = null;
-    hud.shout('sae', 'Zwei, geh aus dem Weg, ich schieße jetzt!');
+    hud.shout('sae:wuetend', 'Zwei, geh aus dem Weg, ich schieße jetzt!');
     if (h.foes.includes(p0)) { this.keeps.add(p0); p0.regie = true; }
     // der letzte steht, wo ihn das Rohr trifft
     last.regie = true;
@@ -629,7 +629,7 @@ export class Prolog {
     this.tween(2.5, (q) => { this.open = 1 - q; });
     { const [x, y] = this.wpos(this.dock(1)); hud.talk(
       ['Kranführer Ollo', 'Hast du gerade aus dem Dock geschossen? Sae, du bist ja völlig irre!', () => [x, y]],
-      ['sae', 'Er hat geschossen! Der hat noch nicht mal einen Boden im Maschinenraum, und er hat geschossen!'],
+      ['sae:zufrieden', 'Er hat geschossen! Der hat noch nicht mal einen Boden im Maschinenraum, und er hat geschossen!'],
     ); }
     yield 1.8;
     this.back();
@@ -677,16 +677,16 @@ export class Prolog {
     yield 5;
     this.power = 0.7;
     this.back();
-    hud.speak('sae', 'Der kommt direkt auf uns zu. Er hat gesehen, dass der Schuss von hier kam, oder?');
+    hud.speak('sae:besorgt', 'Der kommt direkt auf uns zu. Er hat gesehen, dass der Schuss von hier kam, oder?');
     yield () => hud.idle;
-    hud.speak('sae', 'Ich habe hier unten noch zweiunddreißig Leute und acht Kapseln. Kannst du ihn irgendwie aufhalten, Zwei? Schieß auf seine Geschütze!');
+    hud.speak('sae:besorgt', 'Ich habe hier unten noch zweiunddreißig Leute und acht Kapseln. Kannst du ihn irgendwie aufhalten, Zwei? Schieß auf seine Geschütze!');
     hud.pods = [0, 8]; hud.task = 'Geschütze zerstören, Zeit gewinnen';
     // jedes zerstörte Geschütz hält den Schuss auf; die Kapseln starten im festen Takt
     const n0 = h.guns(k), start = this.t, [dx, dy] = this.wpos(this.dock(2));
     let pods = 0, next = start + 2.2, praised = false, towers = 0;
     yield () => {
       const t = this.t - start, down = n0 - h.guns(k);
-      if (!praised && down && hud.idle) { praised = true; hud.speak('sae', 'Ja, genau so! Das hält ihn auf, mach weiter!'); }
+      if (!praised && down && hud.idle) { praised = true; hud.speak('sae:zufrieden', 'Ja, genau so! Das hält ihn auf, mach weiter!'); }
       if (this.t > next && pods < 7) { next = this.t + 3.7; pods++; hud.pods = [pods, 8]; this.launchPod(dx, dy); }
       if (t > 6 + towers * 5 && towers < 3) this.tower([2, 5, 3][towers++]);
       const need = 20 + Math.min(9, down * 2.2);
@@ -696,7 +696,7 @@ export class Prolog {
     pods++; hud.pods = [pods, 8]; this.launchPod(dx, dy);
     this.facts.saved = pods * 4;
     hud.task = '';
-    hud.shout('sae', pods >= 8 ? 'Alle raus, ich sitze in der letzten Kapsel! Jetzt hau ab da, Zwei, los!' : 'Es reicht nicht mehr für alle, ich muss jetzt in die Kapsel. … Hau ab da, Zwei!');
+    hud.shout('sae:wuetend', pods >= 8 ? 'Alle raus, ich sitze in der letzten Kapsel! Jetzt hau ab da, Zwei, los!' : 'Es reicht nicht mehr für alle, ich muss jetzt in die Kapsel. … Hau ab da, Zwei!');
     this.tween(3.4, (q) => { this.charge = Math.max(this.charge, 0.8 + 0.2 * q); });
     yield 2.8;
     // der Schuss ist immer im Bild, egal wo du gerade fliegst

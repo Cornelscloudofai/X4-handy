@@ -110,8 +110,8 @@ export function prologWards(hull: number, towerHp: number): PrologWard[] {
 
 /** Versorger „Ilva“ (treibt am Tor) und die losen Streben bei Dock 3 */
 export const WRECK = 'wrack-frachter-3', SCRAP = 'wrack-geruest';
-/** Funkbilder */
-export const FACE: Record<string, string> = { sae: 'sae-ungeduldig', kerra: 'kerra-ernst', ...(faceUrl('dren') ? { dren: 'dren' } : {}), ...(faceUrl('vesh') ? { vesh: 'vesh' } : {}) };
+/** Funkbilder; eine Stimmung steht hinter dem Namen („sae:besorgt“) */
+export const FACE: Record<string, string> = { sae: 'sae-ungeduldig', 'sae:besorgt': 'sae-besorgt', 'sae:wuetend': 'sae-wuetend', 'sae:zufrieden': 'sae-zufrieden', kerra: 'kerra-ernst', ...(faceUrl('dren') ? { dren: 'dren' } : {}), ...(faceUrl('vesh') ? { vesh: 'vesh' } : {}) };
 
 export const ease = (q: number) => (q < 0.5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2);
 export const mix = (a: number, b: number, k: number) => a + (b - a) * k;

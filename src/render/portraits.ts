@@ -23,8 +23,13 @@ export function figurBild(name: string): string | undefined {
   const s = slug(name.split(',')[0]), f = FIGUR[s];
   return faceUrl(f?.id ?? s) ?? (f?.szene ? storyImg(f.szene) : undefined);
 }
-/** Kleines Bild mit dem Gesicht, Ausschnitt wie im Funk der Einleitung; leer, wenn es noch kein Bild gibt */
-export const kopfBild = (name: string, cls: string): string => { const u = figurBild(name); return u ? `<span class="kopfbild ${cls}"><img src="${u}" alt="" decoding="async"></span>` : ''; };
+/** Hauptfiguren sind bis zur Hüfte gemalt (Hochformat 2:3), alle anderen nur Kopf und Schultern (quadratisch). Davon hängt der Ausschnitt ab */
+export const HOCH: readonly string[] = ['vesh', 'nim', 'dren', 'tevka-rhy', 'dravo-rhy', 'ollo'];
+/** Kleines Bild mit dem Gesicht, der Ausschnitt füllt den Rahmen mit dem Kopf; leer, wenn es noch kein Bild gibt */
+export function kopfBild(name: string, cls: string): string {
+  const u = figurBild(name), s = slug(name.split(',')[0]), id = FIGUR[s]?.id ?? s;
+  return u ? `<span class="kopfbild ${!faceUrl(id) || HOCH.includes(id) ? 'hoch ' : ''}${cls}"><img src="${u}" alt="" decoding="async"></span>` : '';
+}
 const cache = new Map<string, HTMLImageElement | null>();
 function faceImg(id: string): HTMLImageElement | null {
   let im = cache.get(id);
@@ -56,8 +61,8 @@ export function drawFace(c: CanvasRenderingContext2D, f: Face, x: number, y: num
   c.fillStyle = '#060b11'; c.fillRect(0, 0, 1, 1);
   if (im) {
     // ruhig atmen, beim Sprechen etwas näher
-    const z = 1.04 + 0.015 * Math.sin(t * 0.9 + v) + 0.02 * talk, k = Math.max(1 / im.naturalWidth, 1 / im.naturalHeight) * z, w = im.naturalWidth * k, h = im.naturalHeight * k;
-    c.drawImage(im, 0.5 - w / 2, Math.min(0, 0.42 - h * 0.42), w, h);
+    const hoch = im.naturalHeight > im.naturalWidth * 1.2, z = (hoch ? 1.5 : 1.04) + 0.015 * Math.sin(t * 0.9 + v) + 0.02 * talk, k = Math.max(1 / im.naturalWidth, 1 / im.naturalHeight) * z, w = im.naturalWidth * k, h = im.naturalHeight * k;
+    c.drawImage(im, 0.5 - w / 2, hoch ? -0.03 * h : Math.min(0, 0.42 - h * 0.42), w, h);
   } else if (f.kind === 'xenon') {
     // kein Gesicht: ein Auge aus Messlinien, das springt, statt zu schweifen
     const g = c.createRadialGradient(0.5, 0.5, 0.02, 0.5, 0.5, 0.6); g.addColorStop(0, hex(f.color, 0.55)); g.addColorStop(0.3, hex(f.color, 0.16)); g.addColorStop(1, hex(f.color, 0)); c.fillStyle = g; c.fillRect(0, 0, 1, 1);

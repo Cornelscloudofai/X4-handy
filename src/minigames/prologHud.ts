@@ -5,7 +5,7 @@ import { sfx } from '../ui/sound';
 import { drawButton } from './common';
 import { clamp01, FACE, faceTile, glow, wrapText, type PrologHost } from './prologStage';
 
-interface Say { who: string; text: string; t: number; dur: number; lines?: string[]; key?: string; typed: number }
+interface Say { who: string; /** Eintrag in FACE, mit Stimmung */ face: string; text: string; t: number; dur: number; lines?: string[]; key?: string; typed: number }
 export interface Title { big?: string; small?: string; t: number; dur: number; low?: boolean }
 interface Near { at: () => [number, number]; who: string; text: string; t: number; dur: number; lines?: string[]; w?: number }
 export interface Ask { opts: readonly string[]; t: number; dur: number; done: number | null; rects: [number, number, number, number][] }
@@ -78,10 +78,11 @@ export class PrologHud {
     const [who, text, at] = q;
     if (at) { this.call(at, who, text); this.gap = lesen(text); } else this.line(who, text);
   }
-  private line(who: string, text: string): void {
+  private line(wer: string, text: string): void {
+    const who = wer.split(':')[0];
     this.gap = lesen(text);
     // ohne Nachfolger bleibt die Zeile noch etwas stehen
-    this.say = { who, text, t: 0, dur: this.gap + 1.8, typed: 0 };
+    this.say = { who, face: wer, text, t: 0, dur: this.gap + 1.8, typed: 0 };
     const r = RADIO[who], f = FIGURES[who];
     this.note(r?.name ?? f?.name ?? who, r?.color ?? f?.color ?? '#ffbe82', text);
     if (r) sfx.ping(); else sfx.valve();
@@ -181,7 +182,7 @@ export class PrologHud {
     const [x, y, W] = this.sayRect, a = Math.min(1, s.t * 5) * (this.ask && this.ask.done === null ? 1 : Math.min(1, Math.max(0, (s.dur - s.t) * 3)));
     if (a <= 0) return;
     const fig = FIGURES[s.who], name = fig?.name ?? RADIO[s.who].name, col = fig?.color ?? RADIO[s.who].color;
-    const P = 54, k = ctx.getTransform().a, img = FACE[s.who] ? faceTile(FACE[s.who], P * k) : null, tx = x + P + 20, tw = W - P - 32;
+    const P = 54, k = ctx.getTransform().a, bild = FACE[s.face] ?? FACE[s.who], img = bild ? faceTile(bild, P * k) : null, tx = x + P + 20, tw = W - P - 32;
     ctx.save();
     ctx.globalAlpha = a;
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
