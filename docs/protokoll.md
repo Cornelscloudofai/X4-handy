@@ -199,7 +199,9 @@ ausgebautem Feld behalten ihre alten Felder (`state.alteFelder`), alle anderen w
 | Ein Alligator-Miner, Silizium | 374.000 | 370.700 |
 
 **Neue Dateien:** `src/ui/schwerpunkt.ts`, `scripts/bilanz.mjs`, `tests/bilanz.worker.test.ts`, `tests/schwerpunkte.test.ts`; sieben Bildaufträge in `bild-auftraege/liste.mjs`.
-**Geprüft:** PRUEFUNG
+**Geprüft:** Volltest in drei Teilen (drei überholte Erwartungen angepasst: 20 statt 13 Fabriken, je Feld ein Miner; der Späher-Test hatte mit 40 Versuchen Würfelpech, jetzt 80 Versuche, Fundchance
+nachgemessen und unverändert), Browser: Führung, Wirtschaft, Flugplan hochkant. Drei Spielstände aus der alten Fassung (8 Stunden gespielt) geladen und 8 Stunden weiterlaufen lassen: keine
+ungültigen Werte, kein Miner ohne Feld, alle sieben neuen Fabriken arbeiten.
 **Offen:** Computronisches Substrat und terranische Feldrationen werden kaum gekauft (3 % Auslastung), sie laufen nur, wenn das Lager leer wird. Porträts der sieben neuen Figuren fehlen noch.
 **Gelernt:** Erkenntnis 0aw.
 
