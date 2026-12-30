@@ -26,5 +26,5 @@ Knapp und sachlich: „Letztes Mal habe ich zu früh geschossen. Das passiert mi
 
 ## Bilder
 
-- Noch kein Bild. Das erste Bild (`kommandant-richtmass`) steht als offener Auftrag in [OFFENE-BILDER.md](../../../OFFENE-BILDER.md).
-- Sobald es fertig ist, liegt es hier als `vorlage`. Jedes weitere Bild dieser Figur entsteht mit dieser Vorlage.
+- Freigegebenes Bild: [kommandant-richtmass.png](../../eingang/kommandant-richtmass.png) im Eingang, bis es eingebaut wird.
+- Beim Einbau wird das Bild zur Datei `vorlage` in diesem Ordner. Für spätere Bilder dieselbe Person anhand dieser Vorlage beibehalten.

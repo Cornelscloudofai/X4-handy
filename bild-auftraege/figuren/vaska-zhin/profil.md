@@ -26,7 +26,7 @@ Trocken, ein bisschen spöttisch.
 
 ## Bilder
 
-- Noch kein Bild. Das erste Bild (`vaska-zhin`) steht als offener Auftrag in [OFFENE-BILDER.md](../../../OFFENE-BILDER.md).
-- Sobald es fertig ist, liegt es hier als `vorlage`. Jedes weitere Bild dieser Figur entsteht mit dieser Vorlage.
+- Freigegebenes Bild: [vaska-zhin.png](../../eingang/vaska-zhin.png) im Eingang, bis es eingebaut wird.
+- Beim Einbau wird das Bild zur Datei `vorlage` in diesem Ordner. Für spätere Bilder dieselbe Person anhand dieser Vorlage beibehalten.
 
 Später denkbar, noch nicht beauftragt: verwundet, erleichtert.
