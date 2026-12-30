@@ -269,7 +269,8 @@ function grenzText(state: GameState, fp: FlugplanUI, s: Ship, r: Rechnung): stri
   const soll = Math.min(fp.menge ?? r.passt, r.passt), q = `${fmtInt(r.n)} von ${fmtInt(soll)} Stück`;
   if (r.grenze === 'geld') return `Dein Geld reicht für ${q}.${soll === r.passt ? ' Der Rest vom Laderaum bleibt leer.' : ''}`;
   if (r.grenze === 'bestand') return `${gross(der(state, fp.von!, s.sector))} kann dir gerade nur ${q} abgeben.`;
-  return `${gross(der(state, r.ziel, s.sector))} hat gerade nur Platz für ${q}.`;
+  if (r.grenze === 'lohnt') return `Es lädt nur ${q}. Bei jedem weiteren würde der Preis so weit fallen, dass nichts übrig bleibt.${r.andere >= 1 ? ` Andere Schiffe bringen auch schon ${fmtInt(r.andere)} Stück dorthin.` : ''}`;
+  return `${gross(der(state, r.ziel, s.sector))} hat ${r.andere >= 1 ? `bei deiner Ankunft nur noch Platz für ${q}, weil andere Schiffe schon ${fmtInt(r.andere)} Stück dorthin bringen` : `gerade nur Platz für ${q}`}.`;
 }
 
 /** Was der Abnehmer daraus macht („Die Metallhütte macht daraus Hüllenteile“) */
@@ -327,7 +328,8 @@ function mehrTeil(state: GameState, fp: FlugplanUI, s: Ship): string {
   if (!offen(state, 'mehr')) return '';
   const z: string[] = [];
   const passt = fp.ware && !istMiner(s) ? Math.floor(SHIP_MAP[s.cls].capacity / WARES[fp.ware].volume) : 0;
-  if (passt && !fp.oft && !fp.ladung && fp.auftrag == null) z.push(`<label class="fp-menge"><span>Menge: <b>${fmtInt(Math.min(fp.menge ?? passt, passt))}</b> von ${fmtInt(passt)}</span><input type="range" data-change="fp-menge" min="1" max="${passt}" step="1" value="${Math.min(fp.menge ?? passt, passt)}" aria-label="Menge"></label>`);
+  const menge = Math.max(1, Math.min(fp.menge ?? (rechnungVon(state, fp)?.n || passt), passt));
+  if (passt && !fp.oft && !fp.ladung && fp.auftrag == null) z.push(`<label class="fp-menge"><span>Menge: <b>${fmtInt(menge)}</b> von ${fmtInt(passt)}${fp.menge == null && menge < passt ? ' (so viel lohnt sich)' : ''}</span><input type="range" data-change="fp-menge" min="1" max="${passt}" step="1" value="${menge}" aria-label="Menge"></label>`);
   if (fp.oft && !istMiner(s)) z.push(`<button ${act('fp-low')}>Wenn der Gewinn darunter fällt: <b>${fp.low === 'pause' ? 'warten' : 'aufhören'}</b></button>`);
   if (!istMiner(s) && !s.home && fp.ware && fp.auftrag == null && !fp.ladung) z.push(`<button ${act('fp-selbst')}>In ${esc(SECTOR_MAP[s.sector].name)} selbst den besten Käufer für ${esc(WARES[fp.ware].name)} suchen lassen</button>`);
   if (fp.ware && fp.von && !istEigen(fp.von) && fp.auftrag == null && !fp.oft) z.push(`<button ${act('fp-nurkauf')}>Nur einkaufen und mit der Ladung warten</button>`);

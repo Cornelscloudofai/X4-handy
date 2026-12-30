@@ -10,7 +10,7 @@ import { knows, seenPrice, seenStock } from './intel';
 import { knownSectors } from './logistics';
 import { marketFactor } from './phenomena';
 import { zulauf } from './nachschub';
-import { SELF_SHARE, exportShare, inputRate, outputRate } from './npcEconomy';
+import { SELF_SHARE, exportShare, inputRate, outputRate, selfShare } from './npcEconomy';
 import { verbrauch } from './verbrauch';
 import { WERFTEN, verbaut } from './werften';
 import type { GameState, NpcEco, Ship } from './types';
@@ -54,7 +54,7 @@ function moeglich(state: GameState, key: string, eco: NpcEco, w: string, ohne: s
     if (i.ware === ohne || eco.prod[i.ware]) continue;
     const reicht = (m[i.ware]?.stock ?? 0) / ((eco.prod[w] * i.amount * STUNDE) / WARES[w].cycle);
     if (reicht >= VORRAT) continue;
-    u = Math.min(u, Math.max(SELF_SHARE, jetzt));
+    u = Math.min(u, Math.max(selfShare(state, i.ware), jetzt));
     if (reicht < knapp) { knapp = reicht; bremse = { art: 'fehlt', ware: i.ware }; }
   }
   return { u, frei, bremse };
@@ -76,7 +76,7 @@ export function umsatz(state: GameState, key: string, ware: string, fuell = 0.5)
       if (r > meist) { meist = r; bremse = x.bremse; }
     }
     const macht = eco.prod[ware] ? outputRate(eco, ware) * STUNDE * (eco.util[ware] ?? 0) : 0;
-    const selbst = eco.prod[ware] ? macht : holbar(state, key, ware) ? SELF_SHARE * inputRate(eco, ware) * STUNDE : 0;
+    const selbst = eco.prod[ware] ? macht : holbar(state, key, ware) ? selfShare(state, ware) * inputRate(eco, ware) * STUNDE : 0;
     // Baumaterial für das nächste Modul: einmal füllen, dann ist erst nach dem Ausbau wieder Platz
     if (AUSBAU[ware] && !eco.prod[ware] && !inputRate(eco, ware)) { const offen = Math.max(0, m.cap - (seenStock(state, key, ware) ?? m.stock)) / 6; return { verbraucht: 0, bedarf: offen, bedarfFrei: offen, nachschub: 0, bremse: null }; }
     // Auch wer nur ablöst, was sonst der eigene Frachter bringt, wird ein bisschen los
@@ -93,7 +93,7 @@ export function umsatz(state: GameState, key: string, ware: string, fuell = 0.5)
       for (const n of SECTOR_MAP[key].npcStations) {
         const e = state.npcEco?.[n.id];
         if (!e) continue;
-        if (!e.prod[ware]) bedarf += SELF_SHARE * inputRate(e, ware) * STUNDE;
+        if (!e.prod[ware]) bedarf += selfShare(state, ware) * inputRate(e, ware) * STUNDE;
         else nachschub += exportShare(ware) * outputRate(e, ware) * STUNDE * (e.util[ware] ?? 0);
       }
       bedarf = Math.max(fest * 0.1, bedarf - nachschub);
@@ -105,7 +105,7 @@ export function umsatz(state: GameState, key: string, ware: string, fuell = 0.5)
     bedarf = weg(Math.max(fuell, post ? rest / m.cap + 0.15 : 0) * m.cap);
     if (post) {
       nachschub = zulauf(state, key, ware) * STUNDE;
-      for (const n of SECTOR_MAP[key].npcStations) { const e = state.npcEco?.[n.id]; if (e) bedarf += SELF_SHARE * inputRate(e, ware) * STUNDE; }
+      for (const n of SECTOR_MAP[key].npcStations) { const e = state.npcEco?.[n.id]; if (e) bedarf += selfShare(state, ware) * inputRate(e, ware) * STUNDE; }
     }
   }
   return { verbraucht, bedarf, bedarfFrei: bedarf, nachschub, bremse: null };

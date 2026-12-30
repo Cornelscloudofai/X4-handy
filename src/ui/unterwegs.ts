@@ -4,6 +4,7 @@ import { begegnung, nachSpiel } from '../data/begegnungen';
 import { personAn, grussZeilen, sagt } from '../data/personen';
 import { NPC_MAP, SECTOR_MAP, marketInfo, sektorKurz } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
+import { flugzeit } from '../engine/flug';
 import { WARES } from '../data/wares';
 import { WERFTEN, rumpfName } from '../engine/werften';
 import { offen } from '../engine/guide';
@@ -145,7 +146,7 @@ export function raidSatz(state: GameState, h: Hostile): { sub: string; info: str
 
 // ---------- Signale ----------
 
-const weg = (s: Ship, q: { sector: string; x: number; z: number }): number => (s.sector === q.sector ? Math.hypot(s.x - q.x, s.z - q.z) : 400) / SHIP_MAP[s.cls].speed;
+const weg = (s: Ship, q: { sector: string; x: number; z: number }): number => flugzeit(SHIP_MAP[s.cls], s.sector === q.sector ? Math.hypot(s.x - q.x, s.z - q.z) : 400);
 
 export function signalKarte(state: GameState, id: number): Karte | null {
   const q = state.signale?.list.find((x) => x.id === id);

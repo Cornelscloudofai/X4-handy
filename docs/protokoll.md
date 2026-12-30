@@ -118,9 +118,15 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0ao. **Eine Regel, die nur im Hintergrund wirkt, ist für den Spieler keine.** Reparieren ging bisher von selbst, aber nur mit Heimatstation; ohne sie gab es
    keinen Weg und keinen Hinweis. Zu jedem Zustand, der stört (beschädigt, wartet, voll), gehört ein Knopf an der Stelle, an der man ihn sieht (Dezember 2026).
 0ap. **Umwege über einen Mechanismus.** Signal, Fahrgast, Besuch und Reparatur laufen alle über `anflug`: unterbrechen, hinfliegen, erledigen, dort weitermachen.
+   Neue Sonderaufträge dort anhängen, dann stimmen Anzeige, Abbrechen und Weiterarbeiten von selbst (Dezember 2026).
 0aq. **Vor dem Einstellen im echten X4 nachsehen.** „Zu langsam“ lässt sich nicht aus dem Gefühl heraus richtig einstellen. Das Verhältnis aus X4 (M-Miner zu Hallen) gab sofort ein klares Ziel, das man nachmessen kann.
 0ar. **Versorgung und Verkauf getrennt einstellen.** Dieselbe Abbaurate macht den Miner entweder als Zulieferer nutzlos oder als Verkäufer zur Gelddruckmaschine. Erst ein sichtbarer Grund im Spiel (Abbaudrohnen der Station) erlaubt zwei Werte ohne künstliche Grenze.
-   Neue Sonderaufträge dort anhängen, dann stimmen Anzeige, Abbrechen und Weiterarbeiten von selbst (Dezember 2026).
+0as. **Ein großer Laderaum ist nur so gut wie die Nachfrage.** Verdient ein großes Schiff wenig, zuerst messen, wie voll es fliegt und was die letzten Stück noch einbringen. Tempo
+   und Laderaum zu ändern half nichts, solange jede Ladung den Preis zerdrückte (Dezember 2026).
+0at. **Was unterwegs ist, gehört in jede Rechnung.** Wer eine Fahrt plant, muss wissen, was andere Schiffe schon zu diesem Abnehmer bringen, die eigenen wie die fremden (`angemeldet`, `vorgemerkt`).
+0au. **Vergleiche immer mit demselben Messwerkzeug.** Alten Stand auspacken (`git archive`), das neue Messwerkzeug hineinlegen, beide mit denselben Starts laufen lassen. Sonst misst man die Änderung am Werkzeug mit.
+0av. **Mehr Verbrauch braucht zuerst eine Bilanz je Ware.** Wer den Verbrauch für alles gleich anhebt, erzeugt bei einer Ware Hunger und bei der nächsten weiter volle Lager. Erst je Ware gegenüberstellen, was die Hallen
+   schaffen und was gebraucht wird, dann die Hallen verteilen (Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -138,6 +144,60 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-30 – M-Frachter lohnt sich, Schiffswerte und Flug wie in X4, größere Wirtschaft
+
+**Was:** Frachter laden nur noch so viel, wie sich lohnt, und rechnen mit, was andere schon zum selben Abnehmer bringen. Laderaum, Hülle und Tempo der Frachter und Miner
+stehen auf dem Stand von X4 9.00. Ein Flug läuft jetzt ab wie in X4: ablegen und ausrichten, Reiseantrieb lädt, beschleunigen, Reiseflug, bremsen, andocken. Die Wirtschaft ist größer:
+mehr Verbrauch, schnellere Werften, mehr Händler, vier neue Waren in bestehenden Fabriken, Fabriken bauen eher aus.
+
+**Warum:** Der Nutzer wollte wissen, warum der M-Frachter so wenig verdient, und vermutete, 1.522 m/s sei die Boost-Geschwindigkeit. Später: „Wahrscheinlich ist unsere Wirtschaft noch zu
+schwach, Angebot und Nachfrage sind zu gering, die Produktionsketten klein, kann das sein?“ Beides war im Kern richtig beobachtet. Der Wert kam zwar aus dem Feld für den Reiseflug eines alten Datenstands
+(der Boost der Boa ist mit 1.475 m/s fast gleich groß), aber der ganze Ablauf davor und danach fehlte. Und die Wirtschaft war wirklich zu klein.
+
+**Vergleich mit X4 9.00** (Daten: `crissian/x4`, Stichproben mit bloxodes.com verglichen; vorher → jetzt):
+
+| Schiff | Laderaum m³ | Höchsttempo m/s | Boost in X4 | Reisetempo m/s | Antrieb lädt / bis volles Tempo |
+|---|---|---|---|---|---|
+| Tuatara (S) | 1.350 | 314 → 299 | 1.677 | 2.513 → 2.336 | 5 s / 28 s |
+| Boa (M) | 7.500 | 304 → 293 | 1.475 | 1.522 → 1.689 | 7 s / 34 s |
+| Buffalo (L) | 16.000 | 215 → 197 | 994 | 2.585 → 3.309 | 15 s / 73 s |
+| Tuatara Mineral (S) | 1.720 | 401 → 345 | 1.930 | 3.208 → 2.688 | 5 s / 28 s |
+| Alligator Mineral / Gas (M) | 7.000 / 7.600 | 619 / 669 → 500 | 2.520 | 3.093 / 3.347 → 2.886 | 7 s / 34 s |
+| Wyvern Mineral / Gas (L) | 20.000 / 22.000 → 35.800 / 37.000 | 417 → 392 | 1.975 | 5.002 → 6.573 | 15 s / 73 s |
+
+Für Ablegen und Bremsen nennt X4 keine Zahl; diese Zeiten sind eigene Werte (`ABLEGEN`, `BREMSEN` in `flug.ts`).
+
+**Drei Ursachen:** Der Laderaum wurde immer so voll wie möglich gemacht, auch wenn die letzten Stück den Preis unter den Einkauf drückten. Während des Flugs füllten andere Schiffe dasselbe Lager. Und
+alle Sektoren zusammen verbrauchten nur rund 16 Boa-Ladungen je Stunde, verteilt auf 50 Waren; die Fabriken liefen im Schnitt zu 33 bis 38 %.
+
+**Messung** (`scripts/verdienst.mjs`, alle Sektoren frei, 600.000 Cr, 2 Schiffe, 8 Starts, 6 Stunden nach 5 Stunden Vorlauf; Cr je Stunde und Schiff, in Klammern die Spanne; alter Stand mit demselben Messwerkzeug):
+
+| Schiff | vorher | jetzt |
+|---|---|---|
+| Tuatara (S) | 66.100 (60.500–70.100) | 77.900 (69.500–83.600) |
+| Boa (M) | 53.200 (14.200–72.900) | 125.600 (108.500–146.300) |
+| Buffalo (L) | 99.200 (64.700–133.200) | 183.700 (154.800–204.500) |
+
+Der Spielanfang (ein S-Frachter, 30.000 Cr) bleibt gleich: 96.500 (87.100–106.000) → 96.800 (83.900–105.700) Cr. Die Boa fliegt jetzt zu 81 % voll statt zu 61 %. Miner versorgen ihre Hallen weiter zu 100 %; wer Silizium verkauft, verdient durch das
+echte Tempo etwas weniger (S 117.000 → 99.000, M 397.000 → 311.000 Cr). Nach 12 Stunden laufen 72 Hallen zu 43 % statt
+54 Hallen zu 33 %, die Fabriken stellen also rund drei Viertel mehr her. Nach 36 Stunden sind es 47 %.
+
+**Weg:** Ein schnelleres Tempo für die Boa brachte in der Messung nichts, damit war das Tempo als Ursache ausgeschlossen. `lohnendeMenge` (`menge.ts`) sucht die Menge, ab der ein weiteres Stück nichts mehr
+einbringt. Mehr Verbrauch allein hob die Fabriken nur auf 40 bis 45 %, weil den Schmelzen das Erz fehlte: Die Familien holen Rohstoffe jetzt zu 70 % selbst (0,9 brachte nicht mehr). Danach blieben Waren
+übrig, die niemand braucht: Weizen und Gewürze gehen jetzt in Nahrungsrationen, Plasmaleiter in Feldspulen, Triebwerksteile in Drohnenteile, Antimateriewandler in den Schiffsbau. Der Verbrauch ist 2,5-mal so hoch, Werften
+bauen S- und M-Schiffe fast dreimal so schnell. **Der Volltest fand dabei einen echten Fehler:** Früchte und Fleisch kommen nur von einer Farm, nach einem Tag hungerten Tkr und Cascade (Versorgung 38 %).
+Eine Bilanz je Ware (was die Hallen schaffen, was Leute und Fabriken brauchen) zeigte Früchte bei 175 %, Graphen bei 187 %, Mikrochips bei 237 %, Weizen nur bei 36 %. Die Hallen sind jetzt danach verteilt (`HALLEN` in
+`npcEconomy.ts`); laufende Spielstände bekommen die fehlenden dazu. Danach lag die Versorgung überall bei 77 % oder mehr, und die Frachter verdienten noch etwas besser. Der alte Datenleser `extract-ships.mjs` führt fremden Code aus und läuft mit dem neuen Datenstand nicht mehr; `x4-schiffswerte.py` liest nur Text.
+Kampfschiffe behalten bewusst ihr Tempo, weil daran der Kampfausgleich hängt.
+
+**Zu sehen:** Am Heck wächst beim Laden des Reiseantriebs ein Licht, im Reiseflug zieht das Schiff einen Schweif, je schneller, desto länger. Das Schiffsblatt zeigt „Reiseantrieb lädt, noch 5 s“ mit Balken. Der Flugplan
+sagt, warum der Laderaum halb leer bleibt, und schlägt die lohnende Menge vor. Wer selbst eine Menge wählt, bekommt sie auch.
+
+**Offen:** Verbundstoffe und Antimateriewandler stehen noch fast still (Lager voll). 20 Waren haben weiter keinen Hersteller, z. B. Smartchips und Teladianium. Ein M-Miner, der Silizium verkauft, verdient mehr als
+doppelt so viel wie ein M-Frachter; das war vorher schon so.
+
+**Gelernt:** Erkenntnisse 0as bis 0av.
 
 ## 2026-12-30 – Bergbau wie in X4, Frachter brauchen Zeit zum Laden
 
@@ -173,7 +233,7 @@ Verkaufsrechner, Rückladung und Ankunftszeiten. Die Ware wechselt erst am Ende 
 (10.500–36.300) → 31.800 (12.200–45.300) Cr.
 
 **Offen:** Unter gleichen Bedingungen (alle Sektoren frei, 600.000 Cr) verdient der S-Frachter 48.900 (27.400–67.000) Cr, der M-Frachter nur 31.800. Das war
-schon vorher so und liegt nicht an der Ladezeit. Ein größeres Schiff sollte sich aber lohnen; die Ursache ist noch nicht untersucht.
+schon vorher so und liegt nicht an der Ladezeit. Ein größeres Schiff sollte sich aber lohnen. (Am selben Tag gelöst, siehe Eintrag darüber.)
 
 **Nebenbei behoben:** In der Verdienst-Messung ging Ware verloren, die beim Käufer nicht mehr hineinpasste. Große Frachter sahen dadurch schlechter aus, als sie sind.
 

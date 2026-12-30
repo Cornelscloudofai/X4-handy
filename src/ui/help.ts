@@ -142,7 +142,7 @@ export const HELP: HelpTopic[] = [
   {
     id: 'economy', title: 'Wirtschaftszweige und Fabriken', icon: 'factory', short: 'Wem du lieferst, dessen Zweig wächst',
     body: [
-      p('NPC-Fabriken arbeiten nach den X4-Rezepten. Fehlt ein Vorprodukt, steht das Modul still. Sie holen sich nur etwa ein Drittel ihres Bedarfs selbst – den Rest müssen andere liefern, vor allem du. Wer einer Fabrik regelmäßig etwas bringt, bekommt dort mehr dafür und kauft ihre Waren billiger ein (bis zu 10 %).'),
+      p('NPC-Fabriken arbeiten nach den X4-Rezepten. Fehlt ein Vorprodukt, steht das Modul still. Rohstoffe holen sie zu gut zwei Dritteln selbst, von allen anderen Vorprodukten nur etwa ein Drittel. Den Rest müssen andere liefern, vor allem du. Läuft eine Ware dauerhaft gut, baut die Fabrik eine weitere Halle dafür, und wo etwas fehlt, gründen die Familien nach und nach neue Fabriken. Wer einer Fabrik regelmäßig etwas bringt, bekommt dort mehr dafür und kauft ihre Waren billiger ein (bis zu 10 %).'),
       ul([
         '<b>Zwei Zweige in Zhin:</b> Die <b>Metallhütte</b> macht aus Erz Veredelte Metalle und Hüllenteile, das <b>Siliziumwerk</b> aus Silizium Siliziumscheiben – der Grundstoff für Mikrochips und Claytronik im Tharka-Elektronikwerk (Cascade).',
         '<b>Wachstum:</b> Läuft eine Fabrik gut (ab 70 % Auslastung), baut sie Module an. Dafür braucht sie Baumaterial wie Hüllenteile und Claytronik, auch von dir.',
@@ -172,6 +172,8 @@ export const HELP: HelpTopic[] = [
         '<b>Transporter ohne Station:</b> Sie fliegen nach deinem Flugplan. Unter „Weitere Möglichkeiten“ kannst du sie mit einer Ware auch selbst den besten Käufer im Sektor suchen lassen. Angenommene Lieferaufträge erledigen sie dann zuerst.',
         '<b>Eine Ware je Schiff:</b> Für eine zweite Ware brauchst du ein zweites Schiff, oder du änderst den Flugplan. Einmalige Fahrten gehen jederzeit dazwischen.',
         '<b>Laden und Entladen:</b> Am Dock braucht ein Frachter Zeit, je nach Menge 30 Sekunden bis 2 Minuten. Ein Balken am Schiff zeigt, wie weit er ist. Die Ware ist erst da und bezahlt, wenn alles umgeladen ist. Ein großer Frachter lohnt sich deshalb vor allem mit vollem Laderaum.',
+        '<b>So läuft ein Flug ab:</b> Das Schiff legt ab und dreht auf seinen Kurs. Dann lädt der Reiseantrieb (kleine Schiffe 5 Sekunden, mittlere 7, große 15), du siehst das Licht am Heck wachsen. Danach wird es schneller, bis es sein Reisetempo hat, und bremst kurz vor dem Ziel. Andocken dauert noch einmal 10 bis 20 Sekunden. Auf kurzen Wegen kommt ein Schiff deshalb gar nicht auf volles Tempo.',
+        '<b>Der Laderaum bleibt manchmal halb leer:</b> Mit jedem Stück, das du kaufst, wird die Ware beim Verkäufer teurer, und mit jedem Stück, das du ablieferst, zahlt der Abnehmer weniger. Das Schiff lädt nur so viel, wie noch etwas einbringt. Dabei zählt es mit, was andere Schiffe schon dorthin bringen. Willst du mehr mitnehmen, stell die Menge im Flugplan selbst ein.',
         '<b>Mindestgewinn:</b> Automatische Fahrten müssen sich lohnen – S 500 Cr, M 2.000 Cr, L 5.000 Cr je Fahrt.',
         '<b>Miner ohne Station:</b> Im Flugplan wählst du das Feld und wer den Rohstoff bekommt. Ohne Angabe geht er an den, der am meisten zahlt.',
       ]),

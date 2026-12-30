@@ -6,7 +6,8 @@ import { WARES } from '../data/wares';
 import { hullOf } from './battle';
 import { ladeStand, openContractAt } from './fleet';
 import { foeName, hostileState } from './hostiles';
-import { endpointName, endpointPlace, marketKey, pathLength, travelDistance } from './logistics';
+import { flugzeit, restFlugzeit } from './flug';
+import { endpointName, endpointPlace, marketKey, travelDistance } from './logistics';
 import { dauerFuer, inWerft, repOrtName } from './reparatur';
 import type { Contract, GameState, Ship, TradeJob } from './types';
 
@@ -24,15 +25,14 @@ export interface Sonder {
   auftrag?: number;
 }
 
-const tempo = (s: Ship): number => SHIP_MAP[s.cls].speed;
 /** Restliche Flugzeit auf dem laufenden Weg (s) */
-export const restFlug = (s: Ship): number => pathLength(s, s.path) / tempo(s);
+export const restFlug = (s: Ship): number => restFlugzeit(s);
 
 /** Wann eine Fahrt am Ziel ankommt, das Laden unterwegs mitgerechnet (s) */
 export function ankunft(state: GameState, s: Ship, j: TradeJob = s.job!): number {
   const a = endpointPlace(state, j.from), b = endpointPlace(state, j.to), amLiegen = s.phase === 'docking' ? s.timer : 0;
   if (j.stage !== 'pickup' || !a || !b) return restFlug(s) + amLiegen;
-  return restFlug(s) + (amLiegen || amDock(SHIP_MAP[s.cls], j.amount * WARES[j.ware].volume)) + travelDistance(a, b) / tempo(s);
+  return restFlug(s) + (amLiegen || amDock(SHIP_MAP[s.cls], j.amount * WARES[j.ware].volume)) + flugzeit(SHIP_MAP[s.cls], travelDistance(a, b));
 }
 /** „lädt 540 Hüllenteile“ bzw. „entlädt …“, solange das Schiff am Dock Ware bewegt */
 export const ladeText = (s: Ship): string | null => (ladeStand(s) == null ? null : `${s.lade!.rein ? 'lädt' : 'entlädt'} ${Math.round(s.lade!.n).toLocaleString('de-DE')} ${WARES[s.lade!.ware].name}`);
@@ -107,7 +107,7 @@ export function besuchKandidaten(state: GameState, key: string): Kandidat[] {
   return state.ships.filter((s) => SHIP_MAP[s.cls].role !== 'tug' && !s.disabled && s.engage == null && state.steuer?.ship !== s.id).map((s) => {
     const kampf = SHIP_MAP[s.cls].role === 'fighter', o = s.combat?.kind, sonst = !!sonder(state, s);
     const leer = !s.job && !s.cargo && !s.orders?.length && s.mode !== 'route' && !s.sectorOrder && !s.home;
-    return { ship: s, frei: !sonst && (kampf ? o !== 'escort' : leer), sofort: kampf || leer, weg: travelDistance(s, p) / tempo(s) };
+    return { ship: s, frei: !sonst && (kampf ? o !== 'escort' : leer), sofort: kampf || leer, weg: flugzeit(SHIP_MAP[s.cls], travelDistance(s, p)) };
   }).filter((k) => k.frei || SHIP_MAP[k.ship.cls].role !== 'miner').filter((k) => !k.ship.gast && !inWerft(k.ship))
     // Schwer beschädigte Schiffe nur, wenn sonst niemand da ist
     .sort((a, b) => Number(b.frei) - Number(a.frei) || Number(hullOf(a.ship) < 0.5) - Number(hullOf(b.ship) < 0.5) || Number(b.ship.combat?.kind === 'move' || !b.ship.combat) - Number(a.ship.combat?.kind === 'move' || !a.ship.combat) || a.weg - b.weg);

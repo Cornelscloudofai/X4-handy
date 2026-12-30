@@ -1,5 +1,5 @@
 {
- "source": "crissian/x4 (dev), Spieldaten-Auszug",
+ "source": "crissian/x4 (dev), Spieldaten-Auszug X4 9.00",
  "ships": {
   "tuatara": {
    "x4Id": "ship_spl_s_trans_container_01_a",
@@ -86,14 +86,16 @@
      ]
     }
    ],
-   "speed": 314,
-   "travelSpeed": 2513,
+   "speed": 299,
+   "travelSpeed": 2336,
    "slots": {
     "engines": 3,
     "shields": 1,
     "weapons": 2,
     "turrets": 0
-   }
+   },
+   "travelCharge": 5,
+   "travelAttack": 28.0
   },
   "boa": {
    "x4Id": "ship_spl_m_trans_container_01_a",
@@ -204,14 +206,16 @@
      ]
     }
    ],
-   "speed": 304,
-   "travelSpeed": 1522,
+   "speed": 293,
+   "travelSpeed": 1689,
    "slots": {
     "engines": 2,
     "shields": 1,
     "weapons": 0,
     "turrets": 2
-   }
+   },
+   "travelCharge": 7,
+   "travelAttack": 33.6
   },
   "buffalo": {
    "x4Id": "ship_spl_l_trans_container_01_a",
@@ -366,20 +370,22 @@
      ]
     }
    ],
-   "speed": 215,
-   "travelSpeed": 2585,
+   "speed": 197,
+   "travelSpeed": 3309,
    "slots": {
     "engines": 3,
     "shields": 8,
     "weapons": 0,
     "turrets": 9
-   }
+   },
+   "travelCharge": 15,
+   "travelAttack": 72.8
   },
   "tuatara_min": {
    "x4Id": "ship_spl_s_miner_solid_01_a",
    "name": "Tuatara (Mineral)",
    "size": "small",
-   "hull": 1200,
+   "hull": 1800,
    "crew": 2,
    "cargo": 1720,
    "cargoType": "solid",
@@ -480,20 +486,22 @@
      ]
     }
    ],
-   "speed": 401,
-   "travelSpeed": 3208,
+   "speed": 345,
+   "travelSpeed": 2688,
    "slots": {
     "engines": 3,
     "shields": 1,
     "weapons": 2,
     "turrets": 0
-   }
+   },
+   "travelCharge": 5,
+   "travelAttack": 28.0
   },
   "alligator_min": {
    "x4Id": "ship_spl_m_miner_solid_01_a",
    "name": "Alligator (Mineral)",
    "size": "medium",
-   "hull": 4800,
+   "hull": 5850,
    "crew": 8,
    "cargo": 7000,
    "cargoType": "solid",
@@ -598,20 +606,22 @@
      ]
     }
    ],
-   "speed": 619,
-   "travelSpeed": 3093,
+   "speed": 500,
+   "travelSpeed": 2886,
    "slots": {
     "engines": 2,
     "shields": 1,
     "weapons": 2,
     "turrets": 2
-   }
+   },
+   "travelCharge": 7,
+   "travelAttack": 33.6
   },
   "alligator_gas": {
    "x4Id": "ship_spl_m_miner_liquid_01_a",
    "name": "Alligator (Gas)",
    "size": "medium",
-   "hull": 4300,
+   "hull": 5850,
    "crew": 8,
    "cargo": 7600,
    "cargoType": "liquid",
@@ -716,22 +726,24 @@
      ]
     }
    ],
-   "speed": 669,
-   "travelSpeed": 3347,
+   "speed": 500,
+   "travelSpeed": 2886,
    "slots": {
     "engines": 2,
     "shields": 1,
     "weapons": 0,
     "turrets": 2
-   }
+   },
+   "travelCharge": 7,
+   "travelAttack": 33.6
   },
   "wyvern_min": {
    "x4Id": "ship_spl_l_miner_solid_01_a",
    "name": "Wyvern (Mineral)",
    "size": "large",
-   "hull": 21000,
+   "hull": 48000,
    "crew": 29,
-   "cargo": 20000,
+   "cargo": 35800,
    "cargoType": "solid",
    "hullPrice": 1610285,
    "hullMaterials": [
@@ -874,22 +886,24 @@
      ]
     }
    ],
-   "speed": 417,
-   "travelSpeed": 5002,
+   "speed": 392,
+   "travelSpeed": 6573,
    "slots": {
     "engines": 3,
     "shields": 8,
     "weapons": 0,
     "turrets": 10
-   }
+   },
+   "travelCharge": 15,
+   "travelAttack": 72.8
   },
   "wyvern_gas": {
    "x4Id": "ship_spl_l_miner_liquid_01_a",
    "name": "Wyvern (Gas)",
    "size": "large",
-   "hull": 21000,
+   "hull": 48000,
    "crew": 29,
-   "cargo": 22000,
+   "cargo": 37000,
    "cargoType": "liquid",
    "hullPrice": 1610285,
    "hullMaterials": [
@@ -1016,14 +1030,16 @@
      ]
     }
    ],
-   "speed": 417,
-   "travelSpeed": 5002,
+   "speed": 392,
+   "travelSpeed": 6573,
    "slots": {
     "engines": 3,
     "shields": 8,
     "weapons": 0,
     "turrets": 8
-   }
+   },
+   "travelCharge": 15,
+   "travelAttack": 72.8
   }
  }
 }

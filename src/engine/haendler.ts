@@ -5,12 +5,14 @@ import { NPC_STATIONS, SECTORS, marketInfo, sectorPath, sektorKurz } from '../da
 import { SHIP_MAP, amDock } from '../data/ships';
 import { UNTRADED_WARES, WARES } from '../data/wares';
 import { addWreck } from './battle';
-import { buyableStock, ladungsFaktor, manufactured, marketPrice } from './economy';
+import { buyableStock, ladungsFaktor, manufactured, marketPrice, priceAt } from './economy';
 import { offen } from './guide';
 import { hostileState } from './hostiles';
-import { moveAlong, planPath, travelDistance } from './logistics';
+import { fliege, flugzeit, type Flug } from './flug';
+import { planPath, travelDistance } from './logistics';
+import { lohnendeMenge } from './menge';
 import { treibgut } from './signale';
-import type { GameState } from './types';
+import type { GameState, TradeEndpoint } from './types';
 import { emit, log } from './util';
 
 export interface Haendler {
@@ -21,6 +23,8 @@ export interface Haendler {
   path: { sector: string; x: number; z: number; gateTo?: string }[];
   phase: 'frei' | 'holt' | 'laedt' | 'bringt' | 'loescht';
   warte: number;
+  /** Stand des Reiseantriebs, solange es fliegt */
+  flug?: Flug;
   ware?: string; n?: number; von?: string; nach?: string; ek?: number;
   /** letzte Gewinnspannen, geglättet: danach entscheidet die Familie, ob sich ein weiteres Schiff lohnt */
   spanne: number;
@@ -28,7 +32,9 @@ export interface Haendler {
 }
 
 /** So viele Schiffe gibt es zu Beginn, und so viele werden es höchstens */
-const ANFANG = 9, HOECHSTENS = 18, MINDESTENS = 6;
+const ANFANG = 12, HOECHSTENS = 26, MINDESTENS = 9;
+/** So oft überlegen die Familien, ob sich ein weiterer Frachter lohnt (s) */
+const BESTELLT = 1.5 * 3600;
 /** Darunter fliegt keiner los */
 const LOHNT = 0.11;
 const NAMEN = ['Kehrwieder', 'Alte Rechnung', 'Zweiter Versuch', 'Tante Orsha', 'Halbe Fracht', 'Nachtschicht', 'Grauer Hoakh', 'Guter Wille', 'Letzte Rate', 'Rostiger Sho', 'Lange Weile', 'Kleingedrucktes', 'Drei Töchter', 'Ohne Gewähr', 'Rückenwind', 'Dicke Luft', 'Magere Jahre', 'Schöner Schein'];
@@ -49,10 +55,18 @@ const gesperrt = (state: GameState, sec: string): boolean => sec === 'zhin' && !
 
 /** Beste Fahrt für einen Händler: dieselbe Rechnung wie im Flugplan, nur ohne Rabatte und mit etwas Eigensinn */
 export function suche(state: GameState, h: Haendler): { ware: string; von: string; nach: string; n: number; spanne: number } | null {
-  const laderaum = SHIP_MAP[h.cls].capacity, tempo = SHIP_MAP[h.cls].speed, unterwegs = new Map<string, number>(), holen = new Map<string, number>();
+  const laderaum = SHIP_MAP[h.cls].capacity, c = SHIP_MAP[h.cls], unterwegs = new Map<string, number>(), holen = new Map<string, number>();
   for (const x of state.haendler!) if (x !== h && x.ware && x.phase !== 'frei') {
     unterwegs.set(x.nach + ':' + x.ware, (unterwegs.get(x.nach + ':' + x.ware) ?? 0) + (x.n ?? 0));
     if (x.phase === 'holt') holen.set(x.von + ':' + x.ware, (holen.get(x.von + ':' + x.ware) ?? 0) + (x.n ?? 0));
+  }
+  // Lieferungen des Spielers sind angemeldet wie alle anderen: Niemand schnappt ihm unterwegs den Platz oder die Ware weg
+  for (const x of state.ships) {
+    const j = x.job;
+    if (!j || j.explore) continue;
+    const n = x.cargo?.amount ?? j.amount, zu = (e: TradeEndpoint): string | null => (e.kind === 'market' ? `${e.market ?? e.sector}:${j.ware}` : null), a = zu(j.to), b = j.stage === 'pickup' && !x.cargo ? zu(j.from) : null;
+    if (a) unterwegs.set(a, (unterwegs.get(a) ?? 0) + n);
+    if (b) holen.set(b, (holen.get(b) ?? 0) + n);
   }
   const lager = (key: string, w: string): { stock: number; cap: number } => state.markets[key][w];
   const kauf = new Map<string, Ort[]>(), verkauf = new Map<string, Ort[]>();
@@ -84,12 +98,13 @@ export function suche(state: GameState, h: Haendler): { ware: string; von: strin
     for (const a of q.slice(0, 4)) for (const b of v.slice(0, 6)) {
       if (a.key === b.key) continue;
       if (b.preis / a.preis - 1 < LOHNT) continue;
-      const n = Math.floor(Math.min(laderaum / WARES[w].volume, a.menge, b.menge)), pa = marketInfo(a.key), pb = marketInfo(b.key);
+      const pa = marketInfo(a.key), pb = marketInfo(b.key), la = lager(a.key, w), lb = lager(b.key, w), fest = !manufactured(w);
+      const dort = lb.stock + (unterwegs.get(b.key + ':' + w) ?? 0), fa = a.preis / priceAt(w, la.stock / la.cap), fb = b.preis / priceAt(w, lb.stock / lb.cap);
+      const n = Math.floor(lohnendeMenge(w, { stand: la.stock, cap: la.cap, faktor: fa }, { stand: dort, cap: lb.cap, faktor: fb }, Math.min(laderaum / WARES[w].volume, a.menge, b.menge)));
       if (n < 1) continue;
-      const la = lager(a.key, w), lb = lager(b.key, w), fest = !manufactured(w);
-      const ek = a.preis * (fest ? 1 : ladungsFaktor(w, la.stock, la.cap, -n)), vk = b.preis * (fest ? 1 : ladungsFaktor(w, lb.stock + (unterwegs.get(b.key + ':' + w) ?? 0), lb.cap, n)), spanne = vk / ek - 1;
+      const ek = a.preis * (fest ? 1 : ladungsFaktor(w, la.stock, la.cap, -n)), vk = fb * priceAt(w, dort / lb.cap) * (fest ? 1 : ladungsFaktor(w, dort, lb.cap, n)), spanne = vk / ek - 1;
       if (spanne < LOHNT) continue;
-      const sek = (travelDistance(h, pa) + travelDistance(pa, pb)) / tempo + 180, wert = (n * (vk - ek)) / sek;
+      const sek = flugzeit(c, travelDistance(h, pa)) + flugzeit(c, travelDistance(pa, pb)) + 180, wert = (n * (vk - ek)) / sek;
       if (!top || wert > top.wert) top = { ware: w, von: a.key, nach: b.key, n, spanne, wert };
     }
     if (top && top.n * WARES[w].volume > 250) beste.push(top);
@@ -114,9 +129,9 @@ export function stepHaendler(state: GameState, dt: number): void {
   }
   for (const h of state.haendler) step(state, h, dt);
   // Lohnt sich der Handel gut, bestellt eine Familie ein weiteres Schiff bei der Werft
-  state.haendlerT = (state.haendlerT ?? 3 * 3600) - dt;
+  state.haendlerT = (state.haendlerT ?? BESTELLT) - dt;
   if (state.haendlerT <= 0) {
-    state.haendlerT = 3 * 3600;
+    state.haendlerT = BESTELLT;
     const n = state.haendler.length + (state.haendlerWunsch ?? 0), mittel = state.haendler.reduce((a, h) => a + h.spanne, 0) / Math.max(1, state.haendler.length);
     if (n < MINDESTENS || (n < HOECHSTENS && mittel > 0.2)) state.haendlerWunsch = (state.haendlerWunsch ?? 0) + 1;
   }
@@ -152,7 +167,7 @@ function step(state: GameState, h: Haendler, dt: number): void {
   // Zu nah an einer Rotte: Der Händler ist Beute
   const boese = h.phase === 'bringt' ? hostileState(state).list.find((x) => !x.big && x.phase !== 'leave' && x.sector === h.sector && !x.streife && Math.hypot(x.x - h.x, x.z - h.z) < 2.5) : undefined;
   if (boese) { verloren(state, h); return; }
-  if (moveAlong(h, SHIP_MAP[h.cls].speed, dt)) { h.phase = h.phase === 'holt' ? 'laedt' : 'loescht'; h.warte = amDock(SHIP_MAP[h.cls], (h.n ?? 0) * WARES[h.ware!].volume); }
+  if (fliege(h, dt)) { h.phase = h.phase === 'holt' ? 'laedt' : 'loescht'; h.warte = amDock(SHIP_MAP[h.cls], (h.n ?? 0) * WARES[h.ware!].volume); }
 }
 
 function verloren(state: GameState, h: Haendler): void {

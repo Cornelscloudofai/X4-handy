@@ -8,14 +8,14 @@ import military from './militarydata.json';
 import type { ShipClassDef } from '../engine/types';
 
 interface RawShip {
-  name: string; cargo: number; hullPrice: number; travelSpeed: number; speed: number; crew: number; hull: number;
+  name: string; cargo: number; hullPrice: number; travelSpeed: number; speed: number; travelCharge: number; travelAttack: number; crew: number; hull: number;
   hullMaterials: { ware: string; amount: number }[];
   equipment: { id: string; name: string; count: number; price: number; materials: { ware: string; amount: number }[] }[];
 }
 
 const RAW = (data as unknown as { ships: Record<string, RawShip> }).ships;
 
-const BASE: Omit<ShipClassDef, 'name' | 'capacity' | 'speed' | 'price' | 'parts' | 'materials' | 'maxSpeed' | 'hullPrice' | 'crew'>[] = [
+const BASE: Omit<ShipClassDef, 'name' | 'capacity' | 'speed' | 'price' | 'parts' | 'materials' | 'maxSpeed' | 'hullPrice' | 'crew' | 'reise'>[] = [
   { id: 'alligator_min', role: 'miner', size: 'M', storage: 'Solid', miningRate: 14, description: 'M-Miner für Erz, Silizium, Eis und Nividium. Braucht ein Dock.' },
   { id: 'tuatara_min', role: 'miner', size: 'S', storage: 'Solid', miningRate: 4, description: 'S-Miner für Erz, Silizium, Eis und Nividium. Klein und schnell, aber wenig Laderaum. Braucht ein Dock.' },
   { id: 'alligator_gas', role: 'miner', size: 'M', storage: 'Liquid', miningRate: 15, description: 'M-Gassammler für Wasserstoff, Helium und Methan. Braucht ein Dock.' },
@@ -40,7 +40,7 @@ function build(): ShipClassDef[] {
       const ware = m.ware === 'weaponcomponents' ? 'weaponscomponents' : m.ware;
       materials[ware] = (materials[ware] ?? 0) + m.amount * e.count;
     }
-    return { ...b, name: r.name, capacity: r.cargo, speed: r.travelSpeed / 1000, maxSpeed: r.speed, price, hullPrice: r.hullPrice, parts, materials, crew: r.crew };
+    return { ...b, name: r.name, capacity: r.cargo, speed: r.travelSpeed / 1000, maxSpeed: r.speed, reise: { laden: r.travelCharge, anlauf: r.travelAttack }, price, hullPrice: r.hullPrice, parts, materials, crew: r.crew };
   });
 }
 

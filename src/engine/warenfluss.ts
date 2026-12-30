@@ -5,13 +5,15 @@ import { stepHaendler } from './haendler';
 import { stepKontakte } from './kontakte';
 import { stepSignale } from './signale';
 import { ordneMaerkte, stepVerbrauch } from './verbrauch';
+import { richteHallen } from './npcEconomy';
 import { stepWerften } from './werften';
 
 /** Fassung der Märkte: Spielstände mit einer älteren werden beim ersten Schritt umgestellt */
-const FASSUNG = 1;
+const FASSUNG = 2;
 /** Märkte, Werften, Streifen und Händler einrichten: bei neuen Spielen sofort, bei älteren Spielständen beim ersten Schritt */
 export function richteEin(state: GameState): void {
   state.fluss = FASSUNG;
+  richteHallen(state);
   ordneMaerkte(state);
   state.werftT = 10;
   stepWerften(state, 0);

@@ -5,6 +5,7 @@ import { SHIP_MAP } from '../data/ships';
 import { REPAIR_SHARE, REPAIR_TIME, hullOf, repairAt } from './battle';
 import { marketPrice } from './economy';
 import { book } from './ledger';
+import { flugzeit } from './flug';
 import { planPath, stationById, travelDistance } from './logistics';
 import type { GameState, Ship } from './types';
 import { log } from './util';
@@ -49,7 +50,7 @@ export function reparaturOrte(state: GameState, s: Ship): RepOrt[] {
     const o = ort(state, id)!, anteil = teile ? Math.min(1, da / teile) : 1, bis = hp + (1 - hp) * anteil;
     const kosten = Math.round((Math.min(teile, da) * preis) / 100) * 100, geld = Math.max(0, state.credits);
     out.push({
-      id, ...o, eigen, teile, da: Math.floor(da), kosten, bis, weg: travelDistance(s, o) / SHIP_MAP[s.cls].speed, dauer: dauerFuer(s, bis),
+      id, ...o, eigen, teile, da: Math.floor(da), kosten, bis, weg: flugzeit(SHIP_MAP[s.cls], travelDistance(s, o)), dauer: dauerFuer(s, bis),
       nein: teile && da < 1 ? (eigen ? 'Im Lager sind keine Hüllenteile' : 'Dort sind gerade keine Hüllenteile da') : kosten > geld ? 'Dafür reicht dein Geld nicht' : undefined,
     });
   };

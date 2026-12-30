@@ -38,11 +38,11 @@ export const WERFTEN: Record<string, { nr: number; fuer: string[]; gross?: strin
 export const istWerft = (key: string): boolean => !!WERFTEN[key];
 
 /** Bauzeit bei vollem Lager (s) */
-const ZEIT: Record<string, number> = { S: 70 * 60, M: 150 * 60, L: 60 * 3600, XL: 120 * 3600 };
+const ZEIT: Record<string, number> = { S: 25 * 60, M: 55 * 60, L: 30 * 3600, XL: 60 * 3600 };
 /** Ohne diese Teile fliegt kein Schiff; alles andere ist Ausstattung und darf beim Stapellauf fehlen */
 const PFLICHT = ['hullparts', 'energycells', 'engineparts', 'shieldcomponents', 'weaponscomponents'];
 /** Pause auf der Helling zwischen zwei Schiffen */
-const PAUSE = 6 * 60;
+const PAUSE = 4 * 60;
 
 export const bauzeit = (b: Bau): number => ZEIT[SHIP_MAP[b.cls].size];
 /** Nötig für den Stapellauf? */
@@ -52,7 +52,7 @@ export const pflicht = (ware: string): boolean => PFLICHT.includes(ware);
 function teile(key: string, cls: string): Record<string, number> {
   const buys = NPC_MAP[key]?.buys ?? ['hullparts', 'engineparts', 'energycells', 'claytronics', 'microchips', 'scanningarrays', 'siliconwafers'];
   const mat = SHIP_MAP[cls].materials, huelle = mat.hullparts ?? 100, need: Record<string, number> = {};
-  const extra: Record<string, number> = { claytronics: huelle / 40, scanningarrays: huelle / 45, microchips: huelle / 30, siliconwafers: huelle / 12, smartchips: huelle / 12, dronecomponents: huelle / 90, plasmaconductors: huelle / 60, fieldcoils: huelle / 60 };
+  const extra: Record<string, number> = { claytronics: huelle / 40, scanningarrays: huelle / 45, microchips: huelle / 30, siliconwafers: huelle / 12, smartchips: huelle / 12, dronecomponents: huelle / 90, plasmaconductors: huelle / 60, fieldcoils: huelle / 60, antimatterconverters: huelle / 18 };
   for (const w of buys) { const n = mat[w] ?? extra[w]; if (n) need[w] = Math.max(1, Math.round(n)); }
   return need;
 }

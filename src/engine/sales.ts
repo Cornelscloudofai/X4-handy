@@ -4,6 +4,7 @@ import { SECTOR_MAP, marketInfo, sector } from '../data/sectors';
 import { SHIP_MAP, amDock } from '../data/ships';
 import { WARES } from '../data/wares';
 import { ladungsFaktor, manufactured, marketRoom, marketTradeValue, stationRates } from './economy';
+import { flugzeit } from './flug';
 import { knownSectors, marketKey, sectorDistanceHint, stationById, travelDistance, type Place } from './logistics';
 import type { GameState, ShipClassDef, TradeEndpoint } from './types';
 import { productionUtil } from './analysis';
@@ -72,7 +73,7 @@ export function saleOffers(state: GameState, stationId: string, ware: string, cl
     const place = o.endpoint.kind === 'market' ? marketInfo(marketKey(o.endpoint)) : null;
     if (!place) return;
     const km = travelDistance(origin, { sector: place.sector, x: place.x, z: place.z });
-    const flight = km / cls.speed;
+    const flight = flugzeit(cls, km);
     // An der eigenen Station laden, beim Käufer entladen, leer zurück
     const cycle = 2 * flight + 2 * amDock(cls, accept * WARES[ware].volume);
     const value = o.valueOf(accept);

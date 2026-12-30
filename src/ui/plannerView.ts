@@ -8,6 +8,7 @@ import { vendorPlace, vendorsFor } from '../data/vendors';
 import { MODULE_MAP } from '../data/modules';
 import { SECTORS, sector } from '../data/sectors';
 import { SHIP_MAP } from '../data/ships';
+import { flugzeit } from '../engine/flug';
 import { GROUP_LABEL, WARES, WARE_IDS, inputsPerHour } from '../data/wares';
 import { blueprintState } from '../engine/actions';
 import { stationById } from '../engine/logistics';
@@ -165,7 +166,7 @@ function detailsBlock(state: GameState, r: PlanResult, isStation: boolean): stri
 /** Durchsatz eines Miners pro Stunde mit den Spielwerten (Abbau, 2 × 60 km Flug, Andocken) */
 function minerThroughput(cls: string, tempo: number): number {
   const c = SHIP_MAP[cls];
-  const trip = c.capacity / (c.miningRate * tempo) + (2 * 60) / c.speed + 40;
+  const trip = c.capacity / (c.miningRate * tempo) + 2 * flugzeit(c, 60) + 40;
   return (c.capacity * 3600) / trip;
 }
 

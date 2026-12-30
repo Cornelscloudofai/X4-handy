@@ -5,6 +5,7 @@ import { SHIP_MAP } from '../data/ships';
 import { GROUP_LABEL, UNTRADED_WARES, WARES } from '../data/wares';
 import { abnehmer, besterWeg, dauer, geschaefte, minenKaeufer, ortName, ortPlatz, quellen, rechne, rechneMiner, type Fahrt, type Geschaeft, type Ort, type Stelle } from './fahrt';
 import { shipPlace } from './fleet';
+import { flugzeit } from './flug';
 import { knownSectors, sectorDistanceHint, travelDistance } from './logistics';
 import type { GameState, Ship, WareGroup } from './types';
 
@@ -68,13 +69,13 @@ export interface Angebot {
 
 /** Alle Orte, an denen der nächste Halt sein kann, mit Flugzeit und dem, was am Ende übrig bleibt */
 export function angebote(state: GameState, ship: Ship, f: Fahrt, art: 'kauf' | 'verkauf'): Angebot[] {
-  const speed = SHIP_MAP[ship.cls].speed;
+  const c = SHIP_MAP[ship.cls];
   if (art === 'kauf') return quellen(state, ship, f.ware).flatMap((q) => {
     const p = ortPlatz(state, q.ort);
     if (!p) return [];
     const nach = f.nach.length ? f.nach : [besterWeg(state, ship, f.ware, q.ort, null)?.nach].filter((x): x is Ort => !!x);
     const r = nach.length ? rechne(state, ship, { ...f, von: q.ort, nach }) : null;
-    return [{ q, sector: p.sector, sek: travelDistance(shipPlace(ship), p) / speed, gewinn: r && r.n >= 1 ? r.gewinn : null }];
+    return [{ q, sector: p.sector, sek: flugzeit(c, travelDistance(shipPlace(ship), p)), gewinn: r && r.n >= 1 ? r.gewinn : null }];
   });
   return abnehmer(state, ship, f.ware, f.von, f.auftrag).flatMap((q) => {
     const p = ortPlatz(state, q.ort);

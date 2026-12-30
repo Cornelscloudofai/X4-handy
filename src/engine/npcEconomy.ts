@@ -16,10 +16,37 @@ import { arbeitskraft } from './verbrauch';
 
 /** Anteil des Vorproduktbedarfs (bei voller Produktion), den die Fraktion mit eigenen Frachtern heranschafft */
 export const SELF_SHARE = 0.35;
+/**
+ * Rohstoffe holen die Familien in neuen Spielen zum größeren Teil selbst. Mit nur 35 % standen alle Schmelzen und Siliziumwerke zwei Drittel der
+ * Zeit still, der ganzen Kette dahinter fehlte das Material, und keine Fabrik wurde je ausgebaut. Was darüber hinausgeht, zahlt sie gut.
+ */
+const ROH_SHARE = 0.7;
+export const selfShare = (state: GameState, id: string): number => (state.start && WARES[id].mined ? ROH_SHARE : SELF_SHARE);
 /** Anteil der Produktion, den eigene Frachter zum Handelsposten bringen */
 export const EXPORT_SHARE = 0.5;
 /** Größte Zahl an Produktionsmodulen je NPC-Fabrik */
-export const MAX_MODULES = 10;
+export const MAX_MODULES = 12;
+/**
+ * Hallen zu Beginn eines neuen Spiels, wo zwei, zwei und eine nicht passen. Gerechnet nach dem, was Bewohner, Werften und Fabriken wirklich brauchen:
+ * Früchte und Fleisch kommen nur aus der Zuchtstation, Graphen und Mikrochips stecken in fast jeder höheren Ware, Weizen braucht dagegen kaum jemand.
+ */
+export const HALLEN: Record<string, Record<string, number>> = {
+  'hoa-farm': { water: 3, cheltmeat: 4, scruffinfruit: 3 },
+  'rhy-farm': { wheat: 1, spices: 1, medicalsupplies: 1, meat: 2, foodrations: 2 },
+  'hoa-chemie': { graphene: 4, plasmaconductors: 2, quantumtubes: 1, fieldcoils: 1 },
+  'cascade-elektronik': { claytronics: 2, microchips: 4, quantumtubes: 2, advancedelectronics: 1, superfluidcoolant: 2 },
+  'ravine-verbund': { advancedcomposites: 1, missilecomponents: 3, antimatterconverters: 1 },
+  'zhin-silizium': { siliconwafers: 3 },
+  'zyarth-ruestung': { shieldcomponents: 2, weaponscomponents: 2, turretcomponents: 2 },
+  'rhy-raffinerie': { refinedmetals: 2, antimattercells: 1, engineparts: 1 },
+};
+/** Neue Spiele beginnen genau mit diesen Hallen; laufende Spiele bekommen dazu, was fehlt, und verlieren nichts */
+export function richteHallen(state: GameState): void {
+  for (const [id, soll] of Object.entries(HALLEN)) {
+    const prod = state.npcEco?.[id]?.prod;
+    if (prod) for (const [w, n] of Object.entries(soll)) prod[w] = state.time > 0 ? Math.max(prod[w] ?? 0, n) : n;
+  }
+}
 /** Ausbau: Prüfung alle 6 Spielstunden, je Fraktion höchstens ein Modul pro Spieltag, nur bei guter Auslastung */
 const GROW_CHECK = 6 * 3600;
 const FACTION_GROW_GAP = 24 * 3600;
@@ -38,9 +65,9 @@ export function npcFactories(): Factory[] {
 }
 
 
-/** Neue Fabriken: je Fraktion frühestens nach einem Spieltag, dann alle zweieinhalb Tage eine, höchstens drei */
-const FOUND_FIRST = 24 * 3600;
-const FOUND_GAP = 60 * 3600;
+/** Neue Fabriken: je Fraktion frühestens nach einem Spieltag, dann alle zweieinhalb Tage eine, höchstens drei. In neuen Spielen nach 8 Stunden, dann täglich */
+const FOUND_FIRST = 24 * 3600, FOUND_FIRST_NEU = 8 * 3600;
+const FOUND_GAP = 60 * 3600, FOUND_GAP_NEU = 24 * 3600;
 export const FOUND_MAX = 3;
 /** Kurzname des Ortes für neue Fabriken (wie bei den bestehenden NPC-Stationen) */
 const PLACE: Record<string, string> = { zhin: 'Zhin', tkr: 'Tkr', cascade: 'Kaskaden', ravine: 'Schlucht', rhy: 'Rhy', hoa: 'Acrimony', zyarth: 'Zyarth' };
@@ -217,7 +244,7 @@ function haul(state: GameState, n: Factory, eco: NpcEco, dt: number): void {
   for (const id of factoryInputs(eco)) {
     if (own.has(id)) continue;
     const load = haulLoad(m, id);
-    eco.supply[id] = Math.min(load * 2, (eco.supply[id] ?? 0) + SELF_SHARE * inputRate(eco, id) * dt);
+    eco.supply[id] = Math.min(load * 2, (eco.supply[id] ?? 0) + selfShare(state, id) * inputRate(eco, id) * dt);
   }
   if (!inFlight(n.id)) {
     // zuerst, was am knappsten ist (volle Lager nicht weiter auffüllen)
@@ -352,7 +379,9 @@ function grow(state: GameState, n: Factory, eco: NpcEco): void {
   if (state.time - eco.grown < GROW_CHECK) return;
   eco.grown = state.time;
   const total = Object.values(eco.prod).reduce((s, v) => s + v, 0);
-  if (total >= MAX_MODULES || factoryUtil(eco) < (state.start ? 0.5 : GROW_UTIL)) return;
+  // Neue Spiele: Es genügt, wenn eine der Waren gut läuft – ausgebaut wird dann genau diese
+  const gut = Object.keys(eco.prod).filter((x) => !state.start || (eco.util[x] ?? 0) >= 0.6);
+  if (total >= MAX_MODULES || !gut.length || (!state.start && factoryUtil(eco) < GROW_UTIL)) return;
   // Ein Sonnenwerk wächst nur, wenn am Handelsposten wirklich Energie fehlt
   if (eco.prod.energycells && (state.markets[n.sector]?.energycells?.stock ?? 0) > (state.markets[n.sector]?.energycells?.cap ?? 0) * 0.3) return;
   const f = sector(n.sector).faction;
@@ -365,7 +394,7 @@ function grow(state: GameState, n: Factory, eco: NpcEco): void {
   }
   const post = state.markets[n.sector];
   const ratio = (w: string) => (post?.[w] ? post[w].stock / post[w].cap : 0.5);
-  const w = Object.keys(eco.prod).sort((a, b) => ratio(a) - ratio(b) || a.localeCompare(b))[0];
+  const w = gut.sort((a, b) => ratio(a) - ratio(b) || a.localeCompare(b))[0];
   eco.prod[w]++;
   state.npcGrow![f] = state.time;
   ensureMarket(state, n);
@@ -400,11 +429,12 @@ function freeSpot(state: GameState, sec: string): { x: number; z: number } | nul
  * Fabriken herstellt – bevorzugt, was ihre Sektoren als Bedarf melden oder an ihren Handelsposten teuer ist.
  */
 function found(state: GameState): void {
-  if (state.time < FOUND_FIRST) return;
+  const erst = state.start ? FOUND_FIRST_NEU : FOUND_FIRST, abstand = state.start ? FOUND_GAP_NEU : FOUND_GAP;
+  if (state.time < erst) return;
   for (const f of Object.keys(FACTIONS) as (keyof typeof FACTIONS)[]) {
     const mine = (state.npcFounded ?? []).filter((n) => sector(n.sector).faction === f);
     if (mine.length >= FOUND_MAX) continue;
-    if (state.time - (state.npcFound![f] ?? FOUND_FIRST - FOUND_GAP) < FOUND_GAP) continue;
+    if (state.time - (state.npcFound![f] ?? erst - abstand) < abstand) continue;
     const secs = SECTORS.filter((s) => s.faction === f && s.npcStations.length < SECTOR_MAX);
     if (!secs.length) continue;
     state.npcFound![f] = state.time;

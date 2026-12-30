@@ -50,7 +50,7 @@ export const SECTORS: SectorDef[] = [
     ],
     tradeStation: { name: 'Tkr-Werft', x: 10, z: 20 },
     npcStations: [
-      { id: 'tkr-schmiede', name: 'Tkr-Schmiede', kind: 'factory', x: -20, z: -10, buys: ['ore', 'refinedmetals', 'graphene', 'siliconwafers', 'energycells'], makes: ['hullparts', 'refinedmetals', 'scanningarrays'] },
+      { id: 'tkr-schmiede', name: 'Tkr-Schmiede', kind: 'factory', x: -20, z: -10, buys: ['ore', 'refinedmetals', 'graphene', 'siliconwafers', 'engineparts', 'microchips', 'energycells'], makes: ['hullparts', 'refinedmetals', 'scanningarrays', 'dronecomponents'] },
       { id: 'tkr-wacht', name: 'Tkr-Wachstation', kind: 'defence', x: 100, z: 20, buys: ['weaponscomponents', 'turretcomponents', 'missilecomponents', 'cheltmeat', 'scruffinfruit', 'energycells'] },
     ],
     links: ['zhin', 'cascade', 'ravine'], licenseCost: 4_000_000, repRequired: 4,
@@ -68,7 +68,7 @@ export const SECTORS: SectorDef[] = [
     ],
     tradeStation: { name: 'Kaskaden-Raffinerie', x: 20, z: -10 },
     npcStations: [
-      { id: 'cascade-werft', name: 'Kaskaden-Werft', kind: 'wharf', x: -90, z: 20, buys: ['hullparts', 'engineparts', 'claytronics', 'plasmaconductors', 'fieldcoils', 'shieldcomponents', 'weaponscomponents', 'energycells'] },
+      { id: 'cascade-werft', name: 'Kaskaden-Werft', kind: 'wharf', x: -90, z: 20, buys: ['hullparts', 'engineparts', 'claytronics', 'plasmaconductors', 'fieldcoils', 'antimatterconverters', 'shieldcomponents', 'weaponscomponents', 'energycells'] },
       { id: 'cascade-elektronik', name: 'Tharka-Elektronikwerk', kind: 'factory', x: 60, z: 60, buys: ['siliconwafers', 'graphene', 'superfluidcoolant', 'antimattercells', 'microchips', 'quantumtubes', 'energycells', 'helium'], makes: ['claytronics', 'microchips', 'quantumtubes', 'advancedelectronics', 'superfluidcoolant'], miner: { ware: 'helium' } },
     ],
     links: ['zhin', 'tkr'], licenseCost: 6_000_000, repRequired: 8,
@@ -102,10 +102,10 @@ export const SECTORS: SectorDef[] = [
     ],
     tradeStation: { name: 'Patriarchenhafen', x: 10, z: 10 },
     npcStations: [
-      { id: 'rhy-werft', name: 'Patriarchenwerft', kind: 'wharf', x: -60, z: 70, buys: ['hullparts', 'engineparts', 'claytronics', 'shieldcomponents', 'weaponscomponents', 'advancedelectronics', 'energycells'] },
+      { id: 'rhy-werft', name: 'Patriarchenwerft', kind: 'wharf', x: -60, z: 70, buys: ['hullparts', 'engineparts', 'claytronics', 'shieldcomponents', 'weaponscomponents', 'advancedelectronics', 'antimatterconverters', 'energycells'] },
       { id: 'rhy-raffinerie', name: 'Rhy-Raffinerie', kind: 'factory', x: 80, z: 20, buys: ['ore', 'hydrogen', 'refinedmetals', 'antimattercells', 'energycells'], makes: ['refinedmetals', 'antimattercells', 'engineparts'] },
       { id: 'rhy-sonne', name: 'Rhy-Sonnenwerk', kind: 'factory', x: -20, z: -90, buys: [], makes: ['energycells'], ausweich: { x: 130, z: 70 } },
-      { id: 'rhy-farm', name: 'Rhy-Agrarring', kind: 'factory', x: -45, z: 128, buys: ['water', 'energycells'], makes: ['wheat', 'spices', 'medicalsupplies'], ausweich: { x: 128, z: -45 } },
+      { id: 'rhy-farm', name: 'Rhy-Agrarring', kind: 'factory', x: -45, z: 128, buys: ['water', 'energycells'], makes: ['wheat', 'spices', 'medicalsupplies', 'meat', 'foodrations'], ausweich: { x: 128, z: -45 } },
     ],
     links: ['zhin', 'zyarth', 'ravine'], licenseCost: 5_000_000, repRequired: 3,
     description: 'Grenzsektor des Patriarchats und Haltepunkt der Nachschubflotte. Patrouillen halten den Korridor frei, Frachter kommen hier schneller durch als anderswo. Hinter dem Handelsposten liegt ein Tor, das seit 31 Jahren tot ist.',
@@ -122,7 +122,7 @@ export const SECTORS: SectorDef[] = [
     tradeStation: { name: 'Acrimony-Markt', x: 20, z: -20 },
     npcStations: [
       { id: 'hoa-habitat', name: 'Acrimony-Habitat', kind: 'habitat', x: 80, z: -70, buys: ['foodrations', 'medicalsupplies', 'spacefuel', 'water', 'cheltmeat', 'scruffinfruit', 'energycells'] },
-      { id: 'hoa-chemie', name: 'Acrimony-Chemiewerk', kind: 'factory', x: 60, z: 80, buys: ['methane', 'graphene', 'superfluidcoolant', 'energycells'], makes: ['graphene', 'plasmaconductors', 'quantumtubes'] },
+      { id: 'hoa-chemie', name: 'Acrimony-Chemiewerk', kind: 'factory', x: 60, z: 80, buys: ['methane', 'graphene', 'superfluidcoolant', 'energycells'], makes: ['graphene', 'plasmaconductors', 'quantumtubes', 'fieldcoils'] },
       { id: 'hoa-farm', name: 'Acrimony-Zuchtstation', kind: 'factory', x: -115, z: 45, buys: ['ice', 'energycells'], makes: ['water', 'cheltmeat', 'scruffinfruit'], ausweich: { x: 10, z: -130 } },
     ],
     links: ['zhin', 'zyarth'], licenseCost: 7_000_000, repRequired: 6,

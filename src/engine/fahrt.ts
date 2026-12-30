@@ -8,10 +8,12 @@ import { REVERT_SECONDS, abfluss, factoryReserve, hasDockFor, ladungsFaktor, man
 import { fieldLevel, inTransitForContract, marketEndpoint, mineRate, openContractAt, shipPlace, verarbeitet } from './fleet';
 import { offen } from './guide';
 import { intelAge, isLive, seenPrice, seenRoom, seenStock, wohlDa } from './intel';
+import { flugzeit } from './flug';
 import { endpointName, knownSectors, marketKey, sellableStock, stationById, travelDistance, type Place } from './logistics';
+import { angemeldet, lohnendeMenge, vorgemerkt, type Lager } from './menge';
 import { canMine } from './mineRights';
 import { zulauf } from './nachschub';
-import { SELF_SHARE, exportShare, outputRate } from './npcEconomy';
+import { exportShare, outputRate, selfShare } from './npcEconomy';
 import { marketFactor } from './phenomena';
 import { activeOpportunity, relationBonus, zuliefererRabatt } from './trading';
 import { verbrauch as vonBewohnern } from './verbrauch';
@@ -73,8 +75,10 @@ export interface Rechnung {
   erloes: number;
   gewinn: number;
   sek: number;
-  /** Warum nicht mehr mitfliegt */
-  grenze: 'geld' | 'bestand' | 'platz' | null;
+  /** Warum nicht mehr mitfliegt („lohnt“: jedes weitere Stück würde nichts mehr einbringen) */
+  grenze: 'geld' | 'bestand' | 'platz' | 'lohnt' | null;
+  /** So viele Stück bringen andere Schiffe schon zu diesem Abnehmer */
+  andere: number;
   /** Abnehmer, der gerade am besten zahlt */
   ziel: Ort;
 }
@@ -147,15 +151,47 @@ export function dauer(state: GameState, ship: Ship, von: Ort | null, nach: Ort, 
   const c = SHIP_MAP[ship.cls], dock = amDock(c, m3);
   const p = von ? ortPlatz(state, von) : null, q = ortPlatz(state, nach);
   if (!q) return Infinity;
-  if (!von || !p) return travelDistance(shipPlace(ship), q) / c.speed + dock;
+  if (!von || !p) return flugzeit(c, travelDistance(shipPlace(ship), q)) + dock;
   const d = strecke(state, von, nach);
-  return (runde ? d * 2 : travelDistance(shipPlace(ship), p) + d) / c.speed + dock * 2;
+  return (runde ? flugzeit(c, d) : flugzeit(c, travelDistance(shipPlace(ship), p))) + flugzeit(c, d) + dock * 2;
 }
 
 /** Preis der ganzen Ladung im Verhältnis zum Preis des ersten Stücks (n < 0: Einkauf); feste Preise und eigene Lager ändern sich nicht */
 function anteilig(state: GameState, s: Stelle, ware: string, n: number, fest = false): number {
   const m = state.markets[s.ort]?.[ware];
   return !state.start || s.eigen || fest || !m || !manufactured(ware) ? 1 : ladungsFaktor(ware, wohlDa(state, s.ort, ware), m.cap, n);
+}
+
+/** Lager eines Markts, wie es ein ankommendes Schiff vorfindet. `preis` ist der Preis, der jetzt dort gilt */
+const lagerVon = (state: GameState, ort: Ort, ware: string, preis: number, stand: number): Lager => {
+  const cap = state.markets[ort][ware].cap;
+  return { stand, cap, faktor: preis / priceAt(ware, wohlDa(state, ort, ware) / cap) };
+};
+
+interface Handel { n: number; kosten: number; erloes: number; grenze: Rechnung['grenze']; andere: number }
+/**
+ * Ein Geschäft durchrechnen: höchstens `soll` Stück von q nach v, Ankunft in `sek` Sekunden. Neue Spiele rechnen mit dem Lager bei der Ankunft
+ * (was andere bis dahin bringen und was dort verbraucht wird) und nehmen nur so viel mit, wie sich lohnt; `genau` = der Spieler hat die Menge gewählt.
+ */
+function handel(state: GameState, ship: Ship, ware: string, q: Stelle, v: Stelle, soll: number, geld: number, sek: number, auftrag: boolean, genau: boolean, oft = false): Handel {
+  const start = !!state.start, fix = auftrag || !!v.extra;
+  const von = start && !q.eigen && state.markets[q.ort]?.[ware] ? lagerVon(state, q.ort, ware, q.preis, wohlDa(state, q.ort, ware)) : null;
+  const weg = von ? vorgemerkt(state, q.ort, ware, ship.id) : 0;
+  if (von) von.stand = Math.max(0, von.stand - weg);
+  let nach: Lager | null = null, andere = 0;
+  if (start && !fix && !v.eigen && state.markets[v.ort]?.[ware]) {
+    andere = angemeldet(state, v.ort, ware, ship.id);
+    const cap = state.markets[v.ort][ware].cap;
+    nach = lagerVon(state, v.ort, ware, v.preis, bestandNach(state, v.ort, ware, Math.min(cap, wohlDa(state, v.ort, ware) + andere), sek));
+  }
+  const da = Math.max(0, q.menge - weg) * (oft && !q.eigen ? 0.8 : 1), platz = nach ? Math.min(v.vermutet ? v.menge : Infinity, nach.cap - nach.stand) : v.menge;
+  const kann = Math.floor(Math.min(soll, da, platz, q.preis > 0 ? geld / q.preis : Infinity));
+  const n = von && nach && !genau ? Math.floor(lohnendeMenge(ware, von, nach, kann)) : kann;
+  const grenze = n >= Math.floor(soll) ? null : n < kann ? 'lohnt' : n >= Math.floor(platz) ? 'platz' : n >= Math.floor(da) ? 'bestand' : 'geld';
+  const ek = q.normal && n > q.extra! ? (q.extra! * q.preis + (n - q.extra!) * q.normal) / n : q.preis;
+  const kosten = n * ek * (von && manufactured(ware) ? ladungsFaktor(ware, von.stand, von.cap, -n) * (priceAt(ware, von.stand / von.cap) * von.faktor / q.preis) : 1);
+  const erloes = !nach ? n * v.preis * anteilig(state, v, ware, n, fix) : n * priceAt(ware, nach.stand / nach.cap) * nach.faktor * (manufactured(ware) ? ladungsFaktor(ware, nach.stand, nach.cap, n) : 1);
+  return { n, kosten, erloes, grenze, andere };
 }
 
 /** Was bringt eine Fahrt? null, wenn noch etwas fehlt oder gerade nichts zu holen ist */
@@ -169,17 +205,13 @@ export function rechne(state: GameState, ship: Ship, f: Fahrt): Rechnung | null 
     const n = Math.floor(ship.cargo?.amount ?? f.menge ?? 0);
     const m = Math.min(n, ziel.menge);
     const erloes = m * ziel.preis * anteilig(state, ziel, f.ware, m, f.auftrag != null || !!ziel.extra);
-    return { n: m, passt: n, kosten: 0, erloes, gewinn: erloes, sek: dauer(state, ship, null, ziel.ort, false, n * WARES[f.ware].volume), grenze: m < n ? 'platz' : null, ziel: ziel.ort };
+    return { n: m, passt: n, kosten: 0, erloes, gewinn: erloes, sek: dauer(state, ship, null, ziel.ort, false, n * WARES[f.ware].volume), grenze: m < n ? 'platz' : null, andere: 0, ziel: ziel.ort };
   }
   const q = f.von ? quellen(state, ship, f.ware).find((x) => x.ort === f.von) : undefined;
   if (!q) return null;
-  const geld = q.preis > 0 ? spendable(state, f.oft ? 50_000 : 10_000) / q.preis : Infinity;
-  const da = f.oft && !q.eigen ? q.menge * 0.8 : q.menge;
-  const n = Math.floor(Math.min(f.menge ?? passt, passt, da, ziel.menge, geld));
-  const grenze = n >= Math.min(f.menge ?? passt, passt) ? null : n >= Math.floor(ziel.menge) ? 'platz' : n >= Math.floor(da) ? 'bestand' : 'geld';
-  const kosten = (n * q.preis + (q.normal ? Math.max(0, n - q.extra!) * (q.normal - q.preis) : 0)) * anteilig(state, q, f.ware, -n);
-  const erloes = n * ziel.preis * anteilig(state, ziel, f.ware, n, f.auftrag != null || !!ziel.extra);
-  return { n, passt, kosten, erloes, gewinn: erloes - kosten, sek: dauer(state, ship, f.von, ziel.ort, false, n * WARES[f.ware].volume), grenze, ziel: ziel.ort };
+  const soll = Math.min(f.menge ?? passt, passt), auftrag = f.auftrag != null;
+  const h = handel(state, ship, f.ware, q, ziel, soll, spendable(state, f.oft ? 50_000 : 10_000), dauer(state, ship, f.von, ziel.ort), auftrag, f.menge != null, f.oft);
+  return { n: h.n, passt, kosten: h.kosten, erloes: h.erloes, gewinn: h.erloes - h.kosten, sek: dauer(state, ship, f.von, ziel.ort, false, h.n * WARES[f.ware].volume), grenze: h.grenze, andere: h.andere, ziel: ziel.ort };
 }
 
 // ---------- Wie es weitergeht ----------
@@ -199,7 +231,7 @@ export function bestandNach(state: GameState, key: string, ware: string, stand: 
   if (eco) {
     const braucht = verbrauch(eco, ware);
     let r = -braucht;
-    if (braucht && !eco.prod[ware] && stand < m.cap * 0.8) r += (SELF_SHARE * braucht) / 2;
+    if (braucht && !eco.prod[ware] && stand < m.cap * 0.8) r += (selfShare(state, ware) * braucht) / 2;
     if (eco.prod[ware]) r += outputRate(eco, ware) * (eco.util[ware] ?? 0) * (1 - exportShare(ware));
     return Math.max(0, Math.min(m.cap, stand + r * t));
   }
@@ -242,7 +274,8 @@ export function ausblick(state: GameState, ship: Ship, f: Fahrt, mindest = 0.1, 
     const da = Math.max(0, vorrat - reserve) * 0.8;
     if (da < Math.min(passt * 0.2, 100)) return { gewinne, ende: 'leer' };
     if (!best || (best.p - ek) / ek < mindest) return { gewinne, ende: best && ek - ek0 > vk0 - best.p ? 'leer' : 'satt' };
-    const n = Math.min(passt, da, best.platz, Math.max(0, geld - Math.min(50_000, geld * 0.2)) / ek);
+    const kann = Math.min(passt, da, best.platz, Math.max(0, geld - Math.min(50_000, geld * 0.2)) / ek);
+    const n = state.start ? lohnendeMenge(f.ware, { stand: vorrat, cap: mk.cap, faktor: marketFactor(f.von, f.ware) * billiger }, { stand: best.l.st, cap: state.markets[best.l.k][f.ware].cap, faktor: marketFactor(best.l.k, f.ware) * (1 + relationBonus(state, best.l.k)) }, kann) : kann;
     const fk = state.start && manufactured(f.ware) ? ladungsFaktor(f.ware, vorrat, mk.cap, -n) : 1, fv = state.start && manufactured(f.ware) ? ladungsFaktor(f.ware, best.l.st, state.markets[best.l.k][f.ware].cap, n) : 1;
     gewinne.push(n * (best.p * fv - ek * fk));
     geld += n * (best.p * fv - ek * fk);
@@ -270,9 +303,9 @@ export function geschaefte(state: GameState, ship: Ship, oft = false, nur: (ort:
     let best: { von: Ort; nach: Ort; wert: number } | null = null;
     for (const q of kauf) for (const v of verk) {
       if (q.ort === v.ort || v.preis <= q.preis) continue;
-      const n = Math.floor(Math.min(passt, q.menge, v.menge, q.preis > 0 ? geld / q.preis : Infinity));
-      if (n < 1) continue;
-      const wert = (n * (v.preis * anteilig(state, v, w.id, n, !!v.extra) - q.preis * anteilig(state, q, w.id, -n))) / (dauer(state, ship, q.ort, v.ort, true) + 60);
+      const h = handel(state, ship, w.id, q, v, passt, geld, dauer(state, ship, q.ort, v.ort), false, false);
+      if (h.n < 1) continue;
+      const wert = (h.erloes - h.kosten) / (dauer(state, ship, q.ort, v.ort, true) + 60);
       if (!best || wert > best.wert) best = { von: q.ort, nach: v.ort, wert };
     }
     const r = best && rechne(state, ship, { ware: w.id, von: best.von, nach: [best.nach], oft });
@@ -289,8 +322,8 @@ export function besterWeg(state: GameState, ship: Ship, ware: string, von: Ort |
     if (von ? q.ort !== von : q.vermutet) continue;
     for (const v of abnehmer(state, ship, ware, q.ort, auftrag)) {
       if (v.ort === q.ort || (nach ? v.ort !== nach : v.eigen || v.vermutet)) continue;
-      const n = Math.min(passt, q.menge, v.menge, q.preis > 0 ? geld / q.preis : Infinity);
-      const wert = (n * (v.preis * anteilig(state, v, ware, n, auftrag != null || !!v.extra) - q.preis * anteilig(state, q, ware, -n))) / (dauer(state, ship, q.ort, v.ort, true) + 60);
+      const h = handel(state, ship, ware, q, v, passt, geld, dauer(state, ship, q.ort, v.ort), auftrag != null, false);
+      const wert = (h.erloes - h.kosten) / (dauer(state, ship, q.ort, v.ort, true) + 60);
       if (!best || wert > best.wert) best = { von: q.ort, nach: v.ort, wert };
     }
   }
@@ -334,7 +367,7 @@ export function rechneMiner(state: GameState, ship: Ship, sec: string, ware: str
   if (!p) return null;
   const st = istEigen(z.ort) ? stationById(state, z.ort.slice(3)) : undefined, drohnen = !!st && verarbeitet(st, ware);
   const weg = travelDistance({ sector: sec, x: f.x, z: f.z }, p);
-  return { n, erloes: n * z.preis, sek: (weg * 2) / c.speed + c.capacity / (mineRate(state, c, f.id, drohnen) * f.richness) + DOCK_TIME[c.size], ziel: z.ort };
+  return { n, erloes: n * z.preis, sek: flugzeit(c, weg) * 2 + c.capacity / (mineRate(state, c, f.id, drohnen) * f.richness) + DOCK_TIME[c.size], ziel: z.ort };
 }
 
 /** Wer dem Miner den Rohstoff abnimmt: Käufer im Sektor des Felds, dazu eigene Stationen mit Platz */

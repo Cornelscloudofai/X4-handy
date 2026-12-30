@@ -16,6 +16,13 @@ const STUNDE = 3600;
 const VORRAT_POSTEN = 14, VORRAT_STATION = 9;
 /** Was kein Bewohner und keine Fabrik im Sektor braucht, geht in kleinen Mengen mit dem Fernhandel weg (Cr je Stunde und Ware) */
 const FERNHANDEL = 5000;
+/** Mehr Stück je Stunde nimmt der Fernhandel nicht, auch wenn die Ware billig ist (Raketenteile) */
+const FERNHANDEL_STUECK = 300;
+/**
+ * So viel mal mehr verbrauchen Bewohner, Wachen und Fernhandel als in der ersten Fassung. Damals gingen in allen Sektoren zusammen nur 16 Ladungen
+ * eines M-Frachters je Stunde weg, verteilt auf 50 Waren: Die Fabriken standen mit vollen Lagern still, und große Frachter fanden keine volle Ladung.
+ */
+const VERBRAUCH = 2.5;
 /** Darunter gibt niemand den letzten Rest her */
 const BODEN = 0.03;
 
@@ -40,11 +47,11 @@ export function verbrauch(state: GameState, key: string, ware: string): number {
   let r = n * (BEDARF[ware] ?? 0);
   if (post) {
     r += n * (SIEDLUNG[ware] ?? 0);
-    if (!r) r = FERNHANDEL / WARES[ware].price.avg;
+    if (!r) r = Math.min(FERNHANDEL_STUECK, FERNHANDEL / WARES[ware].price.avg);
     // Gefragtes geht in diesem Sektor schneller weg
     if (SECTOR_MAP[key].demand.includes(ware)) r *= 1.5;
   } else if (def?.kind === 'defence') r += WACHE[ware] ?? 0;
-  return r;
+  return r * VERBRAUCH;
 }
 /** Wachstationen: Übungen, Wartung und Verschleiß je Stunde – Gefechte kommen dazu (flotten.ts) */
 export const WACHE: Record<string, number> = { missilecomponents: 220, weaponscomponents: 9, turretcomponents: 9, shieldcomponents: 14, foodrations: 60 };

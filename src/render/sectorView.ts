@@ -1,5 +1,6 @@
 // Zeichnet einen Sektor: Sechseck, Felder, Tore, Stationen, Schiffe, Routen.
 import { ladeStand } from '../engine/fleet';
+import { antriebStand, reiseAnteil, type Fliegend } from '../engine/flug';
 import { drawBelow, hideBelow } from '../minigames/bgGL';
 import { hudScale } from '../ui/hudScale';
 import { MODULE_MAP } from '../data/modules';
@@ -78,6 +79,9 @@ interface QLabel { text: string; x: number; ys: number[]; size: number; color: s
 /** Ab welcher Zoomstufe (relativ zur Gesamtansicht) Beschriftungen bei mittlerer Einstellung erscheinen */
 const LABEL_AT = { station: 0.8, trade: 0.8, gate: 1.4, npc: 1.8, field: 1.8, amount: 1.25 };
 interface Trail { pts: { x: number; z: number }[]; acc: number; sector: string }
+
+/** Licht des Reiseantriebs */
+const ANTRIEB = '#7fdcff';
 
 export class SectorRenderer {
   private bg: HTMLCanvasElement | null = null;
@@ -511,6 +515,7 @@ export class SectorRenderer {
       this.heroL = ui.cine && sh.id === ui.follow ? Math.min(cam.w, cam.h) * 0.22 : state.steuer?.ship === sh.id ? Math.min(cam.w, cam.h) * 0.15 : 0;
       const drawn = this.drawShip(ctx, sh.cls, sx, sy, sh.heading, size, color, docked ? 0.55 : 1, moving, motion ? now : 0, hashStr(sh.id));
       this.heroL = 0;
+      if (moving) this.drawReise(ctx, sh, sx, sy, drawn, motion ? now : 0);
       if (sh.id === selShip) this.selectionRing(ctx, sx, sy, 10 + drawn, now, color);
       // Kampfschiff beschädigt: kleiner Hüllenbalken
       if (sh.hp != null && sh.hp < 1) {
@@ -521,7 +526,15 @@ export class SectorRenderer {
         ctx.fillRect(sx - bw / 2, by, bw * Math.max(0, sh.hp), 3 * shipS);
       }
       // Frachter am Dock: Balken, der sich beim Laden füllt und beim Entladen leert
-      const lade = rel > 1.3 || sh.id === selShip || sh.id === ui.follow ? ladeStand(sh) : null;
+      const nah = rel > 1.3 || sh.id === selShip || sh.id === ui.follow, lade = nah ? ladeStand(sh) : null, antrieb = nah && moving ? antriebStand(sh) : null;
+      // Reiseantrieb lädt: derselbe Balken in der Farbe des Triebwerks
+      if (antrieb != null) {
+        const bw = 22 * shipS, by = sy + drawn + 9 * shipS;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(sx - bw / 2 - 1, by - 1, bw + 2, 3 * shipS + 2);
+        ctx.fillStyle = ANTRIEB;
+        ctx.fillRect(sx - bw / 2, by, bw * antrieb, 3 * shipS);
+      }
       if (lade != null) {
         const bw = 22 * shipS, by = sy + drawn + 9 * shipS;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -2270,6 +2283,39 @@ export class SectorRenderer {
     this.labels.push({ text: `${bigName(b.id)} · ${bigDoing(state, h)}`, x, ys: [y + q + 16, y - q - 10], size: 12, color: rgba(col, 1), weight: 700, prio: 6, minRel: 0, force: true });
   }
 
+  /** Reiseantrieb: Beim Laden sammelt sich Licht am Heck, im Reiseflug zieht das Schiff einen langen Schweif – je schneller, desto länger */
+  private drawReise(ctx: CanvasRenderingContext2D, s: Fliegend, x: number, y: number, r: number, now: number): void {
+    const lade = antriebStand(s), t = lade == null ? reiseAnteil(s) : 0;
+    if (lade == null && t < 0.04) return;
+    const hx = x - Math.cos(s.heading) * r * 0.95, hy = y - Math.sin(s.heading) * r * 0.95;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (lade != null) {
+      const R = r * (0.35 + 0.75 * lade) * (now ? 1 + 0.08 * Math.sin(now / 60) : 1), g = ctx.createRadialGradient(hx, hy, 0, hx, hy, R);
+      g.addColorStop(0, `rgba(235,252,255,${0.35 + 0.6 * lade})`);
+      g.addColorStop(0.35, `rgba(120,215,255,${0.2 + 0.45 * lade})`);
+      g.addColorStop(1, 'rgba(60,150,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(hx, hy, R, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.translate(hx, hy);
+      ctx.rotate(s.heading);
+      const L = r * (0.8 + 4.6 * t), b = r * 0.26, g = ctx.createLinearGradient(0, 0, -L, 0);
+      g.addColorStop(0, `rgba(225,250,255,${0.75 * t})`);
+      g.addColorStop(0.2, `rgba(110,205,255,${0.5 * t})`);
+      g.addColorStop(1, 'rgba(60,140,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -b);
+      ctx.quadraticCurveTo(-L * 0.35, -b * 0.7, -L, 0);
+      ctx.quadraticCurveTo(-L * 0.35, b * 0.7, 0, b);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
   private drawShip(ctx: CanvasRenderingContext2D, cls: string, x: number, y: number, heading: number, size: number, color: string, alpha: number, moving: boolean, now: number, seed: number): number {
     const sprite = mapShipSprite(cls);
     // KI-Bild im selben Maßstab wie die Stationsmodule: ein S-Schiff passt auf einen S-Landeplatz des Andockmoduls,
@@ -2683,6 +2729,7 @@ export class SectorRenderer {
       this.trail('hd' + h.id, ui.sector, h.x, h.z, dt);
       if (!ui.cine) this.drawTrail(ctx, cam, 'hd' + h.id, HANDEL, 0.35, shipS);
       const r = this.drawShip(ctx, h.cls, x, y, h.heading, 4.2 * shipS, HANDEL, 1, h.path.length > 0, motion ? now : 0, h.id);
+      if (h.path.length) this.drawReise(ctx, h, x, y, r, motion ? now : 0);
       if (h.ware && rel > 1.3) { ctx.fillStyle = WARES[h.ware].color; ctx.beginPath(); ctx.arc(x + r * 1.2, y - r * 1.2, 1.6 + shipS, 0, Math.PI * 2); ctx.fill(); }
       if (an) this.selectionRing(ctx, x, y, 10 + r, now, HANDEL);
       if (an || rel > 3) this.labels.push({ text: h.name, x, ys: [y + r + 13, y - r - 13], size: 10, color: 'rgba(232,214,176,0.9)', weight: 500, prio: 0, minRel: 0, force: an });

@@ -86,6 +86,8 @@ export interface ShipClassDef {
   description: string;
   /** Höchstgeschwindigkeit ohne Reiseantrieb in m/s */
   maxSpeed: number;
+  /** Reiseantrieb: Sekunden zum Aufladen und bis zum vollen Reisetempo (Frachter und Miner; ohne Angabe fliegt das Schiff mit festem Tempo) */
+  reise?: { laden: number; anlauf: number };
   hullPrice: number;
   /** Grundausstattung mit Stückpreis */
   parts: { name: string; count: number; price: number }[];
@@ -285,6 +287,8 @@ export interface TradeJob {
   explore?: boolean;
   /** Angenommenes Sonderangebot (Opportunity-ID): Rabatt beim Einkauf */
   opp?: number;
+  /** Menge vom Spieler vorgegeben: Das Schiff lädt genau so viel, auch wenn sich weniger mehr lohnen würde */
+  fest?: boolean;
 }
 
 /** market: Handelsposten eines Sektors (market fehlt) oder eine NPC-Käuferstation (market = deren ID) */
@@ -353,6 +357,8 @@ export interface Ship {
   timer: number;
   /** Frachter am Dock: wie lange das Be- oder Entladen insgesamt dauert (s) und was bewegt wird */
   lade?: { sek: number; ware: string; n: number; rein: boolean };
+  /** Stand des Reiseantriebs, solange es fliegt (flug.ts) */
+  flug?: import('./flug').Flug;
   cargo: { ware: string; amount: number } | null;
   /** Miner: gewählte Ware ('' = automatisch) */
   mineWare: string;

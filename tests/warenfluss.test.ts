@@ -9,7 +9,8 @@ import { deserialize, newGame, serialize } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
 import { beitrag, fortschritt, werft } from '../src/engine/werften';
 import { vorhaben } from '../src/engine/vorhaben';
-import { leute } from '../src/engine/verbrauch';
+import { outputRate } from '../src/engine/npcEconomy';
+import { leute, verbrauch } from '../src/engine/verbrauch';
 
 const lauf = (s: GameState, std: number): void => { for (let i = 0; i < std * 12; i++) step(s, 300); };
 
@@ -95,6 +96,22 @@ describe('Warenfluss', () => {
     const alt = newGame(9);
     if (!alt.start) { step(alt, 600); expect(alt.streifen).toBeUndefined(); expect(alt.haendler).toBeUndefined(); }
   }, 60000);
+
+  it('die Hallen reichen für das, was die Leute essen, und laufende Spiele bekommen die fehlenden dazu', () => {
+    const s = newGame(7, 'trading');
+    for (const w of ['cheltmeat', 'scruffinfruit', 'water', 'foodrations', 'medicalsupplies', 'meat']) {
+      let bedarf = 0, kann = 0;
+      for (const k of Object.keys(s.markets)) bedarf += verbrauch(s, k, w);
+      for (const e of Object.values(s.npcEco!)) kann += outputRate(e, w) * 3600;
+      expect(bedarf / kann, w).toBeLessThan(0.75);
+    }
+    const farm = s.npcEco!['hoa-farm'].prod;
+    Object.assign(farm, { water: 5, cheltmeat: 2, scruffinfruit: 1 });
+    s.time = 50_000;
+    s.fluss = 1;
+    step(s, 1);
+    expect(farm).toMatchObject({ water: 5, cheltmeat: 4, scruffinfruit: 3 });
+  });
 
   it('keine Station liegt auf einem Tor oder einer anderen Station', () => {
     for (const sec of SECTORS) {

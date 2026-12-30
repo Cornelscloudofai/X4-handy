@@ -92,6 +92,7 @@ import { kannSteuern } from '../engine/steuern';
 import { beziehungZeile, besuchModal, fremdBox, haendlerKarte, raidSatz, signalKarte, streifeKarte, unterwegsAn } from './unterwegs';
 import { auftragSchiffe, danach, hinschickenModal, reparaturKnopf, reparaturModal, schadenKasten, schonUnterwegs, sonderKasten, sonderSchild, sonderZeit } from './einsatzTeile';
 import { ladeText, sonder } from '../engine/einsatz';
+import { antriebStand, flugText } from '../engine/flug';
 import { geschaefteTeil, herkunftTeil, kettenTeil, planKarte, planKnopf, shipSatz } from './planTeile';
 import { forschungTeil, herstellerVon, luckenTeil, umsatzText } from './computer';
 import { flugplanStil, pausenGrund, planSchiffe, wartet } from './flugplan';
@@ -462,7 +463,7 @@ function npcCard(state: GameState, id: string): string {
   return cardShell(icon('market', 24), n.name, `${NPC_KIND[n.kind]} · ${esc(SECTOR_MAP[n.sector].name)}${eco ? '' : ' · kauft an'} ${intelTag(state, id)}`, `
     ${beziehungZeile(state, id)}${eco ? `<div class="small muted" style="margin:0 0 6px">Stellt her und verkauft ${helpBtn('economy')}</div><div class="box rows npc-buys" style="margin-bottom:10px">${made}</div>${rows ? '<div class="small muted" style="margin:0 0 6px">Kauft an (Vorprodukte)</div>' : ''}` : ''}
     ${rows ? `<div class="box rows npc-buys">${rows}</div>` : ''}
-    <p class="small muted" style="margin:8px 0 0">${eco ? (n.buys.length ? 'Die eigenen Frachter bringen nur gut ein Drittel von dem, was die Fabrik braucht. Den Rest müssen andere liefern. Wer regelmäßig liefert, bekommt hier mehr Geld und kauft auch billiger ein (bis zu 10 %). Läuft die Fabrik gut, baut sie aus.' : `Macht Energiezellen aus Sonnenlicht (hier ${SECTOR_MAP[n.sector].sunlight} %) und bringt sie zum Handelsposten. Hier direkt kostet dich der Einkauf oft weniger.`) : 'Kleine Lager, meist gute Preise. Wer viel liefert, drückt den Preis – nach einigen Stunden ist wieder Bedarf da.'}</p>
+    <p class="small muted" style="margin:8px 0 0">${eco ? (n.buys.length ? 'Rohstoffe holt die Fabrik zu gut zwei Dritteln selbst, von allem anderen nur ein Drittel. Den Rest müssen andere liefern. Wer regelmäßig liefert, bekommt hier mehr Geld und kauft auch billiger ein (bis zu 10 %). Läuft die Fabrik gut, baut sie aus.' : `Macht Energiezellen aus Sonnenlicht (hier ${SECTOR_MAP[n.sector].sunlight} %) und bringt sie zum Handelsposten. Hier direkt kostet dich der Einkauf oft weniger.`) : 'Kleine Lager, meist gute Preise. Wer viel liefert, drückt den Preis – nach einigen Stunden ist wieder Bedarf da.'}</p>
     ${vendorsAt(n.sector, n.id).length ? `<div class="card-actions one" style="margin-top:10px">${vendorButton(state, n.sector, n.id)}</div>` : ''}
     ${taskList(state, n.sector, n.id)}`, true);
 }
@@ -1299,7 +1300,11 @@ function shipThumb(s: Ship, size = 'm'): string {
 /** Schäden gehören in jede Zeile, sonst merkt man sie erst im Gefecht */
 /** Frachter am Dock: „Lädt 540 Hüllenteile, noch 42 s“ mit Balken, der sich füllt bzw. leert */
 const ladeSatz = (s: Ship): string | null => { const t = ladeText(s); return t && `${t.charAt(0).toUpperCase()}${t.slice(1)}, noch ${fmtSecs(s.timer)}`; };
+/** „Legt ab“, „Reiseantrieb lädt, noch 5 s“, „Bremst“ – null im gewöhnlichen Reiseflug */
+const flugSatz = (s: Ship): string | null => { const t = flugText(s); return t && (antriebStand(s) == null ? t : `${t}, noch ${fmtSecs(s.flug!.warte)}`); };
 function ladeZeile(s: Ship): string {
+  const a = antriebStand(s);
+  if (a != null) return `<div class="cargo-line laedt"><span class="cbar"><i style="width:${Math.max(3, Math.round(a * 100))}%;--c:#7fdcff"></i></span><span>${esc(flugSatz(s)!)}</span></div>`;
   const p = ladeStand(s);
   return p == null ? '' : `<div class="cargo-line laedt"><span class="cbar"><i style="width:${Math.max(3, Math.round((s.lade!.rein ? p : 1 - p) * 100))}%;--c:${WARES[s.lade!.ware].color}"></i></span><span>${esc(ladeSatz(s)!)}</span></div>`;
 }
@@ -1450,7 +1455,7 @@ function shipPanel(state: GameState, s: Ship, p: Panel): string {
   const dockWarn = home && !hasDockFor(home, c.size) ? `<div class="section"><div class="box rows"><div class="row">${icon('warn', 20, 'warn-text')}<div class="grow"><div class="sub wrap" style="color:var(--text)">${esc(home.name)} braucht ${c.size === 'L' ? 'einen Pier' : 'ein Dock'}, damit dieses Schiff andocken kann.</div></div><button class="btn small amber" ${act('queue', { st: home.id, def: c.size === 'L' ? 'pier_l' : 'dock_m' })}>Bauen</button></div></div></div>` : '';
   const url = classSpriteUrl(s.cls), fill = cargoFill(s);
   const hero = `<div class="ship-hero" style="--c:${c.role === 'miner' ? '#ffc45e' : '#5ff0d8'}">${url ? `<img src="${url}" alt="">` : `<span class="ship-hero-ic">${icon(c.role === 'miner' ? 'miner' : 'trader', 96)}</span>`}
-    <div class="ship-hero-txt"><span class="state ${shipState(s)}"><i></i>${esc(ladeSatz(s) ?? s.status)}</span>
+    <div class="ship-hero-txt"><span class="state ${shipState(s)}"><i></i>${esc(ladeSatz(s) ?? (flugText(s) ? `${s.status} · ${flugSatz(s)}` : s.status))}</span>
       <div class="ship-hero-cargo"><small>Laderaum ${Math.round(fill * 100)} %</small><i><b style="width:${Math.round(fill * 100)}%;${s.cargo || s.lade ? `--c:${WARES[(s.lade ?? s.cargo!).ware].color}` : ''}"></b></i></div></div></div>`;
   return sheet(s.name, c.name, `
     ${hero}

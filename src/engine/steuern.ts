@@ -5,7 +5,8 @@ import { DOCK_TIME, SHIP_MAP } from '../data/ships';
 import { noteMarket } from './intel';
 import { besuch, stationsPlus } from './kontakte';
 import { book } from './ledger';
-import { dockPoint, moveAlong, planPath } from './logistics';
+import { fliege } from './flug';
+import { dockPoint, planPath } from './logistics';
 import { inWerft, reparaturBeginn, reparaturSchritt } from './reparatur';
 import type { GameState, Ship } from './types';
 import { log } from './util';
@@ -90,7 +91,7 @@ export function stepSteuern(state: GameState, s: Ship, dt: number): boolean {
   if (z.dran) { if (reparaturSchritt(state, s, dt)) weiterArbeiten(state, s); return true; }
   if (!s.path.length) s.path = planPath({ sector: s.sector, x: s.x, z: s.z }, { sector: z.sector, x: z.x, z: z.z });
   s.status = z.reparatur ? 'Fliegt zur Reparatur' : !z.key ? 'Fliegt ein Signal an' : s.gast ? `Bringt ${s.gast.name} zu ${marketInfo(z.key).name}` : `Fliegt zu einem Besuch (${marketInfo(z.key).name})`;
-  if (moveAlong(s, c.speed, dt)) {
+  if (fliege(s, dt)) {
     if (z.reparatur) { if (!reparaturBeginn(state, s)) weiterArbeiten(state, s); }
     else if (z.key) {
       if (!s.gast) log(state, `${s.name} hat sich bei ${marketInfo(z.key).name} umgesehen. Preise und Bestände dort sind jetzt aktuell.`, 'info', !unbekannt(state, z.key), { kind: 'market', key: z.key }); dockeAn(state, s, z.key); weiterArbeiten(state, s); }

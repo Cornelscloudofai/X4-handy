@@ -536,7 +536,7 @@ export function setFlugplan(state: GameState, shipId: string, p: Flugplan): Resu
   s.route = null;
   const n = Math.floor(Math.min(p.menge ?? Infinity, cls.capacity / WARES[p.ware].volume));
   if (n < 1) return fail('Keine Menge gewählt.');
-  const busy = enqueue(s, { ware: p.ware, amount: n, from: p.von, to, stage: 'pickup', manual: true, opp: p.von.kind === 'market' ? activeOpportunity(state, marketKey(p.von), p.ware, 'supply')?.id : undefined });
+  const busy = enqueue(s, { ware: p.ware, amount: n, from: p.von, to, stage: 'pickup', manual: true, fest: p.menge != null || undefined, opp: p.von.kind === 'market' ? activeOpportunity(state, marketKey(p.von), p.ware, 'supply')?.id : undefined });
   return ok(busy ? `${s.name} fliegt das nach der laufenden Fahrt.` : `${s.name} fliegt los.`);
 }
 

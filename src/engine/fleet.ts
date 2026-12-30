@@ -4,20 +4,23 @@ import { rueckJob } from './rueckladung';
 import { besuch } from './kontakte';
 import { stepSteuern } from './steuern';
 import { beitrag } from './werften';
-import { fieldMining } from './phenomena';
+import { fieldMining, marketFactor } from './phenomena';
 import { NPC_MAP, SECTOR_MAP, marketInfo, sector } from '../data/sectors';
 import { MODULE_MAP } from '../data/modules';
 import { ANLEGEN, DOCK_TIME, SHIP_MAP, amDock, ladeZeit } from '../data/ships';
 import { WARES } from '../data/wares';
 import { BUILD_TOLERANCE, spendable, addWare, applyMarketTrade, buildDemand, buildRoom, receiveWare, roomAt, freeUnits, hasDockFor, stationRates, storageCap, marketPrice, marketRoom, marketStock, marketTradeValue, pendingNeeds, stationWares, wareLimit, buyableStock, factoryReserve } from './economy';
 import {
-  dockPoint, sellableStock, endpointName, endpointPlace, fieldById, fieldWare, incoming, knownSectors, marketKey, moveAlong, outgoing, planPath, reserveFor, stationById, surplus, travelDistance, wanted,
+  dockPoint, sellableStock, endpointName, endpointPlace, fieldById, fieldWare, incoming, knownSectors, marketKey, outgoing, planPath, reserveFor, stationById, surplus, travelDistance, wanted,
   type Place,
 } from './logistics';
 import { contractDeliver, isDelivery, wareBuyers, wareSellers } from './contracts';
 import { endOf, fieldEnd, recordFlow, stationEnd } from './flows';
 import type { Contract, FieldDef, GameState, RouteOrder, RestAction, RestCase, Ship, ShipClassDef, Station, TradeEndpoint, TradeJob } from './types';
 import { emit, log, rand } from './util';
+import { angemeldet, freieMenge, lohnendeMenge } from './menge';
+import { bestandNach } from './fahrt';
+import { fliege, flugzeit, restFlugzeit } from './flug';
 import { canMine } from './mineRights';
 import { intelAge, knows, noteMarket, seenPrice, seenRoom, seenStock } from './intel';
 import { FIELD_STEPS, fieldCapFactor, fieldFloor, fieldRegenFactor, finishSurvey, stepFieldUp } from './fieldUp';
@@ -84,6 +87,8 @@ export function shipPlace(s: Ship): Place {
 
 function goTo(s: Ship, to: Place, dockFor?: string): void {
   const target = dockFor ? { ...to, ...dockPoint(to, s.id) } : to;
+  // Aus dem Stand legt es erst ab; wer unterwegs ein neues Ziel bekommt, behält sein Tempo
+  s.flug = s.flug && s.path.length ? { ...s.flug, nah: undefined } : undefined;
   s.path = planPath(shipPlace(s), target);
   s.phase = 'toTarget';
 }
@@ -91,6 +96,7 @@ function goTo(s: Ship, to: Place, dockFor?: string): void {
 export function stepShip(state: GameState, s: Ship, dt: number): void {
   const cls = SHIP_MAP[s.cls];
   if (cls.role === 'tug') { stepTug(state, s, dt); return; }
+  if (s.flug && !s.path.length) s.flug = undefined;
   if (s.disabled && cls.role !== 'fighter') { stepDisabled(state, s); return; }
   if ((s.anflug || s.gast || state.steuer?.ship === s.id) && stepSteuern(state, s, dt)) return;
   // nach dem Abschleppen: erst an der Heimat reparieren, dann wieder an die Arbeit
@@ -130,7 +136,7 @@ export function chooseMining(state: GameState, s: Ship): MiningChoice {
     const w = WARES[f.ware];
     const load = cls.capacity / w.volume;
     const dist = Math.hypot(f.x - home.x, f.z - home.z);
-    const trip = (2 * dist) / cls.speed + cls.capacity / (mineRate(state, cls, f.id, (rates[f.ware]?.use ?? 0) > 0) * f.richness) + DOCK_TIME[cls.size];
+    const trip = 2 * flugzeit(cls, dist) + cls.capacity / (mineRate(state, cls, f.id, (rates[f.ware]?.use ?? 0) > 0) * f.richness) + DOCK_TIME[cls.size];
     const use = Math.max(0, (rates[f.ware]?.use ?? 0) - (rates[f.ware]?.prod ?? 0));
     // Ware, die andere Miner schon bringen (ohne dieses Schiff)
     const others = incoming(state, home.id, f.ware) - (s.miningField && fieldWare(s.miningField) === f.ware && !s.cargo ? load : 0);
@@ -285,7 +291,7 @@ export function decideRest(state: GameState, s: Ship, home: Station): RestCase {
   const topupOk = !!field && (!s.mineWare || s.mineWare === cargo.ware);
   const topupSaves = field ? (cargo.amount * w.volume) / (mineRate(state, cls, field.id, use > 0) * field.richness) : 0;
   // Verkaufen kostet den Umweg – und braucht die Station die Ware, muss die verkaufte Menge später erneut gefördert werden
-  const sell = m ? (2 * travelDistance(home, marketInfo(m.key))) / cls.speed + DOCK_TIME[cls.size] + (use > 0 ? topupSaves : 0) : null;
+  const sell = m ? 2 * flugzeit(cls, travelDistance(home, marketInfo(m.key))) + DOCK_TIME[cls.size] + (use > 0 ? topupSaves : 0) : null;
   const base = { t: state.time, ware: cargo.ware, amount: cargo.amount, wait, sell, sellValue: m?.value ?? 0, topup: topupOk ? 0 : null, topupSaves };
   const cheaper = (why: string): RestCase => {
     if (wait != null && (sell == null || wait <= sell)) return { ...base, choice: 'wait', reason: why + ' – Warten ist kürzer als der Umweg.' };
@@ -343,7 +349,7 @@ function stepFreeMiner(state: GameState, s: Ship, dt: number): void {
       return;
     }
     case 'toTarget': {
-      if (!moveAlong(s, cls.speed, dt)) return;
+      if (!fliege(s, dt)) return;
       const info = fieldById(s.miningField);
       if (!info) { s.phase = 'idle'; return; }
       const used = s.cargo && s.cargo.ware === info.field.ware ? s.cargo.amount * WARES[s.cargo.ware].volume : 0;
@@ -366,7 +372,7 @@ function stepFreeMiner(state: GameState, s: Ship, dt: number): void {
       return;
     }
     case 'toMarket': {
-      if (moveAlong(s, cls.speed, dt)) { s.phase = 'selling'; s.timer = DOCK_TIME[cls.size]; s.status = 'Dockt an'; }
+      if (fliege(s, dt)) { s.phase = 'selling'; s.timer = DOCK_TIME[cls.size]; s.status = 'Dockt an'; }
       return;
     }
     case 'selling': {
@@ -402,7 +408,7 @@ function stepFreeMiner(state: GameState, s: Ship, dt: number): void {
       return;
     }
     case 'waiting': {
-      if (s.path.length) moveAlong(s, cls.speed, dt);
+      if (s.path.length) fliege(s, dt);
       s.timer -= dt;
       if (s.timer <= 0) s.phase = 'idle';
       return;
@@ -445,7 +451,6 @@ function freeMinerSell(state: GameState, s: Ship): void {
 function stepSurvey(state: GameState, s: Ship, dt: number): void {
   const info = fieldById(s.survey!);
   if (!info) { s.survey = undefined; s.surveyGo = false; s.phase = 'idle'; return; }
-  const cls = SHIP_MAP[s.cls];
   if (s.phase === 'surveying') {
     s.timer -= dt;
     s.status = `Vermisst ${WARES[info.field.ware].name}-Feld · noch ${Math.ceil(Math.max(0, s.timer) / 60)} min`;
@@ -462,7 +467,7 @@ function stepSurvey(state: GameState, s: Ship, dt: number): void {
     s.status = `Fliegt zur Vermessung: ${WARES[info.field.ware].name}-Feld`;
     return;
   }
-  if (moveAlong(s, cls.speed, dt)) {
+  if (fliege(s, dt)) {
     s.surveyGo = false;
     s.phase = 'surveying';
     s.timer = FIELD_STEPS[0].time;
@@ -497,7 +502,7 @@ function stepMiner(state: GameState, s: Ship, dt: number): void {
       return;
     }
     case 'toTarget': {
-      if (moveAlong(s, cls.speed, dt)) {
+      if (fliege(s, dt)) {
         const info = fieldById(s.miningField);
         if (!info) { s.phase = 'idle'; return; }
         s.phase = 'mining';
@@ -530,7 +535,7 @@ function stepMiner(state: GameState, s: Ship, dt: number): void {
       return;
     }
     case 'toHome': {
-      if (moveAlong(s, cls.speed, dt)) {
+      if (fliege(s, dt)) {
         if (!s.cargo) { s.phase = 'waiting'; s.timer = 20; return; }
         if (!hasDockFor(home, cls.size)) {
           s.status = (cls.size === 'L' || cls.size === 'XL') ? 'Station hat keinen Pier' : 'Station hat kein Dock';
@@ -584,7 +589,7 @@ function stepMiner(state: GameState, s: Ship, dt: number): void {
       return;
     }
     case 'toMarket': {
-      if (moveAlong(s, cls.speed, dt)) { s.phase = 'selling'; s.timer = DOCK_TIME[cls.size]; s.status = `Verkauft an ${marketInfo(s.sellKey ?? home.sector).name}`; }
+      if (fliege(s, dt)) { s.phase = 'selling'; s.timer = DOCK_TIME[cls.size]; s.status = `Verkauft an ${marketInfo(s.sellKey ?? home.sector).name}`; }
       return;
     }
     case 'selling': {
@@ -610,7 +615,7 @@ function stepMiner(state: GameState, s: Ship, dt: number): void {
       return;
     }
     case 'waiting': {
-      if (s.path.length) moveAlong(s, cls.speed, dt);
+      if (s.path.length) fliege(s, dt);
       s.timer -= dt;
       if (s.timer <= 0) {
         if (s.cargo) {
@@ -646,7 +651,7 @@ function travelTime(state: GameState, s: Ship, a: TradeEndpoint, b: TradeEndpoin
   const cls = SHIP_MAP[s.cls];
   const pa = placeOf(state, a), pb = placeOf(state, b);
   if (!pa || !pb) return Infinity;
-  return (travelDistance(shipPlace(s), pa) + travelDistance(pa, pb)) / cls.speed + amDock(cls) * 2 + 60;
+  return flugzeit(cls, travelDistance(shipPlace(s), pa)) + flugzeit(cls, travelDistance(pa, pb)) + amDock(cls) * 2 + 60;
 }
 
 function canDockAt(state: GameState, s: Ship, ep: TradeEndpoint): boolean {
@@ -999,6 +1004,15 @@ export function sameEnds(r: RouteOrder): boolean {
   return r.from.kind === 'station' ? r.to.kind === 'station' && r.to.id === r.from.id : r.to.kind === 'market' && marketKey(r.from) === marketKey(r.to);
 }
 
+/** Fahrt von Markt zu Markt: höchstens so viel, wie sich beim Abnehmer lohnt, wenn das Schiff dort ankommt. Hat der Spieler die Menge gewählt oder gilt ein fester Lohn, bleibt es dabei */
+function lohnt(state: GameState, s: Ship, j: TradeJob, n: number): number {
+  if (!freieMenge(state, j)) return n;
+  const a = marketKey(j.from), b = marketKey(j.to), q = state.markets[a]?.[j.ware], v = state.markets[b]?.[j.ware];
+  if (!q || !v || a === b || openContractAt(state, b, j.ware)) return n;
+  const stand = Math.min(v.cap, bestandNach(state, b, j.ware, Math.min(v.cap, v.stock + angemeldet(state, b, j.ware, s.id)), travelTime(state, s, j.from, j.to)));
+  return lohnendeMenge(j.ware, { stand: q.stock, cap: q.cap, faktor: marketFactor(a, j.ware) * (1 - zuliefererRabatt(state, a)) }, { stand, cap: v.cap, faktor: marketFactor(b, j.ware) * (1 + relationBonus(state, b)) }, Math.min(n, v.cap - stand));
+}
+
 function routeJob(state: GameState, s: Ship): TradeJob | null {
   const r = s.route;
   s.routeNote = undefined;
@@ -1033,8 +1047,10 @@ function routeJob(state: GameState, s: Ship): TradeJob | null {
   }
   const t = routeTarget(state, r, Math.min(units * 0.2, 100));
   if (!t) return null;
-  const n = Math.min(units, have, t.room);
-  if (n < Math.min(units * 0.2, 100)) return null;
+  const kann = Math.min(units, have, t.room), wenig = Math.min(units * 0.2, 100);
+  if (kann < wenig) return null;
+  const n = lohnt(state, s, { ware: r.ware, amount: kann, from: r.from, to: t.to, stage: 'pickup' }, kann);
+  if (n < wenig) { s.routeNote = `Wartet: ${endpointName(state, t.to)} ist gut versorgt, eine Ladung lohnt sich gerade kaum`; return null; }
   // Sonderangebot beim Verkäufer: Die Gewinnrechnung zählt den Rabatt mit, also muss ihn die Fahrt auch bekommen
   const opp = r.from.kind === 'market' ? activeOpportunity(state, marketKey(r.from), r.ware, 'supply')?.id : undefined;
   return { ware: r.ware, amount: n, from: r.from, to: t.to, stage: 'pickup', manual: true, route: true, opp };
@@ -1092,7 +1108,7 @@ function stepTrader(state: GameState, s: Ship, dt: number): void {
       return;
     }
     case 'toTarget': {
-      if (moveAlong(s, cls.speed, dt)) {
+      if (fliege(s, dt)) {
         s.phase = 'docking';
         s.lade = ladung(state, s);
         s.timer = ANLEGEN[cls.size] + (s.lade?.sek ?? 0);
@@ -1107,7 +1123,7 @@ function stepTrader(state: GameState, s: Ship, dt: number): void {
       return;
     }
     case 'waiting': {
-      if (s.path.length) moveAlong(s, cls.speed, dt);
+      if (s.path.length) fliege(s, dt);
       s.timer -= dt;
       if (s.timer <= 0) s.phase = 'idle';
       return;
@@ -1133,7 +1149,7 @@ function ladung(state: GameState, s: Ship): Ship['lade'] {
   if (!j || j.explore) return undefined;
   const rein = j.stage === 'pickup', st = j.from.kind === 'station' ? stationById(state, j.from.id) : undefined;
   const da = !rein ? 0 : j.from.kind === 'market' ? buyableStock(state, marketKey(j.from), j.ware) : st ? sellableStock(st, j.ware) : 0;
-  const ware = rein ? j.ware : s.cargo?.ware ?? j.ware, n = rein ? Math.min(j.amount, unitsFor(s, j.ware), da) : s.cargo?.amount ?? 0;
+  const ware = rein ? j.ware : s.cargo?.ware ?? j.ware, n = rein ? lohnt(state, s, j, Math.min(j.amount, unitsFor(s, j.ware), da)) : s.cargo?.amount ?? 0;
   return n > 0 ? { sek: ladeZeit(n * WARES[ware].volume), ware, n, rein } : undefined;
 }
 /** Wie weit das Be- oder Entladen ist (0 … 1); null = es wird gerade nichts bewegt */
@@ -1171,6 +1187,7 @@ function tradeAtDock(state: GameState, s: Ship): void {
       // NPC-Käufer verkaufen nichts, NPC-Fabriken nur ihre eigenen Produkte
       const sells = !job.from.market || !!NPC_MAP[job.from.market]?.makes?.includes(job.ware);
       n = !sells ? 0 : Math.min(job.amount, units, buyableStock(state, key, job.ware), spendable(state, 10_000) / price);
+      if (n >= mindestens) n = lohnt(state, s, job, n);
       if (n >= mindestens) {
         let cost = applyMarketTrade(state, key, job.ware, -n, { who: s.name, link: { kind: 'ship', id: s.id } });
         // Zulieferer: Wer die Fabrik regelmäßig beliefert, bekommt ihre Ware billiger (bis 10 %)
@@ -1282,13 +1299,13 @@ export function shipEta(state: GameState, s: Ship): number | null {
   const cls = SHIP_MAP[s.cls];
   const home = stationById(state, s.home);
   if (!home) return null;
-  const toHome = travelDistance(shipPlace(s), home) / cls.speed;
+  const toHome = s.phase === 'toHome' ? restFlugzeit(s) : flugzeit(cls, travelDistance(shipPlace(s), home));
   if (cls.role === 'miner') {
     if (s.phase === 'toTarget') {
       const info = fieldById(s.miningField);
       if (!info) return null;
       const a = { sector: info.sector.id, x: info.field.x, z: info.field.z };
-      return travelDistance(shipPlace(s), a) / cls.speed + cls.capacity / (mineRate(state, cls, info.field.id, !!drohnenStation(state, s, info.field.ware)) * info.field.richness) + travelDistance(a, home) / cls.speed;
+      return restFlugzeit(s) + cls.capacity / (mineRate(state, cls, info.field.id, !!drohnenStation(state, s, info.field.ware)) * info.field.richness) + flugzeit(cls, travelDistance(a, home));
     }
     if (s.phase === 'mining') return s.timer + toHome;
     if (s.phase === 'toHome') return toHome;
