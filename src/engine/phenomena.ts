@@ -112,7 +112,7 @@ export const sectorSpeed = (sectorId: string): number => speed[sectorId] ?? 1;
 /** Abbau-Faktor je Rohstofffeld (über die Feld-ID; die Felder der Aschefelder beginnen mit „asche-“) */
 export function fieldMining(fieldId: string): number {
   if (fieldId.startsWith('asche-')) return DUST_MINING;
-  if (fieldId === 'cascade-hydrogen' || fieldId === 'cascade-helium' || fieldId === 'cascade-methane') return tideFactor(clock);
+  if (fieldId.startsWith('cascade-') && fieldId !== 'cascade-ice') return tideFactor(clock);
   if (fieldId.startsWith('ravine-') && xenonClock(clock).active) return 0;
   return 1;
 }

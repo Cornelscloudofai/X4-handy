@@ -68,7 +68,7 @@ describe('Nachschub der Handelsposten', () => {
     for (const m of Object.values(s.markets[erz.id])) m.stock = m.cap;
     s.markets[erz.id].ore.stock = 0;
     for (let t = 0; t <= 600; t += 5) stepNachschub(s, 5);
-    const flug = s.npcs.find((n) => n.home === 'post:' + erz.id)!;
+    const flug = s.npcs.find((n) => n.home?.startsWith(`post:${erz.id}:`) && n.ware === 'ore')!; // je Feld ein eigener Miner
     expect(flug).toMatchObject({ kind: 'haul', ware: 'ore', sector: erz.id, station: erz.id });
     expect(flug.amount * WARES.ore.volume).toBeLessThanOrEqual(20_000);
     // Ohne Feld: aus dem Lager des Nachbarn, genau die Menge

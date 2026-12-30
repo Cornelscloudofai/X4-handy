@@ -121,7 +121,7 @@ function exploreTip(state: GameState): CoachStep | null {
 /** Sektorenkarte: einmal erklären, dann die Erkundung (Reiter „Erkundung“ in der Karte eines Sektors) */
 function galaxyTip(state: GameState, ui: UIState): CoachStep | null {
   if (ui.modal || ui.panel) return null;
-  const t = once(state, 'tip-galaxy-map', null, 'Die Sektorenkarte: Linien sind Sprungtore, deine Sektoren leuchten. Einen Sektor antippen zeigt Fraktion, Lizenz, Wirtschaft und Erkundung; „Hinfliegen“ wechselt dorthin. Der Stern oben öffnet die Forschungsakte mit allem, was im unbekannten Raum gefunden wurde.');
+  const t = once(state, 'tip-galaxy-map', null, 'Die Sektorenkarte: Linien sind Sprungtore, deine Sektoren leuchten. Die kleinen Zeichen zeigen, welche Rohstoffe es dort gibt. Einen Sektor antippen zeigt Fraktion, Lizenz, Wirtschaft und Erkundung; „Hinfliegen“ wechselt dorthin. Der Stern oben öffnet die Forschungsakte mit allem, was im unbekannten Raum gefunden wurde.');
   if (t) return t;
   if (!ui.galaxySel) return null;
   const e = exploreTip(state);

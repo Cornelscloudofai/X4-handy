@@ -73,7 +73,8 @@ export function newGame(seed = Date.now() % 2147483647, start?: StartKind): Game
     contractTimer: 20 * 60, savedAt: Date.now(), speed: 5,
   };
   // Startart vor den Märkten setzen: neue Spiele bekommen knappe Handelsposten
-  if (start) state.start = start;
+  // … und die neue Rohstoffkarte, auf der jeder Sektor seinen Schwerpunkt hat
+  if (start) { state.start = start; state.alteFelder = []; }
   initMarkets(state);
   initNpcEconomy(state);
   const st = newStation(state, 'Station Alpha', 'zhin', -45, -55);

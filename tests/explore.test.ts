@@ -27,7 +27,7 @@ describe('Erkundung: Späher und Suche', () => {
 
   it('fliegt Tor für Tor, sucht und findet (mit Glück) die Signatur ins Unbekannte', () => {
     let found = 0, none = 0;
-    for (let seed = 1; seed <= 40; seed++) {
+    for (let seed = 1; seed <= 80; seed++) {
       const s = newGame(seed, 'mining');
       s.credits = 1e6;
       buyScout(s);
@@ -40,8 +40,9 @@ describe('Erkundung: Späher und Suche', () => {
       expect(sp.task).toBeUndefined();
       if (s.frontier!.signatures.includes('rhy>f-ausblick')) found++; else none++;
     }
-    expect(found).toBeGreaterThan(8);
-    expect(none).toBeGreaterThan(4);
+    // Chance rund 30 %: 80 Versuche geben etwa 24 Funde
+    expect(found).toBeGreaterThan(12);
+    expect(none).toBeGreaterThan(30);
   });
 
   it('wo nichts ist, wird nichts gefunden; eine gefundene Signatur zählt nicht mehr als versteckt', () => {

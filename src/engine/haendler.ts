@@ -32,7 +32,7 @@ export interface Haendler {
 }
 
 /** So viele Schiffe gibt es zu Beginn, und so viele werden es höchstens */
-const ANFANG = 12, HOECHSTENS = 26, MINDESTENS = 9;
+const ANFANG = 18, HOECHSTENS = 36, MINDESTENS = 14;
 /** So oft überlegen die Familien, ob sich ein weiterer Frachter lohnt (s) */
 const BESTELLT = 1.5 * 3600;
 /** Darunter fliegt keiner los */

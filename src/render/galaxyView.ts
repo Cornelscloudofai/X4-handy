@@ -1,12 +1,14 @@
 // Sektorenkarte: Sektoren als Glas-Sechsecke mit Sprungtor-Verbindungslinien auf ruhigem Grund
 import { SECTORS, SECTOR_MAP, hexCorners } from '../data/sectors';
 import { FRONTIER, FRONTIER_MAP, REGIONS, SPLIT_MAP_POS } from '../data/frontier';
+import { WARES } from '../data/wares';
 import type { GameState } from '../engine/types';
 import type { Camera } from './camera';
 import { BG_IMAGES } from './bgImages';
 import { stationAlerts } from '../engine/analysis';
 import { SCOUT_HOP, scouts } from '../engine/explore';
 import { drawBlurred } from './canvasFx';
+import { drawWareGlyph } from './glyphs';
 import { hideBelow } from '../minigames/bgGL';
 import { galaxyLayer, hideGalaxyLayer, type GalaxyGL } from './galaxyGL';
 
@@ -355,6 +357,7 @@ export function drawGalaxy(ctx: CanvasRenderingContext2D, state: GameState, cam:
     ctx.fillStyle = owned ? 'rgba(225,255,248,0.98)' : 'rgba(225,232,240,0.78)';
     fitText(ctx, s.name.toUpperCase(), cx, cy + rr * 0.12, rr * 1.5);
     ctx.restore();
+    rohstoffZeichen(ctx, s.id, cx, cy + rr * 0.38, rr, owned);
     // Hier bist du: kleiner Winkel
     if (s.id === current) {
       const ty = cy - rr * 0.42 + Math.sin(now / 600) * 1.5;
@@ -529,6 +532,7 @@ function drawGalaxyGL(ctx: CanvasRenderingContext2D, F: NonNullable<typeof glFra
     ctx.fillStyle = owned ? 'rgba(225,255,248,0.98)' : 'rgba(225,232,240,0.78)';
     fitText(ctx, text, cx, cy + rr * 0.12, rr * 1.5);
     ctx.restore();
+    rohstoffZeichen(ctx, s.id, cx, cy + rr * 0.38, rr, owned);
     // Hier bist du: kleiner Winkel
     if (s.id === current) {
       const ty = cy - rr * 0.42 + Math.sin(now / 600) * 1.5;
@@ -541,6 +545,19 @@ function drawGalaxyGL(ctx: CanvasRenderingContext2D, F: NonNullable<typeof glFra
       ctx.stroke();
     }
   }
+}
+
+/** Unter dem Namen: welche Rohstoffe es hier gibt, als kleine Zeichen in ihrer Farbe. Weit herausgezoomt wären sie nur Flecken, dann bleiben sie weg */
+function rohstoffZeichen(ctx: CanvasRenderingContext2D, sec: string, x: number, y: number, rr: number, owned: boolean): void {
+  const n = [...new Set((SECTOR_MAP[sec]?.fields ?? []).filter((f) => !f.legacy).map((f) => f.ware))].slice(0, 6), gr = Math.min(20, rr * 0.24);
+  if (gr < 9) return;
+  const ab = gr * 1.35;
+  n.forEach((w, i) => {
+    ctx.save();
+    ctx.translate(x + (i - (n.length - 1) / 2) * ab, y);
+    drawWareGlyph(ctx, w, gr, WARES[w].color, owned ? 1 : 0.75);
+    ctx.restore();
+  });
 }
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number): void {

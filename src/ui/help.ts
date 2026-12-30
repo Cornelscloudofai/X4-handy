@@ -224,6 +224,7 @@ export const HELP: HelpTopic[] = [
     id: 'sectors', title: 'Sektorinfo und Eigenheiten', icon: 'sector', short: 'Was jeden Sektor besonders macht',
     body: [
       p('Das ⓘ oben in der Leiste öffnet die <b>Sektorinfo</b> mit drei Reitern: <b>Allgemein</b> (Beschreibung, Eigenheit, Baulizenz, Aufgaben), <b>Wirtschaft</b> (Felder, Schürfrechte, Markt, Marktdaten) und <b>Erkundung</b> (Späher, Tore, Forschungsakte).'),
+      p('Kein Sektor hat alles. Jeder hat ein bis drei <b>Rohstoffe</b> (die kleinen Zeichen auf der Sektorenkarte) und Fabriken, die dazu passen. Was ihnen fehlt, muss aus einem anderen Sektor kommen. Das steht unter „Wirtschaft“ bei „Muss von anderswo kommen“, und genau damit verdienst du dein Geld.'),
       ul([
         '<b>Familie Zhin:</b> Wiederaufbau – die Zhin-Werft zahlt 12 % mehr für Hüllenteile und Claytronik.',
         '<b>Familie Tkr:</b> Stapellauf alle 4 h – eine Stunde lang zahlt die Werft 30 % mehr für ihre Bauteile.',

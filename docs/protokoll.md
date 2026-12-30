@@ -127,6 +127,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0au. **Vergleiche immer mit demselben Messwerkzeug.** Alten Stand auspacken (`git archive`), das neue Messwerkzeug hineinlegen, beide mit denselben Starts laufen lassen. Sonst misst man die Änderung am Werkzeug mit.
 0av. **Mehr Verbrauch braucht zuerst eine Bilanz je Ware.** Wer den Verbrauch für alles gleich anhebt, erzeugt bei einer Ware Hunger und bei der nächsten weiter volle Lager. Erst je Ware gegenüberstellen, was die Hallen
    schaffen und was gebraucht wird, dann die Hallen verteilen (Dezember 2026).
+0aw. **Lange Ketten brauchen Umschlagplätze.** Werden Rohstoffe und Fabriken auf Sektoren verteilt, muss die Ware unterwegs irgendwo liegen dürfen. Ein Lager, das nur den eigenen Verbrauch kennt,
+   bestellt nicht, was der übernächste Sektor braucht: Die Quelle ist voll, das Ziel leer. Also beim Lager den Umschlag der Nachbarn mitrechnen und genug Transport bereitstellen (Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -144,6 +146,62 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-30 – Sieben neue Fabriken, Rohstoffe je Sektor gebündelt, Handelsketten über mehrere Sektoren
+**Was:** Jeder Sektor hat jetzt nur noch ein bis drei Rohstoffe und Fabriken, die dazu passen. Sieben neue Stationen stellen die 21 Waren her, die bisher niemand
+gemacht hat. Auf der Sektorenkarte stehen unter jedem Namen kleine Zeichen für die Rohstoffe; die Sektorinfo zeigt unter „Wirtschaft“, was dort hergestellt wird
+und was aus welchem anderen Sektor kommen muss; die Seite eines Rohstoffs nennt alle Sektoren, in denen es ihn gibt.
+
+**Warum:** Wunsch des Nutzers: Fabriken für die fehlenden Waren, stärkere Bündelung der Rohstoffe, Ketten über mehrere Sektoren. Vorher hatte fast jeder Sektor fast
+alles, und ein Teil der Waren war nur Anfangsbestand ohne Hersteller.
+
+**Neue Karte der Rohstoffe** (`FELDER_NEU` in `src/data/sectors.ts`, dazu `schwerpunkt` je Sektor)
+
+| Sektor | Rohstoffe | Bekannt für |
+|---|---|---|
+| Familie Zhin | Erz, Silizium, etwas Methan (für das Graphen-Kapitel) | Erz, Silizium und Rümpfe |
+| Familie Tkr | Erz (zwei große Felder), Nividium | Erz und Legierungen |
+| Tharka's Cascade | Helium (zwei Felder), Wasserstoff | Helium und Elektronik |
+| Tharka's Ravine | Silizium, Nividium | Silizium und Nividium |
+| Rhy's Defiance | Wasserstoff | Wasserstoff und Landwirtschaft |
+| Heart of Acrimony | Eis, Methan | Eis, Methan und Nahrung |
+| Zyarth's Dominion | ein fast leeres Erzfeld | Schiffstechnik und Luxus |
+
+**Neue Fabriken** (je mit eigener Person und zwei Gesprächen in `personen.ts`): Tkr-Legierungswerk (Teladianium, Mikrogitter, Schrottmetall), Kaskaden-Labor
+(Stimulanzien, computronisches Substrat), Schlucht-Halbleiterwerk (Siliziumscheiben, Mikrochips, Smartchips), Schluchthof (Sumpfpflanzen, Raumkraut, Majastaub),
+Rhy-Brennerei (Raumsprit, Nostropöl, Sonnenaufgangsblumen), Acrimony-Algenwerk (BoFu, BoGas, Plankton, Proteinpaste, terranische Feldrationen), Thron-Garten (Sojabohnen,
+Maja-Schnecken, Sojahülsen). Die Chemie in Acrimony macht zusätzlich Siliziumkarbid, die Raffinerie in Rhy kauft ihr Metall jetzt in Zhin und Tkr.
+
+**Weg und Fehler**
+- Neues Messwerkzeug `scripts/bilanz.mjs`: je Fabrik Auslastung und Mangel, je Ware Leistung, Herstellung, Verbrauch und Füllung der Handelsposten.
+- Erste Fassung: Siliziumwerk und Wasser standen fast still, weil jeder Handelsposten nur einen Miner für alle Rohstoffe schickte → je Feld ein eigener Miner.
+- Vorprodukte blieben beim Durchreichen hängen (Rhy-Lager voll mit Antimateriezellen, Elektronikwerk in der Kaskade wartete 61 % der Zeit darauf) → Handelsposten
+  rechnen beim Lager 40 % des Umschlags der Nachbarsektoren mit (`DURCHREISE`), je Fabrik holen bis zu drei Frachter, 14 bis 36 statt 9 bis 26 freie Händler.
+- Wasser blieb Engpass (Thron-Garten 83 % der Zeit ohne) → vierte Wasserhalle, und Rohstoffe dürfen mehrere Frachter einer Fabrik gleichzeitig holen.
+- **Schrott-Kreislauf:** Rohschrott hat kein Feld. Er entsteht aus Verschnitt der Werften (5 % der Hüllenteile je Schiff) und aus zerstörten Schiffen (25 Stück) und
+  fliegt zum Legierungswerk.
+- Verworfen: neue Felder auch in Sektoren umzustellen, in denen der Spieler schon arbeitet – das hätte laufende Bergbauketten zerrissen.
+
+**Laufende Spielstände:** Beim ersten Rechenschritt (`FASSUNG 3`) bekommen sie die neuen Fabriken. Sektoren mit eigener Station, eigenem Miner, Schürfrecht oder
+ausgebautem Feld behalten ihre alten Felder (`state.alteFelder`), alle anderen werden umgestellt, mit Nachricht im Logbuch. Das klassische Spiel ohne Startwahl bleibt.
+
+**Messwerte** (vorher → nachher)
+
+| | vorher | nachher |
+|---|---|---|
+| Hallen der Fabriken, mittlere Auslastung | 74, 45 % | 109, 52 % |
+| Waren ohne Hersteller | 21 | 0 |
+| Versorgung der Bewohner (schlechtester Sektor) | 70 % | 100 % |
+| Boa, Credits je Stunde (Spanne) | 125.600 (108.500–146.300) | 142.200 (113.200–156.200) |
+| Tuatara | 77.900 (69.500–83.600) | 76.100 (64.100–81.800) |
+| Buffalo | 183.700 (154.800–204.500) | 215.500 (185.200–232.600) |
+| Spielanfang, ein Tuatara | 96.800 (83.900–105.700) | 88.300 (70.200–102.700) |
+| Ein Alligator-Miner, Silizium | 374.000 | 370.700 |
+
+**Neue Dateien:** `src/ui/schwerpunkt.ts`, `scripts/bilanz.mjs`, `tests/bilanz.worker.test.ts`, `tests/schwerpunkte.test.ts`; sieben Bildaufträge in `bild-auftraege/liste.mjs`.
+**Geprüft:** PRUEFUNG
+**Offen:** Computronisches Substrat und terranische Feldrationen werden kaum gekauft (3 % Auslastung), sie laufen nur, wenn das Lager leer wird. Porträts der sieben neuen Figuren fehlen noch.
+**Gelernt:** Erkenntnis 0aw.
 
 ## 2026-12-30 – M-Frachter lohnt sich, Schiffswerte und Flug wie in X4, größere Wirtschaft
 

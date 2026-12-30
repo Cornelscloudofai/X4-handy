@@ -23,27 +23,30 @@ export function stepNachschub(state: GameState, dt: number): void {
     uhr[s.id] = (uhr[s.id] ?? (i * 97) % TAKT) - dt;
     if (uhr[s.id] > 0) return;
     uhr[s.id] = TAKT;
-    const wer = 'post:' + s.id;
-    if (state.npcs.some((x) => x.kind === 'haul' && x.home === wer && x.phase !== 'out')) return;
     const stand = (sec: string, id: string) => { const m = state.markets[sec]?.[id]; return m ? m.stock / Math.max(1, m.eq * m.cap) : 1; };
-    const fehlt = Object.keys(post).filter((id) => !manufactured(id) && stand(s.id, id) < FEHLT).sort((a, b) => stand(s.id, a) - stand(s.id, b));
-    for (const id of fehlt) {
-      const m = post[id], feld = s.fields.find((f) => f.ware === id && !f.legacy);
-      let von: { x: number; z: number } | null = null, menge = 0;
-      if (feld) { von = feld; menge = Math.min(MINER_M3 / WARES[id].volume, m.cap - m.stock); }
-      else if (stand(s.id, id) < KNAPP) {
-        const nachbar = sector(s.id).links.filter((l) => state.markets[l]?.[id] && stand(l, id) > 0.7).sort((a, b) => stand(b, id) - stand(a, id))[0];
-        if (nachbar) {
-          menge = Math.min(FRACHTER_M3 / WARES[id].volume, state.markets[nachbar][id].stock * 0.25, m.cap - m.stock);
-          if (menge >= 1) state.markets[nachbar][id].stock -= menge;
-          const g = gatesOf(s.id).find((x) => x.to === nachbar)!;
-          von = { x: g.x * 0.96, z: g.z * 0.96 };
-        }
-      }
-      if (!von || menge < 1) continue;
+    const fuhre = (wer: string, id: string, menge: number, von: { x: number; z: number }): void => {
       const npc = makeNpc(state, { sector: s.id, kind: 'haul', tx: s.tradeStation.x, tz: s.tradeStation.z, station: s.id, ware: id, amount: menge, home: wer });
       npc.x = von.x; npc.z = von.z;
       state.npcs.push(npc);
+    };
+    const frei = (wer: string): boolean => !state.npcs.some((x) => x.kind === 'haul' && x.home === wer && x.phase !== 'out');
+    // An jedem Feld arbeitet ein eigener Miner: Wo viel liegt, kommt auch viel an
+    for (const f of s.fields) {
+      const m = post[f.ware], wer = `post:${s.id}:${f.id}`;
+      if (f.legacy || !m || stand(s.id, f.ware) >= FEHLT || !frei(wer)) continue;
+      const menge = Math.min((MINER_M3 * f.richness) / WARES[f.ware].volume, m.cap - m.stock);
+      if (menge >= 1) fuhre(wer, f.ware, menge, f);
+    }
+    // Was es hier nicht gibt, holt ein Frachter vom Nachbarn
+    if (!frei('post:' + s.id)) return;
+    for (const id of Object.keys(post).filter((x) => !manufactured(x) && stand(s.id, x) < KNAPP && !s.fields.some((f) => f.ware === x)).sort((x, y) => stand(s.id, x) - stand(s.id, y))) {
+      const nachbar = sector(s.id).links.filter((l) => state.markets[l]?.[id] && stand(l, id) > 0.7).sort((x, y) => stand(y, id) - stand(x, id))[0];
+      if (!nachbar) continue;
+      const m = post[id], da = state.markets[nachbar][id], menge = Math.min(FRACHTER_M3 / WARES[id].volume, da.stock * 0.25, m.cap - m.stock);
+      if (menge < 1) continue;
+      da.stock -= menge;
+      const g = gatesOf(s.id).find((x) => x.to === nachbar)!;
+      fuhre('post:' + s.id, id, menge, { x: g.x * 0.96, z: g.z * 0.96 });
       return;
     }
   });
@@ -58,6 +61,6 @@ export function zulauf(state: GameState, sec: string, id: string): number {
   const s = sector(sec);
   let r = 0;
   for (const n of s.npcStations) { const eco = state.npcEco?.[n.id]; if (id === 'energycells' && eco?.prod[id]) r += (eco.prod[id] * WARES[id].batch * (eco.sun ?? 100)) / 100 / WARES[id].cycle; }
-  if (WARES[id].mined && s.fields.some((f) => f.ware === id && !f.legacy)) r += MINER_M3 / WARES[id].volume / TAKT;
+  for (const f of s.fields) if (f.ware === id && !f.legacy) r += (MINER_M3 * f.richness) / WARES[id].volume / TAKT;
   return r || FRACHTER_M3 / WARES[id].volume / (TAKT * 4);
 }

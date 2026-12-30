@@ -7,6 +7,7 @@ import { WARES } from '../data/wares';
 import { FLOTTE_SOLL, SOLL_REIHE, flottePlatz, stelleEin } from './flotten';
 import { neuerHaendler } from './haendler';
 import { makeNpc } from './npc';
+import { schrottFuhre } from './npcEconomy';
 import type { GameState, MarketWare } from './types';
 import { emit, log, rand } from './util';
 
@@ -41,6 +42,8 @@ export const istWerft = (key: string): boolean => !!WERFTEN[key];
 const ZEIT: Record<string, number> = { S: 25 * 60, M: 55 * 60, L: 30 * 3600, XL: 60 * 3600 };
 /** Ohne diese Teile fliegt kein Schiff; alles andere ist Ausstattung und darf beim Stapellauf fehlen */
 const PFLICHT = ['hullparts', 'energycells', 'engineparts', 'shieldcomponents', 'weaponscomponents'];
+/** Anteil der Hüllenteile, der beim Zuschneiden als Schrott übrig bleibt */
+const VERSCHNITT = 0.05;
 /** Pause auf der Helling zwischen zwei Schiffen */
 const PAUSE = 4 * 60;
 
@@ -52,7 +55,7 @@ export const pflicht = (ware: string): boolean => PFLICHT.includes(ware);
 function teile(key: string, cls: string): Record<string, number> {
   const buys = NPC_MAP[key]?.buys ?? ['hullparts', 'engineparts', 'energycells', 'claytronics', 'microchips', 'scanningarrays', 'siliconwafers'];
   const mat = SHIP_MAP[cls].materials, huelle = mat.hullparts ?? 100, need: Record<string, number> = {};
-  const extra: Record<string, number> = { claytronics: huelle / 40, scanningarrays: huelle / 45, microchips: huelle / 30, siliconwafers: huelle / 12, smartchips: huelle / 12, dronecomponents: huelle / 90, plasmaconductors: huelle / 60, fieldcoils: huelle / 60, antimatterconverters: huelle / 18 };
+  const extra: Record<string, number> = { claytronics: huelle / 40, scanningarrays: huelle / 45, microchips: huelle / 30, siliconwafers: huelle / 12, smartchips: huelle / 12, dronecomponents: huelle / 90, plasmaconductors: huelle / 60, fieldcoils: huelle / 60, antimatterconverters: huelle / 18, metallicmicrolattice: huelle / 5, siliconcarbide: huelle / 80, computronicsubstrate: huelle / 260 };
   for (const w of buys) { const n = mat[w] ?? extra[w]; if (n) need[w] = Math.max(1, Math.round(n)); }
   return need;
 }
@@ -153,6 +156,7 @@ export const rumpfName = (key: string, b: Bau): string => `Rumpf ${b.nr}${key ==
 function stapellauf(state: GameState, key: string, w: Werft, b: Bau): void {
   const o = marketInfo(key), anteil = deinAnteil(b), c = SHIP_MAP[b.cls];
   w.gebaut++;
+  schrottFuhre(state, o.sector, (b.need.hullparts ?? 0) * VERSCHNITT);
   emit({ type: 'stapellauf', key, sector: o.sector, x: o.x, z: o.z });
   if (b.zweck === 'flotte' && b.fuer) stelleEin(state, b.fuer, { cls: b.cls, name: `Rumpf ${b.nr}`, hp: 1, dein: anteil >= 0.25 || undefined }, { sector: o.sector, x: o.x, z: o.z });
   else if (b.zweck === 'haendler') neuerHaendler(state, { sector: o.sector, x: o.x, z: o.z });

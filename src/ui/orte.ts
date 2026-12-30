@@ -3,8 +3,8 @@ import { marketInfo } from '../data/sectors';
 import { istEigen, ortName, type Ort } from '../engine/fahrt';
 import type { GameState } from '../engine/types';
 
-const DIE = /(werft|hütte|schmiede|station|raffinerie|bastion|wacht|fabrik|anlage|halle|gießerei)$/i;
-const DAS = /(werk|arsenal|habitat|lager)$|werk für /i;
+const DIE = /(werft|hütte|schmiede|station|raffinerie|bastion|wacht|fabrik|anlage|halle|gießerei|brennerei)$/i;
+const DAS = /(werk|arsenal|habitat|lager|labor)$|werk für /i;
 
 /** Kurzer Name: im eigenen Sektor ohne den Sektor davor („Zhin-Metallhütte“ → „Metallhütte“) */
 export function kurz(state: GameState, ort: Ort, sektor: string): string {

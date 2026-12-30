@@ -2,7 +2,7 @@
 // und wachsen langsam. Sie versorgen sich nur zu einem kleinen Teil selbst (wenige eigene Frachter) – den Rest
 // müssen andere liefern, vor allem der Spieler. Ihre Produkte verkaufen sie an der Station und bringen einen Teil
 // zum Handelsposten.
-import { AUSBAU, FACTIONS, NPC_MAP, NPC_STATIONS, SECTORS, SECTOR_MAP, SECTOR_RADIUS, gatesOf, sector } from '../data/sectors';
+import { AUSBAU, FACTIONS, FELDER_NEU, NPC_MAP, NPC_STATIONS, SECTORS, SECTOR_MAP, SECTOR_RADIUS, gatesOf, sector, sectorPath, sektorKurz } from '../data/sectors';
 import { UNTRADED_WARES, WARES } from '../data/wares';
 import { baseDemand, factoryReserve, hasDockFor, manufactured, marketPrice, marketRoom, npcStoreCaps, tradeRule } from './economy';
 import { dockPoint, sellableStock, wanted } from './logistics';
@@ -31,14 +31,24 @@ export const MAX_MODULES = 12;
  * Früchte und Fleisch kommen nur aus der Zuchtstation, Graphen und Mikrochips stecken in fast jeder höheren Ware, Weizen braucht dagegen kaum jemand.
  */
 export const HALLEN: Record<string, Record<string, number>> = {
-  'hoa-farm': { water: 3, cheltmeat: 4, scruffinfruit: 3 },
+  'hoa-farm': { water: 4, cheltmeat: 4, scruffinfruit: 3 },
   'rhy-farm': { wheat: 1, spices: 1, medicalsupplies: 1, meat: 2, foodrations: 2 },
-  'hoa-chemie': { graphene: 4, plasmaconductors: 2, quantumtubes: 1, fieldcoils: 1 },
+  'hoa-chemie': { graphene: 4, plasmaconductors: 2, quantumtubes: 1, fieldcoils: 1, siliconcarbide: 1 },
   'cascade-elektronik': { claytronics: 2, microchips: 4, quantumtubes: 2, advancedelectronics: 1, superfluidcoolant: 2 },
   'ravine-verbund': { advancedcomposites: 1, missilecomponents: 3, antimatterconverters: 1 },
   'zhin-silizium': { siliconwafers: 3 },
   'zyarth-ruestung': { shieldcomponents: 2, weaponscomponents: 2, turretcomponents: 2 },
-  'rhy-raffinerie': { refinedmetals: 2, antimattercells: 1, engineparts: 1 },
+  'rhy-raffinerie': { antimattercells: 2, engineparts: 2 },
+  'rhy-sonne': { energycells: 3 },
+  'zyarth-sonne': { energycells: 4 },
+  'tkr-schmiede': { hullparts: 2, refinedmetals: 4, scanningarrays: 1, dronecomponents: 1 },
+  'tkr-legierung': { teladianium: 1, metallicmicrolattice: 1, scrapmetal: 1 },
+  'cascade-labor': { stimulants: 1, computronicsubstrate: 1 },
+  'ravine-halbleiter': { siliconwafers: 2, microchips: 1, smartchips: 2 },
+  'ravine-hof': { swampplant: 1, spaceweed: 1, majadust: 1 },
+  'rhy-brennerei': { spacefuel: 1, nostropoil: 1, sunriseflowers: 1 },
+  'hoa-algen': { bofu: 1, bogas: 1, plankton: 1, proteinpaste: 1, terranmre: 1 },
+  'zyarth-garten': { sojabeans: 1, majasnails: 1, sojahusk: 1 },
 };
 /** Neue Spiele beginnen genau mit diesen Hallen; laufende Spiele bekommen dazu, was fehlt, und verlieren nichts */
 export function richteHallen(state: GameState): void {
@@ -53,6 +63,8 @@ const FACTION_GROW_GAP = 24 * 3600;
 export const GROW_UTIL = 0.7;
 /** Ladung eines NPC-Frachters (m³) */
 const HAUL_M3 = 6000;
+/** So viele Frachter einer Fabrik holen gleichzeitig Vorprodukte */
+const HOLT = 3;
 
 type Factory = NpcStationDef & { sector: string };
 
@@ -72,7 +84,7 @@ export const FOUND_MAX = 3;
 /** Kurzname des Ortes für neue Fabriken (wie bei den bestehenden NPC-Stationen) */
 const PLACE: Record<string, string> = { zhin: 'Zhin', tkr: 'Tkr', cascade: 'Kaskaden', ravine: 'Schlucht', rhy: 'Rhy', hoa: 'Acrimony', zyarth: 'Zyarth' };
 /** Höchstens so viele NPC-Stationen je Sektor */
-const SECTOR_MAX = 6;
+const SECTOR_MAX = 7;
 
 /** Verbrauch je Sekunde einer Ware bei voller Produktion */
 export function inputRate(eco: NpcEco, id: string): number {
@@ -140,9 +152,30 @@ export function syncFounded(state: GameState): void {
 /** Alle Rohstofffelder laut Sektordaten (auch die nur in alten Spielständen vorhandenen) */
 const ALL_FIELDS = Object.fromEntries(SECTORS.map((s) => [s.id, [...s.fields]]));
 
-/** Felder passend zum Spielstand: Neue Spiele (mit Startwahl) ohne die Altfelder */
+/** Felder passend zum Spielstand: neue Karte, wo der Spielstand sie hat, sonst die alte (mit Startwahl ohne die Altfelder) */
 export function syncFields(state: GameState): void {
-  for (const s of SECTORS) s.fields = (ALL_FIELDS[s.id] ?? s.fields).filter((f) => !state.start || !f.legacy);
+  for (const s of SECTORS) {
+    const neu = state.start && state.alteFelder && !state.alteFelder.includes(s.id) ? FELDER_NEU[s.id] : undefined;
+    s.fields = neu ? [...neu] : (ALL_FIELDS[s.id] ?? s.fields).filter((f) => !state.start || !f.legacy);
+  }
+}
+
+/** Arbeitet hier eine eigene Station oder ein eigener Miner, oder gehört dem Spieler das Schürfrecht oder ein ausgebautes Feld? */
+function genutzt(state: GameState, sec: string): boolean {
+  const felder = (ALL_FIELDS[sec] ?? []).map((f) => f.id);
+  return state.stations.some((x) => x.sector === sec) || state.ships.some((x) => x.sectorOrder?.sector === sec || felder.includes(x.miningField))
+    || !!state.mineRights?.some((x) => x.startsWith(sec + ':')) || felder.some((id) => state.fieldUp?.[id]);
+}
+/**
+ * Laufende Spielstände auf die neue Rohstoffkarte bringen: Sektoren, in denen der Spieler schon arbeitet, behalten ihre Felder, damit keine
+ * Station und kein Miner plötzlich leer ausgeht. Überall sonst fördern die Familien nur noch dort, wo es sich lohnt.
+ */
+export function buendeleRohstoffe(state: GameState): void {
+  if (!state.start || state.alteFelder) return;
+  state.alteFelder = state.time > 0 ? Object.keys(FELDER_NEU).filter((x) => genutzt(state, x)) : [];
+  syncFields(state);
+  const neu = Object.keys(FELDER_NEU).filter((x) => !state.alteFelder!.includes(x));
+  if (state.time > 0 && neu.length) log(state, `Die Familien haben kleine Rohstofffelder aufgegeben und fördern nur noch dort, wo viel liegt: ${neu.map((x) => `${sektorKurz(x)} (${SECTOR_MAP[x].schwerpunkt})`).join(', ')}. In Sektoren, in denen du eine Station oder einen Miner hast, bleibt alles, wie es war.`, 'info', true, { kind: 'sector', id: neu[0] });
 }
 
 /** Legt die Fabrikdaten an (neue Spiele und alte Spielstände) */
@@ -163,7 +196,7 @@ export function initNpcEconomy(state: GameState): void {
     }
     if (!state.npcEco[n.id]) {
       // Start: die ersten beiden Produkte mit je zwei Modulen, das dritte mit einem
-      const prod = Object.fromEntries(n.makes!.map((w, i) => [w, i < 2 ? 2 : 1]));
+      const prod = state.start && HALLEN[n.id] ? { ...HALLEN[n.id] } : Object.fromEntries(n.makes!.map((w, i) => [w, i < 2 ? 2 : 1]));
       state.npcEco[n.id] = { prod, t: {}, util: {}, grown: state.time, supply: {}, export: {} };
     }
     // Produkte, die die Fabrik laut Sektordaten nicht mehr herstellt (z. B. Siliziumscheiben, jetzt im Siliziumwerk), entfallen
@@ -232,7 +265,7 @@ function ownMiner(state: GameState, n: Factory, eco: NpcEco, dt: number): void {
   state.npcs.push(npc);
 }
 
-/** Eigene Frachter: Vorprodukte vom Handelsposten holen, Produkte dorthin bringen – je Richtung höchstens einer unterwegs */
+/** Eigene Frachter: Vorprodukte vom Handelsposten holen (höchstens drei zugleich), Produkte dorthin bringen (einer) */
 function haul(state: GameState, n: Factory, eco: NpcEco, dt: number): void {
   const m = state.markets[n.id];
   const post = state.markets[n.sector];
@@ -246,11 +279,14 @@ function haul(state: GameState, n: Factory, eco: NpcEco, dt: number): void {
     const load = haulLoad(m, id);
     eco.supply[id] = Math.min(load * 2, (eco.supply[id] ?? 0) + selfShare(state, id) * inputRate(eco, id) * dt);
   }
-  if (!inFlight(n.id)) {
+  // Neue Spiele: mehrere Frachter – eine Fabrik mit fünf Vorprodukten kommt mit einem Schiff nicht aus. Je Ware fliegt nur einer, sperrige Rohstoffe
+  // dürfen mehrere holen
+  const bringt = state.npcs.filter((x) => x.kind === 'haul' && x.home === n.id && x.station === n.id && x.phase !== 'out').map((x) => x.ware);
+  if (bringt.length < (state.start ? HOLT : 1)) {
     // zuerst, was am knappsten ist (volle Lager nicht weiter auffüllen)
     const fill = (id: string) => (m[id] ? m[id].stock / m[id].cap : 1);
     const fehlt = Object.entries(eco.supply)
-      .filter(([id, b]) => fill(id) < 0.8 && b >= haulLoad(m, id) * 0.4)
+      .filter(([id, b]) => fill(id) < 0.8 && b >= haulLoad(m, id) * 0.4 && (WARES[id].mined || !bringt.includes(id)))
       .sort((a, b) => fill(a[0]) - fill(b[0]));
     // Ist das Knappste gerade nirgends zu haben, holt der Frachter das Nächste, statt zu warten
     for (const [id, budget] of fehlt) {
@@ -371,6 +407,18 @@ export function bestBuyOrder(state: GameState, sec: string, id: string, min: num
   return best;
 }
 
+/** Schmelzofen, der Verschnitt der Werften und Wracks aufkauft */
+const SCHMELZE = 'tkr-legierung';
+/** Was beim Bauen abfällt oder nach einem Gefecht herumtreibt, bringt ein Schlepper zum Ofen nach Tkr (Stück Rohschrott) */
+export function schrottFuhre(state: GameState, sec: string, stueck: number): void {
+  const n = NPC_MAP[SCHMELZE];
+  if (!state.start || !state.markets[SCHMELZE]?.rawscrap || stueck < 1) return;
+  const weg = sectorPath(sec, n.sector), g = weg.length > 1 ? gatesOf(n.sector).find((x) => x.to === weg[weg.length - 2]) : undefined;
+  const npc = makeNpc(state, { sector: n.sector, kind: 'haul', tx: n.x, tz: n.z, station: n.id, ware: 'rawscrap', amount: Math.round(stueck), home: 'schrott' });
+  if (g) { npc.x = g.x * 0.96; npc.z = g.z * 0.96; }
+  state.npcs.push(npc);
+}
+
 /** Liegt genug Baumaterial für ein weiteres Modul bereit? */
 export const ausbauBereit = (state: GameState, key: string): boolean => Object.entries(AUSBAU).every(([id, menge]) => (state.markets[key]?.[id]?.stock ?? 0) >= menge * 0.98);
 
@@ -448,10 +496,15 @@ function found(state: GameState): void {
       }
       return v;
     };
-    const w = foundable().filter((x) => !made.has(x)).sort((a, b) => score(b) - score(a) || a.localeCompare(b))[0];
+    // Rohstoffe sind schwer und billig: Verarbeitet wird, wo sie liegen, höchstens einen Sektor weiter
+    const roh = (x: string) => WARES[x].inputs.filter((i) => WARES[i.ware].mined).map((i) => i.ware);
+    const hat = (s: { fields: { ware: string }[] }, x: string) => s.fields.some((q) => q.ware === x);
+    const geht = (x: string) => secs.some((s) => roh(x).every((y) => hat(s, y) || s.links.some((l) => hat(sector(l), y))) && (!roh(x).length || roh(x).some((y) => hat(s, y))));
+    const w = foundable().filter((x) => !made.has(x) && geht(x)).sort((a, b) => score(b) - score(a) || a.localeCompare(b))[0];
     if (!w) continue;
-    // Sektor: der mit dem größten Bedarf an der Ware, sonst der mit den wenigsten NPC-Stationen
-    const sec = [...secs].sort((a, b) => Number(b.demand.includes(w)) - Number(a.demand.includes(w)) || a.npcStations.length - b.npcStations.length || a.id.localeCompare(b.id))[0];
+    // Sektor: der mit den meisten eigenen Rohstoffen dafür, dann der mit dem größten Bedarf an der Ware, sonst der mit den wenigsten NPC-Stationen
+    const liegt = (s: (typeof secs)[number]) => roh(w).filter((y) => hat(s, y)).length;
+    const sec = [...secs].sort((a, b) => liegt(b) - liegt(a) || Number(b.demand.includes(w)) - Number(a.demand.includes(w)) || a.npcStations.length - b.npcStations.length || a.id.localeCompare(b.id))[0];
     const spot = freeSpot(state, sec.id);
     if (!spot) continue;
     const buys = [...new Set([...WARES[w].inputs.map((i) => i.ware), 'energycells', ...Object.keys(AUSBAU).filter((x) => x !== w)])];

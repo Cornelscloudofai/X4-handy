@@ -94,6 +94,7 @@ import { auftragSchiffe, danach, hinschickenModal, reparaturKnopf, reparaturModa
 import { ladeText, sonder } from '../engine/einsatz';
 import { antriebStand, flugText } from '../engine/flug';
 import { geschaefteTeil, herkunftTeil, kettenTeil, planKarte, planKnopf, shipSatz } from './planTeile';
+import { feldHinweis, felderTeil, schwerpunktTeil, schwerpunktZeile } from './schwerpunkt';
 import { forschungTeil, herstellerVon, luckenTeil, umsatzText } from './computer';
 import { flugplanStil, pausenGrund, planSchiffe, wartet } from './flugplan';
 import { isDelivery } from '../engine/contracts';
@@ -598,7 +599,7 @@ function sectorGeneral(state: GameState, id: string): string {
     ? `<div class="sec-license own">${icon('check', 18)}<span><b>Baulizenz vorhanden</b><small>Du darfst hier Stationen errichten.</small></span></div>`
     : `<div class="sec-license"><span><b>Baulizenz ${fmtCr(s.licenseCost)}</b><small>Ruf ${s.repRequired} bei ${esc(FACTIONS[s.faction].short)} nötig · du hast <span class="${rep >= s.repRequired ? 'pos' : 'neg'}">${fmtNum(rep, 1)}</span></small></span>
       <button class="btn small ${canBuy ? 'amber' : 'disabled'}" ${act('license', { id })}>${icon('lock', 16)}${!reachable ? 'Nicht erreichbar' : rep < s.repRequired ? 'Ruf fehlt' : 'Kaufen'}</button></div>`;
-  return `<p class="sec-desc">${esc(s.description)}</p>
+  return `${schwerpunktZeile(state, id)}<p class="sec-desc">${esc(s.description)}</p>
     ${s.note ? `<q class="sec-log">${esc(s.note)}</q>` : ''}
     ${phen ? `<div class="gx-phen">${icon('target', 14)}${esc(phen)}</div>` : ''}
     <div class="kv sec-kv"><div><small>Sonne</small><b>${s.sunlight} %</b></div><div><small>Eigene Stationen</small><b>${stations}</b></div><div><small>Eigene Schiffe</small><b>${ships}</b></div><div><small>Ruf ${esc(FACTIONS[s.faction].short)}</small><b>${fmtNum(rep, 1)}</b></div></div>
@@ -665,7 +666,7 @@ function sectorEconomy(state: GameState, id: string): string {
   const fields = s.fields.filter((f) => !f.legacy);
   const intel = state.start && (owned || reachable || state.sectors.some((x) => SECTOR_MAP[x].links.includes(id)));
   return `<div class="section"><h3>Rohstofffelder</h3>${fields.length ? `<div class="sec-fields">${fields.map((f) => `<div class="sec-field">${wareIcon(f.ware, 20)}<span><b>${esc(WARES[f.ware].name)}</b><small>Ertrag ${pct(f.richness)} · ${f.r} km${state.start && !hasMineRight(state, id, f.ware === 'nividium' ? 'nividium' : 'base') ? ' · <em class="neg">kein Recht</em>' : ''}</small></span></div>`).join('')}</div>` : '<p class="small muted">Keine Rohstofffelder.</p>'}</div>
-    ${mineRightsBox(state, id)}
+    ${mineRightsBox(state, id)}${schwerpunktTeil(state, id)}
     <div class="section"><h3>Markt</h3><div class="pills">${s.demand.map((w) => `<span class="pill amber">${esc(WARES[w].name)} gefragt</span>`).join('')}${s.surplus.map((w) => `<span class="pill">${esc(WARES[w].name)} günstig</span>`).join('')}</div>
       <div class="card-actions" style="margin-top:8px"><button class="btn small" ${act('open-market', { id })}>${icon('market', 16)}Preise ansehen</button></div></div>
     ${intel ? `<div class="section"><h3>Marktdaten</h3><div class="quad-grid">${([0, 1, 2, 3] as const).map((q) => {
@@ -1038,7 +1039,7 @@ function hintFor(state: GameState, st: Station, wareId: string): string {
     const miners = state.ships.filter((s) => s.home === st.id && SHIP_MAP[s.cls].role === 'miner' && SHIP_MAP[s.cls].storage === w.storage).length;
     const field = sector(st.sector).fields.some((f) => f.ware === wareId);
     if (!storageCap(st)[w.storage]) return `Baue ein ${w.storage === 'Liquid' ? 'Flüssiglager' : 'Feststofflager'} für ${w.name}.`;
-    if (!field) return `Kein ${w.name}-Feld in diesem Sektor – kaufe über Händler zu.`;
+    if (!field) return feldHinweis(state, wareId, st.sector);
     return miners ? `${miners} Miner liefern. Mehr Miner erhöhen den Nachschub.` : `Kaufe einen ${w.storage === 'Liquid' ? 'Gas' : 'Mineral'}-Miner für diese Station.`;
   }
   const producer = state.stations.find((x) => x.id !== st.id && x.modules.some((m) => MODULE_MAP[m.def]?.ware === wareId));
@@ -1774,7 +1775,7 @@ function warePanel(state: GameState, id: string, p: Panel): string {
       <div><small>Ø-Preis</small><b>${fmtInt(w.price.avg)} Cr</b></div><div><small>Spanne</small><b style="font-size:15px">${fmtInt(w.price.min)} – ${fmtInt(w.price.max)}</b></div>
       <div><small>Volumen</small><b>${w.volume} m³</b></div><div><small>Lager</small><b style="font-size:15px">${esc(STORAGE_LABEL[w.storage])}</b></div>
     </div>${w.estimated ? '<p class="small muted">Preis geschätzt – nicht im Datensatz.</p>' : ''}</div>
-    ${herkunftTeil(state, id)}
+    ${felderTeil(state, id)}${herkunftTeil(state, id)}
     ${recipe}${module}
     ${producible(id) ? `<div class="section"><button class="btn outline-teal block" ${act('plan-from-ware', { ware: id })}>${icon('planner', 20)}Im Stationsplaner öffnen</button></div>` : ''}
     ${users.length ? `<div class="section"><h3>Wird verbraucht für</h3><div class="pills">${users.map((u) => `<button class="pill" ${act('open-ware', { id: u })}>${wareMark(u, 8)}${esc(WARES[u].name)}</button>`).join('')}</div></div>` : ''}

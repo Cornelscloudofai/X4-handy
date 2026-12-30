@@ -124,6 +124,8 @@ export interface NpcStationDef {
 
 export interface SectorDef {
   id: string;
+  /** Wofür der Sektor bekannt ist, in drei bis vier Wörtern */
+  schwerpunkt?: string;
   name: string;
   faction: FactionId;
   q: number;
@@ -631,6 +633,8 @@ export interface GameState {
   newsSeen?: number;
   /** Schürfrechte (neue Spiele): "sektor:base" bzw. "sektor:nividium" */
   mineRights?: string[];
+  /** Neue Rohstoffkarte (jeder Sektor mit eigenem Schwerpunkt): Sektoren, die in diesem Spielstand noch die alten Felder haben. Fehlt = überall alte Karte */
+  alteFelder?: string[];
   fieldUp?: Record<string, { level: number; work?: { level: number; until: number } }>;
   /** Rohstofffelder (neue Spiele): Füllstand 0–1 je Feld */
   fieldStock?: Record<string, number>;

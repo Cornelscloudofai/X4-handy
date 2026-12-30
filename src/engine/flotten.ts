@@ -13,6 +13,10 @@ import { kapsel } from './signale';
 import type { GameState } from './types';
 import { emit, hashStr, log } from './util';
 import { stationsPlus } from './kontakte';
+import { schrottFuhre } from './npcEconomy';
+
+/** Rohschrott, der nach einem Gefecht je zerstörtem Schiff beim Schmelzofen in Tkr landet */
+const SCHROTT_JE_SCHIFF = 25;
 
 export interface StreifenSchiff { cls: string; name: string; hp: number; /** aus deinen Teilen gebaut */ dein?: boolean }
 export interface Streife {
@@ -228,6 +232,7 @@ function verloren(state: GameState, s: Streife, x: StreifenSchiff, h: Hostile): 
   s.ships.splice(s.ships.indexOf(x), 1);
   emit({ type: 'boom', sector: s.sector, x: s.x, z: s.z, big: SHIP_MAP[x.cls].size !== 'S' });
   addWreck(state, s.sector, s.x + (zufall(state, 21) - 0.5) * 6, s.z + (zufall(state, 22) - 0.5) * 6, `${SHIP_MAP[x.cls].name} ${x.name}`, (SHIP_MAP[x.cls].materials.hullparts ?? 0) * 0.3);
+  schrottFuhre(state, s.sector, SCHROTT_JE_SCHIFF);
   if (state.flottenbuch) state.flottenbuch.verloren++; else state.flottenbuch = { verloren: 1, abgewehrt: 0 };
   kapsel(state, s.sector, s.x, s.z, x.name);
   const e = state.rumpfbuch?.find((b) => `Rumpf ${b.nr}` === x.name && b.fuer === s.fuer && !b.verloren);
@@ -243,6 +248,7 @@ function geschlagen(state: GameState, h: Hostile, s?: Streife): void {
   if (i >= 0) hs.list.splice(i, 1);
   emit({ type: 'boom', sector: h.sector, x: h.x, z: h.z, big: true });
   addWreck(state, h.sector, h.x, h.z, `${FOE_NAME[h.foe]} (Wracks)`, FOE_SCRAP * h.n);
+  schrottFuhre(state, h.sector, SCHROTT_JE_SCHIFF * h.n);
   (state.flottenbuch ??= { verloren: 0, abgewehrt: 0 }).abgewehrt++;
   if (h.raid?.dabei) danke(state, h);
   else if (nah(state, h.sector)) log(state, `${sektorKurz(h.sector)}: Die Streife hat ${FOE_NAME[h.foe]} abgewehrt${s && s.ships.length < Object.values(FLOTTE_SOLL[h.sector] ?? {}).reduce((a, b) => a + b, 0) ? `. Übrig: ${s.ships.length} Schiffe, die Werft baut nach` : ''}.`, 'info', false, { kind: 'sector', id: h.sector });

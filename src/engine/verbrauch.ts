@@ -62,11 +62,13 @@ function durchsatz(state: GameState, sec: string, ware: string): number {
   for (const n of NPC_STATIONS) { const eco = n.sector === sec ? state.npcEco?.[n.id] : undefined; if (eco) r += inputRate(eco, ware) + outputRate(eco, ware); }
   return r * STUNDE * 0.5;
 }
+/** Anteil am Umschlag der Nachbarsektoren, der hier durchgereicht wird: Ketten laufen über mehrere Sektoren, dafür braucht der Posten dazwischen Platz */
+const DURCHREISE = 0.4;
 
 /** Lagergröße einer Ware: passend zu dem, was dort verbraucht und umgeschlagen wird. Kleine Lager sind schnell voll – dann sinkt der Preis */
 export function lagerGroesse(state: GameState, key: string, ware: string): number {
   const v = WARES[ware].volume;
-  if (SECTOR_MAP[key]) return Math.round(Math.max(verbrauch(state, key, ware) * VORRAT_POSTEN + durchsatz(state, key, ware) * 4, 12_000 / v, 25));
+  if (SECTOR_MAP[key]) return Math.round(Math.max(verbrauch(state, key, ware) * VORRAT_POSTEN + (durchsatz(state, key, ware) + DURCHREISE * SECTOR_MAP[key].links.reduce((a, l) => a + durchsatz(state, l, ware), 0)) * 4, 12_000 / v, 25));
   return Math.round(Math.max(verbrauch(state, key, ware) * VORRAT_STATION, 4000 / v, 12));
 }
 
