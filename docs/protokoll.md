@@ -148,8 +148,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 ---
 
 ## 2026-12-31 – 66 Bilder von ChatGPT eingebaut
-**Was:** Fast alle Personen im Spiel haben jetzt ein Gesicht: Vesh, Nim, Dren, Tevka, Dravo und Ollo, 30 Leute auf den Stationen, die Besatzung im Schweren Gefecht und in der
-Stillen Fahrt, 13 Kommandanten und weitere Sprecher der Hegemonie. Sae hat drei neue Gesichtsausdrücke. In der Werft gibt es Szenenbilder für Tuatara, Tuatara-Miner und Jaguar.
+**Was:** Fast alle Personen im Spiel haben jetzt ein Gesicht: Vesh, Nim, Dren, Tevka, Dravo und Ollo, 29 Leute auf den Stationen, die Besatzung im Schweren Gefecht und in der
+Stillen Fahrt, 14 Kommandanten und weitere Sprecher der Hegemonie. Sae hat drei neue Gesichtsausdrücke. In der Werft gibt es Szenenbilder für Tuatara, Tuatara-Miner und Jaguar.
 
 **Warum:** Der Nutzer lässt ChatGPT die Aufträge aus `OFFENE-BILDER.md` malen und wollte die fertigen Bilder im Spiel sehen.
 
