@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PERSONEN } from '../src/data/personen';
 import { NAMES } from '../src/minigames/duelCrew';
 import { CHIEFS4 } from '../src/minigames/stille/kommandanten';
+// @ts-expect-error – Node-Typen sind im Projekt nicht eingebunden (läuft nur unter vitest/Node)
 import { readFileSync, readdirSync } from 'node:fs';
 import { HOCH, faceUrl, slug } from '../src/render/portraits';
 // @ts-expect-error reine Datenliste ohne Typen
@@ -32,7 +33,11 @@ describe('Bildaufträge', () => {
   });
   it('hohe Porträts stehen in HOCH, damit der Ausschnitt im Funk stimmt', () => {
     // Breite und Höhe stehen am Anfang jeder WebP-Datei („VP8 “: ab Stelle 26 und 28)
-    const hoch = readdirSync('src/assets/crew').filter((n) => n.endsWith('.webp')).filter((n) => { const b = readFileSync(`src/assets/crew/${n}`), x = b.toString('latin1', 12, 16) === 'VP8X' ? 24 : 26, w = x === 24 ? b.readUIntLE(24, 3) + 1 : b.readUInt16LE(26) & 0x3fff, h = x === 24 ? b.readUIntLE(27, 3) + 1 : b.readUInt16LE(28) & 0x3fff; return h > w * 1.2; }).map((n) => n.slice(0, -5));
+    const masse = (n: string) => {
+      const b = readFileSync(`src/assets/crew/${n}`), gross = b.toString('latin1', 12, 16) === 'VP8X';
+      return gross ? [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1] : [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+    };
+    const hoch = (readdirSync('src/assets/crew') as string[]).filter((n) => n.endsWith('.webp')).filter((n) => { const [w, h] = masse(n); return h > w * 1.2; }).map((n) => n.slice(0, -5));
     expect(hoch.sort()).toEqual([...HOCH].sort());
   });
 });
