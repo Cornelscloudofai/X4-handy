@@ -129,6 +129,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    schaffen und was gebraucht wird, dann die Hallen verteilen (Dezember 2026).
 0aw. **Lange Ketten brauchen Umschlagplätze.** Werden Rohstoffe und Fabriken auf Sektoren verteilt, muss die Ware unterwegs irgendwo liegen dürfen. Ein Lager, das nur den eigenen Verbrauch kennt,
    bestellt nicht, was der übernächste Sektor braucht: Die Quelle ist voll, das Ziel leer. Also beim Lager den Umschlag der Nachbarn mitrechnen und genug Transport bereitstellen (Dezember 2026).
+0ax. **Fürs 3D-Modell reicht ein gutes Bild von oben.** Aussehen und Wiedererkennen kommen von den Plattenumrissen und der Bemalung aus dem Bild; die Höhen dürfen frei erfunden sein. Zuerst eine
+   schnelle Vorschau aus vier Richtungen ansehen, dann erst Einzelheiten bauen (Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -146,6 +148,25 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-31 – Probe: Mamba als echtes 3D-Modell
+**Was:** Aus unserem Bild der Mamba (Draufsicht) ist ein 3D-Modell geworden, das man von allen Seiten ansehen kann. Dazu vier Bilder, eine kurze Kamerafahrt und eine Seite, auf der man
+das Schiff mit dem Finger dreht. Am Spiel selbst hat sich nichts geändert.
+
+**Warum:** Frage des Nutzers, ob aus den 2D-Schiffen 3D-Modelle werden können: für mehr Tiefe, für Videos und als Vorlage für neue Bilder mit anderen Blickwinkeln.
+
+**Weg**
+- Blender läuft als Python-Paket (`bpy`) ohne Fenster in der Cloud. Das Modell steht als Programm in `scripts/modelle/` (Anleitung dort in `LIESMICH.md`).
+- **Umrisse vom Bild, Höhen erfunden:** Rund 25 Platten der linken Hälfte sind am Bild abgelesen und gespiegelt. Rumpfquerschnitte, Unterseite, Düsen und die Höhe der Flügelklingen sind ergänzt.
+- **Bemalung aus dem Bild:** Flächen, die nach oben oder unten zeigen, bekommen unser Bild. Steile Flächen und Kanten bekommen berechneten Lack und blankes Metall. Auf dem dunklen Gerüst
+  werden aufgemalte Platten ausgeblendet, sonst sieht man sie unter den echten Platten doppelt.
+- Verworfen: große Klingen aus lauter Dreiecken (sah aus wie Fachwerk), hartes blaues Gegenlicht (machte halbe Flügel weiß), die Farbumsetzung „AgX“ (Leuchten wurde lachsrosa;
+  „Khronos PBR Neutral“ behält das Orange).
+- `grafik-vorrat/modelle/mamba.glb`: fertige 3D-Datei (18.800 Flächen, Bilder mit 4096 Punkten, 10 MB), lässt sich auch in three.js laden.
+- Eigene Ideen: Seite zum Drehen; Vorlage `mamba-3d.png` für das offene Werftbild, damit ChatGPT Form und Blickwinkel nicht raten muss.
+
+**Offen:** Entscheidung des Nutzers, ob weitere Schiffe folgen. Bei ganz nahen Aufnahmen sieht man die Grenze der 1024er-Vorlage.
+**Gelernt:** Erkenntnis 0ax.
 
 ## 2026-12-31 – 66 Bilder von ChatGPT eingebaut
 **Was:** Fast alle Personen im Spiel haben jetzt ein Gesicht: Vesh, Nim, Dren, Tevka, Dravo und Ollo, 29 Leute auf den Stationen, die Besatzung im Schweren Gefecht und in der

@@ -1,0 +1,222 @@
+"""Bausteine, um aus einem Schiffsbild (Draufsicht, 1024 px) ein 3D-Modell in Blender zu bauen.
+
+Alle Maße sind Bildpunkte: x und y wie im Bild, z ist die Höhe über der Schiffsmitte. 100 Bildpunkte = 1 Blender-Einheit,
+der Bug zeigt nach +Y. Jedes Teil bekommt eine Art (rot, dunkel, glut); die Bemalung kommt aus dem Bild (Flächen, die nach
+oben oder unten zeigen) oder ist berechnetes Metall (steile Flächen, Kanten).
+"""
+import math
+import bpy
+import bmesh
+import numpy as np
+from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
+
+MITTE = 512
+ROT, DUNKEL, GLUT = 1.0, 0.0, 2.0
+TEILE = []
+
+
+def welt(x, y, z):
+    return Vector(((x - MITTE) / 100, (MITTE - y) / 100, z / 100))
+
+
+def _flaeche_ccw(poly):
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(poly, poly[1:] + poly[:1])) / 2
+
+
+def ebene(poly, zf):
+    """Beste Ebene durch die Höhen zf(x, y) der Eckpunkte: gibt z(x, y) zurück."""
+    p = np.array([[x, y, 1] for x, y in poly], float)
+    z = np.array([zf(x, y) for x, y in poly], float)
+    a, b, c = np.linalg.lstsq(p, z, rcond=None)[0]
+    return lambda x, y: a * x + b * y + c
+
+
+def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False):
+    """Legt das Teil an, spiegelt es bei Bedarf und bricht die Kanten (Fase mit eigenem Kantenmetall)."""
+    for sp in ((False, True) if spiegeln else (False,)):
+        vs = [(2 * MITTE - x if sp else x, y, z) for x, y, z in verts]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata([welt(*v) for v in vs], [], [tuple(f) for f in faces])
+        me.validate()
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+        bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.2), verts=bm.verts, edges=bm.edges)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if felder:  # große Flächen: Rand stehen lassen, Fuge, erhabenes Feld in der Mitte
+            rand, fuge, tief = (v / 100 for v in felder)
+            bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(16), verts=bm.verts, edges=bm.edges)
+            gross = [f for f in bm.faces if f.calc_area() > 0.05]
+            for dick, h in ((rand, 0.0), (fuge, -tief), (fuge, tief * 1.3)):
+                bmesh.ops.inset_individual(bm, faces=gross, thickness=dick, depth=h, use_even_offset=True)
+        bm.to_mesh(me)
+        bm.free()
+        ob = bpy.data.objects.new(name + ('_r' if sp else ''), me)
+        bpy.context.scene.collection.objects.link(ob)
+        if fase:
+            m = ob.modifiers.new('fase', 'BEVEL')
+            m.width, m.segments, m.limit_method, m.angle_limit = fase / 100, 2, 'ANGLE', math.radians(28)
+            m.material, m.use_clamp_overlap = 1, True
+        ob['art'], ob['proj'], ob['glatt'] = art, proj, glatt
+        ob['seite'], ob['duenn'] = seite or 0.0, duenn
+        TEILE.append(ob)
+
+
+def _einzug(poly, n):
+    """Umriss um n Punkte nach innen rücken (Gehrung, bei spitzen Ecken begrenzt)."""
+    s = 1 if _flaeche_ccw(poly) > 0 else -1
+    out = []
+    for i, p in enumerate(poly):
+        a, b = np.subtract(p, poly[i - 1]).astype(float), np.subtract(poly[(i + 1) % len(poly)], p).astype(float)
+        a /= np.linalg.norm(a) or 1
+        b /= np.linalg.norm(b) or 1
+        na, nb = np.array([-a[1], a[0]]) * s, np.array([-b[1], b[0]]) * s
+        m = na + nb
+        k = min(1 / max(1 + float(na @ nb), 0.35), 1.6)
+        out.append((p[0] + m[0] * k * n, p[1] + m[1] * k * n))
+    return out
+
+
+def platte(name, poly, zf, hoch=6, dicke=7, art=ROT, fase=1.3, kipp=None, schraeg=2.0, unten=False, spiegeln=True, **kw):
+    """Ebene Panzerplatte über dem Umriss. kipp=(je Punkt in x, je Punkt in y) neigt sie zusätzlich."""
+    e = ebene(poly, zf)
+    cx, cy = np.mean(poly, axis=0)
+    kx, ky = kipp or (0, 0)
+    r = -1 if unten else 1
+    top = [(x, y, e(x, y) + r * (hoch + kx * (x - cx) + ky * (y - cy))) for x, y in poly]
+    innen = _einzug(poly, schraeg)
+    bot = [(x, y, e(x, y) + r * (hoch - dicke + kx * (x - cx) + ky * (y - cy))) for x, y in innen]
+    n = len(poly)
+    faces = [list(range(n)), list(range(2 * n - 1, n - 1, -1))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+    _objekt(name, top + bot, faces, art, fase, spiegeln, duenn=True, **kw)
+
+
+def dach(name, rand, grat, zrand, auf, ab, art=ROT, fase=1.2, spiegeln=True, **kw):
+    """Klinge oder Schuppe: Umriss auf Höhe zrand(x, y), oben ein Grat (x, y, Höhe), unten derselbe Grat mit -ab.
+
+    auf/ab sind Faktoren für die Höhe des Grats nach oben und unten (ab=None: glatte Unterseite).
+    """
+    pts = [tuple(p) for p in rand]
+    idx = {p: i for i, p in enumerate(pts)}
+    kanten = [(i, (i + 1) % len(rand)) for i in range(len(rand))]
+    h = {i: 0.0 for i in range(len(rand))}
+    vor = None
+    for x, y, g in grat:
+        i = idx.get((x, y))
+        if i is None:
+            i = idx[(x, y)] = len(pts)
+            pts.append((x, y))
+        h[i] = g
+        if vor is not None and vor != i:
+            kanten.append((vor, i))
+        vor = i
+    co, _, tri, orig, _, _ = delaunay_2d_cdt([Vector(p) for p in pts], kanten, [list(range(len(rand)))], 1, 1e-5)
+    n = len(co)
+    hh = [h[o[0]] if o else 0.0 for o in orig]
+    rim = {i for i in range(n) if orig[i] and orig[i][0] < len(rand) and hh[i] == 0}
+    oben = [(c.x, c.y, zrand(c.x, c.y) + hh[i] * auf) for i, c in enumerate(co)]
+    unten = [(c.x, c.y, zrand(c.x, c.y) - hh[i] * (ab or 0)) for i, c in enumerate(co)]
+    m = {i: (i if i in rim else n + i) for i in range(n)}
+    _objekt(name, oben + unten, [list(t) for t in tri] + [[m[i] for i in reversed(t)] for t in tri], art, fase, spiegeln, **kw)
+
+
+def kissen(name, poly, zm, halb, rand=10, art=DUNKEL, fase=1.5, spiegeln=True, **kw):
+    """Flacher Körper: Umriss in der Mitte zm(x, y), oben und unten um halb(x, y) abgesetzt und eingerückt."""
+    innen = _einzug(poly, rand)
+    n = len(poly)
+    v = [(x, y, zm(x, y) + halb(x, y) * 0.25) for x, y in poly] + [(x, y, zm(x, y) - halb(x, y) * 0.25) for x, y in poly]
+    v += [(x, y, zm(x, y) + halb(x, y)) for x, y in innen] + [(x, y, zm(x, y) - halb(x, y)) for x, y in innen]
+    f = [list(range(2 * n, 3 * n)), list(range(4 * n - 1, 3 * n - 1, -1))]
+    for i in range(n):
+        j = (i + 1) % n
+        f += [[i, j, 2 * n + j, 2 * n + i], [i, n + i, n + j, j], [n + i, 3 * n + i, 3 * n + j, n + j]]
+    _objekt(name, v, f, art, fase, spiegeln, **kw)
+
+
+def schlauch(name, ringe, art=DUNKEL, fase=1.2, spiegeln=True, deckel=(True, True), **kw):
+    """Körper aus Querschnitten (jeder Ring gleich viele Punkte (x, y, z))."""
+    n = len(ringe[0])
+    v = [p for r in ringe for p in r]
+    f = [[k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i] for k in range(len(ringe) - 1) for i in range(n)]
+    if deckel[0]:
+        f.append(list(range(n)))
+    if deckel[1]:
+        f.append(list(range((len(ringe) - 1) * n, len(ringe) * n)))
+    _objekt(name, v, f, art, fase, spiegeln, **kw)
+
+
+def achteck(cx, y, cz, hw, hh, flach=0.46, y_oben=None):
+    """Achteckiger Ring quer zum Schiff; y_oben verschiebt die Oberkante (schräger Schnitt)."""
+    p = [(-hw * flach, hh), (hw * flach, hh), (hw, hh * flach), (hw, -hh * flach), (hw * flach, -hh), (-hw * flach, -hh), (-hw, -hh * flach), (-hw, hh * flach)]
+    yo = y if y_oben is None else y_oben
+    return [(cx + a, y + (yo - y) * (b / hh + 1) / 2, cz + b) for a, b in p]
+
+
+def drehteil(name, a, b, profil, seiten=20, art=DUNKEL, fase=0, **kw):
+    """Rundes Teil auf der Achse a→b, profil = [(Anteil 0–1, Radius)]."""
+    A, B = np.array(a, float), np.array(b, float)
+    d = (B - A) / np.linalg.norm(B - A)
+    u = np.cross(d, [0, 0, 1.0])
+    u /= np.linalg.norm(u)
+    w = np.cross(u, d)
+    ringe = [[tuple(A + (B - A) * t + r * (math.cos(q) * u + math.sin(q) * w)) for q in np.linspace(0, 2 * math.pi, seiten, endpoint=False)] for t, r in profil]
+    schlauch(name, ringe, art=art, fase=fase, glatt=True, **kw)
+
+
+def feder(name, a, b, r, dick, windungen, art=DUNKEL, **kw):
+    """Schraubenfeder von a nach b."""
+    A, B = np.array(a, float), np.array(b, float)
+    d = (B - A) / np.linalg.norm(B - A)
+    u = np.cross(d, [0, 0, 1.0])
+    u /= np.linalg.norm(u)
+    w = np.cross(u, d)
+    ringe, n = [], windungen * 16
+    for i in range(n + 1):
+        q = 2 * math.pi * i / 16
+        rad = math.cos(q) * u + math.sin(q) * w
+        c = A + (B - A) * i / n + rad * r
+        ringe.append([tuple(c + dick * (math.cos(s) * rad + math.sin(s) * d)) for s in np.linspace(0, 2 * math.pi, 8, endpoint=False)])
+    schlauch(name, ringe, art=art, fase=0, glatt=True, **kw)
+
+
+def fertig(name):
+    """Alle Teile ausrechnen, Bildlage und Art an die Flächen schreiben und zu einem Schiff verbinden."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new('bild')
+    fa, fp = bm.faces.layers.float.new('art'), bm.faces.layers.float.new('proj')
+    zahl = 0
+    for ob in TEILE:
+        me = ob.evaluated_get(dg).to_mesh()
+        me.transform(ob.matrix_world)
+        n0 = len(bm.faces)
+        bm.from_mesh(me)
+        bm.faces.ensure_lookup_table()
+        for f in bm.faces[n0:]:
+            nz, kante = f.normal.z, f.material_index == 1
+            f.material_index = 1 if kante else 0
+            f[fa] = ob['art']
+            steil = abs(nz) < 0.42
+            f[fp] = 0.0 if (steil and not ob['seite']) or not ob['proj'] else 1.0
+            if ob['duenn'] and abs(nz) < 0.5:
+                f[fp] = -1.0  # Schmalseite einer Platte: rohes, dunkles Metall statt Lack
+            f.smooth = bool(ob['glatt'])
+            for l in f.loops:
+                x, y, z = l.vert.co.x * 100 + MITTE, MITTE - l.vert.co.y * 100, l.vert.co.z * 100
+                if steil and ob['seite']:  # Seitenwand: statt nach außen läuft das Bild mit der Höhe weiter
+                    s = -1 if x < MITTE else 1
+                    x = MITTE + s * (ob['seite'] + z * 0.7)
+                l[uv].uv = (x / 1024, 1 - y / 1024)
+        zahl += len(bm.faces) - n0
+        ob.evaluated_get(dg).to_mesh_clear()
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for ob in TEILE:
+        bpy.data.objects.remove(ob)
+    TEILE.clear()
+    schiff = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(schiff)
+    print(f'{name}: {zahl} Flächen, {len(me.vertices)} Punkte')
+    return schiff

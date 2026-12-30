@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Mamba in 3D</title>
+<meta name="claude:search" content="Drehbares 3D-Modell der Mamba, eines rostroten Split-Jägers aus dem Weltraumspiel X4 Sektorbau. Man dreht das Schiff mit dem Finger, zoomt heran, springt zu festen Ansichten, zündet das Triebwerk und verschiebt die Sonne. Darunter ein kurzer Film und vier fertige Bilder. Auch bekannt als 3D-Schiffsschau oder Modellbetrachter.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Chakra+Petch:wght@600&display=swap">
+<style>
+:root{color-scheme:dark;--grund:#04090d;--tafel:#0a1a20;--ink:#e9f1f0;--leise:#9db4b6;--glut:#ff6a2a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--grund);color:var(--ink);font:17px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Chakra Petch",Barlow,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,9vw,52px)}
+h2{font-size:clamp(24px,6vw,34px);margin-bottom:14px}
+#buehne{position:relative;height:min(74%,820px);min-height:420px;background:#050d12;overflow:hidden}
+#buehne canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:none;cursor:grab;outline:none}
+#kopf{position:absolute;left:max(16px,4vw);top:16px;pointer-events:none;text-shadow:0 1px 12px #000}
+#kopf p{margin:6px 0 0;color:#d2e0e0}
+#laden{position:absolute;inset:auto max(16px,4vw) 22px;pointer-events:none}
+#laden i{display:block;height:4px;background:#12313a;margin-top:8px}
+#laden i b{display:block;height:100%;width:0;background:var(--glut)}
+#pult{display:grid;gap:14px;padding:16px max(16px,4vw) 20px;background:var(--tafel)}
+#pult>div{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 16px Barlow,system-ui,sans-serif;color:var(--ink);background:#12313a;border:0;min-height:46px;padding:0 16px;flex:1 1 auto;cursor:pointer}
+button[aria-pressed=true]{background:var(--glut);color:#1a0800}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+label{display:flex;align-items:center;gap:14px;flex:1 1 220px;min-height:46px;color:var(--leise)}
+input[type=range]{flex:1;accent-color:var(--glut);height:46px}
+section{padding:36px max(16px,4vw);max-width:1240px;margin:auto}
+video,img{display:block;width:100%;height:auto;background:#000}
+.bilder{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+figure{margin:0}figcaption{padding-top:8px;color:var(--leise)}
+</style>
+</head>
+<body>
+<div id="buehne">
+  <div id="kopf"><h1>Mamba</h1><p>Mit dem Finger drehen, mit zwei Fingern heranholen.</p></div>
+  <div id="laden"><span id="stand">Modell wird geladen …</span><i><b></b></i></div>
+</div>
+<div id="pult">
+  <div id="ansichten"></div>
+  <div><button id="schub" aria-pressed="true">Triebwerk</button><button id="dreh" aria-pressed="true">Von selbst drehen</button>
+    <label for="sonne">Sonne <input id="sonne" type="range" min="-180" max="180" value="35"></label></div>
+</div>
+<section>
+  <h2>Kamerafahrt</h2>
+  <video src="mamba-film.mp4" poster="mamba-film.webp" controls playsinline muted loop preload="metadata"></video>
+</section>
+<section>
+  <h2>Vier Ansichten</h2>
+  <div class="bilder">
+    <figure><img src="mamba-vorn.webp" alt="Mamba schräg von vorn vor der Werft in Zhin" loading="lazy"><figcaption>Von vorn, vor unserem Hintergrund von Zhin</figcaption></figure>
+    <figure><img src="mamba-hinten.webp" alt="Mamba schräg von hinten mit glühenden Düsen" loading="lazy"><figcaption>Von hinten, mit den beiden Triebwerken</figcaption></figure>
+    <figure><img src="mamba-seite.webp" alt="Mamba genau von der Seite" loading="lazy"><figcaption>Von der Seite</figcaption></figure>
+    <figure><img src="mamba-unten.webp" alt="Mamba schräg von unten" loading="lazy"><figcaption>Von unten</figcaption></figure>
+  </div>
+</section>
+<script type="module" src="schau.js"></script>
+</body>
+</html>

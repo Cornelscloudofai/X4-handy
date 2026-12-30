@@ -8,7 +8,10 @@ const p = (datei, wer, volk, aussehen, ort, licht, mehr = {}) => ({ art: 'portra
 const b = (datei, wer, ziel, vorlage, prompt, mehr = {}) => ({ art: 'bild', datei, wer, ziel, vorlage, prompt, ...mehr });
 const hoch = { hoch: true };
 const sae = (datei, stimmung, ausdruck) => p(datei, `Sae Zhin, ${stimmung}`, 'split', '@sae-zhin', 'Werfthalle mit Gerüsten und Kränen', 'warmes bernsteinfarbenes Licht', { ziel: 'story', hoch: true, ausdruck });
-const schiff = (cls, name, sprite, prompt) => b(cls, `${name} (Bild in der Werft)`, 'schiffe', `src/assets/sprites/${sprite}.webp`, prompt);
+// Schiffe, von denen es ein 3D-Modell gibt (scripts/modelle): Die gerenderte Schrägansicht gibt Blickwinkel und Form vor.
+const DREI_D = { mamba: 'bild-auftraege/stilvorlagen/mamba-3d.png' };
+const schiff = (cls, name, sprite, prompt) => b(cls, `${name} (Bild in der Werft)`, 'schiffe', `src/assets/sprites/${sprite}.webp` + (DREI_D[cls] ? ` (Farben und Einzelheiten) und ${DREI_D[cls]} (Blickwinkel, Schräglage und Form)` : ''),
+  DREI_D[cls] ? prompt.replace('genau das Schiff aus der Vorlage', 'genau das Schiff aus den beiden Vorlagen').replace('nur jetzt schräg von vorn gesehen', `Blickwinkel und Schräglage wie in ${DREI_D[cls].split('/').pop()}, nur viel feiner und echter gemalt`) : prompt);
 
 export const STUFEN = [
   { titel: 'Hauptfiguren', warum: 'Sie reden am häufigsten mit dir. Hier lohnt sich jedes Bild sofort.', bilder: [

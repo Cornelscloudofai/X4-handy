@@ -173,10 +173,10 @@ Große Bilder für Werft, Menü und Entern. Bei den Schiffen muss das Schiffsbil
 ### OFFEN: Mamba (Bild in der Werft)
 
 - **Dateiname:** `mamba.png`
-- **Vorlage:** `src/assets/sprites/split-jaeger-s-ki.webp`
+- **Vorlage:** src/assets/sprites/split-jaeger-s-ki.webp (Farben und Einzelheiten) und bild-auftraege/stilvorlagen/mamba-3d.png (Blickwinkel, Schräglage und Form)
 
 ```text
-Kleiner Jäger der Split, genau das Schiff aus der Vorlage: gleiche Form, gleiche Farben, gleiche Bauteile, nur jetzt schräg von vorn gesehen. Er kippt über eine Tragfläche zum Angriff ab, Leuchtspuren jagen nach vorn. Dahinter ein Trümmerfeld im Gegenlicht. Filmische Weltraumszene, realistisch gemalt, kräftiges Licht, viel Tiefe, das Schiff ist groß im Bild und vollständig zu sehen, kein Text, Querformat 16:9 (mindestens 1672 × 941).
+Kleiner Jäger der Split, genau das Schiff aus den beiden Vorlagen: gleiche Form, gleiche Farben, gleiche Bauteile, Blickwinkel und Schräglage wie in mamba-3d.png, nur viel feiner und echter gemalt. Er kippt über eine Tragfläche zum Angriff ab, Leuchtspuren jagen nach vorn. Dahinter ein Trümmerfeld im Gegenlicht. Filmische Weltraumszene, realistisch gemalt, kräftiges Licht, viel Tiefe, das Schiff ist groß im Bild und vollständig zu sehen, kein Text, Querformat 16:9 (mindestens 1672 × 941).
 ```
 
 ### OFFEN: Asp (Bild in der Werft)

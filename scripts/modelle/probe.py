@@ -1,0 +1,28 @@
+"""Schnelle Vorschau: python probe.py <schiff> <ordner mit Vorlage> <ausgabeordner> [ansicht,…] [breite] [proben]"""
+import importlib
+import os
+import sys
+import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy  # noqa: E402
+import bau, haut, szene  # noqa: E402,E401
+
+ANSICHT = dict(oben=((0, -0.01, 24), (0, 0, 0), 47), vorn=((-7.5, 13.5, 5.2), (-0.42, -0.08, 0), 55), seite=((-19, 1.5, 1.6), (0, 0, 0), 55), hinten=((8.5, -13, 5.5), (0.3, -0.2, -0.1), 54),
+               unten=((-8, 9.5, -9.5), (0, 0.1, 0), 47), front=((0, 19, 1.0), (0, 0, -0.2), 55), nah=((-4.2, 8.2, 2.6), (-0.3, 1.6, 0.1), 50))
+schiff, vorlage, aus = sys.argv[1:4]
+welche = sys.argv[4].split(',') if len(sys.argv) > 4 else list(ANSICHT)
+breite, proben = int(sys.argv[5]) if len(sys.argv) > 5 else 800, int(sys.argv[6]) if len(sys.argv) > 6 else 16
+szene.leer()
+importlib.import_module(schiff).modell()
+ob = bau.fertig(schiff)
+for m in haut.werkstoffe(vorlage):
+    ob.data.materials.append(m)
+szene.buehne(breite, int(breite * 0.625), proben, durchsichtig=os.environ.get('HIMMEL') == '0')
+szene.lichter()
+if os.environ.get('HIMMEL', '1') == '1':
+    szene.himmel()
+for a in welche:
+    t = time.time()
+    szene.kamera(*ANSICHT[a])
+    szene.rendern(f'{aus}/{schiff}-{a}.png')
+    print(a, f'{time.time() - t:.0f} s')
