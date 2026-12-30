@@ -2,6 +2,7 @@
 // Hintergrundverkehr belebt die Sektoren.
 import { NPC_MAP, SECTOR_MAP, gatesOf, sector } from '../data/sectors';
 import { MODULE_MAP } from '../data/modules';
+import { ladeZeit } from '../data/ships';
 import { WARES, inputsPerHour } from '../data/wares';
 import { BUILD_TOLERANCE, buildMissing, spendable, addWare, applyMarketTrade, buildRoom, hasDockFor, marketPrice, marketRoom, pendingNeeds, receiveWare, roomAt, stationWares, tradeRule, buyableStock } from './economy';
 import { contractDeliver } from './contracts';
@@ -51,7 +52,6 @@ export function npcSink(state: GameState, sec: string, id: string): { key: strin
   return best;
 }
 const NPC_SPEED = 2.0;
-const DOCK = 40;
 
 function spawnPoint(state: GameState, sectorId: string): { x: number; z: number } {
   const gates = gatesOf(sectorId);
@@ -300,7 +300,7 @@ export function stepNpcs(state: GameState, dt: number): void {
             state.totals.delivered += used;
           }
           gone.add(n.id);
-        } else { n.phase = 'docked'; n.timer = DOCK; }
+        } else { n.phase = 'docked'; n.timer = 15 + ladeZeit(n.amount * WARES[n.ware].volume); }
       }
     } else if (n.phase === 'docked') {
       n.timer -= dt;

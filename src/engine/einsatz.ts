@@ -1,10 +1,10 @@
 // Was ein Schiff gerade außer der Reihe tut (Sonderauftrag) und welche Schiffe sich um einen Lieferauftrag kümmern.
 // Nur Auskunft für die Anzeigen, hier ändert sich nichts am Spiel.
 import { marketInfo, sektorKurz } from '../data/sectors';
-import { DOCK_TIME, SHIP_MAP } from '../data/ships';
+import { SHIP_MAP, amDock } from '../data/ships';
 import { WARES } from '../data/wares';
 import { hullOf } from './battle';
-import { openContractAt } from './fleet';
+import { ladeStand, openContractAt } from './fleet';
 import { foeName, hostileState } from './hostiles';
 import { endpointName, endpointPlace, marketKey, pathLength, travelDistance } from './logistics';
 import { dauerFuer, inWerft, repOrtName } from './reparatur';
@@ -28,11 +28,14 @@ const tempo = (s: Ship): number => SHIP_MAP[s.cls].speed;
 /** Restliche Flugzeit auf dem laufenden Weg (s) */
 export const restFlug = (s: Ship): number => pathLength(s, s.path) / tempo(s);
 
-/** Wann eine Fahrt am Ziel ist, vom Einkauf bis zum Abladen (s) */
+/** Wann eine Fahrt am Ziel ankommt, das Laden unterwegs mitgerechnet (s) */
 export function ankunft(state: GameState, s: Ship, j: TradeJob = s.job!): number {
-  const dock = DOCK_TIME[SHIP_MAP[s.cls].size], a = endpointPlace(state, j.from), b = endpointPlace(state, j.to);
-  return restFlug(s) + (j.stage === 'pickup' && a && b ? dock + travelDistance(a, b) / tempo(s) : 0);
+  const a = endpointPlace(state, j.from), b = endpointPlace(state, j.to), amLiegen = s.phase === 'docking' ? s.timer : 0;
+  if (j.stage !== 'pickup' || !a || !b) return restFlug(s) + amLiegen;
+  return restFlug(s) + (amLiegen || amDock(SHIP_MAP[s.cls], j.amount * WARES[j.ware].volume)) + travelDistance(a, b) / tempo(s);
 }
+/** „lädt 540 Hüllenteile“ bzw. „entlädt …“, solange das Schiff am Dock Ware bewegt */
+export const ladeText = (s: Ship): string | null => (ladeStand(s) == null ? null : `${s.lade!.rein ? 'lädt' : 'entlädt'} ${Math.round(s.lade!.n).toLocaleString('de-DE')} ${WARES[s.lade!.ware].name}`);
 
 const fracht = (s: Ship, j: TradeJob): string => `${Math.round(s.cargo?.ware === j.ware ? s.cargo.amount : j.amount).toLocaleString('de-DE')} ${WARES[j.ware].name}`;
 
@@ -51,6 +54,9 @@ export function sonder(state: GameState, s: Ship): Sonder | null {
   if (a?.key) return { art: 'besuch', text: `Fliegt zu einem Besuch (${marketInfo(a.key).name})`, rest: restFlug(s), was: 'da', abbruch: true };
   if (s.repair && s.home) return { art: 'reparatur', text: `Lässt sich an der Heimatstation reparieren, Hülle ${Math.round(hullOf(s) * 100)} %`, rest: s.path.length ? restFlug(s) : dauerFuer(s), was: s.path.length ? 'da' : 'fertig' };
   if (j?.explore) return { art: 'besuch', text: `Fliegt zu einem Besuch (${endpointName(state, j.to)})`, rest: restFlug(s), was: 'da', abbruch: true };
+  // Am Dock: Der Spieler soll sehen, dass gerade Kisten bewegt werden und wie lange noch
+  const dock = j && ladeText(s);
+  if (dock && j.contract != null) return { art: 'auftrag', text: `Lieferauftrag: ${dock} (${endpointName(state, s.lade!.rein ? j.from : j.to)})`, rest: s.timer, was: 'fertig', auftrag: j.contract, abbruch: s.lade!.rein };
   if (j?.contract != null) return { art: 'auftrag', text: `Lieferauftrag: ${fracht(s, j)} (${endpointName(state, j.to)})`, rest: ankunft(state, s), was: 'da', auftrag: j.contract, abbruch: j.stage === 'pickup' && !s.cargo };
   // Einzelfahrt eines Schiffs, das sonst eine feste Strecke fliegt oder für eine Station arbeitet
   if (j?.manual && !j.route && !j.rueck && (s.mode === 'route' || s.home || s.sectorOrder)) return { art: 'einzel', text: j.hold ? `Kauft einmal ${fracht(s, j)} (${endpointName(state, j.from)})` : `Bringt einmal ${fracht(s, j)} weg (${endpointName(state, j.to)})`, rest: ankunft(state, s), was: 'da', abbruch: j.stage === 'pickup' && !s.cargo };

@@ -1,11 +1,11 @@
 // Eine Fahrt durchrechnen: Wo gibt es die Ware, wer nimmt sie ab, was bleibt übrig, wie lange dauert es – und wie viele
 // Fahrten lohnen sich, bis das Lager des Abnehmers voll ist? Grundlage für den Flugplan (ui/flugplan.ts) und die Geschäftsliste.
 import { SECTOR_MAP, marketInfo } from '../data/sectors';
-import { DOCK_TIME, SHIP_MAP } from '../data/ships';
+import { DOCK_TIME, SHIP_MAP, amDock } from '../data/ships';
 import { UNTRADED_WARES, WARES } from '../data/wares';
 import { wareBuyers, wareSellers } from './contracts';
 import { REVERT_SECONDS, abfluss, factoryReserve, hasDockFor, ladungsFaktor, manufactured, marketPrice, npcMade, postShare, priceAt, roomAt, spendable, wareLimit } from './economy';
-import { fieldLevel, inTransitForContract, marketEndpoint, mineRate, openContractAt, shipPlace } from './fleet';
+import { fieldLevel, inTransitForContract, marketEndpoint, mineRate, openContractAt, shipPlace, verarbeitet } from './fleet';
 import { offen } from './guide';
 import { intelAge, isLive, seenPrice, seenRoom, seenStock, wohlDa } from './intel';
 import { endpointName, knownSectors, marketKey, sellableStock, stationById, travelDistance, type Place } from './logistics';
@@ -142,9 +142,9 @@ function strecke(state: GameState, a: Ort, b: Ort): number {
   return d;
 }
 
-/** Dauer einer Fahrt in Sekunden: ab dem Schiff (erste Fahrt) oder als Runde hin und zurück */
-export function dauer(state: GameState, ship: Ship, von: Ort | null, nach: Ort, runde = false): number {
-  const c = SHIP_MAP[ship.cls], dock = DOCK_TIME[c.size];
+/** Dauer einer Fahrt in Sekunden, mit Laden und Entladen: ab dem Schiff (erste Fahrt) oder als Runde hin und zurück. m3 = Menge (sonst voller Laderaum) */
+export function dauer(state: GameState, ship: Ship, von: Ort | null, nach: Ort, runde = false, m3?: number): number {
+  const c = SHIP_MAP[ship.cls], dock = amDock(c, m3);
   const p = von ? ortPlatz(state, von) : null, q = ortPlatz(state, nach);
   if (!q) return Infinity;
   if (!von || !p) return travelDistance(shipPlace(ship), q) / c.speed + dock;
@@ -169,7 +169,7 @@ export function rechne(state: GameState, ship: Ship, f: Fahrt): Rechnung | null 
     const n = Math.floor(ship.cargo?.amount ?? f.menge ?? 0);
     const m = Math.min(n, ziel.menge);
     const erloes = m * ziel.preis * anteilig(state, ziel, f.ware, m, f.auftrag != null || !!ziel.extra);
-    return { n: m, passt: n, kosten: 0, erloes, gewinn: erloes, sek: dauer(state, ship, null, ziel.ort), grenze: m < n ? 'platz' : null, ziel: ziel.ort };
+    return { n: m, passt: n, kosten: 0, erloes, gewinn: erloes, sek: dauer(state, ship, null, ziel.ort, false, n * WARES[f.ware].volume), grenze: m < n ? 'platz' : null, ziel: ziel.ort };
   }
   const q = f.von ? quellen(state, ship, f.ware).find((x) => x.ort === f.von) : undefined;
   if (!q) return null;
@@ -179,7 +179,7 @@ export function rechne(state: GameState, ship: Ship, f: Fahrt): Rechnung | null 
   const grenze = n >= Math.min(f.menge ?? passt, passt) ? null : n >= Math.floor(ziel.menge) ? 'platz' : n >= Math.floor(da) ? 'bestand' : 'geld';
   const kosten = (n * q.preis + (q.normal ? Math.max(0, n - q.extra!) * (q.normal - q.preis) : 0)) * anteilig(state, q, f.ware, -n);
   const erloes = n * ziel.preis * anteilig(state, ziel, f.ware, n, f.auftrag != null || !!ziel.extra);
-  return { n, passt, kosten, erloes, gewinn: erloes - kosten, sek: dauer(state, ship, f.von, ziel.ort), grenze, ziel: ziel.ort };
+  return { n, passt, kosten, erloes, gewinn: erloes - kosten, sek: dauer(state, ship, f.von, ziel.ort, false, n * WARES[f.ware].volume), grenze, ziel: ziel.ort };
 }
 
 // ---------- Wie es weitergeht ----------
@@ -332,8 +332,9 @@ export function rechneMiner(state: GameState, ship: Ship, sec: string, ware: str
   if (!z) return null;
   const n = Math.floor(Math.min(c.capacity / WARES[ware].volume, z.menge)), p = ortPlatz(state, z.ort);
   if (!p) return null;
+  const st = istEigen(z.ort) ? stationById(state, z.ort.slice(3)) : undefined, drohnen = !!st && verarbeitet(st, ware);
   const weg = travelDistance({ sector: sec, x: f.x, z: f.z }, p);
-  return { n, erloes: n * z.preis, sek: (weg * 2) / c.speed + c.capacity / (mineRate(state, c, f.id) * f.richness) + DOCK_TIME[c.size], ziel: z.ort };
+  return { n, erloes: n * z.preis, sek: (weg * 2) / c.speed + c.capacity / (mineRate(state, c, f.id, drohnen) * f.richness) + DOCK_TIME[c.size], ziel: z.ort };
 }
 
 /** Wer dem Miner den Rohstoff abnimmt: Käufer im Sektor des Felds, dazu eigene Stationen mit Platz */

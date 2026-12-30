@@ -3,7 +3,8 @@ import { newGame } from '../src/engine/state';
 import { step } from '../src/engine/sim';
 import { buyShip, sellOrder } from '../src/engine/actions';
 import { saleAdvice, saleContext, saleOffers, sortOffers } from '../src/engine/sales';
-import { SHIP_MAP } from '../src/data/ships';
+import { SHIP_MAP, amDock } from '../src/data/ships';
+import { WARES } from '../src/data/wares';
 
 describe('Verkaufsentscheidung', () => {
   it('rechnet Abnahme, Ladung, Flugzeit und Ertrag passend zum Schiff', () => {
@@ -17,7 +18,7 @@ describe('Verkaufsentscheidung', () => {
     for (const o of offers) {
       expect(o.accept).toBeLessThanOrEqual(shipUnits + 1e-6);
       expect(o.accept).toBeLessThanOrEqual(o.room + 1e-6);
-      expect(o.cycle).toBeCloseTo(2 * (o.km / boa.speed) + 2 * 40);
+      expect(o.cycle).toBeCloseTo(2 * (o.km / boa.speed) + 2 * amDock(boa, o.accept * WARES.hullparts.volume));
       expect(o.perHour).toBeCloseTo(o.value / (o.cycle / 3600));
     }
     // Die Werft nimmt nur einen Teil – das muss als Käufer-Grenze erkennbar sein

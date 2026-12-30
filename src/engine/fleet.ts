@@ -7,7 +7,7 @@ import { beitrag } from './werften';
 import { fieldMining } from './phenomena';
 import { NPC_MAP, SECTOR_MAP, marketInfo, sector } from '../data/sectors';
 import { MODULE_MAP } from '../data/modules';
-import { DOCK_TIME, SHIP_MAP } from '../data/ships';
+import { ANLEGEN, DOCK_TIME, SHIP_MAP, amDock, ladeZeit } from '../data/ships';
 import { WARES } from '../data/wares';
 import { BUILD_TOLERANCE, spendable, addWare, applyMarketTrade, buildDemand, buildRoom, receiveWare, roomAt, freeUnits, hasDockFor, stationRates, storageCap, marketPrice, marketRoom, marketStock, marketTradeValue, pendingNeeds, stationWares, wareLimit, buyableStock, factoryReserve } from './economy';
 import {
@@ -31,19 +31,37 @@ import { stepDisabled, stepTug } from './tow';
  * Rohstofffelder (neue Spiele): Der Vorrat eines Felds erschöpft sich beim Abbau und wächst langsam nach.
  * Je leerer das Feld, desto länger dauert eine Ladung – viele Miner auf einem Feld bringen abnehmenden Ertrag.
  */
-export const FIELD_REGEN = 0.2; // Anteil des Vorrats pro Stunde
+export const ABBAU = {
+  /** Neue Spiele: So schnell baut ein Miner allein ab (Faktor auf die Abbaurate). Mehr wäre beim Verkauf mit Abstand die beste Geldquelle */
+  tempo: 0.55,
+  /**
+   * Miner, die eine eigene Station mit einem Rohstoff versorgen, den sie verarbeitet: Die Station schickt Abbaudrohnen mit.
+   * Maßstab ist X4: Dort bringt ein M-Miner 7.200 bis 11.200 Erz je Stunde, eine Metallhalle braucht 5.760 (also gut 1½ Hallen je Schiff)
+   */
+  drohnen: 3,
+  /** Vorrat je km² Feld (m³) */
+  dichte: 360,
+  /** Anteil des Vorrats, der je Stunde nachwächst */
+  nachwuchs: 0.4,
+};
 export function fieldCap(f: FieldDef, state?: GameState): number {
-  return f.r * f.r * 60 * f.richness * (state ? fieldCapFactor(state, f.id) : 1); // m³, mit Feldausbau
+  return f.r * f.r * ABBAU.dichte * f.richness * (state ? fieldCapFactor(state, f.id) : 1); // m³, mit Feldausbau
 }
 export function fieldLevel(state: GameState, fieldId: string): number {
   return state.start ? state.fieldStock?.[fieldId] ?? 1 : 1;
 }
-/** Neue Spiele: Erz aus dem Fels zu holen dauert. Sonst brachte ein kleiner Miner im Alleingang dreimal so viel ein wie ein gut geplanter Händler */
-export const ABBAU_TEMPO = 0.55;
-export const abbauTempo = (state: GameState): number => (state.start ? ABBAU_TEMPO : 1);
+export const abbauTempo = (state: GameState): number => (state.start ? ABBAU.tempo : 1);
+/** Eigene Station, deren Abbaudrohnen diesem Miner helfen: Sie muss den Rohstoff selbst verarbeiten. Beim Fördern für den Verkauf gibt es keine */
+export function drohnenStation(state: GameState, s: Ship, ware: string): Station | undefined {
+  const o = s.sectorOrder, id = s.home ? (s.sellKey ? '' : s.home) : o?.to?.startsWith('st:') ? o.to.slice(3) : '';
+  const st = id ? stationById(state, id) : undefined;
+  return st && verarbeitet(st, ware) ? st : undefined;
+}
+/** Verarbeitet die Station diesen Rohstoff in einer eigenen Halle? */
+export const verarbeitet = (st: Station, ware: string): boolean => (stationRates(st)[ware]?.use ?? 0) > 0;
 /** Abbaurate in m³/s an einem Feld (mit Erschöpfung) */
-export function mineRate(state: GameState, cls: ShipClassDef, fieldId?: string): number {
-  const rate = cls.miningRate * abbauTempo(state);
+export function mineRate(state: GameState, cls: ShipClassDef, fieldId?: string, drohnen = false): number {
+  const rate = cls.miningRate * (drohnen ? ABBAU.drohnen : abbauTempo(state));
   if (!fieldId) return rate;
   const floor = fieldFloor(state, fieldId);
   // Aschefelder: im Staub fördern Miner mehr
@@ -56,7 +74,7 @@ function depleteField(state: GameState, f: FieldDef, m3: number): void {
 export function stepFields(state: GameState, dt: number): void {
   const fs = state.fieldStock;
   if (!fs) return;
-  for (const id in fs) fs[id] = Math.min(1, fs[id] + (FIELD_REGEN * fieldRegenFactor(state, id) * dt) / 3600);
+  for (const id in fs) fs[id] = Math.min(1, fs[id] + (ABBAU.nachwuchs * fieldRegenFactor(state, id) * dt) / 3600);
   stepFieldUp(state);
 }
 
@@ -112,7 +130,7 @@ export function chooseMining(state: GameState, s: Ship): MiningChoice {
     const w = WARES[f.ware];
     const load = cls.capacity / w.volume;
     const dist = Math.hypot(f.x - home.x, f.z - home.z);
-    const trip = (2 * dist) / cls.speed + cls.capacity / (mineRate(state, cls, f.id) * f.richness) + DOCK_TIME[cls.size];
+    const trip = (2 * dist) / cls.speed + cls.capacity / (mineRate(state, cls, f.id, (rates[f.ware]?.use ?? 0) > 0) * f.richness) + DOCK_TIME[cls.size];
     const use = Math.max(0, (rates[f.ware]?.use ?? 0) - (rates[f.ware]?.prod ?? 0));
     // Ware, die andere Miner schon bringen (ohne dieses Schiff)
     const others = incoming(state, home.id, f.ware) - (s.miningField && fieldWare(s.miningField) === f.ware && !s.cargo ? load : 0);
@@ -265,7 +283,7 @@ export function decideRest(state: GameState, s: Ship, home: Station): RestCase {
   const m = bestMarketFor(state, home, cargo.ware, cargo.amount);
   const field = fieldsOf(home, cargo.ware)[0];
   const topupOk = !!field && (!s.mineWare || s.mineWare === cargo.ware);
-  const topupSaves = field ? (cargo.amount * w.volume) / (mineRate(state, cls, field.id) * field.richness) : 0;
+  const topupSaves = field ? (cargo.amount * w.volume) / (mineRate(state, cls, field.id, use > 0) * field.richness) : 0;
   // Verkaufen kostet den Umweg – und braucht die Station die Ware, muss die verkaufte Menge später erneut gefördert werden
   const sell = m ? (2 * travelDistance(home, marketInfo(m.key))) / cls.speed + DOCK_TIME[cls.size] + (use > 0 ? topupSaves : 0) : null;
   const base = { t: state.time, ware: cargo.ware, amount: cargo.amount, wait, sell, sellValue: m?.value ?? 0, topup: topupOk ? 0 : null, topupSaves };
@@ -330,8 +348,9 @@ function stepFreeMiner(state: GameState, s: Ship, dt: number): void {
       if (!info) { s.phase = 'idle'; return; }
       const used = s.cargo && s.cargo.ware === info.field.ware ? s.cargo.amount * WARES[s.cargo.ware].volume : 0;
       s.phase = 'mining';
-      s.timer = Math.max(0, cls.capacity - used) / (mineRate(state, cls, info.field.id) * info.field.richness);
-      s.status = `Baut ${WARES[info.field.ware].name} ab`;
+      const hilfe = !!drohnenStation(state, s, info.field.ware);
+      s.timer = Math.max(0, cls.capacity - used) / (mineRate(state, cls, info.field.id, hilfe) * info.field.richness);
+      s.status = `Baut ${WARES[info.field.ware].name} ab${hilfe ? ' (mit Abbaudrohnen)' : ''}`;
       return;
     }
     case 'mining': {
@@ -484,8 +503,9 @@ function stepMiner(state: GameState, s: Ship, dt: number): void {
         s.phase = 'mining';
         // Beim Nachfüllen nur den freien Laderaum abbauen
         const used = s.cargo && s.cargo.ware === info.field.ware ? s.cargo.amount * WARES[s.cargo.ware].volume : 0;
-        s.timer = Math.max(0, cls.capacity - used) / (mineRate(state, cls, info.field.id) * info.field.richness);
-        s.status = used ? `Füllt auf: ${WARES[info.field.ware].name}` : `Baut ${WARES[info.field.ware].name} ab`;
+        const hilfe = !!drohnenStation(state, s, info.field.ware);
+        s.timer = Math.max(0, cls.capacity - used) / (mineRate(state, cls, info.field.id, hilfe) * info.field.richness);
+        s.status = (used ? `Füllt auf: ${WARES[info.field.ware].name}` : `Baut ${WARES[info.field.ware].name} ab`) + (hilfe ? ' (mit Abbaudrohnen)' : '');
       }
       return;
     }
@@ -626,7 +646,7 @@ function travelTime(state: GameState, s: Ship, a: TradeEndpoint, b: TradeEndpoin
   const cls = SHIP_MAP[s.cls];
   const pa = placeOf(state, a), pb = placeOf(state, b);
   if (!pa || !pb) return Infinity;
-  return (travelDistance(shipPlace(s), pa) + travelDistance(pa, pb)) / cls.speed + DOCK_TIME[cls.size] * 2 + 60;
+  return (travelDistance(shipPlace(s), pa) + travelDistance(pa, pb)) / cls.speed + amDock(cls) * 2 + 60;
 }
 
 function canDockAt(state: GameState, s: Ship, ep: TradeEndpoint): boolean {
@@ -1074,14 +1094,16 @@ function stepTrader(state: GameState, s: Ship, dt: number): void {
     case 'toTarget': {
       if (moveAlong(s, cls.speed, dt)) {
         s.phase = 'docking';
-        s.timer = DOCK_TIME[cls.size];
+        s.lade = ladung(state, s);
+        s.timer = ANLEGEN[cls.size] + (s.lade?.sek ?? 0);
         s.status = 'Dockt an';
       }
       return;
     }
     case 'docking': {
       s.timer -= dt;
-      if (s.timer <= 0) doTrade(state, s);
+      if (s.lade && s.timer <= s.lade.sek) s.status = `${s.lade.rein ? 'Lädt' : 'Entlädt'} ${WARES[s.lade.ware].name}`;
+      if (s.timer <= 0) { s.lade = undefined; doTrade(state, s); }
       return;
     }
     case 'waiting': {
@@ -1103,6 +1125,20 @@ function startLeg(state: GameState, s: Ship): void {
   goTo(s, place, s.id);
   const w = WARES[job.ware].name;
   s.status = job.explore ? `Fliegt zu ${endpointName(state, ep)} und erfasst die Station` : job.stage === 'pickup' ? `Holt ${job.rueck ? 'Rückladung ' : ''}${w} bei ${endpointName(state, ep)}` : `Liefert ${w} an ${endpointName(state, ep)}`;
+}
+
+/** Was am Dock bewegt wird. Beim Einkauf zählt, was dort jetzt zu haben ist; gibt es nichts, legt das Schiff nur kurz an */
+function ladung(state: GameState, s: Ship): Ship['lade'] {
+  const j = s.job;
+  if (!j || j.explore) return undefined;
+  const rein = j.stage === 'pickup', st = j.from.kind === 'station' ? stationById(state, j.from.id) : undefined;
+  const da = !rein ? 0 : j.from.kind === 'market' ? buyableStock(state, marketKey(j.from), j.ware) : st ? sellableStock(st, j.ware) : 0;
+  const ware = rein ? j.ware : s.cargo?.ware ?? j.ware, n = rein ? Math.min(j.amount, unitsFor(s, j.ware), da) : s.cargo?.amount ?? 0;
+  return n > 0 ? { sek: ladeZeit(n * WARES[ware].volume), ware, n, rein } : undefined;
+}
+/** Wie weit das Be- oder Entladen ist (0 … 1); null = es wird gerade nichts bewegt */
+export function ladeStand(s: Ship): number | null {
+  return s.phase === 'docking' && s.lade && s.timer <= s.lade.sek ? Math.min(1, Math.max(0, 1 - s.timer / s.lade.sek)) : null;
 }
 
 /** Andocken und handeln; danach ist die Lage am Markt bekannt (Momentaufnahme nach dem eigenen Handel) */
@@ -1252,7 +1288,7 @@ export function shipEta(state: GameState, s: Ship): number | null {
       const info = fieldById(s.miningField);
       if (!info) return null;
       const a = { sector: info.sector.id, x: info.field.x, z: info.field.z };
-      return travelDistance(shipPlace(s), a) / cls.speed + cls.capacity / (mineRate(state, cls, info.field.id) * info.field.richness) + travelDistance(a, home) / cls.speed;
+      return travelDistance(shipPlace(s), a) / cls.speed + cls.capacity / (mineRate(state, cls, info.field.id, !!drohnenStation(state, s, info.field.ware)) * info.field.richness) + travelDistance(a, home) / cls.speed;
     }
     if (s.phase === 'mining') return s.timer + toHome;
     if (s.phase === 'toHome') return toHome;

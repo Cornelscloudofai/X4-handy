@@ -60,7 +60,7 @@ import { byName, matches, searchBox } from './search';
 import { allAlerts, productionUtil, shortestRunway, stationAlerts, stationOutputValue, storageUse } from '../engine/analysis';
 import { BUILD_STORAGE_COST, buildDemand, buildMoveLimits, buildProgress, consumesWare, hasDockFor, marketSupply, marketPrice, storageShare, stationRates, stationWares, storageCap, tradeRule, wareLimit } from '../engine/economy';
 import { npcSource } from '../engine/npc';
-import { FIELD_REGEN, fieldCap, fieldLevel, restMode, shipEta } from '../engine/fleet';
+import { ABBAU, fieldCap, fieldLevel, ladeStand, restMode, shipEta } from '../engine/fleet';
 import { combatOrderText } from '../engine/combat';
 import { DEFEND_R, DETER, DETER_ON, hostileState, hostileText, hostilesIn, sectorSecurity } from '../engine/hostiles';
 import { ARTY_R, CARRIER_WING_MAX, FIGHT_R, WING_CLS, artilleryAt, fightersAt, flagshipIn, hostileHp, hullOf, powerOf, wingOf, wrecksOf } from '../engine/battle';
@@ -91,7 +91,7 @@ import { wareBuyers } from '../engine/contracts';
 import { kannSteuern } from '../engine/steuern';
 import { beziehungZeile, besuchModal, fremdBox, haendlerKarte, raidSatz, signalKarte, streifeKarte, unterwegsAn } from './unterwegs';
 import { auftragSchiffe, danach, hinschickenModal, reparaturKnopf, reparaturModal, schadenKasten, schonUnterwegs, sonderKasten, sonderSchild, sonderZeit } from './einsatzTeile';
-import { sonder } from '../engine/einsatz';
+import { ladeText, sonder } from '../engine/einsatz';
 import { geschaefteTeil, herkunftTeil, kettenTeil, planKarte, planKnopf, shipSatz } from './planTeile';
 import { forschungTeil, herstellerVon, luckenTeil, umsatzText } from './computer';
 import { flugplanStil, pausenGrund, planSchiffe, wartet } from './flugplan';
@@ -333,7 +333,7 @@ function shipLine(state: GameState, s: Ship, following: boolean): string {
   const meter = c.combat
     ? `<span class="il-bar" title="Hülle"><i style="width:${Math.round(hullOf(s) * 100)}%;--c:${hullOf(s) > 0.5 ? '#7fe08a' : hullOf(s) > 0.25 ? '#ffc45e' : '#ff5a46'}"></i></span><small>${Math.round(hullOf(s) * 100)} %</small>`
     : s.cargo ? `<span class="il-bar" title="Laderaum"><i style="width:${Math.max(4, Math.round(fill * 100))}%;--c:${WARES[s.cargo.ware].color}"></i></span><small>${esc(WARES[s.cargo.ware].name)}</small>` : '';
-  const text = `<div class="il-txt"><b>${esc(s.name)}</b><small>${so ? `${sonderSchild(so)} ${esc(so.text)}` : esc(c.combat ? combatOrderText(state, s.combat) : c.role === 'tug' || s.job ? s.status : shipSatz(state, s))}</small></div>`;
+  const text = `<div class="il-txt"><b>${esc(s.name)}</b><small>${so ? `${sonderSchild(so)} ${esc(so.text)}` : esc(c.combat ? combatOrderText(state, s.combat) : ladeSatz(s) ?? (c.role === 'tug' || s.job ? s.status : shipSatz(state, s)))}</small></div>`;
   const messer = meter && c.combat ? `<div class="il-meter">${meter}</div>` : '', zu = `<button class="il-btn" ${act('select-clear')} aria-label="Schließen">${icon('close', 18)}</button>`;
   const mehr = `<button class="il-btn ${following ? 'on' : ''}" ${act(following ? 'follow-stop' : 'follow', { id: s.id })} aria-label="${following ? 'Nicht mehr folgen' : 'Folgen'}">${icon('target', 18)}</button>
     <button class="il-btn" ${act('cine', { id: s.id })} aria-label="Kinoansicht">${icon('play', 18)}</button>
@@ -384,7 +384,7 @@ function fieldUpBox(state: GameState, f: FieldDef): string {
   const up = fieldUp(state, f.id);
   const c = nextStepCheck(state, f);
   const cap = fieldCap(f, state);
-  const regen = FIELD_REGEN * fieldRegenFactor(state, f.id);
+  const regen = ABBAU.nachwuchs * fieldRegenFactor(state, f.id);
   const head = `<div class="small" style="margin:0 0 6px;color:var(--text-2)">Ausbau <b style="color:var(--text)">Stufe ${up.level} von 3</b> · Vorrat ${fmtAmount(cap * fieldLevel(state, f.id))} von ${fmtAmount(cap)} m³ · Nachwuchs ${Math.round(regen * 100)} %/h · leer noch ${Math.round(fieldFloor(state, f.id) * 100)} % Tempo</div>`;
   if (!c.step) return `<div class="box" style="padding:10px;margin-bottom:10px">${head}<p class="small pos" style="margin:0">Voll ausgebaut.</p></div>`;
   const step = c.step;
@@ -1282,8 +1282,10 @@ function shipState(s: Ship): 'work' | 'move' | 'wait' {
   return 'move';
 }
 
-/** Füllstand des Laderaums (0 … 1) */
+/** Füllstand des Laderaums (0 … 1); beim Laden steigt er sichtbar, beim Entladen sinkt er */
 function cargoFill(s: Ship): number {
+  const p = ladeStand(s);
+  if (p != null) return Math.min(1, ((s.lade!.rein ? p : 1 - p) * s.lade!.n * (WARES[s.lade!.ware]?.volume ?? 1)) / Math.max(1, SHIP_MAP[s.cls].capacity));
   if (!s.cargo) return 0;
   return Math.min(1, (s.cargo.amount * (WARES[s.cargo.ware]?.volume ?? 1)) / Math.max(1, SHIP_MAP[s.cls].capacity));
 }
@@ -1295,6 +1297,12 @@ function shipThumb(s: Ship, size = 'm'): string {
 }
 
 /** Schäden gehören in jede Zeile, sonst merkt man sie erst im Gefecht */
+/** Frachter am Dock: „Lädt 540 Hüllenteile, noch 42 s“ mit Balken, der sich füllt bzw. leert */
+const ladeSatz = (s: Ship): string | null => { const t = ladeText(s); return t && `${t.charAt(0).toUpperCase()}${t.slice(1)}, noch ${fmtSecs(s.timer)}`; };
+function ladeZeile(s: Ship): string {
+  const p = ladeStand(s);
+  return p == null ? '' : `<div class="cargo-line laedt"><span class="cbar"><i style="width:${Math.max(3, Math.round((s.lade!.rein ? p : 1 - p) * 100))}%;--c:${WARES[s.lade!.ware].color}"></i></span><span>${esc(ladeSatz(s)!)}</span></div>`;
+}
 const huelleZeile = (s: Ship): string => { const p = Math.round(hullOf(s) * 100); return p >= 100 || s.disabled ? '' : `<div class="huelle ${p < 25 ? 'schwer' : ''}">${icon('wrench', 14)}Hülle ${p} %</div>`; };
 
 function shipRow(state: GameState, s: Ship): string {
@@ -1310,7 +1318,7 @@ function shipRow(state: GameState, s: Ship): string {
   return `<div class="row tap ship-row" ${act('open-ship', { id: s.id })} data-key="${s.id}">
     ${shipThumb(s)}
     <div class="grow"><div class="title">${esc(s.name)}</div><div class="sub wrap">${esc(c.combat || c.role === 'tug' ? `${c.name} · ${s.status}` : shipSatz(state, s))}</div>
-      ${s.cargo ? `<div class="cargo-line"><span class="cbar"><i style="width:${Math.max(4, Math.round(fill * 100))}%;--c:${WARES[s.cargo.ware].color}"></i></span><span>${fmtAmount(s.cargo.amount)} ${esc(WARES[s.cargo.ware].name)}</span></div>` : ''}${huelleZeile(s)}</div>
+      ${ladeZeile(s) || (s.cargo ? `<div class="cargo-line"><span class="cbar"><i style="width:${Math.max(4, Math.round(fill * 100))}%;--c:${WARES[s.cargo.ware].color}"></i></span><span>${fmtAmount(s.cargo.amount)} ${esc(WARES[s.cargo.ware].name)}</span></div>` : '')}${huelleZeile(s)}</div>
     ${reparaturKnopf(state, s) || icon('chev', 20, 'chev')}</div>`;
 }
 
@@ -1442,8 +1450,8 @@ function shipPanel(state: GameState, s: Ship, p: Panel): string {
   const dockWarn = home && !hasDockFor(home, c.size) ? `<div class="section"><div class="box rows"><div class="row">${icon('warn', 20, 'warn-text')}<div class="grow"><div class="sub wrap" style="color:var(--text)">${esc(home.name)} braucht ${c.size === 'L' ? 'einen Pier' : 'ein Dock'}, damit dieses Schiff andocken kann.</div></div><button class="btn small amber" ${act('queue', { st: home.id, def: c.size === 'L' ? 'pier_l' : 'dock_m' })}>Bauen</button></div></div></div>` : '';
   const url = classSpriteUrl(s.cls), fill = cargoFill(s);
   const hero = `<div class="ship-hero" style="--c:${c.role === 'miner' ? '#ffc45e' : '#5ff0d8'}">${url ? `<img src="${url}" alt="">` : `<span class="ship-hero-ic">${icon(c.role === 'miner' ? 'miner' : 'trader', 96)}</span>`}
-    <div class="ship-hero-txt"><span class="state ${shipState(s)}"><i></i>${esc(s.status)}</span>
-      <div class="ship-hero-cargo"><small>Laderaum ${Math.round(fill * 100)} %</small><i><b style="width:${Math.round(fill * 100)}%;${s.cargo ? `--c:${WARES[s.cargo.ware].color}` : ''}"></b></i></div></div></div>`;
+    <div class="ship-hero-txt"><span class="state ${shipState(s)}"><i></i>${esc(ladeSatz(s) ?? s.status)}</span>
+      <div class="ship-hero-cargo"><small>Laderaum ${Math.round(fill * 100)} %</small><i><b style="width:${Math.round(fill * 100)}%;${s.cargo || s.lade ? `--c:${WARES[(s.lade ?? s.cargo!).ware].color}` : ''}"></b></i></div></div></div>`;
   return sheet(s.name, c.name, `
     ${hero}
     ${towBox(state, s)}

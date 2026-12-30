@@ -62,11 +62,11 @@ describe('Marktwissen', () => {
   it('Rohstofffelder erschöpfen sich beim Abbau und wachsen nach', () => {
     const s = newGame(5, 'mining');
     const cls = SHIP_MAP.alligator_min;
-    step(s, 3 * 3600);
-    // Feld mit dem niedrigsten Stand (der Miner kann zwischen Feldern wechseln)
-    const id = Object.keys(s.fieldStock ?? {}).sort((a, b) => fieldLevel(s, a) - fieldLevel(s, b))[0];
+    // Nach jeder Ladung fehlt etwas im Feld, bis es nachgewachsen ist (der Miner kann zwischen Feldern wechseln)
+    const leerer = (): string | undefined => Object.keys(s.fieldStock ?? {}).find((f) => fieldLevel(s, f) < 1);
+    for (let t = 0; t < 3 * 3600 && !leerer(); t += 10) step(s, 10);
+    const id = leerer()!;
     expect(id).toBeTruthy();
-    expect(fieldLevel(s, id)).toBeLessThan(1);
     expect(mineRate(s, cls, id)).toBeLessThan(cls.miningRate);
     s.ships = [];
     const low = fieldLevel(s, id);

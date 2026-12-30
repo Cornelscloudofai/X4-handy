@@ -51,10 +51,12 @@ it.skipIf(!o)('Verdienst messen', () => {
           const erl = applyMarketTrade(s, p.g.nach, p.g.ware, n);
           const k = (p.kosten * n) / p.n;
           const h = Math.floor(t / 3600);
-          stunde[h] = (stunde[h] ?? 0) + erl - p.kosten;
+          stunde[h] = (stunde[h] ?? 0) + erl - k;
           fahrten.push({ m: erl / k - 1, w: k, t, ware: p.g.ware });
           const q = marketInfo(p.g.nach); sh.sector = q.sector; sh.x = q.x; sh.z = q.z;
-          plan[i] = null;
+          // Passt nicht alles hinein, wartet das Schiff mit dem Rest (früher ging er in der Messung verloren)
+          p.n -= n; p.kosten -= k;
+          if (p.n < 1) plan[i] = null; else p.ende += 300;
         }
       });
     }

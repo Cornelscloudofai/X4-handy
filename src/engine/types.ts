@@ -351,6 +351,8 @@ export interface Ship {
   path: { sector: string; x: number; z: number; gateTo?: string }[];
   phase: ShipPhase;
   timer: number;
+  /** Frachter am Dock: wie lange das Be- oder Entladen insgesamt dauert (s) und was bewegt wird */
+  lade?: { sek: number; ware: string; n: number; rein: boolean };
   cargo: { ware: string; amount: number } | null;
   /** Miner: gewählte Ware ('' = automatisch) */
   mineWare: string;

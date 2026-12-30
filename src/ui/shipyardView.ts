@@ -2,7 +2,7 @@
 // Draufsicht zum Durchblättern, dazu Werte im Vergleich und der Preis. Szenenbilder liegen in src/assets/schiffe/
 // (<Klasse>.jpg oder .webp, z. B. boa.jpg) und werden erst beim Anzeigen geladen; fehlt eins, steht die Draufsicht groß
 // vor einem Weltraum-Hintergrund.
-import { abbauTempo } from '../engine/fleet';
+import { ABBAU, abbauTempo } from '../engine/fleet';
 import { TOW_SPEED } from '../engine/tow';
 import { SHIP_CLASSES } from '../data/ships';
 import { STORAGE_LABEL } from '../data/wares';
@@ -96,7 +96,8 @@ export function shipyardModal(state: GameState, m: Extract<Modal, { type: 'buySh
     statBar('Frachtraum', `${fmtInt(c.capacity)} m³`, c.capacity / max((x) => x.capacity), color),
     statBar('Reisetempo', `${fmtNum(c.speed, 1)} km/s`, c.speed / max((x) => x.speed), color),
     statBar('Höchsttempo', `${fmtInt(c.maxSpeed)} m/s`, c.maxSpeed / max((x) => x.maxSpeed), color),
-    c.miningRate ? statBar('Abbau*', `${fmtNum(c.miningRate * abbauTempo(state), 1)} m³/s`, c.miningRate / max((x) => x.miningRate), color) : '',
+    c.miningRate ? statBar('Abbau*', `${fmtNum(c.miningRate * abbauTempo(state), 1)} m³/s`, (c.miningRate * abbauTempo(state)) / (max((x) => x.miningRate) * ABBAU.drohnen), color) : '',
+    c.miningRate ? statBar('Mit Drohnen**', `${fmtNum(c.miningRate * ABBAU.drohnen, 1)} m³/s`, c.miningRate / max((x) => x.miningRate), color) : '',
   ].join('');
   const body = `
     <div class="sy-show" style="--c:${color}">
@@ -112,7 +113,7 @@ export function shipyardModal(state: GameState, m: Extract<Modal, { type: 'buySh
       ${picker}
       <p class="small muted sy-note">${cb
         ? 'Preis = Rumpf + Grundausstattung (Kampftriebwerke, Schilde, Pulslaser, bei Korvette und Fregatte Puls-Lasertürme) zu X4-Durchschnittspreisen; Raketen kommen später. Kampfwert = Hülle/100 + Schild/50 + Schaden je Sekunde/10.'
-        : `Preis = Rumpf + Grundausstattung (Triebwerke, Schilde, bei Mineral-Minern Abbautürme) zu X4-Durchschnittspreisen; ohne Waffen. Tempo aus Schub und Luftwiderstand.${c.miningRate ? ' *Abbaurate ist ein Spielwert.' : ''}`}</p>
+        : `Preis = Rumpf + Grundausstattung (Triebwerke, Schilde, bei Mineral-Minern Abbautürme) zu X4-Durchschnittspreisen; ohne Waffen. Tempo aus Schub und Luftwiderstand.${c.miningRate ? ' *Abbaurate ist ein Spielwert. **Verarbeitet eine deiner Stationen den Rohstoff selbst, schickt sie dem Miner Abbaudrohnen mit. Dann baut er viel schneller ab als beim Fördern für den Verkauf.' : ''}`}</p>
     </div>`;
   const warn = !dock ? `<span class="small warn-text sy-warn">${(c.size === 'L' || c.size === 'XL') ? 'Pier fehlt' : 'Dock fehlt'} an ${esc(st.name)}</span>` : !afford ? `<span class="small warn-text sy-warn">Es fehlen ${fmtCr(c.price - state.credits)}</span>` : '';
   const foot = `${warn}<button class="btn" ${act('modal-close')}>Fertig</button><button class="btn ${afford ? 'primary' : 'disabled'} sy-buy" ${act('buyship', { st: st.id, cls: c.id })}>Kaufen · ${fmtCr(c.price)}</button>`;

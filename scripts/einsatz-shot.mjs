@@ -94,6 +94,24 @@ const ende = await page.evaluate(() => { const s = window.__game.state, k = s.sh
 soll(ende.hp === 1 && ende.frei, `Reparatur nicht fertig: ${JSON.stringify(ende)}`);
 soll(ende.patrouille && ende.kennt, `Besuch nicht abgeschlossen: ${JSON.stringify(ende)}`);
 
+// ---------- Laden am Dock: Balken und Restzeit in der Flotte, in der Schiffszeile und auf dem Schiffsblatt ----------
+const laedt = await page.evaluate(() => {
+  const g = window.__game, t = g.state.ships.find((x) => x.id === 't2');
+  g.ui.modal = null;
+  for (let i = 0; i < 4000 && !(t.phase === 'docking' && t.lade && t.timer < t.lade.sek * 0.6); i++) g.step(1);
+  g.refresh();
+  return t.phase === 'docking' && !!t.lade;
+});
+soll(laedt, 'Frachter lädt nicht');
+await tu('nav', { tab: 'fleet' }); await ruhe();
+soll(/(Lädt|Entlädt) [\d.]+ Energiezellen, noch 0:\d\d min/.test(await text('.ship-row .cargo-line.laedt')), 'Flotte: Laden ist nicht zu sehen');
+await rand('Laden in der Flotte', '.ship-row, .ship-row .grow, .cargo-line');
+await page.evaluate(() => { const g = window.__game, t = g.state.ships.find((x) => x.id === 't2'); Object.assign(g.ui, { panel: null, sector: t.sector, selection: { kind: 'ship', id: 't2' } }); g.refresh(); }); await ruhe();
+soll(/(Lädt|Entlädt) [\d.]+ Energiezellen/.test(await text('#card .infoline')), 'Schiffszeile: Laden ist nicht zu sehen');
+await rand('Laden in der Schiffszeile', '#card .infoline, #card .infoline .btn'); await foto('laden');
+await tu('open-ship', { id: 't2' }); await ruhe();
+soll(/(Lädt|Entlädt) [\d.]+ Energiezellen/.test(await text('.ship-hero-txt')), 'Schiffsblatt: Laden ist nicht zu sehen');
+
 await browser.close();
 if (errors.length) { console.error('FEHLER:\n' + errors.join('\n')); process.exit(1); }
 console.log('Sonderaufträge in Ordnung');

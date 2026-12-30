@@ -1,6 +1,6 @@
 // Lieferaufträge gezielt bedienen: angeheuerter Kurier (kostet Gebühr) oder eigener Transporter (kostet Zeit).
 import { SECTOR_MAP } from '../data/sectors';
-import { DOCK_TIME, SHIP_MAP } from '../data/ships';
+import { SHIP_MAP, amDock } from '../data/ships';
 import { WARES } from '../data/wares';
 import { sellOrder } from './actions';
 import { hasDockFor } from './economy';
@@ -64,7 +64,7 @@ export function deliveryOptions(state: GameState, contractId: number, stationId:
     const amount = Math.min(need, sellable, perTrip * MAX_TRIPS);
     const trips = Math.max(1, Math.ceil(amount / perTrip));
     const busy = !!s.job || !!s.cargo || (s.orders?.length ?? 0) > 0 || s.mode === 'route';
-    const dock = DOCK_TIME[cls.size];
+    const dock = amDock(cls, (amount / trips) * w.volume);
     const approach = travelDistance(shipPlace(s), st) / cls.speed;
     const flight = leg / cls.speed;
     const eta = approach + trips * (2 * dock + flight) + (trips - 1) * flight;

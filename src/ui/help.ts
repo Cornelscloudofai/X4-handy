@@ -87,6 +87,7 @@ export const HELP: HelpTopic[] = [
     id: 'miners', title: 'Miner und Restladung', icon: 'miner', short: 'Was gefördert wird und was bei vollem Lager passiert',
     body: [
       p('Mineral-Miner (Erz, Silizium, Eis, Nividium) und Gassammler (Wasserstoff, Helium, Methan) fördern für ihre Heimatstation. Sie wählen von selbst die Ware, die im Lager am knappsten ist – Rohstoffe für wartende Module zuerst.'),
+      p('<b>Abbaudrohnen:</b> Verarbeitet deine Station den Rohstoff selbst, schickt sie dem Miner Drohnen mit, und er ist viel schneller voll. Als Faustregel versorgt ein M-Miner eine bis anderthalb Hallen, zwei S-Miner versorgen eine Halle und ein L-Miner drei. Für den Verkauf an andere fördert ein Miner ohne Drohnen und braucht länger.'),
       p('<b>Restladung:</b> Passt eine Ladung nicht mehr ganz ins Lager, vergleicht die Automatik Nachfüllen (Rest bleibt an Bord), Warten und Verkaufen am Markt. Das Ergebnis siehst du als Fallbetrachtung im Schiffsblatt; du kannst es je Miner auch fest einstellen.'),
     ].join(''),
   },
@@ -170,6 +171,7 @@ export const HELP: HelpTopic[] = [
         '<b>Transporter mit Station:</b> Sie kaufen, was sie braucht, und verkaufen ihre Überschüsse – Reichweite nach Pilotenrang (ab drei Sternen auch Nachbarsektoren).',
         '<b>Transporter ohne Station:</b> Sie fliegen nach deinem Flugplan. Unter „Weitere Möglichkeiten“ kannst du sie mit einer Ware auch selbst den besten Käufer im Sektor suchen lassen. Angenommene Lieferaufträge erledigen sie dann zuerst.',
         '<b>Eine Ware je Schiff:</b> Für eine zweite Ware brauchst du ein zweites Schiff, oder du änderst den Flugplan. Einmalige Fahrten gehen jederzeit dazwischen.',
+        '<b>Laden und Entladen:</b> Am Dock braucht ein Frachter Zeit, je nach Menge 30 Sekunden bis 2 Minuten. Ein Balken am Schiff zeigt, wie weit er ist. Die Ware ist erst da und bezahlt, wenn alles umgeladen ist. Ein großer Frachter lohnt sich deshalb vor allem mit vollem Laderaum.',
         '<b>Mindestgewinn:</b> Automatische Fahrten müssen sich lohnen – S 500 Cr, M 2.000 Cr, L 5.000 Cr je Fahrt.',
         '<b>Miner ohne Station:</b> Im Flugplan wählst du das Feld und wer den Rohstoff bekommt. Ohne Angabe geht er an den, der am meisten zahlt.',
       ]),

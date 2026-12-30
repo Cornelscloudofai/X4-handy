@@ -147,8 +147,19 @@ export function shipClass(id: string): ShipClassDef {
   return s;
 }
 
-/** Andockdauer in Sekunden je Schiffsgröße */
+/** Miner: Andocken und Ausladen in Sekunden je Schiffsgröße */
 export const DOCK_TIME: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 25, M: 40, L: 60, XL: 90 };
+
+// ---------- Frachter: laden und entladen ----------
+
+/** Anlegen, bevor die ersten Kisten bewegt werden (s) */
+export const ANLEGEN: Record<'S' | 'M' | 'L' | 'XL', number> = { S: 10, M: 15, L: 20, XL: 25 };
+/** Ab dieser Menge (m³) dauert es die vollen zwei Minuten: die Ladung eines großen Frachters */
+const VOLLE_LADUNG = 16_000;
+/** Be- oder Entladen in Sekunden: 30 s für eine Kleinigkeit, 2 Minuten für einen vollen großen Frachter. Größere Schiffe haben mehr Ladeluken, darum wächst die Zeit langsamer als die Menge */
+export const ladeZeit = (m3: number): number => (m3 > 0 ? 30 + 90 * Math.sqrt(Math.min(1, m3 / VOLLE_LADUNG)) : 0);
+/** Ganzer Aufenthalt eines Frachters am Dock: anlegen und die Ware bewegen (ohne Angabe: voller Laderaum) */
+export const amDock = (c: ShipClassDef, m3 = c.capacity): number => ANLEGEN[c.size] + ladeZeit(m3);
 
 const PREFIX = ['ZHN', 'FRF', 'KRT', 'TKR', 'NYA'];
 export function shipName(clsName: string, n: number): string {

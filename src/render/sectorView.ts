@@ -1,4 +1,5 @@
 // Zeichnet einen Sektor: Sechseck, Felder, Tore, Stationen, Schiffe, Routen.
+import { ladeStand } from '../engine/fleet';
 import { drawBelow, hideBelow } from '../minigames/bgGL';
 import { hudScale } from '../ui/hudScale';
 import { MODULE_MAP } from '../data/modules';
@@ -518,6 +519,15 @@ export class SectorRenderer {
         ctx.fillRect(sx - bw / 2, by, bw, 3 * shipS);
         ctx.fillStyle = sh.hp > 0.5 ? '#7fe08a' : sh.hp > 0.25 ? '#ffc45e' : '#ff5a46';
         ctx.fillRect(sx - bw / 2, by, bw * Math.max(0, sh.hp), 3 * shipS);
+      }
+      // Frachter am Dock: Balken, der sich beim Laden füllt und beim Entladen leert
+      const lade = rel > 1.3 || sh.id === selShip || sh.id === ui.follow ? ladeStand(sh) : null;
+      if (lade != null) {
+        const bw = 22 * shipS, by = sy + drawn + 9 * shipS;
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(sx - bw / 2 - 1, by - 1, bw + 2, 3 * shipS + 2);
+        ctx.fillStyle = WARES[sh.lade!.ware].color;
+        ctx.fillRect(sx - bw / 2, by, bw * (sh.lade!.rein ? lade : 1 - lade), 3 * shipS);
       }
       if (sh.cargo && !docked && rel > 1.3) {
         ctx.fillStyle = WARES[sh.cargo.ware].color;

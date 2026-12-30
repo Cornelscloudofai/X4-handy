@@ -118,6 +118,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0ao. **Eine Regel, die nur im Hintergrund wirkt, ist für den Spieler keine.** Reparieren ging bisher von selbst, aber nur mit Heimatstation; ohne sie gab es
    keinen Weg und keinen Hinweis. Zu jedem Zustand, der stört (beschädigt, wartet, voll), gehört ein Knopf an der Stelle, an der man ihn sieht (Dezember 2026).
 0ap. **Umwege über einen Mechanismus.** Signal, Fahrgast, Besuch und Reparatur laufen alle über `anflug`: unterbrechen, hinfliegen, erledigen, dort weitermachen.
+0aq. **Vor dem Einstellen im echten X4 nachsehen.** „Zu langsam“ lässt sich nicht aus dem Gefühl heraus richtig einstellen. Das Verhältnis aus X4 (M-Miner zu Hallen) gab sofort ein klares Ziel, das man nachmessen kann.
+0ar. **Versorgung und Verkauf getrennt einstellen.** Dieselbe Abbaurate macht den Miner entweder als Zulieferer nutzlos oder als Verkäufer zur Gelddruckmaschine. Erst ein sichtbarer Grund im Spiel (Abbaudrohnen der Station) erlaubt zwei Werte ohne künstliche Grenze.
    Neue Sonderaufträge dort anhängen, dann stimmen Anzeige, Abbrechen und Weiterarbeiten von selbst (Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -136,6 +138,46 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-30 – Bergbau wie in X4, Frachter brauchen Zeit zum Laden
+
+**Was:** Ein Miner, der eine eigene Station mit einem Rohstoff versorgt, den sie selbst verarbeitet, bekommt von ihr Abbaudrohnen mit und baut gut fünfmal so
+schnell ab. Die Felder haben sechsmal so viel Vorrat und wachsen doppelt so schnell nach. Frachter legen kurz an und laden dann je nach Menge 30 Sekunden bis
+2 Minuten, beim Abladen dasselbe. Zu sehen ist das in der Flotte, am Schiff und auf der Karte („Lädt 540 Hüllenteile, noch 0:42 min“, dazu ein Balken).
+
+**Warum:** Der Nutzer: Der Handel gehe zu schnell, der Bergbau zu langsam. Man brauche Dutzende Miner je Fabrik, und viele Schiffe kosten Leistung. Nachfrage:
+„Reicht da ein M-Miner nicht aus, um etwa 1 bis 2 Module zu versorgen?“ In X4 stimmt das: Ein Spielertest im Egosoft-Forum kommt auf 7.200 bis 11.200 Erz je
+Stunde und M-Miner, eine Metallhalle braucht 5.760.
+
+**Messung** (`node scripts/bergbau.mjs`, neu; Zukauf durch fremde Händler abgeschaltet):
+
+| Miner | versorgt | Auslastung vorher | nachher |
+|---|---|---|---|
+| 1 M | 1 Halle Metall | 32 % | 100 % |
+| 1 M | 2 Hallen Metall | 16 % | 81 % |
+| 1 M | 2 Hallen Siliziumscheiben | 16 % | 100 % |
+| 2 S | 1 Halle Metall | 24 % | 94 % |
+| 1 L | 3 Hallen Metall | 14 % | 100 % |
+
+Ein freier S-Miner, der verkauft, verdient so viel wie vorher (Erz 41.000 → 43.000, Silizium 115.000 → 118.000 Cr je Stunde).
+
+**Weg:** Zuerst das Tempo für alle Miner erhöht (1,65 statt 0,55). Die Fabriken liefen, aber ein freier S-Miner mit Silizium verdiente 318.000 statt 112.000 Cr je
+Stunde, ein M-Miner 854.000. Das hätte jeden Handel wertlos gemacht. Verworfen wurde auch, den Handelsposten weniger abnehmen zu lassen: Das hätte die fremden
+Fabriken und die Preise mit verschoben. Jetzt gibt es zwei Werte (`ABBAU.tempo` für den Verkauf, `ABBAU.drohnen` für die eigene Station). `drohnenStation()`
+prüft, ob die Station den Rohstoff wirklich verarbeitet; fördert der Miner bei vollem Lager für den Verkauf, helfen keine Drohnen.
+Die Ladezeit steht an einer Stelle (`ladeZeit`, `amDock` in `data/ships.ts`) und gilt für eigene Frachter, freie Händler, Lieferverkehr, Flugplan-Rechnung,
+Verkaufsrechner, Rückladung und Ankunftszeiten. Die Ware wechselt erst am Ende des Ladens den Besitzer.
+
+**Handel** (`scripts/verdienst.mjs`, 8 Starts, 8 Stunden, je Stunde und Schiff, in Klammern die Spanne): S-Frachter 64.700 (54.500–73.000) → 47.200
+(15.200–64.900) Cr, L-Frachter 84.600 (56.000–113.100) → 71.900 (37.600–95.100) Cr. Beim M-Frachter ist kein Unterschied zu erkennen: 24.000
+(10.500–36.300) → 31.800 (12.200–45.300) Cr.
+
+**Offen:** Unter gleichen Bedingungen (alle Sektoren frei, 600.000 Cr) verdient der S-Frachter 48.900 (27.400–67.000) Cr, der M-Frachter nur 31.800. Das war
+schon vorher so und liegt nicht an der Ladezeit. Ein größeres Schiff sollte sich aber lohnen; die Ursache ist noch nicht untersucht.
+
+**Nebenbei behoben:** In der Verdienst-Messung ging Ware verloren, die beim Käufer nicht mehr hineinpasste. Große Frachter sahen dadurch schlechter aus, als sie sind.
+
+**Gelernt:** Erkenntnisse 0aq und 0ar.
 
 ## 2026-12-29 – Platz für die Porträts, Reparieren, Sonderaufträge sichtbar
 **Was:** Das Artifact hat wieder 61 MiB frei (vorher 5). Beschädigte Schiffe haben einen Knopf „Reparieren“. Zu einer unbekannten Station dürfen auch

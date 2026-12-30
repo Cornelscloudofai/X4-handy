@@ -1,7 +1,7 @@
 // Verkaufsentscheidung: Welche Käufer gibt es für eine Ladung, und was bringt jeder davon –
 // pro Fahrt, pro Stunde und an umgeschlagener Menge?
 import { SECTOR_MAP, marketInfo, sector } from '../data/sectors';
-import { DOCK_TIME, SHIP_MAP } from '../data/ships';
+import { SHIP_MAP, amDock } from '../data/ships';
 import { WARES } from '../data/wares';
 import { ladungsFaktor, manufactured, marketRoom, marketTradeValue, stationRates } from './economy';
 import { knownSectors, marketKey, sectorDistanceHint, stationById, travelDistance, type Place } from './logistics';
@@ -64,7 +64,6 @@ export function saleOffers(state: GameState, stationId: string, ware: string, cl
   const origin: Place = { sector: st.sector, x: st.x, z: st.z };
   const shipUnits = cls.capacity / WARES[ware].volume;
   const load = Math.max(0, Math.min(amount, shipUnits));
-  const dock = DOCK_TIME[cls.size];
   const out: SaleOffer[] = [];
 
   const add = (o: Omit<SaleOffer, 'hops' | 'km' | 'flight' | 'cycle' | 'perHour' | 'unitsPerHour' | 'limit' | 'accept' | 'unitPrice' | 'value'> & { valueOf: (n: number) => number }) => {
@@ -75,7 +74,7 @@ export function saleOffers(state: GameState, stationId: string, ware: string, cl
     const km = travelDistance(origin, { sector: place.sector, x: place.x, z: place.z });
     const flight = km / cls.speed;
     // An der eigenen Station laden, beim Käufer entladen, leer zurück
-    const cycle = 2 * flight + 2 * dock;
+    const cycle = 2 * flight + 2 * amDock(cls, accept * WARES[ware].volume);
     const value = o.valueOf(accept);
     const limit = o.room < load - 0.5 ? 'buyer' : amount > shipUnits + 0.5 ? 'ship' : 'amount';
     out.push({

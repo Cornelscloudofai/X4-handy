@@ -2,7 +2,7 @@
 // eine große Spanne verschwindet, weil jemand liefert. Verdienen sie gut, rüsten ihre Familien ein weiteres Schiff aus (und die Werft hat zu
 // tun); werden sie überfallen, fehlt eines.
 import { NPC_STATIONS, SECTORS, marketInfo, sectorPath, sektorKurz } from '../data/sectors';
-import { DOCK_TIME, SHIP_MAP } from '../data/ships';
+import { SHIP_MAP, amDock } from '../data/ships';
 import { UNTRADED_WARES, WARES } from '../data/wares';
 import { addWreck } from './battle';
 import { buyableStock, ladungsFaktor, manufactured, marketPrice } from './economy';
@@ -152,7 +152,7 @@ function step(state: GameState, h: Haendler, dt: number): void {
   // Zu nah an einer Rotte: Der Händler ist Beute
   const boese = h.phase === 'bringt' ? hostileState(state).list.find((x) => !x.big && x.phase !== 'leave' && x.sector === h.sector && !x.streife && Math.hypot(x.x - h.x, x.z - h.z) < 2.5) : undefined;
   if (boese) { verloren(state, h); return; }
-  if (moveAlong(h, SHIP_MAP[h.cls].speed, dt)) { h.phase = h.phase === 'holt' ? 'laedt' : 'loescht'; h.warte = DOCK_TIME[SHIP_MAP[h.cls].size]; }
+  if (moveAlong(h, SHIP_MAP[h.cls].speed, dt)) { h.phase = h.phase === 'holt' ? 'laedt' : 'loescht'; h.warte = amDock(SHIP_MAP[h.cls], (h.n ?? 0) * WARES[h.ware!].volume); }
 }
 
 function verloren(state: GameState, h: Haendler): void {

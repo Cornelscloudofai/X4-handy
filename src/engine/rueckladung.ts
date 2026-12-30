@@ -1,7 +1,7 @@
 // Rückladung: Ein Frachter mit fester Strecke fliegt nicht leer zurück, wenn sich unterwegs etwas lohnt. Er schaut beim letzten Käufer
 // und bei dessen Nachbarn im selben Sektor, ob es etwas gibt, das zu Hause mehr bringt – und nimmt es nur mit, wenn der Umweg klein bleibt.
 import { NPC_MAP, SECTOR_MAP, marketInfo } from '../data/sectors';
-import { DOCK_TIME, SHIP_MAP } from '../data/ships';
+import { SHIP_MAP, amDock } from '../data/ships';
 import { UNTRADED_WARES, WARES } from '../data/wares';
 import { buyableStock, factoryReserve, ladungsFaktor, manufactured, marketRoom, roomAt, spendable, stationRates } from './economy';
 import { isLive, knows, seenPrice, seenStock } from './intel';
@@ -21,7 +21,7 @@ export function rueckJob(state: GameState, s: Ship): TradeJob | null {
   const c = SHIP_MAP[s.cls], heim = r.from.kind === 'station' ? stationById(state, r.from.id) : undefined;
   const start: Place = { sector: s.sector, x: s.x, z: s.z }, ende: Place | null = r.from.kind === 'station' ? heim ?? null : marketInfo(marketKey(r.from));
   if (!ende) return null;
-  const direkt = travelDistance(start, ende), dock = DOCK_TIME[c.size];
+  const direkt = travelDistance(start, ende), dock = amDock(c);
   let best: { job: TradeJob; wert: number } | null = null;
   for (const q of umkreis(s.sector)) {
     const m = state.markets[q];
