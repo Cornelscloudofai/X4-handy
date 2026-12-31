@@ -1,4 +1,8 @@
-"""Leuchten nach dem Rendern: helle, kräftig orange Stellen bekommen einen weichen Schein. python nachglanz.py <bild…> (überschreibt)"""
+"""Leuchten nach dem Rendern: helle, kräftig orange Stellen bekommen einen weichen Schein. python nachglanz.py <bild…> (überschreibt)
+
+Umgebungsvariable GLANZ (Vorgabe 1): Stärke; bei kräftig rot und orange lackierten Schiffen kleiner wählen, sonst leuchtet der Lack mit.
+"""
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
@@ -15,6 +19,7 @@ def glanz(p):
     q = c * s[..., None]
     schein = sum(w * np.stack([gaussian_filter(q[..., i], r * k) for i in range(3)], -1) for r, w in ((4, 0.7), (14, 0.9), (48, 1.1)))
     schein *= np.array([1.0, 0.42, 0.16])
+    schein *= float(os.environ.get('GLANZ', 1))
     c = 1 - (1 - np.clip(c, 0, 1)) * np.exp(-1.6 * schein)
     alpha = np.maximum(a[..., 3], np.clip(schein.max(-1) * 1.2, 0, 1))
     out = np.dstack([np.clip(c, 0, 1) ** (1 / 2.2), alpha])

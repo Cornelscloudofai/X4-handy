@@ -1,4 +1,6 @@
 """Werkstoffe für die Schiffsmodelle: Bemalung aus dem Bild, ergänzt um berechneten Lack, Stahl und blanke Kanten."""
+import json
+import os
 import bpy
 
 
@@ -43,14 +45,15 @@ class Netz:
 
 
 def werkstoffe(ordner, glut_staerke=1.5):
-    return [_haut(ordner, glut_staerke), _kante()]
+    farben = json.load(open(f'{ordner}/farben.json')) if os.path.exists(f'{ordner}/farben.json') else None
+    return [_haut(ordner, glut_staerke, farben), _kante(farben)]
 
 
 def _rauschen(q, pos, mass, tiefe=6, rau=0.6):
     return q.n('ShaderNodeTexNoise', {'Vector': pos, 'Scale': mass, 'Detail': tiefe, 'Roughness': rau}).outputs['Fac']
 
 
-def _haut(ordner, staerke):
+def _haut(ordner, staerke, farben=None):
     m = bpy.data.materials.new('haut')
     q = Netz(m)
     uv = q.n('ShaderNodeUVMap', uv_map='bild').outputs[0]
@@ -69,6 +72,10 @@ def _haut(ordner, staerke):
     lack = q.misch(q.bereich(grob, 0.35, 0.68), (0.13, 0.026, 0.010, 1), (0.31, 0.066, 0.017, 1))
     lack = q.misch(q.bereich(fein, 0.56, 0.72), lack, (0.075, 0.022, 0.012, 1))
     lack = q.misch(q.bereich(korn, 0.66, 0.74), lack, (0.36, 0.19, 0.09, 1))
+    if farben:  # Farbe der Seitenflächen aus der Umgebung im Bild
+        lack = q.misch(1.0, bild('ton_lack', True), q.misch(q.bereich(grob, 0.35, 0.68), (0.62, 0.60, 0.60, 1), (1.05, 1.05, 1.05, 1)), 'MULTIPLY')
+        lack = q.misch(q.bereich(fein, 0.60, 0.74, 0, 0.7), lack, (0.05, 0.022, 0.014, 1))
+        lack = q.misch(q.bereich(korn, 0.68, 0.76, 0, 0.6), lack, (*farben['hell'], 1))
     stahl = q.misch(q.bereich(fein, 0.35, 0.7), (0.012, 0.0115, 0.012, 1), (0.045, 0.04, 0.038, 1))
     stahl = q.misch(q.bereich(grob, 0.52, 0.74, 0, 0.6), stahl, (0.06, 0.028, 0.013, 1))
     stahl = q.misch(q.bereich(korn, 0.68, 0.78), stahl, (0.2, 0.15, 0.1, 1))
@@ -79,6 +86,9 @@ def _haut(ordner, staerke):
     ton = q.n('ShaderNodeSeparateColor', {0: zelle.outputs['Color']}).outputs[0]
     stahl = q.misch(1.0, stahl, q.misch(ton, (0.55, 0.55, 0.55, 1), (1.7, 1.6, 1.5, 1)), 'MULTIPLY')
     stahl = q.misch(fuge, (0.004, 0.004, 0.004, 1), stahl)
+    if farben:
+        stahl = q.misch(0.55, stahl, q.misch(1.0, bild('ton_metall', True), q.misch(q.bereich(fein, 0.35, 0.7), (0.5, 0.5, 0.5, 1), (1.2, 1.2, 1.2, 1)), 'MULTIPLY'))
+        stahl = q.misch(fuge, (0.005, 0.005, 0.005, 1), stahl)
     frei = q.misch(rot, stahl, lack)
     stoff = q.rechne('MULTIPLY', q.rechne('GREATER_THAN', art, 0.1), q.rechne('LESS_THAN', art, 0.45))  # Anzug und Helm
     tuch = q.misch(q.rechne('GREATER_THAN', art, 0.3), (0.10, 0.062, 0.032, 1), (0.42, 0.36, 0.28, 1))
@@ -86,11 +96,12 @@ def _haut(ordner, staerke):
 
     rand = q.rechne('LESS_THAN', proj, -0.5)
     frei = q.misch(rand, frei, q.misch(q.bereich(fein, 0.4, 0.7), (0.035, 0.014, 0.008, 1), (0.13, 0.05, 0.022, 1)))
-    proj = q.rechne('MAXIMUM', proj, 0.0)
+    voll = q.rechne('GREATER_THAN', proj, 1.5)  # runde Teile: Bemalung mit allen Farben übernehmen
+    proj = q.rechne('MINIMUM', q.rechne('MAXIMUM', proj, 0.0), 1.0)
 
     # Bemalung: auf dunklen Teilen werden aufgemalte Lackplatten ausgeblendet, dort liegen die Platten als echte Teile darüber
     lackmaske = bild('lack')
-    gilt = q.rechne('MULTIPLY', proj, q.rechne('MAXIMUM', rot, q.rechne('SUBTRACT', 1.0, lackmaske)))
+    gilt = q.rechne('MULTIPLY', proj, q.rechne('MAXIMUM', q.rechne('MAXIMUM', rot, voll), q.rechne('SUBTRACT', 1.0, lackmaske)))
     gemalt = q.misch(0.5, bild('farbe', True), q.misch(q.bereich(korn, 0.3, 0.7), (0.72, 0.72, 0.72, 1), (1.25, 1.25, 1.25, 1)), 'MULTIPLY')
     farbe = q.misch(gilt, frei, gemalt)
     farbe = q.misch(glueht, farbe, (0.9, 0.2, 0.03, 1))
@@ -114,7 +125,7 @@ def _haut(ordner, staerke):
     return m
 
 
-def _kante():
+def _kante(farben=None):
     m = bpy.data.materials.new('kante')
     q = Netz(m)
     art = q.n('ShaderNodeAttribute', attribute_name='art').outputs['Fac']
@@ -122,6 +133,10 @@ def _kante():
     fein, korn = _rauschen(q, pos, 14), _rauschen(q, pos, 60, 3, 0.7)
     gold = q.misch(q.bereich(fein, 0.36, 0.62), (0.24, 0.075, 0.025, 1), (0.62, 0.36, 0.17, 1))
     gold = q.misch(q.bereich(korn, 0.55, 0.72), gold, (0.8, 0.58, 0.34, 1))
+    if farben:  # abgestoßene Kante: Lackfarbe, darunter helles Metall
+        d, h = farben['lack'], farben['hell']
+        gold = q.misch(q.bereich(fein, 0.34, 0.60), (*[v * 0.8 for v in d], 1), (*[0.5 * v + 0.5 * m for v, m in zip(h, (0.52, 0.42, 0.33))], 1))
+        gold = q.misch(q.bereich(korn, 0.55, 0.72), gold, (0.62, 0.52, 0.42, 1))
     stahl = q.misch(q.bereich(fein, 0.42, 0.68), (0.03, 0.026, 0.024, 1), (0.23, 0.165, 0.11, 1))
     farbe, rauheit = q.misch(q.bereich(art, 0.4, 0.6), stahl, gold), q.bereich(fein, 0.3, 0.75, 0.28, 0.5)
     b = q.n('ShaderNodeBsdfPrincipled', {'Base Color': farbe, 'Metallic': 0.85, 'Roughness': rauheit})

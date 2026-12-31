@@ -34,7 +34,7 @@ def ebene(poly, zf):
     return lambda x, y: a * x + b * y + c
 
 
-def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None):
+def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None, rund=None, voll=False):
     """Legt das Teil an, spiegelt es bei Bedarf und bricht die Kanten (Fase mit eigenem Kantenmetall)."""
     for sp in ((False, True) if spiegeln else (False,)):
         vs = [(2 * MITTE - x if sp else x, y, z) for x, y, z in verts]
@@ -63,6 +63,9 @@ def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glat
         ob['art'], ob['proj'], ob['glatt'] = art, proj, glatt
         ob['seite'], ob['duenn'] = seite or 0.0, duenn
         ob['leihe'] = leihe or (0.0, 0.0)  # Bemalung von einer anderen Stelle des Bildes holen (Versatz in Bildpunkten, linke Hälfte)
+        # rund=(Mitte x, Mitte z, letztes brauchbares y): das Bild läuft um den Umfang statt senkrecht nach unten; voll: Bemalung samt Lack übernehmen
+        ob['rund'] = (2 * MITTE - rund[0] if sp else rund[0], rund[1], rund[2] if len(rund) > 2 else 1e4) if rund else (0.0, 0.0, 0.0)
+        ob['voll'] = bool(voll or rund)
         TEILE.append(ob)
 
 
@@ -248,6 +251,17 @@ def fertig(name):
             if ob['duenn'] and abs(nz) < 0.5:
                 f[fp] = -1.0  # Schmalseite einer Platte: rohes, dunkles Metall statt Lack
             f.smooth = bool(ob['glatt'])
+            if ob['voll'] and f[fp] > 0:
+                f[fp] = 2.0
+            if ob['rund'][2]:
+                rx, rz, ry = ob['rund']
+                f[fp] = 2.0 if abs(f.normal.y) < 0.9 and ob['proj'] else 0.0
+                for l in f.loops:
+                    x, y, z = l.vert.co.x * 100 + MITTE - rx, MITTE - l.vert.co.y * 100, l.vert.co.z * 100 - rz
+                    q = math.atan2(x, z)
+                    q = q if abs(q) <= math.pi / 2 else math.copysign(math.pi - abs(q), q)
+                    l[uv].uv = ((rx + math.hypot(x, z) * 0.93 * q / (math.pi / 2)) / 1024, 1 - min(y, ry) / 1024)
+                continue
             lx, ly = ob['leihe']
             lx = -lx if f.calc_center_median().x > 0 else lx
             for l in f.loops:

@@ -4,6 +4,7 @@ Umrisse sind am Bild abgelesen (linke Hälfte, die rechte wird gespiegelt). Höh
 """
 import numpy as np
 from bau import *  # noqa: F403
+from teile import schuppe
 
 # ---- Rumpf: Querschnitte entlang der Länge ------------------------------------------------------------------------
 #        y    zt  wt   wm  zm  wb   zb
@@ -69,39 +70,6 @@ def beide(name, poly, hoch, dicke, zo, zu, unter=True, **kw):
     platte(name, poly, zo, hoch, dicke, **kw)
     if unter:
         platte(name + '_u', poly, zu, hoch * 0.8, dicke, unten=True, **kw)
-
-
-def schuppe(name, halb, zf, hoch, dicke, heben=0.0, unten_=False, art=ROT, first=7, proj=True, fase=1.3, leihe=None):
-    """Dachförmige Platte über der Mittellinie; heben stellt das hintere Ende hoch wie einen Dachziegel."""
-    r = -1 if unten_ else 1
-    e = ebene(halb, zf)
-    y0 = min(p[1] for p in halb)
-    z = lambda x, y, d: e(MITTE - abs(x - MITTE), y) + r * (hoch - d + first * (1 - min(abs(x - MITTE) / 34, 1)) + heben * (y - y0))
-    li = [(x, y) for x, y in halb]
-    mitte = [i for i, p in enumerate(li) if p[0] == MITTE]
-    alle = li + [(2 * MITTE - x, y) for i, (x, y) in enumerate(li) if i not in mitte]
-    re, k = [], len(li)
-    for i in range(len(li)):
-        if i in mitte:
-            re.append(i)
-        else:
-            re.append(k)
-            k += 1
-    n = len(alle)
-    v = [(x, y, z(x, y, 0)) for x, y in alle] + [(MITTE + (x - MITTE) * 0.94, y - 1.5 * (1 if y > y0 else -1), z(x, y, dicke)) for x, y in alle]
-    f = [list(range(len(li))), re[::-1]]
-    f += [[n + i for i in q[::-1]] for q in f]
-    rand = {}
-    for q in f[:2]:
-        for a, b in zip(q, q[1:] + q[:1]):
-            rand[(a, b)] = 1
-    f += [[b, a, n + a, n + b] for a, b in rand if (b, a) not in rand]
-    _teil(name, v, f, art, proj, fase, leihe)
-
-
-def _teil(name, v, f, art, proj=True, fase=1.3, leihe=None):
-    import bau
-    bau._objekt(name, v, f, art, fase, False, duenn=True, proj=proj, leihe=leihe)
 
 
 def cockpit():

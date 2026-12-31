@@ -1,0 +1,282 @@
+"""Baukasten für unsere Schiffe: Rumpf, Kanzel mit Pilot, Rohre, Triebwerke, Gitter, Leuchtschlitze, Raketen, Leitungen.
+
+Alle Maße in Bildpunkten wie in bau.py. Wo es um Menschen geht, steht der Maßstab f dabei: f = 3,3 geteilt durch Zentimeter je Bildpunkt
+(die Mamba hat 3,3 cm je Punkt, also f = 1). Damit ist der Pilot in jedem Schiff gleich groß.
+"""
+import json
+import os
+import cv2
+import numpy as np
+import bau
+from bau import *  # noqa: F403
+
+M = MITTE
+HIER = os.path.dirname(os.path.abspath(__file__))
+
+
+class Rumpf:
+    """Körper aus Querschnitten: je Zeile y, Höhe oben, halbe Breite oben, halbe Breite Mitte, Höhe Mitte, halbe Breite unten, Höhe unten."""
+
+    def __init__(self, tabelle, ecke=(0.66, 0.62, 0.7, 0.6)):
+        self.t, self.e = np.array(tabelle, float), ecke
+
+    def profil(self, y):
+        zt, wt, wm, zm, wb, zb = [float(np.interp(y, self.t[:, 0], self.t[:, k])) for k in range(1, 7)]
+        a, b, c, d = self.e
+        return [(wt, zt), (max(wm * a, wt), zm + (zt - zm) * b), (wm, zm), (max(wm * c, wb), zm + (zb - zm) * d), (wb, zb)]
+
+    def oben(self, x, y):
+        p = self.profil(y)[:3]
+        return float(np.interp(abs(x - M), [a for a, _ in p], [b for _, b in p]))
+
+    def unten(self, x, y):
+        p = self.profil(y)[2:][::-1]
+        return float(np.interp(abs(x - M), [a for a, _ in p], [b for _, b in p]))
+
+    def bauen(self, name='rumpf', seite=48, **kw):
+        ringe = []
+        for z in self.t:
+            h = self.profil(z[0])
+            ringe.append([(M - a, z[0], b) for a, b in h] + [(M + a, z[0], b) for a, b in h[::-1]])
+        schlauch(name, ringe, spiegeln=False, **{'fase': 2.5, 'seite': seite, **kw})
+
+
+class Blatt:
+    """Umrisse, die platten.py im Bild gefunden hat; angesprochen werden sie mit ihrer Nummer."""
+
+    def __init__(self, name):
+        self.p = json.load(open(f'{HIER}/platten/{name}.json'))
+
+    def umriss(self, *nr, fein=1.7, dazu=(), ohne=()):
+        """Eine oder mehrere Platten zusammen als ein Umriss; dazu/ohne: weitere Umrisse ergänzen oder abziehen."""
+        bild = np.zeros((4096, 4096), np.uint8)
+        zeichne = lambda p, v: cv2.fillPoly(bild, [np.round(np.array(p, float) * 4 + 2).astype(np.int32)], v)
+        for q in [self.p[n]['poly'] for n in nr] + list(dazu):
+            zeichne(q, 255)
+        if len(nr) + len(dazu) > 1:
+            bild = cv2.morphologyEx(bild, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19)))
+        for q in ohne:
+            cv2.fillPoly(bild, [np.round(np.array(q, float) * 4 + 2).astype(np.int32)], 0)
+        k, _ = cv2.findContours(bild, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        c = cv2.approxPolyDP(max(k, key=cv2.contourArea), fein * 4, True)[:, 0]
+        return [((x - 2) / 4, (y - 2) / 4) for x, y in c.tolist()]
+
+
+def belegen(blatt, liste, zo, zu=None, **kw):
+    """Panzerplatten nach Nummern auflegen: liste = [(Nummern oder Umriss, Höhe, Dicke, Neigung in y)]. zo/zu: Oberfläche oben und unten (zu=None: nur oben)."""
+    for k, (nr, hoch, dicke, kipp) in enumerate(liste):
+        nr = [nr] if isinstance(nr, int) else nr
+        p = blatt.umriss(*nr) if isinstance(nr[0], int) else nr
+        n = f'platte_{nr[0]}' if isinstance(nr[0], int) else f'platte_h{k}_{nr[0][0]:.0f}'
+        platte(n, p, zo, hoch, dicke, kipp=(0, kipp), **kw)
+        if zu:
+            platte(n + '_u', p, zu, hoch * 0.75, dicke, kipp=(0, kipp), unten=True, **kw)
+
+
+def voll(halb):
+    """Linke Hälfte (Punkte mit x ≤ Mitte) zu einem ganzen Umriss über die Mittellinie ergänzen."""
+    return [(float(x), float(y)) for x, y in halb] + [(2.0 * M - x, float(y)) for x, y in halb[::-1] if abs(x - M) > 0.5]
+
+
+def schuppe(name, halb, zf, hoch, dicke, heben=0.0, unten_=False, art=ROT, first=7, proj=True, fase=1.3, leihe=None):
+    """Dachförmige Platte über der Mittellinie; heben stellt das hintere Ende hoch wie einen Dachziegel."""
+    r = -1 if unten_ else 1
+    e = ebene(halb, zf)
+    y0 = min(p[1] for p in halb)
+    z = lambda x, y, d: e(MITTE - abs(x - MITTE), y) + r * (hoch - d + first * (1 - min(abs(x - MITTE) / 34, 1)) + heben * (y - y0))
+    li = [(x, y) for x, y in halb]
+    mitte = [i for i, p in enumerate(li) if p[0] == MITTE]
+    alle = li + [(2 * MITTE - x, y) for i, (x, y) in enumerate(li) if i not in mitte]
+    re, k = [], len(li)
+    for i in range(len(li)):
+        if i in mitte:
+            re.append(i)
+        else:
+            re.append(k)
+            k += 1
+    n = len(alle)
+    v = [(x, y, z(x, y, 0)) for x, y in alle] + [(MITTE + (x - MITTE) * 0.94, y - 1.5 * (1 if y > y0 else -1), z(x, y, dicke)) for x, y in alle]
+    f = [list(range(len(li))), re[::-1]]
+    f += [[n + i for i in q[::-1]] for q in f]
+    rand = {}
+    for q in f[:2]:
+        for a, b in zip(q, q[1:] + q[:1]):
+            rand[(a, b)] = 1
+    f += [[b, a, n + a, n + b] for a, b in rand if (b, a) not in rand]
+    _teil(name, v, f, art, proj, fase, leihe)
+
+
+def _teil(name, v, f, art, proj=True, fase=1.3, leihe=None):
+    bau._objekt(name, v, f, art, fase, False, duenn=True, proj=proj, leihe=leihe)
+
+
+# ---- Waffen --------------------------------------------------------------------------------------------------------------------
+def rohr(name, x, z, profil, bohrung=0.55, **kw):
+    """Waffenrohr genau nach vorn. profil = [(y, Radius)] von hinten nach vorn; vorn kommt eine Bohrung hinein."""
+    y0, y1 = profil[0][0], profil[-1][0]
+    r = profil[-1][1]
+    pr = [((y0 - y) / (y0 - y1), q) for y, q in profil] + [(1, r * bohrung), (1 - min(26 / (y0 - y1), 0.3), r * bohrung * 0.9)]
+    drehteil(name, (x, y0, z), (x, y1, z), pr, rund=(x, z), **{'seiten': 24, **kw})
+
+
+def schelle(name, x, y, z, r, breit=6, **kw):
+    """Ring, der ein Rohr am Träger festhält."""
+    drehteil(name, (x, y + breit / 2, z), (x, y - breit / 2, z), [(0, r - 1.5), (0.15, r), (0.85, r), (1, r - 1.5)], seiten=20, fase=0.6, proj=False, **kw)
+
+
+def rakete(name, x, y0, y1, z, r, flossen=True, **kw):
+    """Rakete von hinten (y0) nach vorn (y1) mit Leitwerk; die Farben kommen aus dem Bild."""
+    n = y0 - y1
+    drehteil(name, (x, y0, z), (x, y1, z), [(0, r * 0.7), (0.03, r), (0.72, r), (0.80, r * 0.92), (0.92, r * 0.5), (1, r * 0.08)], seiten=18, rund=(x, z), **kw)
+    for k in range(4 if flossen else 0):
+        q = np.pi / 4 + k * np.pi / 2
+        c, s = np.cos(q), np.sin(q)
+        schlauch(f'{name}_f{k}', [[(x + c * a - s * d, y, z + s * a + c * d) for a, d in ((r * 0.8, -0.5), (r * b, -0.4), (r * b, 0.4), (r * 0.8, 0.5))] for y, b in ((y0 - 1, 2.0), (y0 - n * 0.10, 1.9), (y0 - n * 0.17, 1.0))],
+                 fase=0, proj=False, **{k2: v for k2, v in kw.items() if k2 == 'spiegeln'})
+
+
+# ---- Triebwerk -----------------------------------------------------------------------------------------------------------------
+def _kreis(cx, y, cz, r, y_oben, n=32):
+    return [(cx + r * np.sin(q), y + (y_oben - y) * (np.cos(q) + 1) / 2, cz + r * np.cos(q)) for q in np.linspace(0, 2 * np.pi, n, endpoint=False) + (np.pi / n if n < 12 else 0)]
+
+
+def duese(name, cx, cz, r, vorn, oben, unten, schaufeln=14, hals=0.84, ecken=32, **kw):
+    """Rundes Triebwerk. vorn: Beginn des Gehäuses; oben/unten: wo die Öffnung oben und unten endet (schräg wie im Bild gemalt). ecken=8: kantige Düse."""
+    ring = lambda t, q: _kreis(cx, vorn + (unten - vorn) * t, cz, r * q, vorn + (oben - vorn) * t, ecken)
+    aussen = [ring(0, hals), ring(0.07, hals + 0.09), ring(0.42, 0.95), ring(0.45, 1.0), ring(0.74, 1.0), ring(0.77, 0.965), ring(0.97, 0.95), ring(1, 0.92)]
+    schlauch(name, aussen, fase=0 if ecken > 12 else 1.2, glatt=ecken > 12, rund=(cx, cz, oben - 3), deckel=(True, False), **kw)
+    innen = [ring(1, 0.92), ring(1.0, 0.85), ring(0.93, 0.80), ring(0.925, 0.74), ring(0.86, 0.72), ring(0.855, 0.66), ring(0.76, 0.62), ring(0.70, 0.62)]
+    schlauch(name + '_innen', innen, fase=0, glatt=False, proj=False, deckel=(False, True), **kw)
+    tief = lambda q, d, g: [(x, y + d, z) for x, y, z in ring(0.74, q * g)]
+    for g, a, d in ((1.0, 1.7, 0), (0.80, 2.0, 1.2), (0.54, 2.6, 2.4)):
+        schlauch(f'{name}_glut{a}', [tief(0.62, d, g), tief(0.60, d - 1.5, g)], art=a, fase=0, proj=False, **kw)
+    yb, yt = vorn + (unten - vorn) * 0.79, vorn + (oben - vorn) * 0.79
+    for k in range(schaufeln):
+        q = 2 * np.pi * k / schaufeln
+        c, s = np.cos(q), np.sin(q)
+        zu = lambda e, w, dy: (cx + e * s + w * c, yb + (yt - yb) * (e * c / r + 1) / 2 + dy, cz + e * c - w * s)
+        schlauch(f'{name}_s{k}', [[zu(r * 0.16, -r * 0.012, 0), zu(r * 0.16, r * 0.012, 0), zu(r * 0.16, r * 0.012, -r * 0.1), zu(r * 0.16, -r * 0.012, -r * 0.1)],
+                                  [zu(r * 0.64, -r * 0.028, 0), zu(r * 0.64, r * 0.028, 0), zu(r * 0.64, r * 0.028, -r * 0.1), zu(r * 0.64, -r * 0.028, -r * 0.1)]], fase=0, proj=False, **kw)
+    kn = r * 0.17
+    schlauch(name + '_nabe', [[(x, y + d, z) for x, y, z in _kreis(cx, (yb + yt) / 2, cz, kn * g, (yb + yt) / 2, 14)] for g, d in ((1, -r * 0.12), (1, 1), (0.5, r * 0.12))], fase=0, proj=False, **kw)
+
+
+# ---- Kleinteile ----------------------------------------------------------------------------------------------------------------
+def gitter(name, umriss, zf, n, hoch=3.0, rahmen=3.0, laengs=False, **kw):
+    """Lüftungsgitter: Viereck (vorn links, vorn rechts, hinten rechts, hinten links) mit schrägen Lamellen in einem Rahmen."""
+    a, b, c, d = [np.array(p, float) for p in umriss]
+    P = lambda p, h: (p[0], p[1], zf(p[0], p[1]) + h)
+    platte(name + '_grund', [tuple(p) for p in (a, b, c, d)], zf, 0.8, 5, art=DUNKEL, proj=False, fase=0, **kw)
+    for k, (p, q) in enumerate(((a, b), (b, c), (c, d), (d, a))):
+        leiste(f'{name}_r{k}', P(p, hoch * 0.6), P(q, hoch * 0.6), rahmen, hoch, art=DUNKEL, fase=0.5, **kw)
+    for k in range(n):
+        t = (k + 0.7) / (n + 0.4)
+        p, q = (a + (d - a) * t, b + (c - b) * t) if not laengs else (a + (b - a) * t, d + (c - d) * t)
+        p, q = p + (q - p) * 0.03, q - (q - p) * 0.03
+        laenge = np.linalg.norm((d - a) if not laengs else (b - a)) / (n + 0.4)
+        leiste(f'{name}_l{k}', P(p, hoch * 0.55), P(q, hoch * 0.55), laenge * 0.5, hoch * 0.7, art=DUNKEL, fase=0, **kw)
+
+
+def schlitz(name, a, b, breit=3.2, art=1.85, **kw):
+    """Leuchtschlitz von a nach b (x, y, z) in einer dunklen Fassung."""
+    A, B = np.array(a, float), np.array(b, float)
+    leiste(name, A, B, breit, 1.6, art=art, fase=0, **kw)
+    leiste(name + '_f', A - [0, 0, 0.9], B - [0, 0, 0.9], breit * 1.9, 1.8, art=DUNKEL, fase=0.4, **kw)
+
+
+def leitung(name, x, y0, y1, zf, r=4.0, abstand=5.0, n=8, **kw):
+    """Rohrleitung mit Muffen, folgt der Oberfläche zf."""
+    ys = np.linspace(y0, y1, n + 1)
+    for a, b in zip(ys[:-1], ys[1:]):
+        drehteil(f'{name}_{a:.0f}', (x, a, zf(x, a) + abstand), (x, b, zf(x, b) + abstand), [(0, r), (0.86, r), (0.87, r * 1.35), (1, r * 1.35)], seiten=12, proj=False, **kw)
+
+
+def klappe(name, x0, x1, y0, y1, zf, unten_=True, **kw):
+    """Zweiflügelige Fahrwerksklappe mit Scharnieren."""
+    m = (x0 + x1) / 2
+    for s, (a, b) in enumerate(((x0, m - 0.6), (m + 0.6, x1))):
+        platte(f'{name}{s}', [(a, y0 + 3), (a + 2, y0), (b, y0), (b, y1), (a + 2, y1), (a, y1 - 3)] if s == 0 else [(a, y0), (b - 2, y0), (b, y0 + 3), (b, y1 - 3), (b - 2, y1), (a, y1)], zf, 2.6, 5, art=DUNKEL, proj=False, unten=unten_, fase=0.8, **kw)
+    r = -1 if unten_ else 1
+    for y in (y0 + (y1 - y0) * 0.2, y0 + (y1 - y0) * 0.8):
+        for x in (x0 + 1, x1 - 1):
+            leiste(f'{name}_h{x:.0f}{y:.0f}', (x, y - 4, zf(x, y) + r * 3), (x, y + 4, zf(x, y) + r * 3), 2.6, 2.6, art=DUNKEL, **kw)
+
+
+# ---- Kanzel ----------------------------------------------------------------------------------------------------------------------
+def fahrer(px, py, boden, f, knueppel=True):
+    """Pilot im Sitz; py = Kopf, boden = Höhe des Kabinenbodens. Im Sitzen 0,95 m, mit Helm."""
+    T = lambda dx, y, z: (px + dx * f, py + (y - 316.5) * f, boden + (z - 25) * f)
+    n = f'{px:.0f}_{py:.0f}'
+    o = dict(spiegeln=False, proj=False)
+    schlauch('sitz' + n, [[T(-7, y, z0), T(7, y, z0), T(7, y, z1), T(-7, y, z1)] for y, z0, z1 in ((303, 31, 34), (326, 31, 34.5))], fase=0.6 * f, **o)
+    schlauch('lehne' + n, [[T(-w, y, z), T(w, y, z), T(w, y + 3.5, z), T(-w, y + 3.5, z)] for w, y, z in ((7, 321, 33), (8, 325, 52), (5, 326.5, 57), (4.5, 327, 66))], fase=0.6 * f, **o)
+    schlauch('sockel' + n, [[T(-5, y, 24), T(5, y, 24), T(5, y, 32), T(-5, y, 32)] for y in (306, 324)], fase=0, **o)
+    schlauch('leib' + n, [[T(-w, y - t, z), T(w, y - t, z), T(w, y + t, z), T(-w, y + t, z)] for w, y, z, t in ((5, 316, 34.5, 3.6), (5.4, 317.5, 41, 3.4), (7.6, 319.5, 50, 3.6), (5, 320, 54.5, 2.6))], art=STOFF, fase=0.8 * f, **o)
+    for s in (-1, 1):
+        for g, a, b, r1, r2 in (('ober', (8.3, 318.5, 51), (10, 310, 43), 2.5, 2.0), ('unter', (10, 310, 43), (6.5, 299, 43.5), 2.0, 1.6), ('schenkel', (3.4, 314, 37), (5, 297, 41), 3.3, 2.7),
+                                ('wade', (5, 297, 41), (4.6, 284, 29), 2.6, 2.0), ('stiefel', (4.6, 286, 28), (4.6, 278, 28), 2.3, 2.0)):
+            drehteil(g + n, T(s * a[0], *a[1:]), T(s * b[0], *b[1:]), [(0, r1 * 0.7 * f), (0.06, r1 * f), (0.94, r2 * f), (1, r2 * 0.7 * f)], seiten=12, art=STOFF, **o)
+    kugel('helm' + n, T(0, 316.5, 60), 5.0 * f, HELL, 1.12, spiegeln=False)
+    schlauch('visier' + n, [[T(a, 316.5 - b, z) for a, b in ((-4.3, 3.6), (0, 6.0), (4.3, 3.6), (4.3, 2.0), (0, 3.6), (-4.3, 2.0))] for z in (58.2, 61.4)], art=DUNKEL, fase=0.3 * f, **o)
+    if knueppel:
+        leiste('knueppel' + n, T(0, 300, 34), T(0, 298, 44), 1.4 * f, 1.4 * f, art=DUNKEL, spiegeln=False)
+
+
+def pult(px, py, boden, f, breit=9.5):
+    """Instrumentenpult vor dem Piloten mit drei Anzeigen, dazu Seitenpulte mit leuchtenden Tasten (Lage wie bei fahrer)."""
+    T = lambda dx, y, z: (px + dx * f, py + (y - 316.5) * f, boden + (z - 25) * f)
+    o = dict(spiegeln=False, proj=False)
+    n = f'{px:.0f}_{py:.0f}'
+    schlauch('pult' + n, [[T(-breit, 276, z0), T(breit, 276, z0), T(breit, y1, z0), T(-breit, y1, z0)] for z0, y1 in ((36, 288), (47, 287), (52, 282))], fase=0.6 * f, **o)
+    for x, w, a in ((-0.59 * breit, 0.23 * breit, 1.62), (0, 0.27 * breit, 1.85), (0.59 * breit, 0.23 * breit, 1.62)):
+        schlauch(f'anzeige{n}{x:.0f}', [[T(x - w, y, z), T(x + w, y, z), T(x + w, y - 1, z - 0.8), T(x - w, y - 1, z - 0.8)] for y, z in ((287.4, 47.2), (283.4, 51.4))], art=a, fase=0, **o)
+    for s in (-1, 1):
+        schlauch(f'seite{n}{s}', [[T(s * (breit + 3.5), y, 32), T(s * (breit - 0.9), y, 32), T(s * (breit - 0.3), y, 40), T(s * (breit + 3.5), y, 41)] for y in (290, 322)], fase=0.5 * f, **o)
+        for k in range(4):
+            leiste(f'taste{n}{s}{k}', T(s * (breit + 1.5), 294 + k * 6.5, 41), T(s * (breit + 1.5), 297 + k * 6.5, 41), 1.5 * f, 0.9 * f, art=1.65, fase=0, spiegeln=False)
+
+
+def kanzel(ziel, ringe, boden, sitze, f, boegen=None, rahmen=DUNKEL, wanne=0.84, stark=1.0, breit=9.5):
+    """Glashaube mit Rahmen über einer ausgeschnittenen Wanne.
+
+    ziel: Name des Teils, aus dem die Wanne geschnitten wird. ringe: [(y, [(halbe Breite, Höhe), …])], vom Rand zur Mitte; endet ein Ring bei Breite 0, hat die Haube
+    einen First, sonst eine flache Scheibe oben. sitze: [(x, y)] mit y = Kopf des Piloten. boegen: Nummern der Ringe mit Querbogen.
+    """
+    li = [[(M - w, y, z) for w, z in r] for y, r in ringe]
+    re = [[(2 * M - x, y, z) for x, y, z in r] for r in li]
+    n = len(li[0])
+    first = ringe[1][1][-1][0] == 0
+    lo, hi = min(z for _, r in ringe for _, z in r), max(z for _, r in ringe for _, z in r)
+    y0, y1 = ringe[0][0], ringe[-1][0]
+    rand = lambda y: float(np.interp(y, [q[0] for q in ringe], [q[1][0][0] for q in ringe])) * wanne
+    ys = np.linspace(y0 + (y1 - y0) * 0.07, y1 - (y1 - y0) * 0.05, 6)
+    for z in ziel if isinstance(ziel, (list, tuple)) else [ziel]:
+        aussparung(z, [[(M - rand(y), y, boden - 2), (M + rand(y), y, boden - 2), (M + rand(y) * 1.05, y, hi + 40), (M - rand(y) * 1.05, y, hi + 40)] for y in ys])
+    fl = []
+    for k in range(len(li) - 1):
+        for s in (li, re):
+            for j in range(n - 1):
+                fl.append([s[k][j], s[k][j + 1], s[k + 1][j + 1], s[k + 1][j]][::1 if s is li else -1])
+        if not first:
+            fl.append([li[k][-1], re[k][-1], re[k + 1][-1], li[k + 1][-1]])
+    scheiben('glas', [q for q in ([p for i, p in enumerate(q) if p not in q[:i]] for q in fl) if len(q) > 2])
+    a = f * stark
+    for k in range(len(li) - 1):
+        leiste(f'rand{k}', li[k][0], li[k + 1][0], 3.8 * a, 5.0 * a, art=rahmen, fase=0.6)
+        for j in range(1, n):
+            mitte = first and j == n - 1
+            if np.linalg.norm(np.subtract(li[k][j], li[k + 1][j])) > 0.5:
+                leiste(f'strebe{k}{j}', li[k][j], li[k + 1][j], 1.8 * a, 1.8 * a, art=DUNKEL, spiegeln=not mitte)
+    for k in boegen if boegen is not None else range(len(li)):
+        for j in range(n - 1):
+            if np.linalg.norm(np.subtract(li[k][j], li[k][j + 1])) > 0.5:
+                leiste(f'holm{k}{j}', li[k][j], li[k][j + 1], 2.4 * a, 2.4 * a, art=DUNKEL)
+        if not first:
+            leiste(f'quer{k}', li[k][-1], re[k][-1], 2.4 * a, 2.4 * a, art=DUNKEL, spiegeln=False)
+    b = [[(M - rand(y) * 1.02, y, boden - 2), (M + rand(y) * 1.02, y, boden - 2), (M + rand(y) * 1.02, y, boden), (M - rand(y) * 1.02, y, boden)] for y in ys]
+    schlauch('kabinenboden', b, fase=0, spiegeln=False, proj=False)
+    ende = ys[-1]
+    schlauch('schott', [[(M - rand(y) * 0.95, y, boden), (M + rand(y) * 0.95, y, boden), (M + rand(y) * 0.95, y, lo + 6 * f), (M - rand(y) * 0.95, y, lo + 6 * f)] for y in (ende - 7 * f, ende)], fase=0.8, spiegeln=False, proj=False)
+    for x, y in sitze:
+        fahrer(x, y, boden, f)
+        pult(x, y, boden, f, breit)

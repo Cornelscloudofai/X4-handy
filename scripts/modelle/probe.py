@@ -5,6 +5,7 @@ import sys
 import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
+import numpy as np  # noqa: E402
 import bau, haut, szene  # noqa: E402,E401
 
 ANSICHT = dict(oben=((0, -0.01, 24), (0, 0, 0), 47), vorn=((-7.5, 13.5, 5.2), (-0.42, -0.08, 0), 55), seite=((-19, 1.5, 1.6), (0, 0, 0), 55), hinten=((8.5, -13, 5.5), (0.3, -0.2, -0.1), 54),
@@ -14,7 +15,8 @@ schiff, vorlage, aus = sys.argv[1:4]
 welche = sys.argv[4].split(',') if len(sys.argv) > 4 else list(ANSICHT)
 breite, proben = int(sys.argv[5]) if len(sys.argv) > 5 else 800, int(sys.argv[6]) if len(sys.argv) > 6 else 16
 szene.leer()
-importlib.import_module(schiff).modell()
+mod = importlib.import_module(schiff)
+mod.modell()
 ob = bau.fertig(schiff)
 for m in haut.werkstoffe(vorlage):
     ob.data.materials.append(m)
@@ -22,8 +24,19 @@ szene.buehne(breite, int(breite * 0.625), proben, durchsichtig=os.environ.get('H
 szene.lichter()
 if os.environ.get('HIMMEL', '1') == '1':
     szene.himmel()
+# Die Ansichten sind für die Mamba eingerichtet; andere Schiffe rücken je nach Größe und Mitte heran
+ecken = np.array([ob.matrix_world @ v.co for v in ob.data.vertices])
+lo, hi = ecken.min(0), ecken.max(0)
+mass = max((hi - lo)[1] / 9.45, (hi - lo)[0] / 9.45)
+mitte = np.array([0, (lo + hi)[1] / 2 - 0.05, (lo + hi)[2] / 2]) if schiff != 'mamba' else np.zeros(3)
+mass = 1 if schiff == 'mamba' else mass
 for a in welche:
     t = time.time()
-    szene.kamera(*ANSICHT[a])
+    ort, ziel, brenn = ANSICHT[a]
+    if a in ('kanzel', 'kanone', 'nah'):
+        ky = (bau.MITTE - getattr(mod, 'KANZEL', 300)) / 100
+        szene.kamera(np.add(ort, (0, ky - 2.1, 0.1)), np.add(ziel, (0, ky - 2.1, 0)), brenn)
+    else:
+        szene.kamera(np.array(ort) * mass + mitte, np.array(ziel) * mass + mitte, brenn)
     szene.rendern(f'{aus}/{schiff}-{a}.png')
     print(a, f'{time.time() - t:.0f} s')
