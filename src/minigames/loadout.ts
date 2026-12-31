@@ -262,7 +262,8 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     agility: { yaw: 0.1, spool: 0.09 },
     name: 'Mamba', role: 'Jäger', desc: 'Vielseitiges Arbeitstier: zwei Waffenplätze, ein Raketenwerfer, als einziger Jäger zwei Schilde. Ausweichmanöver.',
     x4: { hull: 3600, engines: 2, shields: 2, weapons: 2, launchers: 1, turrets: 0, missiles: 8, v: 330, dragYaw: 3.3 },
-    gunWidth: 10, turrets: [], r: 12, size: 40, special: 'dash', sprite: 'split-jaeger-s', fallback: 'split-jaeger-s',
+    // Mündungen wie im Bild: 80 von 1024 Punkten neben der Mitte, 13 Punkte unter dem oberen Rand
+    gunWidth: 10, gunPos: [-3.1, 3.1], gunFwd: 0.48, turrets: [], r: 12, size: 40, special: 'dash', sprite: 'split-jaeger-s', fallback: 'split-jaeger-s',
   }),
   asp: ship('S', {
     agility: { yaw: 0.12, spool: 0.12 },

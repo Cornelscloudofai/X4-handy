@@ -16,7 +16,11 @@ glb, himmel, aus = sys.argv[1:4]
 von, bis, breite, proben, schritt = [int(a) for a in (sys.argv[4:] + ['0', '203', '1280', '14', '1'][len(sys.argv) - 4:])]
 szene.leer()
 bpy.ops.import_scene.gltf(filepath=glb)  # gebackene Bemalung: viel schneller als die berechnete Oberfläche
-ob = next(o for o in bpy.data.objects if o.type == 'MESH')
+ob = next(o for o in bpy.data.objects if o.type == 'MESH' and 'glas' not in o.name)
+for o in bpy.data.objects:
+    if o.type == 'MESH' and o != ob:  # Kanzel: richtiges Glas statt der einfachen Fassung aus der Datei
+        o.data.materials.clear()
+        o.data.materials.append(haut.glas())
 ob.rotation_mode = 'XYZ'
 for k in ob.data.materials[0].node_tree.nodes:
     if k.type == 'BSDF_PRINCIPLED':

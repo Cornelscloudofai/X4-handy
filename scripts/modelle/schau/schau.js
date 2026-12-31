@@ -3,7 +3,11 @@ import * as T from './drei.js';
 
 const $ = (id) => document.getElementById(id);
 const buehne = $('buehne'), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ANSICHT = { Vorn: [-7.5, 5.2, -13.5], Seite: [-15, 1.6, -1], Heck: [8.5, 4.4, 12.5], Bauch: [-7.5, -9, -9.5], Oben: [0, 19, 0.02] };
+// Kamera je Ansicht; nah = Punkt am Schiff, um den sich dann alles dreht (sonst die Schiffsmitte)
+const ANSICHT = {
+  Vorn: { ort: [-7.5, 5.2, -13.5] }, Seite: { ort: [-15, 1.6, -1] }, Heck: { ort: [8.5, 4.4, 12.5] }, Bauch: { ort: [-7.5, -9, -9.5] }, Oben: { ort: [0, 19, 0.02] },
+  Cockpit: { ort: [-1.55, 2.75, -3.75], nah: [0, 0.5, -2.05] },
+};
 
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 r.setPixelRatio(Math.min(devicePixelRatio, 3));
@@ -57,15 +61,16 @@ const stelleSonne = () => { const a = ($('sonne').value * Math.PI) / 180; sonne.
 $('sonne').oninput = stelleSonne;
 stelleSonne();
 
-// ---- Abgasstrahl: zwei ineinanderliegende Kegel je Düse
+// ---- Abgasstrahl: zwei ineinanderliegende Kegel je Düse. Am Rand rechnen Telefone mit t knapp über 1; ohne die Grenze wird
+// daraus eine ungültige Zahl, und das Leuchten verteilt sie über das ganze Bild (alles schwarz).
 const schub = new T.Group();
 const strahl = [];
 for (const x of [-0.59, 0.59]) for (const [b, l, k] of [[0.34, 5.2, 1.7], [0.18, 2.4, 6]]) {
   const p = [...Array(24)].map((_, i) => { const t = i / 23; return new T.Vector2(Math.max(b * (1 + 0.25 * Math.sin(Math.PI * t)) * (1 - t) ** 0.7, 0.004), t * l); });
   const m = new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { k: { value: k }, z: { value: 0 } },
-    vertexShader: 'varying vec3 n,e;varying float t;void main(){n=normalize(normalMatrix*normal);vec4 q=modelViewMatrix*vec4(position,1.);e=normalize(-q.xyz);t=uv.y;gl_Position=projectionMatrix*q;}',
-    fragmentShader: 'uniform float k,z;varying vec3 n,e;varying float t;void main(){float f=pow(1.-t,2.2)*pow(abs(dot(normalize(n),normalize(e))),2.)*(1.+.12*sin(z*31.)+.07*sin(z*53.+t*9.));gl_FragColor=vec4(mix(vec3(1.,.09,.006),vec3(1.,.42,.1),smoothstep(.1,.7,f))*f*k,1.);}',
+    vertexShader: 'varying vec3 n,e;varying float t;void main(){n=normalMatrix*normal;vec4 q=modelViewMatrix*vec4(position,1.);e=-q.xyz;t=uv.y;gl_Position=projectionMatrix*q;}',
+    fragmentShader: 'uniform float k,z;varying vec3 n,e;varying float t;void main(){float w=dot(n,e)/max(length(n)*length(e),1e-4);float f=pow(clamp(1.-t,1e-4,1.),2.2)*w*w*(1.+.12*sin(z*31.)+.07*sin(z*53.+t*9.));gl_FragColor=vec4(mix(vec3(1.,.09,.006),vec3(1.,.42,.1),smoothstep(.1,.7,f))*f*k,1.);}',
   });
   const g = new T.Mesh(new T.LatheGeometry(p, 32), m);
   g.rotation.x = Math.PI / 2;
@@ -79,10 +84,15 @@ szene.add(schub);
 // ---- Bildkette: Szene, Leuchten, Ausgabe
 const kette = new T.EffectComposer(r, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }));
 kette.addPass(new T.RenderPass(szene, kamera));
+// Sicherung: ungültige oder riesige Werte ersetzen, bevor das Leuchten sie verteilt
+kette.addPass(new T.ShaderPass(new T.ShaderMaterial({
+  uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 u;float g(float x){return x>=0.&&x<=64.?x:(x>64.?64.:0.);}void main(){vec3 c=texture2D(tDiffuse,u).rgb;gl_FragColor=vec4(g(c.r),g(c.g),g(c.b),1.);}',
+})));
 const leuchten = new T.UnrealBloomPass(new T.Vector2(4, 4), 0.38, 0.7, 1.05);
 kette.addPass(leuchten);
 kette.addPass(new T.OutputPass());
-let weit = 1;
+let weit = 1, nah = false;
 const groesse = () => {
   const b = buehne.clientWidth, h = buehne.clientHeight;
   if (!b || !h) return;
@@ -91,11 +101,11 @@ const groesse = () => {
   kette.setSize(b, h);
   kamera.aspect = b / h;
   const neu = Math.max(1, 1.14 / kamera.aspect); // hochkant weiter weg, damit die Flügel ganz zu sehen sind
-  kamera.position.multiplyScalar(neu / weit);
+  if (!nah) kamera.position.multiplyScalar(neu / weit);
   weit = neu;
   kamera.updateProjectionMatrix();
 };
-kamera.position.set(...ANSICHT.Vorn);
+kamera.position.set(...ANSICHT.Vorn.ort);
 const beobachter = new ResizeObserver(groesse);
 beobachter.observe(buehne);
 groesse();
@@ -103,8 +113,12 @@ groesse();
 // ---- Bedienung
 let flug = null;
 const zeige = (name) => {
-  const z = new T.Vector3(...ANSICHT[name]).multiplyScalar(weit);
-  flug = { von: new T.Spherical().setFromVector3(kamera.position), nach: new T.Spherical().setFromVector3(z), t: ruhig ? 1 : 0 };
+  const a = ANSICHT[name], mitte = new T.Vector3(...(a.nah ?? [0, 0, 0]));
+  nah = !!a.nah;
+  const z = nah ? new T.Vector3(...a.ort).sub(mitte) : new T.Vector3(...a.ort).multiplyScalar(weit);
+  flug = { von: new T.Spherical().setFromVector3(kamera.position.clone().sub(steuer.target)), nach: new T.Spherical().setFromVector3(z), ab: steuer.target.clone(), zu: mitte, t: ruhig ? 1 : 0 };
+  steuer.minDistance = nah ? 1.1 : 4.5;
+  leuchten.strength = nah ? 0.12 : 0.38; // aus der Nähe überstrahlen sonst die blanken Kanten
   const d = flug.nach.theta - flug.von.theta; // immer den kurzen Weg herum
   flug.nach.theta -= Math.PI * 2 * Math.round(d / (Math.PI * 2));
   drehen(false);
@@ -113,7 +127,8 @@ const knoepfe = Object.keys(ANSICHT).map((name) => { const b = document.createEl
 const drehen = (an) => { steuer.autoRotate = an; $('dreh').setAttribute('aria-pressed', an); };
 drehen(steuer.autoRotate);
 $('dreh').onclick = () => drehen(!steuer.autoRotate);
-$('schub').onclick = () => { schub.visible = !schub.visible; $('schub').setAttribute('aria-pressed', schub.visible); };
+let an = true;
+$('schub').onclick = () => { an = !an; for (const o of schub.children) if (o.isMesh) o.visible = an; $('schub').setAttribute('aria-pressed', an); };
 steuer.addEventListener('start', () => { flug = null; drehen(false); });
 
 // ---- Modell laden, mit echtem Fortschritt
@@ -133,6 +148,10 @@ const laden = async () => {
   const glb = await new T.GLTFLoader().parseAsync(puffer, '');
   glb.scene.traverse((o) => {
     if (!o.isMesh) return;
+    if (o.material.transparent) { // Kanzelglas
+      Object.assign(o.material, { depthWrite: false, side: T.DoubleSide, envMapIntensity: 3 });
+      return;
+    }
     o.castShadow = o.receiveShadow = true;
     o.material.emissiveIntensity = 3.2;
     for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) if (o.material[k]) o.material[k].anisotropy = r.capabilities.getMaxAnisotropy();
@@ -150,12 +169,13 @@ r.setAnimationLoop((ms) => {
   if (flug) {
     flug.t = Math.min(1, flug.t + dt / 1.1);
     const e = flug.t * flug.t * (3 - 2 * flug.t), m = (a) => flug.von[a] + (flug.nach[a] - flug.von[a]) * e;
-    kamera.position.setFromSpherical(new T.Spherical(m('radius'), m('phi'), m('theta')));
+    steuer.target.lerpVectors(flug.ab, flug.zu, e);
+    kamera.position.setFromSpherical(new T.Spherical(m('radius'), m('phi'), m('theta'))).add(steuer.target);
     if (flug.t === 1) flug = null;
   }
   steuer.update(dt);
   for (const m of strahl) m.uniforms.z.value = z;
-  for (const l of feuer) l.intensity = 10 + Math.sin(z * 31) * 1.2;
+  for (const l of feuer) l.intensity = an ? 10 + Math.sin(z * 31) * 1.2 : 0;
   kette.render();
 });
 window.schau = { zeige, kamera, knoepfe, r };

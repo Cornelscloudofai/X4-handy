@@ -13,7 +13,9 @@ from mathutils.geometry import delaunay_2d_cdt
 
 MITTE = 512
 ROT, DUNKEL, GLUT = 1.0, 0.0, 2.0
+STOFF, HELL, GLAS = 0.2, 0.4, 3.0  # Fliegeranzug, Helm, Kanzelglas (Glas wird ein eigenes Objekt)
 TEILE = []
+SCHNEIDER = []
 
 
 def welt(x, y, z):
@@ -32,7 +34,7 @@ def ebene(poly, zf):
     return lambda x, y: a * x + b * y + c
 
 
-def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False):
+def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None):
     """Legt das Teil an, spiegelt es bei Bedarf und bricht die Kanten (Fase mit eigenem Kantenmetall)."""
     for sp in ((False, True) if spiegeln else (False,)):
         vs = [(2 * MITTE - x if sp else x, y, z) for x, y, z in verts]
@@ -60,6 +62,7 @@ def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glat
             m.material, m.use_clamp_overlap = 1, True
         ob['art'], ob['proj'], ob['glatt'] = art, proj, glatt
         ob['seite'], ob['duenn'] = seite or 0.0, duenn
+        ob['leihe'] = leihe or (0.0, 0.0)  # Bemalung von einer anderen Stelle des Bildes holen (Versatz in Bildpunkten, linke Hälfte)
         TEILE.append(ob)
 
 
@@ -180,14 +183,57 @@ def feder(name, a, b, r, dick, windungen, art=DUNKEL, **kw):
     schlauch(name, ringe, art=art, fase=0, glatt=True, **kw)
 
 
+def aussparung(ziel, ringe):
+    """Schneidet einen Hohlraum (Querschnitte wie bei schlauch) aus dem zuletzt gebauten Teil ziel, z. B. die Cockpitwanne."""
+    vorher = len(TEILE)
+    schlauch('schneider', ringe, fase=0, spiegeln=False)
+    s = TEILE.pop()
+    assert len(TEILE) == vorher
+    SCHNEIDER.append(s)
+    ob = next(o for o in reversed(TEILE) if o.name.startswith(ziel))
+    m = ob.modifiers.new('aussparung', 'BOOLEAN')
+    m.operation, m.object, m.solver = 'DIFFERENCE', s, 'EXACT'
+    ob.modifiers.move(len(ob.modifiers) - 1, 0)
+
+
+def leiste(name, a, b, breit, hoch, art=ROT, fase=0.35, **kw):
+    """Gerade Strebe mit rechteckigem Querschnitt von a nach b (Rahmen, Griffe)."""
+    A, B = np.array(a, float), np.array(b, float)
+    d = (B - A) / np.linalg.norm(B - A)
+    u = np.cross(d, [0, 0, 1.0] if abs(d[2]) < 0.9 else [0, 1.0, 0])
+    u /= np.linalg.norm(u)
+    w = np.cross(u, d)
+    ring = lambda c: [tuple(c + u * x * breit / 2 + w * y * hoch / 2) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    schlauch(name, [ring(A - d * breit * 0.3), ring(B + d * breit * 0.3)], art=art, fase=fase, proj=False, **kw)
+
+
+def kugel(name, c, r, art=DUNKEL, lang=1.0, **kw):
+    """Kugel (Helm, Gelenk); lang streckt sie in Flugrichtung."""
+    q = np.linspace(0.06, math.pi - 0.06, 9)
+    drehteil(name, (c[0], c[1] + r * lang, c[2]), (c[0], c[1] - r * lang, c[2]), [((1 - math.cos(k)) / 2, r * math.sin(k)) for k in q], seiten=16, art=art, proj=False, **kw)
+
+
+def scheiben(name, flaechen):
+    """Kanzelglas: einzelne Flächen aus je drei oder vier Punkten, ohne Dicke."""
+    v = [p for f in flaechen for p in f]
+    n, idx = 0, []
+    for f in flaechen:
+        idx.append(list(range(n, n + len(f))))
+        n += len(f)
+    _objekt(name, v, idx, GLAS, 0, False, proj=False)
+
+
 def fertig(name):
     """Alle Teile ausrechnen, Bildlage und Art an die Flächen schreiben und zu einem Schiff verbinden."""
     dg = bpy.context.evaluated_depsgraph_get()
+    glas = [ob for ob in TEILE if ob['art'] == GLAS]
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new('bild')
     fa, fp = bm.faces.layers.float.new('art'), bm.faces.layers.float.new('proj')
     zahl = 0
     for ob in TEILE:
+        if ob in glas:
+            continue
         me = ob.evaluated_get(dg).to_mesh()
         me.transform(ob.matrix_world)
         n0 = len(bm.faces)
@@ -202,21 +248,30 @@ def fertig(name):
             if ob['duenn'] and abs(nz) < 0.5:
                 f[fp] = -1.0  # Schmalseite einer Platte: rohes, dunkles Metall statt Lack
             f.smooth = bool(ob['glatt'])
+            lx, ly = ob['leihe']
+            lx = -lx if f.calc_center_median().x > 0 else lx
             for l in f.loops:
                 x, y, z = l.vert.co.x * 100 + MITTE, MITTE - l.vert.co.y * 100, l.vert.co.z * 100
                 if steil and ob['seite']:  # Seitenwand: statt nach außen läuft das Bild mit der Höhe weiter
                     s = -1 if x < MITTE else 1
                     x = MITTE + s * (ob['seite'] + z * 0.7)
-                l[uv].uv = (x / 1024, 1 - y / 1024)
+                l[uv].uv = ((x + lx) / 1024, 1 - (y + ly) / 1024)
         zahl += len(bm.faces) - n0
         ob.evaluated_get(dg).to_mesh_clear()
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
-    for ob in TEILE:
-        bpy.data.objects.remove(ob)
+    for ob in TEILE + SCHNEIDER:
+        if ob not in glas:
+            bpy.data.objects.remove(ob)
     TEILE.clear()
+    SCHNEIDER.clear()
     schiff = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(schiff)
+    import haut
+    for ob in glas:
+        ob.name = f'{name}_glas'
+        ob.parent = schiff
+        ob.data.materials.append(haut.glas())
     print(f'{name}: {zahl} Flächen, {len(me.vertices)} Punkte')
     return schiff

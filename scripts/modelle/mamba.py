@@ -7,7 +7,7 @@ from bau import *  # noqa: F403
 
 # ---- Rumpf: Querschnitte entlang der Länge ------------------------------------------------------------------------
 #        y    zt  wt   wm  zm  wb   zb
-RUMPF = [(62, 3, 2, 7, -5, 3, -12), (150, 22, 6, 29, -5, 14, -27), (200, 34, 10, 40, -5, 20, -38), (270, 47, 16, 70, -6, 32, -52),
+RUMPF = [(62, -3, 1.5, 4, -6, 2, -9), (150, 14, 4, 22, -5, 9, -21), (200, 34, 10, 40, -5, 20, -38), (270, 47, 16, 70, -6, 32, -52),
          (330, 56, 22, 106, -6, 44, -60), (400, 64, 26, 112, -6, 50, -68), (460, 72, 28, 126, -6, 54, -75), (560, 78, 30, 138, -6, 58, -80),
          (680, 76, 30, 140, -6, 56, -74), (760, 62, 28, 142, -6, 50, -58), (806, 44, 26, 138, -6, 44, -48)]
 _R = np.array(RUMPF, float)
@@ -71,12 +71,12 @@ def beide(name, poly, hoch, dicke, zo, zu, unter=True, **kw):
         platte(name + '_u', poly, zu, hoch * 0.8, dicke, unten=True, **kw)
 
 
-def schuppe(name, halb, zf, hoch, dicke, heben=0.0, unten_=False, art=ROT, first=7):
+def schuppe(name, halb, zf, hoch, dicke, heben=0.0, unten_=False, art=ROT, first=7, proj=True, fase=1.3, leihe=None):
     """Dachförmige Platte über der Mittellinie; heben stellt das hintere Ende hoch wie einen Dachziegel."""
     r = -1 if unten_ else 1
     e = ebene(halb, zf)
     y0 = min(p[1] for p in halb)
-    z = lambda x, y, d: e(x, y) + r * (hoch - d + first * (1 - min(abs(x - MITTE) / 34, 1)) + heben * (y - y0))
+    z = lambda x, y, d: e(MITTE - abs(x - MITTE), y) + r * (hoch - d + first * (1 - min(abs(x - MITTE) / 34, 1)) + heben * (y - y0))
     li = [(x, y) for x, y in halb]
     mitte = [i for i, p in enumerate(li) if p[0] == MITTE]
     alle = li + [(2 * MITTE - x, y) for i, (x, y) in enumerate(li) if i not in mitte]
@@ -96,28 +96,81 @@ def schuppe(name, halb, zf, hoch, dicke, heben=0.0, unten_=False, art=ROT, first
         for a, b in zip(q, q[1:] + q[:1]):
             rand[(a, b)] = 1
     f += [[b, a, n + a, n + b] for a, b in rand if (b, a) not in rand]
-    _teil(name, v, f, art)
+    _teil(name, v, f, art, proj, fase, leihe)
 
 
-def _teil(name, v, f, art):
+def _teil(name, v, f, art, proj=True, fase=1.3, leihe=None):
     import bau
-    bau._objekt(name, v, f, art, 1.3, False, duenn=True)
+    bau._objekt(name, v, f, art, fase, False, duenn=True, proj=proj, leihe=leihe)
+
+
+def cockpit():
+    """Kanzel für einen Piloten. Maßstab: Die Mamba ist 32 m lang, 1 Bildpunkt sind 3,3 cm.
+
+    Wanne 0,9 m breit und 1 m tief, Glashaube 3,6 m lang und 0,6 m hoch, der Pilot misst im Sitzen 0,95 m.
+    """
+    M = MITTE
+    aussparung('rumpf', [[(M - w, y, 23), (M + w, y, 23), (M + w * 1.12, y, 95), (M - w * 1.12, y, 95)] for y, w in ((254, 9), (272, 12), (300, 13.5), (342, 12))])
+    #    y   Rand w, z   Schulter w, z
+    R = [(238, 5.5, 45, 3.5, 47), (266, 14, 50, 8.5, 62), (298, 16.5, 54.5, 10, 69), (328, 16, 58.5, 9.5, 72), (352, 12.5, 61.5, 7.5, 71)]
+    li = [[(M - w, y, z), (M - s, y, h)] for y, w, z, s, h in R]
+    re = [[(2 * M - x, y, z) for x, y, z in r] for r in li]
+    fl = []
+    for k in range(len(R) - 1):
+        a, b, c, d = li[k], li[k + 1], re[k], re[k + 1]
+        fl += [[a[0], a[1], b[1], b[0]], [c[1], c[0], d[0], d[1]], [a[1], c[1], d[1], b[1]]]
+    scheiben('glas', fl)
+    for k in range(len(R) - 1):  # Rahmen: Rand kräftig und rostrot, Streben schmal und dunkel
+        leiste(f'rand{k}', li[k][0], li[k + 1][0], 3.6, 4.6, fase=0.6)
+        leiste(f'strebe{k}', li[k][1], li[k + 1][1], 1.9, 1.9, art=DUNKEL)
+    for k in (0, 1, 3, 4):
+        leiste(f'holm{k}', li[k][0], li[k][1], 2.2, 2.2, art=DUNKEL)
+        leiste(f'quer{k}', li[k][1], re[k][1], 2.2, 2.2, art=DUNKEL, spiegeln=False)
+    # Verkleidung vor und hinter der Haube
+    schuppe('blende', [(M, 214), (501, 220), (497, 240), (505, 246), (M, 242)], lambda x, y: oben(x, y) - abs(x - M) * 0.25, 5, 8, first=3, fase=1.8, leihe=(-78, 335))
+    schuppe('buckel', [(M, 344), (500, 346), (494, 362), (500, 380), (M, 392)], lambda x, y: float(np.interp(y, [348, 392], [66, 66])) - abs(x - M) * 0.75, 5, 14, first=3, heben=0.02, fase=1.8, leihe=(-74, 190))
+    platte('wange', [(499, 240), (493, 264), (489, 300), (490, 330), (496, 358), (500, 356), (497, 328), (496, 298), (499, 266), (505, 246)], oben, 5, 9, art=DUNKEL, proj=False)
+    leiste('lichtband', (M - 12.2, 286, 44), (M - 12.2, 330, 48), 0.9, 0.9, art=1.75, fase=0)
+
+    # Boden, Gerätekasten hinter dem Sitz, dann Sitz mit Pilot
+    q = lambda y, z0, z1, w: [(M - w, y, z0), (M + w, y, z0), (M + w, y, z1), (M - w, y, z1)]
+    schlauch('boden', [q(255, 22, 25, 9.5), q(272, 22, 25, 12.5), q(300, 22, 25, 14), q(343, 22, 25, 12.5)], fase=0, spiegeln=False, proj=False)
+    schlauch('kasten', [q(331, 25, 60, 10), q(352, 25, 64, 10)], fase=0.8, spiegeln=False, proj=False)
+    schlauch('sitz', [q(303, 31, 34, 7), q(326, 31, 34.5, 7)], fase=0.6, spiegeln=False, proj=False)
+    schlauch('lehne', [[(M - w, y, z), (M + w, y, z), (M + w, y + 3.5, z), (M - w, y + 3.5, z)] for w, y, z in ((7, 321, 33), (8, 325, 52), (5, 326.5, 57), (4.5, 327, 66))], fase=0.6, spiegeln=False, proj=False)
+    schlauch('rumpf_p', [[(M - w, y - t, z), (M + w, y - t, z), (M + w, y + t, z), (M - w, y + t, z)] for w, y, z, t in ((5, 316, 34.5, 3.6), (5.4, 317.5, 41, 3.4), (7.6, 319.5, 50, 3.6), (5, 320, 54.5, 2.6))], art=STOFF, fase=0.8, spiegeln=False, proj=False)
+    for n, a, b, r1, r2 in (('ober', (M - 8.3, 318.5, 51), (M - 10, 310, 43), 2.5, 2.0), ('unter', (M - 10, 310, 43), (M - 6.5, 299, 43.5), 2.0, 1.6), ('schenkel', (M - 3.4, 314, 37), (M - 5, 297, 41), 3.3, 2.7),
+                           ('wade', (M - 5, 297, 41), (M - 4.6, 284, 29), 2.6, 2.0), ('stiefel', (M - 4.6, 286, 28), (M - 4.6, 278, 28), 2.3, 2.0)):
+        drehteil(n, a, b, [(0, r1 * 0.7), (0.06, r1), (0.94, r2), (1, r2 * 0.7)], seiten=12, art=STOFF, proj=False)
+    kugel('helm', (M, 316.5, 60), 5.0, HELL, 1.12, spiegeln=False)
+    schlauch('visier', [[(M + a, 316.5 - b, z) for a, b, z in ((-4.3, 3.6, z0), (0, 6.0, z0), (4.3, 3.6, z0), (4.3, 2.0, z0), (0, 3.6, z0), (-4.3, 2.0, z0))] for z0 in (58.2, 61.4)], art=DUNKEL, fase=0.3, spiegeln=False, proj=False)
+    # Instrumente: Pult vorn mit drei Anzeigen, Seitenpulte, Steuerknüppel
+    schlauch('pult', [[(M - 9.5, 276, z0), (M + 9.5, 276, z0), (M + 9.5, y1, z0), (M - 9.5, y1, z0)] for z0, y1 in ((36, 288), (47, 287), (52, 282))], fase=0.6, spiegeln=False, proj=False)
+    for x, w, a in ((-5.6, 2.2, 1.62), (0, 2.6, 1.85), (5.6, 2.2, 1.62)):
+        schlauch(f'anzeige{x}', [[(M + x - w, y, z), (M + x + w, y, z), (M + x + w, y - 1, z - 0.8), (M + x - w, y - 1, z - 0.8)] for y, z in ((287.4, 47.2), (283.4, 51.4))], art=a, fase=0, spiegeln=False, proj=False)
+    schlauch('seitenpult', [[(M - 13, y, 32), (M - 8.6, y, 32), (M - 9.2, y, 40), (M - 13, y, 41)] for y in (290, 322)], fase=0.5, proj=False)
+    for k in range(4):
+        leiste(f'taste{k}', (M - 11, 294 + k * 6.5, 41), (M - 11, 297 + k * 6.5, 41), 1.5, 0.9, art=1.65, fase=0)
+    leiste('knueppel', (M, 300, 34), (M, 298, 44), 1.4, 1.4, art=DUNKEL, spiegeln=False)
 
 
 def modell(nur=None):
     M = MITTE
     rumpf()
+    cockpit()
 
     # ---- dunkles Gerüst: vordere Ausleger, Flügel, Heckträger
     kissen('ausleger', [(452, 240), (437, 271), (416, 264), (405, 238), (404, 205), (384, 225), (362, 262), (356, 312), (368, 352), (392, 392), (418, 404), (470, 404), (476, 300)],
            lambda x, y: -10 - max(400 - x, 0) * 0.25, lambda x, y: 20 + max(400 - x, 0) * 0.08, rand=8, seite=70)
     kissen('fluegel', [(404, 412), (375, 432), (330, 470), (262, 526), (225, 560), (190, 594), (150, 618), (122, 640), (112, 690), (118, 712), (150, 716), (168, 742),
                        (212, 748), (240, 768), (268, 776), (305, 788), (322, 745), (345, 770), (404, 770)], fm, fd, rand=13)
-    kissen('spitzenhalter', [(126, 640), (106, 652), (92, 700), (98, 716), (124, 710)], lambda x, y: fm(110) + 2, lambda x, y: 11, rand=4)
+    kissen('spitzenhalter', [(140, 628), (108, 640), (86, 690), (88, 726), (108, 734), (136, 716)], lambda x, y: fm(110) + 1, lambda x, y: 17, rand=6)
     kissen('heck', [(400, 716), (376, 722), (348, 748), (326, 804), (332, 838), (341, 872), (366, 908), (392, 880), (402, 800)],
            lambda x, y: -4, lambda x, y: 34 - max(0, y - 800) * 0.16, rand=9, seite=110)
     schlauch('mittelblock', [[(M - 14, y, 26), (M + 14, y, 26), (M + 20, y, 4), (M + 14, y, -30), (M - 14, y, -30), (M - 20, y, 4)] for y in (780, 862)] +
              [[(M - 9, y, 16), (M + 9, y, 16), (M + 13, y, 2), (M + 9, y, -20), (M - 9, y, -20), (M - 13, y, 2)] for y in (866, 898)], spiegeln=False)
+
+    kissen('bugwange', [(490, 150), (480, 164), (466, 200), (447, 250), (430, 268), (440, 292), (476, 292), (492, 200)], lambda x, y: -4, lambda x, y: float(np.interp(y, [150, 290], [9, 22])), rand=5, seite=70)
 
     # ---- Bug und Kanzel
     nase = lambda x, y: float(np.interp(y, [44, 150, 222], [-8, 20, 35])) - abs(x - M) * 0.66
@@ -126,7 +179,6 @@ def modell(nur=None):
     schuppe('bug2', [(M, 143), (477, 187), (M, 222)], nase, 9, 8, first=0, heben=0.03)
     schuppe('bug_u', [(M, 44), (498, 96), (486, 146), (477, 187), (M, 145)], naseu, 5, 7, first=0, unten_=True)
     schuppe('bug2_u', [(M, 143), (477, 187), (M, 222)], naseu, 9, 8, first=0, unten_=True, heben=0.03)
-    schuppe('kanzel', [(M, 226), (498, 243), (492, 318), (500, 354), (M, 374)], oben, 10, 16, first=11)
     schuppe('kiel_v', [(M, 226), (494, 243), (488, 318), (498, 354), (M, 374)], unten, 6, 10, first=9, unten_=True)
 
     # ---- Schuppen auf dem Rücken und, flacher, am Bauch
@@ -160,11 +212,21 @@ def modell(nur=None):
     arm = lambda x, y: float(np.interp(y, [97, 262], [-4, 4]))
     dach('arm', [(410, 97), (382, 184), (343, 262), (362, 275), (396, 262), (396, 232), (407, 212), (408, 184), (418, 148), (423, 107)],
          [(420, 104, 10), (404, 168, 17), (388, 222, 26), (372, 262, 24)], arm, 1, 1.1, fase=1.4, felder=(4, 1.2, 1.6))
-    A, B = (424, 153, -2), (446, 14, -7)
+    A, B = (432, 155, -3), (432, 13.5, -3)  # genau nach vorn
     drehteil('kanone', A, B, [(0, 4), (0.02, 7.5), (0.1, 9.5), (0.29, 10), (0.30, 12.5), (0.37, 13), (0.38, 11)])
     drehteil('kanone_ring', A, B, [(0.38, 11), (0.385, 13.2), (0.50, 13.2), (0.505, 11)])
     drehteil('kanone_rohr', A, B, [(0.505, 11), (0.51, 12.5), (0.545, 12.5), (0.55, 10.5), (0.68, 9.6), (0.80, 8.6), (0.81, 6.8), (0.84, 6.8), (0.845, 8), (0.87, 8),
                                   (0.875, 5.6), (0.96, 4.6), (1, 3.4), (1, 2.0), (0.93, 1.8)], deckel=(True, True))
+    # Gehäuse: Die Kanone steckt hinten in einem Träger, der breit in den Arm übergeht, dazu zwei Schellen
+    kissen('traeger', [(411, 106), (424, 108), (447, 116), (450, 152), (443, 170), (426, 196), (404, 228), (388, 250), (372, 250), (392, 200), (404, 160)],
+           lambda x, y: float(np.interp(y, [106, 250], [-3, 2])), lambda x, y: float(np.interp(y, [106, 160, 250], [12, 15, 12])), rand=5)
+    for s, zo in ((1, lambda x, y: 11.5), (-1, lambda x, y: -17.5)):
+        u = '' if s > 0 else '_u'
+        platte('traeger_p' + u, [(424, 121), (444, 127), (446, 152), (438, 168), (421, 194), (409, 211), (414, 176), (420, 148)], zo, 4, 6, unten=s < 0, fase=1.9, leihe=(-4, 505))
+    for y0, y1, r in ((103, 113, 15.2), (117, 122, 14.0)):
+        drehteil(f'schelle{y0}', (432, y1, -3), (432, y0, -3), [(0, r - 2), (0.12, r), (0.88, r), (1, r - 2)], seiten=16, fase=1.0, proj=False)
+    for y in (134, 156):  # Bolzen auf dem Gehäuse
+        kugel(f'bolzen{y}', (434 - (y - 134) * 0.35, y, 15.6), 2.0)
     for k in range(8):  # Leuchtfenster rund um den Kanonenring
         q = 2 * np.pi * k / 8
         d = np.subtract(B, A) / np.linalg.norm(np.subtract(B, A))

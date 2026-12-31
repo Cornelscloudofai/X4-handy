@@ -80,6 +80,9 @@ def _haut(ordner, staerke):
     stahl = q.misch(1.0, stahl, q.misch(ton, (0.55, 0.55, 0.55, 1), (1.7, 1.6, 1.5, 1)), 'MULTIPLY')
     stahl = q.misch(fuge, (0.004, 0.004, 0.004, 1), stahl)
     frei = q.misch(rot, stahl, lack)
+    stoff = q.rechne('MULTIPLY', q.rechne('GREATER_THAN', art, 0.1), q.rechne('LESS_THAN', art, 0.45))  # Anzug und Helm
+    tuch = q.misch(q.rechne('GREATER_THAN', art, 0.3), (0.10, 0.062, 0.032, 1), (0.42, 0.36, 0.28, 1))
+    frei = q.misch(stoff, frei, q.misch(q.bereich(korn, 0.4, 0.7, 0, 0.35), tuch, (0.05, 0.04, 0.03, 1)))
 
     rand = q.rechne('LESS_THAN', proj, -0.5)
     frei = q.misch(rand, frei, q.misch(q.bereich(fein, 0.4, 0.7), (0.035, 0.014, 0.008, 1), (0.13, 0.05, 0.022, 1)))
@@ -103,6 +106,7 @@ def _haut(ordner, staerke):
     glutfarbe = q.misch(q.rechne('MULTIPLY', heiss, glueht), (1.0, 0.075, 0.004, 1), (1.0, 0.30, 0.03, 1))
     rauheit = q.rechne('ADD', q.bereich(fein, 0.3, 0.75, 0.34, 0.58), q.rechne('MULTIPLY', rot, 0.04))
     metall = q.rechne('SUBTRACT', 0.75, q.rechne('MULTIPLY', rot, 0.35))
+    metall = q.rechne('MULTIPLY', metall, q.rechne('SUBTRACT', 1.0, stoff))
     b = q.n('ShaderNodeBsdfPrincipled', {'Base Color': farbe, 'Metallic': metall, 'Roughness': rauheit, 'Normal': huppel,
                                          'Emission Color': glutfarbe, 'Emission Strength': q.rechne('MULTIPLY', licht, staerke)})
     aus = q.n('ShaderNodeOutputMaterial', {0: b.outputs[0]})
@@ -123,6 +127,20 @@ def _kante():
     b = q.n('ShaderNodeBsdfPrincipled', {'Base Color': farbe, 'Metallic': 0.85, 'Roughness': rauheit})
     aus = q.n('ShaderNodeOutputMaterial', {0: b.outputs[0]})
     SOCKEL[m.name] = dict(netz=q, aus=aus, bsdf=b, farbe=farbe, metall=0.85, rauheit=rauheit, licht=0.0)
+    return m
+
+
+def glas():
+    """Kanzelglas: getönt, spiegelt am Rand stärker als in der Mitte."""
+    m = bpy.data.materials.get('glas')
+    if m:
+        return m
+    m = bpy.data.materials.new('glas')
+    q = Netz(m)
+    kante = q.n('ShaderNodeFresnel', {0: 1.5}).outputs[0]
+    durch = q.n('ShaderNodeBsdfTransparent', {0: (0.93, 0.80, 0.64, 1)})
+    glanz = q.n('ShaderNodeBsdfGlossy', {0: (1, 0.93, 0.85, 1), 1: 0.04})
+    q.n('ShaderNodeOutputMaterial', {0: q.n('ShaderNodeMixShader', {0: q.rechne('ADD', q.rechne('MULTIPLY', kante, 1.3), 0.02), 1: durch.outputs[0], 2: glanz.outputs[0]}).outputs[0]})
     return m
 
 

@@ -18,6 +18,9 @@ ob = bau.fertig(schiff)
 for m in haut.werkstoffe(vorlage):
     ob.data.materials.append(m)
 szene.buehne(proben=4)
+glas = list(ob.children)  # Kanzelglas bleibt ein eigenes, durchsichtiges Objekt ohne Bilder
+for g in glas:
+    g.hide_render = True
 sc = bpy.context.scene
 bpy.context.view_layer.objects.active = ob
 ob.select_set(True)
@@ -102,6 +105,16 @@ ob.data.polygons.foreach_set('material_index', np.zeros(len(ob.data.polygons), n
 ob.data.uv_layers.remove(ob.data.uv_layers['bild'])
 for n in ('art', 'proj'):
     ob.data.attributes.remove(ob.data.attributes[n])
+gm = bpy.data.materials.new('glas_einfach')
+gq = haut.Netz(gm)
+gq.n('ShaderNodeOutputMaterial', {0: gq.n('ShaderNodeBsdfPrincipled', {'Base Color': (0.05, 0.022, 0.010, 1), 'Metallic': 0.0, 'Roughness': 0.05, 'Alpha': 0.30}).outputs[0]})
+for o in glas:
+    o.hide_render = False
+    o.data.materials.clear()
+    o.data.materials.append(gm)
+    for n in [a.name for a in o.data.uv_layers]:
+        o.data.uv_layers.remove(o.data.uv_layers[n])
+    o.select_set(True)
 os.makedirs(os.path.dirname(os.path.abspath(ziel)), exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=ziel, export_format='GLB', use_selection=True, export_image_format='AUTO', export_jpeg_quality=93, export_yup=True)
 print('fertig', ziel, os.path.getsize(ziel) // 1024, 'KB')
