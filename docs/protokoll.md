@@ -169,6 +169,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 - Am Bauch schien die Bemalung der Oberseite durch (beim Wolf die Kanzel und die Raketen). Der Rumpf zeigt unten jetzt Metall, die Bauchplatten holen sich Lack von einer anderen Stelle.
 - Flügelplatten schwebten am Rand über dem dunklen Körper. Der Körper ist dort jetzt dicker (`kante=0.7`).
 - Balaur und Wolf haben unten einen eigenen Munitions- oder Raketenschacht, sind also von der Seite nicht spiegelgleich (Wunsch des Nutzers).
+- Die Mamba-Seite zeigt jetzt alle sechs Schiffe zum Umschalten (gleicher Link). Jede 3D-Datei (9 bis 16 MB) lädt erst beim Antippen, das vorige Schiff gibt seinen Speicher frei.
+- Triebwerkslicht nach Anzahl der Düsen und Lackfarbe geregelt: Vier Lichter auf rotem Lack haben die Chimera von hinten überstrahlt.
+- Staffelbild (`staffel.py`): erst mit naher Kamera, da wirkte die Mamba viel zu groß. Jetzt weit weg mit langer Brennweite, so stimmen die Größen.
 
 **Gelernt:** Erkenntnis 0ba.
 

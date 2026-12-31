@@ -11,12 +11,12 @@ ordner, himmel, ziel = sys.argv[1:4]
 breite, proben = int(sys.argv[4]) if len(sys.argv) > 4 else 1920, int(sys.argv[5]) if len(sys.argv) > 5 else 40
 # Zentimeter je Bildpunkt (daraus die Größe), Platz in der Formation, Querlage, Düsen (x, y, Radius)
 SCHIFFE = dict(
-    mamba=(3.28, (0, 9.5, 0.6), 0, [(453, 880, 45), (571, 880, 45)]),
-    jaguar=(3.24, (-10.5, 4.5, -0.6), 7, [(512, 846, 50)]),
-    asp=(3.53, (10, 3.5, 0.2), -7, [(437, 846, 35), (587, 846, 35)]),
-    chimera=(3.86, (-1.0, -4.5, 1.6), 2, [(375, 852, 26), (430, 852, 26), (594, 852, 26), (649, 852, 26)]),
-    balaur=(3.47, (-16.5, -7, 0.4), 9, [(362, 898, 34), (662, 898, 34), (512, 914, 56)]),
-    wolf=(3.34, (15.5, -8, 1.0), -9, [(387, 914, 44), (637, 914, 44)]))
+    mamba=(3.28, (-1.7, 3.2, -3.3), 0, [(453, 880, 45), (571, 880, 45)]),
+    jaguar=(3.24, (-12.1, 2.6, -0.6), 7, [(512, 846, 50)]),
+    asp=(3.53, (10.1, 2.4, -4.7), -7, [(437, 846, 35), (587, 846, 35)]),
+    chimera=(3.86, (0.7, -3.0, 3.2), 2, [(375, 852, 26), (430, 852, 26), (594, 852, 26), (649, 852, 26)]),
+    balaur=(3.47, (-10.1, -3.4, 5.8), 9, [(362, 898, 34), (662, 898, 34), (512, 914, 56)]),
+    wolf=(3.34, (12.5, -3.7, 1.7), -9, [(387, 914, 44), (637, 914, 44)]))
 szene.leer()
 for name, (cm, ort, quer, duesen) in SCHIFFE.items():
     vorher = set(bpy.data.objects)
@@ -47,5 +47,6 @@ for name, (cm, ort, quer, duesen) in SCHIFFE.items():
 szene.buehne(breite, breite * 10 // 16, proben)
 szene.lichter()
 szene.himmel(himmel)
-szene.kamera((-15, 33, 13.5), (-0.6, -1.2, -0.4), 50, 3)
+bpy.context.scene.view_settings.exposure += 0.45
+szene.kamera((-24, 60, 34), (0, 0, 0), 80, 2)  # weit weg mit langer Brennweite: Nähe verfälscht die Größen kaum
 szene.rendern(ziel)

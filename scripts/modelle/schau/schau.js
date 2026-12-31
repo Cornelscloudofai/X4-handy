@@ -6,11 +6,11 @@ const buehne = $('buehne'), ruhig = matchMedia('(prefers-reduced-motion: reduce)
 // Alle Maße in Bildpunkten des Schiffsbilds (1024 px, Mitte 512). kasten: linker, oberer, rechter, unterer Rand; duesen: x, y, Radius; kanzel: y und Höhe der Pilotenköpfe
 const SCHIFFE = {
   mamba: { name: 'Mamba', art: 'Jäger', meter: '32 m', text: 'Zwei Bugkanonen, ein Pilot.', mb: 11.1, kasten: [30, 13, 994, 989], duesen: [[453, 880, 45], [571, 880, 45]], kanzel: [302, 50] },
-  jaguar: { name: 'Jaguar', art: 'Aufklärer', meter: '25,8 m', text: 'Eine schwere Kanone rechts, links als Gegengewicht eine Panzerklinge.', mb: 9, kasten: [283, 88, 787, 884], duesen: [[512, 846, 50]], kanzel: [364, 52] },
-  asp: { name: 'Asp', art: 'Jäger', meter: '26,9 m', text: 'Drei Kanonen. Pilot und Waffenoffizier sitzen hintereinander.', mb: 10, kasten: [276, 107, 748, 868], duesen: [[437, 846, 35], [587, 846, 35]], kanzel: [385, 52] },
-  balaur: { name: 'Balaur', art: 'Schwerer Jäger', meter: '30,7 m', text: 'Vier Kanonen mit Rückstoßfedern, drei Triebwerke, unten ein großer Munitionsschacht.', mb: 12, kasten: [86, 66, 938, 950], duesen: [[362, 898, 34], [662, 898, 34], [512, 914, 56]], kanzel: [358, 52] },
-  chimera: { name: 'Chimera', art: 'Schwerer Jäger', meter: '31,2 m', text: 'Fünf Kanonen, vier Triebwerke.', mb: 12, kasten: [136, 80, 888, 888], duesen: [[375, 852, 26], [430, 852, 26], [594, 852, 26], [649, 852, 26]], kanzel: [342, 50] },
-  wolf: { name: 'Wolf', art: 'Bomber', meter: '30,7 m', text: 'Raketen im offenen Schacht auf dem Rücken und in den Flügeln, eine Bordkanone.', mb: 11, kasten: [21, 32, 1003, 950], duesen: [[387, 914, 44], [637, 914, 44]], kanzel: [246, 46] },
+  jaguar: { name: 'Jaguar', art: 'Aufklärer', meter: '25,8 m', text: 'Eine schwere Kanone rechts, links als Gegengewicht eine Panzerklinge.', mb: 9.4, kasten: [283, 88, 787, 884], duesen: [[512, 846, 50]], kanzel: [364, 52] },
+  asp: { name: 'Asp', art: 'Jäger', meter: '26,9 m', text: 'Drei Kanonen. Pilot und Waffenoffizier sitzen hintereinander.', mb: 11.6, kasten: [276, 107, 748, 868], duesen: [[437, 846, 35], [587, 846, 35]], kanzel: [385, 52] },
+  balaur: { name: 'Balaur', art: 'Schwerer Jäger', meter: '30,7 m', text: 'Vier Kanonen mit Rückstoßfedern, drei Triebwerke, unten ein großer Munitionsschacht.', mb: 16.2, kasten: [86, 66, 938, 950], duesen: [[362, 898, 34], [662, 898, 34], [512, 914, 56]], kanzel: [358, 52] },
+  chimera: { name: 'Chimera', art: 'Schwerer Jäger', meter: '31,2 m', text: 'Fünf Kanonen, vier Triebwerke.', mb: 13.9, kasten: [136, 80, 888, 888], duesen: [[375, 852, 26], [430, 852, 26], [594, 852, 26], [649, 852, 26]], kanzel: [342, 50] },
+  wolf: { name: 'Wolf', art: 'Bomber', meter: '30,7 m', text: 'Raketen im offenen Schacht auf dem Rücken und in den Flügeln, eine Bordkanone.', mb: 13.9, kasten: [21, 32, 1003, 950], duesen: [[387, 914, 44], [637, 914, 44]], kanzel: [246, 46] },
 };
 for (const s of Object.values(SCHIFFE)) {
   const [a, b, c, d] = s.kasten;
@@ -120,6 +120,9 @@ kette.addPass(new T.ShaderPass(new T.ShaderMaterial({
 })));
 const leuchten = new T.UnrealBloomPass(new T.Vector2(4, 4), 0.38, 0.7, 1.05);
 kette.addPass(leuchten);
+// Leuchten: aus der Nähe weniger (blanke Kanten), bei vielen Triebwerken weniger, bei rotem Lack weniger (leuchtet sonst selbst mit)
+const lack = () => (schiff === SCHIFFE.mamba ? 1 : 0.4);
+const glut = () => { leuchten.strength = nah ? 0.12 : 0.38 * Math.sqrt(2 / Math.max(2, schiff.duesen.length)) * (0.4 + 0.6 * lack()); };
 kette.addPass(new T.OutputPass());
 let weit = 1, nah = false;
 const groesse = () => {
@@ -144,10 +147,11 @@ let flug = null;
 const zeige = (name) => {
   const a = ANSICHT[name], mitte = new T.Vector3(...(a.nah ?? [0, 0, 0]));
   nah = !!a.nah;
+  $('daten').hidden = nah; // liegt sonst quer über dem Schiff
   const z = nah ? new T.Vector3(...a.ort).sub(mitte) : new T.Vector3(...a.ort).multiplyScalar(weit);
   flug = { von: new T.Spherical().setFromVector3(kamera.position.clone().sub(steuer.target)), nach: new T.Spherical().setFromVector3(z), ab: steuer.target.clone(), zu: mitte, t: ruhig ? 1 : 0 };
   steuer.minDistance = nah ? 1.1 : 4.5;
-  leuchten.strength = nah ? 0.12 : 0.38; // aus der Nähe überstrahlen sonst die blanken Kanten
+  glut();
   const d = flug.nach.theta - flug.von.theta; // immer den kurzen Weg herum
   flug.nach.theta -= Math.PI * 2 * Math.round(d / (Math.PI * 2));
   drehen(false);
@@ -215,6 +219,7 @@ const waehle = async (kurz) => {
     modell.position.set(0, 0, -s.mitte[2] * s.k);
     szene.add(modell);
     baueStrahlen();
+    glut();
     if (nah) zeige('Cockpit');
     $('laden').hidden = true;
     window.fertig = true;
@@ -244,7 +249,7 @@ r.setAnimationLoop((ms) => {
   }
   steuer.update(dt);
   for (const m of strahl) m.uniforms.z.value = z;
-  for (const l of feuer) l.intensity = an ? 10 + Math.sin(z * 31) * 1.2 : 0;
+  for (const l of feuer) l.intensity = an ? (10 + Math.sin(z * 31) * 1.2) * lack() * (2 / feuer.length) : 0;
   kette.render();
 });
 window.schau = { zeige, waehle, kamera, r };
