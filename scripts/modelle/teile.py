@@ -280,3 +280,203 @@ def kanzel(ziel, ringe, boden, sitze, f, boegen=None, rahmen=DUNKEL, wanne=0.84,
     for x, y in sitze:
         fahrer(x, y, boden, f)
         pult(x, y, boden, f, breit)
+
+
+# ---- Große Schiffe: alles, woran man die Größe erkennt ------------------------------------------------------------------------------
+# f wie oben (3,3 / Zentimeter je Bildpunkt). m(f) rechnet Meter in Bildpunkte um.
+def meter(f):
+    return lambda v: v * f / 0.033
+
+
+def trommel(name, x, y, z, profil, seiten=28, **kw):
+    """Rundes Teil auf senkrechter Achse: profil = [(Radius, Höhe über z)] von unten nach oben."""
+    w = np.linspace(0, 2 * np.pi, seiten, endpoint=False) + np.pi / seiten
+    schlauch(name, [[(x + r * np.sin(q), y + r * np.cos(q), z + h) for q in w] for r, h in profil], **{'fase': 0, 'glatt': False, **kw})
+
+
+def turmsockel(x, y, z, r, tief=30, **kw):
+    """Leerer Turmsockel: Panzerring mit Schrauben, darin Zahnkranz und Anschluss für den Turm. z = Oberkante, r = Außenradius."""
+    n = f'sockel{x:.0f}_{y:.0f}'
+    trommel(n, x, y, z, [(r * 1.22, -tief), (r * 1.16, -7), (r * 1.02, -4), (r, -1), (r * 0.98, 0), (r * 0.70, 0), (r * 0.67, -1), (r * 0.67, -10), (0.5, -10)], seiten=40, fase=0.6, **kw)
+    trommel(n + 'k', x, y, z - 10, [(r * 0.56, 0), (r * 0.56, 4), (r * 0.50, 4), (r * 0.50, 0.5)], seiten=32, proj=False, **kw)
+    for k in range(24):
+        q = 2 * np.pi * k / 24
+        a, b = r * 0.555, r * 0.625
+        leiste(f'{n}z{k}', (x + a * np.sin(q), y + a * np.cos(q), z - 7.5), (x + b * np.sin(q), y + b * np.cos(q), z - 7.5), r * 0.07, 4, art=DUNKEL, fase=0, **kw)
+    trommel(n + 'a', x, y, z - 10, [(r * 0.24, 0), (r * 0.24, 3), (r * 0.17, 5), (0.5, 5)], seiten=8, proj=False, fase=0.5, **kw)
+    trommel(n + 'g', x, y, z - 10, [(r * 0.40, 0), (r * 0.40, 0.8), (r * 0.33, 0.8), (r * 0.33, 0)], seiten=32, art=1.7, proj=False, deckel=(False, False), **kw)
+    for k in range(12):
+        q = 2 * np.pi * (k + 0.5) / 12
+        trommel(f'{n}b{k}', x + r * 0.84 * np.sin(q), y + r * 0.84 * np.cos(q), z, [(r * 0.05, -0.5), (r * 0.05, 1.0), (r * 0.03, 1.4)], seiten=6, proj=False, **kw)
+
+
+def flosse(name, x0, umriss, dicke, z0=0, neigung=0.0, art=ROT, fase=1.4, **kw):
+    """Hochkant stehende Flosse oder Finne: Umriss in (y, z), an der Stelle x0; neigung kippt sie je Höhe nach außen (negatives x)."""
+    c = np.mean(umriss, axis=0)
+    re = lambda s, k: [(x0 + neigung * (z - z0) + s * dicke / 2 * k, y, z) for y, z in umriss]
+    innen = [tuple(p) for p in np.add(c, np.multiply(np.subtract(umriss, c), 0.93))]
+    seite = lambda s: [(x0 + neigung * (z - z0) + s * dicke / 2, y, z) for y, z in innen]
+    schlauch(name, [seite(-1), re(-1, 0.25), re(1, 0.25), seite(1)], art=art, fase=fase, proj=False, **kw)
+
+
+def fensterband(name, a, b, n, breit, hoch, art=2.2, **kw):
+    """Reihe beleuchteter Fenster von a nach b (x, y, z) in einer dunklen Fassung."""
+    A, B = np.array(a, float), np.array(b, float)
+    leiste(name + '_f', A, B, hoch * 1.0, hoch * 1.9, art=DUNKEL, fase=0.2, **kw)
+    d = (B - A) / np.linalg.norm(B - A)
+    for k in range(n):
+        c = A + (B - A) * (k + 0.5) / n
+        leiste(f'{name}{k}', c - d * breit * 0.3, c + d * breit * 0.3, hoch * 1.25, hoch, art=art if k % 5 != 3 else DUNKEL, fase=0, **kw)
+
+
+def gelaender(name, punkte, f, **kw):
+    """Geländer (1,1 m) entlang der Punkte (x, y, z)."""
+    m = meter(f)
+    for k, (a, b) in enumerate(zip(punkte[:-1], punkte[1:])):
+        A, B = np.array(a, float), np.array(b, float)
+        for h in (0.55, 1.1):
+            leiste(f'{name}h{k}{h}', A + [0, 0, m(h)], B + [0, 0, m(h)], m(0.07), m(0.07), art=DUNKEL, fase=0, **kw)
+        n = max(1, round(np.linalg.norm(B - A) / m(2.0)))
+        for i in range(n + 1):
+            p = A + (B - A) * i / n
+            leiste(f'{name}p{k}_{i}', p, p + [0, 0.01, m(1.1)], m(0.09), m(0.09), art=DUNKEL, fase=0, **kw)
+
+
+def leiter(name, a, b, f, **kw):
+    """Steigleiter von a nach b."""
+    m = meter(f)
+    A, B = np.array(a, float), np.array(b, float)
+    d = (B - A) / np.linalg.norm(B - A)
+    u = np.cross(d, [1.0, 0, 0] if abs(d[0]) < 0.9 else [0, 1.0, 0])
+    u = np.cross(d, u / np.linalg.norm(u))
+    for s in (-1, 1):
+        leiste(f'{name}h{s}', A + u * s * m(0.28), B + u * s * m(0.28), m(0.08), m(0.08), art=DUNKEL, fase=0, **kw)
+    n = max(2, round(np.linalg.norm(B - A) / m(0.45)))
+    for i in range(n):
+        p = A + (B - A) * (i + 0.5) / n
+        leiste(f'{name}s{i}', p - u * m(0.28), p + u * m(0.28), m(0.06), m(0.06), art=DUNKEL, fase=0, **kw)
+
+
+def luke(name, x, y, zf, f, laenge=2.4, breite=1.6, unten=False, **kw):
+    """Einstiegsluke mit Rahmen, Griffrad und kleiner Lampe."""
+    m = meter(f)
+    r = -1 if unten else 1
+    a, b = m(breite) / 2, m(laenge) / 2
+    p = lambda k: [(x - a * k, y - b * k + 1), (x - a * k + 1, y - b * k), (x + a * k - 1, y - b * k), (x + a * k, y - b * k + 1), (x + a * k, y + b * k - 1), (x + a * k - 1, y + b * k), (x - a * k + 1, y + b * k), (x - a * k, y + b * k - 1)]
+    o = dict(art=DUNKEL, proj=False, unten=unten, **kw)
+    platte(name, p(1.35), zf, 1.4, 4, fase=0.4, **o)
+    platte(name + 't', p(1.0), zf, 2.4, 3, fase=0.4, **o)
+    trommel(name + 'r', x, y, zf(x, y) + (2.4 if r > 0 else -3.4), [(m(0.3), 0), (m(0.3), 1)], seiten=10, proj=False, **kw)
+    leiste(name + 'l', (x - a * 0.5, y - b * 1.17, zf(x, y) + r * 1.7), (x + a * 0.5, y - b * 1.17, zf(x, y) + r * 1.7), 0.8, 0.8, art=1.9, fase=0, **kw)
+
+
+def mast(name, x, y, z, h, f, **kw):
+    """Antennenmast mit Querträgern."""
+    r = meter(f)(0.14)
+    leiste(name, (x, y, z), (x, y + 0.01, z + h), r * 2, r * 2, art=DUNKEL, fase=0.2, **kw)
+    for k, (t, w) in enumerate(((0.45, 0.28), (0.68, 0.2), (0.86, 0.12))):
+        leiste(f'{name}q{k}', (x - h * w, y, z + h * t), (x + h * w, y, z + h * t), r * 1.2, r * 1.2, art=DUNKEL, fase=0, **kw)
+    leiste(name + 'l', (x, y, z + h), (x, y + 0.01, z + h + r * 2.5), r * 2.4, r * 2.4, art=2.0, fase=0, **kw)
+
+
+def figur(px, py, boden, f, blick=0.0, arme='haengen', stab=False):
+    """Stehender Mensch, 1,85 m mit Helm; blick in Grad (0 = nach vorn). arme: haengen, pult, winken. stab: Leuchtstäbe zum Einweisen."""
+    m = meter(f)
+    c, s = np.cos(np.radians(blick)), np.sin(np.radians(blick))
+    T = lambda dx, dy, z: (px + m(dx * c - dy * s), py + m(dx * s + dy * c), boden + m(z))
+    n = f'{px:.0f}_{py:.0f}'
+    o = dict(spiegeln=False, proj=False)
+    ende = dict(haengen=((0.30, 0.02, 1.12), (0.31, -0.08, 0.86)), pult=((0.29, -0.12, 1.12), (0.2, -0.42, 1.10)), winken=((0.52, -0.02, 1.42), (0.62, -0.06, 1.74)))[arme]
+    for k in (-1, 1):
+        for g, a, b, r1, r2 in (('schenkel', (0.10, 0, 0.92), (0.12, -0.02, 0.50), 0.095, 0.075), ('wade', (0.12, -0.02, 0.50), (0.13, 0.02, 0.06), 0.072, 0.055), ('stiefel', (0.13, 0.05, 0.05), (0.13, -0.18, 0.05), 0.055, 0.05),
+                                ('ober', (0.22, 0, 1.44), ende[0], 0.066, 0.055), ('unter', ende[0], ende[1], 0.055, 0.045)):
+            A, B = T(k * a[0], *a[1:]), T(k * b[0], *b[1:])
+            drehteil(g + n, A, np.add(B, (0.001, 0.002, 0)), [(0, m(r1 * 0.7)), (0.08, m(r1)), (0.92, m(r2)), (1, m(r2 * 0.7))], seiten=8, art=STOFF, **o)
+        if stab:
+            a, b = ende[1], (ende[1][0] + 0.10, ende[1][1] - 0.04, ende[1][2] + 0.45)
+            leiste('stab' + n, T(k * a[0], *a[1:]), T(k * b[0], *b[1:]), m(0.07), m(0.07), art=2.4, fase=0, spiegeln=False)
+    schlauch('leib' + n, [[T(-w, -t, z), T(w, -t, z), T(w, t, z), T(-w, t, z)] for w, z, t in ((0.15, 0.90, 0.10), (0.15, 1.12, 0.10), (0.21, 1.38, 0.12), (0.12, 1.52, 0.08))], art=STOFF, fase=m(0.02), **o)
+    schlauch('tornister' + n, [[T(-0.13, 0.10, z), T(0.13, 0.10, z), T(0.12, 0.22, z), T(-0.12, 0.22, z)] for z in (1.05, 1.46)], art=DUNKEL, fase=m(0.02), **o)
+    kugel('helm' + n, T(0, 0, 1.68), m(0.145), HELL, 1.05, spiegeln=False)
+
+
+# ---- Türme: eigene Modelle, die auf jeden Sockel passen ------------------------------------------------------------------------------
+class Relief:
+    """Baut aus einem Turmbild ein Modell: grobe Blöcke von Hand, darauf legen sich die erkannten Platten von selbst in der richtigen Höhe.
+
+    Jeder Block weiß, zu welcher Gruppe er gehört (0 Fuß, 1 dreht sich, 2 hebt sich mit den Rohren).
+    """
+
+    def __init__(self, name, mitte, radius):
+        self.b, self.mx, self.my, self.r = Blatt(name), mitte[0], mitte[1], radius
+        self.liste = []
+
+    def _maske(self, p):
+        b = np.zeros((1024, 1024), np.uint8)
+        cv2.fillPoly(b, [np.round(np.array(p, float)).astype(np.int32)], 1)
+        return b
+
+    def fuss(self, hoch=38, sektoren=()):
+        """Fuß im Sockel, Drehkranz mit Bemalung; sektoren = [(Winkel, halbe Breite, Höhe, Lack ja/nein)], Winkel im Uhrzeigersinn ab vorn, werden gespiegelt."""
+        x, y, r = self.mx, self.my, self.r
+        GRUPPE[0] = 0
+        trommel('fuss', x, y, 0, [(r * 0.40, -r * 0.24), (r * 0.49, -r * 0.20), (r * 0.49, -r * 0.03), (r * 0.55, 0), (r * 0.55, r * 0.02)], seiten=36, spiegeln=False, proj=False)
+        GRUPPE[0] = 1
+        trommel('kranz', x, y, 0, [(r * 0.56, 4), (r * 0.95, 8), (r, 15), (r, hoch * 0.8), (r * 0.97, hoch), (r * 0.80, hoch), (r * 0.78, hoch * 0.8), (1, hoch * 0.8)], seiten=56, spiegeln=False, voll=True, seite=0)
+        self.liste.append((1, self._maske([(x + r * 0.97 * np.sin(q), y + r * 0.97 * np.cos(q)) for q in np.linspace(0, 6.283, 60)]), hoch, False))
+        for k, (w, b, h, lack) in enumerate(sektoren):
+            for s in ((1,) if w % 180 == 0 else (1, -1)):
+                bog = np.radians(np.linspace(w - b, w + b, max(3, int(b / 3))))
+                p = [(x + s * r * 0.80 * np.sin(q), y - r * 0.80 * np.cos(q)) for q in bog] + [(x + s * r * 1.02 * np.sin(q), y - r * 1.02 * np.cos(q)) for q in bog[::-1]]
+                platte(f'sektor{k}{s}', p, lambda x_, y_: hoch, h, h + hoch * 0.5, art=ROT if lack else DUNKEL, voll=True, spiegeln=False, fase=2)
+                self.liste.append((1, self._maske(p), hoch + h, True))
+
+    def block(self, name, gruppe, umriss, z0, z1, einzug=5, spiegeln=True, fase=2.2, glatt=False, **kw):
+        """Körper mit senkrechten, oben etwas eingezogenen Wänden. glatt: darauf keine Platten legen."""
+        GRUPPE[0] = gruppe
+        n, oben = len(umriss), bau._einzug(umriss, einzug)
+        v = [(x, y, z0) for x, y in umriss] + [(x, y, z0 + (z1 - z0) * 0.6) for x, y in umriss] + [(x, y, z1) for x, y in oben]
+        f = [list(range(n)), list(range(2 * n, 3 * n))] + [[k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i] for k in range(2) for i in range(n)]
+        bau._objekt(name, v, f, DUNKEL, fase, spiegeln, voll=True, **kw)
+        for q in (umriss, [(2 * M - x, y) for x, y in umriss]) if spiegeln else (umriss,):
+            self.liste.append((gruppe, self._maske(q), z1, glatt))
+
+    def rund(self, umriss, z, spiegeln=True):
+        """Bereich, in dem ein rundes Teil oben liegt: keine Platten."""
+        for q in (umriss, [(2 * M - x, y) for x, y in umriss]) if spiegeln else (umriss,):
+            self.liste.append((9, self._maske(q), z, True))
+
+    def platten(self, hoch=4.5, dicke=7, klein=420):
+        oben = np.full((1024, 1024), -1, np.int32)
+        zz = np.full((1024, 1024), -1e3)
+        for k, (_, m, z, _) in enumerate(self.liste):
+            w = (m > 0) & (z > zz)
+            oben[w], zz[w] = k, z
+        zahl = 0
+        for i, p in enumerate(self.b.p):
+            m = self._maske(p['poly'])
+            for k in np.unique(oben[m > 0]):
+                if k < 0 or self.liste[k][3]:
+                    continue
+                g, _, z, _ = self.liste[k]
+                q = cv2.morphologyEx(((oben == k) & (m > 0)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+                ko, _ = cv2.findContours(q, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+                if not ko:
+                    continue
+                c = max(ko, key=cv2.contourArea)
+                if cv2.contourArea(c) < klein:
+                    continue
+                u = [(float(x), float(y)) for x, y in cv2.approxPolyDP(c, 2.2, True)[:, 0].tolist()]
+                if len(u) < 3:
+                    continue
+                GRUPPE[0] = g
+                lack = p['lack'] > 0.45
+                platte(f'relief{i}_{k}', u, lambda x, y, z=z: z, hoch * (1.35 if lack else 0.8 + 0.4 * (i % 3) / 2), dicke, art=ROT if lack else DUNKEL, voll=True, spiegeln=False, fase=1.6)
+                zahl += 1
+        GRUPPE[0] = 0
+        return zahl
+
+
+def zapfen(name, y, z, r, x0, x1, **kw):
+    """Drehzapfen quer zum Turm, um den sich die Rohre heben."""
+    drehteil(name, (x0, y, z), (x1, y + 0.01, z), [(0, r * 0.7), (0.06, r), (0.40, r), (0.42, r * 0.82), (0.58, r * 0.82), (0.60, r), (0.94, r), (1, r * 0.7)], seiten=24, proj=False, **kw)

@@ -14,6 +14,8 @@ from mathutils.geometry import delaunay_2d_cdt
 MITTE = 512
 ROT, DUNKEL, GLUT = 1.0, 0.0, 2.0
 STOFF, HELL, GLAS = 0.2, 0.4, 3.0  # Fliegeranzug, Helm, Kanzelglas (Glas wird ein eigenes Objekt)
+BILDLICHT, GRUEN, BLAU, VIOLETT = 5.0, 6.0, 7.0, 8.0  # leuchtet in der Farbe des Bilds oder in fester Farbe (Turmwaffen)
+GRUPPE = [0]  # 0: fester Teil, 1: dreht sich mit dem Turm, 2: hebt sich mit den Rohren (backen.py trennt danach)
 TEILE = []
 SCHNEIDER = []
 
@@ -67,6 +69,7 @@ def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glat
         ob['rund'] = (2 * MITTE - rund[0] if sp else rund[0], rund[1], rund[2] if len(rund) > 2 else 1e4) if rund else (0.0, 0.0, 0.0)
         ob['voll'] = bool(voll or rund)
         ob['bauch'] = bauch  # False: Flächen, die nach unten zeigen, bekommen nicht das Bild von oben, sondern berechnetes Metall
+        ob['gruppe'] = GRUPPE[0]
         TEILE.append(ob)
 
 
@@ -234,6 +237,7 @@ def fertig(name):
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new('bild')
     fa, fp = bm.faces.layers.float.new('art'), bm.faces.layers.float.new('proj')
+    fg = bm.faces.layers.int.new('gruppe')
     zahl = 0
     for ob in TEILE:
         if ob in glas:
@@ -247,6 +251,7 @@ def fertig(name):
             nz, kante = f.normal.z, f.material_index == 1
             f.material_index = 1 if kante else 0
             f[fa] = ob['art']
+            f[fg] = ob['gruppe']
             steil = abs(nz) < 0.42
             f[fp] = 0.0 if (steil and not ob['seite']) or not ob['proj'] else 1.0
             if ob['duenn'] and abs(nz) < 0.5:

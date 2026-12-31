@@ -6,6 +6,7 @@ import bpy
 
 # je Werkstoff die Anschlüsse, die backen.py einzeln in Bilder schreibt
 SOCKEL = {}
+FEIN = 1.0  # große Schiffe: Bleche und Flecken im Verhältnis kleiner (Schiffsdatei setzt den Wert)
 
 
 class Netz:
@@ -50,7 +51,7 @@ def werkstoffe(ordner, glut_staerke=1.5):
 
 
 def _rauschen(q, pos, mass, tiefe=6, rau=0.6):
-    return q.n('ShaderNodeTexNoise', {'Vector': pos, 'Scale': mass, 'Detail': tiefe, 'Roughness': rau}).outputs['Fac']
+    return q.n('ShaderNodeTexNoise', {'Vector': pos, 'Scale': mass * FEIN, 'Detail': tiefe, 'Roughness': rau}).outputs['Fac']
 
 
 def _haut(ordner, staerke, farben=None):
@@ -67,6 +68,7 @@ def _haut(ordner, staerke, farben=None):
     fein, grob, korn = _rauschen(q, pos, 9), _rauschen(q, pos, 1.7, 4), _rauschen(q, pos, 55, 3, 0.7)
     rot = q.rechne('MULTIPLY', q.rechne('GREATER_THAN', art, 0.5), q.rechne('LESS_THAN', art, 1.5))
     glueht = q.rechne('GREATER_THAN', art, 1.5)
+    bildlicht = q.rechne('GREATER_THAN', art, 4.5)  # leuchtet in der Farbe des Bilds (Turmwaffen)
 
     # berechneter Lack (Rostrot, fleckig, mit Kratzern) und Stahl (fast schwarz)
     lack = q.misch(q.bereich(grob, 0.35, 0.68), (0.13, 0.026, 0.010, 1), (0.31, 0.066, 0.017, 1))
@@ -80,8 +82,8 @@ def _haut(ordner, staerke, farben=None):
     stahl = q.misch(q.bereich(grob, 0.52, 0.74, 0, 0.6), stahl, (0.06, 0.028, 0.013, 1))
     stahl = q.misch(q.bereich(korn, 0.68, 0.78), stahl, (0.2, 0.15, 0.1, 1))
     # Blechstöße: Zellen mit geraden Kanten, daraus dunkle Fugen und leicht verschiedene Bleche
-    zelle = q.n('ShaderNodeTexVoronoi', {'Vector': pos, 'Scale': 2.6, 'Randomness': 0.3}, distance='CHEBYCHEV')
-    zelle2 = q.n('ShaderNodeTexVoronoi', {'Vector': pos, 'Scale': 2.6, 'Randomness': 0.3}, distance='CHEBYCHEV', feature='F2')
+    zelle = q.n('ShaderNodeTexVoronoi', {'Vector': pos, 'Scale': 2.6 * FEIN, 'Randomness': 0.3}, distance='CHEBYCHEV')
+    zelle2 = q.n('ShaderNodeTexVoronoi', {'Vector': pos, 'Scale': 2.6 * FEIN, 'Randomness': 0.3}, distance='CHEBYCHEV', feature='F2')
     fuge = q.bereich(q.rechne('SUBTRACT', zelle2.outputs['Distance'], zelle.outputs['Distance']), 0.02, 0.055)
     ton = q.n('ShaderNodeSeparateColor', {0: zelle.outputs['Color']}).outputs[0]
     stahl = q.misch(1.0, stahl, q.misch(ton, (0.55, 0.55, 0.55, 1), (1.7, 1.6, 1.5, 1)), 'MULTIPLY')
@@ -104,7 +106,7 @@ def _haut(ordner, staerke, farben=None):
     gilt = q.rechne('MULTIPLY', proj, q.rechne('MAXIMUM', q.rechne('MAXIMUM', rot, voll), q.rechne('SUBTRACT', 1.0, lackmaske)))
     gemalt = q.misch(0.5, bild('farbe', True), q.misch(q.bereich(korn, 0.3, 0.7), (0.72, 0.72, 0.72, 1), (1.25, 1.25, 1.25, 1)), 'MULTIPLY')
     farbe = q.misch(gilt, frei, gemalt)
-    farbe = q.misch(glueht, farbe, (0.9, 0.2, 0.03, 1))
+    farbe = q.misch(glueht, farbe, q.misch(bildlicht, (0.9, 0.2, 0.03, 1), bild('farbe', True)))
 
     hoehe = q.rechne('ADD', q.rechne('MULTIPLY', bild('hoehe'), gilt), q.rechne('MULTIPLY', fein, 0.14))
     hoehe = q.rechne('ADD', hoehe, q.rechne('MULTIPLY', korn, 0.04))
@@ -115,6 +117,11 @@ def _haut(ordner, staerke, farben=None):
     heiss = q.bereich(art, 1.6, 2.6)
     licht = q.rechne('MAXIMUM', licht, q.rechne('MULTIPLY', glueht, q.rechne('MULTIPLY_ADD', heiss, 1.0)))
     glutfarbe = q.misch(q.rechne('MULTIPLY', heiss, glueht), (1.0, 0.075, 0.004, 1), (1.0, 0.30, 0.03, 1))
+    bunt = q.rechne('GREATER_THAN', art, 5.5)  # 6 grün (Plasma), 7 blau (Puls), 8 violett (Boson)
+    glutfarbe = q.misch(q.rechne('MULTIPLY', bildlicht, q.rechne('SUBTRACT', 1.0, bunt)), glutfarbe, bild('farbe', True))
+    for grenze, ton in ((5.5, (0.09, 1.0, 0.012, 1)), (6.5, (0.05, 0.62, 1.0, 1)), (7.5, (0.30, 0.07, 1.0, 1))):
+        glutfarbe = q.misch(q.rechne('GREATER_THAN', art, grenze), glutfarbe, ton)
+    farbe = q.misch(bunt, farbe, glutfarbe)
     rauheit = q.rechne('ADD', q.bereich(fein, 0.3, 0.75, 0.34, 0.58), q.rechne('MULTIPLY', rot, 0.04))
     metall = q.rechne('SUBTRACT', 0.75, q.rechne('MULTIPLY', rot, 0.35))
     metall = q.rechne('MULTIPLY', metall, q.rechne('SUBTRACT', 1.0, stoff))

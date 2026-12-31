@@ -66,6 +66,44 @@ def feld(im):
     return a.reshape(im.size[1], im.size[0], 4)
 
 
+def trennen():
+    """Turm in drei Teile zerlegen: fester Fuß, drehbares Haus (dreh), hebbare Rohre (rohr) mit Drehpunkten an der richtigen Stelle."""
+    import bmesh
+    from mathutils import Matrix
+    mod = sys.modules[schiff]
+    nr = np.empty(len(ob.data.polygons), np.int32)
+    ob.data.attributes['gruppe'].data.foreach_get('value', nr)
+    eltern = ob
+    for g, name in ((1, 'dreh'), (2, 'rohr')):
+        if not (nr == g).any():
+            continue
+        me = ob.data.copy()
+        neu = bpy.data.objects.new(f'{name}', me)
+        sc.collection.objects.link(neu)
+        for o, weg in ((neu, lambda k: k != g),):
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            lage = bm.faces.layers.int['gruppe']
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if weg(f[lage])], context='FACES')
+            bm.to_mesh(o.data)
+            bm.free()
+        ort = bau.welt(*(mod.ACHSE if g == 1 else mod.ZAPFEN))
+        neu.data.transform(Matrix.Translation(-ort))
+        neu.matrix_world = Matrix.Translation(ort)
+        neu.parent = eltern
+        neu.matrix_parent_inverse = eltern.matrix_world.inverted()
+        bpy.context.view_layer.update()
+        neu.select_set(True)
+        eltern = neu
+    if (nr > 0).any():
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        lage = bm.faces.layers.int['gruppe']
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lage]], context='FACES')
+        bm.to_mesh(ob.data)
+        bm.free()
+
+
 farbe, licht = backen('farbe', 'farbe', N, True), backen('licht', 'licht', N // 2, True)
 metall, rau, ao = backen('metall', 'metall', N // 2), backen('rauheit', 'rau', N // 2), backen('AO', 'ao', N // 2, proben=24)
 normal = backen('NORMAL', 'normal', N)
@@ -105,6 +143,7 @@ ob.data.polygons.foreach_set('material_index', np.zeros(len(ob.data.polygons), n
 ob.data.uv_layers.remove(ob.data.uv_layers['bild'])
 for n in ('art', 'proj'):
     ob.data.attributes.remove(ob.data.attributes[n])
+trennen()
 gm = bpy.data.materials.new('glas_einfach')
 gq = haut.Netz(gm)
 gq.n('ShaderNodeOutputMaterial', {0: gq.n('ShaderNodeBsdfPrincipled', {'Base Color': (0.05, 0.022, 0.010, 1), 'Metallic': 0.0, 'Roughness': 0.05, 'Alpha': 0.30}).outputs[0]})
