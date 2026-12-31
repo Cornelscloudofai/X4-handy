@@ -9,7 +9,7 @@ const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-perform
 r.setPixelRatio(Math.min(devicePixelRatio, 3));
 r.toneMapping = T.NeutralToneMapping;
 r.shadowMap.enabled = true;
-r.shadowMap.type = T.PCFSoftShadowMap;
+r.shadowMap.type = T.PCFShadowMap;
 buehne.prepend(r.domElement);
 r.domElement.setAttribute('aria-label', 'Drehbares 3D-Modell der Mamba');
 
@@ -90,7 +90,7 @@ const groesse = () => {
   kette.setPixelRatio(r.getPixelRatio());
   kette.setSize(b, h);
   kamera.aspect = b / h;
-  const neu = Math.max(1, 1.06 / kamera.aspect); // hochkant weiter weg, damit die Flügel ganz zu sehen sind
+  const neu = Math.max(1, 1.14 / kamera.aspect); // hochkant weiter weg, damit die Flügel ganz zu sehen sind
   kamera.position.multiplyScalar(neu / weit);
   weit = neu;
   kamera.updateProjectionMatrix();

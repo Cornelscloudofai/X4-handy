@@ -162,6 +162,8 @@ das Schiff mit dem Finger dreht. Am Spiel selbst hat sich nichts geändert.
   werden aufgemalte Platten ausgeblendet, sonst sieht man sie unter den echten Platten doppelt.
 - Verworfen: große Klingen aus lauter Dreiecken (sah aus wie Fachwerk), hartes blaues Gegenlicht (machte halbe Flügel weiß), die Farbumsetzung „AgX“ (Leuchten wurde lachsrosa;
   „Khronos PBR Neutral“ behält das Orange).
+- **Film schneller gerechnet:** Mit der berechneten Oberfläche brauchte ein Bild 13 Sekunden, mit der fertigen 3D-Datei (Bemalung schon eingerechnet) und einmal gespeichertem Himmel rund 6.
+  204 Bilder dauerten so gut 20 Minuten statt etwa 45.
 - `grafik-vorrat/modelle/mamba.glb`: fertige 3D-Datei (18.800 Flächen, Bilder mit 4096 Punkten, 10 MB), lässt sich auch in three.js laden.
 - Eigene Ideen: Seite zum Drehen; Vorlage `mamba-3d.png` für das offene Werftbild, damit ChatGPT Form und Blickwinkel nicht raten muss.
 
