@@ -175,6 +175,9 @@ die man auf der Drehseite aufsetzt, abnimmt und feuern lässt.
 - Der Jaguar ist mit 25,8 m etwas länger als das Deck (24 m). Er schwebt deshalb im Anflug, statt auf dem Deck zu stehen.
 - Im großen Verbandsbild fielen zwei Leuchten auf, die neben den Finnen der Dragon schwebten. Daraus ist `schwebt.py` entstanden: Es findet jedes Teil ohne Verbindung zum Schiff
   (Dragon 18, Cobra 37 Gruppen) und setzt es an die nächste Fläche. Das läuft jetzt bei jedem Bau mit. Auch Jaguar, Balaur und Wolf sind damit neu gerechnet, dort standen Leuchten und Streben bis 20 cm ab.
+- Der Prüfer war erst zu gutmütig: Eine Leuchte berührte den Flügel nur mit einer Ecke und hing sonst über einer Lücke. Er misst jetzt auch, ob Leuchten aufliegen. Fünf Stellen waren betroffen
+  (Dragon, Cobra, Asp, Balaur). In den fertigen Dateien sind nur die Punkte verschoben, die Bemalung blieb gleich. Das spart je Schiff vier Minuten Rechenzeit.
+- Die Rechnung für fünf Schiffe brach ab, als der Rechner im Leerlauf neu startete. Lange Rechnungen einzeln sichern und dabeibleiben.
 - Verbandsbild: Der Wolf war der Kamera näher und wirkte doppelt so groß wie der Asp. Alle Jäger stehen jetzt gleich weit weg wie die großen Schiffe.
 - Auf dem Telefon rutschte das Schiff beim Auswählen der Türme aus dem Bild. Die Bühne bleibt jetzt oben stehen, die Knöpfe laufen darunter durch.
 
