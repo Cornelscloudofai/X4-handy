@@ -35,7 +35,7 @@ for a in welche:
     t = time.time()
     ort, ziel, brenn = ANSICHT[a]
     if a in ('kanzel', 'kanone', 'nah', 'bruecke', 'sockel', 'deck', 'kiel'):
-        ky = (bau.MITTE - getattr(mod, 'KANZEL', 300)) / 100
+        ky = (bau.MITTE - float(os.environ.get('BLICK', getattr(mod, 'KANZEL', 300)))) / 100
         szene.kamera(np.add(ort, (0, ky - 2.1, 0.1)), np.add(ziel, (0, ky - 2.1, 0)), brenn)
     else:
         szene.kamera(np.array(ort) * mass + mitte, np.array(ziel) * mass + mitte, brenn)

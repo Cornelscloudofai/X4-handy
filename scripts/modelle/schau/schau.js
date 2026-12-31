@@ -1,4 +1,5 @@
 // Schiffe zum Drehen: lädt je Schiff eine GLB-Datei, dazu Nebelhimmel, Sonne mit Schatten, Leuchten und Abgasstrahlen.
+// Große Schiffe haben leere Turmsockel; Türme sind eigene Dateien, die man aufsetzt und abnimmt.
 import * as T from './drei.js';
 
 const $ = (id) => document.getElementById(id);
@@ -11,6 +12,27 @@ const SCHIFFE = {
   balaur: { name: 'Balaur', art: 'Schwerer Jäger', meter: '30,7 m', text: 'Vier Kanonen mit Rückstoßfedern, drei Triebwerke, unten ein großer Munitionsschacht.', mb: 16.2, kasten: [86, 66, 938, 950], duesen: [[362, 898, 34], [662, 898, 34], [512, 914, 56]], kanzel: [358, 52] },
   chimera: { name: 'Chimera', art: 'Schwerer Jäger', meter: '31,2 m', text: 'Fünf Kanonen, vier Triebwerke.', mb: 13.9, kasten: [136, 80, 888, 888], duesen: [[375, 852, 26], [430, 852, 26], [594, 852, 26], [649, 852, 26]], kanzel: [342, 50] },
   wolf: { name: 'Wolf', art: 'Bomber', meter: '30,7 m', text: 'Raketen im offenen Schacht auf dem Rücken und in den Flügeln, eine Bordkanone.', mb: 13.9, kasten: [21, 32, 1003, 950], duesen: [[387, 914, 44], [637, 914, 44]], kanzel: [246, 46] },
+  // sockel: x, y, Oberkante, Außenradius, Seite für die Auswahl; gast: Vergleichsschiff mit Platz
+  dragon: {
+    name: 'Dragon', art: 'Korvette', meter: '149 m', text: 'Sechs Bugkanonen, Raketenwerfer, zwei Torpedorohre im Kiel, zwei Turmsockel.', mb: 16.7, gross: true, kasten: [299, 72, 725, 945], duesen: [[512, 922, 46]], kanzel: [655, 74],
+    paare: ['Links', 'Rechts'], sockel: [[438.5, 572, 59, 30, 0], [585.5, 572, 59, 30, 1]], gast: { schiff: 'mamba', knopf: 'Mamba daneben', ort: [806, 430, 96], schub: true },
+    nah: { Turm: [[438.5, 540, 72], [-2.1, 1.3, -2.1]], Torpedos: [[512, 350, -52], [-1.5, -0.7, -2.4]] },
+  },
+  cobra: {
+    name: 'Cobra', art: 'Fregatte', meter: '148 m', text: 'Ein schweres Buggeschütz, Landeplatz für einen Jäger, vier Turmsockel.', mb: 16.5, gross: true, kasten: [248, 45, 776, 941], duesen: [[428, 916, 33], [512, 930, 37], [596, 916, 33]], kanzel: [300, 46],
+    paare: ['Vorn', 'Hinten'], sockel: [[432, 510, 59, 28, 0], [592, 510, 59, 28, 0], [430, 720, 60, 28, 1], [594, 720, 60, 28, 1]], gast: { schiff: 'jaguar', knopf: 'Jaguar landet', ort: [512, 664, 84], schub: false },
+    nah: { Turm: [[432, 480, 72], [-2.1, 1.3, -2.1]], Landeplatz: [[512, 662, 64], [-1.9, 1.5, -1.8]] },
+  },
+};
+const CM = { mamba: 3.28, jaguar: 3.24, dragon: 16.99, cobra: 16.48 }; // Zentimeter je Bildpunkt, daraus das echte Größenverhältnis
+// Turmwaffen in Bildpunkten des Turmbilds. dreh: Drehpunkt; muendung: x, y, Höhe; schuss: Anzahl; takt: Sekunden; laenge, dick, tempo in Schiffseinheiten
+const TUERME = {
+  puls: { name: 'Puls', text: 'Zwei Schienen, schnelle blaue Schüsse im Wechsel.', radius: 258, dreh: [512, 674], muendung: [[463, 40, 92], [561, 40, 92]], farbe: [0.08, 0.7, 1.6], schuss: 14, takt: 0.13, laenge: 0.5, dick: 0.02, tempo: 15, rueck: 0.25 },
+  plasma: { name: 'Plasma', text: 'Ein dickes Rohr, langsame Plasmakugeln mit viel Wucht.', radius: 276, dreh: [512, 673], muendung: [[512, 40, 108]], farbe: [0.12, 1.5, 0.05], schuss: 3, takt: 0.75, laenge: 0.3, dick: 0.075, tempo: 7, rueck: 0.7 },
+  boson: { name: 'Boson', text: 'Lange Lanze, ein gebündelter Strahl mit großer Reichweite.', radius: 180, dreh: [512, 768], muendung: [[512, 60, 82]], farbe: [0.5, 0.12, 2], schuss: 2, takt: 1.1, laenge: 14, dick: 0.022, tempo: 0, rueck: 0.2 },
+  neutron: { name: 'Neutron', text: 'Sechs Rohre, Munition läuft über einen Gurt aus dem Kasten zu.', radius: 338, dreh: [512, 590], muendung: [[450, 88, 92], [512, 102, 92], [576, 88, 92], [450, 196, 142], [512, 206, 142], [576, 196, 142]], farbe: [1.8, 0.55, 0.08], schuss: 36, takt: 0.055, laenge: 0.26, dick: 0.012, tempo: 18, rueck: 0.12 },
+  tau: { name: 'Tau', text: 'Glühende Spulen beschleunigen schwere Geschosse, zwei auf einmal.', radius: 276, dreh: [512, 655], muendung: [[474, 60, 96], [550, 60, 96]], farbe: [1.9, 0.3, 0.05], schuss: 5, takt: 0.42, laenge: 0.8, dick: 0.026, tempo: 21, rueck: 0.5, zugleich: true },
+  flak: { name: 'Flak', text: 'Vier lange Rohre gegen Jäger. Die Granaten platzen in der Luft.', radius: 358, dreh: [512, 614], muendung: [[397, 10, 118], [474, 10, 118], [550, 10, 118], [627, 10, 118]], farbe: [1.6, 0.95, 0.25], schuss: 20, takt: 0.1, laenge: 0.16, dick: 0.013, tempo: 14, rueck: 0.45, platzt: 0.42 },
 };
 for (const s of Object.values(SCHIFFE)) {
   const [a, b, c, d] = s.kasten;
@@ -18,12 +40,14 @@ for (const s of Object.values(SCHIFFE)) {
   s.mitte = [0, 0, (b + d) / 200 - 5.12];
   s.punkt = (x, y, z) => [((x - 512) / 100) * s.k, (z / 100) * s.k, ((y - 512) / 100 - s.mitte[2]) * s.k];
 }
-let schiff = SCHIFFE.mamba;
+let schiff = SCHIFFE.dragon;
 // Kamera je Ansicht; nah = Punkt am Schiff, um den sich dann alles dreht (sonst die Schiffsmitte)
 const ANSICHT = {
   Vorn: { ort: [-7.5, 5.2, -13.5] }, Seite: { ort: [-15, 1.6, -1] }, Heck: { ort: [8.5, 4.4, 12.5] }, Bauch: { ort: [-7.5, -9, -9.5] }, Oben: { ort: [0, 19, 0.02] },
-  get Cockpit() { const n = schiff.punkt(512, ...schiff.kanzel); return { ort: [n[0] - 1.55 * schiff.k, n[1] + 2.25 * schiff.k, n[2] - 1.7 * schiff.k], nah: n }; },
 };
+const nahe = (p, v) => { const n = schiff.punkt(...p); return { ort: n.map((w, i) => w + v[i] * schiff.k), nah: n }; };
+const HERAN = { Vorn: 0.74, Heck: 0.76, Bauch: 0.8, Oben: 0.9, Seite: 0.94 }; // schmale, lange Schiffe füllen das Bild erst aus der Nähe
+const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].ort.map((w) => w * HERAN[name]) } : ANSICHT[name]) ?? (schiff.nah?.[name] ? nahe(...schiff.nah[name]) : nahe([512, ...schiff.kanzel], schiff.gross ? [-0.8, 0.85, -1.15] : [-1.55, 2.25, -1.7]));
 
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 r.setPixelRatio(Math.min(devicePixelRatio, 3));
@@ -87,8 +111,18 @@ const baueStrahlen = () => {
   schub.clear();
   strahl = [];
   feuer = [];
-  for (const [px, py, radius] of schiff.duesen) {
-    const [x, y, z] = schiff.punkt(px, py, 0), gross = (radius / 100) * 0.75 * schiff.k;
+  zuende(schub, schiff.duesen, schiff.punkt, schiff.k, an);
+  for (const [px, py] of schiff.duesen) {
+    const [x, y, z] = schiff.punkt(px, py, 0);
+    const l = new T.PointLight(0xff5a1c, 10, 6, 2);
+    l.position.set(x, y + 0.1, z + 0.9);
+    schub.add(l);
+    feuer.push(l);
+  }
+};
+function zuende(gruppe, duesen, punkt, k0, sichtbar) {
+  for (const [px, py, radius] of duesen) {
+    const [x, y, z] = punkt(px, py, 0), gross = (radius / 100) * 0.75 * k0;
     for (const [b, l, k] of [[gross, gross * 15, 1.7], [gross * 0.53, gross * 7, 6]]) {
       const p = [...Array(24)].map((_, i) => { const t = i / 23; return new T.Vector2(Math.max(b * (1 + 0.25 * Math.sin(Math.PI * t)) * (1 - t) ** 0.7, 0.004), t * l); });
       const m = new T.ShaderMaterial({
@@ -99,16 +133,12 @@ const baueStrahlen = () => {
       const g = new T.Mesh(new T.LatheGeometry(p, 32), m);
       g.rotation.x = Math.PI / 2;
       g.position.set(x, y, z);
-      g.visible = an;
-      schub.add(g);
+      g.visible = sichtbar;
+      gruppe.add(g);
       strahl.push(m);
     }
-    const l = new T.PointLight(0xff5a1c, 10, 6, 2);
-    l.position.set(x, y + 0.1, z + 0.9);
-    schub.add(l);
-    feuer.push(l);
   }
-};
+}
 
 // ---- Bildkette: Szene, Leuchten, Ausgabe
 const kette = new T.EffectComposer(r, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }));
@@ -137,7 +167,7 @@ const groesse = () => {
   weit = neu;
   kamera.updateProjectionMatrix();
 };
-kamera.position.set(...ANSICHT.Vorn.ort);
+kamera.position.set(...ansicht('Vorn').ort);
 const beobachter = new ResizeObserver(groesse);
 beobachter.observe(buehne);
 groesse();
@@ -145,22 +175,27 @@ groesse();
 // ---- Bedienung
 let flug = null;
 const zeige = (name) => {
-  const a = ANSICHT[name], mitte = new T.Vector3(...(a.nah ?? [0, 0, 0]));
+  const a = ansicht(name), mitte = new T.Vector3(...(a.nah ?? [0, 0, 0]));
   nah = !!a.nah;
   $('daten').hidden = nah; // liegt sonst quer über dem Schiff
   const z = nah ? new T.Vector3(...a.ort).sub(mitte) : new T.Vector3(...a.ort).multiplyScalar(weit);
   flug = { von: new T.Spherical().setFromVector3(kamera.position.clone().sub(steuer.target)), nach: new T.Spherical().setFromVector3(z), ab: steuer.target.clone(), zu: mitte, t: ruhig ? 1 : 0 };
-  steuer.minDistance = nah ? 1.1 : 4.5;
+  steuer.minDistance = nah ? (schiff.gross ? 0.6 : 1.1) : 4.5;
   glut();
   const d = flug.nach.theta - flug.von.theta; // immer den kurzen Weg herum
   flug.nach.theta -= Math.PI * 2 * Math.round(d / (Math.PI * 2));
   drehen(false);
 };
-for (const name of Object.keys(ANSICHT)) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => zeige(name); $('ansichten').append(b); }
+const knopf = (wo, text, tun) => { const b = document.createElement('button'); b.textContent = text; b.onclick = tun; $(wo).append(b); return b; };
+const ansichten = () => {
+  $('ansichten').replaceChildren();
+  $('ansichten').classList.toggle('gross', !!schiff.gross);
+  for (const name of [...Object.keys(ANSICHT), schiff.gross ? 'Brücke' : 'Cockpit', ...Object.keys(schiff.nah ?? {})]) knopf('ansichten', name, () => zeige(name));
+};
 const drehen = (an) => { steuer.autoRotate = an; $('dreh').setAttribute('aria-pressed', an); };
 drehen(steuer.autoRotate);
 $('dreh').onclick = () => drehen(!steuer.autoRotate);
-$('schub').onclick = () => { an = !an; for (const o of schub.children) if (o.isMesh) o.visible = an; $('schub').setAttribute('aria-pressed', an); };
+$('schub').onclick = () => { an = !an; for (const o of [...schub.children, ...gast.children]) if (o.isMesh) o.visible = an; $('schub').setAttribute('aria-pressed', an); };
 steuer.addEventListener('start', () => { flug = null; drehen(false); });
 
 // ---- Modelle laden, mit echtem Fortschritt; das vorige Schiff gibt seinen Speicher frei
@@ -170,14 +205,14 @@ const holen = async (kurz, s) => {
   if (geholt.has(kurz)) return geholt.get(kurz);
   const a = await fetch(`${kurz}.glb`);
   if (!a.ok) throw new Error(a.status);
-  const teile = [], leser = a.body.getReader();
+  const teile = [], leser = a.body.getReader(), voll = +a.headers.get('content-length') || s.mb * 1e6;
   let da = 0;
   for (;;) {
     const { done, value } = await leser.read();
     if (done) break;
     teile.push(value);
     da += value.length;
-    if (schiff === s) $('balken').style.width = `${Math.min(100, (da / s.mb) * 1e-4)}%`;
+    if (!s.meter || schiff === s) $('balken').style.width = `${Math.min(100, (100 * da) / Math.max(voll, da))}%`;
   }
   const puffer = await new Blob(teile).arrayBuffer();
   geholt.set(kurz, puffer);
@@ -189,38 +224,208 @@ const weg = (o) => o.traverse((m) => {
   for (const v of Object.values(m.material)) if (v?.isTexture) v.dispose();
   m.material.dispose();
 });
+const fein = (o) => {
+  if (!o.isMesh) return;
+  if (o.material.transparent) { // Kanzelglas
+    Object.assign(o.material, { depthWrite: false, side: T.DoubleSide, envMapIntensity: 3 });
+    return;
+  }
+  o.castShadow = o.receiveShadow = true;
+  o.material.emissiveIntensity = 3.2;
+  for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) if (o.material[k]) o.material[k].anisotropy = r.capabilities.getMaxAnisotropy();
+};
+const melde = (text) => { $('balken').style.width = '0'; $('stand').textContent = text; $('laden').hidden = !text; };
+
+// ---- Aufbauten: liegen in den Maßen des Schiffsbilds und werden mit dem Schiff vergrößert
+const bau = new T.Group(), gast = new T.Group(), geschosse = new T.Group();
+bau.add(gast, geschosse);
+szene.add(bau);
+const ort = (x, y, z) => new T.Vector3((x - 512) / 100, z / 100, (y - 512) / 100);
+const vorlagen = new Map(); // geladene Türme, jeder nur einmal
+let tuerme = [], paar = -1; // paar: welche Sockel die Auswahl betrifft (-1 alle)
+const turmbau = async (art) => {
+  if (!vorlagen.has(art)) vorlagen.set(art, (async () => {
+    const glb = await lader.parseAsync((await holen(`turm-${art}`, { mb: 5 })).slice(0), '');
+    glb.scene.traverse(fein);
+    return glb.scene;
+  })());
+  try { return await vorlagen.get(art); } catch (e) { vorlagen.delete(art); throw e; }
+};
+const nimmAb = (nr) => { if (tuerme[nr]) { bau.remove(tuerme[nr].gruppe); tuerme[nr] = null; } };
+const setzeAuf = async (nr, art, fall = true) => {
+  const s = schiff, [x, y, z, r0] = s.sockel[nr], a = TUERME[art];
+  const vorlage = await turmbau(art);
+  if (schiff !== s || s.belegt[nr] !== art) return; // inzwischen umgewählt
+  nimmAb(nr);
+  const innen = vorlage.clone(true), gruppe = new T.Group();
+  innen.position.set(-(a.dreh[0] - 512) / 100, 0, -(a.dreh[1] - 512) / 100);
+  gruppe.add(innen);
+  gruppe.scale.setScalar((r0 * 4) / 3 / a.radius);
+  gruppe.position.copy(ort(x, y, z));
+  bau.add(gruppe);
+  const dreh = innen.getObjectByName('dreh'), rohr = innen.getObjectByName('rohr');
+  tuerme[nr] = { art, a, gruppe, dreh, rohr, rohrOrt: rohr.position.clone(), hoch: gruppe.position.y, fall: fall && !ruhig ? 1 : 0, seite: Math.sign(x - 512), gier: 0, nick: 0, naechster: 0, offen: 0, lauf: 0, stoss: 0 };
+};
+const wahl = () => { // Knöpfe an den Zustand anpassen
+  const nrn = schiff.sockel.map((s, i) => (paar < 0 || s[4] === paar ? i : -1)).filter((i) => i >= 0);
+  const arten = new Set(nrn.map((i) => schiff.belegt[i])), art = arten.size === 1 ? [...arten][0] : 'verschieden';
+  for (const b of $('waffen').children) b.setAttribute('aria-pressed', b.dataset.turm === (art ?? 'leer'));
+  [...$('paare').children].forEach((b, i) => b.setAttribute('aria-pressed', i - 1 === paar));
+  $('turmtext').textContent = art === 'verschieden' ? 'Hier stehen verschiedene Türme.' : art ? `${TUERME[art].name}-Turm: ${TUERME[art].text}` : 'Die Sockel sind leer. Tippe auf eine Waffe, um Türme aufzusetzen.';
+  $('salve').disabled = !schiff.belegt.some(Boolean);
+  return nrn;
+};
+const waffe = async (art) => {
+  const nrn = wahl();
+  for (const i of nrn) { schiff.belegt[i] = art; if (!art) nimmAb(i); }
+  wahl();
+  if (!art) return;
+  try {
+    if (!vorlagen.has(art)) melde(`${TUERME[art].name}-Turm wird geladen …`);
+    await Promise.all(nrn.map((i) => setzeAuf(i, art)));
+    melde('');
+  } catch (e) { melde(`Der Turm konnte nicht geladen werden (${e.message}). Bitte noch einmal antippen.`); }
+};
+for (const [art, name] of [['leer', 'Leer'], ...Object.entries(TUERME).map(([k, a]) => [k, a.name])]) {
+  const b = knopf('waffen', '', () => waffe(art === 'leer' ? null : art));
+  b.dataset.turm = art;
+  b.innerHTML = `<img src="turm-${art}.webp" alt="">${name}`;
+}
+// Nach dem Schiffswechsel: Knöpfe und Türme so, wie man sie dort zuletzt hatte
+const ausruesten = () => {
+  tuerme.forEach((_, i) => nimmAb(i));
+  tuerme = [];
+  geschosse.clear();
+  bau.scale.setScalar(schiff.k);
+  bau.position.set(0, 0, -schiff.mitte[2] * schiff.k);
+  $('tuerme').hidden = !schiff.sockel;
+  $('gast').hidden = !schiff.gast;
+  if (!schiff.sockel) return;
+  schiff.belegt ??= schiff.sockel.map(() => null);
+  paar = -1;
+  $('paare').replaceChildren();
+  ['Alle', ...schiff.paare].forEach((n, i) => knopf('paare', n, () => { paar = i - 1; wahl(); }));
+  $('gast').textContent = schiff.gast.knopf;
+  wahl();
+  schiff.belegt.forEach((art, i) => { if (art) setzeAuf(i, art, false).catch(() => {}); });
+};
+// Vergleichsschiff im echten Größenverhältnis
+const gastWeg = () => { for (const o of [...gast.children]) { strahl = strahl.filter((m) => m !== o.material); weg(o); gast.remove(o); } $('gast').setAttribute('aria-pressed', false); };
+$('gast').onclick = async () => {
+  if (gast.children.length) return gastWeg();
+  const s = schiff, g = s.gast, klein = SCHIFFE[g.schiff];
+  $('gast').setAttribute('aria-pressed', true);
+  try {
+    if (!geholt.has(g.schiff)) melde(`${klein.name} wird geladen …`);
+    const glb = await lader.parseAsync((await holen(g.schiff, { mb: klein.mb })).slice(0), '');
+    melde('');
+    if (schiff !== s || gast.children.length) return weg(glb.scene);
+    glb.scene.traverse(fein);
+    glb.scene.position.z = -klein.mitte[2];
+    gast.add(glb.scene);
+    if (g.schub) zuende(gast, klein.duesen, (x, y, z) => [(x - 512) / 100, z / 100, (y - 512) / 100 - klein.mitte[2]], 1, an);
+    gast.scale.setScalar(CM[g.schiff] / CM[schiff.name.toLowerCase()]);
+  } catch (e) { melde(`${klein.name} konnte nicht geladen werden (${e.message}).`); $('gast').setAttribute('aria-pressed', false); }
+};
+
+// ---- Schießen: leuchtende Geschosse, Rückstoß, Granaten platzen
+const bolzen = new T.LatheGeometry([...Array(12)].map((_, i) => { const t = i / 11; return new T.Vector2(Math.max(Math.sin(Math.PI * t) ** 0.6, 0.02), t - 0.5); }), 12).rotateX(Math.PI / 2);
+const ball = new T.SphereGeometry(1, 16, 12);
+const leucht = (farbe, staerke) => new T.MeshBasicMaterial({ color: new T.Color(...farbe.map((c) => c * staerke)), transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
+const flug1 = [];
+const los = (o, leben, bewegt) => { geschosse.add(o); flug1.push({ o, leben, alter: 0, ...bewegt }); };
+const feuern = (t) => {
+  const { a, rohr } = t, laeufe = a.zugleich ? a.muendung : [a.muendung[t.lauf++ % a.muendung.length]];
+  bau.updateMatrixWorld(true);
+  const welt = new T.Matrix4().copy(bau.matrixWorld).invert().multiply(rohr.matrixWorld);
+  const dreh = new T.Quaternion(), hier = new T.Vector3();
+  welt.decompose(new T.Vector3(), dreh, new T.Vector3());
+  const vor = new T.Vector3(0, 0, -1).applyQuaternion(dreh);
+  for (const [mx, my, mz] of laeufe) {
+    // Mündung vom Turmbild in die Maße des Rohrteils (dessen Nullpunkt ist der Zapfen)
+    hier.set((mx - 512) / 100, mz / 100, (my - 512) / 100).sub(t.rohrOrt).sub(t.dreh.position).applyMatrix4(welt);
+    const g = new T.Mesh(bolzen, leucht(a.farbe, 3));
+    g.scale.set(a.dick, a.dick, a.laenge);
+    g.quaternion.copy(dreh);
+    g.position.copy(hier).addScaledVector(vor, a.laenge / 2);
+    los(g, a.tempo ? a.platzt ?? 1.1 : 0.32, { v: vor.clone().multiplyScalar(a.tempo), platzt: a.platzt && a.farbe, strahl: !a.tempo });
+    const f = new T.Mesh(ball, leucht(a.farbe, 2.4));
+    f.scale.setScalar(a.dick * 2.6);
+    f.position.copy(hier);
+    los(f, 0.09, { klein: true });
+  }
+  t.stoss = Math.min(1, t.stoss + 1);
+};
+$('salve').onclick = () => tuerme.forEach((t, i) => { if (t) { t.offen = t.a.schuss; t.naechster = i * t.a.takt * 0.5; } });
+const bewegeTuerme = (z, dt) => {
+  // Ein gemeinsames, unsichtbares Ziel zieht langsam vor dem Bug hin und her; alle Türme folgen ihm
+  const w = ruhig ? 0.25 : 0.62 * Math.sin(z * 0.21) + 0.2 * Math.sin(z * 0.53), ziel = new T.Vector3(11 * Math.sin(w), 2.4 + 1.1 * Math.sin(z * 0.31), -11 * Math.cos(w));
+  for (const t of tuerme) {
+    if (!t) continue;
+    if (t.fall > 0) t.fall = Math.max(0, t.fall - dt / 0.9);
+    t.gruppe.position.y = t.hoch + 1.5 * t.fall ** 2;
+    const d = ziel.clone().sub(t.gruppe.position), schritt = dt * 0.55, folge = (hat, soll) => hat + Math.max(-schritt, Math.min(schritt, soll - hat));
+    if (!t.fall) {
+      t.gier = folge(t.gier, Math.max(-0.7, Math.min(0.7, Math.atan2(-d.x, -d.z))));
+      t.nick = folge(t.nick, Math.max(0.07, Math.min(0.5, Math.atan2(d.y, Math.hypot(d.x, d.z)))));
+    }
+    t.dreh.rotation.y = t.gier;
+    t.rohr.rotation.x = t.nick;
+    if (t.offen > 0 && (t.naechster -= dt) <= 0) { t.offen--; t.naechster += t.a.takt; feuern(t); }
+    t.stoss *= Math.exp(-dt / 0.09);
+    t.rohr.position.copy(t.rohrOrt);
+    t.rohr.position.z += t.a.rueck * t.stoss;
+  }
+  for (let i = flug1.length - 1; i >= 0; i--) {
+    const g = flug1[i];
+    g.alter += dt;
+    if (g.v) g.o.position.addScaledVector(g.v, dt);
+    const rest = 1 - g.alter / g.leben;
+    g.o.material.opacity = Math.max(0, g.strahl || g.klein ? rest : Math.min(1, rest * 4));
+    if (g.waechst) g.o.scale.setScalar(g.waechst * (1 - rest * rest));
+    if (rest > 0) continue;
+    geschosse.remove(g.o);
+    g.o.material.dispose();
+    flug1.splice(i, 1);
+    if (g.platzt) {
+      const f = new T.Mesh(ball, leucht(g.platzt, 1.6));
+      f.position.copy(g.o.position);
+      f.scale.setScalar(0.01);
+      los(f, 0.22, { waechst: 0.13 });
+    }
+  }
+  if (schiff.gast && gast.children.length) { // schwebt leicht
+    const [x, y, h] = schiff.gast.ort;
+    gast.position.copy(ort(x, y, h + (ruhig ? 0 : 2.2 * Math.sin(z * 0.9))));
+    gast.rotation.z = ruhig ? 0 : 0.03 * Math.sin(z * 0.7);
+  }
+};
+
 const waehle = async (kurz) => {
-  const s = SCHIFFE[kurz];
+  const s = SCHIFFE[kurz], andere = !!schiff.gross !== !!s.gross;
   schiff = s;
   window.fertig = false;
   for (const b of $('schiffe').children) b.setAttribute('aria-pressed', b.dataset.schiff === kurz);
   $('name').textContent = s.name;
   $('daten').textContent = `${s.art}, ${s.meter} lang. ${s.text}`;
-  $('balken').style.width = '0';
-  $('stand').textContent = `${s.name} wird geladen …`;
-  $('laden').hidden = false;
+  melde(`${s.name} wird geladen …`);
   try {
     const glb = await lader.parseAsync((await holen(kurz, s)).slice(0), '');
     if (schiff !== s) return weg(glb.scene); // inzwischen ein anderes gewählt
-    glb.scene.traverse((o) => {
-      if (!o.isMesh) return;
-      if (o.material.transparent) { // Kanzelglas
-        Object.assign(o.material, { depthWrite: false, side: T.DoubleSide, envMapIntensity: 3 });
-        return;
-      }
-      o.castShadow = o.receiveShadow = true;
-      o.material.emissiveIntensity = 3.2;
-      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) if (o.material[k]) o.material[k].anisotropy = r.capabilities.getMaxAnisotropy();
-    });
+    glb.scene.traverse(fein);
     if (modell) { szene.remove(modell); weg(modell); }
     modell = new T.Group();
     modell.add(glb.scene);
     modell.scale.setScalar(s.k);
     modell.position.set(0, 0, -s.mitte[2] * s.k);
     szene.add(modell);
+    gastWeg();
     baueStrahlen();
+    ansichten();
+    ausruesten();
     glut();
-    if (nah) zeige('Cockpit');
+    if (nah) zeige(schiff.gross ? 'Brücke' : 'Cockpit');
+    else if (andere) { const an = steuer.autoRotate; zeige('Vorn'); drehen(an); }
     $('laden').hidden = true;
     window.fertig = true;
   } catch (e) {
@@ -234,7 +439,7 @@ for (const [kurz, s] of Object.entries(SCHIFFE)) {
   b.onclick = () => { if (schiff !== s || !window.fertig) waehle(kurz); };
   $('schiffe').append(b);
 }
-waehle('mamba');
+waehle(SCHIFFE[location.hash.slice(1)] ? location.hash.slice(1) : 'dragon');
 
 let vorher = 0;
 r.setAnimationLoop((ms) => {
@@ -248,8 +453,9 @@ r.setAnimationLoop((ms) => {
     if (flug.t === 1) flug = null;
   }
   steuer.update(dt);
+  bewegeTuerme(z, dt);
   for (const m of strahl) m.uniforms.z.value = z;
   for (const l of feuer) l.intensity = an ? (10 + Math.sin(z * 31) * 1.2) * lack() * (2 / feuer.length) : 0;
   kette.render();
 });
-window.schau = { zeige, waehle, kamera, r };
+window.schau = { zeige, waehle, waffe, kamera, r };

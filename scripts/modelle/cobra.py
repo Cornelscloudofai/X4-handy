@@ -73,8 +73,8 @@ def modell():
     leiste('nhalter2', (474, 246, 0), (490, 262, 0), 6, 6, art=DUNKEL)
     leiste('nlicht', (474, 204, 15.6), (474, 222, 15.6), 2, 1.2, art=2.0, fase=0)
     # ---- Fachwerk zwischen Kopf und Flügeln
-    for k, (a, c) in enumerate((((448, 274), (472, 292)), ((444, 286), (472, 310)), ((430, 350), (472, 316)), ((448, 336), (478, 380)))):
-        leiste(f'fachwerk{k}', (*a, fo(*a) - 4), (*c, 20), 5, 6, art=DUNKEL, fase=0.6)
+    for k, (a, c) in enumerate((((448, 274), (472, 292)), ((444, 286), (472, 310)), ((430, 350), (472, 316)), ((446, 334), (470, 366)))):
+        leiste(f'fachwerk{k}', (*a, fo(*a) - 6), (*c, 15), 5, 6, art=DUNKEL, fase=0.6)
         leiste(f'fachwerku{k}', (*a, fu(*a) + 4), (*c, -16), 5, 6, art=DUNKEL, fase=0.6)
     leiste('laengstraeger', (471, 244, 14), (471, 336, 18), 6, 8, art=DUNKEL, fase=0.6)
     kissen('zwischendeck', [(480, 338), (448, 330), (428, 356), (420, 420), (404, 500), (404, 700), (420, 780), (470, 780), (486, 420)], lambda x, y: -2, lambda x, y: 17, rand=5, kante=0.8)

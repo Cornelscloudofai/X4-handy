@@ -1,4 +1,7 @@
-"""Alle sechs Split-Jäger in Formation, im echten Größenverhältnis: python staffel.py <ordner mit glb> <himmel.exr> <ziel.png> [breite] [proben]"""
+"""Split-Schiffe zusammen im echten Größenverhältnis: python staffel.py <ordner mit glb> <himmel.exr> <ziel.png> [breite] [proben] [jaeger|verband]
+
+jaeger: die sechs Jäger in Formation. verband: Dragon und Cobra mit aufgesetzten Türmen, dazu Jäger als Geleit, ein Jaguar landet auf der Cobra.
+"""
 import math
 import os
 import sys
@@ -17,20 +20,29 @@ SCHIFFE = dict(
     chimera=(3.86, (0.7, -3.0, 3.2), 2, [(375, 852, 26), (430, 852, 26), (594, 852, 26), (649, 852, 26)]),
     balaur=(3.47, (-10.1, -3.4, 5.8), 9, [(362, 898, 34), (662, 898, 34), (512, 914, 56)]),
     wolf=(3.34, (12.5, -3.7, 1.7), -9, [(387, 914, 44), (637, 914, 44)]))
-szene.leer()
-for name, (cm, ort, quer, duesen) in SCHIFFE.items():
+DUESEN = {n: s[3] for n, s in SCHIFFE.items()} | dict(dragon=[(512, 922, 46)], cobra=[(428, 916, 33), (512, 930, 37), (596, 916, 33)])
+CM = {n: s[0] for n, s in SCHIFFE.items()} | dict(dragon=16.99, cobra=16.48)
+
+
+def laden(name):
     vorher = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=f'{ordner}/{name}.glb')
     neu = [o for o in bpy.data.objects if o not in vorher]
+    for k in {m for o in neu if o.type == 'MESH' for m in o.data.materials}:
+        for n in k.node_tree.nodes:
+            if n.type == 'BSDF_PRINCIPLED':
+                n.inputs['Emission Strength'].default_value = 1.5
+    return neu
+
+
+def schiff(name, ort, quer=0, schub=True):
+    neu = laden(name)
     ob = next(o for o in neu if o.type == 'MESH' and 'glas' not in o.name)
     for o in neu:
         if o.type == 'MESH' and o != ob:
             o.data.materials.clear()
             o.data.materials.append(haut.glas())
-    for k in ob.data.materials[0].node_tree.nodes:
-        if k.type == 'BSDF_PRINCIPLED':
-            k.inputs['Emission Strength'].default_value = 1.5
-    for x, y, r in duesen:
+    for x, y, r in DUESEN[name] if schub else ():
         for g, l, k in ((0.75, 9, 1.7), (0.4, 4.5, 4.5)):
             b = r * g
             bau.schlauch('strahl', [bau.achteck(x, y + b * l * t, 0, max(b * (1 + 0.25 * math.sin(math.pi * t)) * (1 - t) ** 0.7, 0.4), max(b * (1 - t) ** 0.7, 0.4)) for t in np.linspace(0, 1, 14)],
@@ -42,11 +54,43 @@ for name, (cm, ort, quer, duesen) in SCHIFFE.items():
             o.parent = ob
             o.visible_shadow = o.visible_glossy = o.visible_diffuse = False
     ob.rotation_mode = 'XYZ'
-    ob.scale = [cm / 3.28] * 3
+    ob.scale = [CM[name] / 3.28] * 3
     ob.location, ob.rotation_euler = ort, (math.radians(2), math.radians(quer), 0)
+    return ob
+
+
+def turm(an, art, x, y, z, r, gier, nick=8):
+    """Turm auf einen Sockel (Bildpunkte des Schiffs) setzen; gier und nick in Grad."""
+    import importlib
+    mod = importlib.import_module('turm_' + art)
+    neu = {o.name.split('.')[0]: o for o in laden('turm-' + art)}
+    halter = bpy.data.objects.new('halter', None)
+    bpy.context.scene.collection.objects.link(halter)
+    halter.parent, halter.location, halter.scale = an, bau.welt(x, y, z), [r * 4 / 3 / mod.RADIUS] * 3
+    neu['turm_' + art].parent, neu['turm_' + art].location = halter, (0, (mod.ACHSE[1] - 512) / 100, 0)
+    for n, w in (('dreh', (0, 0, gier)), ('rohr', (nick, 0, 0))):
+        neu[n].rotation_mode = 'XYZ'
+        neu[n].rotation_euler = [math.radians(a) for a in w]
+
+
+szene.leer()
+if len(sys.argv) > 6 and sys.argv[6] == 'verband':
+    d, c = schiff('dragon', (-15.5, 5, 0), 3), schiff('cobra', (17.5, -4, -5), -3)
+    turm(d, 'plasma', 438.5, 572, 59, 30, 16)
+    turm(d, 'plasma', 585.5, 572, 59, 30, 12)
+    for x, y, z, art, g in ((432, 510, 59, 'neutron', 14), (592, 510, 59, 'neutron', 10), (430, 720, 60, 'puls', 22), (594, 720, 60, 'puls', -18)):
+        turm(c, art, x, y, z, 28, g)
+    schiff('jaguar', (17.7, -12, -0.2), -3, schub=False)  # im Landeanflug über dem Deck der Cobra
+    for n, ort, q in (('mamba', (0, 24, 5), 6), ('asp', (8, 20.5, 6.5), 6), ('balaur', (-28, -14, 8), 10), ('chimera', (-35.5, -8, 7), 10), ('wolf', (32, 17, 2), -12)):
+        schiff(n, ort, q)
+    blick = ((-52, 118, 66), (0, 1, 0), 78, 2)
+else:
+    for name, (_, ort, quer, _) in SCHIFFE.items():
+        schiff(name, ort, quer)
+    blick = ((-24, 60, 34), (0, 0, 0), 80, 2)
 szene.buehne(breite, breite * 10 // 16, proben)
 szene.lichter()
 szene.himmel(himmel)
 bpy.context.scene.view_settings.exposure += 0.45
-szene.kamera((-24, 60, 34), (0, 0, 0), 80, 2)  # weit weg mit langer Brennweite: Nähe verfälscht die Größen kaum
+szene.kamera(*blick)  # weit weg mit langer Brennweite: Nähe verfälscht die Größen kaum
 szene.rendern(ziel)

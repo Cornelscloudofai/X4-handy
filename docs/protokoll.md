@@ -137,6 +137,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    berechnet, nicht nach Gefühl (Dezember 2026).
 0ba. **Vor einer Serie erst den Baukasten bauen.** Teile, die sich wiederholen, einmal sauber mit Maßen anlegen und mühsames Ablesen einem Programm überlassen. Das zweite bis sechste Schiff
    kostete so rund ein Viertel der Zeit des ersten (Dezember 2026).
+0bb. **Größe zeigt man mit Dingen, deren Größe jeder kennt.** Ein großes Schiff wirkt erst groß, wenn Menschen, Geländer, Fenster und ein bekannter Jäger im richtigen Maßstab daneben sind.
+Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt bauen, dann passen sie auf jedes Schiff.
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -154,6 +156,25 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-31 – Dragon und Cobra als 3D-Modell, sechs Türme zum Aufsetzen
+**Was:** Die ersten großen Schiffe sind fertig: Dragon (149 m) und Cobra (148 m). Beide haben leere Turmsockel. Puls, Plasma, Boson, Neutron, Tau und Flak sind eigene Modelle,
+die man auf der Drehseite aufsetzt, abnimmt und feuern lässt.
+- Dragon: Brücke mit Mannschaft, zwei Sockel, Raketenwerfer, unten ein tiefer Kiel mit zwei Torpedorohren. Von der Seite hängt unten mehr als oben.
+- Cobra: Brücke im Kopf, vier Sockel, Landeplatz mit Einweisern, Leitstand und Mast. Oben hoch, unten flach mit Ladeluke und glühenden Kühlrippen.
+- Türme bestehen aus drei Teilen: Fuß im Sockel, drehbares Haus, hebbare Rohre. Auf der Seite folgen alle Türme gemeinsam einem unsichtbaren Ziel.
+- Größenvergleich: Neben der Dragon fliegt auf Wunsch eine Mamba, über dem Deck der Cobra setzt ein Jaguar zur Landung an.
+
+**Warum:** Wunsch des Nutzers: „mach mit Dragon und Cobra weiter. Achte weiterhin auf Größenverhältnisse“, „Inkl Türme! Bzw. Modell mit Turmsockeln, und Türmen die wir dann auch hinzufügen können“.
+
+**Weg**
+- Größe entsteht aus Kleinem: Figuren, Geländer, Leitern und Fensterreihen im Maßstab der Schiffe (1 Bildpunkt = 17 cm statt 3,3 cm) und feinere Bleche (`haut.FEIN`).
+- Die Brücke war erst ein schwarzes Loch. Lichtleisten, heller Boden und Bildschirme machen sie von außen lesbar.
+- Turmbilder haben bis zu 140 kleine Platten. Von Hand wäre das zu langsam gewesen: `Relief` nimmt grobe Blöcke und legt die erkannten Platten selbst in der richtigen Höhe darauf.
+- Der Jaguar ist mit 25,8 m etwas länger als das Deck (24 m). Er schwebt deshalb im Anflug, statt auf dem Deck zu stehen.
+- Auf dem Telefon rutschte das Schiff beim Auswählen der Türme aus dem Bild. Die Bühne bleibt jetzt oben stehen, die Knöpfe laufen darunter durch.
+
+**Gelernt:** Erkenntnis 0bb.
 
 ## 2026-12-31 – Fünf weitere Split-Jäger als 3D-Modell, mit Baukasten
 **Was:** Jaguar, Asp, Balaur, Chimera und Wolf gibt es jetzt wie die Mamba als echtes 3D-Modell, alle auf einer Seite zum Drehen.

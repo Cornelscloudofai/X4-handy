@@ -16,10 +16,11 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 
 | Zweck | Befehl |
 |---|---|
-| Vorschau, 5–10 s je Ansicht | `python scripts/modelle/probe.py mamba <vorlage> <aus> vorn,hinten 900 20` (Ansichten: oben, vorn, seite, hinten, unten, front, nah, kanzel, kanone) |
+| Vorschau, 5–10 s je Ansicht | `python scripts/modelle/probe.py mamba <vorlage> <aus> vorn,hinten 900 20` (Ansichten: oben, vorn, seite, hinten, unten, front, nah, kanzel, kanone; große Schiffe: bruecke, sockel, deck, kiel, mit `BLICK=<y>` an eine andere Stelle geschoben) |
 | Leuchten dazu | `python scripts/modelle/nachglanz.py <bilder>` (bei rot und orange lackierten Schiffen `GLANZ=0.35` davor) |
 | Platten im Bild finden | `python scripts/modelle/platten.py <bild.png> platten/<schiff>.json <übersicht.png> links` (bei ungleichen Hälften `beide`) |
-| Alle Schiffe im echten Größenverhältnis | `python scripts/modelle/staffel.py <ordner mit glb> <himmel.exr> <ziel.png>` |
+| Alle Schiffe im echten Größenverhältnis | `python scripts/modelle/staffel.py <ordner mit glb> <himmel.exr> <ziel.png> 1920 40 jaeger` (oder `verband`: Dragon und Cobra mit Türmen und Geleit) |
+| Turm als 3D-Datei | `python scripts/modelle/backen.py turm_puls <vorlage> <turm-puls.glb> 2048` |
 | Vorlage für ein gemaltes Bild | `python scripts/modelle/werft.py mamba <vorlage> <ziel.png>` |
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |
@@ -43,6 +44,20 @@ Fertige Dateien: `grafik-vorrat/modelle/<schiff>.glb`.
 - `rohr` (Kanone genau nach vorn, mit Bohrung), `schelle`, `rakete`, `duese` (rund oder mit `ecken=8` kantig, hinten schräg geschnitten wie im Bild gemalt)
 - `gitter`, `schlitz` (Leuchte mit Fassung), `leitung`, `klappe` (Fahrwerk), `schuppe`
 - Runde Teile bekommen das Bild um den Umfang gelegt (`rund`), der Rumpf zeigt unten Metall statt des Bilds von oben (`bauch=False`), Bauchplatten holen sich Lack von anderer Stelle (`leihe`)
+
+## Große Schiffe (`dragon.py`, `cobra.py`)
+
+- `F` ist hier klein (rund 0,2), deshalb sind Piloten und Figuren winzig und die Schiffe wirken groß. `meter(F)` rechnet Meter in Bildpunkte um.
+- `haut.FEIN = 2.2` macht Bleche und Flecken feiner. Ohne das sieht ein 150-Meter-Schiff aus wie ein vergrößerter Jäger.
+- Größenzeichen aus `teile.py`: `fensterband`, `gelaender`, `leiter`, `luke`, `mast`, `figur` (stehend, am Pult oder winkend mit Leuchtstäben), dazu `trommel` für runde Aufbauten und `flosse`.
+- `turmsockel`: leerer Panzerring mit Zahnkranz. Lage und Radius stehen als `SOCKEL` in der Schiffsdatei und müssen mit `sockel` in `schau/schau.js` übereinstimmen.
+
+## Türme (`turm_puls.py`, `turm_plasma.py`, `turm_boson.py`, `turm_neutron.py`, `turm_tau.py`, `turm_flak.py`)
+
+- Jeder Turm ist ein eigenes Modell und passt auf jeden Sockel: Maßstab = Sockelradius · 4/3 / `RADIUS` des Turms, Nullhöhe = Oberkante des Sockels.
+- `bau.GRUPPE[0]` vor dem Bauen setzen: 0 steckt fest im Sockel, 1 dreht sich um `ACHSE`, 2 hebt sich mit den Rohren um `ZAPFEN`. `backen.py` macht daraus die Teile `dreh` und `rohr`.
+- `Relief` (in `teile.py`): Man baut nur grobe Blöcke, die erkannten Panzerplatten des Bilds legen sich selbst in der richtigen Höhe darauf.
+- Leuchtfarben: `art=GRUEN` (Plasma), `BLAU` (Puls), `VIOLETT` (Boson), Zahlen von 1,6 bis 2,6 leuchten orange.
 
 ## Regeln für die Form (Wünsche des Nutzers, 31.12.2026)
 

@@ -2,8 +2,8 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>Split-Jäger in 3D</title>
-<meta name="claude:search" content="Drehbare 3D-Modelle der sechs Split-Jäger aus dem Weltraumspiel X4 Sektorbau: Mamba, Jaguar, Asp, Balaur, Chimera und Wolf. Man wählt ein Schiff, dreht es mit dem Finger, springt zu festen Ansichten und ins Cockpit, zündet das Triebwerk und verschiebt die Sonne. Darunter ein Bild der ganzen Staffel im echten Größenverhältnis und ein kurzer Film der Mamba. Auch bekannt als 3D-Schiffsschau oder Modellbetrachter.">
+<title>Split-Schiffe in 3D</title>
+<meta name="claude:search" content="Drehbare 3D-Modelle von acht Split-Schiffen aus dem Weltraumspiel X4 Sektorbau: Dragon, Cobra, Mamba, Jaguar, Asp, Balaur, Chimera und Wolf. Dragon und Cobra haben leere Turmsockel, auf die man Puls-, Plasma-, Boson-, Neutron-, Tau- und Flaktürme setzt; die Türme schwenken und feuern. Man dreht das Schiff mit dem Finger, springt auf Brücke, Turm und Landeplatz, zündet das Triebwerk und vergleicht Größen. Auch bekannt als Split-Jäger in 3D, 3D-Schiffsschau oder Modellbetrachter.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Chakra+Petch:wght@600&display=swap">
 <style>
@@ -14,7 +14,7 @@ body{margin:0;background:var(--grund);color:var(--ink);font:17px/1.55 Barlow,sys
 h1,h2{font-family:"Chakra Petch",Barlow,sans-serif;font-weight:600;line-height:1.05;margin:0}
 h1{font-size:clamp(32px,9vw,52px)}
 h2{font-size:clamp(24px,6vw,34px);margin-bottom:14px}
-#buehne{position:relative;height:min(66%,820px);min-height:400px;background:#050d12;overflow:hidden}
+#buehne{position:sticky;top:0;z-index:2;height:min(60vh,820px);min-height:min(380px,70vh);background:#050d12;overflow:hidden}
 #buehne canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:none;cursor:grab;outline:none}
 #kopf{position:absolute;left:max(16px,4vw);top:16px;pointer-events:none;text-shadow:0 1px 12px #000}
 #kopf{right:max(16px,4vw)}
@@ -23,14 +23,27 @@ h2{font-size:clamp(24px,6vw,34px);margin-bottom:14px}
 #laden{position:absolute;inset:auto max(16px,4vw) 22px;pointer-events:none}
 #laden i{display:block;height:4px;background:#12313a;margin-top:8px}
 #laden i b{display:block;height:100%;width:0;background:var(--glut)}
-#schiffe{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:#050d12}
-#schiffe button{padding:4px 0 8px;min-height:0;font-size:clamp(12.5px,3.3vw,16px);background:var(--tafel);color:var(--leise)}
-#schiffe button img{aspect-ratio:1.6;object-fit:contain;background:none;margin-bottom:2px}
-#schiffe button[aria-pressed=true]{background:#12313a;color:var(--ink);box-shadow:inset 0 3px var(--glut)}
+#schiffe{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#050d12}
+#schiffe button,#waffen button{padding:4px 0 8px;min-height:0;font-size:clamp(13px,3.5vw,16px);background:var(--tafel);color:var(--leise)}
+#schiffe button img,#waffen button img{aspect-ratio:1.6;object-fit:contain;background:none;margin-bottom:2px}
+#schiffe button[aria-pressed=true],#waffen button[aria-pressed=true]{background:#12313a;color:var(--ink);box-shadow:inset 0 3px var(--glut)}
 #pult{display:grid;gap:14px;padding:16px max(16px,4vw) 20px;background:var(--tafel)}
 #pult>div{display:flex;flex-wrap:wrap;gap:8px}
 #pult>#ansichten{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(96px,30%),1fr))}
-@media(min-width:700px){#pult>#ansichten{grid-template-columns:repeat(6,1fr)}}
+#pult>#ansichten.gross{grid-template-columns:repeat(4,1fr)}
+#ansichten.gross button{padding:0 4px;font-size:clamp(14px,3.8vw,16px)}
+#tuerme{display:grid;gap:10px;padding:14px max(16px,4vw) 16px;background:#081419}
+#tuerme h2{font-size:20px;margin:0}
+#tuerme p{margin:0;color:var(--leise);min-height:3.1em}
+#waffen{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin:0 calc(-1*max(16px,4vw))}
+#waffen button{font-size:clamp(12px,3.1vw,16px)}
+#reihe{display:flex;gap:8px}
+#paare{display:flex;flex:3;gap:2px}
+#reihe button{padding:0 8px}
+#paare button[aria-pressed=true]{background:#2a5661;color:#fff}
+#salve{flex:1 0 96px;background:#7a1f12}
+#salve:disabled{opacity:.4;cursor:default}
+@media(min-width:700px){#schiffe{grid-template-columns:repeat(8,1fr)}#pult>#ansichten{grid-template-columns:repeat(6,1fr)}#pult>#ansichten.gross{grid-template-columns:repeat(8,1fr)}#tuerme p{min-height:0}}
 button{font:500 16px Barlow,system-ui,sans-serif;color:var(--ink);background:#12313a;border:0;min-height:46px;padding:0 16px;flex:1 1 auto;cursor:pointer}
 button[aria-pressed=true]{background:var(--glut);color:#1a0800}
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -43,16 +56,28 @@ figure{margin:0}figcaption{padding-top:8px;color:var(--leise)}
 </style>
 </head>
 <body>
+<main>
 <div id="buehne">
-  <div id="kopf"><h1 id="name">Mamba</h1><p id="daten"></p></div>
+  <div id="kopf"><h1 id="name">Dragon</h1><p id="daten"></p></div>
   <div id="laden"><span id="stand">Modell wird geladen …</span><i><b id="balken"></b></i></div>
 </div>
 <div id="schiffe"></div>
+<div id="tuerme" hidden>
+  <h2>Türme</h2>
+  <div id="waffen"></div>
+  <p id="turmtext" aria-live="polite"></p>
+  <div id="reihe"><div id="paare"></div><button id="salve">Feuer</button></div>
+</div>
 <div id="pult">
   <div id="ansichten"></div>
-  <div><button id="schub" aria-pressed="true">Triebwerk</button><button id="dreh" aria-pressed="true">Von selbst drehen</button>
+  <div><button id="schub" aria-pressed="true">Triebwerk</button><button id="dreh" aria-pressed="true">Von selbst drehen</button><button id="gast" aria-pressed="false" hidden></button>
     <label for="sonne">Sonne <input id="sonne" type="range" min="-180" max="180" value="35"></label></div>
 </div>
+</main>
+<section>
+  <h2>Der Verband</h2>
+  <figure><img src="verband.webp" alt="Dragon und Cobra mit Türmen, begleitet von fünf Jägern" loading="lazy"><figcaption>Dragon und Cobra neben ihren Jägern, alles im echten Größenverhältnis. Über dem Deck der Cobra setzt gerade ein Jaguar zur Landung an.</figcaption></figure>
+</section>
 <section>
   <h2>Die Staffel</h2>
   <figure><img src="staffel.webp" alt="Alle sechs Split-Jäger fliegen in Formation" loading="lazy"><figcaption>Alle sechs im echten Größenverhältnis. Der Jaguar ist mit 25,8 Metern der kleinste, die Mamba mit 32 Metern der längste.</figcaption></figure>
