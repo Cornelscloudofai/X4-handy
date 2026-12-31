@@ -131,6 +131,10 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    bestellt nicht, was der übernächste Sektor braucht: Die Quelle ist voll, das Ziel leer. Also beim Lager den Umschlag der Nachbarn mitrechnen und genug Transport bereitstellen (Dezember 2026).
 0ax. **Fürs 3D-Modell reicht ein gutes Bild von oben.** Aussehen und Wiedererkennen kommen von den Plattenumrissen und der Bemalung aus dem Bild; die Höhen dürfen frei erfunden sein. Zuerst eine
    schnelle Vorschau aus vier Richtungen ansehen, dann erst Einzelheiten bauen (Dezember 2026).
+0ay. **Vor dem Leuchten (Bloom) immer ungültige Zahlen abfangen.** Eine einzige reicht, und das ganze Bild ist schwarz, oft nur auf dem Telefon. `pow`, `normalize` und Teilen in Shadern begrenzen
+   (`clamp`, `max`) und vor dem Leuchten einen Prüfschritt einbauen (Dezember 2026).
+0az. **Angesetzte Teile brauchen eine sichtbare Halterung, und Größen kommen aus Metern.** Kanonen und Flossen gehen mit Gehäuse und Schellen in den Rumpf über; Cockpit und Brücke werden aus der Schiffslänge
+   berechnet, nicht nach Gefühl (Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -148,6 +152,23 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-31 – Mamba: Kanonen gerade und fest gehaltert, Cockpit im Maßstab, schwarzes Bild behoben
+**Was:** Rückmeldung des Nutzers zur 3D-Probe umgesetzt, im 3D-Modell **und** im 2D-Bild des Spiels.
+- Die Bugkanonen zeigen genau nach vorn. Im 2D-Bild sind sie um 13,2 Grad gedreht (`scripts/modelle/mamba_bild.py`), der vorher verdeckte Teil des Schafts ist gespiegelt ergänzt.
+- „Sieht instabil angeklebt aus“: Die Kanonen stecken jetzt hinten in einem gepanzerten Gehäuse, das breit in den Arm übergeht, mit zwei Schellen. Auch die Halter der Flügelspitzen sind kräftiger.
+- Cockpit mit Glashaube, Sitz, Pilot und Anzeigen. Maßstab aus der Schiffslänge (32 m, 1 Bildpunkt = 3,3 cm).
+- Bugplatte: `schuppe()` hat die Neigung der linken Hälfte ungespiegelt auf die rechte übertragen, deshalb stand sie dort ab. Der Rumpf unter der Nase ist außerdem schmaler, er schaute durch die Platte.
+- Drehseite: Bei eingeschalteten Triebwerken war auf dem Telefon alles schwarz.
+- Schüsse der Mamba starten im Kampf jetzt an den Mündungen (`gunPos`, `gunFwd` in `loadout.ts`), vorher daneben und dahinter. Ausgleich gemessen (12 Starts): 21 statt 20 und 15 statt 15 Abschüsse je Minute.
+
+**Weg**
+- Schwarzes Bild: Im Strahl stand `pow(1 - t, 2.2)`. Mit Kantenglättung liegt `t` am Rand knapp über 1, das ergibt eine ungültige Zahl, und das Leuchten verteilt sie über das ganze Bild.
+  Im Testbrowser trat das nicht auf. Mit einer künstlich eingesetzten ungültigen Zahl wurde das Bild auch dort schwarz, mit der neuen Sicherung vor dem Leuchten nicht mehr.
+- Neue Teile kommen aus dem 3D-Modell ins 2D-Bild: `aufsicht.py` rendert deckungsgleich von oben.
+- Regeln für größere Schiffe (eigene Unterseite, oben und unten verschieden hohe Aufbauten, Brücke im Maßstab) stehen in `scripts/modelle/LIESMICH.md`.
+
+**Gelernt:** Erkenntnisse 0ay und 0az.
 
 ## 2026-12-31 – Probe: Mamba als echtes 3D-Modell
 **Was:** Aus unserem Bild der Mamba (Draufsicht) ist ein 3D-Modell geworden, das man von allen Seiten ansehen kann. Dazu vier Bilder, eine kurze Kamerafahrt und eine Seite, auf der man
