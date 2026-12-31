@@ -39,7 +39,7 @@ def modell(nur=None):
     o = lambda w, y, h=0: (w, R.oben(M - w, y) + h)
     kanzel('rumpf', [(188, [o(22, 188, 2), (18, 36)]), (212, [o(31, 212, 1), (20, 56)]), (252, [o(36, 252, 1), (20, 68)]), (278, [o(31, 278, 1), (19, 68)]), (298, [o(21, 298, 2), (16, 58)])], 6, [(M, 254)], F, stark=1.3, breit=15)
     # ---- dunkles Gerüst
-    kissen('fluegel', q([(735, 580), (712, 612), (565, 690), (415, 752), (180, 850), (148, 885), (45, 962), (26, 1020), (42, 1124), (178, 1196), (365, 1300), (395, 1338), (568, 1418), (575, 1312), (700, 1232), (720, 1100), (860, 930), (880, 640), (820, 560)]), fm, fd, rand=9)
+    kissen('fluegel', q([(735, 580), (712, 612), (565, 690), (415, 752), (180, 850), (148, 885), (45, 962), (26, 1020), (42, 1124), (178, 1196), (365, 1300), (395, 1338), (568, 1418), (575, 1312), (700, 1232), (720, 1100), (860, 930), (880, 640), (820, 560)]), fm, fd, rand=9, kante=0.7)
     kissen('huefte', q([(700, 900), (700, 1230), (800, 1260), (900, 1300), (960, 1280), (960, 900)]), lambda x, y: -6, lambda x, y: 26, rand=8, seite=110)
     schlauch('triebwerkskasten', [achteck(PX, 612, 0, 22, 20), achteck(PX, 640, 0, 28, 28), achteck(PX, 690, 0, 34, 32), achteck(PX, 720, 0, 50, 44), achteck(PX, 800, 0, 53, 48), achteck(PX, 856, 0, 46, 42)], fase=2.4, seite=125)
     # ---- Bug mit Revolverkanone
@@ -96,9 +96,9 @@ def modell(nur=None):
         schlauch(f'rippe{k}', [achteck(PX, y, 0, 50, 46), achteck(PX, y + 4, 0, 50, 46)], fase=0.8, proj=False)
     duese('duese', PX, 0, 52, 852, 884, 950, ecken=8, schaufeln=12)
     # ---- Bauch: Raketenmagazin unter dem Rumpf
-    schlauch('magazin', [[(M - w, y, -40), (M + w, y, -40), (M + w * 0.8, y, -40 - h), (M - w * 0.8, y, -40 - h)] for y, w, h in ((330, 24, 14), (360, 36, 30), (560, 38, 32), (610, 26, 16))], fase=2.6, spiegeln=False, seite=70)
-    platte('magazinluke', voll([(M, 372), (488, 374), (486, 456), (M, 456)]), lambda x, y: -71, 3, 7, unten=True, spiegeln=False)
-    platte('magazinluke2', voll([(M, 464), (486, 464), (486, 548), (M, 550)]), lambda x, y: -71, 3, 7, unten=True, spiegeln=False)
-    platte('kiel', voll([(M, 130), (497, 146), (484, 210), (480, 300), (M, 318)]), R.unten, 6, 10, unten=True, spiegeln=False)
+    schlauch('magazin', [[(M - w, y, -40), (M + w, y, -40), (M + w * 0.8, y, -40 - h), (M - w * 0.8, y, -40 - h)] for y, w, h in ((330, 24, 14), (360, 36, 30), (560, 38, 32), (610, 26, 16))], fase=2.6, spiegeln=False, proj=False)
+    platte('magazinluke', voll([(M, 372), (488, 374), (486, 456), (M, 456)]), lambda x, y: -71, 3, 7, unten=True, spiegeln=False, leihe=(-220, 40))
+    platte('magazinluke2', voll([(M, 464), (486, 464), (486, 548), (M, 550)]), lambda x, y: -71, 3, 7, unten=True, spiegeln=False, leihe=(-220, 40))
+    platte('kiel', voll([(M, 130), (497, 146), (484, 210), (480, 300), (M, 318)]), R.unten, 6, 10, unten=True, spiegeln=False, leihe=(-220, 240))
     klappe('fahrwerk_h', 372, 402, 724, 800, lambda x, y: podu(PX, y) - 1)
     leitung('rohr', 462, 420, 600, R.unten, 4, -5)

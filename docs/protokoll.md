@@ -135,6 +135,8 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    (`clamp`, `max`) und vor dem Leuchten einen Prüfschritt einbauen (Dezember 2026).
 0az. **Angesetzte Teile brauchen eine sichtbare Halterung, und Größen kommen aus Metern.** Kanonen und Flossen gehen mit Gehäuse und Schellen in den Rumpf über; Cockpit und Brücke werden aus der Schiffslänge
    berechnet, nicht nach Gefühl (Dezember 2026).
+0ba. **Vor einer Serie erst den Baukasten bauen.** Teile, die sich wiederholen, einmal sauber mit Maßen anlegen und mühsames Ablesen einem Programm überlassen. Das zweite bis sechste Schiff
+   kostete so rund ein Viertel der Zeit des ersten (Dezember 2026).
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -152,6 +154,23 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
    Glut und Lichtbilder.
 
 ---
+
+## 2026-12-31 – Fünf weitere Split-Jäger als 3D-Modell, mit Baukasten
+**Was:** Jaguar, Asp, Balaur, Chimera und Wolf gibt es jetzt wie die Mamba als echtes 3D-Modell, alle auf einer Seite zum Drehen.
+- Baukasten `scripts/modelle/teile.py`: Rumpf, Kanzel mit Pilot im Maßstab, Kanonen, Düsen, Lüftungsgitter, Leuchten, Raketen, Fahrwerksklappen.
+- `platten.py` findet die Panzerplatten im Bild selbst und nummeriert sie. Im Schiffsprogramm stehen nur noch Nummern und Höhen.
+- Farben der Seitenflächen kommen aus dem Bild (`vorlage.py … ton`), damit Orange, Rot und Gold auch an den Kanten stimmen.
+
+**Warum:** Der Nutzer will nach und nach alle Schiffe so haben wie die Mamba, möglichst schnell.
+
+**Weg**
+- Vorher rund 25 Umrisse je Schiff von Hand abgelesen, jetzt erkennt sie das Programm an den dunklen Fugen. Von Hand bleiben nur Umrisse, die im Bild ineinanderlaufen (Kanonengehäuse, Haubenrand).
+- Runde Teile: Das Bild von oben verzerrt an den Seiten. Es läuft jetzt um den Umfang herum, dadurch gehen die orangen Ringe der Kanonen rundum.
+- Am Bauch schien die Bemalung der Oberseite durch (beim Wolf die Kanzel und die Raketen). Der Rumpf zeigt unten jetzt Metall, die Bauchplatten holen sich Lack von einer anderen Stelle.
+- Flügelplatten schwebten am Rand über dem dunklen Körper. Der Körper ist dort jetzt dicker (`kante=0.7`).
+- Balaur und Wolf haben unten einen eigenen Munitions- oder Raketenschacht, sind also von der Seite nicht spiegelgleich (Wunsch des Nutzers).
+
+**Gelernt:** Erkenntnis 0ba.
 
 ## 2026-12-31 – Mamba: Kanonen gerade und fest gehaltert, Cockpit im Maßstab, schwarzes Bild behoben
 **Was:** Rückmeldung des Nutzers zur 3D-Probe umgesetzt, im 3D-Modell **und** im 2D-Bild des Spiels.

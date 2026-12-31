@@ -38,7 +38,7 @@ class Rumpf:
         for z in self.t:
             h = self.profil(z[0])
             ringe.append([(M - a, z[0], b) for a, b in h] + [(M + a, z[0], b) for a, b in h[::-1]])
-        schlauch(name, ringe, spiegeln=False, **{'fase': 2.5, 'seite': seite, **kw})
+        schlauch(name, ringe, spiegeln=False, **{'fase': 2.5, 'seite': seite, 'bauch': False, **kw})
 
 
 class Blatt:

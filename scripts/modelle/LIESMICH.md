@@ -1,14 +1,15 @@
 # 3D-Modelle aus unseren Schiffsbildern
 
 Aus dem Bild von oben (1024 px) wird ein echtes 3D-Modell: Umrisse der Panzerplatten am Bild ablesen, Höhen und Unterseite ergänzen, das Bild als Bemalung auflegen.
-Die Modelle stehen als Programm hier (`mamba.py`), nicht als Handarbeit in einer Blender-Datei. Dadurch lässt sich jede Zahl ändern und das Schiff in Sekunden neu bauen.
+Die Modelle stehen als Programm hier (`mamba.py`, `jaguar.py`, `asp.py`, `balaur.py`, `chimera.py`, `wolf.py`), nicht als Handarbeit in einer Blender-Datei. Dadurch lässt sich jede Zahl ändern und das Schiff in Sekunden neu bauen.
 
 ## Einrichten
 
 ```text
-python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scipy     (Blender als Python-Paket, rund 400 MB, nicht ins Repo)
+python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scipy opencv-python-headless scikit-image     (Blender als Python-Paket, rund 400 MB, nicht ins Repo)
 <ordner>/bl/bin/python scripts/modelle/mamba_bild.py grafik-vorrat/modelle/vorlagen/mamba-original.webp <gerade.png>     (Kanonen gerade stellen)
-<ordner>/bl/bin/python scripts/modelle/vorlage.py <gerade.png> <vorlage>     (Bemalung und Masken)
+<ordner>/bl/bin/python scripts/modelle/vorlage.py <gerade.png> <vorlage>     (Bemalung und Masken der Mamba)
+<ordner>/bl/bin/python scripts/modelle/vorlage.py <bild.png> <vorlage> ton     (alle anderen: Farbe der Seitenflächen kommt aus dem Bild)
 ```
 
 ## Benutzen (python = das aus <ordner>/bl/bin)
@@ -16,13 +17,15 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Zweck | Befehl |
 |---|---|
 | Vorschau, 5–10 s je Ansicht | `python scripts/modelle/probe.py mamba <vorlage> <aus> vorn,hinten 900 20` (Ansichten: oben, vorn, seite, hinten, unten, front, nah, kanzel, kanone) |
-| Leuchten dazu | `python scripts/modelle/nachglanz.py <bilder>` |
+| Leuchten dazu | `python scripts/modelle/nachglanz.py <bilder>` (bei rot und orange lackierten Schiffen `GLANZ=0.35` davor) |
+| Platten im Bild finden | `python scripts/modelle/platten.py <bild.png> platten/<schiff>.json <übersicht.png> links` (bei ungleichen Hälften `beide`) |
+| Alle Schiffe im echten Größenverhältnis | `python scripts/modelle/staffel.py <ordner mit glb> <himmel.exr> <ziel.png>` |
 | Vorlage für ein gemaltes Bild | `python scripts/modelle/werft.py mamba <vorlage> <ziel.png>` |
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |
-| Seite zum Drehen | `schau/`: `drei-quelle.js` mit Vite zu `drei.js` bündeln, `index.html`, `schau.js` und `mamba.glb` danebenlegen |
+| Seite zum Drehen | `schau/`: `drei-quelle.js` mit Vite zu `drei.js` bündeln, `index.html`, `schau.js`, je Schiff `<schiff>.glb` und `klein-<schiff>.webp` danebenlegen; Schiffe stehen oben in `schau.js` |
 
-Fertige Datei: `grafik-vorrat/modelle/mamba.glb`.
+Fertige Dateien: `grafik-vorrat/modelle/<schiff>.glb`.
 
 ## Bausteine (`bau.py`, alle Maße in Bildpunkten)
 
@@ -32,6 +35,14 @@ Fertige Datei: `grafik-vorrat/modelle/mamba.glb`.
 - `leiste`: Strebe · `kugel` · `scheiben`: Kanzelglas (eigenes, durchsichtiges Objekt) · `aussparung`: Hohlraum aus einem Teil schneiden
 - `leihe=(dx, dy)`: Bemalung von einer anderen Stelle des Bildes holen, wenn dort im Bild nichts Passendes ist
 - Alles wird gespiegelt, solange nicht `spiegeln=False` dabeisteht. Die Kanten werden gebrochen und bekommen eigenes, blankes Kantenmetall.
+
+## Baukasten (`teile.py`)
+
+- `Rumpf`: Tabelle mit Querschnitten; gibt `oben(x, y)` und `unten(x, y)` für alles, was aufliegt · `Blatt`/`belegen`: Panzerplatten nach ihrer Nummer aus `platten.py` auflegen
+- `kanzel` mit `fahrer` und `pult`: Haube, ausgeschnittene Wanne, Pilot, Anzeigen. Der Maßstab `F` = 3,3 geteilt durch Zentimeter je Bildpunkt macht den Piloten überall gleich groß
+- `rohr` (Kanone genau nach vorn, mit Bohrung), `schelle`, `rakete`, `duese` (rund oder mit `ecken=8` kantig, hinten schräg geschnitten wie im Bild gemalt)
+- `gitter`, `schlitz` (Leuchte mit Fassung), `leitung`, `klappe` (Fahrwerk), `schuppe`
+- Runde Teile bekommen das Bild um den Umfang gelegt (`rund`), der Rumpf zeigt unten Metall statt des Bilds von oben (`bauch=False`), Bauchplatten holen sich Lack von anderer Stelle (`leihe`)
 
 ## Regeln für die Form (Wünsche des Nutzers, 31.12.2026)
 
@@ -49,7 +60,11 @@ Fertige Datei: `grafik-vorrat/modelle/mamba.glb`.
 `aufsicht.py` rendert das Modell deckungsgleich von oben. Damit kommen neue Teile (Cockpit, Halterungen) ins Schiffsbild: `mamba_bild.py <original> <ziel.png> <aufsicht.png>`,
 danach `node scripts/import-sprite.mjs <ziel.png> split-jaeger-s-ki`. Das ursprüngliche Bild liegt in `grafik-vorrat/modelle/vorlagen/`.
 
-## Neues Schiff
+## Neues Schiff (rund 15 Minuten, dazu 6 Minuten Rechenzeit für die 3D-Datei)
 
-1. Bild mit Raster überlegen und die Platten der linken Hälfte ablesen. 2. Rumpfquerschnitte und Flügelhöhe festlegen. 3. Platten eintragen, `probe.py` ansehen, nachstellen.
+1. Bild so verschieben, dass die Mitte bei 512 liegt, dann `platten.py` und `vorlage.py … ton` laufen lassen.
+2. In der Übersicht (doppelte Größe, Raster alle 50 Punkte) Rumpfbreiten, Kanzel, Rohre und Düsen ablesen. `asp.py` ist das übersichtlichste Beispiel zum Abschreiben.
+3. Rumpf und Flügelkörper anlegen, Platten nach Nummern auflegen, Teile aus dem Baukasten setzen.
+4. `probe.py <schiff> … vorn,hinten,oben,front`, danach `kanzel,seite,unten,nah` ansehen und nachstellen.
+
 Kantige Schiffe (Split, Hegemonie) gehen gut. Gewachsene Formen (Kha'ak) brauchen einen anderen Weg.

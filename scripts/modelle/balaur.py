@@ -44,14 +44,14 @@ def modell(nur=None):
            12, [(M, 368)], F, stark=1.35, breit=15, rahmen=DUNKEL)
     # ---- dunkles Gerüst: Tragarme mit den Vorflügeln, Geschützdeck, Triebwerksträger
     kissen('fluegel', q([(578, 24), (520, 32), (490, 57), (395, 192), (262, 390), (212, 450), (150, 525), (122, 700), (126, 790), (167, 860), (295, 860), (350, 858), (430, 912), (512, 955), (530, 1000), (562, 1058), (632, 1090), (650, 1150), (815, 1140), (840, 980), (850, 740),
-                         (850, 610), (740, 640), (640, 660), (540, 590), (450, 500), (446, 330), (470, 160), (560, 130)]), fm, fd, rand=11, seite=250)
+                         (850, 610), (740, 640), (640, 660), (540, 590), (450, 500), (446, 330), (470, 160), (560, 130)]), fm, fd, rand=11, kante=0.7, seite=250)
     kissen('geschuetzdeck', q([(470, 160), (560, 135), (584, 60), (586, 240), (672, 330), (682, 455), (800, 582), (860, 600), (860, 760), (740, 700), (640, 660), (540, 600), (440, 520), (446, 330)]), lambda x, y: -8, lambda x, y: 12, rand=6, seite=180)
     kissen('huefte', q([(632, 1090), (640, 1160), (720, 1260), (860, 1300), (880, 1100), (780, 1060)]), lambda x, y: -4, lambda x, y: 30, rand=8, seite=110)
     schlauch('triebwerkskasten', [achteck(PX + 14, 632, 0, 22, 18), achteck(PX + 6, 680, 0, 34, 30), achteck(PX, 715, 0, 42, 38), achteck(PX, 826, 0, 42, 38)], fase=2.4, seite=130)
     kissen('steg', q([(730, 1300), (880, 1300), (880, 1600), (800, 1680), (760, 1600)]), lambda x, y: 0, lambda x, y: 28, rand=6, seite=90)
     # ---- Bug und Rücken
     platte('nase', voll(q([(964, 346), (932, 346), (928, 400), (930, 432), (964, 432)])), R.oben, 6, 10, art=DUNKEL, voll=True, spiegeln=False)
-    platte('nase_u', voll([(M, 230), (497, 230), (488, 262), (486, 330), (M, 344)]), R.unten, 6, 11, unten=True, spiegeln=False)
+    platte('nase_u', voll([(M, 230), (497, 230), (488, 262), (486, 330), (M, 344)]), R.unten, 6, 11, unten=True, spiegeln=False, leihe=(-110, 240))
     platte('haubenrand', q([(935, 440), (915, 445), (872, 520), (860, 610), (876, 700), (920, 745), (926, 728), (896, 660), (890, 610), (900, 520), (932, 470)]), R.oben, 5, 9, art=DUNKEL, voll=True)
     belegen(b, [(28, 6, 9, 0), (19, 4, 9, 0), (63, 4, 8, 0)], R.oben, R.unten)
     platte('nacken', voll(q([(964, 768), (922, 770), (926, 846), (964, 848)])), R.oben, 7, 10, spiegeln=False)
@@ -86,9 +86,9 @@ def modell(nur=None):
         kissen(f'lafette{i}', [(x - 15, 284), (x - 17, 330), (x - 13, 356), (x + 13, 356), (x + 17, 330), (x + 15, 284)], lambda x_, y_: 0, lambda x_, y_: 13, rand=3, proj=False)
     # ---- Bauch: großer Munitionsschacht mit Zuführungen zu den Kanonen
     schlauch('schacht', [[(M - w, y, -44), (M + w, y, -44), (M + w, y, -44 - h * 0.6), (M + w * 0.72, y, -44 - h), (M - w * 0.72, y, -44 - h), (M - w, y, -44 - h * 0.6)] for y, w, h in ((400, 30, 14), (436, 46, 42), (470, 50, 54), (640, 50, 56), (690, 40, 40), (726, 26, 16))],
-             fase=3, spiegeln=False, seite=70)
-    platte('schachtplatte', voll([(M, 462), (484, 464), (480, 540), (M, 540)]), lambda x, y: -100, 4, 8, unten=True, spiegeln=False)
-    platte('schachtplatte2', voll([(M, 546), (480, 546), (480, 634), (M, 636)]), lambda x, y: -100, 4, 8, unten=True, spiegeln=False)
+             fase=3, spiegeln=False, proj=False)
+    platte('schachtplatte', voll([(M, 462), (484, 464), (480, 540), (M, 540)]), lambda x, y: -100, 4, 8, unten=True, spiegeln=False, leihe=(-110, 0))
+    platte('schachtplatte2', voll([(M, 546), (480, 546), (480, 634), (M, 636)]), lambda x, y: -100, 4, 8, unten=True, spiegeln=False, leihe=(-110, 0))
     platte('schachtnase', voll([(M, 412), (488, 416), (480, 440), (484, 458), (M, 458)]), lambda x, y: float(np.interp(y, [400, 436, 470], [-60, -88, -99])), 3, 8, unten=True, spiegeln=False, art=DUNKEL, proj=False)
     for k, y in enumerate((490, 590)):
         leiste(f'schachtrippe{k}', (456, y, -52), (460, y, -84), 10, 6, art=DUNKEL)

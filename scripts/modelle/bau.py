@@ -34,7 +34,7 @@ def ebene(poly, zf):
     return lambda x, y: a * x + b * y + c
 
 
-def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None, rund=None, voll=False):
+def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None, rund=None, voll=False, bauch=True):
     """Legt das Teil an, spiegelt es bei Bedarf und bricht die Kanten (Fase mit eigenem Kantenmetall)."""
     for sp in ((False, True) if spiegeln else (False,)):
         vs = [(2 * MITTE - x if sp else x, y, z) for x, y, z in verts]
@@ -66,6 +66,7 @@ def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glat
         # rund=(Mitte x, Mitte z, letztes brauchbares y): das Bild läuft um den Umfang statt senkrecht nach unten; voll: Bemalung samt Lack übernehmen
         ob['rund'] = (2 * MITTE - rund[0] if sp else rund[0], rund[1], rund[2] if len(rund) > 2 else 1e4) if rund else (0.0, 0.0, 0.0)
         ob['voll'] = bool(voll or rund)
+        ob['bauch'] = bauch  # False: Flächen, die nach unten zeigen, bekommen nicht das Bild von oben, sondern berechnetes Metall
         TEILE.append(ob)
 
 
@@ -127,11 +128,11 @@ def dach(name, rand, grat, zrand, auf, ab, art=ROT, fase=1.2, spiegeln=True, **k
     _objekt(name, oben + unten, [list(t) for t in tri] + [[m[i] for i in reversed(t)] for t in tri], art, fase, spiegeln, **kw)
 
 
-def kissen(name, poly, zm, halb, rand=10, art=DUNKEL, fase=1.5, spiegeln=True, **kw):
-    """Flacher Körper: Umriss in der Mitte zm(x, y), oben und unten um halb(x, y) abgesetzt und eingerückt."""
+def kissen(name, poly, zm, halb, rand=10, art=DUNKEL, fase=1.5, spiegeln=True, kante=0.25, **kw):
+    """Flacher Körper: Umriss in der Mitte zm(x, y), oben und unten um halb(x, y) abgesetzt und eingerückt. kante: Dicke am Rand als Anteil; bei Flügeln größer, damit Platten am Rand aufliegen."""
     innen = _einzug(poly, rand)
     n = len(poly)
-    v = [(x, y, zm(x, y) + halb(x, y) * 0.25) for x, y in poly] + [(x, y, zm(x, y) - halb(x, y) * 0.25) for x, y in poly]
+    v = [(x, y, zm(x, y) + halb(x, y) * kante) for x, y in poly] + [(x, y, zm(x, y) - halb(x, y) * kante) for x, y in poly]
     v += [(x, y, zm(x, y) + halb(x, y)) for x, y in innen] + [(x, y, zm(x, y) - halb(x, y)) for x, y in innen]
     f = [list(range(2 * n, 3 * n)), list(range(4 * n - 1, 3 * n - 1, -1))]
     for i in range(n):
@@ -251,6 +252,8 @@ def fertig(name):
             if ob['duenn'] and abs(nz) < 0.5:
                 f[fp] = -1.0  # Schmalseite einer Platte: rohes, dunkles Metall statt Lack
             f.smooth = bool(ob['glatt'])
+            if not ob['bauch'] and nz < 0.1:
+                f[fp] = 0.0
             if ob['voll'] and f[fp] > 0:
                 f[fp] = 2.0
             if ob['rund'][2]:

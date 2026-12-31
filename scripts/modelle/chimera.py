@@ -41,8 +41,8 @@ def modell(nur=None):
                      (408, [o(12, 408, 2), (7, 52), (0, 55)])], 12, [(M, 354)], F, boegen=(1, 2, 3), breit=11)
     # ---- dunkles Gerüst
     kissen('flanke', q([(618, 505), (648, 585), (612, 640), (590, 800), (560, 850), (545, 960), (545, 1110), (600, 1140), (640, 1230), (700, 1240), (740, 1240), (740, 640), (690, 560)]), lambda x, y: -4, lambda x, y: 28, rand=9, seite=74)
-    kissen('fluegel', q([(272, 285), (215, 375), (130, 510), (70, 600), (16, 695), (40, 760), (105, 835), (125, 880), (190, 1015), (282, 1157), (318, 1180), (345, 1205), (408, 1262), (455, 1235), (500, 1180), (560, 1080), (570, 940),
-                         (560, 720), (500, 705), (440, 745), (412, 745), (398, 640), (385, 520), (350, 490), (300, 500), (280, 440)]), fm, fd, rand=8)
+    kissen('fluegel', q([(272, 285), (215, 375), (130, 510), (70, 600), (16, 695), (40, 760), (105, 835), (125, 880), (188, 1010), (204, 1022), (204, 1042), (282, 1157), (318, 1180), (345, 1205), (408, 1262), (455, 1235), (500, 1180), (560, 1080), (570, 940),
+                         (560, 720), (500, 705), (440, 745), (412, 745), (398, 640), (385, 520), (350, 490), (300, 500), (280, 440)]), fm, fd, rand=8, kante=0.7)
     schlauch('triebwerkskasten', [achteck(PX + 6, 606, 0, 18, 16), achteck(PX + 4, 640, 0, 28, 28), achteck(PX + 1, 700, 0, 44, 38), achteck(PX, 740, 0, 52, 42), achteck(PX, 800, 0, 53, 41)], fase=2.2, seite=95)
     kissen('steg', q([(640, 1130), (740, 1130), (740, 1500), (690, 1500), (640, 1400)]), lambda x, y: 0, lambda x, y: 24, rand=5, seite=60)
     # ---- Bug mit schwerer Bugkanone
@@ -61,8 +61,8 @@ def modell(nur=None):
     platte('heckblock', voll(q([(764, 1385), (745, 1385), (742, 1500), (752, 1524), (764, 1524)])), R.oben, 7, 9, spiegeln=False)
     gitter('heck_g', [(506, 770), (518, 770), (518, 818), (506, 818)], lambda x, y: R.oben(M, y) + 8, 9, rahmen=2, spiegeln=False)
     # ---- Bauch: Munitionsschacht der Bugkanone, Klappen, Leitungen
-    platte('kiel', voll([(M, 236), (497, 250), (486, 320), (490, 392), (M, 410)]), R.unten, 6, 10, unten=True, spiegeln=False)
-    schlauch('schacht', [[(M - w, y, z), (M + w, y, z), (M + w * 0.7, y, z - h), (M - w * 0.7, y, z - h)] for y, w, z, h in ((420, 16, -48, 6), (440, 26, -50, 18), (560, 28, -52, 20), (610, 18, -50, 6))], fase=2, spiegeln=False, seite=60)
+    platte('kiel', voll([(M, 236), (497, 250), (486, 320), (490, 392), (M, 410)]), R.unten, 6, 10, unten=True, spiegeln=False, leihe=(-225, 240))
+    schlauch('schacht', [[(M - w, y, z), (M + w, y, z), (M + w * 0.7, y, z - h), (M - w * 0.7, y, z - h)] for y, w, z, h in ((420, 16, -48, 6), (440, 26, -50, 18), (560, 28, -52, 20), (610, 18, -50, 6))], fase=2, spiegeln=False, proj=False)
     platte('schachtdeckel', voll([(M, 446), (496, 448), (494, 552), (M, 556)]), lambda x, y: -71, 3, 6, unten=True, spiegeln=False, art=DUNKEL, proj=False)
     leitung('rohr1', 476, 470, 650, R.unten, 3.6, -4)
     klappe('fahrwerk_h', 388, 418, 668, 740, lambda x, y: podu(PX, y) - 1)
@@ -91,7 +91,7 @@ def modell(nur=None):
     z2 = fo(400) + 11
     rohr('kanone2', 416, z2, [(438, 13), (430, 16), (396, 16.5), (393, 14.6), (388, 14.6), (386, 18), (358, 18.5), (354, 16), (306, 15.4), (304, 16), (297, 16), (295, 14.6), (270, 14)])
     kissen('kanonenbett2', q([(520, 640), (516, 760), (540, 830), (600, 830), (618, 750), (612, 640), (590, 600), (540, 600)]), lambda x, y: fo(400) - 2, lambda x, y: 13, rand=5)
-    belegen(b, [((37, 36), 15, 15, 0), ((44, 45), 10, 12, 0)], lambda x, y: fo(400), lambda x, y: fu(400))
+    belegen(b, [((37, 36), 15, 15, 0), ((44, 45), 10, 12, 0)], lambda x, y: fo(400), lambda x, y: fu(400) + 9)
     for y in (376, 402, 426):
         schelle(f'schelle2_{y}', 416, y, z2, 20.5, 6)
     # ---- Triebwerke: je Seite zwei Düsen

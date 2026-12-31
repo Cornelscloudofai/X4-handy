@@ -44,7 +44,7 @@ def modell(nur=None):
     # ---- dunkles Gerüst
     kissen('flanke', q([(536, 606), (524, 640), (500, 720), (492, 790), (486, 860), (478, 930), (470, 1000), (480, 1090), (500, 1118), (520, 1150), (600, 1180), (640, 1180), (640, 700), (560, 650)]),
            lambda x, y: -3, lambda x, y: 27, rand=9, seite=70)
-    kissen('fluegel', q([(415, 776), (388, 822), (322, 906), (322, 940), (285, 975), (212, 1078), (192, 1275), (285, 1200), (420, 1138), (470, 1108), (500, 1010), (500, 800)]), fm, fd, rand=9)
+    kissen('fluegel', q([(415, 776), (388, 822), (322, 906), (322, 940), (285, 975), (212, 1078), (192, 1275), (285, 1200), (420, 1138), (470, 1108), (500, 1010), (500, 800)]), fm, fd, rand=9, kante=0.7)
     schlauch('triebwerkskasten', [achteck(PX + 8, 560, 2, 16, 14), achteck(PX + 4, 600, 1, 24, 24), achteck(PX, 645, 0, 33, 34), achteck(PX, 700, 0, 38, 39), achteck(PX, 782, 0, 38, 40)], fase=2.2, seite=95)
     kissen('steg', q([(560, 1130), (640, 1130), (640, 1330), (590, 1330), (560, 1240)]), lambda x, y: 0, lambda x, y: 24, rand=5, seite=60)
     # ---- Bug mit eingelassener Bugkanone
@@ -64,7 +64,7 @@ def modell(nur=None):
     gitter('ruecken_g', [(501, 624), (523, 624), (522, 706), (502, 706)], lambda x, y: R.oben(M, y) + 5, 11, spiegeln=False)
     platte('heckblock', voll(q([(610, 1170), (628, 1195), (640, 1262), (664, 1262), (664, 1432), (650, 1432), (636, 1390), (628, 1290)])), R.oben, 8, 9, spiegeln=False)
     gitter('heck_g', [(507, 742), (517, 742), (517, 800), (507, 800)], lambda x, y: R.oben(M, y) + 9, 12, rahmen=2, spiegeln=False)
-    platte('kiel', voll([(M, 250), (500, 262), (494, 330), (496, 420), (M, 440)]), R.unten, 6, 9, unten=True, spiegeln=False)
+    platte('kiel', voll([(M, 250), (500, 262), (494, 330), (496, 420), (M, 440)]), R.unten, 6, 9, unten=True, spiegeln=False, leihe=(-38, 130))
     platte('kiel2', voll([(M, 452), (492, 456), (488, 540), (494, 620), (M, 640)]), R.unten, 5, 9, unten=True, art=DUNKEL, spiegeln=False, proj=False)
     # ---- Flanken: Gitter und Leuchten
     fl = lambda x, y=0: 25
