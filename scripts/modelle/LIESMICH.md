@@ -21,6 +21,7 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Platten im Bild finden | `python scripts/modelle/platten.py <bild.png> platten/<schiff>.json <übersicht.png> links` (bei ungleichen Hälften `beide`) |
 | Alle Schiffe im echten Größenverhältnis | `python scripts/modelle/staffel.py <ordner mit glb> <himmel.exr> <ziel.png> 1920 40 jaeger` (oder `verband`: Dragon und Cobra mit Türmen und Geleit) |
 | Turm als 3D-Datei | `python scripts/modelle/backen.py turm_puls <vorlage> <turm-puls.glb> 2048` |
+| Schwebende Teile finden | `python scripts/modelle/schwebt.py dragon cobra` (rund 3 s je Schiff; beim Bauen werden lose Teile bis 12 Bildpunkte Abstand von selbst angedrückt) |
 | Vorlage für ein gemaltes Bild | `python scripts/modelle/werft.py mamba <vorlage> <ziel.png>` |
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |

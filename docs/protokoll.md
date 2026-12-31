@@ -138,6 +138,7 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0ba. **Vor einer Serie erst den Baukasten bauen.** Teile, die sich wiederholen, einmal sauber mit Maßen anlegen und mühsames Ablesen einem Programm überlassen. Das zweite bis sechste Schiff
    kostete so rund ein Viertel der Zeit des ersten (Dezember 2026).
 0bb. **Größe zeigt man mit Dingen, deren Größe jeder kennt.** Ein großes Schiff wirkt erst groß, wenn Menschen, Geländer, Fenster und ein bekannter Jäger im richtigen Maßstab daneben sind.
+Teile, die schweben, findet ein Programm zuverlässiger als das Auge: nach jedem neuen Schiff `schwebt.py`.
 Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt bauen, dann passen sie auf jedes Schiff.
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -172,6 +173,9 @@ die man auf der Drehseite aufsetzt, abnimmt und feuern lässt.
 - Die Brücke war erst ein schwarzes Loch. Lichtleisten, heller Boden und Bildschirme machen sie von außen lesbar.
 - Turmbilder haben bis zu 140 kleine Platten. Von Hand wäre das zu langsam gewesen: `Relief` nimmt grobe Blöcke und legt die erkannten Platten selbst in der richtigen Höhe darauf.
 - Der Jaguar ist mit 25,8 m etwas länger als das Deck (24 m). Er schwebt deshalb im Anflug, statt auf dem Deck zu stehen.
+- Im großen Verbandsbild fielen zwei Leuchten auf, die neben den Finnen der Dragon schwebten. Daraus ist `schwebt.py` entstanden: Es findet jedes Teil ohne Verbindung zum Schiff
+  (Dragon 18, Cobra 37 Gruppen) und setzt es an die nächste Fläche. Das läuft jetzt bei jedem Bau mit. Auch Jaguar, Balaur und Wolf sind damit neu gerechnet, dort standen Leuchten und Streben bis 20 cm ab.
+- Verbandsbild: Der Wolf war der Kamera näher und wirkte doppelt so groß wie der Asp. Alle Jäger stehen jetzt gleich weit weg wie die großen Schiffe.
 - Auf dem Telefon rutschte das Schiff beim Auswählen der Türme aus dem Bild. Die Bühne bleibt jetzt oben stehen, die Knöpfe laufen darunter durch.
 
 **Gelernt:** Erkenntnis 0bb.

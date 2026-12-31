@@ -232,6 +232,9 @@ def scheiben(name, flaechen):
 
 def fertig(name):
     """Alle Teile ausrechnen, Bildlage und Art an die Flächen schreiben und zu einem Schiff verbinden."""
+    import schwebt
+    fest = schwebt.andruecken(TEILE)  # nichts darf in der Luft hängen
+    bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     glas = [ob for ob in TEILE if ob['art'] == GLAS]
     bm = bmesh.new()
@@ -295,5 +298,5 @@ def fertig(name):
         ob.name = f'{name}_glas'
         ob.parent = schiff
         ob.data.materials.append(haut.glas())
-    print(f'{name}: {zahl} Flächen, {len(me.vertices)} Punkte')
+    print(f'{name}: {zahl} Flächen, {len(me.vertices)} Punkte, {fest} lose Teile angedrückt')
     return schiff

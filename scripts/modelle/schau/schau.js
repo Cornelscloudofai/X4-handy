@@ -14,7 +14,7 @@ const SCHIFFE = {
   wolf: { name: 'Wolf', art: 'Bomber', meter: '30,7 m', text: 'Raketen im offenen Schacht auf dem Rücken und in den Flügeln, eine Bordkanone.', mb: 13.9, kasten: [21, 32, 1003, 950], duesen: [[387, 914, 44], [637, 914, 44]], kanzel: [246, 46] },
   // sockel: x, y, Oberkante, Außenradius, Seite für die Auswahl; gast: Vergleichsschiff mit Platz
   dragon: {
-    name: 'Dragon', art: 'Korvette', meter: '149 m', text: 'Sechs Bugkanonen, Raketenwerfer, zwei Torpedorohre im Kiel, zwei Turmsockel.', mb: 16.7, gross: true, kasten: [299, 72, 725, 945], duesen: [[512, 922, 46]], kanzel: [655, 74],
+    name: 'Dragon', art: 'Korvette', meter: '149 m', text: 'Sechs Bugkanonen, ein Raketenwerfer, Torpedos im Kiel, zwei Turmsockel.', mb: 16.7, gross: true, ton: 0.8, kasten: [299, 72, 725, 945], duesen: [[512, 922, 46]], kanzel: [655, 74],
     paare: ['Links', 'Rechts'], sockel: [[438.5, 572, 59, 30, 0], [585.5, 572, 59, 30, 1]], gast: { schiff: 'mamba', knopf: 'Mamba daneben', ort: [806, 430, 96], schub: true },
     nah: { Turm: [[438.5, 540, 72], [-2.1, 1.3, -2.1]], Torpedos: [[512, 350, -52], [-1.5, -0.7, -2.4]] },
   },
@@ -46,7 +46,7 @@ const ANSICHT = {
   Vorn: { ort: [-7.5, 5.2, -13.5] }, Seite: { ort: [-15, 1.6, -1] }, Heck: { ort: [8.5, 4.4, 12.5] }, Bauch: { ort: [-7.5, -9, -9.5] }, Oben: { ort: [0, 19, 0.02] },
 };
 const nahe = (p, v) => { const n = schiff.punkt(...p); return { ort: n.map((w, i) => w + v[i] * schiff.k), nah: n }; };
-const HERAN = { Vorn: 0.74, Heck: 0.76, Bauch: 0.8, Oben: 0.9, Seite: 0.94 }; // schmale, lange Schiffe füllen das Bild erst aus der Nähe
+const HERAN = { Vorn: 0.74, Heck: 0.88, Bauch: 0.88, Oben: 0.9, Seite: 0.94 }; // schmale, lange Schiffe füllen das Bild erst aus der Nähe
 const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].ort.map((w) => w * HERAN[name]) } : ANSICHT[name]) ?? (schiff.nah?.[name] ? nahe(...schiff.nah[name]) : nahe([512, ...schiff.kanzel], schiff.gross ? [-0.8, 0.85, -1.15] : [-1.55, 2.25, -1.7]));
 
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -152,7 +152,7 @@ const leuchten = new T.UnrealBloomPass(new T.Vector2(4, 4), 0.38, 0.7, 1.05);
 kette.addPass(leuchten);
 // Leuchten: aus der Nähe weniger (blanke Kanten), bei vielen Triebwerken weniger, bei rotem Lack weniger (leuchtet sonst selbst mit)
 const lack = () => (schiff === SCHIFFE.mamba ? 1 : 0.4);
-const glut = () => { leuchten.strength = nah ? 0.12 : 0.38 * Math.sqrt(2 / Math.max(2, schiff.duesen.length)) * (0.4 + 0.6 * lack()); };
+const glut = () => { leuchten.strength = nah ? 0.12 : (schiff.gross ? 0.6 : 1) * 0.38 * Math.sqrt(2 / Math.max(2, schiff.duesen.length)) * (0.4 + 0.6 * lack()); };
 kette.addPass(new T.OutputPass());
 let weit = 1, nah = false;
 const groesse = () => {
@@ -163,6 +163,7 @@ const groesse = () => {
   kette.setSize(b, h);
   kamera.aspect = b / h;
   const neu = Math.max(1, 1.14 / kamera.aspect); // hochkant weiter weg, damit die Flügel ganz zu sehen sind
+  if (neu > 1) kamera.setViewOffset(b, h, 0, -h * 0.06, b, h); else kamera.clearViewOffset(); // hochkant etwas tiefer, oben steht der Text
   if (!nah) kamera.position.multiplyScalar(neu / weit);
   weit = neu;
   kamera.updateProjectionMatrix();
@@ -349,9 +350,10 @@ const feuern = (t) => {
     g.quaternion.copy(dreh);
     g.position.copy(hier).addScaledVector(vor, a.laenge / 2);
     los(g, a.tempo ? a.platzt ?? 1.1 : 0.32, { v: vor.clone().multiplyScalar(a.tempo), platzt: a.platzt && a.farbe, strahl: !a.tempo });
-    const f = new T.Mesh(ball, leucht(a.farbe, 2.4));
-    f.scale.setScalar(a.dick * 2.6);
-    f.position.copy(hier);
+    const f = new T.Mesh(bolzen, leucht(a.farbe, 2.4)), l = a.dick * (7 + 5 * Math.random()); // Mündungsfeuer
+    f.scale.set(a.dick * 1.9, a.dick * 1.9, l);
+    f.quaternion.copy(dreh);
+    f.position.copy(hier).addScaledVector(vor, l * 0.4);
     los(f, 0.09, { klein: true });
   }
   t.stoss = Math.min(1, t.stoss + 1);
@@ -413,6 +415,8 @@ const waehle = async (kurz) => {
     const glb = await lader.parseAsync((await holen(kurz, s)).slice(0), '');
     if (schiff !== s) return weg(glb.scene); // inzwischen ein anderes gewählt
     glb.scene.traverse(fein);
+    if (s.ton) glb.scene.traverse((o) => { if (o.isMesh && !o.material.transparent) o.material.color.setScalar(s.ton); });
+    unten.intensity = s.gross ? 2.2 : 0.7; // die eigene Unterseite der großen Schiffe soll man sehen
     if (modell) { szene.remove(modell); weg(modell); }
     modell = new T.Group();
     modell.add(glb.scene);
@@ -455,7 +459,7 @@ r.setAnimationLoop((ms) => {
   steuer.update(dt);
   bewegeTuerme(z, dt);
   for (const m of strahl) m.uniforms.z.value = z;
-  for (const l of feuer) l.intensity = an ? (10 + Math.sin(z * 31) * 1.2) * lack() * (2 / feuer.length) : 0;
+  for (const l of feuer) l.intensity = an ? (10 + Math.sin(z * 31) * 1.2) * lack() * (schiff.gross ? 0.5 / feuer.length : 2 / feuer.length) : 0;
   kette.render();
 });
 window.schau = { zeige, waehle, waffe, kamera, r };

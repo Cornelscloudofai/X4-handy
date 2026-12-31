@@ -80,8 +80,9 @@ if len(sys.argv) > 6 and sys.argv[6] == 'verband':
     turm(d, 'plasma', 585.5, 572, 59, 30, 12)
     for x, y, z, art, g in ((432, 510, 59, 'neutron', 14), (592, 510, 59, 'neutron', 10), (430, 720, 60, 'puls', 22), (594, 720, 60, 'puls', -18)):
         turm(c, art, x, y, z, 28, g)
-    schiff('jaguar', (17.7, -12, -0.2), -3, schub=False)  # im Landeanflug über dem Deck der Cobra
-    for n, ort, q in (('mamba', (0, 24, 5), 6), ('asp', (8, 20.5, 6.5), 6), ('balaur', (-28, -14, 8), 10), ('chimera', (-35.5, -8, 7), 10), ('wolf', (32, 17, 2), -12)):
+    schiff('jaguar', (17.4, -11.4, -1.1), -3, schub=False)  # im Landeanflug über dem Deck der Cobra
+    # alle Jäger gleich weit von der Kamera wie die großen Schiffe, sonst täuschen die Größen
+    for n, ort, q in (('mamba', (4.1, 15.5, -7.0), 6), ('asp', (26.4, 7.6, 9.2), -6), ('balaur', (-19.3, -15.4, 13.9), 9), ('chimera', (-3.9, -9.1, 14.8), -5), ('wolf', (15.1, 22.3, -8.3), -9)):
         schiff(n, ort, q)
     blick = ((-52, 118, 66), (0, 1, 0), 78, 2)
 else:
@@ -93,4 +94,13 @@ szene.lichter()
 szene.himmel(himmel)
 bpy.context.scene.view_settings.exposure += 0.45
 szene.kamera(*blick)  # weit weg mit langer Brennweite: Nähe verfälscht die Größen kaum
+if os.environ.get('LAGE'):  # nur sagen, wo die Schiffe im Bild landen (0 bis 1, von links unten)
+    from bpy_extras.object_utils import world_to_camera_view
+    from mathutils import Vector
+    bpy.context.view_layer.update()
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and o.parent is None and o.name.split('.')[0] in CM:
+            e = [world_to_camera_view(bpy.context.scene, bpy.context.scene.camera, o.matrix_world @ Vector(c)) for c in o.bound_box]
+            print('LAGE', o.name, [round(v, 2) for v in o.location], 'x', round(min(q.x for q in e), 2), round(max(q.x for q in e), 2), 'y', round(min(q.y for q in e), 2), round(max(q.y for q in e), 2))
+    sys.exit()
 szene.rendern(ziel)
