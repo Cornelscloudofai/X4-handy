@@ -177,11 +177,11 @@ def gitter(name, umriss, zf, n, hoch=3.0, rahmen=3.0, laengs=False, **kw):
         leiste(f'{name}_l{k}', P(p, hoch * 0.55), P(q, hoch * 0.55), laenge * 0.5, hoch * 0.7, art=DUNKEL, fase=0, **kw)
 
 
-def schlitz(name, a, b, breit=3.2, art=1.85, **kw):
-    """Leuchtschlitz von a nach b (x, y, z) in einer dunklen Fassung."""
+def schlitz(name, a, b, breit=3.2, art=1.85, tief=1.8, **kw):
+    """Leuchtschlitz von a nach b (x, y, z) in einer dunklen Fassung; tief: Höhe der Fassung nach unten, wenn darunter eine Lücke ist."""
     A, B = np.array(a, float), np.array(b, float)
     leiste(name, A, B, breit, 1.6, art=art, fase=0, **kw)
-    leiste(name + '_f', A - [0, 0, 0.9], B - [0, 0, 0.9], breit * 1.9, 1.8, art=DUNKEL, fase=0.4, **kw)
+    leiste(name + '_f', A - [0, 0, tief / 2], B - [0, 0, tief / 2], breit * 1.9, tief, art=DUNKEL, fase=0.4, **kw)
 
 
 def leitung(name, x, y0, y1, zf, r=4.0, abstand=5.0, n=8, **kw):

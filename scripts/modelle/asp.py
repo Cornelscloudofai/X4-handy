@@ -71,7 +71,7 @@ def modell(nur=None):
     platte('flankenblech', q([(545, 760), (548, 878), (500, 880), (497, 800), (525, 758)]), fl, 3, 7, art=DUNKEL, voll=True)
     platte('flankenblech2', q([(526, 610), (548, 650), (546, 755), (522, 754), (508, 710)]), fl, 2, 7, art=DUNKEL, voll=True)
     gitter('flanken_g', q([(530, 962), (574, 925), (577, 1062), (533, 1096)]), lambda x, y: 26, 8)
-    schlitz('licht1', (456, 517, 30), (464, 530, 31))
+    schlitz('licht1', (456, 517, 25.4), (464, 530, 25.4))
     schlitz('licht2', (472, 634, 30), (472, 660, 29))
     schlitz('licht3', (489, 667, R.oben(489, 667) + 3), (489, 684, R.oben(489, 684) + 3))
     schlitz('licht4', (482, 752, 25), (482, 764, 25))

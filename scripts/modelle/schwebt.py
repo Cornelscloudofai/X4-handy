@@ -75,6 +75,34 @@ def andruecken(objekte, hoechstens=0.12, tief=0.006):
     return zahl
 
 
+def ragt(objekte, grenze=0.045):
+    """Leuchten (schlitz), die nur mit einer Ecke anliegen: [(Name, Abstand der Mitte, Lage)]. Gemessen von mehreren Punkten der Fassung."""
+    bpy.context.view_layer.update()
+    netz = bpy.context.evaluated_depsgraph_get()
+    baum, punkte = {}, {}
+    for o in objekte:
+        e = o.evaluated_get(netz)
+        me = e.to_mesh()
+        v = [o.matrix_world @ p.co for p in me.vertices]
+        if v:
+            baum[o.name] = BVHTree.FromPolygons(v, [tuple(p.vertices) for p in me.polygons])
+            punkte[o.name] = v
+        e.to_mesh_clear()
+    aus = []
+    for n, v in punkte.items():
+        r = '_r' if n.endswith('_r') else ''
+        kern = n[:-2] if r else n
+        if not kern.endswith('_f') or kern[:-2] + r not in baum:
+            continue
+        mitte = sum(v, v[0] * 0) / len(v)
+        proben = [mitte] + [mitte.lerp(p, 0.75) for p in v[::max(1, len(v) // 12)]]
+        ab = [min((q[3] for k, b in baum.items() if k not in (n, kern[:-2] + r) for q in [b.find_nearest(p, 0.3)] if q[0] is not None), default=0.3) for p in proben]
+        frei = sum(a > grenze for a in ab) / len(ab)
+        if frei > 0.4:
+            aus.append((n, frei, mitte))
+    return aus
+
+
 if __name__ == '__main__':
     import importlib
     import bau
@@ -89,3 +117,6 @@ if __name__ == '__main__':
         print(f'{schiff}: {len(bau.TEILE)} Teile, {len(rest)} Gruppen schweben')
         for g, ab, _ in rest:
             print(f'  {", ".join(o.name for o in g[:3])}  Abstand {ab * 100:.1f}')
+        for n, frei, m in ragt(bau.TEILE):
+            if not n.endswith('_r'):
+                print(f'  {n} liegt zu {frei:.0%} nicht auf  x {m.x * 100 + bau.MITTE:.0f} y {bau.MITTE - m.y * 100:.0f} z {m.z * 100:.0f}')

@@ -46,7 +46,7 @@ const ANSICHT = {
   Vorn: { ort: [-7.5, 5.2, -13.5] }, Seite: { ort: [-15, 1.6, -1] }, Heck: { ort: [8.5, 4.4, 12.5] }, Bauch: { ort: [-7.5, -9, -9.5] }, Oben: { ort: [0, 19, 0.02] },
 };
 const nahe = (p, v) => { const n = schiff.punkt(...p); return { ort: n.map((w, i) => w + v[i] * schiff.k), nah: n }; };
-const HERAN = { Vorn: 0.74, Heck: 0.88, Bauch: 0.88, Oben: 0.9, Seite: 0.94 }; // schmale, lange Schiffe füllen das Bild erst aus der Nähe
+const HERAN = { Vorn: 0.74, Heck: 0.88, Bauch: 0.88, Oben: 1.02, Seite: 0.94 }; // schmale, lange Schiffe füllen das Bild erst aus der Nähe
 const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].ort.map((w) => w * HERAN[name]) } : ANSICHT[name]) ?? (schiff.nah?.[name] ? nahe(...schiff.nah[name]) : nahe([512, ...schiff.kanzel], schiff.gross ? [-0.8, 0.85, -1.15] : [-1.55, 2.25, -1.7]));
 
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
