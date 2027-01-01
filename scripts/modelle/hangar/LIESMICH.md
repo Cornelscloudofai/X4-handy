@@ -41,7 +41,7 @@ Gebaut in echten Metern und beim Ablegen durch `G` = 4,7 geteilt. So ist ein 150
 
 ```sh
 python probe.py <kacheln> <schiff.glb> bild.png m-spiel 480 12        # Ansichten: m-spiel m-hoch m-seite m-nah m-mensch m-unten
-VON=-180 BIS=180 UNTEN=-90 OBEN=60 python dock.py <kacheln> rund.exr platz 1440 8   # ganzes Rund, grob (1 Minute)
+VON=-180 BIS=180 UNTEN=-90 OBEN=90 python dock.py <kacheln> rund.exr platz 2048 12   # ganzes Rund, grob (3 Minuten); OBEN=90, sonst Streifen am Himmel
 for m in -120 0 120; do VON=-63 BIS=63 UNTEN=-65 OBEN=45 MITTE=$m python dock.py <kacheln> platz$m.exr platz 3630 10; done   # scharfe Drittel (je 10 Minuten)
 python karten.py platz <ordner mit platz*.exr> src/assets/hangar3d rund.exr          # dock-links, -mitte, -rechts, -rund
 python karten.py rund rund.exr umgebung.exr                            # Licht aus dem Dock für Blender

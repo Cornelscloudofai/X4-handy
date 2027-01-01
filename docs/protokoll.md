@@ -150,6 +150,10 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
 0bh. **„Das sieht man nie“ muss großzügig gerechnet sein.** Weggelassene Flächen werden zu Löchern, sobald die Kamera an eine neue Stelle darf. Bei zusammenhängenden Flächen nur weglassen, was weit von allem Sichtbaren entfernt liegt.
 0bi. **Abläufe mit Wartezeit müssen am Ende noch einmal nachsehen, was der Spieler inzwischen will.** Der Schiffswechsel merkte sich die neue Auswahl, sah aber nach dem Herauffahren nicht mehr nach. Läuft eine Browserprüfung in ein
 Zeitlimit, erst die Stelle gezielt nachstellen, bevor man es auf den langsamen Testbrowser schiebt.
+0bj. **Andere Größe, gleiche Bühne: in echten Metern bauen und für das Spiel durch eine feste Zahl teilen.** Die Plattform für M-Schiffe ist durch 4,7 geteilt abgelegt. Dadurch ist eine Dragon im Bild so groß wie ein Jäger,
+und Kamera, Zoom, Aufzug, Schatten und Hülle aus der Jägerbucht funktionieren ohne eigene Werte. Die wahre Größe zeigen Dinge daneben: ein Jäger, Leute, Fenster, Lastwagen.
+0bk. **Ein Rundumbild braucht die richtige Entfernung.** Auf einer einfachen Kugel rutscht die Dockwand unter dem Gitterarm weg, sobald sich die Kamera bewegt. Liegt das Bild auf einer Fläche, die in jeder Richtung so weit weg ist
+wie das echte Dock, bleibt alles an seinem Platz. Oben und unten muss das Bild wirklich gerechnet sein; aufgefüllte Ränder werden beim Umsehen zu Streifen.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -168,6 +172,25 @@ Zeitlimit, erst die Stelle gezielt nachstellen, bevor man es auf den langsamen T
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-01 – 3D-Hangar: große Plattform für Dragon und Cobra, mit Türmen
+**Was:** Dragon und Cobra stehen jetzt auch als 3D-Modell im Hangar. Ihr Platz ist eine runde Plattform mit drei Krallen mitten im großen Dock, durch einen Gitterarm mit der Wand verbunden. In dieser Wand leuchten die Tore der
+Jägerbuchten. Blättert man vom Jäger zur Dragon, sinkt der Jäger ab, die Kamera fliegt durch das Tor der Bucht hinaus und kommt in einem Bogen vor der Plattform an, während die Dragon heraufkommt. Zurück geht es umgekehrt.
+**Türme:** Auf den Sockeln sitzen die Türme, die im Menü gewählt sind. Öffnet man „Türme“, schaut die Kamera nah auf den Platz, und die Türme machen eine kurze Funktionsprobe. Wählt man eine andere Art, versinkt der alte Turm im
+Sockel und der neue kommt herauf. Dafür sind zwei Turmarten neu gebaut: Hetzer und Strahl. Damit gibt es alle acht M-Türme als Modell.
+**Warum:** Wunsch des Nutzers: „Ja, fang mit der Plattform für Dragon und Cobra an“.
+**Umsehen:** Mit dem Auge kreist die Kamera um die ganze Plattform, auch unter den Ring. Rührt man nichts an, zieht sie langsam selbst ihre Runde.
+**Weg:** Plattform in Blender gebaut (`plattform.py`), in echten Metern, für das Spiel durch 4,7 geteilt. Aussicht rundherum in drei scharfen Bildern von je 120 Grad plus einem kleinen vollen Rund, Licht wieder eingerechnet. Im Spiel gibt es jetzt
+„Orte“ (`ort.ts`) mit gemeinsamer Technik: `bucht.ts` und `plattform.ts`. Die Grafikkarte hält immer nur einen Ort; beim Flug wird der alte freigegeben. Die Türme stehen in `tuerme.ts`.
+**Eigene Ideen:** Der Flug zwischen den Orten; der erste Flug läuft ohne Bedienung im Bild (Antippen holt sie zurück). Auf einem Vorsprung der Plattform steht eine Mamba, die ab und zu startet, zur Ausfahrt fliegt und zurückkommt –
+daran sieht man, wie groß ein M-Schiff ist. Lastwagen auf dem Gitterarm, Funktionsprobe der Türme, Kamera am gerade getauschten Turm.
+**Verworfen:** Vierte Kralle (stand vor der Kamera). Schiff 14 m über dem Boden (wirkte wackelig, jetzt 12 m und kräftigere Klauen). Gerade Flugbahnen für den Verkehr im Dock (flogen durch das Schiff).
+**Fehler unterwegs:** Der neue Ort wurde schon gezeichnet, bevor sein Spiegelungsbild fertig war, das gab Fehler auf der Grafikkarte; bis dahin steht jetzt nur Dunst im Bild. Aufgefüllter Himmel über der Plattform zeigte Streifen mit
+harter Kante; das Rund ist jetzt bis ganz oben gerechnet.
+**Platz im Artifact:** Alle Bilder der 3D-Halle liegen jetzt im Zusatzspeicher, in voller Qualität. Dadurch ist in der Version wieder viel Platz.
+**Geprüft:** Typprüfung und Bau, Tests `loadouts` und `bild-auftraege`, Browserprüfungen `hangar` (Maßstab aller Schiffe) und `hangar3d` in drei Teilen (`TEIL=ansicht`, `TEIL=wechsel` und neu `TEIL=plattform`: Flug zur Dragon, Turm tauschen, zurück in die Jägerbucht).
+**Offen:** Tempo der Plattform auf dem Telefon des Nutzers. Danach das Dock für L- und XL-Schiffe.
+**Gelernt:** Erkenntnisse 0bj und 0bk.
 
 ## 2027-01-01 – 3D-Hangar: alle sechs Split-Jäger, Schiffsaufzug, großer Zoom
 **Was:** Jaguar, Mamba, Asp, Balaur, Chimera und Wolf stehen jetzt alle in der 3D-Halle. Blättert man weiter, fährt die Drehscheibe mit dem Schiff in einen beleuchteten Schacht hinab und kommt mit dem nächsten wieder
