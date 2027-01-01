@@ -144,7 +144,7 @@ def modell():
     # ---- Turmplätze: Panzerring aus dem Bild, darin flach der Sockel
     for k, (x, y, r) in enumerate(SOCKEL):
         ring, zd = (40.5 if r > 20 else 19.5), fo(x, y)
-        trommel(f'turmring{k}', x, y, zd, [(ring, -5), (ring, 1.0), (ring * 0.985, 1.6), (ring * 0.83, 1.6), (ring * 0.82, 0), (1, 0)], seiten=48, voll=True, fase=0.4)
+        trommel(f'turmring{k}', x, y, zd, [(ring, -5), (ring, 1.0), (ring * 0.985, 1.6), (ring * 0.83, 1.6), (ring * 0.82, 0.3), (1, 0.3)], seiten=48, voll=True, fase=0.4)
         for i in range(12):
             a = 2 * np.pi * i / 12
             kaesten(f'ringblock{k}_{i}', [klotz(x + ring * 0.91 * np.sin(a), y - ring * 0.91 * np.cos(a), zd + 0.6, zd + 2.7, ring * 0.05, ring * 0.05)], art=HELL if i % 3 == 0 else DUNKEL, fase=0.2)

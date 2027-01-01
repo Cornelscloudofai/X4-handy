@@ -291,7 +291,7 @@ def modell():
     for k, y in enumerate(np.arange(640, 4460, 74.0)):
         x = fuss(y)
         x1 = M - DECK(y)
-        balken(f'spant{k}', (x1 + 14, y + 6, -9), (x - 3, y, -7), 15, 17, art=DUNKEL)
+        balken(f'spant{k}', (x1 + 14, y + 6, -9.3), (x - 3, y, -7.3), 15, 17, art=DUNKEL)
         spiess(f'rippe{k}', [(x + DX - 7, y - 30, -18, 3, 4), (x + DX - 4, y, -28, 14, 18), (x1 + DX + 22, y + 26, -62, 16, 24)], proj=False, art=ROT if k % 3 == 0 else DUNKEL)
         if k % 2 == 0:
             kaesten(f'spantlicht{k}', [klotz(x + (x1 - x) * 0.5, y - 5, -2, 1.5, 4, 1.4)], art=1.9)

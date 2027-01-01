@@ -157,6 +157,7 @@ wie das echte Dock, bleibt alles an seinem Platz. Oben und unten muss das Bild w
 0bl. **Je größer das Schiff, desto weniger darf das Bild allein die Farbe bestimmen.** Am Raptor ist ein Bildpunkt 64 cm groß; jede gemalte Leuchte und jeder Rostfleck wurde an den Seitenflächen zu einem goldgelben Klecks. Große Schiffe mischen die
 0bm. **Eine Prüfregel kann die Form verderben.** Die Schussbahnprüfung verlangte waagerechte Schüsse über alle vorderen Türme hinweg; daraus wurden hohe Sockel, die dem Nutzer nicht gefielen. Erst fragen, ob die Regel
    stimmt (ein Turm kann das Rohr heben und schwenken), dann das Modell danach bauen. Und: Türme rechtwinklig zur Panzerung setzen, nicht waagerecht – dann brauchen sie keinen Sockel.
+0bn. **Anbauten müssen aus dem Rumpf wachsen.** Kasten, Pfosten und Dachplatte wirken klobig, auch wenn jedes Maß stimmt. Erst die Fläche formen (lange Ausläufe, am Ende im Rumpf versenkt), dann Platten darauflegen, die ihrer Rundung folgen.
 Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile (114 Türme) brauchen eine leichte Fassung, sonst rechnet das Telefon 3,4 Millionen Dreiecke statt 300.000.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
@@ -179,7 +180,7 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
 
 ## 2027-01-01 – 3D-Entwürfe: flache Turmsockel, Türme am Bauch und an der Bordwand, Waran mit Cockpit
 **Was:** Drei Entwürfe, noch nicht im Spiel und nicht auf der Drehseite. Waran: langes Cockpit im Mittelrücken statt Kommandoturm, acht kleine statt vier kleine Türme (vier davon am Bauch), zwei schwere.
-Klapperschlange: die vier schweren Türme sitzen um 90 Grad gekippt in Nischen unter den Schulterplatten, vier der zwölf kleinen Türme am Bauch. Raptor: hohe Turmblöcke durch flache Platten ersetzt,
+Klapperschlange: die vier schweren Türme sitzen um 90 Grad gekippt bündig in der Bordwand, die dort wie ein Muskel anschwillt, vier der zwölf kleinen Türme am Bauch. Raptor: hohe Turmblöcke durch flache Platten ersetzt,
 36 kleine und 4 schwere Türme an den Bauch verlegt, auf den frei gewordenen Flächen des Landedecks Stellplätze mit Aufzug.
 **Warum:** Dem Nutzer ragten die Sockel viel zu weit aus dem Rumpf. In 3D ist es außerdem sinnvoll, dass große Schiffe auch unten Türme haben. Der Waran soll schnittig und wendig wirken.
 **Weg:** Die alte Regel „jeder Turm schießt waagerecht über den vorderen hinweg“ war zu streng und hat die Treppen erst erzeugt. Jetzt darf ein Turm sein Rohr bis 15 Grad heben, und beim Raptor stehen die Reihen
@@ -187,7 +188,9 @@ versetzt. Erster Versuch: waagerechte Sockel mit Kragen auf dem schrägen Deck �
 rechtwinklig auf die Panzerung, wie in X4. Am Raptor standen die Bauchtürme zuerst vor den Tanks; sie sind nach außen gerückt.
 Der Nutzer mahnte an, keine Fehler zu machen. Darauf entstand `turmprobe.py`, das jeden Turm mit echter Rohrlänge herumschwenkt. Gefunden und behoben: Stützen der Nischen und ein Erker im Weg des Rohrs,
 ein kleiner Turm zu dicht an der Schulterplatte, eine Kuppel vor den Bauchtürmen des Raptors, gemalte Ringe früherer Turmplätze (jetzt Panzerdeckel), eine leere, dunkle Brücke im Waran (jetzt mit Pulten und Besatzung).
-Übrig ist ein gewollter toter Winkel: Der vordere Seitenturm der Klapperschlange kann nicht durch das Dach über sich schießen.
+Die Seitentürme der Klapperschlange standen zuerst in Kästen unter tischartigen Schulterplatten; der Nutzer fand das klobig. Zweiter Anlauf: `Wulst` formt die Flanke als lange, weich auslaufende Schwellung, `schmiege` legt
+gebogene Schuppen darauf, die pfeilförmig auf den Turm zulaufen und eine Rinne für das Rohr lassen; die Schulterplatte zieht sich als Braue darüber. Der Turm wirkt so wie das Auge der Schlange. Der hintere Turm steht nur noch 22 statt 39 Bildpunkte
+weiter außen als der vordere. Übrig ist ein gewollter toter Winkel: Der vordere Seitenturm kann nicht durch die Braue über sich schießen. `doppelflaechen.py` findet Flächen, die aufeinanderliegen und flimmern würden.
 Turmzahlen: Waran +4 kleine (Wunsch des Nutzers, keine Sonderregel für einzelne Schiffe), Klapperschlange und Raptor unverändert.
 **Offen:** Freigabe der Entwürfe; danach fertig rechnen, Drehseite, 2D-Bilder und Turmplätze im Spiel, Ausgleich des Warans messen. Bauchtürme im 2D-Bild: Vorschlag verbergen, Schüsse kommen unter dem Rumpf hervor.
 **Gelernt:** Erkenntnis 0bm.

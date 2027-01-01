@@ -321,6 +321,73 @@ def auflage(x, y, r, unten=False, ohne=()):
     return float(k[0]), float(k[1]), float(k[2]), float(((p[:, 3] - p[:, :3] @ k) * v).max())
 
 
+def schmiege(name, poly, abb, hoch, dicke, raster=(6, 6), art=ROT, fase=0.9, **kw):
+    """Gebogene Panzerplatte: Umriss in einer gedachten Ebene (u, v), abb(u, v) liefert dazu Punkt und Richtung nach außen. Die Platte folgt der Fläche darunter.
+    hoch: Zahl oder Funktion (u, v), so weit liegt die Oberseite über der Fläche."""
+    bm = bau.bmesh.new()
+    bm.faces.new([bm.verts.new((u, v, 0)) for u, v in poly])
+    for a in (0, 1):
+        lo, hi = min(p[a] for p in poly), max(p[a] for p in poly)
+        for k in np.arange(lo + raster[a] / 2, hi, raster[a]):
+            bau.bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(k, 0, 0) if a == 0 else (0, k, 0), plane_no=(1, 0, 0) if a == 0 else (0, 1, 0))
+    bm.verts.index_update()
+    oben, unten = [], []
+    for q in bm.verts:
+        p, n = (np.array(w, float) for w in abb(q.co.x, q.co.y))
+        h = hoch(q.co.x, q.co.y) if callable(hoch) else hoch
+        oben.append(tuple(p + n * h))
+        unten.append(tuple(p + n * (h - dicke)))
+    m = len(oben)
+    f = [[q.index for q in g.verts] for g in bm.faces]
+    seiten = [(e.verts[0].index, e.verts[1].index) for e in bm.edges if len(e.link_faces) == 1]
+    bm.free()
+    bau._objekt(name, oben + unten, f + [[i + m for i in reversed(g)] for g in f] + [[a, b, b + m, a + m] for a, b in seiten], art, fase, kw.pop('spiegeln', True), **{'duenn': True, 'glatt': True, **kw})
+
+
+class Wulst:
+    """Bordwand, die wie ein Muskel aus dem Rumpf anschwillt. Auf ihrem höchsten Punkt sitzt ein gekippter Turm bündig in der Panzerung.
+    x: Wand unter dem Turm, flach: so weit bleibt sie dort eben, vorn/hinten: Länge der Ausläufe, innen: x der Innenkante, halb: Höhe über und unter der Turmachse,
+    ende: (x, Höhe der Mitte, halbe Höhe), in die sie ausläuft – das liegt im Rumpf, damit sie ohne Kante verschwindet."""
+
+    def __init__(s, x, y, z, flach, vorn, hinten, innen=450, halb=(34, 36), ende=(426, 6, 20)):
+        s.x, s.y, s.z, s.flach, s.vorn, s.hinten, s.innen, s.halb, s.ende = x, y, z, flach, vorn, hinten, innen, halb, ende
+
+    def quer(s, y):
+        """Querschnitt bei y: Wand-x, Mitte z, halbe Höhe oben und unten."""
+        d = y - s.y
+        w = np.clip((abs(d) - s.flach) / (s.vorn if d < 0 else s.hinten), 0, 1)
+        e = 0.5 * (1 + np.cos(np.pi * w))
+        return s.ende[0] + (s.x - s.ende[0]) * e, s.ende[1] + (s.z - s.ende[1]) * e, *(s.ende[2] + (h - s.ende[2]) * e for h in s.halb)
+
+    def punkt(s, y, v):
+        """Punkt der Außenfläche; v von -1 (Unterkante) über 0 (Turmachse) bis 1 (Oberkante)."""
+        x, z, ho, hu = s.quer(y)
+        q = np.sin(np.pi / 2 * np.clip(v, -1, 1))
+        return np.array([s.innen - (s.innen - x) * max(1 - q ** 4, 0) ** 0.25, y, z + (ho if v > 0 else hu) * q])
+
+    def abb(s, y, v):
+        v = np.clip(v, -0.97, 0.97)
+        n = np.cross(s.punkt(y, v + 0.02) - s.punkt(y, v - 0.02), s.punkt(y + 1, v) - s.punkt(y - 1, v))
+        n /= np.linalg.norm(n)
+        return s.punkt(y, v), n if n[0] < 0 or abs(n[0]) < 0.2 and n[2] * v > 0 else -n
+
+    def wand(s, y, z):
+        """x der Außenfläche in der Höhe z (oder unendlich, wo keine ist)."""
+        x, zc, ho, hu = s.quer(y)
+        q = (z - zc) / (ho if z > zc else hu)
+        return s.innen - (s.innen - x) * (1 - q ** 4) ** 0.25 if abs(q) < 1 and abs(y - s.y) < s.flach + (s.vorn if y < s.y else s.hinten) else 1e4
+
+    def oben(s, x, y, braue=0.0):
+        """Höhe der Oberseite bei (x, y); braue: außerhalb der Wand nicht tiefer als dieser Anteil der halben Höhe."""
+        xw, zc, ho, _ = s.quer(y)
+        q = np.clip((s.innen - x) / (s.innen - xw), 0, 1)
+        return zc + ho * max((1 - q ** 4) ** 0.25, braue)
+
+    def bauen(s, name, **kw):
+        ys = np.concatenate([np.linspace(s.y - s.flach - s.vorn, s.y - s.flach, 12), np.linspace(s.y + s.flach, s.y + s.flach + s.hinten, 12)])
+        schlauch(name, [[(s.innen, y, s.punkt(y, -1)[2])] + [tuple(s.punkt(y, v)) for v in np.linspace(-0.99, 0.99, 27)] + [(s.innen, y, s.punkt(y, 1)[2])] for y in ys], **{'art': DUNKEL, 'proj': False, 'fase': 0, 'glatt': True, **kw})
+
+
 def merke_turm(n, x, y, z, r, grad=0):
     """Turmplatz und gedachte Mündung für schussbahn.py und die Drehseite eintragen."""
     g = np.radians(grad)
@@ -346,7 +413,7 @@ def flachsockel(x, y, r, unten=False, hoch=0.10, kragen=1.5, ohne=(), bauen=None
     g, d = np.radians(grad), min(rest, r * 0.45) + r * hoch
     x, z = x - d * np.sin(g), h + d * np.cos(g)
     with bau.kippen(x, z, grad):
-        trommel(f'kragen{x:.0f}_{y:.0f}' + ('u' if unten else ''), x, y, z, [(r * kragen, -d - r * 0.6), (r * kragen, -r * 0.22), (r * (kragen - 0.14), -r * 0.10), (r * 1.24, -r * 0.10), (r * 1.22, -r * 0.5)], seiten=40, **{'art': DUNKEL, 'proj': False, **kw})
+        trommel(f'kragen{x:.0f}_{y:.0f}' + ('u' if unten else ''), x, y, z, [(r * kragen, -d - r * 0.55), (r * kragen, -r * 0.22), (r * (kragen - 0.14), -r * 0.10), (r * 1.24, -r * 0.10), (r * 1.22, -r * 0.5)], seiten=40, **{'art': DUNKEL, 'proj': False, **kw})
     (bauen or turmsockel)(x, y, z, r, tief=d + r * 0.6, grad=grad)
     return z
 
