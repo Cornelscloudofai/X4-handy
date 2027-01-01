@@ -141,6 +141,7 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 Teile, die schweben, findet ein Programm zuverlässiger als das Auge: nach jedem neuen Schiff `schwebt.py`.
 Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt bauen, dann passen sie auf jedes Schiff.
 0bc. **Was im Bild von oben stimmt, kann als Körper falsch sein.** Verdeckte Kanonen, halbe Raketen und durchgemalte Ringe sieht man erst von vorn, von der Seite und von unten. Was sich messen lässt
+0bd. **Ein Schiffsbild hat Anhänger im Programm.** Wer Kanonen oder Sockel im Bild versetzt, muss `gunPos`, `turrets` und `turretD` in `loadout.ts` und `slots`, `tur`, `turD` in `duelShip.ts` mitziehen. Umrechnung: (Bildpunkt − 512) / 1024 × Größe. Zur Kontrolle die Türme mit diesen Werten auf das Bild setzen; im Kampfbild verdeckt sie der Steuerkreis.
 (freie Schussbahn, Abstand zum Landeplatz), prüft ein Programm, nicht das Auge. Vor dem Bauen fragen, was die Waffe ist und wie sie arbeitet, nicht nur, was das Bild zeigt.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
@@ -160,6 +161,22 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-01 – 2D-Bilder von Balaur, Dragon und Cobra an die 3D-Modelle angepasst
+
+**Was:** Die Schiffsbilder im Spiel zeigen jetzt dieselben Änderungen wie die 3D-Modelle.
+
+- **Balaur:** Die vorderen Flügelspitzen biegen sich nach außen, die äußeren Kanonen haben freie Bahn. In der Lücke sitzt eine Panzerplatte.
+- **Dragon:** Das hintere Kanonenpaar sitzt weiter außen an Streben. Die Turmsockel sind kleiner.
+- **Cobra:** Der Landeplatz ist rund ein Sechstel breiter und länger. Alle vier Sockel sind kleiner, die hinteren sitzen weiter außen auf eigenen Platten.
+- **Wolf:** unverändert. Von oben waren seine Flügelraketen schon richtig, falsch waren sie nur am 3D-Modell.
+- **Neutron-Turm:** Auch das gedeckte Turmbild zeigt jetzt ein rundes Rohrbündel. Am 3D-Turm stimmt die Bemalung der rechten Rohre.
+
+**Im Spiel nachgezogen:** Türme von Dragon und Cobra sind 20 % kleiner, Türme und Schüsse sitzen an den neuen Stellen, im Wellenkampf und im „Schweren Gefecht“.
+
+**Weg:** `scripts/modelle/schiffe_bild.py` baut die vorhandene Malerei um, es kommt nichts Gerendertes hinein. Verworfen: den Landeplatz an wenigen Stellen stark strecken (die Warnstreifen verwischten); jetzt wird ein ruhiger Streifen hin und her wiederholt. Verworfen: nur das Rohr der Dragon versetzen (es hing neben einer leeren Kralle); jetzt wandert die ganze Halterung mit und läuft nach hinten aus.
+
+**Gelernt:** Erkenntnis 0bd.
 
 ## 2027-01-01 – 3D-Schiffe: freie Schussbahnen, kleinere Türme, größerer Landeplatz
 **Was:** Balaur, Dragon, Cobra und Wolf sind nach den Hinweisen des Nutzers überarbeitet und neu gerechnet.

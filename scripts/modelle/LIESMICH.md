@@ -20,6 +20,7 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Leuchten dazu | `python scripts/modelle/nachglanz.py <bilder>` (bei rot und orange lackierten Schiffen `GLANZ=0.35` davor) |
 | Platten im Bild finden | `python scripts/modelle/platten.py <bild.png> platten/<schiff>.json <übersicht.png> links` (bei ungleichen Hälften `beide`) |
 | Alle Schiffe im echten Größenverhältnis | `python scripts/modelle/staffel.py <ordner mit glb> <himmel.exr> <ziel.png> 1920 40 jaeger` (oder `verband`: Dragon und Cobra mit Türmen und Geleit) |
+| 2D-Bild im Spiel nach dem 3D-Modell umbauen | `python scripts/modelle/schiffe_bild.py <balaur\|dragon\|cobra> grafik-vorrat/modelle/vorlagen/<schiff>-original.webp <ziel.png>`, dann `node scripts/import-sprite.mjs <ziel.png> split-<schiff>-ki`; Turmbild: `neutron_bild.py` |
 | Turm als 3D-Datei | `python scripts/modelle/backen.py turm_puls <vorlage> <turm-puls.glb> 2048` |
 | Schwebende Teile finden | `python scripts/modelle/schwebt.py dragon cobra` (rund 3 s je Schiff; beim Bauen werden lose Teile bis 12 Bildpunkte Abstand von selbst angedrückt) |
 | Freie Schussbahn prüfen | `python scripts/modelle/schussbahn.py dragon balaur` (schickt Strahlen aus jeder Mündung und jedem Turm genau nach vorn und nennt das Teil, das im Weg ist; wenige Sekunden je Schiff) |

@@ -3,10 +3,12 @@
 Nullhöhe ist die Oberkante des Sockels. Gruppe 0 steckt fest im Sockel, 1 dreht sich, 2 hebt sich mit den Rohren um ZAPFEN,
 3 ist das Rohrbündel und dreht sich beim Feuern um LAUFACHSE. Das Bild zeigt die sechs Rohre in zwei Reihen, gebaut sind sie wie bei einer echten Gatling im Kreis.
 """
+import os
 from teile import *  # noqa: F403
 
 ACHSE, ZAPFEN, RADIUS = (512, 590, 0), (512, 610, 112), 338
 LAUFACHSE = (512, 300, 124)
+WINKEL = np.radians(float(os.environ.get('LAUFWINKEL', 0)))  # Stellung des Rohrbündels; 30 zeigt von oben vier Rohre nebeneinander (fürs 2D-Bild)
 
 
 def modell():
@@ -44,15 +46,15 @@ def modell():
     s = lambda y: (Y0 - y) / (Y0 - Y1)
     drehteil('mittelwelle', (M, Y0, Z), (M, Y1, Z), [(0, 20), (s(420), 20), (s(418), 15), (s(150), 15), (s(148), 22), (s(128), 22), (s(118), 10), (s(117), 1)], seiten=20, proj=False, spiegeln=False)
     for k in range(6):
-        q = np.pi / 2 + k * np.pi / 3
+        q = np.pi / 2 + WINKEL + k * np.pi / 3
         x, z = M + R * np.cos(q), Z + R * np.sin(q)
         drehteil(f'lauf{k}', (x, Y0, z), (x, Y1, z), [(0, 18), (s(400), 18), (s(398), 20.5), (s(226), 20.5), (s(224), 18), (s(196), 18), (s(194), 21.5), (s(122), 21.5), (s(118), 18.5), (s(92), 18.5), (1, 16.5), (1, 11.5), (s(116), 11.5), (s(116), 1)],
-                 seiten=24, rund=(x, z), leihe=(M - x, 118), spiegeln=False)
+                 seiten=24, rund=(x, z), leihe=(abs(x - M), 118), spiegeln=False)
         drehteil(f'glut{k}', (x, 112, z), (x, 106, z), [(0, 11.5), (1, 11.5)], seiten=16, art=1.8, proj=False, spiegeln=False)
     for n, y, dick in (('v', 150, 22), ('m', 296, 18), ('h', 420, 16)):  # Haltescheiben, jede umfasst alle Rohre
         drehteil('scheibe' + n, (M, y + dick / 2, Z), (M, y - dick / 2, Z), [(0, 62), (0.14, 67), (0.86, 67), (1, 62)], seiten=40, art=ROT if n == 'v' else DUNKEL, proj=False, spiegeln=False)
         for k in range(6):
-            q = np.pi / 2 + k * np.pi / 3
+            q = np.pi / 2 + WINKEL + k * np.pi / 3
             x, z = M + R * np.cos(q), Z + R * np.sin(q)
             drehteil(f'schelle{n}{k}', (x, y + dick / 2, z), (x, y - dick / 2, z), [(0, 23), (0.12, 25.5), (0.88, 25.5), (1, 23)], seiten=22, proj=False, spiegeln=False)
             if n == 'v':  # Glutmarke auf jeder zweiten Schelle: daran sieht man das Drehen

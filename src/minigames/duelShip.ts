@@ -81,15 +81,15 @@ export const DUEL_SHIPS: Record<DuelShipId, DuelShipDef> = {
   dragon: {
     id: 'dragon', name: 'Dragon', role: 'Korvette', text: 'Drei Waffenpaare für jede Lage, zwei Türme, Raketen und Torpedos', art: 'split-dragon',
     body: { size: sizeOf(X4_LENGTH.dragon, 0.429), hl: 0.429, hw: 0.17, mass: 1, accel: 120, vmax: 135, turn: 1.45, shMax: 150, hull: 700, sysHp: 130, at: { bug: [0.5, 0.2], turmL: [0.4, 0.5], turmR: [0.6, 0.5], antrieb: [0.5, 0.82], schild: [0.5, 0.52] } },
-    slots: [{ name: 'Bugpaar außen', us: [-0.181, 0.181], v: 0.394 }, { name: 'Bugpaar Mitte', us: [-0.154, 0.154], v: 0.266 }, { name: 'Bugpaar innen', us: [-0.111, 0.111], v: 0.138 }],
-    tur: [{ u: -0.074, v: 0.055, g: 0 }, { u: 0.074, v: 0.055, g: 1 }], groups: ['Turm Backbord', 'Turm Steuerbord'], turD: 0.075,
+    slots: [{ name: 'Bugpaar außen', us: [-0.196, 0.196], v: 0.394 }, { name: 'Bugpaar Mitte', us: [-0.154, 0.154], v: 0.266 }, { name: 'Bugpaar innen', us: [-0.111, 0.111], v: 0.138 }],
+    tur: [{ u: -0.072, v: 0.056, g: 0 }, { u: 0.072, v: 0.056, g: 1 }], groups: ['Turm Backbord', 'Turm Steuerbord'], turD: 0.06,
     missiles: true, torps: 5, special: 'torpedo', dmg: 1, tdmg: 1, charge: 1, reload: 1, dodge: { v: 250, cd: 5.5 }, board: true, fx: 1, pace: 0, sight: 0.5, kits: 5,
   },
   cobra: {
     id: 'cobra', name: 'Cobra', role: 'Fregatte', text: 'Vier Türme und der stärkste Schild ihrer Klasse. Keine Raketen, die Türme machen die Arbeit', art: 'split-cobra',
     body: { size: sizeOf(X4_LENGTH.cobra, 0.438), hl: 0.438, hw: 0.2, mass: 1.1, accel: 104, vmax: 120, turn: 1.15, shMax: 195, hull: 860, sysHp: 170, at: { bug: [0.5, 0.25], turmL: [0.42, 0.6], turmR: [0.58, 0.6], antrieb: [0.5, 0.86], schild: [0.5, 0.62] } },
     slots: [{ name: 'Rohr Backbord', us: [-0.038], v: 0.15 }, { name: 'Bugkanone', us: [0], v: 0.047 }, { name: 'Rohr Steuerbord', us: [0.038], v: 0.15 }],
-    tur: [{ u: -0.075, v: -0.004, g: 0 }, { u: 0.075, v: -0.004, g: 0 }, { u: -0.08, v: 0.203, g: 1 }, { u: 0.08, v: 0.203, g: 1 }], groups: ['Bugtürme', 'Hecktürme'], turD: 0.066,
+    tur: [{ u: -0.077, v: -0.002, g: 0 }, { u: 0.077, v: -0.002, g: 0 }, { u: -0.115, v: 0.211, g: 1 }, { u: 0.115, v: 0.211, g: 1 }], groups: ['Bugtürme', 'Hecktürme'], turD: 0.054,
     missiles: false, torps: 0, special: 'feuerleitung', dmg: 0.8, tdmg: 1.15, charge: 1, reload: 1, dodge: { v: 215, cd: 6.5 }, board: true, fx: 0.95, pace: 0, sight: 0.6, kits: 6,
   },
   sturmfregatte: {

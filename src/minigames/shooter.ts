@@ -2070,7 +2070,7 @@ export class ShooterGame implements MiniGame {
     }
     if (cfg.mission === 'ueberleben') this.controls = this.controls.map((c) => c.replace('Gegner kommen von weit her – fang sie ab, bevor sie den Frachter erreichen', 'Gegner kommen aus allen Richtungen – in Bewegung bleiben, nicht einkreisen lassen'));
     this.ship = SHIPS[lo.ship];
-    this.fk = Math.max(1, (SHIPS.cobra.size * (SHIPS.cobra.turretD ?? 0.1)) / F_GAT.size);
+    this.fk = Math.max(1, (SHIPS.cobra.size * 0.1) / F_GAT.size);
     this.controls = [...this.controls, 'Großkampfschiffe: Generatoren zerstören, dann ist der Rumpf offen; unter einem Drittel Hülle liegt der Reaktor frei (doppelter Schaden). Brücke, Triebwerke und Hangar lassen sich einzeln ausschalten. Auf dem Schiffsriss (links oben, quer oben in der Mitte) ein System antippen: Türme, Raketen und Staffel nehmen es zuerst'];
     if (this.ship.guns.length > 1) this.controls = [...this.controls, 'Feuer-Taste rechts über der Spezialtaste (am PC: F): Bordkanonen gebündelt (alle Rohre zugleich) oder versetzt (Rohr für Rohr im gleichmäßigen Takt) – je Waffe gemerkt'];
     this.controls = [...this.controls, 'Auge-Taste neben dem Zoom: freie Sicht (ziehen verschiebt, zwei Finger zoomen, Schiff antippen = folgen), nochmal: Beobachter, der dem Gefecht folgt. Radar antippen: taktische Karte in Zeitlupe – dort einen Gegner antippen, und die Staffel greift ihn an'];

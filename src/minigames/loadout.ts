@@ -287,14 +287,14 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     agility: { yaw: 0.3, spool: 0.25 },
     name: 'Dragon', role: 'Korvette', desc: 'Furchteinflößende Korvette: sechs M-Waffenplätze, ein M-Raketenwerfer, zwei Türme, nur ein Schild. Torpedo: langsamer, schwerer Schuss mit großem Flächenschaden.',
     x4: { hull: 21000, engines: 1, shields: 1, weapons: 6, launchers: 1, turrets: 2, missiles: 12, v: 478, dragYaw: 11.298 },
-    gunWidth: 28, gunPos: [-14.5, -12.3, -8.9, 8.9, 12.3, 14.5], turrets: [[-5.9, 4.4], [5.9, 4.4]], turretGroup: [0, 1], groups: [{ name: 'Turm links', kind: 'M' }, { name: 'Turm rechts', kind: 'M' }], r: 20, size: 80, special: 'torpedo', sprite: 'split-dragon', fallback: 'split-jaeger-s',
+    gunWidth: 28, gunPos: [-15.7, -12.3, -8.9, 8.9, 12.3, 15.7], turretD: 0.08, turrets: [[-5.8, 4.5], [5.8, 4.5]], turretGroup: [0, 1], groups: [{ name: 'Turm links', kind: 'M' }, { name: 'Turm rechts', kind: 'M' }], r: 20, size: 80, special: 'torpedo', sprite: 'split-dragon', fallback: 'split-jaeger-s',
   }),
   cobra: ship('M', {
     agility: { yaw: 0.42, spool: 0.36 },
     chainK: { rate: 0.85 },
     name: 'Cobra', role: 'Fregatte', desc: 'Fregatte: drei M-Waffenplätze, vier Türme, zwei Schilde, drei Triebwerke, Andockplatz – keine Raketenwerfer. Feuerleitung: acht Sekunden lang nehmen alle Türme dein erfasstes Ziel – weiter, schneller schwenkend und ohne Streuung – und markieren es (es nimmt von allem 20 % mehr Schaden). Fällt es, geht die Feuerleitung auf das nächste Ziel derselben Art über; die Raketenabwehr ruht so lange.',
     x4: { hull: 33000, engines: 3, shields: 2, weapons: 3, launchers: 0, turrets: 4, missiles: 0, v: 518, dragYaw: 11 },
-    gunWidth: 16, gunPos: [-3.7, 0, 3.7], turrets: [[-7.2, -0.4], [7.2, -0.4], [-7.2, 18.5], [7.2, 18.5]],
+    gunWidth: 16, gunPos: [-3.7, 0, 3.7], turretD: 0.08, turrets: [[-7.1, -0.2], [7.1, -0.2], [-10.6, 19.4], [10.6, 19.4]], // hinten weiter außen: freie Schussbahn an den Bugtürmen vorbei
     // zwei Turmgruppen: je Gruppe eigene Turmart und eigener Befehlsknopf (z. B. Flak vorn, Gatling hinten)
     turretGroup: [0, 0, 1, 1], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'Hecktürme', kind: 'M' }], r: 24, size: 92, special: 'feuerleitung', sprite: 'split-cobra', fallback: 'split-jaeger-s',
   }),

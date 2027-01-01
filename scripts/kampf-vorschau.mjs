@@ -1,5 +1,5 @@
 // Vorschau des Kampfes für Screenshots an den Nutzer – immer mit der Zwei-Stick-Steuerung (die er meist nutzt).
-//   node scripts/kampf-vorschau.mjs <ausgabe.png> [--quer] [--ship dragon] [--weapon plasma] [--side pirates] [--secs 2] [--ohne-sticks] [--heg [abstand]] [--heg-typ j|k|f|z|c|alle] [--zoom 0.4] [--feuer] [--mission hive]
+//   node scripts/kampf-vorschau.mjs <ausgabe.png> [--quer] [--ship dragon] [--weapon plasma] [--turret puls] [--side pirates] [--secs 2] [--ohne-sticks] [--heg [abstand]] [--heg-typ j|k|f|z|c|alle] [--zoom 0.4] [--feuer] [--mission hive]
 //   --heg: Testgegner der neuen Fraktion (Hegemonie; --heg-typ: Korvette, Fregatte, Zerstörer oder Verband); das eigene
 //   Schiff steht im Abstand (Standard 700) vor dem Schiff (beim Verband vor dem Zerstörer)
 // Baut nicht selbst: vorher `npx vite build`.
@@ -15,11 +15,11 @@ const heg = process.argv.includes('--heg'), hegD = Number(arg('heg', 700)) || 70
 const ship = arg('ship', 'dragon'), weapon = arg('weapon', 'plasma'), side = arg('side', 'pirates'), secs = Number(arg('secs', 2));
 const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: quer ? { width: 844, height: 390 } : { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-await page.addInitScript(([s, w, heg, hegT]) => {
-  localStorage.setItem('x4-sektorbau-ausruestung', JSON.stringify({ ship: s, weapon: w, turret: 'puls', shield: 'leicht', missile: 'lenk' }));
+await page.addInitScript(([s, w, heg, hegT, tur]) => {
+  localStorage.setItem('x4-sektorbau-ausruestung', JSON.stringify({ ship: s, weapon: w, turret: tur, shield: 'leicht', missile: 'lenk' }));
   localStorage.setItem('x4-sektorbau-steuerung', 'zwei');
   if (heg) localStorage.setItem('x4-sektorbau-hegemonie-test', hegT);
-}, [ship, weapon, heg, hegT]);
+}, [ship, weapon, heg, hegT, arg('turret', 'puls')]);
 await page.goto(await distUrl());
 await page.waitForTimeout(700);
 await page.click('.start-card[data-kind="mining"]');
