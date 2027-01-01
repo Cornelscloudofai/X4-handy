@@ -12,8 +12,8 @@ export const WERTE = {
   /** im Spiegelbild selbst keine weitere Spiegelung */
   spiegelnd: { value: 0 },
 };
-/** Was mit der Drehscheibe in den Schacht hinabfährt, versinkt im Dunkeln (im Spiegelbild steht alles auf dem Kopf, dort nicht) */
-const SCHACHT = 'if (spiegelnd > 0.5 && vWelt.y < 0.0 && dot(vWelt.xz, vWelt.xz) < 370.0) outgoingLight *= smoothstep(-15.0, -1.0, vWelt.y);\n';
+/** Was mit der Drehscheibe in den Schacht hinabfährt, versinkt im Dunkeln (im Spiegelbild steht alles auf dem Kopf, dort nicht; unter -21 hängen die Greifer der Plattform im Freien) */
+const SCHACHT = 'if (spiegelnd > 0.5 && vWelt.y < 0.0 && vWelt.y > -21.0 && dot(vWelt.xz, vWelt.xz) < 370.0) outgoingLight *= smoothstep(-15.0, -1.0, vWelt.y);\n';
 
 const LICHT_AUS = ShaderChunk.lights_fragment_begin.replace(/#if \( NUM_(DIR|POINT|SPOT|RECT_AREA|HEMI)_LIGHTS > 0 \)[^\n]*/g, '#if 0').replace(/#if \( NUM_\w+_LIGHTS > 0 \) && defined\([^\n]*/g, '#if 0');
 
@@ -44,6 +44,9 @@ varying vec3 vWelt; uniform float faerben, dunkel, spiegelnd; uniform sampler2D 
         // Relief im eingerechneten Licht: Hauptrichtung schräg aus der Hallenmitte von oben
         vec3 zurMitte = normalize((viewMatrix * vec4(normalize(vec3(-vWelt.x * 0.8, 30.0 - vWelt.y, ${a.offen ? '-vWelt.z * 0.6' : '3.0'})), 0.0)).xyz);
         float gewicht = clamp(1.0 + 1.15 * (dot(normal, zurMitte) - dot(flach, zurMitte)), 0.25, 2.2);
+        ${a.offen ? `// Außenwand unter dem Ring: Widerschein der Dockstadt von unten und von der Ausfahrt, damit man Platten und Rippen erkennt
+        if (dot(vWelt.xz, vWelt.xz) > 372.0 || vWelt.y < -21.0) { vec3 na = inverseTransformDirection(flach, viewMatrix);
+          li += (1.0 - smoothstep(-3.5, 0.5, vWelt.y)) * (vec3(0.105, 0.115, 0.115) + vec3(0.11, 0.21, 0.25) * max(dot(na, vec3(0.34, 0.1, -0.935)), 0.0) + vec3(0.24, 0.15, 0.08) * max(-na.y, 0.0) + vec3(0.21, 0.15, 0.10) * max(dot(na, vec3(-0.3, 0.0, 0.954)), 0.0)); }` : ''}
         irradiance += li * PI * gewicht;
         // Spiegelung: Rundumbild auf die Hallenwände bezogen (Quader), im Dunkeln gedämpft
         vec3 blick = normalize(vWelt - cameraPosition), nw = inverseTransformDirection(normal, viewMatrix), r = reflect(blick, nw);

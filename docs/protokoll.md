@@ -186,7 +186,8 @@ Sockel und der neue kommt herauf. Dafür sind zwei Turmarten neu gebaut: Hetzer 
 daran sieht man, wie groß ein M-Schiff ist. Lastwagen auf dem Gitterarm, Funktionsprobe der Türme, Kamera am gerade getauschten Turm.
 **Verworfen:** Vierte Kralle (stand vor der Kamera). Schiff 14 m über dem Boden (wirkte wackelig, jetzt 12 m und kräftigere Klauen). Gerade Flugbahnen für den Verkehr im Dock (flogen durch das Schiff).
 **Fehler unterwegs:** Der neue Ort wurde schon gezeichnet, bevor sein Spiegelungsbild fertig war, das gab Fehler auf der Grafikkarte; bis dahin steht jetzt nur Dunst im Bild. Aufgefüllter Himmel über der Plattform zeigte Streifen mit
-harter Kante; das Rund ist jetzt bis ganz oben gerechnet.
+harter Kante; das Rund ist jetzt bis ganz oben gerechnet. Außenwand und Greifarme waren nach dem Einrechnen fast schwarz: Sie bekommen jetzt einen schwachen Widerschein der Dockstadt,
+und die Regel „im Aufzugsschacht wird es dunkel“ gilt nicht mehr für die Greifarme darunter.
 **Platz im Artifact:** Alle Bilder der 3D-Halle liegen jetzt im Zusatzspeicher, in voller Qualität. Dadurch ist in der Version wieder viel Platz.
 **Geprüft:** Typprüfung und Bau, Tests `loadouts` und `bild-auftraege`, Browserprüfungen `hangar` (Maßstab aller Schiffe) und `hangar3d` in drei Teilen (`TEIL=ansicht`, `TEIL=wechsel` und neu `TEIL=plattform`: Flug zur Dragon, Turm tauschen, zurück in die Jägerbucht).
 **Offen:** Tempo der Plattform auf dem Telefon des Nutzers. Danach das Dock für L- und XL-Schiffe.

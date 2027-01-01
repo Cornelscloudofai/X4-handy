@@ -920,6 +920,38 @@
   "581aceb32db74ef08f283cf3909a46f2ae74504590202c399bc8836bf4f8682a": {
    "id": "ea0ed04eddcf7a099516cca159748e99",
    "datei": "src/assets/hangar3d/turm-puls-licht.jpg"
+  },
+  "ae97a6f752e0c20a62d613d76e3c919f74e1a7e581fcb43a39f028e7e8a0d308": {
+   "id": "f512f6512e13f618c03e5a4f4cdacd6a",
+   "datei": "src/assets/hangar3d/cobra-boden.webp"
+  },
+  "2c4063962646ede20c4b321044ce3b625a0434affe3c9d73d510da4d414bed9c": {
+   "id": "1c71ff1fb4f0385308f6689b82eec772",
+   "datei": "src/assets/hangar3d/dock-links.webp"
+  },
+  "4bfbeab1aab3aa3277b11ca223753301a10a257b65ba26775242953a815214d9": {
+   "id": "9803cedbcb8aded20b4c778c76c647e8",
+   "datei": "src/assets/hangar3d/dock-mitte.webp"
+  },
+  "b5b2e1b407ac0c035518d35badd82167020ac4b6bb805b2653e860017f5b3f5c": {
+   "id": "3a73dad55cb480dd6112f5e435ac4655",
+   "datei": "src/assets/hangar3d/dock-rechts.webp"
+  },
+  "524e530ea34d8f018a5191ee3fecbfe5347905fb17f186a43fa88d240f3f07ae": {
+   "id": "b0ad85e8253a8fb46d5d0444780e2ed9",
+   "datei": "src/assets/hangar3d/dock-rund.webp"
+  },
+  "b92f8232d5105335ff6dc1001d9801b5188cd47a04d825c622b9f08a199e4710": {
+   "id": "9f6e287f7eeacb71795b003746a31a01",
+   "datei": "src/assets/hangar3d/dragon-boden.webp"
+  },
+  "f66c4cdca7f4ef3e38c5a00a8f10ba84412481c1fccdd6f3477ea2f5342fd172": {
+   "id": "e9db1d9da9a8785df561cb087622e6b3",
+   "datei": "src/assets/hangar3d/plattform-gross.webp"
+  },
+  "3ca634026bb41b239973e62156fe5406d642d3f324cee5ba44472fb86ca205c8": {
+   "id": "77d3f0caaa23cfbafc6359739be08055",
+   "datei": "src/assets/hangar3d/plattform-klein.webp"
   }
  }
 }
