@@ -28,8 +28,14 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |
 | Seite zum Drehen | `schau/`: `drei-quelle.js` mit Vite zu `drei.js` bündeln, `index.html`, `schau.js`, je Schiff `<schiff>.glb` und `klein-<schiff>.webp` danebenlegen; Schiffe stehen oben in `schau.js` |
+| Seite fertig zusammenstellen | `bash scripts/modelle/schau/packen.sh <zielordner>` (nimmt alles aus dem Projekt, ergibt genau die Seite, die online liegt) |
+| Seite im Browser prüfen | `node scripts/modelle/werkzeug/schau-pruefen.mjs <seitenordner> <ausgabe> dragon "Vorn,turm:neutron,feuer,bild:probe"` |
+| Mehrere Ansichten zugleich | `ARBEIT=<ordner> bash scripts/modelle/werkzeug/vorschau.sh dragon vorn,hinten seite,unten` (Übersicht nach `<ordner>/z-dragon.png`) |
 
 Fertige Dateien: `grafik-vorrat/modelle/<schiff>.glb`.
+
+**Ausgangsbilder:** `grafik-vorrat/modelle/ausgang/<name>.webp`, verlustfrei. Die Bemalung (`vorlage.py … ton`) immer daraus erzeugen, nicht aus den Bildern
+im Spiel: Balaur, Dragon und Cobra sind dort schon umgebaut, das 3D-Modell würde die Flügel sonst ein zweites Mal verbiegen. Mamba: `vorlagen/mamba-original.webp` über `mamba_bild.py`.
 
 ## Bausteine (`bau.py`, alle Maße in Bildpunkten)
 

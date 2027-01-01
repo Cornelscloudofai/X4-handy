@@ -162,6 +162,19 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
 
 ---
 
+## 2027-01-01 – Sicherung geprüft: Was liegt auf GitHub?
+
+**Was:** Frage des Nutzers vor dem nächsten Umbau. Der Code, alle Bilder, Klänge, Trailer, 3D-Modelle und die 60 ausgelagerten Dateien des Artifacts liegen auf GitHub.
+Nur im Arbeitsbereich lagen noch: die 13 Ausgangsbilder der 3D-Modelle, 17 Dateien der 3D-Seite (Vorschaubilder, `drei.js`) und drei Hilfsskripte. Sie liegen jetzt in
+`grafik-vorrat/modelle/ausgang/`, `scripts/modelle/schau/` und `scripts/modelle/werkzeug/`.
+
+**Geprüft:** `packen.sh` baut die 3D-Seite allein aus dem Projekt, alle 36 Dateien sind gleich wie online. Aus einem gesicherten Ausgangsbild entsteht dieselbe Bemalung.
+
+**Nicht auf GitHub, mit Absicht:** Zwischenstände der Filme und der Musik (aus den Skripten neu berechenbar) und die ersten, größer gerechneten Trailer-Dateien. Eine davon hat
+118 MB, GitHub nimmt je Datei höchstens 100 MB. Spielstände liegen nur auf dem Gerät des Nutzers.
+
+**Grenzen von GitHub:** 100 MB je Datei, 2 GB je Übertragung, 10 GB für das ganze Projekt. Belegt sind rund 1,3 GB, weil auch jede ältere Fassung erhalten bleibt.
+
 ## 2027-01-01 – 2D-Bilder von Balaur, Dragon und Cobra an die 3D-Modelle angepasst
 
 **Was:** Die Schiffsbilder im Spiel zeigen jetzt dieselben Änderungen wie die 3D-Modelle.
