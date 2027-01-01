@@ -28,17 +28,17 @@ const SCHIFFE = {
   waran: {
     name: 'Waran', art: 'Sturmfregatte', meter: '400 m', text: 'Zwei Bugrohre, zwei schwere und vier kleinere Turmsockel. Die Brücke sitzt im Kopf des Kommandoturms.', mb: 16.1, gross: true, riese: true, kanzel: [318, 100], blick: [-1.1, 0.5, -1.5], blau: true,
     gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [768, 540, 60], schub: true },
-    nah: { Türme: [[413, 445, 60], [-1.5, 1.1, -1.9]], Rohre: [[512, 90, 2], [-1.5, 0.6, -1.7]] },
+    nah: { Türme: { gross: [[413, 445, 68], [-1.3, 1.0, -1.9]], klein: [[429.7, 309.6, 46], [-0.9, 0.55, -1.0]] }, Rohre: [[512, 90, 2], [-1.5, 0.6, -1.7]] },
   },
   klapperschlange: {
     name: 'Klapperschlange', art: 'Zerstörer', meter: '906 m', text: 'Vier Hauptrohre im Bug, vier schwere und zwölf kleinere Turmsockel, unten ein offener Hangar. An drei Triebwerken sitzen die Rasselringe.', mb: 18.3, gross: true, riese: true, kanzel: [800, 140], blick: [-1.5, 0.6, -2.0],
     gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [830, 560, 60], schub: true },
-    nah: { Türme: [[450, 330, 55], [-1.2, 0.9, -1.6]], Hangar: [[512, 560, -60], [-1.6, -1.5, -1.9]], Rassel: [[600, 1060, 10], [1.7, 1.5, 1.9]] },
+    nah: { Türme: { gross: [[392, 300, 40], [-1.9, 0.75, -1.5]], klein: [[450, 330, 55], [-1.2, 0.9, -1.6]] }, Hangar: [[512, 560, -60], [-1.6, -1.5, -1.9]], Rassel: [[600, 1060, 10], [1.7, 1.5, 1.9]] },
   },
   raptor: {
     name: 'Raptor', art: 'Träger', meter: '3.191 m', text: '114 kleine und 8 schwere Turmsockel. An beiden Seiten klafft das Maul: Dort fliegen die Schiffe in fünf Hangars hinein.', mb: 50.3, gross: true, riese: true, teile: 3, fern: true, schuss: 3, heran: 0.8, hallen: [1706, 2210, 2508, 2828, 3141].map((y) => [318, y, 46]), kanzel: [3960, 285], blick: [-3.4, 1.3, -4.6],
     gast: { schiff: 'dragon', knopf: 'Dragon landet', ort: [512, 3475, 162], schub: false },
-    nah: { Maul: [[200, 2330, 30], [-6.5, 1.5, -3.2]], Hangar: [[330, 2470, 14], [-1.2, 0.25, 0.95]], Landeplatz: [[512, 3475, 140], [-3.2, 2.6, -3.0]], Bug: [[512, 330, 50], [-4.5, 3.0, -6.5]] },
+    nah: { Türme: { gross: [[388, 1160, 130], [-1.7, 0.9, -1.8]], klein: [[366, 2470, 206], [-1.6, 0.8, -1.5]] }, Maul: [[200, 2330, 30], [-6.5, 1.5, -3.2]], Hangar: [[330, 2470, 14], [-1.2, 0.25, 0.95]], Landeplatz: [[512, 3475, 140], [-3.2, 2.6, -3.0]], Bug: [[512, 330, 50], [-4.5, 3.0, -6.5]] },
   },
 };
 for (const [n, d] of Object.entries(GELESEN)) {
@@ -84,7 +84,7 @@ const ANSICHT = {
 };
 const nahe = (p, v) => { const n = schiff.punkt(...p); return { ort: n.map((w, i) => w + v[i] * schiff.k), nah: n }; };
 const HERAN = { Vorn: 0.74, Heck: 0.88, Bauch: 0.88, Oben: 1.02, Seite: 0.94 }; // schmale, lange Schiffe füllen das Bild erst aus der Nähe
-const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].ort.map((w) => w * HERAN[name] * (schiff.heran ?? 1)) } : ANSICHT[name]) ?? (schiff.nah?.[name] ? nahe(...schiff.nah[name]) : nahe([512, ...schiff.kanzel], schiff.blick ?? (schiff.gross ? [-0.8, 0.85, -1.15] : [-1.55, 2.25, -1.7])));
+const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].ort.map((w) => w * HERAN[name] * (schiff.heran ?? 1)) } : ANSICHT[name]) ?? (schiff.nah?.[name] ? nahe(...(schiff.nah[name].klein ? schiff.nah[name][paar === 0 ? 'klein' : 'gross'] : schiff.nah[name])) : nahe([512, ...schiff.kanzel], schiff.blick ?? (schiff.gross ? [-0.8, 0.85, -1.15] : [-1.55, 2.25, -1.7])));
 
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 r.setPixelRatio(Math.min(devicePixelRatio, 3));
@@ -326,7 +326,7 @@ const setzeAuf = async (nr, art, fall = true) => {
   gruppe.position.copy(ort(x, y, z));
   bau.add(gruppe);
   const dreh = innen.getObjectByName('dreh'), rohr = innen.getObjectByName('rohr') ?? dreh, buendel = innen.getObjectByName('lauf');
-  tuerme[nr] = { art, a, gruppe, dreh, rohr, buendel, schwung: 0, fein: (r0 / 29) * (s.schuss ?? 1), rohrOrt: rohr.position.clone(), hoch: gruppe.position.y, fall: fall && !ruhig ? 1 : 0, seite: Math.sign(x - 512), gier: 0, nick: 0, naechster: 0, offen: 0, lauf: 0, stoss: 0 };
+  tuerme[nr] = { art, a, gruppe, dreh, rohr, buendel, schwung: 0, fein: (r0 / 29) * (a.schwer ? 1 : s.schuss ?? 1), rohrOrt: rohr.position.clone(), hoch: gruppe.position.y, fall: fall && !ruhig ? 1 : 0, seite: Math.sign(x - 512), gier: 0, nick: 0, naechster: 0, offen: 0, lauf: 0, stoss: 0 };
 };
 const wahl = () => { // Knöpfe an den Zustand anpassen
   const nrn = schiff.sockel.map((s, i) => (paar < 0 || s[4] === paar ? i : -1)).filter((i) => i >= 0);

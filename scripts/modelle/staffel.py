@@ -114,13 +114,13 @@ if was == 'flotte':
     vor = -ort / np.linalg.norm(ort)
     rechts = np.cross(vor, (0, 0, 1)) / np.linalg.norm(np.cross(vor, (0, 0, 1)))
     hoch = np.cross(rechts, vor)
-    for n, u, v, q in (('raptor', -0.5, 3.6, 2), ('klapperschlange', 4.5, -8.6, -4), ('waran', 13.8, -7.0, 6), ('cobra', 18.2, -7.6, -5), ('dragon', 20.9, -6.4, 7),
-                       ('mamba', 17.2, -10.0, 9), ('jaguar', 18.3, -10.5, -8), ('asp', 19.4, -10.0, 6), ('balaur', 20.4, -10.6, -6), ('chimera', 21.4, -9.9, 8), ('wolf', 22.4, -10.5, -9)):
+    for n, u, v, q in (('raptor', -14.0, 1.9, 2), ('klapperschlange', -7.6, -7.9, -4), ('waran', 4.6, -6.6, 6), ('cobra', 10.6, -7.0, -5), ('dragon', 14.4, -5.8, 7),
+                       ('mamba', 16.2, -7.6, 9), ('jaguar', 17.2, -8.2, -8), ('asp', 18.1, -7.3, 6), ('balaur', 19.1, -7.9, -6), ('chimera', 20.0, -7.0, 8), ('wolf', 21.1, -7.6, -9)):
         ob = schiff(n, tuple(rechts * u + hoch * v), q)
         if n in GELESEN:
             bestuecken(ob, n, *dict(raptor=(('puls', 'flak', 'plasma', 'neutron', 'puls', 'flak'), ('l_plasma', 'l_neutron', 'l_tau', 'l_boson')), klapperschlange=(('puls', 'flak', 'neutron'), ('l_plasma', 'l_neutron')),
                                     waran=(('puls', 'flak'), ('l_schlaechter',)))[n])
-    blick = (tuple(ort), (0, 0, 0), 100, 2)
+    blick = (tuple(ort), (0, 0, 0), 110, 2)
 elif was == 'verband':
     d, c = schiff('dragon', (-15.5, 5, 0), 3), schiff('cobra', (17.5, -4, -5), -3)
     turm(d, 'plasma', 438.5, 572, 59, 21, 16)
