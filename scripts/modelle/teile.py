@@ -351,6 +351,21 @@ def flachsockel(x, y, r, unten=False, hoch=0.10, kragen=1.5, ohne=(), bauen=None
     return z
 
 
+def blinddeckel(x, y, r, ecken=8, art=ROT, **kw):
+    """Flacher Panzerdeckel mit Bolzen, liegt schräg auf dem Deck wie ein Sockel; verdeckt gemalte Luken, an denen kein Turm mehr sitzt."""
+    h, sx, _, rest = auflage(x, y, r)
+    grad = float(np.degrees(np.arctan(sx)))
+    g, d = np.radians(grad), min(rest, r * 0.3) + r * 0.06
+    x, z = x - d * np.sin(g), h + d * np.cos(g)
+    n = f'blinddeckel{x:.0f}_{y:.0f}'
+    with bau.kippen(x, z, grad):
+        trommel(n, x, y, z, [(r, -d - r * 0.5), (r, -r * 0.08), (r * 0.94, 0)], seiten=ecken, **{'art': art, 'proj': False, 'fase': r * 0.03, **kw})
+        trommel(n + 'm', x, y, z, [(r * 0.5, -0.5), (r * 0.5, r * 0.05), (r * 0.44, r * 0.09)], seiten=ecken, art=DUNKEL, proj=False)
+        for k in range(ecken):
+            q = 2 * np.pi * k / ecken
+            trommel(f'{n}b{k}', x + r * 0.76 * np.sin(q), y + r * 0.76 * np.cos(q), z, [(r * 0.06, -0.4), (r * 0.06, r * 0.05), (r * 0.04, r * 0.07)], seiten=6, proj=False)
+
+
 def _sockel(n, x, y, z, r, tief, **kw):
     trommel(n, x, y, z, [(r * 1.22, -tief), (r * 1.16, -7), (r * 1.02, -4), (r, -1), (r * 0.98, 0), (r * 0.70, 0), (r * 0.67, -1), (r * 0.67, -10), (0.5, -10)], seiten=40, fase=0.6, **kw)
     trommel(n + 'k', x, y, z - 10, [(r * 0.56, 0), (r * 0.56, 4), (r * 0.50, 4), (r * 0.50, 0.5)], seiten=32, proj=False, **kw)

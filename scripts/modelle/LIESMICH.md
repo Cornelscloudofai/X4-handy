@@ -16,14 +16,15 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 
 | Zweck | Befehl |
 |---|---|
-| Vorschau, 5–10 s je Ansicht | `python scripts/modelle/probe.py mamba <vorlage> <aus> vorn,hinten 900 20` (Ansichten: oben, vorn, seite, hinten, unten, front, nah, kanzel, kanone; große Schiffe: bruecke, sockel, deck, kiel, mit `BLICK=<y>` an eine andere Stelle geschoben) |
+| Vorschau, 5–10 s je Ansicht | `python scripts/modelle/probe.py mamba <vorlage> <aus> vorn,hinten 900 20` (Ansichten: oben, vorn, seite, hinten, unten, front, nah, kanzel, kanone; große Schiffe: bruecke, sockel, deck, kiel, mit `BLICK=<y>` an eine andere Stelle geschoben; mit `TUERME="plasma,l-plasma,20" GIER="0,90,0"` stehen Türme auf den Sockeln, `BAUCHLICHT=1.4` hellt die Unterseite auf) |
 | Leuchten dazu | `python scripts/modelle/nachglanz.py <bilder>` (bei rot und orange lackierten Schiffen `GLANZ=0.35` davor) |
 | Platten im Bild finden | `python scripts/modelle/platten.py <bild.png> platten/<schiff>.json <übersicht.png> links` (bei ungleichen Hälften `beide`) |
 | Alle Schiffe im echten Größenverhältnis | `python scripts/modelle/staffel.py <ordner mit glb> <himmel.exr> <ziel.png> 1920 40 jaeger` (oder `verband`: Dragon und Cobra mit Türmen und Geleit; `flotte`: vom Jäger bis zum Raptor alle Größen in einem Bild) |
 | 2D-Bild im Spiel nach dem 3D-Modell umbauen | `python scripts/modelle/schiffe_bild.py <balaur\|dragon\|cobra> grafik-vorrat/modelle/vorlagen/<schiff>-original.webp <ziel.png>`, dann `node scripts/import-sprite.mjs <ziel.png> split-<schiff>-ki`; Turmbild: `neutron_bild.py` |
 | Turm als 3D-Datei | `python scripts/modelle/backen.py turm_puls <vorlage> <turm-puls.glb> 2048` |
 | Schwebende Teile finden | `python scripts/modelle/schwebt.py dragon cobra` (rund 3 s je Schiff; beim Bauen werden lose Teile bis 12 Bildpunkte Abstand von selbst angedrückt) |
-| Freie Schussbahn prüfen | `python scripts/modelle/schussbahn.py dragon balaur` (schickt Strahlen aus jeder Mündung und jedem Turm genau nach vorn und nennt das Teil, das im Weg ist; wenige Sekunden je Schiff) |
+| Freie Schussbahn prüfen | `python scripts/modelle/schussbahn.py dragon balaur` (schickt Strahlen aus jeder Mündung nach vorn und nennt das Teil, das im Weg ist; Türme dürfen ihr Rohr dabei bis 15 Grad heben, die Ausgabe nennt den nötigen Winkel; Raptor rund 40 s, sonst wenige Sekunden) |
+| Schwenkbereich der Türme prüfen | `python scripts/modelle/werkzeug/turmprobe.py waran klapperschlange` (dreht jeden Turm mit den echten Rohrlängen einmal herum und nennt Teile und Nachbartürme, an denen das Rohr anstößt; 10 s je Schiff, Raptor 40 s) |
 | Vorlage für ein gemaltes Bild | `python scripts/modelle/werft.py mamba <vorlage> <ziel.png>` |
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |
@@ -67,7 +68,10 @@ im Spiel: Balaur, Dragon und Cobra sind dort schon umgebaut, das 3D-Modell würd
 - **Keine Aufbauten mit Fensterreihen** (Wunsch des Nutzers, 01.01.2027). Die Brücke sitzt in `kommandoturm`: ein gepanzerter Hals, darauf ein Kopf wie bei einer Schlange, die Brücke schaut durch einen schmalen Schlitz hinaus.
   `fenster` baut nur noch eine einzelne Zeile schmaler Sehschlitze.
 - `haut.GROSS = True`: Lackfarbe halb aus der Umgebung im Bild, halb aus der Grundfarbe des Schiffs. Sonst werden Seitenflächen fleckig, weil auf 64 cm je Bildpunkt jede gemalte Leuchte zum Fleck wird.
-- Türme stehen wie auf einer Treppe: jede Reihe etwas höher als die davor, damit alle über die vorderen hinwegschießen. `WEIT` in der Schiffsdatei sagt `schussbahn.py`, ab welcher Entfernung ein Hindernis nicht mehr zählt (Raptor: 320 m).
+- **Turmsockel sitzen flach in der Panzerung** (Wunsch des Nutzers, 01.01.2027; die erste Fassung mit hohen Sockeln wirkte zu stark aufgesetzt). `flachsockel(x, y, r)` misst die Schräge des Decks und setzt den Turm rechtwinklig darauf, nur der Drehkranz schaut heraus. Freie Bahn kommt vom angehobenen Rohr und von seitlich versetzten Reihen (Raptor: jede zweite Zeile rückt um 9,5 Punkte), nicht von der Höhe. `WEIT` in der Schiffsdatei sagt `schussbahn.py`, ab welcher Entfernung ein Hindernis nicht mehr zählt (Raptor: 320 m).
+- **Türme auch am Bauch und an der Bordwand:** `flachsockel(…, unten=True)` oder `turmsockel(…, grad=90)`. Der Kippwinkel (90 = linke Bordwand, 180 = Bauch) steht als fünfter Wert in `bau.PLAETZE` und `gelesen.js`. Alles im Block `with bau.kippen(x, z, grad):` wird mitgedreht.
+- Fällt ein Turm weg, den das Bild noch zeigt, kommt ein `blinddeckel` auf die gemalte Luke; Turmplatten mit eigenen Sockeln bekommen `proj=False`, sonst stehen gemalte Ringe neben den echten.
+- Nicht jedes Schiff braucht einen Turm als Brücke: Der Waran ist schnittig und hat ein langes Cockpit im Mittelrücken, Klapperschlange und Raptor haben den erhobenen Schlangenkopf.
 - `TAFELN = [1560, 3290]` teilt sehr lange Schiffe beim Rechnen in mehrere Dateien (`raptor-1.glb` bis `raptor-3.glb`), jede mit eigenen Bildern in voller Größe.
 - Der Raptor ist ein Träger: Zwischen Ober- und Unterkiefer klafft an jeder Seite das Maul (y 1566 bis 3290), darin liegen fünf beleuchtete Hangars je Seite (`HALLEN`).
 - Schwere Türme: `turm_l.py` mit gemeinsamem Unterbau, je Art ein kleines Modul (`turm_l_plasma.py` …). Das Raketensilo ist fest eingebaut und hat keinen Teil `rohr`.

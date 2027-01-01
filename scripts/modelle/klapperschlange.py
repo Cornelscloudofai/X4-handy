@@ -18,7 +18,7 @@ R = Rumpf([(96, 26, 15, 62, 0, 44, -24), (130, 34, 20, 82, -2, 58, -36), (187, 4
            (555, 62, 25, 120, -4, 82, -64), (600, 63, 25, 118, -4, 82, -64), (650, 64, 26, 126, -4, 88, -66), (720, 66, 27, 146, -4, 100, -68), (775, 68, 28, 156, -4, 110, -70), (830, 70, 28, 192, -4, 128, -72), (915, 70, 30, 222, -2, 146, -72), (1003, 68, 30, 224, 0, 146, -68),
            (1040, 64, 30, 210, 0, 136, -64), (1085, 56, 30, 186, 0, 120, -56), (1118, 46, 30, 160, 0, 100, -46)], (0.7, 0.66, 0.7, 0.62))
 MTURM = [(566, 307.5), (565, 390), (557.5, 582.5), (549.5, 696.5), (541.5, 795), (538.5, 923)]
-SOCKEL = [(x - DX, y, 6.8) for x, y in (MTURM[0], MTURM[1], MTURM[4], MTURM[5])]
+SOCKEL = [(459, 330, 6.8)] + [(x - DX, y, 6.8) for x, y in (MTURM[1], MTURM[4], MTURM[5])]  # der vordere rückt hinter die Schulterplatte hervor: freie Bahn zur Seite
 UNTEN = [(428, 404, 6.8), (424, 752, 6.8)]  # die Gruppe Mittschiffs: am Bauch vor und hinter dem Hangar
 LTURM = [(403, 252, 13, 14.5), (364, 448, 14, 14.5)]  # x der Wand, y, Höhe der Drehachse, Radius
 
@@ -45,7 +45,7 @@ def modell():
         x0 = max(p[0] for p in schraeg) - DX
         platte(f'schulter{n}', q(flach), lambda x, y: z + (x - x0) * 0.06, 0, dick, fase=1.2)
         platte(f'schulterfase{n}', q(schraeg), lambda x, y: z - 0.4 - max(x0 - x, 0) * abfall, 0, dick, fase=1.2)
-    schulter(0, [(502, 222), (555, 204), (558, 265), (546, 292), (534, 322), (533, 246), (497, 257)], [(502, 222), (497, 257), (485, 262), (487, 230)], 56, 0.5)
+    schulter(0, [(502, 222), (555, 204), (558, 262), (548, 276), (534, 282), (533, 246), (497, 257)], [(502, 222), (497, 257), (485, 262), (487, 230)], 56, 0.5)
     schulter(1, [(533, 387), (537, 395), (536, 448), (487, 480), (493, 420)], [(493, 420), (487, 480), (463, 494), (469, 438)], 64, 0.30)
     schulter(2, [(480, 650), (520, 668), (516, 713), (472, 740)], [(480, 650), (472, 740), (443, 750), (442, 715), (447, 695)], 44, 0.85, 12)
     schulter(3, [(480, 772), (478, 825), (410, 862), (416, 824)], [(416, 824), (410, 862), (398, 858), (405, 832)], 40, 0.9, 12)
@@ -54,18 +54,18 @@ def modell():
     kissen('heckblock', q([(500, 850), (500, 990), (452, 1060), (410, 1076), (396, 1030), (388, 990), (392, 930), (396, 880)]), lambda x, y: 4, lambda x, y: 30, rand=8, kante=0.6, voll=True)
     # Geschützwände: je ein gepanzerter Erker mit senkrechter Außenwand, oben schließt die Schulterplatte ihn ab
     for k, (x, y, z, r) in enumerate(LTURM):
-        L, decke = r * 1.95, (50, 55)[k]
-        schlauch(f'erker{k}', [[(x + a, yy, z - 24 + b), (x + a, yy, decke - 9 - c), (x + a + 12, yy, decke - c), (x + 62, yy, decke + 2 - c), (x + 62, yy, z - 30), (x + a + 14, yy, z - 32 + b)]
-                                for yy, a, b, c in ((y - L - 22, 30, 12, 5), (y - L, 1.5, 1, 0), (y - L + 3, 0, 0, 0), (y + L - 3, 0, 0, 0), (y + L, 1.5, 1, 0), (y + L + 26, 30, 12, 3))], art=DUNKEL, fase=1.0, proj=False)
+        L, decke, tief = r * 1.95, (50, 55)[k], (28, 62)[k]  # tief: so weit reicht der Erker nach innen, der kleine Turm daneben braucht Platz
+        schlauch(f'erker{k}', [[(x + a, yy, z - 24 + b), (x + a, yy, decke - 9 - c), (x + a + 12, yy, decke - c), (x + tief, yy, decke + 2 - c), (x + tief, yy, z - 30), (x + a + 14, yy, z - 32 + b)]
+                                for yy, a, b, c in ((y - L - 22, 18, 12, 5), (y - L, 1.5, 1, 0), (y - L + 3, 0, 0, 0), (y + L - 3, 0, 0, 0), (y + L, 1.5, 1, 0), (y + L + (8, 26)[k], (8, 30)[k], 12, 3))], art=DUNKEL, fase=1.0, proj=False)
         with bau.kippen(x, z, 90):  # Panzerring rund um den Sockel, flach auf der Wand
             trommel(f'wandring{k}', x, y, z, [(r * 1.62, -3), (r * 1.62, 0.6), (r * 1.56, 1.3), (r * 1.30, 1.3), (r * 1.28, -2)], seiten=44, art=ROT, fase=0.3)
             for i in range(16):
                 w = 2 * np.pi * i / 16
                 kaesten(f'wandbolzen{k}_{i}', [klotz(x + r * 1.44 * np.sin(w), y + r * 1.44 * np.cos(w), z + 1, z + 2.1, 1.1, 1.1)], art=HELL if i % 4 == 0 else DUNKEL, fase=0.2)
         turmsockel(x, y, z, r, tief=5, grad=90)
-        for s in (-1, 1):  # Rippen vor und hinter dem Turm tragen die Schulterplatte
-            leiste(f'erkerrippe{k}{s}', (x - 1, y + s * (L - 4), z - 24), (x - 3, y + s * (L - 4), decke - 2), 4, 6, art=ROT)
-            leiste(f'erkerarm{k}{s}', (x - 2, y + s * (L - 4), decke - 12), (x - 15, y + s * (L - 4), decke - 3), 3.4, 3.4, art=DUNKEL)
+        for s in (-1, 1):  # flache Rippen vor und hinter dem Turm; die Kragarme sitzen dicht unter der Platte, damit das Rohr nach vorn und hinten frei schwenkt
+            leiste(f'erkerrippe{k}{s}', (x - 0.4, y + s * (L - 4), z - 22), (x - 0.4, y + s * (L - 4), decke - 8), 4, 2.4, art=ROT)
+            leiste(f'erkerarm{k}{s}', (x - 1, y + s * (L - 4), decke - 9), (x - 15, y + s * (L - 4), decke - 3), 3.4, 3.4, art=DUNKEL)
         kaesten(f'erkerlicht{k}', [klotz(x - 0.6, y + d, decke - 7.5, decke - 5.5, 1, 2.6) for d in (-14, 0, 14)], art=TUERKIS)
     # Maschinen hinter den Schulterplatten
     for n, (x, y0, y1, r, z) in enumerate(((520, 340, 290, 6, 20), (510, 330, 296, 4, 22), (528, 345, 300, 3.4, 30), (508, 560, 500, 5, 24), (516, 610, 540, 3.4, 26), (500, 540, 506, 5, 16), (503, 640, 600, 4.4, 17), (462, 800, 760, 5, 18))):
@@ -118,6 +118,8 @@ def modell():
     # ---- M-Türme: flach in den Schuppen
     for x, y, r in SOCKEL:
         flachsockel(x, y, r)
+    for x, y in (MTURM[0], *MTURM[2:4]):  # hier saß früher ein Turm: Panzerdeckel auf der gemalten Luke
+        blinddeckel(x - DX, y, 11)
     # ---- Kommandoturm: der erhobene Kopf der Schlange
     zf = o(M, 860) - 2
     kommandoturm('ko', 742, 996, 34, zf, 176, F, schuppen=4, hoch=4.4, reihen=2)

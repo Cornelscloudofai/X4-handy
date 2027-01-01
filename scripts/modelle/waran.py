@@ -33,12 +33,30 @@ def cockpit(o):
     boden = 35
     ringe = [(194, [(6, 27), (4, 30.5), (2.5, 31.5)]), (212, [(11, 33), (8, 41), (4.5, 44)]), (236, [(14.5, 39), (10.5, 50), (6, 53.5)]), (262, [(16, 43), (11.5, 55), (7, 58.5)]), (286, [(15.5, 45), (11, 56.5), (7, 60)])]
     kanzel('rumpf', ringe, boden, [], F, stark=8.0, wanne=0.86)
-    for n, x, y, blick in (('steuer', M, 222, 0), ('links', M - 7, 240, -70), ('rechts', M + 7, 246, 70), ('kdt', M, 258, 0), ('waffen', M - 7.5, 270, -80)):
-        figur(x, y, boden, F, blick=blick, arme='pult')
-        kaesten('pult_' + n, [klotz(x + 4.2 * np.sin(np.radians(blick)), y - 4.2 * np.cos(np.radians(blick)), boden, boden + 2.6, 2.6, 1.3, 0.3)], art=DUNKEL, spiegeln=False)
-        kaesten('schirm_' + n, [klotz(x + 4.2 * np.sin(np.radians(blick)), y - 4.2 * np.cos(np.radians(blick)), boden + 2.7, boden + 3.0, 2.0, 0.8)], art=TUERKIS, spiegeln=False)
-    kaesten('deckenlicht', [klotz(M, y, z - 3.4, z - 2.8, 3.2, 1.4) for y, z in ((244, 54.5), (262, 58.5), (277, 59.5))], art=FENSTER, spiegeln=False)
-    kaesten('bodenlicht', [klotz(M - x, y, boden, boden + 0.5, 0.5, 5) for y, x in ((222, 8), (238, 10.5), (254, 12), (270, 12))], art=FENSTER)
+    # Einrichtung: heller Gang in der Mitte, Pulte an beiden Seiten, hinten auf einer Stufe der Platz des Kommandanten und die Rückwand mit der Sternenkarte
+    rand = lambda y: float(np.interp(y, [q[0] for q in ringe], [q[1][0][0] for q in ringe])) * 0.86
+    schlauch('gang', [[(M - w, y, boden), (M + w, y, boden), (M + w, y, boden + 0.35), (M - w, y, boden + 0.35)] for y, w in ((206, 3.4), (222, 5.4), (284, 6.2))], art=HELL, proj=False, fase=0, spiegeln=False)
+    schlauch('podest', [[(M - w, y, boden), (M + w, y, boden), (M + w, y, boden + 1.6), (M - w, y, boden + 1.6)] for y, w in ((262, 5.0), (284, 6.6))], art=DUNKEL, proj=False, fase=0.2, spiegeln=False)
+    leiste('podestlicht', (M - 4.6, 261.8, boden + 1.2), (M + 4.6, 261.8, boden + 1.2), 0.3, 0.3, art=FENSTER, fase=0, spiegeln=False)
+    def pult(n, x, y, blick, z=boden, spiegeln=True):
+        c, d = np.sin(np.radians(blick)), -np.cos(np.radians(blick))
+        quer = abs(c) > 0.7
+        kaesten('pult_' + n, [klotz(x + 3.6 * c, y + 3.6 * d, z, z + 2.3, 1.0 if quer else 3.0, 3.0 if quer else 1.0, 0.2)], art=DUNKEL, spiegeln=spiegeln)
+        kaesten('schirm_' + n, [klotz(x + 3.7 * c, y + 3.7 * d, z + 2.35, z + 2.6, 0.7 if quer else 2.5, 2.5 if quer else 0.7)], art=TUERKIS, spiegeln=spiegeln)
+        kaesten('sitz_' + n, [klotz(x - 1.7 * c, y - 1.7 * d, z, z + 1.3, 1.0, 1.0, 0.1), klotz(x - 2.6 * c, y - 2.6 * d, z, z + 3.4, 0.3 if quer else 1.0, 1.0 if quer else 0.3)], art=STOFF, spiegeln=spiegeln)
+    figur(M, 214.5, boden, F, blick=0, arme='pult')
+    pult('steuer', M, 214.5, 0, spiegeln=False)
+    for k, y in enumerate((229, 241, 253)):
+        x = M - rand(y) + 5.6
+        for s in (-1, 1):
+            figur(M + s * (M - x), y, boden, F, blick=s * 90, arme='pult' if k != 1 or s > 0 else 'haengen')
+        pult(f'seite{k}', x, y, -90)
+    figur(M, 272, boden + 1.6, F, blick=0)
+    pult('kdt', M, 272, 0, boden + 1.6, spiegeln=False)
+    kaesten('rueckwand', [klotz(M, 285.2, boden, 53, 11.5, 0.6)], art=HELL, spiegeln=False)
+    kaesten('sternenkarte', [klotz(M, 284.4, boden + 6, boden + 12.5, 7.0, 0.2), klotz(M - 9.4, 284.4, boden + 6, boden + 10, 1.4, 0.2), klotz(M + 9.4, 284.4, boden + 6, boden + 10, 1.4, 0.2)], art=TUERKIS, spiegeln=False)
+    kaesten('deckenlicht', [klotz(M + s * 2.6, y, z - 3.6, z - 3.2, 0.5, 3.4) for y, z in ((236, 52.5), (250, 55.5), (264, 58), (277, 59)) for s in (-1, 1)], art=FENSTER, spiegeln=False)
+    kaesten('bodenlicht', [klotz(M - rand(y) + 0.8, y, boden, boden + 0.4, 0.25, 1.1) for y in range(216, 284, 6)], art=FENSTER)
     # Dachholm aus Panzerstahl über der Mittelscheibe: schützt von oben, gibt dem Glas einen Grat
     schlauch('dachholm', [[(M - w, y, z), (M + w, y, z), (M + w * 0.55, y, z + 2.4), (M - w * 0.55, y, z + 2.4)] for y, w, z in ((210, 2.0, 43.6), (236, 4.0, 53.4), (262, 5.2, 58.5), (290, 6.0, 60.1))], art=ROT, proj=False, fase=0.4, spiegeln=False)
     # Panzerblenden: drei Bögen liegen hinter dem Glas übereinander und fahren im Gefecht nach vorn

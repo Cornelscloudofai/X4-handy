@@ -151,8 +151,8 @@ GRUPPEN = [  # Turmplatten oben: Umriss, Spalten, Zeilen; grau: Stellplätze auf
     ('deckhinten', [(240, 3666), (191, 3735), (191, 3882), (242, 3952), (296, 3882), (296, 3735)], [221, 258], [3746, 3788, 3830, 3872], 'rot'),
     ('heck', [(455, 4303), (403, 4374), (403, 4506), (455, 4564), (507, 4506), (507, 4374)], [434, 472], [4392, 4436, 4483], 'rot')]
 LTUERME = [(502, 1160), (327, 3350)]
-BAUCH = [(1000, 346), (1820, 346), (3020, 346)]  # Turmplatten am Bauch: Mitte y, Mitte x; je zwei Spalten und drei Zeilen
-LBAUCH = [(350, 1400), (350, 2740)]  # schwere Türme am Bauch
+BAUCH = [(1000, 318), (1820, 316), (3020, 316)]  # Turmplatten am Bauch, außen neben den Tanks: Mitte y, Mitte x; je zwei Spalten und drei Zeilen
+LBAUCH = [(336, 1400), (330, 2740)]  # schwere Türme am Bauch
 REIHE = 9.5  # jede zweite Zeile rückt so weit zur Seite: die Türme schießen durch die Lücken der Zeile davor
 HAUPTROHR = [(300, 590, -2), (262, 740, -4), (268, 870, -4), (246, 1000, -5), (228, 1150, -5), (222, 1300, -5), (212, 1450, -5), (204, 1600, -5), (186, 1750, -5), (176, 1900, -5), (166, 2100, -5), (157, 2300, -5), (152, 2500, -5), (147, 2650, -5), (138, 2900, -5), (134, 3100, -5),
              (130, 3300, -5), (128, 3500, -5), (126, 3650, -5), (131, 3770, -5), (152, 3860, -5), (172, 3950, -5), (190, 4030, -5), (216, 4110, -5), (252, 4200, -5), (292, 4270, -5), (312, 4360, -4), (336, 4480, -4)]
@@ -187,7 +187,7 @@ def modell():
         v, y0 = -1 if unten else 1, ze[0]
         e = bau.ebene(umriss, flaeche)
         zf = lambda x, y: e(x, y) + v * (7 + 0.045 * (y - y0))
-        platte('turmplatte_' + n, umriss, zf, 0, 14, art=ROT, voll=not unten, proj=not unten, fase=1.4, schraeg=-5, unten=unten, spiegeln=not mitte)
+        platte('turmplatte_' + n, umriss, zf, 0, 14, art=ROT, proj=False, fase=1.4, schraeg=-5, unten=unten, spiegeln=not mitte)
         sx = 0 if mitte else e(1, 0) - e(0, 0)
         grad = float(np.degrees(np.arctan2(-sx, -1) if unten else np.arctan(sx)))
         for k, y in enumerate(ze):
@@ -214,6 +214,8 @@ def modell():
         turmplatte(f'bauch{y}', [(x, y - 118), (x - 50, y - 70), (x - 50, y + 70), (x, y + 118), (x + 50, y + 70), (x + 50, y - 70)], [x - 18.5, x + 18.5], [y - 44, y, y + 44], u, unten=True)
     for x, y in LTUERME:
         flachsockel(x - DX, y, 27)
+    for x, y in ((482, 1550), (448, 1938)):  # hier standen früher schwere Türme: Panzerdeckel auf dem gemalten Ring
+        blinddeckel(x - DX, y, 44, ecken=12)
     for x, y in LBAUCH:
         flachsockel(x, y, 27, unten=True)
     # ---- Bug: Keilplatten, leuchtendes Auge, Spieße
@@ -355,7 +357,7 @@ def modell():
         leiste(f'kuehler{k}', (M - DECK(y) * 0.74, y, u(M - DECK(y) * 0.74, y) - 6), (M - DECK(y) * 0.46, y, u(M - DECK(y) * 0.46, y) - 14), 6, 12, art=DUNKEL)
     flosse('kielflosse', M, [(3300, -180), (3620, -290), (3800, -306), (4040, -176)], 26, -180, 0, art=ROT, spiegeln=False)
     fenster('kielfenster', lambda y, z: M - 13.6, 3560, 3820, (-206, -216, -226, -236), F, breit=12.0, hoch=0.8, abstand=34, saat=51)
-    for k, (x, y) in enumerate(((210, 1000), (240, 1700), (250, 2640), (270, 3260), (210, 4100))):
+    for k, (x, y) in enumerate(((216, 1180), (240, 1620), (250, 2640), (270, 3260), (210, 4100))):
         kuppel(f'flakkuppel{k}', M - x, y, u(M - x, y) - 3, 16, unten=True)
     kuppel('bauchkuppel', M, 820, TIEF(820) - 24, 26, unten=True, spiegeln=False)
     for s in (-1, 1):
