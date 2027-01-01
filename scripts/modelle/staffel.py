@@ -70,13 +70,14 @@ def schiff(name, ort, quer=0, schub=True):
     return ob
 
 
-def turm(an, art, x, y, z, r, gier, nick=8):
-    """Turm auf einen Sockel (Bildpunkte des Schiffs) setzen; gier und nick in Grad."""
+def turm(an, art, x, y, z, r, gier, nick=8, grad=0):
+    """Turm auf einen Sockel (Bildpunkte des Schiffs) setzen; gier und nick in Grad, grad: 90 = linke Bordwand, 180 = Bauch."""
     mod = importlib.import_module('turm_' + art)
     neu = {o.name.split('.')[0]: o for o in laden('turm-' + art.replace('_', '-'))}
     halter = bpy.data.objects.new('halter', None)
     bpy.context.scene.collection.objects.link(halter)
     halter.parent, halter.location, halter.scale = an, bau.welt(x, y, z), [r * 4 / 3 / mod.RADIUS] * 3
+    halter.rotation_euler = (0, -math.radians(grad), 0)
     neu['turm_' + art].parent, neu['turm_' + art].location = halter, (0, (mod.ACHSE[1] - 512) / 100, 0)
     for n, w in (('dreh', (0, 0, gier)), ('rohr', (nick, 0, 0))):
         if n not in neu:
@@ -90,11 +91,12 @@ def bestuecken(an, name, klein, gross, silo=()):
     urbild = {}
     alle = GELESEN[name]['sockel']
     for menge, arten in (([s for s in alle if s[3] <= 14], klein), ([s for s in alle if s[3] > 14], gross)):
-        for i, (x, y, z, r) in enumerate(menge):
+        for i, (x, y, z, r, *grad) in enumerate(menge):
+            grad = grad[0] if grad else 0
             art = arten[i * len(arten) // len(menge)]
             if art not in urbild:
                 vorher = set(bpy.data.objects)
-                turm(an, art, x, y, z, r, 0)
+                turm(an, art, x, y, z, r, 0, 16 if name == 'klapperschlange' else 9, grad)  # so weit heben, dass die Rohre über Platten und Nachbarn zeigen
                 urbild[art] = [o for o in bpy.data.objects if o not in vorher]
                 continue
             neu = {o: o.copy() for o in urbild[art]}  # Form und Bilder werden geteilt
@@ -104,6 +106,7 @@ def bestuecken(an, name, klein, gross, silo=()):
                     k.parent = neu[o.parent]
                 else:
                     k.location, k.scale = bau.welt(x, y, z), [r * 4 / 3 / importlib.import_module('turm_' + art).RADIUS] * 3
+                    k.rotation_euler = (0, -math.radians(grad), 0)
 
 
 szene.leer()

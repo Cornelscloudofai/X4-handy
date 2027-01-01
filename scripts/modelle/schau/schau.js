@@ -2,6 +2,7 @@
 // Große Schiffe haben leere Turmsockel; Türme sind eigene Dateien, die man aufsetzt und abnimmt.
 import * as T from './drei.js';
 import { GELESEN } from './gelesen.js';
+import { HEBEN } from './heben.js';
 
 const $ = (id) => document.getElementById(id);
 const buehne = $('buehne'), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -26,24 +27,24 @@ const SCHIFFE = {
   },
   // Ab L: Maße, Sockel und Mündungen stehen in gelesen.js. gruppen: Sockel nach Größe; teile: Schiff aus mehreren Dateien; kanzel: y und Höhe der Brücke, blick: Kamera davor
   waran: {
-    name: 'Waran', art: 'Sturmfregatte', meter: '400 m', text: 'Zwei Bugrohre, zwei schwere und vier kleinere Turmsockel. Die Brücke sitzt im Kopf des Kommandoturms.', mb: 16.1, gross: true, riese: true, kanzel: [318, 100], blick: [-1.1, 0.5, -1.5], blau: true,
+    name: 'Waran', art: 'Sturmfregatte', meter: '400 m', text: 'Zwei Bugrohre, zwei schwere und acht kleine Turmsockel, vier davon am Bauch. Die Brücke ist ein langes, flaches Cockpit im Rücken.', mb: 16.1, gross: true, riese: true, kanzel: [250, 42], blick: [-1.2, 0.85, -1.05], blau: true,
     gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [815, 530, 95], schub: true },
-    nah: { Türme: { gross: [[413, 445, 68], [-1.3, 1.0, -1.9]], klein: [[429.7, 309.6, 46], [-0.9, 0.55, -1.0]] }, Rohre: [[512, 90, 2], [-1.5, 0.6, -1.7]] },
+    nah: { Türme: { gross: [[413, 445, 54], [-1.3, 1.0, -1.9]], klein: [[429.7, 309.6, 42], [-0.9, 0.55, -1.0]] }, Bauch: [[490, 470, -40], [-2.0, -2.1, -2.6]], Rohre: [[512, 90, 2], [-1.5, 0.6, -1.7]] },
   },
   klapperschlange: {
-    name: 'Klapperschlange', art: 'Zerstörer', meter: '906 m', text: 'Vier Hauptrohre im Bug, vier schwere und zwölf kleinere Turmsockel, unten ein offener Hangar. An drei Triebwerken sitzen die Rasselringe.', mb: 18.3, gross: true, riese: true, kanzel: [800, 140], blick: [-1.5, 0.6, -2.0],
+    name: 'Klapperschlange', art: 'Zerstörer', meter: '906 m', text: 'Vier Hauptrohre im Bug. Die vier schweren Türme sitzen seitlich in der Bordwand, von den zwölf kleinen sitzen vier am Bauch neben dem offenen Hangar. An drei Triebwerken: die Rasselringe.', mb: 18.3, gross: true, riese: true, kanzel: [800, 140], blick: [-1.5, 0.6, -2.0],
     gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [830, 560, 60], schub: true },
-    nah: { Türme: { gross: [[392, 300, 40], [-1.9, 0.75, -1.5]], klein: [[450, 330, 55], [-1.2, 0.9, -1.6]] }, Hangar: [[512, 560, -60], [-1.6, -1.5, -1.9]], Rassel: [[600, 1060, 10], [1.7, 1.5, 1.9]] },
+    nah: { Türme: { gross: [[392, 345, 14], [-2.9, 0.75, -2.0]], klein: [[450, 360, 50], [-1.3, 1.0, -1.6]] }, Bauch: [[480, 590, -50], [-2.6, -2.6, -3.6]], Hangar: [[512, 560, -60], [-1.6, -1.5, -1.9]], Rassel: [[600, 1060, 10], [1.7, 1.5, 1.9]] },
   },
   raptor: {
-    name: 'Raptor', art: 'Träger', meter: '3.191 m', text: '114 kleine und 8 schwere Turmsockel. An beiden Seiten klafft das Maul: Dort fliegen die Schiffe in fünf Hangars hinein.', mb: 50.3, gross: true, riese: true, teile: 3, fern: true, schuss: 3, heran: 0.8, hallen: [1706, 2210, 2508, 2828, 3141].map((y) => [318, y, 46]), kanzel: [3960, 285], blick: [-3.4, 1.3, -4.6],
+    name: 'Raptor', art: 'Träger', meter: '3.191 m', text: '114 kleine und 8 schwere Turmsockel, ein Drittel davon am Bauch. An beiden Seiten klafft das Maul: Dort fliegen die Schiffe in fünf Hangars hinein.', mb: 50.3, gross: true, riese: true, teile: 3, fern: true, schuss: 3, heran: 0.8, hallen: [1706, 2210, 2508, 2828, 3141].map((y) => [318, y, 46]), kanzel: [3960, 285], blick: [-3.4, 1.3, -4.6],
     gast: { schiff: 'dragon', knopf: 'Dragon landet', ort: [512, 3475, 162], schub: false },
-    nah: { Türme: { gross: [[388, 1160, 130], [-1.7, 0.9, -1.8]], klein: [[366, 2470, 206], [-1.6, 0.8, -1.5]] }, Maul: [[200, 2330, 30], [-6.5, 1.5, -3.2]], Hangar: [[330, 2470, 14], [-1.2, 0.25, 0.95]], Landeplatz: [[512, 3475, 140], [-3.2, 2.6, -3.0]], Bug: [[512, 330, 50], [-4.5, 3.0, -6.5]] },
+    nah: { Türme: { gross: [[388, 1160, 112], [-1.7, 0.9, -1.8]], klein: [[366, 2470, 140], [-1.9, 1.1, -1.9]] }, Bauch: [[420, 1900, -130], [-4.6, -4.2, -5.4]], Maul: [[200, 2330, 30], [-6.5, 1.5, -3.2]], Hangar: [[330, 2470, 14], [-1.2, 0.25, 0.95]], Landeplatz: [[512, 3475, 140], [-3.2, 2.6, -3.0]], Bug: [[512, 330, 50], [-4.5, 3.0, -6.5]] },
   },
 };
 for (const [n, d] of Object.entries(GELESEN)) {
   const s = Object.assign(SCHIFFE[n], d);
-  s.sockel = d.sockel.map((p) => [...p, p[3] > 14 ? 1 : 0]);
+  s.sockel = d.sockel.map((p) => [...p.slice(0, 4), p[3] > 14 ? 1 : 0, p[4] ?? 0, HEBEN[n][`${p[0].toFixed(1)},${p[1].toFixed(1)}`]]);
   s.gruppen = ['Kleine Türme', 'Große Türme'];
 }
 const CM = { mamba: 3.28, jaguar: 3.24, dragon: 16.99, cobra: 16.48, waran: 39.8, klapperschlange: 73.3, raptor: 63.7 }; // Zentimeter je Bildpunkt, daraus das echte Größenverhältnis
@@ -315,7 +316,7 @@ const fernbau = (art) => { // nur die Form, dazu die Bilder des vollen Turms
 };
 const nimmAb = (nr) => { if (tuerme[nr]) { bau.remove(tuerme[nr].gruppe); tuerme[nr] = null; } };
 const setzeAuf = async (nr, art, fall = true) => {
-  const s = schiff, [x, y, z, r0] = s.sockel[nr], a = TUERME[art];
+  const s = schiff, [x, y, z, r0, , grad = 0, heben] = s.sockel[nr], a = TUERME[art];
   const vorlage = await (s.fern && !a.schwer ? fernbau : turmbau)(art);
   if (schiff !== s || s.belegt[nr] !== art) return; // inzwischen umgewählt
   nimmAb(nr);
@@ -324,9 +325,10 @@ const setzeAuf = async (nr, art, fall = true) => {
   gruppe.add(innen);
   gruppe.scale.setScalar((r0 * 4) / 3 / a.radius);
   gruppe.position.copy(ort(x, y, z));
+  gruppe.rotation.z = (grad * Math.PI) / 180; // 90 = sitzt an der linken Bordwand, 180 = hängt am Bauch
   bau.add(gruppe);
   const dreh = innen.getObjectByName('dreh'), rohr = innen.getObjectByName('rohr') ?? dreh, buendel = innen.getObjectByName('lauf');
-  tuerme[nr] = { art, a, gruppe, dreh, rohr, buendel, schwung: 0, fein: (r0 / 29) * (a.schwer ? 1 : s.schuss ?? 1), rohrOrt: rohr.position.clone(), hoch: gruppe.position.y, fall: fall && !ruhig ? 1 : 0, seite: Math.sign(x - 512), gier: 0, nick: 0, naechster: 0, offen: 0, lauf: 0, stoss: 0 };
+  tuerme[nr] = { art, a, gruppe, dreh, rohr, buendel, schwung: 0, fein: (r0 / 29) * (a.schwer ? 1 : s.schuss ?? 1), rohrOrt: rohr.position.clone(), fuss: gruppe.position.clone(), auf: new T.Vector3(0, 1, 0).applyQuaternion(gruppe.quaternion), zurueck: gruppe.quaternion.clone().invert(), heben, fall: fall && !ruhig ? 1 : 0, seite: Math.sign(x - 512), gier: 0, nick: 0, naechster: 0, offen: 0, lauf: 0, stoss: 0 };
 };
 const wahl = () => { // Knöpfe an den Zustand anpassen
   const nrn = schiff.sockel.map((s, i) => (paar < 0 || s[4] === paar ? i : -1)).filter((i) => i >= 0);
@@ -415,10 +417,11 @@ const feuern = (t) => {
   const vor = new T.Vector3(0, 0, -1).applyQuaternion(dreh);
   for (const [mx, my, mz] of laeufe) {
     if (a.fest) { // Silo
-      const o = new T.Mesh(bolzen, leucht(a.farbe, 3)), g = tuermeRuhe.set((mx - a.dreh[0]) / 100, mz / 100, (my - a.dreh[1]) / 100).multiplyScalar(t.gruppe.scale.x).add(t.gruppe.position);
+      const o = new T.Mesh(bolzen, leucht(a.farbe, 3)), g = tuermeRuhe.set((mx - a.dreh[0]) / 100, mz / 100, (my - a.dreh[1]) / 100).multiplyScalar(t.gruppe.scale.x).applyQuaternion(t.gruppe.quaternion).add(t.gruppe.position);
       o.position.copy(g);
       o.scale.set(dick, dick, lang);
-      los(o, 2.6, { v: new T.Vector3(0, a.tempo * 0.55, 0), rakete: a.tempo * 2.4 });
+      o.quaternion.setFromUnitVectors(nachVorn, t.auf);
+      los(o, 2.6, { v: t.auf.clone().multiplyScalar(a.tempo * 0.55), auf: t.auf, rakete: a.tempo * 2.4 });
       continue;
     }
     // Mündung vom Turmbild in die Maße des Rohrteils (dessen Nullpunkt ist der Zapfen)
@@ -455,15 +458,17 @@ $('salve').onclick = () => {
 };
 const bewegeTuerme = (z, dt) => {
   // Ein gemeinsames, unsichtbares Ziel zieht langsam vor dem Bug hin und her; alle Türme folgen ihm
-  const w = ruhig ? 0.25 : 0.62 * Math.sin(z * 0.21) + 0.2 * Math.sin(z * 0.53), ziel = new T.Vector3(11 * Math.sin(w), 2.4 + 1.1 * Math.sin(z * 0.31), -11 * Math.cos(w));
+  const w = ruhig ? 0.25 : 0.62 * Math.sin(z * 0.21) + 0.2 * Math.sin(z * 0.53), ziel = new T.Vector3(11 * Math.sin(w), 2.4 + 1.1 * Math.sin(z * 0.31), -11 * Math.cos(w)), unten = ziel.clone().setY(-ziel.y); // am Bauch spiegelt sich das Ziel nach unten
   for (const t of tuerme) {
     if (!t) continue;
     if (t.fall > 0) t.fall = Math.max(0, t.fall - dt / 0.9);
-    t.gruppe.position.y = t.hoch + 1.5 * t.fall ** 2;
-    const d = ziel.clone().sub(t.gruppe.position), schritt = dt * 0.55, folge = (hat, soll) => hat + Math.max(-schritt, Math.min(schritt, soll - hat));
+    t.gruppe.position.copy(t.fuss).addScaledVector(t.auf, 1.5 * t.fall ** 2);
+    const d = (t.auf.y < -0.3 ? unten : ziel).clone().sub(t.gruppe.position).applyQuaternion(t.zurueck), schritt = dt * 0.55, folge = (hat, soll) => hat + Math.max(-schritt, Math.min(schritt, soll - hat));
     if (!t.fall) {
       t.gier = folge(t.gier, Math.max(-0.7, Math.min(0.7, Math.atan2(-d.x, -d.z))));
-      t.nick = folge(t.nick, Math.max(0.07, Math.min(0.5, Math.atan2(d.y, Math.hypot(d.x, d.z)))));
+      const feld = (t.gier / 0.2618) + 3, links = Math.max(0, Math.min(5, Math.floor(feld))); // gemessen in 15-Grad-Schritten: so weit muss das Rohr über Nachbarn und Platten steigen
+      const frei = t.heben ? 0.07 + (Math.max(t.heben[links], t.heben[links + 1]) * Math.PI) / 180 : 0.07;
+      t.nick = folge(t.nick, Math.max(frei, Math.min(0.5, Math.atan2(d.y, Math.hypot(d.x, d.z)))));
     }
     if (!t.a.fest) { t.dreh.rotation.y = t.gier; t.rohr.rotation.x = t.nick; }
     if (t.offen > 0 && (t.naechster -= dt) <= 0) { t.offen--; t.naechster += t.a.takt; feuern(t); }
@@ -483,8 +488,8 @@ const bewegeTuerme = (z, dt) => {
   for (let i = flug1.length - 1; i >= 0; i--) {
     const g = flug1[i];
     g.alter += dt;
-    if (g.rakete) { // erst senkrecht hoch, nach 0,45 s dreht sie nach vorn ein und wird schneller
-      if (g.alter > 0.45) { g.v.y += (0.25 - g.v.y) * Math.min(1, dt * 3.2); g.v.z += (-g.rakete - g.v.z) * Math.min(1, dt * 2); }
+    if (g.rakete) { // erst vom Rumpf weg, nach 0,45 s dreht sie nach vorn ein und wird schneller
+      if (g.alter > 0.45) { const bremse = Math.min(1, dt * 3.2); g.v.x += (0.25 * g.auf.x - g.v.x) * bremse; g.v.y += (0.25 * g.auf.y - g.v.y) * bremse; g.v.z += (-g.rakete - g.v.z) * Math.min(1, dt * 2); }
       g.o.quaternion.setFromUnitVectors(nachVorn, tuermeRuhe.copy(g.v).normalize());
     }
     if (g.v) g.o.position.addScaledVector(g.v, dt);

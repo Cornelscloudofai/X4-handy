@@ -3,8 +3,10 @@
 Genommen werden die echten Turmformen (grafik-vorrat/modelle/turm-*.glb), für kleine und große Sockel jeweils die mit dem weitesten Rohr.
 0 Grad = nach vorn, positiv = zur Bordwand hinaus (linke Schiffsseite). Steht etwas im Weg, hebt der Turm das Rohr bis HUB Grad; auch Nachbartürme zählen.
 Ausgabe je Turm: Winkel, die auch mit gehobenem Rohr versperrt bleiben, und die Teile, die im Weg stehen.
+Mit JS=<datei> davor nur der Bereich von -45 bis 45 Grad: Die Datei nennt je Turm, wie weit das Rohr dort mindestens gehoben sein muss (für die Drehseite, alle Schiffe zusammen angeben).
 """
 import importlib
+import json
 import os
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -15,6 +17,7 @@ from mathutils.bvhtree import BVHTree  # noqa: E402
 import bau, szene  # noqa: E402,E401
 
 HUB = 25
+JS = os.environ.get('JS')
 GLB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'grafik-vorrat', 'modelle')
 ARTEN = dict(klein=('puls', 'plasma', 'boson', 'neutron', 'tau', 'flak'), gross=('l-plasma', 'l-boson', 'l-neutron', 'l-tau', 'l-schlaechter'))
 
@@ -57,6 +60,7 @@ def main():
         for art, t in l:
             r = t.get('rohr', t['dreh'])
             print(f'  {art}: Rohr reicht {-0 + r[:, 1].max():.2f} Radien weit, Gehäuse {np.hypot(t["dreh"][:, 0], t["dreh"][:, 1]).max():.2f} breit, {t["dreh"][:, 2].max():.2f} hoch, Rohrunterkante {r[r[:, 1] > 1.2][:, 2].min() if (r[:, 1] > 1.2).any() else 0:.2f}')
+    heben = {}
     for n in sys.argv[1:]:
         szene.leer()
         for merk in (bau.TEILE, bau.SCHNEIDER, bau.LAEUFE, bau.PLAETZE, bau.LAGE, bau.FORM):
@@ -84,8 +88,8 @@ def main():
                     f2 = np.array(bau.welt(x2 if sp > 0 else 1024 - x2, y2, z2))
                     if 1e-6 < np.linalg.norm(f2 - fuss) < reich * 2:
                         nachbarn.append((f'Turm {x2:.0f}/{y2:.0f}', f2, np.array(Matrix.Rotation(np.radians(-(g2[0] if g2 else 0)) * sp, 3, 'Y') @ Vector((0, 0, 1))), r2 / 100))
-            zu, schuld, hoch = [], {}, 0
-            for w in range(-180, 180, 15):
+            zu, schuld, hoch, tafel = [], {}, 0, []
+            for w in range(-45, 46, 15) if JS else range(-180, 180, 15):
                 seite = Matrix.Rotation(np.radians(w), 3, 'Z')
                 for hub in range(0, HUB + 1, 5):
                     wer = set()
@@ -110,16 +114,24 @@ def main():
                     if not wer:
                         hoch = max(hoch, hub)
                         break
+                tafel.append(hub)
                 if wer:
                     zu.append(w)
                     for t in wer:
                         schuld.setdefault(t, []).append(w)
             gut += not zu
+            heben.setdefault(n, {})[f'{x:.1f},{y:.1f}'] = tafel
+            if abs(x - 512) > 1:
+                heben[n][f'{1024 - x:.1f},{y:.1f}'] = tafel[::-1]
             if zu:
                 print(f'  {n} {x:.0f}/{y:.0f} ({g:.0f}°): versperrt bei {zu} durch', {k: len(v) for k, v in sorted(schuld.items(), key=lambda q: -len(q[1]))[:6]})
             elif hoch > 10:
                 print(f'  {n} {x:.0f}/{y:.0f} ({g:.0f}°): rundum frei, hebt das Rohr dabei bis {hoch}°')
-        print(f'{n}: {gut} von {len(bau.PLAETZE)} Türmen (linke Seite) drehen sich rundum frei')
+        print(f'{n}: {gut} von {len(bau.PLAETZE)} Türmen (linke Seite) drehen sich {"nach vorn" if JS else "rundum"} frei')
+    if JS:
+        with open(JS, 'w') as f:
+            f.write('// Von werkzeug/turmprobe.py gemessen: x,y des Turms → so viele Grad muss das Rohr bei -45, -30 … 45 Grad Schwenk mindestens gehoben sein\nexport const HEBEN = {\n'
+                    + ''.join(f'  {n}: {json.dumps(t, separators=(",", ":"))},\n' for n, t in heben.items()) + '};\n')
 
 
 main()
