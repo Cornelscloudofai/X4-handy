@@ -7,38 +7,38 @@ const $ = (id) => document.getElementById(id);
 const buehne = $('buehne'), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Alle Maße in Bildpunkten des Schiffsbilds (1024 px, Mitte 512). kasten: linker, oberer, rechter, unterer Rand; duesen: x, y, Radius; kanzel: y und Höhe der Pilotenköpfe
 const SCHIFFE = {
-  mamba: { name: 'Mamba', art: 'Jäger', meter: '32 m', text: 'Zwei Bugkanonen, ein Pilot.', mb: 11.1, kasten: [30, 13, 994, 989], duesen: [[453, 880, 45], [571, 880, 45]], kanzel: [302, 50] },
-  jaguar: { name: 'Jaguar', art: 'Aufklärer', meter: '25,8 m', text: 'Eine schwere Kanone rechts, links als Gegengewicht eine Panzerklinge.', mb: 9.4, kasten: [283, 88, 787, 884], duesen: [[512, 846, 50]], kanzel: [364, 52] },
-  asp: { name: 'Asp', art: 'Jäger', meter: '26,9 m', text: 'Drei Kanonen. Pilot und Waffenoffizier sitzen hintereinander.', mb: 11.6, kasten: [276, 107, 748, 868], duesen: [[437, 846, 35], [587, 846, 35]], kanzel: [385, 52] },
-  balaur: { name: 'Balaur', art: 'Schwerer Jäger', meter: '30,7 m', text: 'Vier Kanonen mit Rückstoßfedern, drei Triebwerke, unten ein großer Munitionsschacht.', mb: 16.2, kasten: [86, 66, 938, 950], duesen: [[362, 898, 34], [662, 898, 34], [512, 914, 56]], kanzel: [358, 52] },
-  chimera: { name: 'Chimera', art: 'Schwerer Jäger', meter: '31,2 m', text: 'Fünf Kanonen, vier Triebwerke.', mb: 13.9, kasten: [136, 80, 888, 888], duesen: [[375, 852, 26], [430, 852, 26], [594, 852, 26], [649, 852, 26]], kanzel: [342, 50] },
-  wolf: { name: 'Wolf', art: 'Bomber', meter: '30,7 m', text: 'Raketen im offenen Schacht auf dem Rücken und in den Flügeln, eine Bordkanone.', mb: 13.9, kasten: [21, 32, 1003, 950], duesen: [[387, 914, 44], [637, 914, 44]], kanzel: [246, 46] },
+  mamba: { name: 'Mamba', art: 'Jäger', meter: '32 m', text: 'Zwei Bugkanonen, ein Pilot.', mb: 8.7, kasten: [30, 13, 994, 989], duesen: [[453, 880, 45], [571, 880, 45]], kanzel: [302, 50] },
+  jaguar: { name: 'Jaguar', art: 'Aufklärer', meter: '25,8 m', text: 'Eine schwere Kanone rechts, links als Gegengewicht eine Panzerklinge.', mb: 6.9, kasten: [283, 88, 787, 884], duesen: [[512, 846, 50]], kanzel: [364, 52] },
+  asp: { name: 'Asp', art: 'Jäger', meter: '26,9 m', text: 'Drei Kanonen. Pilot und Waffenoffizier sitzen hintereinander.', mb: 8.7, kasten: [276, 107, 748, 868], duesen: [[437, 846, 35], [587, 846, 35]], kanzel: [385, 52] },
+  balaur: { name: 'Balaur', art: 'Schwerer Jäger', meter: '30,7 m', text: 'Vier Kanonen mit Rückstoßfedern, drei Triebwerke, unten ein großer Munitionsschacht.', mb: 12.1, kasten: [86, 66, 938, 950], duesen: [[362, 898, 34], [662, 898, 34], [512, 914, 56]], kanzel: [358, 52] },
+  chimera: { name: 'Chimera', art: 'Schwerer Jäger', meter: '31,2 m', text: 'Fünf Kanonen, vier Triebwerke.', mb: 10.4, kasten: [136, 80, 888, 888], duesen: [[375, 852, 26], [430, 852, 26], [594, 852, 26], [649, 852, 26]], kanzel: [342, 50] },
+  wolf: { name: 'Wolf', art: 'Bomber', meter: '30,7 m', text: 'Raketen im offenen Schacht auf dem Rücken und in den Flügeln, eine Bordkanone.', mb: 10.4, kasten: [21, 32, 1003, 950], duesen: [[387, 914, 44], [637, 914, 44]], kanzel: [246, 46] },
   // sockel: x, y, Oberkante, Außenradius, Seite für die Auswahl; gast: Vergleichsschiff mit Platz
   dragon: {
-    name: 'Dragon', art: 'Korvette', meter: '149 m', text: 'Sechs Bugkanonen, ein Raketenwerfer, Torpedos im Kiel, zwei Turmsockel.', mb: 16.7, gross: true, ton: 0.8, kasten: [281, 72, 743, 945], duesen: [[512, 922, 46]], kanzel: [655, 74],
+    name: 'Dragon', art: 'Korvette', meter: '149 m', text: 'Sechs Bugkanonen, ein Raketenwerfer, Torpedos im Kiel, zwei Turmsockel.', mb: 12.7, gross: true, ton: 0.8, kasten: [281, 72, 743, 945], duesen: [[512, 922, 46]], kanzel: [655, 74],
     paare: ['Links', 'Rechts'], sockel: [[438.5, 572, 59, 21, 0], [585.5, 572, 59, 21, 1]], gast: { schiff: 'mamba', knopf: 'Mamba daneben', ort: [806, 430, 96], schub: true },
     nah: { Turm: [[438.5, 548, 68], [-1.2, 0.8, -1.2]], Torpedos: [[512, 350, -52], [-1.5, -0.7, -2.4]] },
   },
   cobra: {
-    name: 'Cobra', art: 'Fregatte', meter: '148 m', text: 'Ein schweres Buggeschütz, Landeplatz für einen Jäger, vier Turmsockel.', mb: 16.5, gross: true, kasten: [248, 45, 776, 941], duesen: [[428, 916, 33], [512, 930, 37], [596, 916, 33]], kanzel: [300, 46],
+    name: 'Cobra', art: 'Fregatte', meter: '148 m', text: 'Ein schweres Buggeschütz, Landeplatz für einen Jäger, vier Turmsockel.', mb: 12.5, gross: true, kasten: [248, 45, 776, 941], duesen: [[428, 916, 33], [512, 930, 37], [596, 916, 33]], kanzel: [300, 46],
     paare: ['Vorn', 'Hinten'], sockel: [[434, 510, 59, 20, 0], [590, 510, 59, 20, 0], [394, 728, 60, 20, 1], [630, 728, 60, 20, 1]], gast: { schiff: 'jaguar', knopf: 'Jaguar landet', ort: [512, 643, 84], schub: false },
     nah: { Turm: [[434, 488, 68], [-1.2, 0.8, -1.2]], Landeplatz: [[512, 643, 64], [-2.1, 1.8, -2.0]] },
   },
   // Ab L: Maße, Sockel und Mündungen stehen in gelesen.js. gruppen: Sockel nach Größe; teile: Schiff aus mehreren Dateien; kanzel: y und Höhe der Brücke, blick: Kamera davor
   waran: {
-    name: 'Waran', art: 'Sturmfregatte', meter: '400 m', text: 'Zwei Bugrohre, zwei schwere und vier kleinere Turmsockel. Die Brücke sitzt im Kopf des Kommandoturms.', mb: 16, gross: true, riese: true, kanzel: [318, 100], blick: [-1.1, 0.5, -1.5], blau: true,
+    name: 'Waran', art: 'Sturmfregatte', meter: '400 m', text: 'Zwei Bugrohre, zwei schwere und vier kleinere Turmsockel. Die Brücke sitzt im Kopf des Kommandoturms.', mb: 16.1, gross: true, riese: true, kanzel: [318, 100], blick: [-1.1, 0.5, -1.5], blau: true,
     gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [768, 540, 60], schub: true },
     nah: { Türme: [[413, 445, 60], [-1.5, 1.1, -1.9]], Rohre: [[512, 90, 2], [-1.5, 0.6, -1.7]] },
   },
   klapperschlange: {
-    name: 'Klapperschlange', art: 'Zerstörer', meter: '906 m', text: 'Vier Hauptrohre im Bug, vier schwere und zwölf kleinere Turmsockel, unten ein offener Hangar. An drei Triebwerken sitzen die Rasselringe.', mb: 22, gross: true, riese: true, kanzel: [800, 140], blick: [-1.5, 0.6, -2.0],
+    name: 'Klapperschlange', art: 'Zerstörer', meter: '906 m', text: 'Vier Hauptrohre im Bug, vier schwere und zwölf kleinere Turmsockel, unten ein offener Hangar. An drei Triebwerken sitzen die Rasselringe.', mb: 18.3, gross: true, riese: true, kanzel: [800, 140], blick: [-1.5, 0.6, -2.0],
     gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [830, 560, 60], schub: true },
     nah: { Türme: [[450, 330, 55], [-1.2, 0.9, -1.6]], Hangar: [[512, 560, -60], [-1.6, -1.5, -1.9]], Rassel: [[600, 1060, 10], [1.7, 1.5, 1.9]] },
   },
   raptor: {
-    name: 'Raptor', art: 'Träger', meter: '3.191 m', text: '114 kleine und 8 schwere Turmsockel. An beiden Seiten klafft das Maul: Dort fliegen die Schiffe in fünf Hangars hinein.', mb: 52, gross: true, riese: true, teile: 3, fern: true, schuss: 3, kanzel: [3960, 285], blick: [-3.4, 1.3, -4.6],
+    name: 'Raptor', art: 'Träger', meter: '3.191 m', text: '114 kleine und 8 schwere Turmsockel. An beiden Seiten klafft das Maul: Dort fliegen die Schiffe in fünf Hangars hinein.', mb: 50.3, gross: true, riese: true, teile: 3, fern: true, schuss: 3, heran: 0.8, hallen: [1706, 2210, 2508, 2828, 3141].map((y) => [318, y, 46]), kanzel: [3960, 285], blick: [-3.4, 1.3, -4.6],
     gast: { schiff: 'dragon', knopf: 'Dragon landet', ort: [512, 3475, 162], schub: false },
-    nah: { Maul: [[200, 2330, 30], [-6.5, 1.5, -3.2]], Hangar: [[330, 2210, 25], [-2.7, 0.35, -0.5]], Landeplatz: [[512, 3475, 140], [-3.2, 2.6, -3.0]], Bug: [[512, 330, 50], [-4.5, 3.0, -6.5]] },
+    nah: { Maul: [[200, 2330, 30], [-6.5, 1.5, -3.2]], Hangar: [[330, 2470, 14], [-1.2, 0.25, 0.95]], Landeplatz: [[512, 3475, 140], [-3.2, 2.6, -3.0]], Bug: [[512, 330, 50], [-4.5, 3.0, -6.5]] },
   },
 };
 for (const [n, d] of Object.entries(GELESEN)) {
@@ -84,7 +84,7 @@ const ANSICHT = {
 };
 const nahe = (p, v) => { const n = schiff.punkt(...p); return { ort: n.map((w, i) => w + v[i] * schiff.k), nah: n }; };
 const HERAN = { Vorn: 0.74, Heck: 0.88, Bauch: 0.88, Oben: 1.02, Seite: 0.94 }; // schmale, lange Schiffe füllen das Bild erst aus der Nähe
-const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].ort.map((w) => w * HERAN[name]) } : ANSICHT[name]) ?? (schiff.nah?.[name] ? nahe(...schiff.nah[name]) : nahe([512, ...schiff.kanzel], schiff.blick ?? (schiff.gross ? [-0.8, 0.85, -1.15] : [-1.55, 2.25, -1.7])));
+const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].ort.map((w) => w * HERAN[name] * (schiff.heran ?? 1)) } : ANSICHT[name]) ?? (schiff.nah?.[name] ? nahe(...schiff.nah[name]) : nahe([512, ...schiff.kanzel], schiff.blick ?? (schiff.gross ? [-0.8, 0.85, -1.15] : [-1.55, 2.25, -1.7])));
 
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 r.setPixelRatio(Math.min(devicePixelRatio, 3));
@@ -143,6 +143,9 @@ stelleSonne();
 const schub = new T.Group();
 let strahl = [], feuer = [], an = true;
 szene.add(schub);
+// Echtes Licht in den Hangars des Raptors. Es brennt immer auf der Seite, von der man hineinschaut; die andere sieht man ja nicht.
+const hallenlicht = new T.Group();
+szene.add(hallenlicht);
 const baueStrahlen = () => {
   for (const o of schub.children) { o.geometry?.dispose(); o.material?.dispose(); }
   schub.clear();
@@ -155,6 +158,12 @@ const baueStrahlen = () => {
     l.position.set(x, y + 0.1, z + 0.9);
     schub.add(l);
     feuer.push(l);
+  }
+  hallenlicht.clear();
+  for (const p of schiff.hallen ?? []) {
+    const l = new T.PointLight(0xbfe0ff, 0.032, 0.9, 2);
+    l.position.set(...schiff.punkt(...p));
+    hallenlicht.add(l);
   }
 };
 function zuende(gruppe, duesen, punkt, k0, sichtbar, blau) {
@@ -557,6 +566,7 @@ r.setAnimationLoop((ms) => {
     if (flug.t === 1) flug = null;
   }
   steuer.update(dt);
+  for (const l of hallenlicht.children) l.position.x = Math.abs(l.position.x) * (kamera.position.x < 0 ? -1 : 1);
   bewegeTuerme(z, dt);
   for (const m of strahl) m.uniforms.z.value = z;
   for (const l of feuer) l.intensity = an ? (10 + Math.sin(z * 31) * 1.2) * lack() * (schiff.gross ? 0.5 / feuer.length : 2 / feuer.length) : 0;
