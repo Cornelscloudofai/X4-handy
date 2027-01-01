@@ -144,19 +144,27 @@ export class Halle {
   private passe(s: Schiff): void { this.ankerMerk.clear(); this.kam.radius = s.radius; this.kam.hoch = s.hoch; this.kam.huelle = s.huelle; }
   /** Scheibe hinab (1) oder hinauf (0) fahren, fertig, wenn sie angekommen ist */
   private fahre(ziel: 0 | 1): Promise<void> { return new Promise((f) => { if (ziel && !this.hub.t) this.beimHub?.('los'); this.hub.ziel = ziel; this.unten = f; if (this.hub.t === ziel) { this.unten = null; f(); } }); }
-  /** Anderes Schiff heraufholen. Wer schnell weiterblättert, bekommt nur das zuletzt gewählte; gleich: Halle ist gerade nicht zu sehen */
+  /**
+   * Anderes Schiff heraufholen. Wer schnell weiterblättert, bekommt nur das zuletzt gewählte; fährt die Scheibe gerade schon herauf,
+   * kehrt sie um. gleich: Halle ist gerade nicht zu sehen
+   */
   async wechsle(name: string, gleich = false): Promise<void> {
-    this.wunsch = name; if (gleich && this.schiff?.name !== name) this.hub.t = 1; if (this.wechselt) return; this.wechselt = true;
+    this.wunsch = name; if (gleich && this.schiff?.name !== name) this.hub.t = 1;
+    if (this.wechselt) { if (this.hebt) { const f = this.unten; this.unten = null; f?.(); } return; } this.wechselt = true;
     try {
-      while (this.wunsch !== this.schiff?.name) {
-        const n = this.wunsch, unten = this.fahre(1).then(() => { this.schiff?.weg(); this.schiff = null; }), s = await this.bau(n, unten); if (n !== this.wunsch) { s.weg(); continue; }
-        this.schiff = s; this.teller[0].add(s.echt); this.teller[1].add(s.gespiegelt); this.passe(s); await Promise.all([this.r.compileAsync(this.szene, this.kam.k), this.r.compileAsync(this.spiegelSzene, this.kam.k)]);
-      }
-      await this.fahre(0);
+      do {
+        while (this.wunsch !== this.schiff?.name) {
+          const n = this.wunsch, unten = this.fahre(1).then(() => { this.schiff?.weg(); this.schiff = null; }), s = await this.bau(n, unten); if (n !== this.wunsch) { s.weg(); continue; }
+          this.schiff = s; this.teller[0].add(s.echt); this.teller[1].add(s.gespiegelt); this.passe(s); await Promise.all([this.r.compileAsync(this.szene, this.kam.k), this.r.compileAsync(this.spiegelSzene, this.kam.k)]);
+        }
+        await this.fahre(0);
+      } while (this.wunsch !== this.schiff?.name || this.hub.t);
     } finally { this.wechselt = false; }
   }
   /** Die Scheibe ist unten und wartet auf ein Schiff, das noch geladen wird */
   get wartet(): boolean { return this.hub.t === 1; }
+  /** Die Scheibe fährt gerade mit dem neuen Schiff herauf */
+  get hebt(): boolean { return this.wechselt && !this.hub.ziel && this.hub.t > 0; }
   /** Name des Schiffs, das fertig oben steht */
   get steht(): string { return this.hub.t === 0 && !this.wechselt ? (this.schiff?.name ?? '') : ''; }
 

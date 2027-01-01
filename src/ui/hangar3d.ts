@@ -17,7 +17,7 @@ const gehoert = new WeakSet<Element>();
 /** die Halle füllt den ganzen Bildschirm: die Karte dahinter muss nicht gezeichnet werden */
 export const halle3dDeckt = () => !!halle && halle.flaeche.classList.contains('h3d-an') && halle.flaeche.isConnected && halle.messung.b >= window.innerWidth - 1;
 /** nur für Messungen und Browserprüfungen */
-export const halle3dStand = () => ({ geladen: !!halle, steht: halle?.steht ?? '', naehe: halle?.naehe ?? 0, fehler, frei, messung: halle?.messung ?? null, amZiel: () => halle?.amZiel() });
+export const halle3dStand = () => ({ geladen: !!halle, steht: halle?.steht ?? '', hebt: !!halle?.hebt, naehe: halle?.naehe ?? 0, fehler, frei, messung: halle?.messung ?? null, amZiel: () => halle?.amZiel() });
 (globalThis as { __halle3d?: unknown }).__halle3d = halle3dStand;
 
 const kannWebgl2 = () => { try { return typeof DecompressionStream !== 'undefined' && !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } };

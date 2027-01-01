@@ -1,11 +1,12 @@
 // 3D-Halle im Hangar (S-Jäger): lädt, Auftritt, Ansicht mit Plaketten, Bauteil näher, Umsehen, Drehen, Zoom in beide Richtungen,
 // Schiffswechsel auf der Scheibe, schnelles Weiterblättern, Schiff ohne 3D-Modell.
-// node scripts/hangar3d-shot.mjs <outdir> [breite] [höhe] [bildpunkte]   (ADRESSE=http://… statt dist/)
+// node scripts/hangar3d-shot.mjs <outdir> [breite] [höhe] [bildpunkte]   (ADRESSE=http://… statt dist/; TEIL=ansicht oder TEIL=wechsel: nur diese Hälfte)
 import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
 import { distUrl } from './serve.mjs';
 import { simTab } from './simNav.mjs';
 const out = process.argv[2] ?? '/tmp', B = Number(process.argv[3] ?? 412), H = Number(process.argv[4] ?? 758), P = Number(process.argv[5] ?? 1);
+const ansicht = process.env.TEIL !== 'wechsel', wechsel = process.env.TEIL !== 'ansicht';
 const t00 = Date.now(), errors = [], browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: { width: B, height: H }, deviceScaleFactor: P, hasTouch: true, isMobile: true });
 if (process.env.AUFL !== '1') await page.addInitScript(() => { window.__halle3dAufl = 0.3; }); // kleine Auflösung: der Testbrowser zeichnet auf dem Prozessor; AUFL=1 für volle
@@ -27,6 +28,7 @@ await page.waitForSelector('.h3d-an', { timeout: 15000 }); console.log('geladen 
 zeit('Auftritt');
 // Auftritt abkürzen, dann Ansicht mit Plaketten
 await page.touchscreen.tap(B / 2, H * 0.3); await page.waitForTimeout(4600); await ruhig(); await page.screenshot({ path: `${out}/h3d-halle.png` });
+if (ansicht) {
 const linien = await page.$$eval('.hgr-lines polyline', (l) => l.map((x) => x.getAttribute('points'))); if (!linien.length || linien.some((p) => !p)) errors.push('Leitlinien fehlen');
 await page.mouse.move(B * 0.3, H * 0.34); await page.mouse.down(); await page.mouse.move(B * 0.7, H * 0.34, { steps: 4 }); await page.mouse.up(); await ruhig();
 const danach = await page.$$eval('.hgr-lines polyline', (l) => l.map((x) => x.getAttribute('points'))); if (danach[0] === linien[0]) errors.push('Ziehen dreht das Schiff nicht');
@@ -41,15 +43,21 @@ await rad(-1900); await ruhig(); const nah = (await stand()).naehe; if (nah > 0.
 await page.click('.h3d-auge'); await page.waitForTimeout(700); if ((await stand()).naehe !== 1 || !(await bedienung())) errors.push('Auge führt nicht zurück zur Übersicht');
 await rad(1900); await ruhig(); const weit = (await stand()).naehe; if (weit < 1.8) errors.push(`Hinauszoomen endet bei ${weit}`); await page.screenshot({ path: `${out}/h3d-weit.png` }); await page.click('.h3d-auge'); await page.waitForTimeout(600);
 zeit('Zoom');
+}
 // Schiffswechsel: Scheibe hinab, neues Schiff herauf
+if (wechsel) {
 const wartet = (name) => page.waitForFunction((n) => { const s = window.__halle3d(); s.amZiel(); return s.fehler || s.steht === n; }, name, { timeout: 40000, polling: 250 });
-const weiter = () => page.click('#modal .hgr-arrow.next'), schiff = () => page.$eval('.hgr', (e) => e.dataset.schiff);
+const weiter = () => page.click('#modal .hgr-arrow.next'), zurueck = () => page.click('#modal .hgr-arrow:not(.next)'), schiff = () => page.$eval('.hgr', (e) => e.dataset.schiff);
 await weiter(); const zweites = await schiff(); await page.waitForTimeout(300); if ((await stand()).steht === zweites) errors.push('Schiff wechselt ohne Fahrt'); await wartet(zweites); await ruhig(); await page.screenshot({ path: `${out}/h3d-zweites.png` });
 zeit('zweites Schiff');
+// weiterblättern, während die Scheibe schon mit dem nächsten Schiff herauffährt: sie kehrt um und holt das zuletzt gewählte
+await weiter(); await page.waitForFunction(() => { const s = window.__halle3d(); if (s.fehler) return true; if (s.hebt) { document.querySelector('#modal .hgr-arrow.next').click(); return true; } s.amZiel(); return false; }, null, { timeout: 40000, polling: 'raf' });
+const drittes = await schiff(); await wartet(drittes); zeit(`beim Herauffahren weitergeblättert: ${zweites} → ${drittes}`);
 // schnell weiterblättern: nur das letzte zählt; beim ersten Schiff ohne 3D-Modell steht wieder das gemalte Bild
-await weiter(); await weiter(); const viertes = await schiff(); await wartet(viertes); if ((await stand()).fehler) errors.push('Fehler beim Blättern'); console.log('gewechselt:', zweites, '→', viertes);
+await zurueck(); await zurueck(); const viertes = await schiff(); await wartet(viertes); if ((await stand()).fehler) errors.push('Fehler beim Blättern'); console.log('schnell geblättert:', drittes, '→', viertes);
 for (let i = 0; i < 6 && (await page.$('.hgr-3d')); i++) { await weiter(); await page.waitForTimeout(150); }
 if (await page.$('.h3d-bild')) errors.push('3D-Bild bleibt beim Schiff ohne Modell stehen');
+}
 console.log(JSON.stringify(await stand()), ((Date.now() - t00) / 1000).toFixed(0), 's'); await browser.close();
 if (errors.length) { console.error('Fehler:\n' + errors.join('\n')); process.exit(1); }
 console.log('3D-Halle: in Ordnung');

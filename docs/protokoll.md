@@ -149,6 +149,9 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
 0bh. **„Das sieht man nie“ muss großzügig gerechnet sein.** Weggelassene Flächen werden zu Löchern, sobald die Kamera an eine neue Stelle darf. Bei zusammenhängenden Flächen nur weglassen, was weit von allem Sichtbaren entfernt liegt.
 (freie Schussbahn, Abstand zum Landeplatz), prüft ein Programm, nicht das Auge. Vor dem Bauen fragen, was die Waffe ist und wie sie arbeitet, nicht nur, was das Bild zeigt.
 
+0bi. **Abläufe mit Wartezeit müssen am Ende noch einmal nachsehen, was der Spieler inzwischen will.** Der Schiffswechsel merkte sich die neue Auswahl, sah aber nach dem Herauffahren nicht mehr nach. Läuft eine Browserprüfung in ein
+Zeitlimit, erst die Stelle gezielt nachstellen, bevor man es auf den langsamen Testbrowser schiebt.
+
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -174,12 +177,13 @@ herauf. Der Zoom reicht von gut drei Metern vor dem Rumpf bis zur ganzen Halle. 
 **Weg:** Jedes Schiff hat eine eigene Drehscheibe: Die Klauen greifen an seiner Unterseite, Licht und Schatten darauf sind dafür gerechnet. Die Halle wird nur einmal geladen, beim Wechsel nur das Schiff (rund 8 MB). Beim Heranholen
 bleibt die Stelle unter den Fingern stehen und dreht sich mit dem Schiff mit. Ein grobes Raster des Rumpfs hält die Kamera immer davor. Reicht beim Hinauszoomen der Platz bis zur Wand nicht, wird der Bildwinkel weiter. Aus der Nähe kommt
 eine feine Oberfläche dazu (Plattenfugen, Kratzer, Abrieb), weil die Bemalung allein dort unscharf wäre. Aufgeteilt in `kamera.ts`, `schiff.ts`, `huelle.ts` und `szene.ts`.
-**Fehler behoben:** Kreise: der untere Rand der Lichtkegel, siehe 0bg. Löcher: weggelassene Felsstücke, siehe 0bh; die Halle ist neu gerechnet.
+**Fehler behoben:** Kreise: der untere Rand der Lichtkegel, siehe 0bg. Löcher: weggelassene Felsstücke, siehe 0bh; die Halle ist neu gerechnet. Selbst gefunden: Wer weiterblätterte, während die Scheibe schon herauffuhr, sah weiter das
+vorige Schiff; jetzt kehrt sie um, siehe 0bi.
 **Platz im Artifact:** Porträts und Szenenbilder (`crew`, `story`, 87 Dateien, 34 MB) liegen jetzt im Zusatzspeicher.
 **Eigene Ideen:** Schiffsaufzug, zweimal tippen, Bedienung beim Zoomen ausblenden, feine Oberfläche aus der Nähe.
 **Gemessen vom Nutzer:** 60 Bilder je Sekunde bei 1047 × 1930 Bildpunkten, also voller Auflösung.
-**Geprüft:** Typprüfung und Bau, Tests `loadouts` und `bild-auftraege`, Browserprüfungen `hangar` (gemaltes Hallenbild ohne 3D-Technik) und `hangar3d` (jetzt auch Zoom in beide Richtungen, Schiffswechsel, schnelles Weiterblättern).
-**Gelernt:** Erkenntnisse 0bg und 0bh.
+**Geprüft:** Typprüfung und Bau, Tests `loadouts` und `bild-auftraege`, Browserprüfungen `hangar` (gemaltes Hallenbild ohne 3D-Technik) und `hangar3d` (jetzt auch Zoom in beide Richtungen, Schiffswechsel, Weiterblättern beim Herauffahren; mit `TEIL=ansicht` und `TEIL=wechsel` in zwei Hälften).
+**Gelernt:** Erkenntnisse 0bg, 0bh und 0bi.
 
 ## 2027-01-01 – Probe: Hangar als echte 3D-Halle (Mamba)
 **Was:** Öffnet man den Hangar mit der Mamba, steht sie als 3D-Modell in einer Felsenhalle der Split auf einer Drehscheibe. Beim ersten Öffnen blickt die Kamera kurz
