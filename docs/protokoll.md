@@ -141,14 +141,13 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 Teile, die schweben, findet ein Programm zuverlässiger als das Auge: nach jedem neuen Schiff `schwebt.py`.
 Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt bauen, dann passen sie auf jedes Schiff.
 0bc. **Was im Bild von oben stimmt, kann als Körper falsch sein.** Verdeckte Kanonen, halbe Raketen und durchgemalte Ringe sieht man erst von vorn, von der Seite und von unten. Was sich messen lässt
+(freie Schussbahn, Abstand zum Landeplatz), prüft ein Programm, nicht das Auge. Vor dem Bauen fragen, was die Waffe ist und wie sie arbeitet, nicht nur, was das Bild zeigt.
 0bd. **Ein Schiffsbild hat Anhänger im Programm.** Wer Kanonen oder Sockel im Bild versetzt, muss `gunPos`, `turrets` und `turretD` in `loadout.ts` und `slots`, `tur`, `turD` in `duelShip.ts` mitziehen. Umrechnung: (Bildpunkt − 512) / 1024 × Größe. Zur Kontrolle die Türme mit diesen Werten auf das Bild setzen; im Kampfbild verdeckt sie der Steuerkreis.
 0be. **Räume in 3D: Licht einmal gründlich rechnen, Echtzeit nur für das, was sich bewegt.** In der Halle ist das Licht der Wände und des Bodens fertig eingerechnet (Lichtkarten aus Blender). Echte Lampen treffen nur das Schiff. So sieht der Raum nach Film aus und kostet die Grafikkarte kaum etwas. Wird die Form geändert, müssen alle Lichtkarten neu gerechnet werden – Form zuerst fertig machen, Licht zuletzt.
 0bf. **Riesige Größenunterschiede: ein Ort in Stufen statt vier Hallen.** Der Platz der kleinen Schiffe ist im Platz der großen als leuchtendes Tor zu sehen. So bleibt der Maßstab echt, und man versteht die Größe ohne Zahlen.
 0bg. **Auf dem Telefon rechnet die Kantenglättung am Flächenrand knapp über den Rand hinaus.** Ein Wert, der am PC nie unter 0 fällt, ist dort leicht negativ. `pow()`, `sqrt()` und `log()` liefern dann ungültige Zahlen, und die
    leuchten als helle Ringe. Übergebene Werte deshalb immer mit `max(x, 0.0)` absichern; die Überstrahlung verwirft ungültige Werte zusätzlich. Im Testbrowser sieht man diesen Fehler nicht.
 0bh. **„Das sieht man nie“ muss großzügig gerechnet sein.** Weggelassene Flächen werden zu Löchern, sobald die Kamera an eine neue Stelle darf. Bei zusammenhängenden Flächen nur weglassen, was weit von allem Sichtbaren entfernt liegt.
-(freie Schussbahn, Abstand zum Landeplatz), prüft ein Programm, nicht das Auge. Vor dem Bauen fragen, was die Waffe ist und wie sie arbeitet, nicht nur, was das Bild zeigt.
-
 0bi. **Abläufe mit Wartezeit müssen am Ende noch einmal nachsehen, was der Spieler inzwischen will.** Der Schiffswechsel merkte sich die neue Auswahl, sah aber nach dem Herauffahren nicht mehr nach. Läuft eine Browserprüfung in ein
 Zeitlimit, erst die Stelle gezielt nachstellen, bevor man es auf den langsamen Testbrowser schiebt.
 
