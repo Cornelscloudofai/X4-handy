@@ -7,6 +7,7 @@ import json
 import os
 import cv2
 import numpy as np
+from mathutils.bvhtree import BVHTree
 import bau
 from bau import *  # noqa: F403
 
@@ -298,11 +299,59 @@ def trommel(name, x, y, z, profil, seiten=28, **kw):
     schlauch(name, [[(x + r * np.sin(q), y + r * np.cos(q), z + h) for q in w] for r, h in profil], **{'fase': 0, 'glatt': False, **kw})
 
 
-def turmsockel(x, y, z, r, tief=30, **kw):
-    """Leerer Turmsockel: Panzerring mit Schrauben, darin Zahnkranz und Anschluss für den Turm. z = Oberkante, r = Außenradius."""
-    n = f'sockel{x:.0f}_{y:.0f}'
-    PLAETZE.append((x, y, z, r))
-    LAEUFE.append((n + '_turm', x, y - r * 1.9, z + r * 0.44, r * 0.4))
+def auflage(x, y, r, unten=False, ohne=()):
+    """Ebene durch die schon gebaute Oberfläche unter einem Kreis: (Höhe in der Mitte, Steigung in x, Steigung in y, größter Überstand); unten: von der Bauchseite her."""
+    v = -1 if unten else 1
+    bpy.context.view_layer.update()
+    netze, pkt = [], []
+    for o in TEILE:
+        if not o.data.vertices or (ohne and o.name.startswith(tuple(ohne))):
+            continue
+        p = np.array([q.co for q in o.data.vertices]) * 100
+        if p[:, 0].min() + M - r < x < p[:, 0].max() + M + r and M - p[:, 1].max() - r < y < M - p[:, 1].min() + r:
+            netze.append(BVHTree.FromPolygons([q.co.copy() for q in o.data.vertices], [tuple(f.vertices) for f in o.data.polygons]))
+    for t in (0, 0.4, 0.7, 1.0):
+        for q in np.linspace(0, 2 * np.pi, 16 if t else 1, endpoint=False):
+            dx, dy = r * t * np.sin(q), r * t * np.cos(q)
+            tr = [c[0].z * 100 for c in (n.ray_cast(bau.welt(x + dx, y + dy, 900 * v), Vector((0, 0, -v))) for n in netze) if c[0] is not None]
+            if tr:
+                pkt.append((1, dx, dy, max(tr) if v > 0 else min(tr)))
+    p = np.array(pkt)
+    k, *_ = np.linalg.lstsq(p[:, :3], p[:, 3], rcond=None)
+    return float(k[0]), float(k[1]), float(k[2]), float(((p[:, 3] - p[:, :3] @ k) * v).max())
+
+
+def merke_turm(n, x, y, z, r, grad=0):
+    """Turmplatz und gedachte Mündung für schussbahn.py und die Drehseite eintragen."""
+    g = np.radians(grad)
+    PLAETZE.append((x, y, z, r, grad) if grad else (x, y, z, r))
+    LAEUFE.append((n + '_turm', x - r * 0.44 * np.sin(g), y - r * 1.9, z + r * 0.44 * np.cos(g), r * 0.4) + ((grad,) if grad else ()))
+
+
+def turmsockel(x, y, z, r, tief=30, grad=0, **kw):
+    """Leerer Turmsockel: Panzerring mit Schrauben, darin Zahnkranz und Anschluss für den Turm. z = Oberkante, r = Außenradius.
+    grad: 90 = sitzt an der linken Bordwand, 180 = hängt am Bauch; (x, z) bleibt dabei die Mitte der Oberkante."""
+    n = f'sockel{x:.0f}_{y:.0f}' + (f'_{grad:.0f}' if grad else '')
+    merke_turm(n, x, y, z, r, grad)
+    with bau.kippen(x, z, grad):
+        _sockel(n, x, y, z, r, tief, **kw)
+
+
+def flachsockel(x, y, r, unten=False, hoch=0.10, kragen=1.5, ohne=(), bauen=None, **kw):
+    """Turmsockel, der fast bündig in der Panzerung sitzt: Er steht rechtwinklig zur Fläche, auch wenn das Deck zur Seite abfällt, nur der Drehkranz schaut heraus."""
+    h, sx, _, rest = auflage(x, y, r * 1.2, unten, ohne)
+    grad = float(np.degrees(np.arctan2(-sx, -1) if unten else np.arctan(sx)))
+    if abs(x - M) < 1:
+        grad = 180 if unten else 0
+    g, d = np.radians(grad), min(rest, r * 0.45) + r * hoch
+    x, z = x - d * np.sin(g), h + d * np.cos(g)
+    with bau.kippen(x, z, grad):
+        trommel(f'kragen{x:.0f}_{y:.0f}' + ('u' if unten else ''), x, y, z, [(r * kragen, -d - r * 0.6), (r * kragen, -r * 0.22), (r * (kragen - 0.14), -r * 0.10), (r * 1.24, -r * 0.10), (r * 1.22, -r * 0.5)], seiten=40, **{'art': DUNKEL, 'proj': False, **kw})
+    (bauen or turmsockel)(x, y, z, r, tief=d + r * 0.6, grad=grad)
+    return z
+
+
+def _sockel(n, x, y, z, r, tief, **kw):
     trommel(n, x, y, z, [(r * 1.22, -tief), (r * 1.16, -7), (r * 1.02, -4), (r, -1), (r * 0.98, 0), (r * 0.70, 0), (r * 0.67, -1), (r * 0.67, -10), (0.5, -10)], seiten=40, fase=0.6, **kw)
     trommel(n + 'k', x, y, z - 10, [(r * 0.56, 0), (r * 0.56, 4), (r * 0.50, 4), (r * 0.50, 0.5)], seiten=32, proj=False, **kw)
     for k in range(24):

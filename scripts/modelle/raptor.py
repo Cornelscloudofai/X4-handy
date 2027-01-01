@@ -57,12 +57,13 @@ def schalenwand(y, z):
     return M - float(np.interp(z, [MAUL - 2, MAUL + 7, k - 12, k], [w - 24, w - 3, w, w - 6]))
 
 
-def kleinsockel(x, y, z, r):
+def kleinsockel(x, y, z, r, grad=0):
     """Kleiner Turmsockel: wie turmsockel, aber sparsam, denn hier sitzen 114 Stück."""
-    PLAETZE.append((x, y, z, r))
-    LAEUFE.append((f'sockel{x:.0f}_{y:.0f}_turm', x, y - r * 1.9, z + r * 0.44, r * 0.4))
-    trommel(f'sockel{x:.0f}_{y:.0f}', x, y, z, [(r * 1.2, -8), (r * 1.14, -3), (r, -1), (r * 0.97, 0), (r * 0.70, 0), (r * 0.67, -1), (r * 0.67, -5), (0.5, -5)], seiten=20, fase=0)
-    trommel(f'sockel{x:.0f}_{y:.0f}k', x, y, z - 5, [(r * 0.36, 0), (r * 0.36, 1.6), (r * 0.26, 2.6), (0.4, 2.6)], seiten=8, proj=False, fase=0, art=1.7)
+    n = f'sockel{x:.0f}_{y:.0f}' + ('u' if abs(grad) > 90 else '')
+    merke_turm(n, x, y, z, r, grad)
+    with bau.kippen(x, z, grad):
+        trommel(n, x, y, z, [(r * 1.34, -6), (r * 1.34, -1.6), (r * 1.2, -0.8), (r, -0.6), (r * 0.97, 0), (r * 0.70, 0), (r * 0.67, -1), (r * 0.67, -4), (0.5, -4)], seiten=20, fase=0, proj=False)
+        trommel(n + 'k', x, y, z - 4, [(r * 0.36, 0), (r * 0.36, 1.6), (r * 0.26, 2.6), (0.4, 2.6)], seiten=8, proj=False, fase=0, art=1.7)
 
 
 def spiess(name, weg, **kw):
@@ -140,8 +141,8 @@ ROTE = [  # Panzerplatten der oberen Decks, linke Seite, Bildpunkte
     [(210, 3174), (440, 3308), (541, 3370), (541, 3440), (520, 3450), (355, 3352), (225, 3300)], [(226, 3305), (354, 3357), (517, 3454), (265, 3528), (238, 3380)], [(225, 3552), (541, 3502), (541, 3585), (480, 3590), (295, 3605)], [(300, 3609), (480, 3594), (541, 3590), (541, 3650), (566, 3682), (566, 3826), (420, 3710)],
     [(180, 3536), (335, 3640), (566, 3836), (566, 3972), (548, 3960), (300, 3766), (232, 3690)], [(296, 3778), (558, 3985), (566, 4033), (498, 4083), (270, 3925), (296, 3890)], [(567, 4040), (499, 4088), (566, 4134)], [(302, 3952), (500, 4092), (564, 4142), (568, 4195), (550, 4232), (432, 4228), (383, 4130), (322, 4010)],
     [(256, 3932), (298, 3952), (318, 4015), (380, 4135), (428, 4230), (490, 4320), (460, 4300), (400, 4262), (345, 4175), (272, 4090), (262, 3975)], [(566, 4272), (518, 4310), (504, 4362), (512, 4440), (546, 4493), (578, 4462), (574, 4362), (593, 4332)]]
-GRUPPEN = [  # Turmplatten: Umriss, Spalten, Zeilen, Aufbau (grau = eigener Turm auf dem Landedeck)
-    ('bug', [(626, 257), (576, 348), (576, 513), (626, 576), (676, 513), (676, 348)], [608], [329, 369, 409, 450, 490], 'rot'),
+GRUPPEN = [  # Turmplatten oben: Umriss, Spalten, Zeilen; grau: Stellplätze auf dem Landedeck, wo im Bild früher Türme standen
+    ('bug', [(626, 257), (576, 348), (576, 513), (626, 576), (676, 513), (676, 348)], [600.5], [329, 369, 409, 450, 490], 'rot'),
     ('bugflanke', [(347, 666), (301, 713), (301, 850), (347, 912), (394, 850), (394, 713)], [328, 365], [751, 791, 832], 'grau'),
     ('schulter', [(322, 1148), (274, 1200), (277, 1345), (328, 1408), (372, 1345), (370, 1200)], [304, 340], [1237, 1280, 1324], 'grau'),
     ('deckvorn', [(265, 1832), (219, 1882), (219, 2037), (265, 2088), (312, 2037), (312, 1882)], [247, 282], [1918, 1961, 2006], 'grau'),
@@ -149,7 +150,10 @@ GRUPPEN = [  # Turmplatten: Umriss, Spalten, Zeilen, Aufbau (grau = eigener Turm
     ('hinten', [(457, 2856), (409, 2928), (409, 3112), (457, 3164), (506, 3112), (506, 2928)], [439, 476], [2952, 2996, 3040, 3084], 'rot'),
     ('deckhinten', [(240, 3666), (191, 3735), (191, 3882), (242, 3952), (296, 3882), (296, 3735)], [221, 258], [3746, 3788, 3830, 3872], 'rot'),
     ('heck', [(455, 4303), (403, 4374), (403, 4506), (455, 4564), (507, 4506), (507, 4374)], [434, 472], [4392, 4436, 4483], 'rot')]
-LTUERME = [(502, 1160), (482, 1550), (448, 1938), (327, 3350)]
+LTUERME = [(502, 1160), (327, 3350)]
+BAUCH = [(1000, 346), (1820, 346), (3020, 346)]  # Turmplatten am Bauch: Mitte y, Mitte x; je zwei Spalten und drei Zeilen
+LBAUCH = [(350, 1400), (350, 2740)]  # schwere Türme am Bauch
+REIHE = 9.5  # jede zweite Zeile rückt so weit zur Seite: die Türme schießen durch die Lücken der Zeile davor
 HAUPTROHR = [(300, 590, -2), (262, 740, -4), (268, 870, -4), (246, 1000, -5), (228, 1150, -5), (222, 1300, -5), (212, 1450, -5), (204, 1600, -5), (186, 1750, -5), (176, 1900, -5), (166, 2100, -5), (157, 2300, -5), (152, 2500, -5), (147, 2650, -5), (138, 2900, -5), (134, 3100, -5),
              (130, 3300, -5), (128, 3500, -5), (126, 3650, -5), (131, 3770, -5), (152, 3860, -5), (172, 3950, -5), (190, 4030, -5), (216, 4110, -5), (252, 4200, -5), (292, 4270, -5), (312, 4360, -4), (336, 4480, -4)]
 DORNEN = [((283, 575), (306, 670)), ((252, 735), (275, 820)), ((230, 870), (258, 960)), ((213, 1000), (242, 1090)), ((192, 1145), (228, 1240)), ((160, 1440), (198, 1540)), ((147, 1620), (186, 1725)), ((140, 1830), (172, 1920)), ((115, 1940), (160, 2040)), ((125, 2155), (158, 2230)), ((103, 2240), (148, 2370)),
@@ -178,61 +182,40 @@ def modell():
     # ---- rote Panzerdecks
     for k, p in enumerate(ROTE):
         platte(f'panzer{k}', q(p), deck, 9 + (k * 5) % 3, 10, kipp=(0, 0.004), fase=1.6, schraeg=3)
+    def turmplatte(n, umriss, sp, ze, flaeche, unten=False, mitte=False):
+        """Flache Panzerplatte mit Türmen in versetzten Zeilen; folgt der Schräge des Decks und steigt von Zeile zu Zeile um gut einen Meter."""
+        v, y0 = -1 if unten else 1, ze[0]
+        e = bau.ebene(umriss, flaeche)
+        zf = lambda x, y: e(x, y) + v * (7 + 0.045 * (y - y0))
+        platte('turmplatte_' + n, umriss, zf, 0, 14, art=ROT, voll=not unten, proj=not unten, fase=1.4, schraeg=-5, unten=unten, spiegeln=not mitte)
+        sx = 0 if mitte else e(1, 0) - e(0, 0)
+        grad = float(np.degrees(np.arctan2(-sx, -1) if unten else np.arctan(sx)))
+        for k, y in enumerate(ze):
+            for x in sp:
+                x += (-1 if k % 2 else 1) * REIHE
+                kleinsockel(x, y, zf(x, y) + v * 1.5, 11, grad)
+            if k and not mitte:
+                leiste(f'stufe_{n}{y}', (sp[0] - 24, y - 20, zf(sp[0] - 24, y - 20) + v * 0.6), (sp[-1] + 24, y - 20, zf(sp[-1] + 24, y - 20) + v * 0.6), 2.0, 2.0, art=DUNKEL)
+        (xl, ya), (_, yb), xr = umriss[1], umriss[2], umriss[4][0]
+        for s, x in ((-1, xl), (1, xr)) if not mitte else ((-1, xl),):
+            kaesten(f'plattenlicht_{n}{s}', [klotz(x - s * 3.5, y, zf(x, y) - 0.5, zf(x, y) + 0.7, 0.7, 5) if not unten else klotz(x - s * 3.5, y, zf(x, y) - 0.7, zf(x, y) + 0.5, 0.7, 5) for y in np.linspace(ya + 14, yb - 14, 5)], art=1.9)
+
     for n, umriss, sp, ze, art in GRUPPEN:
-        cx, cy = np.mean(umriss, axis=0)
-        cx -= DX
-        oben = lambda x, y, n=n: (NASE.oben if n == 'bug' else deck)(x, y)
-        y0 = ze[0]
-        if art == 'grau':
-            zb = {'bugflanke': 62, 'schulter': 95, 'deckvorn': 72}[n]
-            unten = [(-3, 1.06), (10, 1.0), (zb - 12, 0.84), (zb - 5, 0.92)]
-        else:
-            tief = min(oben(x - DX, y) for x, y in umriss)
-            zb = max(max(oben(x - DX, y) for x, y in umriss) + 15, {'heck': 150, 'mitte': 181, 'hinten': 236}.get(n, 0))
-            unten = [(tief - 6, 1.0), (tief + (zb - tief) * 0.55, 0.9), (zb - 5, 0.95)]
-        stufe = lambda y, zb=zb, y0=y0: zb + 0.2 * (y - y0)  # jede Reihe steht höher als die davor: alle schießen nach vorn
-        schlauch('turmblock_' + n, [[(cx + (x - DX - cx) * e, cy + (y - cy) * e, h + (0 if k == 0 else 0.2 * (y - y0) * (k / (len(unten) - 1)))) for x, y in umriss] for k, (h, e) in enumerate(unten)], art=DUNKEL, proj=False, fase=1.0, spiegeln=n != 'bug')
-        platte('turmplatte_' + n, q(umriss), lambda x, y: stufe(y), 0, 8, art=DUNKEL if art == 'grau' else ROT, voll=True, fase=1.4, schraeg=3, spiegeln=n != 'bug')
-        if art == 'grau':
-            for y in (umriss[1][1] + 20, umriss[2][1] - 20):  # Laufgänge hinüber zum Rumpf
-                x1 = M - OBEN(y) + 4
-                if x1 - cx > 50:
-                    balken(f'gang_{n}{y}', (cx + 30, y, 40), (x1, y, 44), 12, 10, art=DUNKEL)
-                    leiste(f'ganglicht_{n}{y}', (cx + 46, y - 6.2, 44), (x1 - 3, y - 6.2, 47), 1.2, 1.6, art=1.9, fase=0)
-        if zb > 140:
-            (xl, _), (xr, _) = umriss[1], umriss[4]
-            for s, xs in ((-1, xl), (1, xr)):
-                for k in range(5):
-                    y = umriss[1][1] - 10 + k * (umriss[2][1] - umriss[1][1]) / 5
-                    h = (stufe(y) - 8 - tief) * (0.92 - 0.10 * (k % 2))
-                    flosse(f'bastion_{n}{s}{k}', xs - DX + s * 7, [(y, tief - 20), (y + 6, tief + 8), (y + 34, tief + h * 0.8), (y + 62, tief + h), (y + 58, tief + h * 0.55), (y + 52, tief - 20)], 9, tief, s * 0.10, art=ROT if k % 2 == 0 else DUNKEL)
-                    leiste(f'bastionlicht_{n}{s}{k}', (xs - DX + s * 9, y + 54, tief + 6), (xs - DX + s * (9 - 0.05 * h), y + 59, tief + h * 0.5), 1.6, 1.6, art=1.9, fase=0)
-        if n != 'bug':
-            e0, e1 = (0.99, 0.86) if art == 'grau' else (0.985, 0.9)
-            (xl, ya), (_, yb) = umriss[1], umriss[2]
-            tief0 = 0 if art == 'grau' else tief
-            hoehe = zb - 12 - tief0
-            for s in (-1, 1):
-                wand_x = lambda y, z, s=s: cx + s * abs(xl - DX - cx) * float(np.interp(z, [tief0 + 6, tief0 + hoehe], [e0, e1]))
-                for j in range(2 if art == 'grau' else 0):
-                    for k in range(4):
-                        ym, zm = ya + (k + 0.5) * (yb - ya) / 4, tief0 + hoehe * (0.26 + 0.42 * j)
-                        kaesten(f'schuerze_{n}{s}{j}{k}', [klotz(wand_x(ym, zm) + s * 1.5, ym, zm - hoehe * 0.17, zm + hoehe * 0.17, 3, (yb - ya) / 8 - 2.2, 1)], art=DUNKEL, fase=0.6)
-        for x in sp:
-            for y in ze:
-                kleinsockel(x - DX, y, stufe(y) + 2, 11)
-                if x == sp[0]:
-                    x1 = 2 * M - (x - DX) if n == 'bug' else sp[-1] - DX
-                    leiste(f'stufe_{n}{y}', (x - DX - 13, y + 19, stufe(y + 19) + 1), (x1 + 13, y + 19, stufe(y + 19) + 1), 2.4, 3, art=DUNKEL, spiegeln=n != 'bug')
-    for k, (x, y) in enumerate(LTUERME):
-        x -= DX
-        z = (122, 142, 162, 134)[k]
-        za = deck(x, y)
-        trommel(f'barbette{y}', x, y, za, [(50, -12), (49, 6), (43, 12), (40, z - za - 7), (43, z - za - 3), (37, z - za - 2)], seiten=12, art=ROT, proj=False, fase=0.9)
-        for i in range(12):
-            a = 2 * np.pi * i / 12
-            leiste(f'barbrippe{y}_{i}', (x + 47 * np.sin(a), y + 47 * np.cos(a), za + 4), (x + 42 * np.sin(a), y + 42 * np.cos(a), z - 3), 6, 6, art=DUNKEL)
-        turmsockel(x, y, z, 27, tief=9)
+        um = q(umriss)
+        if art == 'grau':  # Stellplatz mit Aufzug auf dem Landedeck
+            platte('stellplatz_' + n, um, lambda x, y: 0, 3, 5, art=DUNKEL, voll=False, proj=False, fase=1.0, schraeg=-3)
+            (xl, ya), (_, yb), xr = um[1], um[2], um[4][0]
+            kaesten('stellplatzlicht_' + n, [klotz(x, y, 2.6, 3.8, 0.9, 4) for x in (xl + 5, xr - 5) for y in np.linspace(ya + 6, yb - 6, 6)], art=1.9)
+            platte('aufzug_' + n, [(xl + 16, ya + 18), (xl + 16, yb - 18), (xr - 16, yb - 18), (xr - 16, ya + 18)], lambda x, y: 3, 1.0, 2, art=ROT, proj=False, fase=0.5)
+            jaeger('parker_' + n, ((xl + xr) / 2, (ya + yb) / 2, 9), F, 26, winkel=180)
+            continue
+        turmplatte(n, um, [x - DX for x in sp], ze, NASE.oben if n == 'bug' else deck, mitte=n == 'bug')
+    for y, x in BAUCH:
+        turmplatte(f'bauch{y}', [(x, y - 118), (x - 50, y - 70), (x - 50, y + 70), (x, y + 118), (x + 50, y + 70), (x + 50, y - 70)], [x - 18.5, x + 18.5], [y - 44, y, y + 44], u, unten=True)
+    for x, y in LTUERME:
+        flachsockel(x - DX, y, 27)
+    for x, y in LBAUCH:
+        flachsockel(x, y, 27, unten=True)
     # ---- Bug: Keilplatten, leuchtendes Auge, Spieße
     platte('bugplatte', q([(573, 352), (462, 496), (497, 528), (573, 514)]), NASE.oben, 6, 9, fase=1.5)
     platte('bugplatte2', q([(498, 531), (560, 522), (574, 517), (600, 560), (560, 596), (520, 590)]), NASE.oben, 4, 8, art=DUNKEL, voll=True, fase=1.2)

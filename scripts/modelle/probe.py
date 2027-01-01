@@ -20,11 +20,48 @@ breite, proben = int(sys.argv[5]) if len(sys.argv) > 5 else 800, int(sys.argv[6]
 szene.leer()
 mod = importlib.import_module(schiff)
 mod.modell()
+plaetze, glb = [tuple(p) for p in bau.PLAETZE], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'grafik-vorrat', 'modelle')
 ob = bau.fertig(schiff)
 for m in haut.werkstoffe(vorlage):
     ob.data.materials.append(m)
+if os.environ.get('TUERME'):  # z. B. TUERME="plasma,l-plasma,12": Art auf kleinen und großen Sockeln, groß ab Radius; GIER="0,35,0": Schwenk oben, unten, Seite (Grad), "-" = leer
+    klein, gross, ab = os.environ['TUERME'].split(',')
+    gier, urbild = os.environ.get('GIER', '0,0,0').split(','), {}
+    for x, y, z, r, *g in plaetze:
+        g = g[0] if g else 0
+        art, w = (gross if r >= float(ab) else klein), gier[0 if abs(g) < 45 else 1 if abs(g) > 110 else 2]
+        if w == '-':
+            continue
+        tm = importlib.import_module('turm_' + art.replace('-', '_'))
+        if art not in urbild:
+            vorher = set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=f'{glb}/turm-{art}.glb')
+            urbild[art] = [o for o in bpy.data.objects if o not in vorher]
+            for o in urbild[art]:
+                o.hide_render = True
+        for s in (1, -1) if abs(x - 512) > 1 else (1,):
+            neu = {o: o.copy() for o in urbild[art]}
+            h = bpy.data.objects.new('halter', None)
+            bpy.context.scene.collection.objects.link(h)
+            h.location, h.scale = bau.welt(x if s > 0 else 1024 - x, y, z), [r * 4 / 3 / tm.RADIUS] * 3
+            h.rotation_euler = (0, -np.radians(g) * s, 0)
+            for o, k in neu.items():
+                bpy.context.scene.collection.objects.link(k)
+                k.hide_render = False
+                n = o.name.split('.')[0]
+                if o.parent in neu:
+                    k.parent = neu[o.parent]
+                if n.startswith('turm_'):
+                    k.parent, k.location = h, (0, (tm.ACHSE[1] - 512) / 100, 0)
+                elif n in ('dreh', 'rohr'):
+                    k.rotation_mode = 'XYZ'
+                    k.rotation_euler = (0, 0, np.radians(float(w) * s * (-1 if abs(g) > 110 else 1))) if n == 'dreh' else (np.radians(4), 0, 0)
 szene.buehne(breite, int(breite * 0.625), proben, durchsichtig=os.environ.get('HIMMEL') == '0')
 szene.lichter()
+if os.environ.get('BAUCHLICHT'):  # Aufhellung von unten für Ansichten der Unterseite
+    lampe = bpy.data.objects.new('bauchlicht', bpy.data.lights.new('bauchlicht', 'SUN'))
+    lampe.data.energy, lampe.data.angle, lampe.rotation_euler = float(os.environ['BAUCHLICHT']), 0.3, (np.radians(150), np.radians(-25), 0)
+    bpy.context.scene.collection.objects.link(lampe)
 if os.environ.get('HIMMEL', '1') == '1':
     szene.himmel()
 # Die Ansichten sind für die Mamba eingerichtet; andere Schiffe rücken je nach Größe und Mitte heran

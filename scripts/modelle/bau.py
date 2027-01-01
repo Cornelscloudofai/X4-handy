@@ -18,7 +18,8 @@ BILDLICHT, GRUEN, BLAU, VIOLETT, KALT, TUERKIS, FENSTER = 5.0, 6.0, 7.0, 8.0, 9.
 GRUPPE = [0]  # 0: fester Teil, 1: dreht sich mit dem Turm, 2: hebt sich mit den Rohren, 3: dreht sich beim Feuern (backen.py trennt danach)
 TEILE = []
 LAEUFE = []  # Mündungen (Name, x, y, z, Radius) für schussbahn.py
-PLAETZE = []  # Turmsockel (x, y, Oberkante, Radius) für schussbahn.py
+PLAETZE = []  # Turmsockel (x, y, Oberkante, Radius[, Kippwinkel]) für schussbahn.py
+KIPPEN = []  # Drehungen um die Längsachse, siehe kippen
 LAGE = {}  # Teil → Funktion (x, y) → Stelle im Bild, wenn ein Teil nicht dort liegt, wo es gemalt ist
 FORM = []  # [(Namensanfänge, hin, her)]: gebaut wird in Bildpunkten, hin(x, y) verschiebt danach die Form, her(x, y) findet die Bemalung wieder
 VERSATZ = [0.0]  # Mitte des Bilds minus 512: gebaut wird immer um x = 512
@@ -44,8 +45,24 @@ def ebene(poly, zf):
     return lambda x, y: a * x + b * y + c
 
 
+class kippen:
+    """Was im with-Block gebaut wird, dreht sich um die Längsachse durch (x, z): 90 = Oberseite zeigt zur linken Bordwand hinaus, 180 = nach unten."""
+    def __init__(self, x, z, grad):
+        self.w = (x, z, math.cos(math.radians(grad)), math.sin(math.radians(grad))) if grad else None
+
+    def __enter__(self):
+        if self.w:
+            KIPPEN.append(self.w)
+
+    def __exit__(self, *_):
+        if self.w:
+            KIPPEN.pop()
+
+
 def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None, rund=None, voll=False, bauch=True, bildlage=None, normale=None):
     """Legt das Teil an, spiegelt es bei Bedarf und bricht die Kanten (Fase mit eigenem Kantenmetall)."""
+    for cx, cz, c, sn in reversed(KIPPEN):
+        verts, proj = [(cx + (x - cx) * c - (z - cz) * sn, y, cz + (x - cx) * sn + (z - cz) * c) for x, y, z in verts], False
     for anfang, hin, her in FORM:
         if name.startswith(anfang):
             verts, bildlage = [(*hin(x, y), z) for x, y, z in verts], her

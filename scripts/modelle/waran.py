@@ -1,16 +1,17 @@
 """Waran (Split-Sturmfregatte, 400 m): 3D-Modell nach src/assets/sprites/split-sturmfregatte-ki.webp. 1 Bildpunkt (1024er Maß) = 39,8 cm.
 
-Oben ein Stufenturm mit begehbarer Brücke, 45 m über der Mittellinie. Links und rechts je eine Panzerkette: Bugklinge, drei Turmplätze, Triebwerk.
-Die Türme stehen wie auf einem Schlachtschiff überhöht: Der hintere schießt über den mittleren, der mittlere über den vorderen hinweg.
+Gebaut wie ein riesiger Jäger: vorn im Mittelrücken ein langes Cockpit, dahinter läuft der Rücken flach nach achtern. Links und rechts je eine Panzerkette:
+Bugklinge, drei Turmplätze, Triebwerk. Die Türme sitzen flach in der Panzerung, zwei kleine je Seite auch unter den Ketten.
 Unten: offene Jägerluke mit Landelichtern, Kiel mit Tanks, Kühlrippen, Sensorkuppeln.
 """
+import os
 import haut
 from gross import *  # noqa: F403
 
 haut.FEIN, haut.GROSS = 3.4, True
 F = 3.3 / 39.8
 MT = meter(F)
-KANZEL = 320
+KANZEL = 245
 KALTGLUT = (7.0, 9.0, 9.0)
 R = Rumpf([(152, 4, 1.5, 3, -2, 2, -8), (170, 14, 4, 11, -2, 8, -16), (190, 24, 8, 17, -2, 12, -24), (215, 34, 12, 23, -2, 17, -32), (240, 41, 12, 29, -2, 21, -38), (267, 45, 12, 34, -2, 24, -44), (290, 45, 12, 36, -2, 26, -48), (306, 43, 14, 33, -2, 26, -50),
            (395, 43, 14, 35, -2, 26, -52), (412, 43, 13, 31, -2, 26, -52), (540, 43, 13, 31, -2, 26, -52), (600, 43, 13, 33, -2, 26, -50), (680, 41, 13, 32, -2, 25, -46), (740, 39, 13, 28, 0, 22, -42), (800, 37, 12, 25, 0, 20, -38), (890, 33, 12, 21, 0, 17, -32), (958, 26, 11, 15, 0, 11, -22)])
@@ -22,8 +23,32 @@ K = Seite([(5, 474.6, 475.4, 476.0, 476.6, 3, 0, -3, 0.6), (30, 465, 473, 474, 4
            (608, 388, 401, 441, 445, 42, 0, -38, 7), (624, 381, 391, 442, 446, 42, 0, -38, 7), (637, 378, 393, 441.5, 446, 42, 0, -38, 7), (652, 377, 396, 424, 434, 41, 0, -37, 7), (668, 377, 397, 400, 405, 39, 0, -36, 6), (690, 369, 384, 387, 389, 36, 0, -34, 5), (716, 356, 364.5, 366, 367, 34, 0, -32, 5),
            (735, 349, 363, 364.5, 365, 33, 0, -31, 5), (768, 344.5, 360, 361, 362, 31, 0, -29, 5)])
 N = Seite([(697, 399, 404, 431, 434, 30, 2, -24, 6), (706, 383, 401, 429.5, 444, 47, 2, -36, 8), (731, 364, 397, 429.5, 444, 53, 2, -42, 9), (768, 352, 392, 429.5, 441, 55, 2, -44, 10), (800, 344, 385, 430, 438, 55, 2, -45, 10), (850, 339, 368, 430, 440, 53, 2, -45, 10), (893, 348, 372, 428, 452, 46, 2, -42, 8)])
-SOCKEL = [(429.7, 309.6, 42, 12.5), (413, 445.5, 53, 28), (417.3, 622.5, 74, 12.5)]  # x, y, Oberkante, Radius
+SOCKEL = [(429.7, 309.6, 12.5), (413, 445.5, 28), (417.3, 622.5, 12.5)]  # x, y, Radius; sitzen flach im Ring aus dem Bild
+UNTEN = [(430, 314, 12.5), (414, 628, 12.5)] if not os.environ.get('RAND') else [(411, 314, 12.5), (396, 628, 12.5)]  # kleine Türme unter den Ketten
 q = lambda pts: [(x if x == M else x - 1.3, y) for x, y in pts]  # im Bild abgelesene Punkte sitzen 1,3 Punkte neben der Achse
+
+
+def cockpit(o):
+    """Langes, flaches Cockpit im Mittelrücken, 36 m lang und 13 m breit: fünf Leute an ihren Pulten, rundum Glas, hinten liegen die Panzerblenden bereit."""
+    boden = 35
+    ringe = [(194, [(6, 27), (4, 30.5), (2.5, 31.5)]), (212, [(11, 33), (8, 41), (4.5, 44)]), (236, [(14.5, 39), (10.5, 50), (6, 53.5)]), (262, [(16, 43), (11.5, 55), (7, 58.5)]), (286, [(15.5, 45), (11, 56.5), (7, 60)])]
+    kanzel('rumpf', ringe, boden, [], F, stark=8.0, wanne=0.86)
+    for n, x, y, blick in (('steuer', M, 222, 0), ('links', M - 7, 240, -70), ('rechts', M + 7, 246, 70), ('kdt', M, 258, 0), ('waffen', M - 7.5, 270, -80)):
+        figur(x, y, boden, F, blick=blick, arme='pult')
+        kaesten('pult_' + n, [klotz(x + 4.2 * np.sin(np.radians(blick)), y - 4.2 * np.cos(np.radians(blick)), boden, boden + 2.6, 2.6, 1.3, 0.3)], art=DUNKEL, spiegeln=False)
+        kaesten('schirm_' + n, [klotz(x + 4.2 * np.sin(np.radians(blick)), y - 4.2 * np.cos(np.radians(blick)), boden + 2.7, boden + 3.0, 2.0, 0.8)], art=TUERKIS, spiegeln=False)
+    kaesten('deckenlicht', [klotz(M, y, z - 3.4, z - 2.8, 3.2, 1.4) for y, z in ((244, 54.5), (262, 58.5), (277, 59.5))], art=FENSTER, spiegeln=False)
+    kaesten('bodenlicht', [klotz(M - x, y, boden, boden + 0.5, 0.5, 5) for y, x in ((222, 8), (238, 10.5), (254, 12), (270, 12))], art=FENSTER)
+    # Dachholm aus Panzerstahl über der Mittelscheibe: schützt von oben, gibt dem Glas einen Grat
+    schlauch('dachholm', [[(M - w, y, z), (M + w, y, z), (M + w * 0.55, y, z + 2.4), (M - w * 0.55, y, z + 2.4)] for y, w, z in ((210, 2.0, 43.6), (236, 4.0, 53.4), (262, 5.2, 58.5), (290, 6.0, 60.1))], art=ROT, proj=False, fase=0.4, spiegeln=False)
+    # Panzerblenden: drei Bögen liegen hinter dem Glas übereinander und fahren im Gefecht nach vorn
+    for k in range(3):
+        y, a = 288 + k * 5.5, 1.5 * (2 - k)
+        bogen = [(17.2, 41), (16.6 + 0.2 * a, 47), (12 + 0.3 * a, 58.5 + a), (7.5, 62 + a)]
+        aussen = [(M - w, h) for w, h in bogen] + [(M + w, h) for w, h in bogen[::-1]]
+        schlauch(f'blende{k}', [[(x, yy, z) for x, z in aussen] for yy in (y, y + 6.5)], art=ROT if k % 2 == 0 else DUNKEL, proj=False, fase=0.5, spiegeln=False)
+    for s in (-1, 1):  # Laufschienen neben dem Glas
+        rohrweg(f'blendenschiene{s}', [(M + s * (w + 1.6), y, z - 0.6) for y, ((w, z), *_) in ringe], 0.9, seiten=8, spiegeln=False, proj=False)
 
 
 def modell():
@@ -32,11 +57,9 @@ def modell():
     wr = rumpfwand(R)
     R.bauen(art=ROT, seite=19)
     # ---- Mittelrumpf oben: Panzerstufen mit Lichtspalten dazwischen
-    platte('haube1', voll(q([(M, 157), (510, 168), (502, 213), (M, 213)])), o, 5, 8, spiegeln=False)
+    platte('haube1', voll(q([(M, 157), (510, 168), (505, 190), (M, 190)])), o, 4, 8, spiegeln=False)
+    cockpit(o)
     belegen(None, [(q([(508.5, 168), (500.5, 213), (491, 230), (484, 238), (489, 216), (498, 188)]), 3, 7, 0), (q([(500, 230), (500, 267), (479, 298), (475, 290), (483, 247)]), 4, 8, 0.02)], o)
-    platte('haube2', voll(q([(M, 228), (501, 228), (501, 267), (M, 267)])), o, 5, 8, spiegeln=False)
-    lichtzeile('spalt1', 501, 523, 220.5, 38.6, 6, F)
-    lichtzeile('spalt2', 501, 523, 281, 48.5, 6, F)
     belegen(None, [(q([(499, 300), (481, 304), (480, 372), (496, 372)]), 3, 7, 0), (q([(494, 373), (499, 378), (487, 400), (478, 412), (477, 400)]), 5, 8, 0), (q([(489, 404), (498, 462), (492, 470), (484, 440), (483, 414)]), 3, 7, 0), (q([(498, 478), (500, 548), (483, 590), (481, 520), (487, 500)]), 4, 8, 0.01),
                    (q([(498, 560), (500, 680), (500, 756), (494, 752), (484, 706), (484, 620)]), 4, 8, 0), (q([(497, 765), (498, 820), (501, 880), (494, 888), (489, 840), (488, 772)]), 3, 7, 0), (q([(495, 896), (500, 905), (501, 952), (497, 948)]), 2, 6, 0)], o)
     for n, y0, y1, h in (('a', 611, 679, 4), ('b', 826, 876, 5)):
@@ -50,10 +73,11 @@ def modell():
     fenster('fenster_rumpf', wr, 306, 540, (6, 13, 20, 27), F, saat=5)
     fenster('fenster_rumpf2', wr, 604, 742, (6, 13, 20), F, saat=8, an=0.6)
     kapseln('kapsel', wr, np.linspace(430, 530, 7), -12, F)
-    # ---- Panzerrücken und darauf der Kommandoturm: der erhobene Kopf der Echse
+    # ---- Panzerrücken: flach und gestreckt, läuft vom Cockpit nach achtern
     T.bauen('ruecken', art=ROT, seite=17, bauch=True)
-    zt = to(M, 340)
-    kommandoturm('ko', 300, 424, 21, zt - 2, 120, F, schuppen=3, hoch=3.6, reihen=1)
+    for n, y0, y1, w, h, art in (('a', 306, 352, 11, 4, ROT), ('b', 358, 372, 12, 2, DUNKEL), ('c', 378, 424, 10.5, 4.5, ROT)):
+        platte('rueckenkamm_' + n, voll(q([(M, y0), (M - w * 0.72, y0), (M - w, y1 - 6), (M - w * 0.9, y1), (M, y1)])), to, h, 7, art=art, voll=art == DUNKEL, spiegeln=False)
+    lichtzeile('spalt2', 503, 521, 355, to(M, 355) + 0.6, 5, F)
     platte('rueckendach', voll(q([(M, 432), (502, 432), (502, 460), (M, 460)])), to, 3, 6, spiegeln=False)
     platte('rueckendach2', voll(q([(M, 474), (502, 474), (502, 538), (M, 538)])), to, 4, 7, spiegeln=False)
     platte('achterdeck', voll(q([(M, 553), (505, 553), (504, 606), (M, 606)])), to, 3, 6, art=DUNKEL, voll=True, spiegeln=False)
@@ -99,22 +123,14 @@ def modell():
     # Außenhaut zwischen den Turmplatten: dunkle Rippenbänder wie im Bild
     for n, p in (('v', [(399, 330), (412, 342), (415, 352), (397, 394), (368, 420), (366, 424), (384, 384), (397, 360)]), ('h', [(364, 486), (378, 494), (399, 530), (409, 562), (404, 590), (384, 622), (380, 622), (396, 590), (398, 556), (386, 524)])):
         kissen('rippenband_' + n, q(p), lambda x, y: -2, lambda x, y: 17, rand=3, kante=0.8, voll=True, bauch=False)
-    # ---- Turmplätze: Panzerring aus dem Bild, darin der Sockel
-    for k, (x, y, z, r) in enumerate(SOCKEL):
+    # ---- Turmplätze: Panzerring aus dem Bild, darin flach der Sockel
+    for k, (x, y, r) in enumerate(SOCKEL):
         ring, zd = (40.5 if r > 20 else 19.5), fo(x, y)
-        if k == 2:
-            trommel('barbette', x, y, zd, [(22, -4), (22, 3), (19.5, z - zd - 12), (17, z - zd - 9), (17, z - zd - 4), (18.5, z - zd - 2)], seiten=10, art=ROT, proj=False, fase=0.8)
-            for i in range(10):
-                a = 2 * np.pi * i / 10
-                leiste(f'barbettenrippe{i}', (x + 22.2 * np.sin(a), y + 22.2 * np.cos(a), zd + 1), (x + 19.8 * np.sin(a), y + 19.8 * np.cos(a), z - 12), 2.2, 2.2, art=DUNKEL)
-            leiter('barbettenleiter', (x - 2, y + 19, zd + 4), (x - 1.8, y + 18, z - 3), F)
-            ring = 19
-        trommel(f'turmring{k}', x, y, z - 2 if k == 2 else zd, [(ring, -5), (ring, (z - zd) * 0.45 if k < 2 else 1.0), (ring * 0.985, (z - zd) * 0.55 if k < 2 else 1.6), (ring * 0.83, (z - zd) * 0.55 if k < 2 else 1.6), (ring * 0.82, 0), (1, 0)], seiten=48, voll=True)
+        trommel(f'turmring{k}', x, y, zd, [(ring, -5), (ring, 1.0), (ring * 0.985, 1.6), (ring * 0.83, 1.6), (ring * 0.82, 0), (1, 0)], seiten=48, voll=True, fase=0.4)
         for i in range(12):
             a = 2 * np.pi * i / 12
-            h = zd + (z - zd) * 0.55 if k < 2 else z - 0.4
-            kaesten(f'ringblock{k}_{i}', [klotz(x + ring * 0.91 * np.sin(a), y - ring * 0.91 * np.cos(a), h - 1, h + 1.1, ring * 0.05, ring * 0.05)], art=HELL if i % 3 == 0 else DUNKEL, fase=0.2)
-        turmsockel(x, y, z, r, tief=z - zd + 6 if k != 2 else 12)
+            kaesten(f'ringblock{k}_{i}', [klotz(x + ring * 0.91 * np.sin(a), y - ring * 0.91 * np.cos(a), zd + 0.6, zd + 2.7, ring * 0.05, ring * 0.05)], art=HELL if i % 3 == 0 else DUNKEL, fase=0.2)
+        turmsockel(x, y, zd + 1.7, r, tief=8)
     figur(443, 452, fo(443, 452) + 4, F, blick=60, arme='pult')
     # ---- Bugrohre: Mündungsbremse, Rohr, Rückstoßfeder, Verschluss mit Halterung am Rumpf und an der Klinge
     X, Z = 485.7, 2
@@ -226,7 +242,8 @@ def modell():
         platte(f'kettenbauch{k}', p, fu, 3, 7, unten=True, proj=False, art=ROT if k not in (2, 4, 6) else DUNKEL)
     trommel('bauchring', 413, 445.5, -45, [(26, 4), (26, -3), (22, -4), (21, 1), (1, 1)], seiten=36, proj=False)
     kuppel('bauchkuppel', 413, 445.5, -44, 14, unten=True)
-    gitter_u = lambda x, y: -20
+    for x, y, r in UNTEN:
+        flachsockel(x, y, r, unten=True)
     for k, y in enumerate(range(286, 690, 13)):  # Kühlrippen zwischen Kette und Mittelrumpf
         xa = float(np.interp(y, [286, 340, 390, 424, 474, 506, 580, 610, 640, 690], [452, 452, 426, 456, 456, 426, 424, 440, 440, 404]))
         leiste(f'rippe{k}', (xa, y, -21), (486, y + 4, -25), 2.6, 9, art=DUNKEL)
