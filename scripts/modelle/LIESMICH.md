@@ -27,6 +27,7 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Schwenkbereich der Türme prüfen | `python scripts/modelle/werkzeug/turmprobe.py waran klapperschlange` (dreht jeden Turm mit den echten Rohrlängen einmal herum und nennt Teile und Nachbartürme, an denen das Rohr anstößt; 10 s je Schiff, Raptor 40 s) |
 | Aufeinanderliegende Flächen suchen | `python scripts/modelle/werkzeug/doppelflaechen.py waran klapperschlange raptor` |
 | Fremdes Teil im Probebild benennen | `python scripts/modelle/werkzeug/wasistdas.py waran "x,y,z>x,y,z@brennweite" 1400 875 755,468` (gleicher Blick wie beim Probebild, dann Bildpunkte) |
+| Gemalte kleine Turmringe aus dem Ausgangsbild nehmen | `python scripts/modelle/werkzeug/ringe_weg.py <bild.webp> <ziel.webp>`, danach `vorlage.py … ton` (nötig, sobald Türme nicht mehr genau auf ihren gemalten Plätzen stehen) |
 | Vorlage für ein gemaltes Bild | `python scripts/modelle/werft.py mamba <vorlage> <ziel.png>` |
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |

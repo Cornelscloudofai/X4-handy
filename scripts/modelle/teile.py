@@ -337,6 +337,24 @@ def ueberstand(poly, e, unten=False, ohne=()):
     return float(max((z - e(x, y)) * (-1 if unten else 1) for x, y, z in h))
 
 
+def aufs_deck(poly, e, unten=False, tief=16, schritt=4):
+    """Zieht Ecken eines Umrisses so weit zur Mitte, bis unter ihnen wirklich Deck liegt (höchstens tief unter der Ebene e): keine Platte ragt über eine Kante ins Leere."""
+    p, aus = np.array(poly, float), []
+    mitte = p.mean(0)
+    for q in p:
+        d = np.linalg.norm(q - mitte)
+        u = (q - mitte) / d
+        weg = [mitte + u * t for t in np.arange(d * 0.5, d + 6.1, schritt)]  # 6 über die Ecke hinaus: dort liegt noch die Schräge der Platte
+        h = {(round(x, 3), round(y, 3)): z for x, y, z in _hoehen(weg, unten)}
+        gut = d * 0.5
+        for w in weg:
+            z = h.get((round(w[0], 3), round(w[1], 3)))
+            if z is not None and (e(*w) - z) * (-1 if unten else 1) < tief:
+                gut = np.linalg.norm(w - mitte)
+        aus.append(tuple(mitte + u * min(d, gut - 6)) if gut < d + 2 else tuple(q))
+    return aus
+
+
 def schmiege(name, poly, abb, hoch, dicke, raster=(6, 6), art=ROT, fase=0.9, spiegeln=True, **kw):
     """Gebogene Panzerplatte: Umriss in einer gedachten Ebene (u, v), abb(u, v) liefert dazu Punkt und Richtung nach außen. Die Platte folgt der Fläche darunter.
     hoch: Zahl oder Funktion (u, v), so weit liegt die Oberseite über der Fläche."""

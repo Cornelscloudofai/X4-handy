@@ -36,11 +36,17 @@ def modell():
              [(594, 397), (590, 455), (562, 478), (545, 457), (579, 430), (585, 402)], [(589, 460), (589, 495), (541, 545), (545, 497), (562, 482)], [(592, 511), (590, 625), (560, 645), (522, 612), (520, 575), (541, 556)], [(581, 642), (580, 700), (572, 716), (516, 763), (525, 672)],
              [(583, 716), (600, 770), (558, 820), (507, 845), (514, 767)], [(588, 806), (573, 890), (508, 904), (506, 848), (560, 824)], [(569, 894), (563, 940), (530, 970), (511, 907)], [(560, 957), (565, 1030), (539, 1045), (516, 993)]]
     for k, p in enumerate(innen):
+        if k == 2:  # reicht bis an die Flanke: biegt sich dort mit, statt als Brett über die Maschinen zu ragen
+            schmiege('schuppe2', q(p), deckhaut(om, 3), lambda x, y: 3.5 + (y - 254) * 0.05, 7, raster=(7, 9), fase=1.0)
+            continue
         platte(f'schuppe{k}', q(p), o, 9, 11, kipp=(0, 0.055), fase=1.1)
     aussen = [([(550, 140), (535, 165), (511, 187), (522, 165), (540, 145)], 6, 0.05), ([(566, 173), (572, 194), (526, 213), (538, 190)], 7, 0.05), ([(538, 458), (538, 520), (520, 570), (519, 474)], 7, 0.03),
               ([(435, 860), (500, 840), (500, 856), (482, 869), (433, 884)], 9, 0.03), ([(500, 860), (497, 895), (465, 930), (400, 969), (405, 930), (415, 900), (433, 888)], 11, 0.05), ([(408, 866), (406, 905), (380, 915), (385, 872)], 7, 0.03), ([(465, 936), (462, 985), (450, 975), (430, 969)], 6, 0.04),
               ([(453, 995), (452, 1035), (440, 1070), (430, 1075), (417, 1015)], 10, 0.04), ([(405, 940), (398, 972), (376, 1002), (381, 958)], 7, 0.03), ([(396, 1010), (410, 1034), (389, 1040)], 6, 0.03), ([(402, 1044), (418, 1078), (424, 1092), (406, 1086)], 6, 0.03)]
     for k, (p, h, kipp) in enumerate(aussen):
+        if k < 2:  # am Hals ist der Rumpf rund: auch diese Schuppen folgen ihm
+            schmiege(f'flanke{k}', q(p), deckhaut(om, 3), lambda x, y, y0=min(b for _, b in p): 2 + (y - y0) * kipp, 5, raster=(6, 8), fase=0.9)
+            continue
         platte(f'flanke{k}', q(p), om if k == 2 else o, h, 10, kipp=(0, kipp), fase=1.0)
     for k, (p, h) in enumerate((([(520, 612), (558, 645), (527, 660), (518, 645)], 6), ([(480, 776), (510, 762), (506, 838), (479, 815)], 5), ([(505, 905), (506, 955), (465, 960), (464, 932)], 4), ([(447, 966), (447, 995), (412, 1008), (411, 981)], 7), ([(508, 905), (528, 972), (514, 990), (502, 965)], 3), ([(435, 862), (432, 886), (404, 903), (410, 880)], 3))):
         platte(f'grauplatte{k}', q(p), o, h, 8, art=DUNKEL, voll=True, fase=0.9)
@@ -79,9 +85,10 @@ def modell():
         for d in (30, 42, 54, 66):  # kleine Lampen in der Rohrrinne
             a = w.punkt(y - d, 0)
             kaesten(f'rinnenlicht{k}{d}', [klotz(a[0] - 0.2, y - d, a[2] - 0.7, a[2] + 0.7, 0.8, 1.8)], art=1.9)
-    # Maschinen hinter den Schulterplatten
+    # Maschinen hinter den Schulterplatten, auf eigenem Boden: das gemalte Bild wäre von der Seite nur verwischt
+    schmiege('maschinenboden', q([(498, 292), (532, 292), (536, 384), (498, 384)]), deckhaut(om, 3), 1.2, 4, raster=(5, 9), art=DUNKEL, voll=True, proj=False, fase=0.4)
     for n, (x, y0, y1, r, z) in enumerate(((520, 340, 290, 6, 20), (510, 330, 296, 4, 22), (528, 345, 300, 3.4, 30), (508, 560, 500, 5, 24), (516, 610, 540, 3.4, 26), (500, 540, 506, 5, 16), (503, 640, 600, 4.4, 17), (462, 800, 760, 5, 18))):
-        rohrweg(f'flankenrohr{n}', [(x - DX + 6, y0, z - 8), (x - DX, y0 - 4, z), (x - DX, y1 + 4, z), (x - DX + 7, y1, z - 6)], r, muffen=(0.35, 0.65))
+        rohrweg(f'flankenrohr{n}', [(x - DX + 6, y0, z - 8), (x - DX, y0 - 4, z), (x - DX, y1 + 4, z), (x - DX + 7, y1, z - 6)], r, muffen=(0.35, 0.65), art=DUNKEL if r > 4.5 else ROT, proj=False)
     for n, (p, z, s) in enumerate((([(500, 300), (530, 300), (522, 350), (512, 350)], 14, 4), ([(504, 545), (520, 560), (520, 640), (502, 640)], 8, 5), ([(452, 760), (482, 776), (470, 800), (446, 800)], 14, 6), ([(470, 965), (500, 965), (500, 990), (470, 990)], 42, 7))):
         kleinkram(f'flankenkram{n}', q(p), lambda x, y, z=z: max(z, o(x, y) - 1), 14, F, s, groesse=(1.5, 6))
     fenster('fenster_f0', wm, 326, 352, (4, 9, 14, 19, 24), F, saat=3)
@@ -128,8 +135,6 @@ def modell():
     # ---- M-Türme: flach in den Schuppen
     for x, y, r in SOCKEL:
         flachsockel(x, y, r)
-    for x, y in (MTURM[0], *MTURM[2:4]):  # hier saß früher ein Turm: Panzerdeckel auf der gemalten Luke
-        blinddeckel(x - DX, y, 11)
     # ---- Kommandoturm: der erhobene Kopf der Schlange
     zf = o(M, 860) - 2
     kommandoturm('ko', 742, 996, 34, zf, 176, F, schuppen=4, hoch=4.4, reihen=2)

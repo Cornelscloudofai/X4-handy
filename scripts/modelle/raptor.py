@@ -148,8 +148,8 @@ GRUPPEN = [  # Turmplatten oben: Umriss, Spalten, Zeilen; grau: Stellplätze auf
     ('deckvorn', [(265, 1832), (219, 1882), (219, 2037), (265, 2088), (312, 2037), (312, 1882)], [247, 282], [1918, 1961, 2006], 'grau'),
     ('mitte', [(480, 2302), (432, 2362), (432, 2604), (478, 2664), (527, 2604), (527, 2362)], [461, 498], [2394 + 39 * k for k in range(6)], 'rot'),
     ('hinten', [(457, 2856), (409, 2928), (409, 3112), (457, 3164), (506, 3112), (506, 2928)], [439, 476], [2952, 2996, 3040, 3084], 'rot'),
-    ('deckhinten', [(240, 3666), (191, 3735), (191, 3882), (242, 3952), (296, 3882), (296, 3735)], [221, 258], [3746, 3788, 3830, 3872], 'rot'),
-    ('heck', [(455, 4303), (403, 4374), (403, 4506), (455, 4564), (507, 4506), (507, 4374)], [434, 472], [4392, 4436, 4483], 'rot')]
+    ('deckhinten', [(266, 3642), (217, 3711), (217, 3858), (268, 3928), (322, 3858), (322, 3711)], [247, 284], [3722, 3764, 3806, 3848], 'rot'),
+    ('heck', [(491, 4273), (439, 4344), (439, 4476), (491, 4534), (543, 4476), (543, 4344)], [470, 508], [4362, 4406, 4453], 'rot')]
 LTUERME = [(502, 1160), (327, 3350)]
 BAUCH = [(1000, 318), (1820, 316), (3020, 316)]  # Turmplatten am Bauch, außen neben den Tanks: Mitte y, Mitte x; je zwei Spalten und drei Zeilen
 LBAUCH = [(336, 1400), (330, 2740)]  # schwere Türme am Bauch
@@ -183,11 +183,12 @@ def modell():
     for k, p in enumerate(ROTE):
         platte(f'panzer{k}', q(p), deck, 9 + (k * 5) % 3, 10, kipp=(0, 0.004), fase=1.6, schraeg=3)
     def turmplatte(n, umriss, sp, ze, flaeche, unten=False, mitte=False):
-        """Flache Panzerplatte mit Türmen in versetzten Zeilen; liegt auf dem wirklich gebauten Deck auf (gemessen) und steigt von Zeile zu Zeile um einen halben Meter."""
+        """Flache Panzerplatte mit Türmen in versetzten Zeilen; liegt auf dem wirklich gebauten Deck auf (gemessen) und steigt nach hinten kaum merklich an."""
         v, y0 = -1 if unten else 1, ze[0]
         e = bau.ebene(umriss, flaeche)
-        hoch = max(ueberstand(umriss, e, unten), 0) + 2.2
-        zf = lambda x, y: e(x, y) + v * (hoch + 0.016 * (y - y0))
+        umriss = aufs_deck(umriss, e, unten)
+        hoch = max(ueberstand(umriss, e, unten), 0) + (5 if unten else 2.2)
+        zf = lambda x, y: e(x, y) + v * (hoch + 0.006 * (y - y0))
         platte('turmplatte_' + n, umriss, zf, 0, 14, art=ROT, proj=False, fase=1.4, schraeg=-5, unten=unten, spiegeln=not mitte)
         sx = 0 if mitte else e(1, 0) - e(0, 0)
         grad = float(np.degrees(np.arctan2(-sx, -1) if unten else np.arctan(sx)))

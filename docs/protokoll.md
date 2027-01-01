@@ -155,10 +155,11 @@ und Kamera, Zoom, Aufzug, Schatten und Hülle aus der Jägerbucht funktionieren 
 0bk. **Ein Rundumbild braucht die richtige Entfernung.** Auf einer einfachen Kugel rutscht die Dockwand unter dem Gitterarm weg, sobald sich die Kamera bewegt. Liegt das Bild auf einer Fläche, die in jeder Richtung so weit weg ist
 wie das echte Dock, bleibt alles an seinem Platz. Oben und unten muss das Bild wirklich gerechnet sein; aufgefüllte Ränder werden beim Umsehen zu Streifen.
 0bl. **Je größer das Schiff, desto weniger darf das Bild allein die Farbe bestimmen.** Am Raptor ist ein Bildpunkt 64 cm groß; jede gemalte Leuchte und jeder Rostfleck wurde an den Seitenflächen zu einem goldgelben Klecks. Große Schiffe mischen die
+Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile (114 Türme) brauchen eine leichte Fassung, sonst rechnet das Telefon 3,4 Millionen Dreiecke statt 300.000.
 0bm. **Eine Prüfregel kann die Form verderben.** Die Schussbahnprüfung verlangte waagerechte Schüsse über alle vorderen Türme hinweg; daraus wurden hohe Sockel, die dem Nutzer nicht gefielen. Erst fragen, ob die Regel
    stimmt (ein Turm kann das Rohr heben und schwenken), dann das Modell danach bauen. Und: Türme rechtwinklig zur Panzerung setzen, nicht waagerecht – dann brauchen sie keinen Sockel.
 0bn. **Anbauten müssen aus dem Rumpf wachsen.** Kasten, Pfosten und Dachplatte wirken klobig, auch wenn jedes Maß stimmt. Erst die Fläche formen (lange Ausläufe, am Ende im Rumpf versenkt), dann Platten darauflegen, die ihrer Rundung folgen.
-Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile (114 Türme) brauchen eine leichte Fassung, sonst rechnet das Telefon 3,4 Millionen Dreiecke statt 300.000.
+0bo. **Gemaltes im Ausgangsbild entfernen, nicht im Modell verdecken.** Wandert ein Bauteil, bleibt sein Bild an der alten Stelle stehen. Deckel und dickere Platten darüber schaffen neue Hindernisse; `ringe_weg.py` hat die 114 gemalten Ringe des Raptors in 6 Sekunden sauber entfernt.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -193,9 +194,12 @@ gebogene Schuppen darauf, die pfeilförmig auf den Turm zulaufen und eine Rinne 
 weiter außen als der vordere. Übrig ist ein gewollter toter Winkel: Der vordere Seitenturm kann nicht durch die Braue über sich schießen. `doppelflaechen.py` findet Flächen, die aufeinanderliegen und flimmern würden.
 Beim Ansehen der großen Bilder kamen weitere alte Fehler ans Licht: Drei Turmplatten des Raptors lagen tiefer als das Deck, sodass die gemalten Ringe durchschienen (jetzt wird das Deck gemessen, die Platten sind dabei fast eben geworden);
 am Waran standen Rippenblöcke und Platten als Keile über die Bordkante. Panzerbleche teilen sich jetzt am Knick der Wand, Platten am Rand biegen sich mit. `wasistdas.py` nennt zu einer Bildstelle das Teil.
+Letzte Durchsicht der Schlussbilder: An zwei Turmgruppen des Raptors ragten die Plattenspitzen über die Bordkante und standen dort wie kleine Finnen hoch. Die Gruppen sind zur Mitte gerückt, `aufs_deck` zieht Ecken zurück, unter denen kein Deck liegt.
+Die gemalten Turmringe sind aus dem Ausgangsbild entfernt. An der Klapperschlange ragten zwei alte Platten als Bretter über die Flanke; sie biegen sich jetzt mit. Die verwischten gemalten Rohre zwischen den Seitentürmen sind echte Rohre auf eigenem Boden,
+und drei Panzerdeckel sind weg: Sie verdeckten nichts mehr, einer stand einem Turm im Weg.
 Turmzahlen: Waran +4 kleine (Wunsch des Nutzers, keine Sonderregel für einzelne Schiffe), Klapperschlange und Raptor unverändert.
 **Offen:** Freigabe der Entwürfe; danach fertig rechnen, Drehseite, 2D-Bilder und Turmplätze im Spiel, Ausgleich des Warans messen. Bauchtürme im 2D-Bild: Vorschlag verbergen, Schüsse kommen unter dem Rumpf hervor.
-**Gelernt:** Erkenntnis 0bm.
+**Gelernt:** Erkenntnisse 0bm bis 0bo.
 
 ## 2027-01-01 – 3D: Waran, Klapperschlange und Raptor, schwere Türme, 2D-Bilder berichtigt
 **Was:** Die drei größten Split-Schiffe gibt es jetzt als echte 3D-Modelle auf der Drehseite, dazu sechs schwere Türme (Plasma, Boson, Neutron, Tau, Schlächter, Raketensilo) zum Aufsetzen. Waran: 400 m, zwei Bugrohre, zwei schwere und vier kleine Sockel.
