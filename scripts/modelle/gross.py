@@ -247,8 +247,10 @@ def bruecke(name, y0, y1, w, z0, f, hoch=3.6, ecke=0.32, neig=0.9, reihen=1, cx=
         leiste(f'{name}_rahmen{k}', u1, u2, m(0.35), m(0.3), art=DUNKEL, fase=0, **o)
     scheiben('glas', fl)
     # Innenraum: Lichtleisten, Fahrerstand, Kommandant, Kartentisch, Bildschirme
+    kaesten(name + '_belag', [klotz(cx, (y0 + y1) / 2 + c * 0.45, z0 - 0.1, z0 + m(0.03), w - m(0.5), (y1 - y0) / 2 - c * 0.5)], art=HELL, **o)
+    for s in (-1, 0, 1):
+        kaesten(f'{name}_licht{s}', [klotz(cx + s * w * 0.6, (y0 + y1) / 2 + c * 0.4, z0 + H - m(0.25), z0 + H + 0.1, m(0.8), (y1 - y0) * 0.36)], art=KALT, **o)
     for s in (-1, 1):
-        kaesten(f'{name}_licht{s}', [klotz(cx + s * w * 0.55, (y0 + y1) / 2 + c * 0.4, z0 + H - m(0.25), z0 + H + 0.1, m(0.45), (y1 - y0) * 0.36)], art=KALT, **o)
         kaesten(f'{name}_streif{s}', [klotz(cx + s * w * 0.42, (y0 + y1) / 2 + c * 0.4, z0 - 0.1, z0 + m(0.06), m(0.1), (y1 - y0) * 0.36)], art=TUERKIS, **o)
     n = max(2, int((2 * (w - c)) / m(3.4)))
     for r in range(reihen):

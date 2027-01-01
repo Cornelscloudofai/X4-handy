@@ -107,7 +107,10 @@ def _haut(ordner, staerke, farben=None):
     frei = q.misch(stoff, frei, q.misch(q.bereich(korn, 0.4, 0.7, 0, 0.35), tuch, (0.05, 0.04, 0.03, 1)))
 
     rand = q.rechne('LESS_THAN', proj, -0.5)
-    frei = q.misch(rand, frei, q.misch(q.bereich(fein, 0.4, 0.7), (0.035, 0.014, 0.008, 1), (0.13, 0.05, 0.022, 1)))
+    schmal = q.misch(q.bereich(fein, 0.4, 0.7), (0.035, 0.014, 0.008, 1), (0.13, 0.05, 0.022, 1))
+    if GROSS:  # Schmalseiten der Panzerplatten: dunkler Stahl mit Blechstößen statt rostiger Flecken
+        schmal = q.misch(0.3, stahl, (0.11, 0.030, 0.014, 1))
+    frei = q.misch(rand, frei, schmal)
     voll = q.rechne('GREATER_THAN', proj, 1.5)  # runde Teile: Bemalung mit allen Farben übernehmen
     proj = q.rechne('MINIMUM', q.rechne('MAXIMUM', proj, 0.0), 1.0)
 
@@ -115,12 +118,15 @@ def _haut(ordner, staerke, farben=None):
     lackmaske = bild('lack')
     gilt = q.rechne('MULTIPLY', proj, q.rechne('MAXIMUM', q.rechne('MAXIMUM', rot, voll), q.rechne('SUBTRACT', 1.0, lackmaske)))
     gemalt = q.misch(0.5, bild('farbe', True), q.misch(q.bereich(korn, 0.3, 0.7), (0.72, 0.72, 0.72, 1), (1.25, 1.25, 1.25, 1)), 'MULTIPLY')
+    if GROSS:  # auch die Bemalung zeigt Plattengänge, sonst wirken 100 m breite Flächen aus der Nähe leer und verwaschen
+        gemalt = q.misch(1.0, gemalt, q.misch(ton, (0.84, 0.84, 0.84, 1), (1.13, 1.11, 1.09, 1)), 'MULTIPLY')
+        gemalt = q.misch(1.0, gemalt, q.misch(fuge, (0.38, 0.36, 0.35, 1), (1, 1, 1, 1)), 'MULTIPLY')
     farbe = q.misch(gilt, frei, gemalt)
     farbe = q.misch(glueht, farbe, q.misch(bildlicht, (0.9, 0.2, 0.03, 1), bild('farbe', True)))
 
     hoehe = q.rechne('ADD', q.rechne('MULTIPLY', bild('hoehe'), gilt), q.rechne('MULTIPLY', fein, 0.14))
     hoehe = q.rechne('ADD', hoehe, q.rechne('MULTIPLY', korn, 0.04))
-    eigen = q.rechne('SUBTRACT', 1.0, gilt) if GROSS else q.rechne('MULTIPLY', q.rechne('SUBTRACT', 1.0, gilt), q.rechne('SUBTRACT', 1.0, rot))
+    eigen = q.rechne('SUBTRACT', 1.0, q.rechne('MULTIPLY', gilt, 0.5)) if GROSS else q.rechne('MULTIPLY', q.rechne('SUBTRACT', 1.0, gilt), q.rechne('SUBTRACT', 1.0, rot))
     hoehe = q.rechne('ADD', hoehe, q.rechne('MULTIPLY', eigen, q.rechne('MULTIPLY_ADD', fuge, 1.0)))
     huppel = q.n('ShaderNodeBump', {'Strength': 0.4, 'Distance': 0.03, 'Height': hoehe}).outputs[0]
     licht = q.rechne('MULTIPLY', bild('glut'), q.rechne('MULTIPLY', proj, q.rechne('SUBTRACT', 1.0, rot)))

@@ -37,7 +37,7 @@ for k in range(1, seg.max() + 1):
         continue
     ys, xs = np.nonzero(m)
     cx, cy = xs.mean(), ys.mean()
-    if (seite == 'links' and cx > 516) or (seite == 'rechts' and cx < 508):
+    if (seite == 'links' and cx > im.shape[1] / 2 + 4) or (seite == 'rechts' and cx < im.shape[1] / 2 - 4):
         continue
     m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
     m = nd.binary_fill_holes(m).astype(np.uint8)
@@ -52,10 +52,10 @@ for k in range(1, seg.max() + 1):
     farbe = [int(v) for v in np.median(bgr[seg == k], axis=0)[::-1]]
     platten.append(dict(poly=[[int(x), int(y)] for x, y in p], lack=round(lack, 2), farbe=farbe, flaeche=n, mitte=[round(cx), round(cy)]))
 platten.sort(key=lambda q: (q['mitte'][1] // 40, q['mitte'][0]))
-for v in range(0, 1024, 50):  # Raster zum Ablesen, alle 50 Bildpunkte
+for v in range(0, max(im.shape[:2]), 50):  # Raster zum Ablesen, alle 50 Bildpunkte
     s = 90 if v % 100 == 0 else 45
-    cv2.line(zeig, (v * 2, 0), (v * 2, 2047), (s, s, s), 1)
-    cv2.line(zeig, (0, v * 2), (2047, v * 2), (s, s, s), 1)
+    cv2.line(zeig, (v * 2, 0), (v * 2, im.shape[0] * 2 - 1), (s, s, s), 1)
+    cv2.line(zeig, (0, v * 2), (im.shape[1] * 2 - 1, v * 2), (s, s, s), 1)
 for i, q in enumerate(platten):
     f = (0, 255, 255) if q['lack'] > 0.5 else (255, 200, 80)
     cv2.polylines(zeig, [np.array(q['poly'], np.int32) * 2 + 1], True, f, 1, cv2.LINE_AA)
@@ -63,8 +63,8 @@ for i, q in enumerate(platten):
     t = str(i)
     cv2.putText(zeig, t, (x * 2 - 7 * len(t), y * 2 + 6), 0, 0.55, (0, 0, 0), 4, cv2.LINE_AA)
     cv2.putText(zeig, t, (x * 2 - 7 * len(t), y * 2 + 6), 0, 0.55, (255, 255, 255), 1, cv2.LINE_AA)
-for v in range(0, 1024, 50):
-    for u in (0, 500, 1000, 1500):
+for v in range(0, max(im.shape[:2]), 50):
+    for u in range(0, max(im.shape[:2]) * 2 - 200, 500):
         cv2.putText(zeig, str(v), (u + 2, v * 2 - 3), 0, 0.45, (120, 230, 120), 1, cv2.LINE_AA)
         cv2.putText(zeig, str(v), (v * 2 + 2, u + 12), 0, 0.45, (120, 230, 120), 1, cv2.LINE_AA)
 json.dump(platten, open(ziel, 'w'))

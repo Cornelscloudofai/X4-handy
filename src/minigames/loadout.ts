@@ -184,13 +184,13 @@ const RP_PAIRS: { name: string; cols: number[]; rows: number[] }[] = [
   { name: 'Bugflanken', cols: [328, 364], rows: [751, 791, 832] },
   { name: 'Vordere Schultern', cols: [303, 340], rows: [1237, 1280, 1324] },
   { name: 'Seitendeck vorn', cols: [247, 282], rows: [1918, 1961, 2006] },
-  { name: 'Mittelrumpf', cols: [462, 499], rows: [2397, 2440, 2485, 2515, 2546, 2587] },
+  { name: 'Mittelrumpf', cols: [461, 498], rows: [2394, 2433, 2472, 2511, 2550, 2589] },
   { name: 'Hinterer Rumpf', cols: [439, 476], rows: [2953, 2996, 3040, 3084] },
-  { name: 'Seitendeck hinten', cols: [220, 257], rows: [3753, 3785, 3828, 3871] },
+  { name: 'Seitendeck hinten', cols: [221, 258], rows: [3746, 3788, 3830, 3872] },
   { name: 'Heck', cols: [434, 472], rows: [4392, 4436, 4483] },
 ];
 /** Rumpfmitte (Symmetrieachse) im Bild */
-const RP_AXIS = 625;
+const RP_AXIS = 625.5;
 const rp = (x: number, y: number): [number, number] => [Math.round(((x - RP_W / 2) / RP_H) * RP_LEN * 10) / 10, Math.round(((y - RP_H / 2) / RP_H) * RP_LEN * 10) / 10];
 function raptorTurrets(): { pos: [number, number][]; group: number[]; groups: TurretGroup[] } {
   const pos: [number, number][] = [], group: number[] = [], groups: TurretGroup[] = [];
