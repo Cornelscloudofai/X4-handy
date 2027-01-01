@@ -178,7 +178,7 @@ Läuft es unter 50 Bildern je Sekunde, sinkt schrittweise nur die Auflösung; hi
 **Verworfen:** Alles in Echtzeit beleuchten (flach und teuer); gepackte 3D-Formate mit WebAssembly (im Artifact gesperrt) – stattdessen eigenes, mit gzip gepacktes Format (Halle 1,0 MB).
 **Fehler unterwegs:** Platten mit der Innenseite nach außen wurden beim Einrechnen schwarz (jetzt geprüft); Kamera im Lichtkegel machte das ganze Bild milchig (Kegel blenden nah aus); `LD_LIBRARY_PATH` für das
 Entrauschen verhindert den Start von Blender (nur beim Entrauschen setzen). Das Artifact nimmt `.bin` nicht an, das Packskript legt diese Dateien dort als `.wasm` ab.
-**Geprüft:** Typprüfung und Bau, 168 Tests (Ausrüstung, Minispiele, Großkampfschiffe, Zusagen), Browserprüfungen `hangar` (Maßstab aller Schiffe) und neu `hangar3d` (laden, Kamerafahrt, Linien, drehen,
+**Geprüft:** Typprüfung und Bau, 159 Tests (Ausrüstung, Minispiele, Großkampfschiffe, Zusagen), Browserprüfungen `hangar` (Maßstab aller Schiffe) und neu `hangar3d` (laden, Kamerafahrt, Linien, drehen,
 Bauteil, Umsehen, Schiffswechsel). Der Testbrowser zeichnet auf dem Prozessor, das Tempo sagt dort nichts aus.
 **Offen:** Tempo auf dem Telefon des Nutzers. Danach die übrigen S-Schiffe auf die Drehscheibe, dann Plattform (M) und Dock (L, XL).
 **Gelernt:** Erkenntnisse 0be und 0bf.
