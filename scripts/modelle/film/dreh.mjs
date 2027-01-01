@@ -16,6 +16,7 @@ p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU st
 const t0 = Date.now();
 await p.goto(`http://localhost:${srv.address().port}/film/index.html?b=${breite}&fein=${fein}&von=${a}&bis=${e ?? a}${process.env.NUR ? `&nur=${process.env.NUR}` : ''}`);
 await p.addStyleTag({ content: `@font-face{font-family:"Chakra Petch";font-weight:600;src:url(/s/@fontsource/chakra-petch/files/chakra-petch-latin-600-normal.woff2)}@font-face{font-family:Barlow;font-weight:500;src:url(/s/@fontsource/barlow/files/barlow-latin-500-normal.woff2)}` });
+await p.evaluate(() => Promise.all(['600 54px "Chakra Petch"', '500 27px Barlow'].map((f) => document.fonts.load(f, 'Aä·')))); // sonst steht die Schrift in den ersten Bildern falsch
 await p.waitForFunction(() => window.fertig, null, { timeout: 60000 });
 console.log(JSON.stringify(await p.evaluate(() => window.fertig)), ((Date.now() - t0) / 1000).toFixed(0) + ' s geladen');
 let n = 0; const t1 = Date.now();

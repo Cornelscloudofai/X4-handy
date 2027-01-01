@@ -39,7 +39,7 @@ szene.fog = new T.FogExp2(0x0b2f3a, 0.00008);
 
 // ---- Licht
 const SONNE = V(-14 * Math.sin(0.61), 13, -14 * Math.cos(0.61)).normalize();
-const sonne = new T.DirectionalLight(0xffe9d0, 5.4), weite = new T.DirectionalLight(0xffe9d0, 0.00001), gegen = new T.DirectionalLight(0x59b3ff, 0.9), unten = new T.DirectionalLight(0xff8c59, 1.6);
+const sonne = new T.DirectionalLight(0xffe9d0, 5.4), weite = new T.DirectionalLight(0xffe9d0, 0.00001), gegen = new T.DirectionalLight(0x59b3ff, 1.35), unten = new T.DirectionalLight(0xff8c59, 2.9);
 for (const [l, n] of [[sonne, FEIN ? 4096 : 2048], [weite, FEIN ? 8192 : 2048]]) {
   l.castShadow = true;
   l.shadow.mapSize.set(n, n);
@@ -138,6 +138,7 @@ for (const [n, f] of Object.entries(FLOTTE)) {
   }
   for (const [art, [x, y, z, r0]] of turmwahl(n)) { const p = weltpunkt(n, [x, y, z]); bedarf[`turm-${art}`] = Math.max(bedarf[`turm-${art}`] ?? 0, kacheln(r0 * m * 5, naechste(p, p))); }
 }
+for (const [t, n] of STARTER) if (t < BIS && t + 16 > VON) bedarf[n] = Math.max(bedarf[n], 1024);
 const lader = new T.GLTFLoader(), hole = async (n) => {
   const g = (await lader.loadAsync(`/m/${n}.glb`)).scene, bilder = new Set();
   g.traverse((o) => { if (o.isMesh) for (const v of Object.values(o.material)) if (v?.isTexture) bilder.add(v); });
@@ -335,8 +336,9 @@ const weiter = () => {
   }
   for (; befehl < befehle.length && befehle[befehl][0] <= z; befehl++) {
     const [, name, was, mehr = 1, wahl] = befehle[befehl], s = flotte[name];
+    if (!s) continue; // Probelauf mit einzelnen Schiffen
     if (was === 'kanonen') { s.kanonen = { offen: s.s.kanonen.length * 7 * mehr, naechster: 0, lauf: 0 }; continue; }
-    const da = tuerme.filter((t) => t.schiff === s && (was === 'alle' || t.gross === (was === 'gross')) && (!wahl || wahl(t.sockel))).sort((a, b) => a.sockel[1] - b.sockel[1]), viele = da.length > 20;
+    const da = tuerme.filter((t, i) => t.schiff === s && (was === 'alle' || t.gross === (was === 'gross')) && (!wahl || wahl(t.sockel, i))).sort((a, b) => a.sockel[1] - b.sockel[1]), viele = da.length > 20;
     da.forEach((t, i) => { t.offen = Math.ceil((viele && !t.a.schwer ? t.a.schuss / 3 : t.a.schuss) * mehr); t.naechster = i * (viele ? 0.03 : t.a.takt * 0.5) + (t.a.anlauf ?? 0); });
   }
   const w = 0.5 * Math.sin(z * 0.24) + 0.16 * Math.sin(z * 0.61);
@@ -390,7 +392,7 @@ const schrift = () => {
   c.fillStyle = g;
   c.fillRect(0, 0, B, H);
   if (n) {
-    const s = SCHIFFE[n[2]], a = glatt(n[0], n[0] + 0.7, zeit) * (1 - glatt(n[1], n[1] + 0.6, zeit)), e = B / 1920, x = 96 * e - 22 * e * (1 - glatt(n[0], n[0] + 0.9, zeit)), y = H - 96 * e;
+    const s = SCHIFFE[n[2]] ?? { name: 'Die Split-Flotte', art: 'Elf Schiffe', meter: 'vom Aufklärer bis zum Träger' }, a = glatt(n[0], n[0] + 0.7, zeit) * (1 - glatt(n[1], n[1] + 0.6, zeit)), e = B / 1920, x = 96 * e - 22 * e * (1 - glatt(n[0], n[0] + 0.9, zeit)), y = H - 96 * e;
     c.globalAlpha = a;
     c.shadowColor = 'rgba(0,0,0,.8)';
     c.shadowBlur = 14 * e;
@@ -411,6 +413,7 @@ let fernSchatten = false;
 window.bild = (nr, nurLauf = false) => {
   while (schritt < nr + 1) weiter();
   if (nurLauf) return null;
+  leuchten.strength = 0.12 - 0.07 * glatt(117.3, 120, zeit); // wenn alle feuern, soll der Schein die Schiffe nicht verhüllen
   const k = kameraBei(zeit), vor = kameraBei(zeit - 0.5 / BPS), ab = V(...k.ort), zu = V(...k.ziel);
   const setze = (q) => { kamera.position.set(...q.ort); kamera.fov = q.fov; kamera.lookAt(...q.ziel); kamera.rotateZ((-q.roll * Math.PI) / 180); kamera.near = 0.3; kamera.updateProjectionMatrix(); kamera.updateMatrixWorld(); };
   setze(vor);
