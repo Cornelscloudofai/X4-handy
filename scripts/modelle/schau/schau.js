@@ -14,14 +14,14 @@ const SCHIFFE = {
   wolf: { name: 'Wolf', art: 'Bomber', meter: '30,7 m', text: 'Raketen im offenen Schacht auf dem Rücken und in den Flügeln, eine Bordkanone.', mb: 13.9, kasten: [21, 32, 1003, 950], duesen: [[387, 914, 44], [637, 914, 44]], kanzel: [246, 46] },
   // sockel: x, y, Oberkante, Außenradius, Seite für die Auswahl; gast: Vergleichsschiff mit Platz
   dragon: {
-    name: 'Dragon', art: 'Korvette', meter: '149 m', text: 'Sechs Bugkanonen, ein Raketenwerfer, Torpedos im Kiel, zwei Turmsockel.', mb: 16.7, gross: true, ton: 0.8, kasten: [299, 72, 725, 945], duesen: [[512, 922, 46]], kanzel: [655, 74],
-    paare: ['Links', 'Rechts'], sockel: [[438.5, 572, 59, 30, 0], [585.5, 572, 59, 30, 1]], gast: { schiff: 'mamba', knopf: 'Mamba daneben', ort: [806, 430, 96], schub: true },
-    nah: { Turm: [[438.5, 540, 72], [-2.1, 1.3, -2.1]], Torpedos: [[512, 350, -52], [-1.5, -0.7, -2.4]] },
+    name: 'Dragon', art: 'Korvette', meter: '149 m', text: 'Sechs Bugkanonen, ein Raketenwerfer, Torpedos im Kiel, zwei Turmsockel.', mb: 16.7, gross: true, ton: 0.8, kasten: [281, 72, 743, 945], duesen: [[512, 922, 46]], kanzel: [655, 74],
+    paare: ['Links', 'Rechts'], sockel: [[438.5, 572, 59, 21, 0], [585.5, 572, 59, 21, 1]], gast: { schiff: 'mamba', knopf: 'Mamba daneben', ort: [806, 430, 96], schub: true },
+    nah: { Turm: [[438.5, 548, 68], [-1.6, 1.0, -1.6]], Torpedos: [[512, 350, -52], [-1.5, -0.7, -2.4]] },
   },
   cobra: {
     name: 'Cobra', art: 'Fregatte', meter: '148 m', text: 'Ein schweres Buggeschütz, Landeplatz für einen Jäger, vier Turmsockel.', mb: 16.5, gross: true, kasten: [248, 45, 776, 941], duesen: [[428, 916, 33], [512, 930, 37], [596, 916, 33]], kanzel: [300, 46],
-    paare: ['Vorn', 'Hinten'], sockel: [[432, 510, 59, 28, 0], [592, 510, 59, 28, 0], [430, 720, 60, 28, 1], [594, 720, 60, 28, 1]], gast: { schiff: 'jaguar', knopf: 'Jaguar landet', ort: [512, 664, 84], schub: false },
-    nah: { Turm: [[432, 480, 72], [-2.1, 1.3, -2.1]], Landeplatz: [[512, 662, 64], [-1.9, 1.5, -1.8]] },
+    paare: ['Vorn', 'Hinten'], sockel: [[434, 510, 59, 20, 0], [590, 510, 59, 20, 0], [394, 728, 60, 20, 1], [630, 728, 60, 20, 1]], gast: { schiff: 'jaguar', knopf: 'Jaguar landet', ort: [512, 643, 84], schub: false },
+    nah: { Turm: [[434, 488, 68], [-1.6, 1.0, -1.6]], Landeplatz: [[512, 643, 64], [-2.1, 1.8, -2.0]] },
   },
 };
 const CM = { mamba: 3.28, jaguar: 3.24, dragon: 16.99, cobra: 16.48 }; // Zentimeter je Bildpunkt, daraus das echte Größenverhältnis
@@ -34,7 +34,15 @@ const TUERME = {
   tau: { name: 'Tau', text: 'Glühende Spulen beschleunigen schwere Geschosse, zwei auf einmal.', radius: 276, dreh: [512, 655], muendung: [[474, 60, 96], [550, 60, 96]], farbe: [1.9, 0.3, 0.05], schuss: 5, takt: 0.42, laenge: 0.8, dick: 0.026, tempo: 21, rueck: 0.5, zugleich: true },
   flak: { name: 'Flak', text: 'Vier lange Rohre gegen Jäger. Die Granaten platzen in der Luft.', radius: 358, dreh: [512, 614], muendung: [[397, 10, 118], [474, 10, 118], [550, 10, 118], [627, 10, 118]], farbe: [1.6, 0.95, 0.25], schuss: 20, takt: 0.1, laenge: 0.16, dick: 0.013, tempo: 14, rueck: 0.45, platzt: 0.42 },
 };
-for (const s of Object.values(SCHIFFE)) {
+// Mündungen der Bordkanonen: x, y, Höhe, Radius (aus bau.LAEUFE). Sie schießen genau nach vorn.
+const KANONEN = {
+  mamba: [[432, 13.5, -3, 4.6], [592, 13.5, -3, 4.6]], jaguar: [[561, 142, 6, 9]], asp: [[512, 108, 9, 7], [408.5, 362, 18.1, 7.4], [615.5, 362, 18.1, 7.4]],
+  balaur: [[290, 140, 14, 8.6], [734, 140, 14, 8.6], [355, 144, 12, 8.6], [669, 144, 12, 8.6]], chimera: [[512, 81, 8, 10.4], [300, 172, 31.5, 12.4], [724, 172, 31.5, 12.4], [416, 270, 24, 14], [608, 270, 24, 14]],
+  wolf: [[512, 34, 0, 6.2]], cobra: [[512, 46, 14, 8], [474, 155, 6, 4], [550, 155, 6, 4]],
+  dragon: [[399, 141, 13, 8.8], [625, 141, 13, 8.8], [357, 273, 6, 8.8], [667, 273, 6, 8.8], [310, 404, 0, 8.8], [714, 404, 0, 8.8]],
+};
+for (const [kurz, s] of Object.entries(SCHIFFE)) {
+  s.kanonen = KANONEN[kurz];
   const [a, b, c, d] = s.kasten;
   s.k = 945 / Math.max(c - a, d - b); // alle Schiffe gleich groß im Bild
   s.mitte = [0, 0, (b + d) / 200 - 5.12];
@@ -297,6 +305,7 @@ const ausruesten = () => {
   tuerme.forEach((_, i) => nimmAb(i));
   tuerme = [];
   geschosse.clear();
+  salve.offen = 0;
   bau.scale.setScalar(schiff.k);
   bau.position.set(0, 0, -schiff.mitte[2] * schiff.k);
   $('tuerme').hidden = !schiff.sockel;
@@ -358,6 +367,19 @@ const feuern = (t) => {
   }
   t.stoss = Math.min(1, t.stoss + 1);
 };
+// Bordkanonen: reihum, links und rechts im Wechsel
+let salve = { offen: 0, naechster: 0, lauf: 0 };
+const kanone = ([x, y, z, r]) => {
+  const dick = r * 0.005, lang = dick * 16, farbe = [1.9, 0.75, 0.12];
+  for (const [d, l, v, leben] of [[dick, lang, 17, 1], [dick * 2.4, dick * (10 + 6 * Math.random()), 0, 0.1]]) { // Geschoss und Mündungsfeuer
+    const g = new T.Mesh(bolzen, leucht(farbe, v ? 3 : 2.2));
+    g.scale.set(d, d, l);
+    g.position.copy(ort(x, y, z));
+    g.position.z -= l * 0.45;
+    los(g, leben, v ? { v: new T.Vector3(0, 0, -v) } : { klein: true });
+  }
+};
+$('kanonen').onclick = () => { salve = { offen: schiff.kanonen.length * 7, naechster: 0, lauf: 0 }; };
 $('salve').onclick = () => tuerme.forEach((t, i) => { if (t) { t.offen = t.a.schuss; t.naechster = i * t.a.takt * 0.5; } });
 const bewegeTuerme = (z, dt) => {
   // Ein gemeinsames, unsichtbares Ziel zieht langsam vor dem Bug hin und her; alle Türme folgen ihm
@@ -377,6 +399,11 @@ const bewegeTuerme = (z, dt) => {
     t.stoss *= Math.exp(-dt / 0.09);
     t.rohr.position.copy(t.rohrOrt);
     t.rohr.position.z += t.a.rueck * t.stoss;
+  }
+  if (salve.offen > 0 && (salve.naechster -= dt) <= 0) {
+    salve.naechster += 0.26 / schiff.kanonen.length;
+    salve.offen--;
+    kanone(schiff.kanonen[salve.lauf++ % schiff.kanonen.length]);
   }
   for (let i = flug1.length - 1; i >= 0; i--) {
     const g = flug1[i];

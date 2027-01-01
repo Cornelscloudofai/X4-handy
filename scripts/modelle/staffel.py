@@ -76,11 +76,11 @@ def turm(an, art, x, y, z, r, gier, nick=8):
 szene.leer()
 if len(sys.argv) > 6 and sys.argv[6] == 'verband':
     d, c = schiff('dragon', (-15.5, 5, 0), 3), schiff('cobra', (17.5, -4, -5), -3)
-    turm(d, 'plasma', 438.5, 572, 59, 30, 16)
-    turm(d, 'plasma', 585.5, 572, 59, 30, 12)
-    for x, y, z, art, g in ((432, 510, 59, 'neutron', 14), (592, 510, 59, 'neutron', 10), (430, 720, 60, 'puls', 22), (594, 720, 60, 'puls', -18)):
-        turm(c, art, x, y, z, 28, g)
-    schiff('jaguar', (17.4, -11.4, -1.1), -3, schub=False)  # im Landeanflug über dem Deck der Cobra
+    turm(d, 'plasma', 438.5, 572, 59, 21, 16)
+    turm(d, 'plasma', 585.5, 572, 59, 21, 12)
+    for x, y, z, art, g in ((434, 510, 59, 'neutron', 14), (590, 510, 59, 'neutron', 10), (394, 728, 60, 'puls', 16), (630, 728, 60, 'puls', -12)):
+        turm(c, art, x, y, z, 20, g)
+    schiff('jaguar', (17.4, -10.35, -1.1), -3, schub=False)  # im Landeanflug über dem Deck der Cobra
     # alle Jäger gleich weit von der Kamera wie die großen Schiffe, sonst täuschen die Größen
     for n, ort, q in (('mamba', (4.1, 15.5, -7.0), 6), ('asp', (26.4, 7.6, 9.2), -6), ('balaur', (-19.3, -15.4, 13.9), 9), ('chimera', (-3.9, -9.1, 14.8), -5), ('wolf', (15.1, 22.3, -8.3), -9)):
         schiff(n, ort, q)

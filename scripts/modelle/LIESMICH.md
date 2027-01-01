@@ -22,6 +22,7 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Alle Schiffe im echten Größenverhältnis | `python scripts/modelle/staffel.py <ordner mit glb> <himmel.exr> <ziel.png> 1920 40 jaeger` (oder `verband`: Dragon und Cobra mit Türmen und Geleit) |
 | Turm als 3D-Datei | `python scripts/modelle/backen.py turm_puls <vorlage> <turm-puls.glb> 2048` |
 | Schwebende Teile finden | `python scripts/modelle/schwebt.py dragon cobra` (rund 3 s je Schiff; beim Bauen werden lose Teile bis 12 Bildpunkte Abstand von selbst angedrückt) |
+| Freie Schussbahn prüfen | `python scripts/modelle/schussbahn.py dragon balaur` (schickt Strahlen aus jeder Mündung und jedem Turm genau nach vorn und nennt das Teil, das im Weg ist; wenige Sekunden je Schiff) |
 | Vorlage für ein gemaltes Bild | `python scripts/modelle/werft.py mamba <vorlage> <ziel.png>` |
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |
@@ -36,6 +37,10 @@ Fertige Dateien: `grafik-vorrat/modelle/<schiff>.glb`.
 - `kissen`: flacher dunkler Körper · `schlauch`: Körper aus Querschnitten · `drehteil`: runde Teile · `feder`: Schraubenfeder
 - `leiste`: Strebe · `kugel` · `scheiben`: Kanzelglas (eigenes, durchsichtiges Objekt) · `aussparung`: Hohlraum aus einem Teil schneiden
 - `leihe=(dx, dy)`: Bemalung von einer anderen Stelle des Bildes holen, wenn dort im Bild nichts Passendes ist
+- `bildlage=lambda x, y: …` (bei `platte`, `kissen`): Das Teil ist größer oder steht woanders als im Bild, die Bemalung wird passend umgerechnet
+- `bau.FORM.append((('fluegel', 'platte_'), hin, her))`: verbiegt alle Teile mit diesen Namensanfängen gemeinsam und lässt die Bemalung darauf liegen (Beispiel: Vorflügel in `balaur.py`)
+- `proj=False`: eigenes Metall statt Bild. Immer nehmen, wenn im Bild an dieser Stelle etwas anderes gemalt ist
+- `bau.UNTERBILD[0] = False` am Anfang von `modell()`: Das Bild von oben malt nirgends nach unten durch. Gilt für alle großen Schiffe
 - Alles wird gespiegelt, solange nicht `spiegeln=False` dabeisteht. Die Kanten werden gebrochen und bekommen eigenes, blankes Kantenmetall.
 
 ## Baukasten (`teile.py`)
@@ -60,9 +65,12 @@ Fertige Dateien: `grafik-vorrat/modelle/<schiff>.glb`.
 - `Relief` (in `teile.py`): Man baut nur grobe Blöcke, die erkannten Panzerplatten des Bilds legen sich selbst in der richtigen Höhe darauf.
 - Leuchtfarben: `art=GRUEN` (Plasma), `BLAU` (Puls), `VIOLETT` (Boson), Zahlen von 1,6 bis 2,6 leuchten orange.
 
-## Regeln für die Form (Wünsche des Nutzers, 31.12.2026)
+## Regeln für die Form (Wünsche des Nutzers, 31.12.2026 und 01.01.2027)
 
 - **Waffen zeigen genau nach vorn**, auch wenn sie im Bild schräg stehen. Erst das Bild richten (Beispiel `mamba_bild.py`), dann das Modell bauen.
+- **Freie Schussbahn.** Vor keiner Kanone darf ein Flügel, eine Platte oder eine andere Kanone liegen, auch nicht, wenn es im Bild so gemalt ist. Nach jedem Bau `schussbahn.py` laufen lassen.
+- **Türme nicht zu groß:** Sockelradius rund 20 Punkte bei Dragon und Cobra (3,4 m). Ein Landeplatz hat rund um das landende Schiff fast 3 m Luft; immer in Metern gegen das Gastschiff rechnen.
+- **Echte Teile nicht doppelt zeigen:** Was als Körper gebaut ist (Raketen, Sockel), darf nicht zusätzlich als flache Platte oder als Malerei danebenliegen. Von der Seite ansehen, nicht nur von oben.
 - **Nichts darf angeklebt aussehen.** Kanonen, Ausleger und Flossen brauchen eine Halterung, die in den Rumpf übergeht: Gehäuse (`kissen`), Schellen (`drehteil`), Platte mit Bolzen darüber.
 - **Jedes bemannte Schiff hat ein Cockpit oder eine Brücke im richtigen Maßstab.** Länge aus `X4_LENGTH` (`src/minigames/loadout.ts`) durch die Bildpunkte teilen. Mamba: 32 m, 1 Punkt = 3,3 cm,
   die Haube ist 1,1 m breit und 3,8 m lang, der Pilot sitzt sichtbar darin. Bei großen Schiffen ist die Brücke entsprechend winzig; Fensterreihen zeigen dann die Größe.

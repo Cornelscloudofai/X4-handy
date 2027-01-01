@@ -41,7 +41,8 @@ h2{font-size:clamp(24px,6vw,34px);margin-bottom:14px}
 #paare{display:flex;flex:3;gap:2px}
 #reihe button{padding:0 8px}
 #paare button[aria-pressed=true]{background:#2a5661;color:#fff}
-#salve{flex:1 0 96px;background:#7a1f12}
+#salve{flex:1 0 118px}
+#salve,#kanonen{background:#7a1f12}
 #salve:disabled{opacity:.4;cursor:default}
 @media(min-width:700px){#schiffe{grid-template-columns:repeat(8,1fr)}#pult>#ansichten{grid-template-columns:repeat(6,1fr)}#pult>#ansichten.gross{grid-template-columns:repeat(8,1fr)}#tuerme p{min-height:0}}
 button{font:500 16px Barlow,system-ui,sans-serif;color:var(--ink);background:#12313a;border:0;min-height:46px;padding:0 16px;flex:1 1 auto;cursor:pointer}
@@ -66,11 +67,11 @@ figure{margin:0}figcaption{padding-top:8px;color:var(--leise)}
   <h2>Türme</h2>
   <div id="waffen"></div>
   <p id="turmtext" aria-live="polite"></p>
-  <div id="reihe"><div id="paare"></div><button id="salve">Feuer</button></div>
+  <div id="reihe"><div id="paare"></div><button id="salve">Türme feuern</button></div>
 </div>
 <div id="pult">
   <div id="ansichten"></div>
-  <div><button id="schub" aria-pressed="true">Triebwerk</button><button id="dreh" aria-pressed="true">Von selbst drehen</button><button id="gast" aria-pressed="false" hidden></button>
+  <div><button id="kanonen">Kanonen feuern</button><button id="schub" aria-pressed="true">Triebwerk</button><button id="dreh" aria-pressed="true">Von selbst drehen</button><button id="gast" aria-pressed="false" hidden></button>
     <label for="sonne">Sonne <input id="sonne" type="range" min="-180" max="180" value="35"></label></div>
 </div>
 </main>

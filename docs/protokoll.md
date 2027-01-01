@@ -140,6 +140,9 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 0bb. **Größe zeigt man mit Dingen, deren Größe jeder kennt.** Ein großes Schiff wirkt erst groß, wenn Menschen, Geländer, Fenster und ein bekannter Jäger im richtigen Maßstab daneben sind.
 Teile, die schweben, findet ein Programm zuverlässiger als das Auge: nach jedem neuen Schiff `schwebt.py`.
 Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt bauen, dann passen sie auf jedes Schiff.
+0bc. **Was im Bild von oben stimmt, kann als Körper falsch sein.** Verdeckte Kanonen, halbe Raketen und durchgemalte Ringe sieht man erst von vorn, von der Seite und von unten. Was sich messen lässt
+(freie Schussbahn, Abstand zum Landeplatz), prüft ein Programm, nicht das Auge.
+
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
    drei Runden Vermutungen ohne Wirkung, die Messung fand den Fehler in einem Durchgang.)
@@ -157,6 +160,25 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-01 – 3D-Schiffe: freie Schussbahnen, kleinere Türme, größerer Landeplatz
+**Was:** Balaur, Dragon, Cobra und Wolf sind nach den Hinweisen des Nutzers überarbeitet und neu gerechnet.
+- Balaur: Der vordere Flügel biegt sich nach außen und gibt die äußeren Kanonen frei. Eine Innenwange mit eigener Platte füllt die Lücke.
+- Dragon: Die drei Kanonen je Seite stehen weiter auseinander, wie Stufen nach außen. Die halben Ringe an der Unterseite sind weg.
+- Türme: auf der Dragon 30 % kleiner, auf der Cobra 29 %. Die hinteren Sockel der Cobra stehen weiter außen und schießen an den vorderen vorbei.
+- Cobra: Landeplatz 31 × 22 m statt 24 × 17 m. Der Jaguar (25,9 × 16,1 m) hat jetzt rundum fast 3 m Platz. Das Deck hat eine eigene Zeichnung statt des gestreckten Bilds.
+- Wolf: keine halben Raketen mehr über und unter den echten. Dafür sitzen die drei Flügelraketen in einem sichtbaren Startkasten.
+- Drehseite: Knopf „Kanonen feuern“ für alle acht Schiffe.
+
+**Warum:** Der Nutzer hat auf zwei Bildschirmfotos gezeigt, dass Flügel und Aufbauten vor den Kanonen liegen, und Türme, Landeplatz, Dragon-Unterseite und Wolf-Raketen bemängelt.
+
+**Weg**
+- `schussbahn.py` ist neu und misst statt zu schätzen: Beim Balaur war die äußere Kanone zu 97 % verdeckt, bei der Dragon die hintere zu 45 %. Die Bugkanonen der Cobra waren frei. Jetzt sind alle acht Schiffe frei.
+- Ursache der Ringe: Dunkle Flächen nach unten bekamen das Bild der Oberseite. Ursache der halben Raketen: Die Plattenerkennung hatte gemalte Raketen für Panzerplatten gehalten.
+- Der nach außen gebogene Flügel des Balaur sah erst wie eine dünne Kralle aus, deshalb die Innenwange.
+- Das gemalte Deck der Cobra wurde beim Strecken unscharf. Linien, Pfeile und Landefelder sind jetzt echte Teile.
+
+**Gelernt:** Erkenntnis 0bc.
 
 ## 2026-12-31 – Dragon und Cobra als 3D-Modell, sechs Türme zum Aufsetzen
 **Was:** Die ersten großen Schiffe sind fertig: Dragon (149 m) und Cobra (148 m). Beide haben leere Turmsockel. Puls, Plasma, Boson, Neutron, Tau und Flak sind eigene Modelle,
