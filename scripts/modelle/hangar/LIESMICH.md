@@ -43,3 +43,5 @@ python schiff.py <name> <länge> <höhe> src/assets/hangar3d            # neues 
 
 `npx vite --port 5199`, dann `/scripts/modelle/hangar/probe.html?mitte=0.34` (weitere Werte: `seite`, `hoehe`, `naehe`, `dreh`, `blick=frei`, `teil=0.3,0.4`).
 Prüfung im Spiel: `node scripts/hangar3d-shot.mjs <ordner>` (nach `npx vite build`).
+
+Bilder zum Nachsehen liegen in `grafik-vorrat/modelle/hangar/`: das Dock mit allen vier Größen (mit und ohne Beschriftung) und die Jägerbucht, wie sie im Spiel aussieht.
