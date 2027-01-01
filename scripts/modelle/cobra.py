@@ -1,7 +1,8 @@
 """Cobra (Split-Fregatte, 147,7 m): 3D-Modell nach src/assets/sprites/split-cobra-ki.webp. 1 Bildpunkt = 16,5 cm.
 
 Anders als die Dragon ist die Cobra oben höher als unten: Brücke im Kopf, Landeplatz mit Leitstand und Mast. Unten flach mit großer Ladeluke,
-Kühlern und Sensoren. Vier leere Turmsockel. Der Landeplatz ist 25 m lang, ein Jaguar (25,8 m) steht gerade so darauf.
+Kühlern und Sensoren. Vier leere Turmsockel, die hinteren stehen weiter außen und schießen an den vorderen vorbei.
+Der Landeplatz ist 31 m lang und 22 m breit: Ein Jaguar (25,9 m lang, 16,1 m breit) hat rundum fast 3 m Platz.
 """
 import haut
 from teile import *  # noqa: F403
@@ -10,7 +11,7 @@ haut.FEIN = 2.2
 F = 3.3 / 16.48
 MT = meter(F)
 KANZEL = 300
-SOCKEL = [(432, 510, 59), (430, 720, 60)]
+SOCKEL = [(434, 510, 59), (394, 728, 60)]
 DECK = 58  # Höhe des Landeplatzes
 R = Rumpf([(330, 30, 20, 34, -6, 24, -34), (360, 34, 24, 44, -6, 30, -40), (410, 40, 32, 64, -6, 42, -46), (480, 46, 48, 92, -6, 58, -50), (560, 50, 60, 100, -6, 68, -52),
            (740, 50, 62, 98, -6, 68, -52), (800, 46, 56, 86, -4, 60, -46), (836, 40, 46, 74, -2, 50, -38)])
@@ -28,6 +29,7 @@ def fu(x, y):
 
 
 def modell():
+    bau.UNTERBILD[0] = False
     o = R.oben
     R.bauen()
     # ---- Kopf mit Brücke
@@ -115,11 +117,11 @@ def modell():
     for y0, y1, x in ((372, 398, 430.5), (420, 462, 431.5)):
         fensterband(f'fluegelfenster{y0}', (x, y0, 14), (x, y1, 16), 6, 2.8, 2.0)
     # ---- Mittelrücken: Technikkästen, Leitungen
-    schlauch('ruecken', [[(M - w, y, 26), (M + w, y, 26), (M + w * 0.9, y, z), (M - w * 0.9, y, z)] for y, w, z in ((358, 11, 46), (372, 13, 49), (460, 13, 53), (462, 15, 55), (524, 15, 57), (526, 13, 55), (586, 13, 56))], fase=1.2, spiegeln=False, seite=10)
+    schlauch('ruecken', [[(M - w, y, 26), (M + w, y, 26), (M + w * 0.9, y, z), (M - w * 0.9, y, z)] for y, w, z in ((358, 11, 46), (372, 13, 49), (460, 13, 53), (462, 15, 55), (524, 15, 57), (526, 13, 55), (543, 13, 55))], fase=1.2, spiegeln=False, seite=10)
     r = lambda x, y: float(np.interp(y, [372, 460, 462, 524, 526, 586], [49, 53, 55, 57, 55, 56]))
     platte('rkasten1', voll([(M, 373), (501, 373), (501, 384), (M, 384)]), r, 3, 6, spiegeln=False)
     platte('rkasten2', voll([(M, 422), (501, 422), (501, 429), (M, 429)]), r, 2, 6, spiegeln=False)
-    for n, y0, y1, w, k in (('a', 386, 420, 6, 9), ('b', 430, 446, 6, 4), ('d', 552, 582, 7, 8)):
+    for n, y0, y1, w, k in (('a', 386, 420, 6, 9), ('b', 430, 446, 6, 4)):
         gitter('rgitter_' + n, [(M - w, y0), (M + w, y0), (M + w, y1), (M - w, y1)], lambda x, y: r(x, y) + 1, k, 3, 2.2, spiegeln=False)
     leiste('rgitter_glut', (M, 432, 54.2), (M, 444, 54.6), 10, 0.8, art=1.65, fase=0, spiegeln=False)
     platte('rkreuz_grund', voll([(M, 468), (502, 468), (502, 516), (M, 516)]), r, 1, 5, spiegeln=False)
@@ -129,50 +131,72 @@ def modell():
         leiste(f'rkreuzl{x}', (x, 468, r(0, 468) + 3), (x, 516, r(0, 516) + 3), 2, 2, art=DUNKEL, spiegeln=False)
     for y, z in ((380, 53.5), (534, 57.5)):
         schlitz(f'rlicht{y}', (M - 7, y, z), (M + 7, y, z), 3, 2.1, spiegeln=False)
-    leiste('schiene', (487, 482, 50), (487, 580, 54), 5, 7, art=DUNKEL, fase=0.6)
-    for n, x, y0, y1, rr, z in (('o', 488, 452, 410, 5.4, 46), ('r', 470, 572, 498, 6.0, 50), ('v', 447, 462, 398, 6.6, 36), ('s', 420, 656, 602, 5.4, 44)):
+    leiste('schiene', (487, 482, 50), (487, 540, 53), 5, 7, art=DUNKEL, fase=0.6)
+    for n, x, y0, y1, rr, z in (('o', 488, 452, 410, 5.4, 46), ('r', 470, 540, 474, 6.0, 50), ('v', 447, 462, 398, 6.6, 36), ('s', 420, 656, 602, 5.4, 44)):
         drehteil('flasche_' + n, (x, y0, z), (x, y1, z), [(0, rr * 0.5), (0.05, rr * 0.8), (0.12, rr), (0.46, rr), (0.47, rr * 0.86), (0.53, rr * 0.86), (0.54, rr), (0.88, rr), (0.95, rr * 0.8), (1, rr * 0.5)], seiten=18, rund=(x, z))
     belegen(b, [([(474, 338), (492, 354), (492, 398), (484, 408), (477, 404), (473, 372)], 7, 8, 0), ([(471, 412), (475, 440), (475, 480), (443, 480)], 5, 8, 0)], o)
-    schlitz('leitungslicht', (441, 556, 46), (441, 576, 47), 3, 1.9, tief=30)
+    schlitz('leitungslicht', (432, 556, 46), (432, 576, 47), 3, 1.9, tief=30)
     luke('luke1', 480, 440, o, F)
     luke('luke2', 456, 760, o, F)
     # ---- Turmsockel
-    kissen('plattform_v', [(404, 486), (450, 478), (464, 500), (464, 548), (440, 566), (420, 560), (406, 540)], lambda x, y: 32, lambda x, y: 20, rand=5, kante=0.8, seite=60)
-    kissen('plattform_h', [(404, 690), (424, 678), (446, 680), (462, 706), (462, 740), (440, 754), (404, 752)], lambda x, y: 33, lambda x, y: 20, rand=5, kante=0.8, seite=60)
+    kissen('plattform_v', [(404, 486), (450, 478), (464, 500), (464, 542), (440, 562), (420, 558), (406, 540)], lambda x, y: 32, lambda x, y: 20, rand=5, kante=0.8, proj=False)
+    kissen('plattform_h', [(364, 706), (384, 692), (412, 692), (430, 702), (430, 752), (408, 762), (378, 758), (364, 744)], lambda x, y: 33, lambda x, y: 20, rand=5, kante=0.8, proj=False)
+    platte('kasten_d', [(429, 692), (441, 692), (441, 750), (429, 750)], lambda x, y: 50, 4, 30, art=DUNKEL, proj=False)
+    for k, y in enumerate((704, 720, 736)):
+        leiste(f'kastengriff{k}', (432, y, 54.4), (438, y, 54.4), 2.2, 1.2, art=ROT if k == 1 else DUNKEL, fase=0)
     for x, y, z in SOCKEL:
-        turmsockel(x, y, z, 28)
-    figur(456, 545, 52, F, blick=30, arme='pult')
+        turmsockel(x, y, z, 20)
+        for k, (a, c) in enumerate((((-26, -10), (-26, 10)), ((25, -10), (25, 10)))):  # Munitionskästen links und rechts vom Sockel
+            leiste(f'munition{k}', (x + a[0], y + a[1], 53), (x + c[0], y + c[1], 53), 6, 8, art=DUNKEL, fase=0.8)
+            leiste(f'munitionsgriff{k}', (x + a[0], y - 4, 57.4), (x + a[0], y + 4, 57.4), 2, 1, art=ROT, fase=0)
+    figur(452, 538, 52, F, blick=30, arme='pult')
     # ---- Technikkästen neben dem Landeplatz
-    for n, p, z in (('a', [(427, 591), (449, 591), (449, 640), (441, 644), (427, 656)], 52), ('b', [(421, 659), (444, 657), (444, 678), (421, 680)], 52), ('c', [(411, 756), (441, 756), (441, 794), (411, 794)], 46)):
-        platte('kasten_' + n, p, lambda x, y, z=z: z, 4, 22, art=DUNKEL, voll=True)
-    gitter('kasten_ag', [(433, 604), (443, 604), (443, 640), (433, 640)], lambda x, y: 56, 9, 2.6, 2)
-    gitter('kasten_cg', [(418, 765), (436, 765), (436, 789), (418, 789)], lambda x, y: 50, 7, 2.6, 2)
-    schlitz('kasten_cl', (421, 760, 51), (435, 760, 51), 3, 2.1)
-    for x, y in ((438, 583), (438, 652)):
+    # Die Kästen sind gegenüber dem Bild nach außen gerückt, damit das Deck breiter sein kann (w)
+    for n, p, z, w in (('a', [(417, 591), (439, 591), (439, 640), (431, 644), (417, 656)], 52, 10), ('b', [(417, 659), (440, 657), (440, 678), (417, 680)], 52, 4), ('c', [(411, 764), (441, 764), (441, 794), (411, 794)], 46, 0)):
+        platte('kasten_' + n, p, lambda x, y, z=z: z, 4, 22, art=DUNKEL, voll=True, leihe=(w, 0))
+    gitter('kasten_ag', [(423, 604), (433, 604), (433, 640), (423, 640)], lambda x, y: 56, 9, 2.6, 2)
+    gitter('kasten_cg', [(418, 772), (436, 772), (436, 789), (418, 789)], lambda x, y: 50, 7, 2.6, 2)
+    schlitz('kasten_cl', (421, 768, 51), (435, 768, 51), 3, 2.1)
+    for x, y in ((428, 583), (428, 652)):
         trommel(f'gelenk{y}', x, y, 48, [(5.5, 0), (5.5, 10), (4.4, 11), (2, 11), (2, 9)], seiten=18, proj=False)
     # ---- Landeplatz: Deck, Rahmen, Lichter, Haltekrallen, Einweiser
-    deck = voll([(M, 590), (475, 590), (461, 606), (461, 713), (476, 734), (M, 734)])
-    platte('deck', deck, lambda x, y: DECK, 0, 14, art=DUNKEL, voll=True, spiegeln=False, fase=0.8)
-    rand = [(M, 588), (474, 588), (459, 605), (459, 714), (475, 736), (M, 736)]
+    Y0, Y1, W = 548, 738, 66  # vorn, hinten, halbe Breite
+    X = M - W
+    deck = voll([(M, Y0), (X + 16, Y0), (X, Y0 + 18), (X, Y1 - 18), (X + 16, Y1), (M, Y1)])
+    platte('deck', deck, lambda x, y: DECK, 0, 14, art=DUNKEL, proj=False, spiegeln=False, fase=0.8)
+    strich = lambda n, a, c, b=1.3, art=HELL, **kw: leiste(n, (*a, DECK + 0.25), (*c, DECK + 0.25), b, 0.7, art=art, fase=0, **kw)
+    for n, x0, x1 in (('a', 3.5, 15.5),):  # Landekufen-Felder in der Mitte
+        platte('landefeld', [(M - x0, 604), (M - x1 + 4, 604), (M - x1, 612), (M - x1, 676), (M - x1 + 4, 684), (M - x0, 684)], lambda x, y: DECK, 0.7, 1.6, proj=False, fase=0.3)
+    innen = [(M, Y0 + 13), (X + 20, Y0 + 13), (X + 12, Y0 + 22), (X + 12, Y1 - 22), (X + 20, Y1 - 13), (M, Y1 - 13)]
+    for k, (a, c) in enumerate(zip(innen[:-1], innen[1:])):
+        strich(f'decklinie{k}', a, c)
+    for k in range(5):  # Warnstreifen an den Seiten, Pfeile zum Aufsetzpunkt
+        for y in (Y0 + 42, Y1 - 62):
+            strich(f'warnung{k}{y}', (X + 15, y + k * 5), (X + 21, y - 4 + k * 5), 1.8)
+    for k, y in enumerate((577, 586)):
+        strich(f'pfeil{k}', (M - 9, y - 6), (M - 0.4, y), 2.2)
+        strich(f'pfeilh{k}', (M - 9, 711 - k * 9 + 6), (M - 0.4, 711 - k * 9), 2.2)
+    rand = [(M, Y0 - 2), (X + 15, Y0 - 2), (X - 2, Y0 + 17), (X - 2, Y1 - 17), (X + 15, Y1 + 2), (M, Y1 + 2)]
     for k, (a, c) in enumerate(zip(rand[:-1], rand[1:])):
         leiste(f'deckrand{k}', (*a, DECK - 3), (*c, DECK - 3), 6, 9, art=DUNKEL, fase=0.8)
-    for k in range(9):  # Lampen am Rand
-        for x in (464.5,):
-            leiste(f'decklampe{k}', (x, 612 + k * 12, DECK + 0.8), (x, 615 + k * 12, DECK + 0.8), 1.6, 1.0, art=2.5, fase=0)
-    for k in range(5):
-        for y in (593.5, 730.5):
-            leiste(f'decklampeq{k}{y:.0f}', (482 + k * 6.2, y, DECK + 0.8), (485 + k * 6.2, y, DECK + 0.8), 1.4, 1.0, art=2.2, fase=0)
-    schlitz('decklicht1', (456, 652, DECK), (456, 690, DECK), 3, 2.1)
-    schlitz('decklicht2', (470, 598, DECK + 1), (464, 604, DECK + 1), 2.6, 2.1)
-    for y in (628, 694):  # Haltekrallen für das gelandete Schiff
-        leiste(f'kralle{y}', (466, y, DECK + 1.2), (478, y, DECK + 1.2), 5, 2.2, art=DUNKEL)
-        leiste(f'krallef{y}', (479, y, DECK + 1.6), (485, y, DECK + 3.2), 3, 1.6, art=ROT)
-    gelaender('deck_g1', [(459, 618, DECK + 1.5), (459, 640, DECK + 1.5)], F)
-    gelaender('deck_g2', [(475, 737, DECK + 1.5), (459.5, 716, DECK + 1.5), (459, 700, DECK + 1.5)], F)
-    for x, y, bl in ((498, 600, 180), (526, 600, 180)):
-        figur(x, y, DECK, F, blick=bl, arme='winken', stab=True)
-    figur(466.5, 660, DECK, F, blick=-80)
-    leiter('deckleiter', (456, 606, 40), (456.2, 606, DECK), F)
+    for k, y in enumerate((590, 640, 690)):  # Träger unter dem überstehenden Rand
+        leiste(f'decktraeger{k}', (X - 1, y, DECK - 10), (X + 26, y, DECK - 24), 6, 8, art=DUNKEL, fase=0.6)
+    for k in range(13):  # Lampen am Rand
+        leiste(f'decklampe{k}', (X + 3.5, Y0 + 24 + k * 12, DECK + 0.8), (X + 3.5, Y0 + 27 + k * 12, DECK + 0.8), 1.6, 1.0, art=2.5, fase=0)
+    for k in range(7):
+        for y in (Y0 + 3.5, Y1 - 3.5):
+            leiste(f'decklampeq{k}{y:.0f}', (467 + k * 6.2, y, DECK + 0.8), (470 + k * 6.2, y, DECK + 0.8), 1.4, 1.0, art=2.2, fase=0)
+    schlitz('decklicht2', (X + 12, Y0 + 7, DECK + 1), (X + 6, Y0 + 13, DECK + 1), 2.6, 2.1)
+    schlitz('decklicht3', (X + 6, Y1 - 13, DECK + 1), (X + 12, Y1 - 7, DECK + 1), 2.6, 2.1)
+    for y in (606, 682):  # Haltekrallen für das gelandete Schiff
+        leiste(f'kralle{y}', (X + 6, y, DECK + 1.2), (X + 22, y, DECK + 1.2), 5, 2.2, art=DUNKEL)
+        leiste(f'krallef{y}', (X + 23, y, DECK + 1.6), (X + 30, y, DECK + 3.2), 3, 1.6, art=ROT)
+    gelaender('deck_g1', [(X - 2, 618, DECK + 1.5), (X - 2, 646, DECK + 1.5)], F)
+    gelaender('deck_g2', [(X + 14, Y1 + 3, DECK + 1.5), (X - 1.5, Y1 - 15, DECK + 1.5), (X - 2, Y1 - 34, DECK + 1.5)], F)
+    for x in (478, 546):
+        figur(x, Y0 + 13, DECK, F, blick=180, arme='winken', stab=True)
+    figur(X + 6, 662, DECK, F, blick=-80)
+    leiter('deckleiter', (X - 4.5, 606, 40), (X - 4.3, 606, DECK), F)
     # ---- Leitstand hinter dem Landeplatz, mit Mast und Schüssel
     LS = lambda y, w, z0, z1, n=0: [(M - w, y, z0), (M + w, y, z0), (M + w * 0.94, y + n, z1), (M - w * 0.94, y + n, z1)]
     schlauch('leitstand', [LS(741, 19, 44, 66), LS(744, 21, 44, 70), LS(760, 21, 44, 72), LS(764, 19, 44, 68)], fase=1.4, spiegeln=False, seite=20)

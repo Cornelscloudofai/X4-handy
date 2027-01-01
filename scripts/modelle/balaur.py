@@ -36,8 +36,26 @@ def fu(x, y=0):
     return fm(x) - fd(x)
 
 
+def biegung(y):
+    """So weit rückt der Vorflügel nach außen: an der Spitze ganz, hinten gar nicht. Im Bild liegt er genau vor der äußeren Kanone."""
+    t = min(max((272 - y) / 140, 0), 1)
+    return 50 * t * t * (3 - 2 * t)
+
+
+VORFLUEGEL = ('fluegel', 'platte_')
+
+
+def hin(x, y):
+    return (x - biegung(y), y) if x < 335 and y < 272 else (x, y)
+
+
+def her(x, y):
+    return (x + biegung(y), y) if x < 335 and y < 272 else (x, y)
+
+
 def modell(nur=None):
     b = Blatt('balaur')
+    bau.FORM.append((VORFLUEGEL, hin, her))
     R.bauen()
     o = lambda w, y, h=0: (w, R.oben(M - w, y) + h)
     kanzel('rumpf', [(288, [o(15, 288, 2), (11, 42), (6, 45)]), (310, [o(26, 310, 1), (19, 58), (9, 64)]), (360, [o(30, 360, 1), (21, 68), (10, 75)]), (400, [o(27, 400, 1), (19, 68), (9, 74)]), (424, [o(20, 424, 2), (15, 60), (8, 63)])],
@@ -45,7 +63,12 @@ def modell(nur=None):
     # ---- dunkles Gerüst: Tragarme mit den Vorflügeln, Geschützdeck, Triebwerksträger
     kissen('fluegel', q([(578, 24), (520, 32), (490, 57), (395, 192), (262, 390), (212, 450), (150, 525), (122, 700), (126, 790), (167, 860), (295, 860), (350, 858), (430, 912), (512, 955), (530, 1000), (562, 1058), (632, 1090), (650, 1150), (815, 1140), (840, 980), (850, 740),
                          (850, 610), (740, 640), (640, 660), (540, 590), (450, 500), (446, 330), (470, 160), (560, 130)]), fm, fd, rand=11, kante=0.7, seite=250)
-    kissen('geschuetzdeck', q([(470, 160), (560, 135), (584, 60), (586, 240), (672, 330), (682, 455), (800, 582), (860, 600), (860, 760), (740, 700), (640, 660), (540, 600), (440, 520), (446, 330)]), lambda x, y: -8, lambda x, y: 12, rand=6, seite=180)
+    kissen('geschuetzdeck', [(232, 244), (250, 232), (270, 208), (276, 196), (304, 196), (312, 206), (334, 208), (342, 198), (366, 200), (371, 282), (430, 346), (460, 355), (460, 435), (400, 405), (350, 385), (300, 355), (236, 318)], lambda x, y: -8, lambda x, y: 12, rand=6, seite=180)
+    # Innenwange: füllt den Vorflügel bis knapp vor die Schussbahn auf, mit eigener Platte und Kühlschlitzen
+    kissen('innenwange', [(258, 76), (269, 84), (270, 196), (265, 236), (236, 262), (222, 240), (210, 190), (212, 140), (226, 100)], fm, lambda x, y: fd(x) - 2.5, rand=5, kante=0.8, proj=False)
+    for u, f in (('', fo), ('_u', fu)):
+        platte('wangenplatte' + u, [(247, 138), (265, 126), (266, 192), (260, 226), (246, 222), (240, 180)], f, 3, 9, unten=bool(u), leihe=(-52, 90))
+    schlitz('wangenlicht', (256, 100, fo(256) + 1), (256, 114, fo(256) + 1), 4)
     kissen('huefte', q([(632, 1090), (640, 1160), (720, 1260), (860, 1300), (880, 1100), (780, 1060)]), lambda x, y: -4, lambda x, y: 30, rand=8, seite=110)
     schlauch('triebwerkskasten', [achteck(PX + 14, 632, 0, 22, 18), achteck(PX + 6, 680, 0, 34, 30), achteck(PX, 715, 0, 42, 38), achteck(PX, 826, 0, 42, 38)], fase=2.4, seite=130)
     kissen('steg', q([(730, 1300), (880, 1300), (880, 1600), (800, 1680), (760, 1600)]), lambda x, y: 0, lambda x, y: 28, rand=6, seite=90)

@@ -17,6 +17,11 @@ STOFF, HELL, GLAS = 0.2, 0.4, 3.0  # Fliegeranzug, Helm, Kanzelglas (Glas wird e
 BILDLICHT, GRUEN, BLAU, VIOLETT = 5.0, 6.0, 7.0, 8.0  # leuchtet in der Farbe des Bilds oder in fester Farbe (Turmwaffen)
 GRUPPE = [0]  # 0: fester Teil, 1: dreht sich mit dem Turm, 2: hebt sich mit den Rohren (backen.py trennt danach)
 TEILE = []
+LAEUFE = []  # Mündungen (Name, x, y, z, Radius) für schussbahn.py
+PLAETZE = []  # Turmsockel (x, y, Oberkante, Radius) für schussbahn.py
+LAGE = {}  # Teil → Funktion (x, y) → Stelle im Bild, wenn ein Teil nicht dort liegt, wo es gemalt ist
+FORM = []  # [(Namensanfänge, hin, her)]: gebaut wird in Bildpunkten, hin(x, y) verschiebt danach die Form, her(x, y) findet die Bemalung wieder
+UNTERBILD = [True]  # False (große Schiffe): dunkle Flächen, die nach unten zeigen, bekommen nie das Bild der Oberseite
 SCHNEIDER = []
 
 
@@ -36,8 +41,11 @@ def ebene(poly, zf):
     return lambda x, y: a * x + b * y + c
 
 
-def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None, rund=None, voll=False, bauch=True):
+def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None, rund=None, voll=False, bauch=True, bildlage=None):
     """Legt das Teil an, spiegelt es bei Bedarf und bricht die Kanten (Fase mit eigenem Kantenmetall)."""
+    for anfang, hin, her in FORM:
+        if name.startswith(anfang):
+            verts, bildlage = [(*hin(x, y), z) for x, y, z in verts], her
     for sp in ((False, True) if spiegeln else (False,)):
         vs = [(2 * MITTE - x if sp else x, y, z) for x, y, z in verts]
         me = bpy.data.meshes.new(name)
@@ -70,6 +78,9 @@ def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glat
         ob['voll'] = bool(voll or rund)
         ob['bauch'] = bauch  # False: Flächen, die nach unten zeigen, bekommen nicht das Bild von oben, sondern berechnetes Metall
         ob['gruppe'] = GRUPPE[0]
+        ob['unterbild'] = bool(UNTERBILD[0] or art == ROT)
+        if bildlage:
+            LAGE[ob.name] = (lambda x, y, f=bildlage: (2 * MITTE - f(2 * MITTE - x, y)[0], f(2 * MITTE - x, y)[1])) if sp else bildlage
         TEILE.append(ob)
 
 
@@ -245,6 +256,7 @@ def fertig(name):
     for ob in TEILE:
         if ob in glas:
             continue
+        lage = LAGE.get(ob.name)
         me = ob.evaluated_get(dg).to_mesh()
         me.transform(ob.matrix_world)
         n0 = len(bm.faces)
@@ -260,18 +272,20 @@ def fertig(name):
             if ob['duenn'] and abs(nz) < 0.5:
                 f[fp] = -1.0  # Schmalseite einer Platte: rohes, dunkles Metall statt Lack
             f.smooth = bool(ob['glatt'])
-            if not ob['bauch'] and nz < 0.1:
+            if not ob['bauch'] and nz < 0.1 or not ob['unterbild'] and nz < -0.3:
                 f[fp] = 0.0
             if ob['voll'] and f[fp] > 0:
                 f[fp] = 2.0
             if ob['rund'][2]:
                 rx, rz, ry = ob['rund']
+                lx, ly = ob['leihe']
+                lx = -lx if rx > MITTE else lx
                 f[fp] = 2.0 if abs(f.normal.y) < 0.9 and ob['proj'] else 0.0
                 for l in f.loops:
                     x, y, z = l.vert.co.x * 100 + MITTE - rx, MITTE - l.vert.co.y * 100, l.vert.co.z * 100 - rz
                     q = math.atan2(x, z)
                     q = q if abs(q) <= math.pi / 2 else math.copysign(math.pi - abs(q), q)
-                    l[uv].uv = ((rx + math.hypot(x, z) * 0.93 * q / (math.pi / 2)) / 1024, 1 - min(y, ry) / 1024)
+                    l[uv].uv = ((rx + lx + math.hypot(x, z) * 0.93 * q / (math.pi / 2)) / 1024, 1 - (min(y, ry) + ly) / 1024)
                 continue
             lx, ly = ob['leihe']
             lx = -lx if f.calc_center_median().x > 0 else lx
@@ -280,6 +294,8 @@ def fertig(name):
                 if steil and ob['seite']:  # Seitenwand: statt nach außen läuft das Bild mit der Höhe weiter
                     s = -1 if x < MITTE else 1
                     x = MITTE + s * (ob['seite'] + z * 0.7)
+                if lage:
+                    x, y = lage(x, y)
                 l[uv].uv = ((x + lx) / 1024, 1 - (y + ly) / 1024)
         zahl += len(bm.faces) - n0
         ob.evaluated_get(dg).to_mesh_clear()
@@ -289,8 +305,9 @@ def fertig(name):
     for ob in TEILE + SCHNEIDER:
         if ob not in glas:
             bpy.data.objects.remove(ob)
-    TEILE.clear()
-    SCHNEIDER.clear()
+    for merk in (TEILE, SCHNEIDER, LAEUFE, PLAETZE, LAGE, FORM):
+        merk.clear()
+    UNTERBILD[0] = True
     schiff = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(schiff)
     import haut

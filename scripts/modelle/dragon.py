@@ -37,6 +37,7 @@ def hu(x, y):
 
 
 def modell():
+    bau.UNTERBILD[0] = False
     o = R.oben
     R.bauen()
     # ---- Brücke: Aufbau, Haube, Mannschaft, Kartentisch
@@ -131,16 +132,18 @@ def modell():
     # Handlauf oben auf der Schale
     gelaender('schale_g', [(422, 466, fo(422, 466) + 5), (409, 516, fo(409, 516) + 5)], F)
     # ---- sechs Kanonen in ihren Gehäusen
-    for i, (x, y0, zz) in enumerate(((399, 141, 13), (355, 273, 6), (327, 404, 0))):
+    # Nach hinten immer weiter außen: Jede Kanone schießt am Gehäuse der vorderen vorbei. weg: so weit liegt sie neben ihrem Platz im Bild
+    for i, (x, y0, zz, weg) in enumerate(((399, 141, 13, 0), (357, 273, 6, -2), (310, 404, 0, 17))):
+        arm = max(weg, 0)
         dy, dx = y0 - 141, x - 399
         v = lambda pts: [(px + dx, py + dy) for px, py in pts]
-        rohr(f'kanone{i}', x, zz, [(y0 + 112, 8), (y0 + 106, 10.5), (y0 + 93, 11), (y0 + 90, 9.4), (y0 + 76, 9.4), (y0 + 74, 10.4), (y0 + 45, 10.4), (y0 + 43, 8.6), (y0 + 12, 8.6), (y0 + 10, 9.6), (y0 + 3, 9.6), (y0, 8.8)])
+        rohr(f'kanone{i}', x, zz, [(y0 + 112, 8), (y0 + 106, 10.5), (y0 + 93, 11), (y0 + 90, 9.4), (y0 + 76, 9.4), (y0 + 74, 10.4), (y0 + 45, 10.4), (y0 + 43, 8.6), (y0 + 12, 8.6), (y0 + 10, 9.6), (y0 + 3, 9.6), (y0, 8.8)], leihe=(weg, 0))
         schelle(f'kschelle{i}', x, y0 + 82, zz, 12.5, 6)
         schelle(f'kschelle{i}b', x, y0 + 50, zz, 11.6, 4)
-        kissen(f'gehaeuse{i}', v([(387, 200), (374, 224), (371, 252), (386, 272), (402, 288), (425, 290), (430, 240), (418, 205), (412, 210), (412, 250), (386, 250)]), lambda x_, y_, z=zz: z - 3, lambda x_, y_: 13, rand=4, kante=0.7, seite=70)
-        belegen(b, [(v([(388, 194), (374, 222), (370, 251), (376, 257), (388, 236), (387, 214)]), 2, 8, 0), (v([(384, 238), (375, 257), (398, 286), (404, 260)]), 6, 8, 0)], lambda x_, y_, z=zz: z + 9, lambda x_, y_, z=zz: z - 15)
+        kissen(f'gehaeuse{i}', v([(387, 200), (374, 224), (371, 252), (386, 272), (402, 288), (425 + arm, 290), (430 + arm, 240), (418 + arm, 205), (412, 210), (412, 250), (386, 250)]), lambda x_, y_, z=zz: z - 3, lambda x_, y_: 13, rand=4, kante=0.7, seite=70, leihe=(weg, 0))
+        belegen(b, [(v([(388, 194), (374, 222), (370, 251), (376, 257), (388, 236), (387, 214)]), 2, 8, 0), (v([(384, 238), (375, 257), (398, 286), (404, 260)]), 6, 8, 0)], lambda x_, y_, z=zz: z + 9, lambda x_, y_, z=zz: z - 15, leihe=(weg, 0))
         schlitz(f'kfeld{i}', (x, y0 + 55, zz + 10.4), (x, y0 + 74, zz + 10.4), 3.4, 2.0)
-        leiste(f'lafette{i}', (x - 9, y0 + 98, zz - 10), (x + 26, y0 + 98, zz - 6), 9, 7, art=DUNKEL)
+        leiste(f'lafette{i}', (x - 9, y0 + 98, zz - 10), (x + 26 + arm, y0 + 98, zz - 6), 9, 7, art=DUNKEL)
     belegen(b, [([(365, 311), (384, 333), (377, 362), (368, 386), (364, 345)], 5, 8, 0), ([(337, 441), (361, 463), (350, 518), (343, 515), (340, 478)], 4, 8, 0)], fo, fu)
     gitter('kiemen1', [(384, 270), (394, 276), (386, 312), (376, 306)], lambda x, y: 19, 7, 2.4, 1.8)
     # ---- zwischen Kern und Schale: Decks, Leitungen, Federrohr
@@ -157,12 +160,15 @@ def modell():
     for n, x0, y0, x1, y1, z in (('d1', 442, 380, 445, 402, 27), ('d2', 463, 380, 460, 398, 27), ('d3', 460, 504, 459, 530, 30)):
         schlitz('licht_' + n, (x0, y0, z), (x1, y1, z), 5, 1.9)
     # ---- Turmsockel mit Plattform
-    kissen('plattform', [(411, 534), (446, 512), (468, 536), (478, 560), (480, 622), (470, 632), (440, 632), (404, 606), (400, 560)], lambda x, y: 30, lambda x, y: 20, rand=5, kante=0.8, seite=60)
+    kissen('plattform', [(411, 534), (446, 512), (468, 536), (478, 560), (480, 622), (470, 632), (440, 632), (404, 606), (400, 560)], lambda x, y: 30, lambda x, y: 20, rand=5, kante=0.8, proj=False)
     belegen(b, [([(412, 534), (446, 514), (448, 541), (425, 544), (411, 560), (408, 552)], 2, 7, 0), ([(407, 545), (421, 545), (410, 566), (411, 585), (402, 585), (402, 566)], 2, 7, 0), ([(410, 588), (422, 596), (438, 602), (448, 600), (447, 622), (441, 626), (409, 606)], 2, 7, 0)], lambda x, y: 50)
     belegen(b, [([(477, 534), (463, 554), (469, 578), (466, 592), (477, 640), (499, 588), (480, 566)], 6, 8, 0.02)], o)
     for x, y, z in SOCKEL:
-        turmsockel(x, y, z, 30)
-        leiter('sockelleiter', (x - 24, y + 28, 50), (x - 22, y + 24, z), F)
+        turmsockel(x, y, z, 21)
+        leiter('sockelleiter', (x - 19, y + 22, 50), (x - 16, y + 18, z), F)
+        for k, (a, c) in enumerate((((-27, -14), (-30, 8)), ((26, -16), (31, 8)))):  # Munitionskästen links und rechts vom Sockel
+            leiste(f'munition{k}', (x + a[0], y + a[1], 51), (x + c[0], y + c[1], 51), 7, 8, art=DUNKEL, fase=0.8)
+            leiste(f'munitionsgriff{k}', (x + (a[0] + c[0]) / 2, y - 7, 55.4), (x + (a[0] + c[0]) / 2, y + 1, 55.4), 2, 1, art=ROT, fase=0)
     figur(464, 616, 50, F, blick=70, arme='pult')  # Techniker am Sockel, zeigt die wahre Größe
     # ---- neben und hinter der Brücke
     platte('kasten', [(404, 610), (424, 620), (424, 660), (403, 645)], lambda x, y: 44, 2, 8, art=DUNKEL, voll=True)
@@ -212,7 +218,7 @@ def modell():
     # Schalen von unten: eigene, größere Platten
     for k, p in enumerate(([(456, 92), (461, 228), (440, 236), (413, 186)], [(408, 196), (437, 246), (435, 342), (388, 326), (398, 270)], [(388, 334), (434, 352), (426, 440), (362, 428), (376, 372)], [(359, 438), (424, 450), (398, 548), (340, 524)], [(338, 534), (396, 558), (386, 656), (372, 648), (332, 580)])):
         platte(f'schalenbauch{k}', p, fu, 3, 8, unten=True, proj=False, art=ROT if k in (0, 2, 4) else DUNKEL)
-    for k, y in enumerate(range(262, 520, 17)):  # Kühlrippen zwischen Kiel und Schale
+    for k, y in enumerate(range(262, 656, 17)):  # Kühlrippen zwischen Kiel und Schale
         x = float(np.interp(y, [262, 400, 520], [444, 428, 404]))
         leiste(f'rippe{k}', (x, y, -20), (474, y + 5, -24), 3.2, 11, art=DUNKEL)
     schlitz('bauchlicht1', (456, 300, -27), (450, 420, -27), 3.4, 1.75)

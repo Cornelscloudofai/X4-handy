@@ -115,6 +115,8 @@ def rohr(name, x, z, profil, bohrung=0.55, **kw):
     """Waffenrohr genau nach vorn. profil = [(y, Radius)] von hinten nach vorn; vorn kommt eine Bohrung hinein."""
     y0, y1 = profil[0][0], profil[-1][0]
     r = profil[-1][1]
+    for sp in ((x, 2 * M - x) if kw.get('spiegeln', True) else (x,)):
+        LAEUFE.append((name + ('_r' if sp != x else ''), sp, y1, z, r))
     pr = [((y0 - y) / (y0 - y1), q) for y, q in profil] + [(1, r * bohrung), (1 - min(26 / (y0 - y1), 0.3), r * bohrung * 0.9)]
     drehteil(name, (x, y0, z), (x, y1, z), pr, rund=(x, z), **{'seiten': 24, **kw})
 
@@ -127,6 +129,8 @@ def schelle(name, x, y, z, r, breit=6, **kw):
 def rakete(name, x, y0, y1, z, r, flossen=True, **kw):
     """Rakete von hinten (y0) nach vorn (y1) mit Leitwerk; die Farben kommen aus dem Bild."""
     n = y0 - y1
+    if name.startswith('fluegel'):
+        LAEUFE.append((name, x, y1, z, r))
     drehteil(name, (x, y0, z), (x, y1, z), [(0, r * 0.7), (0.03, r), (0.72, r), (0.80, r * 0.92), (0.92, r * 0.5), (1, r * 0.08)], seiten=18, rund=(x, z), **kw)
     for k in range(4 if flossen else 0):
         q = np.pi / 4 + k * np.pi / 2
@@ -297,6 +301,8 @@ def trommel(name, x, y, z, profil, seiten=28, **kw):
 def turmsockel(x, y, z, r, tief=30, **kw):
     """Leerer Turmsockel: Panzerring mit Schrauben, darin Zahnkranz und Anschluss für den Turm. z = Oberkante, r = Außenradius."""
     n = f'sockel{x:.0f}_{y:.0f}'
+    PLAETZE.append((x, y, z, r))
+    LAEUFE.append((n + '_turm', x, y - r * 1.9, z + r * 0.44, r * 0.4))
     trommel(n, x, y, z, [(r * 1.22, -tief), (r * 1.16, -7), (r * 1.02, -4), (r, -1), (r * 0.98, 0), (r * 0.70, 0), (r * 0.67, -1), (r * 0.67, -10), (0.5, -10)], seiten=40, fase=0.6, **kw)
     trommel(n + 'k', x, y, z - 10, [(r * 0.56, 0), (r * 0.56, 4), (r * 0.50, 4), (r * 0.50, 0.5)], seiten=32, proj=False, **kw)
     for k in range(24):
