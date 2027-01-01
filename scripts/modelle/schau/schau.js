@@ -27,19 +27,19 @@ const SCHIFFE = {
   },
   // Ab L: Maße, Sockel und Mündungen stehen in gelesen.js. gruppen: Sockel nach Größe; teile: Schiff aus mehreren Dateien; kanzel: y und Höhe der Brücke, blick: Kamera davor
   waran: {
-    name: 'Waran', art: 'Sturmfregatte', meter: '400 m', text: 'Zwei Bugrohre, zwei schwere und acht kleine Turmsockel, vier davon am Bauch. Die Brücke ist ein langes, flaches Cockpit im Rücken.', mb: 16.1, gross: true, riese: true, kanzel: [250, 42], blick: [-1.2, 0.85, -1.05], blau: true,
+    name: 'Waran', art: 'Sturmfregatte', meter: '400 m', text: 'Langes Cockpit im Rücken, zwei Bugrohre, zwei schwere und acht kleine Türme, vier davon am Bauch.', mb: 16.1, gross: true, riese: true, kanzel: [250, 42], blick: [-1.2, 0.85, -1.05], blau: true,
     gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [815, 530, 95], schub: true },
-    nah: { Türme: { gross: [[413, 445, 54], [-1.3, 1.0, -1.9]], klein: [[429.7, 309.6, 42], [-0.9, 0.55, -1.0]] }, Bauch: [[490, 470, -40], [-2.0, -2.1, -2.6]], Rohre: [[512, 90, 2], [-1.5, 0.6, -1.7]] },
+    nah: { Türme: { gross: [[413, 445, 54], [-1.3, 1.0, -1.9]], klein: [[429.7, 309.6, 42], [-0.9, 0.55, -1.0]] }, Bauchtürme: [[440, 320, -40], [-1.2, -1.0, -1.5]], Rohre: [[512, 90, 2], [-1.5, 0.6, -1.7]] },
   },
   klapperschlange: {
-    name: 'Klapperschlange', art: 'Zerstörer', meter: '906 m', text: 'Vier Hauptrohre im Bug. Die vier schweren Türme sitzen seitlich in der Bordwand, von den zwölf kleinen sitzen vier am Bauch neben dem offenen Hangar. An drei Triebwerken: die Rasselringe.', mb: 18.3, gross: true, riese: true, kanzel: [800, 140], blick: [-1.5, 0.6, -2.0],
+    name: 'Klapperschlange', art: 'Zerstörer', meter: '906 m', text: 'Vier Hauptrohre im Bug, vier schwere Türme in der Bordwand, zwölf kleine auf Rücken und Bauch.', mb: 18.3, gross: true, riese: true, kanzel: [800, 140], blick: [-1.5, 0.6, -2.0],
     gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [830, 560, 60], schub: true },
-    nah: { Türme: { gross: [[392, 345, 14], [-2.9, 0.75, -2.0]], klein: [[450, 360, 50], [-1.3, 1.0, -1.6]] }, Bauch: [[480, 590, -50], [-2.6, -2.6, -3.6]], Hangar: [[512, 560, -60], [-1.6, -1.5, -1.9]], Rassel: [[600, 1060, 10], [1.7, 1.5, 1.9]] },
+    nah: { Türme: { gross: [[396, 262, 14], [-2.1, 0.55, -1.5]], klein: [[450, 360, 50], [-1.3, 1.0, -1.6]] }, Bauchtürme: [[440, 430, -55], [-1.6, -1.5, -2.0]], Hangar: [[512, 560, -60], [-1.6, -1.5, -1.9]], Rassel: [[600, 1060, 10], [1.7, 1.5, 1.9]] },
   },
   raptor: {
-    name: 'Raptor', art: 'Träger', meter: '3.191 m', text: '114 kleine und 8 schwere Turmsockel, ein Drittel davon am Bauch. An beiden Seiten klafft das Maul: Dort fliegen die Schiffe in fünf Hangars hinein.', mb: 50.3, gross: true, riese: true, teile: 3, fern: true, schuss: 3, heran: 0.8, hallen: [1706, 2210, 2508, 2828, 3141].map((y) => [318, y, 46]), kanzel: [3960, 285], blick: [-3.4, 1.3, -4.6],
+    name: 'Raptor', art: 'Träger', meter: '3.191 m', text: '114 kleine und 8 schwere Türme, ein Drittel davon am Bauch. An den Seiten das Maul mit fünf Hangars.', mb: 50.3, gross: true, riese: true, teile: 3, fern: true, schuss: 3, heran: 0.8, hallen: [1706, 2210, 2508, 2828, 3141].map((y) => [318, y, 46]), kanzel: [3960, 285], blick: [-3.4, 1.3, -4.6],
     gast: { schiff: 'dragon', knopf: 'Dragon landet', ort: [512, 3475, 162], schub: false },
-    nah: { Türme: { gross: [[388, 1160, 112], [-1.7, 0.9, -1.8]], klein: [[366, 2470, 140], [-1.9, 1.1, -1.9]] }, Bauch: [[420, 1900, -130], [-4.6, -4.2, -5.4]], Maul: [[200, 2330, 30], [-6.5, 1.5, -3.2]], Hangar: [[330, 2470, 14], [-1.2, 0.25, 0.95]], Landeplatz: [[512, 3475, 140], [-3.2, 2.6, -3.0]], Bug: [[512, 330, 50], [-4.5, 3.0, -6.5]] },
+    nah: { Türme: { gross: [[388, 1160, 112], [-1.7, 0.9, -1.8]], klein: [[366, 2470, 140], [-1.9, 1.1, -1.9]] }, Bauchtürme: [[340, 1820, -130], [-2.4, -2.2, -2.8]], Maul: [[200, 2330, 30], [-6.5, 1.5, -3.2]], Hangar: [[330, 2470, 14], [-1.2, 0.25, 0.95]], Landeplatz: [[512, 3475, 140], [-3.2, 2.6, -3.0]], Bug: [[512, 330, 50], [-4.5, 3.0, -6.5]] },
   },
 };
 for (const [n, d] of Object.entries(GELESEN)) {

@@ -25,6 +25,8 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Schwebende Teile finden | `python scripts/modelle/schwebt.py dragon cobra` (rund 3 s je Schiff; beim Bauen werden lose Teile bis 12 Bildpunkte Abstand von selbst angedrückt) |
 | Freie Schussbahn prüfen | `python scripts/modelle/schussbahn.py dragon balaur` (schickt Strahlen aus jeder Mündung nach vorn und nennt das Teil, das im Weg ist; Türme dürfen ihr Rohr dabei bis 15 Grad heben, die Ausgabe nennt den nötigen Winkel; Raptor rund 40 s, sonst wenige Sekunden) |
 | Schwenkbereich der Türme prüfen | `python scripts/modelle/werkzeug/turmprobe.py waran klapperschlange` (dreht jeden Turm mit den echten Rohrlängen einmal herum und nennt Teile und Nachbartürme, an denen das Rohr anstößt; 10 s je Schiff, Raptor 40 s) |
+| Nötige Rohrhöhe je Turm für die Drehseite messen | `JS=scripts/modelle/schau/heben.js python scripts/modelle/werkzeug/turmprobe.py waran klapperschlange raptor` (rund 1 min; nach jeder Änderung an Türmen, zusammen mit `sockel.py`) |
+| Platten suchen, die über den Rumpf ins Leere ragen | `python scripts/modelle/werkzeug/ueberhang.py klapperschlange waran` (gewollt sind nur die beiden Brauen der Klapperschlange) |
 | Aufeinanderliegende Flächen suchen | `python scripts/modelle/werkzeug/doppelflaechen.py waran klapperschlange raptor` |
 | Fremdes Teil im Probebild benennen | `python scripts/modelle/werkzeug/wasistdas.py waran "x,y,z>x,y,z@brennweite" 1400 875 755,468` (gleicher Blick wie beim Probebild, dann Bildpunkte) |
 | Gemalte kleine Turmringe aus dem Ausgangsbild nehmen | `python scripts/modelle/werkzeug/ringe_weg.py <bild.webp> <ziel.webp>`, danach `vorlage.py … ton` (nötig, sobald Türme nicht mehr genau auf ihren gemalten Plätzen stehen) |
