@@ -307,7 +307,7 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     x4: { hull: 90000, engines: 2, shields: 1, mShields: 4, weapons: 2, launchers: 0, turrets: 6, missiles: 0, v: 360, dragYaw: 60 },
     agility: { yaw: 0.5, spool: 0.4 },
     // Bild 1536 px (Original 1024 × 1536 quadratisch aufgefüllt, Rumpf 1472 px ≈ 400 m); Bugrohre an den Innenkanten der Bugspitzen
-    gunWidth: 0, gunPos: fromImage(SF_IMG, SF_SIZE, [[723, 0], [809, 0]]).map(([x]) => x), gunFwd: (768 - 40) / SF_IMG,
+    gunWidth: 0, gunPos: fromImage(SF_IMG, SF_SIZE, [[729, 0], [807, 0]]).map(([x]) => x), gunFwd: (768 - 40) / SF_IMG,
     turrets: fromImage(SF_IMG, SF_SIZE, [[647, 463], [889, 463], [616, 668], [915, 668], [634, 930], [908, 930]]),
     turretD: 64 / SF_IMG, turretDL: 118 / SF_IMG,
     turretGroup: [0, 0, 1, 1, 2, 2], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'L-Türme', kind: 'L' }, { name: 'Hecktürme', kind: 'M' }],
@@ -321,8 +321,8 @@ export const SHIPS: Record<ShipId, ShipDef> = {
     // 12 M; Raketenlager 160, aber kein Werfer – daher ohne Raketen.
     x4: { hull: 242650, engines: 3, shields: 1, mShields: 15, weapons: 4, launchers: 0, turrets: 16, missiles: 0, v: 217, dragYaw: 123 },
     gunWidth: 18, gunPos: fromImage(RS_IMG, RS_SIZE, [[572, 0], [600, 0], [653, 0], [681, 0]]).map(([x]) => x), gunFwd: 0.47,
-    // M-Türme auf den runden Luken der Panzerplatten
-    turrets: fromImage(RS_IMG, RS_SIZE, [[565, 307], [689, 307], [565, 387], [689, 387], [557, 580], [697, 580], [549, 692], [705, 692], [541, 792], [713, 792], [538, 919], [716, 919]]),
+    // M-Türme genau auf den runden Luken der Panzerplatten (Achse im Bild bei x = 627,5)
+    turrets: fromImage(RS_IMG, RS_SIZE, [[566, 307.5], [689, 307.5], [565, 390], [690, 390], [557.5, 582.5], [697.5, 582.5], [549.5, 696.5], [705.5, 696.5], [541.5, 795], [713.5, 795], [538.5, 923], [716.5, 923]]),
     // M-Türme so groß wie die runden Luken im Bild (21 von 1 254 px ≈ 15 m, wie bei Dragon und Cobra)
     turretD: 21 / 1254,
     // drei Turmgruppen zu je vier: Bug, Mitte, Heck

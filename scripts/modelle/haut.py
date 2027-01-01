@@ -6,6 +6,7 @@ import bpy
 
 # je Werkstoff die Anschlüsse, die backen.py einzeln in Bilder schreibt
 SOCKEL = {}
+GROSS = False  # Schiffe ab L: auch der Lack zeigt Blechstöße, damit Flächen aus der Nähe nicht leer wirken
 FEIN = 1.0  # große Schiffe: Bleche und Flecken im Verhältnis kleiner (Schiffsdatei setzt den Wert)
 
 
@@ -86,11 +87,20 @@ def _haut(ordner, staerke, farben=None):
     zelle2 = q.n('ShaderNodeTexVoronoi', {'Vector': pos, 'Scale': 2.6 * FEIN, 'Randomness': 0.3}, distance='CHEBYCHEV', feature='F2')
     fuge = q.bereich(q.rechne('SUBTRACT', zelle2.outputs['Distance'], zelle.outputs['Distance']), 0.02, 0.055)
     ton = q.n('ShaderNodeSeparateColor', {0: zelle.outputs['Color']}).outputs[0]
+    if GROSS:  # Schiffbau: Plattengänge längs zum Rumpf, versetzt wie Ziegel, statt unregelmäßiger Zellen
+        g = q.n('ShaderNodeSeparateXYZ', {0: pos})
+        lage = q.n('ShaderNodeCombineXYZ', {0: g.outputs[1], 1: q.rechne('SUBTRACT', g.outputs[2], q.rechne('MULTIPLY', q.rechne('ABSOLUTE', g.outputs[0]), 0.6))}).outputs[0]
+        ziegel = q.n('ShaderNodeTexBrick', {'Vector': lage, 'Color1': (0, 0, 0, 1), 'Color2': (1, 1, 1, 1), 'Mortar': (0.5, 0.5, 0.5, 1), 'Scale': FEIN / 3.4, 'Mortar Size': 0.0024, 'Mortar Smooth': 0.3, 'Bias': 0.0, 'Brick Width': 0.44, 'Row Height': 0.125}, offset=0.37, squash=0.62, squash_frequency=3)
+        fuge, ton = q.rechne('SUBTRACT', 1.0, ziegel.outputs['Fac']), q.n('ShaderNodeSeparateColor', {0: ziegel.outputs['Color']}).outputs[0]
     stahl = q.misch(1.0, stahl, q.misch(ton, (0.55, 0.55, 0.55, 1), (1.7, 1.6, 1.5, 1)), 'MULTIPLY')
     stahl = q.misch(fuge, (0.004, 0.004, 0.004, 1), stahl)
     if farben:
         stahl = q.misch(0.55, stahl, q.misch(1.0, bild('ton_metall', True), q.misch(q.bereich(fein, 0.35, 0.7), (0.5, 0.5, 0.5, 1), (1.2, 1.2, 1.2, 1)), 'MULTIPLY'))
         stahl = q.misch(fuge, (0.005, 0.005, 0.005, 1), stahl)
+    if GROSS:
+        blech = q.misch(ton, (0.84, 0.84, 0.84, 1), (1.12, 1.10, 1.08, 1))
+        lack = q.misch(1.0, lack, blech, 'MULTIPLY')
+        lack = q.misch(q.rechne('ADD', q.rechne('MULTIPLY', fuge, 0.7), 0.3), (0.045, 0.014, 0.009, 1), lack)
     frei = q.misch(rot, stahl, lack)
     stoff = q.rechne('MULTIPLY', q.rechne('GREATER_THAN', art, 0.1), q.rechne('LESS_THAN', art, 0.45))  # Anzug und Helm
     tuch = q.misch(q.rechne('GREATER_THAN', art, 0.3), (0.10, 0.062, 0.032, 1), (0.42, 0.36, 0.28, 1))
@@ -110,16 +120,16 @@ def _haut(ordner, staerke, farben=None):
 
     hoehe = q.rechne('ADD', q.rechne('MULTIPLY', bild('hoehe'), gilt), q.rechne('MULTIPLY', fein, 0.14))
     hoehe = q.rechne('ADD', hoehe, q.rechne('MULTIPLY', korn, 0.04))
-    eigen = q.rechne('MULTIPLY', q.rechne('SUBTRACT', 1.0, gilt), q.rechne('SUBTRACT', 1.0, rot))
+    eigen = q.rechne('SUBTRACT', 1.0, gilt) if GROSS else q.rechne('MULTIPLY', q.rechne('SUBTRACT', 1.0, gilt), q.rechne('SUBTRACT', 1.0, rot))
     hoehe = q.rechne('ADD', hoehe, q.rechne('MULTIPLY', eigen, q.rechne('MULTIPLY_ADD', fuge, 1.0)))
     huppel = q.n('ShaderNodeBump', {'Strength': 0.4, 'Distance': 0.03, 'Height': hoehe}).outputs[0]
     licht = q.rechne('MULTIPLY', bild('glut'), q.rechne('MULTIPLY', proj, q.rechne('SUBTRACT', 1.0, rot)))
     heiss = q.bereich(art, 1.6, 2.6)
     licht = q.rechne('MAXIMUM', licht, q.rechne('MULTIPLY', glueht, q.rechne('MULTIPLY_ADD', heiss, 1.0)))
     glutfarbe = q.misch(q.rechne('MULTIPLY', heiss, glueht), (1.0, 0.075, 0.004, 1), (1.0, 0.30, 0.03, 1))
-    bunt = q.rechne('GREATER_THAN', art, 5.5)  # 6 grün (Plasma), 7 blau (Puls), 8 violett (Boson)
+    bunt = q.rechne('GREATER_THAN', art, 5.5)  # 6 grün (Plasma), 7 blau (Puls), 8 violett (Boson), 9 weißblau (Scheinwerfer), 10 türkis (Landelicht), 11 Fensterlicht
     glutfarbe = q.misch(q.rechne('MULTIPLY', bildlicht, q.rechne('SUBTRACT', 1.0, bunt)), glutfarbe, bild('farbe', True))
-    for grenze, ton in ((5.5, (0.09, 1.0, 0.012, 1)), (6.5, (0.05, 0.62, 1.0, 1)), (7.5, (0.30, 0.07, 1.0, 1))):
+    for grenze, ton in ((5.5, (0.09, 1.0, 0.012, 1)), (6.5, (0.05, 0.62, 1.0, 1)), (7.5, (0.30, 0.07, 1.0, 1)), (8.5, (0.62, 0.86, 1.0, 1)), (9.5, (0.02, 0.85, 0.62, 1)), (10.5, (0.62, 0.40, 0.19, 1))):
         glutfarbe = q.misch(q.rechne('GREATER_THAN', art, grenze), glutfarbe, ton)
     farbe = q.misch(bunt, farbe, glutfarbe)
     rauheit = q.rechne('ADD', q.bereich(fein, 0.3, 0.75, 0.34, 0.58), q.rechne('MULTIPLY', rot, 0.04))

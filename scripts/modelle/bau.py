@@ -14,13 +14,16 @@ from mathutils.geometry import delaunay_2d_cdt
 MITTE = 512
 ROT, DUNKEL, GLUT = 1.0, 0.0, 2.0
 STOFF, HELL, GLAS = 0.2, 0.4, 3.0  # Fliegeranzug, Helm, Kanzelglas (Glas wird ein eigenes Objekt)
-BILDLICHT, GRUEN, BLAU, VIOLETT = 5.0, 6.0, 7.0, 8.0  # leuchtet in der Farbe des Bilds oder in fester Farbe (Turmwaffen)
+BILDLICHT, GRUEN, BLAU, VIOLETT, KALT, TUERKIS, FENSTER = 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0  # leuchtet in der Farbe des Bilds oder in fester Farbe (Turmwaffen)
 GRUPPE = [0]  # 0: fester Teil, 1: dreht sich mit dem Turm, 2: hebt sich mit den Rohren, 3: dreht sich beim Feuern (backen.py trennt danach)
 TEILE = []
 LAEUFE = []  # Mündungen (Name, x, y, z, Radius) für schussbahn.py
 PLAETZE = []  # Turmsockel (x, y, Oberkante, Radius) für schussbahn.py
 LAGE = {}  # Teil → Funktion (x, y) → Stelle im Bild, wenn ein Teil nicht dort liegt, wo es gemalt ist
 FORM = []  # [(Namensanfänge, hin, her)]: gebaut wird in Bildpunkten, hin(x, y) verschiebt danach die Form, her(x, y) findet die Bemalung wieder
+VERSATZ = [0.0]  # Mitte des Bilds minus 512: gebaut wird immer um x = 512
+BILD = [1024, 1024]  # Breite und Höhe des Ausgangsbilds in Bildpunkten (Raptor: 1254 × 5016)
+STEIGUNG = [0.7]  # so weit läuft das Bild an Seitenwänden mit der Höhe weiter (hohe Schiffe: kleiner)
 UNTERBILD = [True]  # False (große Schiffe): dunkle Flächen, die nach unten zeigen, bekommen nie das Bild der Oberseite
 SCHNEIDER = []
 
@@ -41,7 +44,7 @@ def ebene(poly, zf):
     return lambda x, y: a * x + b * y + c
 
 
-def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None, rund=None, voll=False, bauch=True, bildlage=None):
+def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glatt=False, felder=None, duenn=False, leihe=None, rund=None, voll=False, bauch=True, bildlage=None, normale=None):
     """Legt das Teil an, spiegelt es bei Bedarf und bricht die Kanten (Fase mit eigenem Kantenmetall)."""
     for anfang, hin, her in FORM:
         if name.startswith(anfang):
@@ -78,6 +81,7 @@ def _objekt(name, verts, faces, art, fase, spiegeln, seite=None, proj=True, glat
         ob['voll'] = bool(voll or rund)
         ob['bauch'] = bauch  # False: Flächen, die nach unten zeigen, bekommen nicht das Bild von oben, sondern berechnetes Metall
         ob['gruppe'] = GRUPPE[0]
+        ob['normale'] = (0.0, 0.0, 0.0) if normale is None else (normale[0] * (-1 if sp else 1), normale[1], normale[2])  # Hauptfläche einer Platte; alles andere daran ist Schmalseite
         ob['unterbild'] = bool(UNTERBILD[0] or art == ROT)
         if bildlage:
             LAGE[ob.name] = (lambda x, y, f=bildlage: (2 * MITTE - f(2 * MITTE - x, y)[0], f(2 * MITTE - x, y)[1])) if sp else bildlage
@@ -110,7 +114,8 @@ def platte(name, poly, zf, hoch=6, dicke=7, art=ROT, fase=1.3, kipp=None, schrae
     bot = [(x, y, e(x, y) + r * (hoch - dicke + kx * (x - cx) + ky * (y - cy))) for x, y in innen]
     n = len(poly)
     faces = [list(range(n)), list(range(2 * n - 1, n - 1, -1))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
-    _objekt(name, top + bot, faces, art, fase, spiegeln, duenn=True, **kw)
+    nn = np.array([e(0, 0) - e(1, 0) - r * kx, e(0, 1) - e(0, 0) + r * ky, 1.0])
+    _objekt(name, top + bot, faces, art, fase, spiegeln, duenn=True, normale=nn / np.linalg.norm(nn), **kw)
 
 
 def dach(name, rand, grat, zrand, auf, ab, art=ROT, fase=1.2, spiegeln=True, **kw):
@@ -269,7 +274,7 @@ def fertig(name):
             f[fg] = ob['gruppe']
             steil = abs(nz) < 0.42
             f[fp] = 0.0 if (steil and not ob['seite']) or not ob['proj'] else 1.0
-            if ob['duenn'] and abs(nz) < 0.5:
+            if ob['duenn'] and abs(nz) < 0.5 and (not ob['normale'][2] or abs(f.normal.dot(Vector(ob['normale']))) < 0.9):
                 f[fp] = -1.0  # Schmalseite einer Platte: rohes, dunkles Metall statt Lack
             f.smooth = bool(ob['glatt'])
             if not ob['bauch'] and nz < 0.1 or not ob['unterbild'] and nz < -0.3:
@@ -285,7 +290,7 @@ def fertig(name):
                     x, y, z = l.vert.co.x * 100 + MITTE - rx, MITTE - l.vert.co.y * 100, l.vert.co.z * 100 - rz
                     q = math.atan2(x, z)
                     q = q if abs(q) <= math.pi / 2 else math.copysign(math.pi - abs(q), q)
-                    l[uv].uv = ((rx + lx + math.hypot(x, z) * 0.93 * q / (math.pi / 2)) / 1024, 1 - (min(y, ry) + ly) / 1024)
+                    l[uv].uv = ((rx + lx + math.hypot(x, z) * 0.93 * q / (math.pi / 2) + VERSATZ[0]) / BILD[0], 1 - (min(y, ry) + ly) / BILD[1])
                 continue
             lx, ly = ob['leihe']
             lx = -lx if f.calc_center_median().x > 0 else lx
@@ -293,10 +298,10 @@ def fertig(name):
                 x, y, z = l.vert.co.x * 100 + MITTE, MITTE - l.vert.co.y * 100, l.vert.co.z * 100
                 if steil and ob['seite']:  # Seitenwand: statt nach außen läuft das Bild mit der Höhe weiter
                     s = -1 if x < MITTE else 1
-                    x = MITTE + s * (ob['seite'] + z * 0.7)
+                    x = MITTE + s * (ob['seite'] + z * STEIGUNG[0])
                 if lage:
                     x, y = lage(x, y)
-                l[uv].uv = ((x + lx) / 1024, 1 - (y + ly) / 1024)
+                l[uv].uv = ((x + lx + VERSATZ[0]) / BILD[0], 1 - (y + ly) / BILD[1])
         zahl += len(bm.faces) - n0
         ob.evaluated_get(dg).to_mesh_clear()
     me = bpy.data.meshes.new(name)
@@ -307,7 +312,7 @@ def fertig(name):
             bpy.data.objects.remove(ob)
     for merk in (TEILE, SCHNEIDER, LAEUFE, PLAETZE, LAGE, FORM):
         merk.clear()
-    UNTERBILD[0] = True
+    UNTERBILD[0], STEIGUNG[0], VERSATZ[0], BILD[:] = True, 0.7, 0.0, [1024, 1024]
     schiff = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(schiff)
     import haut

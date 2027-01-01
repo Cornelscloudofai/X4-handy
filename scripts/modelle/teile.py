@@ -144,7 +144,7 @@ def _kreis(cx, y, cz, r, y_oben, n=32):
     return [(cx + r * np.sin(q), y + (y_oben - y) * (np.cos(q) + 1) / 2, cz + r * np.cos(q)) for q in np.linspace(0, 2 * np.pi, n, endpoint=False) + (np.pi / n if n < 12 else 0)]
 
 
-def duese(name, cx, cz, r, vorn, oben, unten, schaufeln=14, hals=0.84, ecken=32, **kw):
+def duese(name, cx, cz, r, vorn, oben, unten, schaufeln=14, hals=0.84, ecken=32, glut=(1.7, 2.0, 2.6), **kw):
     """Rundes Triebwerk. vorn: Beginn des Gehäuses; oben/unten: wo die Öffnung oben und unten endet (schräg wie im Bild gemalt). ecken=8: kantige Düse."""
     ring = lambda t, q: _kreis(cx, vorn + (unten - vorn) * t, cz, r * q, vorn + (oben - vorn) * t, ecken)
     aussen = [ring(0, hals), ring(0.07, hals + 0.09), ring(0.42, 0.95), ring(0.45, 1.0), ring(0.74, 1.0), ring(0.77, 0.965), ring(0.97, 0.95), ring(1, 0.92)]
@@ -152,7 +152,7 @@ def duese(name, cx, cz, r, vorn, oben, unten, schaufeln=14, hals=0.84, ecken=32,
     innen = [ring(1, 0.92), ring(1.0, 0.85), ring(0.93, 0.80), ring(0.925, 0.74), ring(0.86, 0.72), ring(0.855, 0.66), ring(0.76, 0.62), ring(0.70, 0.62)]
     schlauch(name + '_innen', innen, fase=0, glatt=False, proj=False, deckel=(False, True), **kw)
     tief = lambda q, d, g: [(x, y + d, z) for x, y, z in ring(0.74, q * g)]
-    for g, a, d in ((1.0, 1.7, 0), (0.80, 2.0, 1.2), (0.54, 2.6, 2.4)):
+    for g, a, d in ((1.0, glut[0], 0), (0.80, glut[1], 1.2), (0.54, glut[2], 2.4)):
         schlauch(f'{name}_glut{a}', [tief(0.62, d, g), tief(0.60, d - 1.5, g)], art=a, fase=0, proj=False, **kw)
     yb, yt = vorn + (unten - vorn) * 0.79, vorn + (oben - vorn) * 0.79
     for k in range(schaufeln):
