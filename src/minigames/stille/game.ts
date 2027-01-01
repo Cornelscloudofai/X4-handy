@@ -197,7 +197,7 @@ export class StilleGame implements MiniGame {
     if (this.ptr.size === 2) { const [a, b] = [...this.ptr.values()]; this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: this.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; this.drag = null; this.line = []; this.hold = null; return; }
     // am Schiff oder am Ende seiner Route losziehen: zeichnen. Sonst verschiebt Ziehen die Karte, und erst nach kurzem Halten wird gezeichnet
     this.line = []; this.more = false; this.from = null; this.hold = null; if (this.arm === 'route') { this.drag = 'strecke'; this.line = [this.toMap(x, y)]; return; }
-    const N = this.own.map((u) => { const [a, b] = this.toScr(u.x, u.y); return { u, d: Math.hypot(a - x, b - y) - (this.picked.has(u.id) ? 6 : 0), r: clamp(u.cls.L * this.z * 0.4, 36, 58) }; }).filter((q) => q.d < q.r).sort((a, b) => a.d - b.d)[0], E = this.sim.legs(this.pick[0] ?? this.own[0]).pop(), [ex, ey] = E ? this.toScr(E.x, E.y) : [1e9, 1e9];
+    const N = this.own.map((u) => { const [a, b] = this.toScr(u.x, u.y); return { u, d: Math.hypot(a - x, b - y) - (this.picked.has(u.id) ? 6 : 0), r: clamp(u.cls.L * this.z * 0.4, 36, 58) }; }).filter((q) => q.d < q.r).sort((a, b) => a.d - b.d)[0], F = this.pick[0] ?? this.own[0] as Unit | undefined, E = F && this.sim.legs(F).pop(), [ex, ey] = E ? this.toScr(E.x, E.y) : [1e9, 1e9];
     if (N) { this.drag = 'strecke'; this.from = N.u.id; } else if (E && E.schlag == null && Math.hypot(ex - x, ey - y) < 28) { this.drag = 'strecke'; this.more = true; } else { this.drag = 'karte'; this.hold = { id, t: performance.now() }; }
   }
   /** Zeichnen: hängt an die bisherige Route an, begann an diesem Schiff, wartet noch auf das Ende des Haltens */

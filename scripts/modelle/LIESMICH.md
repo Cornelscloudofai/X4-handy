@@ -19,7 +19,7 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Vorschau, 5–10 s je Ansicht | `python scripts/modelle/probe.py mamba <vorlage> <aus> vorn,hinten 900 20` (Ansichten: oben, vorn, seite, hinten, unten, front, nah, kanzel, kanone; große Schiffe: bruecke, sockel, deck, kiel, mit `BLICK=<y>` an eine andere Stelle geschoben) |
 | Leuchten dazu | `python scripts/modelle/nachglanz.py <bilder>` (bei rot und orange lackierten Schiffen `GLANZ=0.35` davor) |
 | Platten im Bild finden | `python scripts/modelle/platten.py <bild.png> platten/<schiff>.json <übersicht.png> links` (bei ungleichen Hälften `beide`) |
-| Alle Schiffe im echten Größenverhältnis | `python scripts/modelle/staffel.py <ordner mit glb> <himmel.exr> <ziel.png> 1920 40 jaeger` (oder `verband`: Dragon und Cobra mit Türmen und Geleit) |
+| Alle Schiffe im echten Größenverhältnis | `python scripts/modelle/staffel.py <ordner mit glb> <himmel.exr> <ziel.png> 1920 40 jaeger` (oder `verband`: Dragon und Cobra mit Türmen und Geleit; `flotte`: vom Jäger bis zum Raptor alle Größen in einem Bild) |
 | 2D-Bild im Spiel nach dem 3D-Modell umbauen | `python scripts/modelle/schiffe_bild.py <balaur\|dragon\|cobra> grafik-vorrat/modelle/vorlagen/<schiff>-original.webp <ziel.png>`, dann `node scripts/import-sprite.mjs <ziel.png> split-<schiff>-ki`; Turmbild: `neutron_bild.py` |
 | Turm als 3D-Datei | `python scripts/modelle/backen.py turm_puls <vorlage> <turm-puls.glb> 2048` |
 | Schwebende Teile finden | `python scripts/modelle/schwebt.py dragon cobra` (rund 3 s je Schiff; beim Bauen werden lose Teile bis 12 Bildpunkte Abstand von selbst angedrückt) |
@@ -28,7 +28,11 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |
 | Seite zum Drehen | `schau/`: `drei-quelle.js` mit Vite zu `drei.js` bündeln, `index.html`, `schau.js`, je Schiff `<schiff>.glb` und `klein-<schiff>.webp` danebenlegen; Schiffe stehen oben in `schau.js` |
-| Seite fertig zusammenstellen | `bash scripts/modelle/schau/packen.sh <zielordner>` (nimmt alles aus dem Projekt, ergibt genau die Seite, die online liegt) |
+| Sockel, Mündungen und Triebwerke der großen Schiffe auslesen | `python scripts/modelle/werkzeug/sockel.py scripts/modelle/schau/gelesen.js waran klapperschlange raptor` (nach jeder Änderung an Sockeln; Seite und Flottenbild lesen diese Datei) |
+| Leichte Fassung eines Turms | `python scripts/modelle/werkzeug/fern.py <turm-puls.glb> <turm-puls-fern.glb> 2600` (nur die Form, für die 114 Türme des Raptors; die Bilder kommen vom vollen Turm) |
+| GLB-Dateien ohne sichtbaren Verlust kleiner machen | `node scripts/modelle/werkzeug/schlank.mjs <ordner mit node_modules> <datei.glb> …` (rund ein Viertel kleiner, Bilder behalten ihre Größe; was es einmal braucht, steht oben im Skript) |
+| Kleines Auswahlbild | `python scripts/modelle/werkzeug/kleinbild.py <ziel.webp> -1,1.6,0.9 60 <datei.glb> [weitere Teile]` |
+| Seite fertig zusammenstellen | `bash scripts/modelle/schau/packen.sh <zielordner> <ordner mit node_modules>` (nimmt alles aus dem Projekt, ergibt genau die Seite, die online liegt) |
 | Seite im Browser prüfen | `node scripts/modelle/werkzeug/schau-pruefen.mjs <seitenordner> <ausgabe> dragon "Vorn,turm:neutron,feuer,bild:probe"` |
 | Mehrere Ansichten zugleich | `ARBEIT=<ordner> bash scripts/modelle/werkzeug/vorschau.sh dragon vorn,hinten seite,unten` (Übersicht nach `<ordner>/z-dragon.png`) |
 
@@ -58,6 +62,16 @@ im Spiel: Balaur, Dragon und Cobra sind dort schon umgebaut, das 3D-Modell würd
 - `gitter`, `schlitz` (Leuchte mit Fassung), `leitung`, `klappe` (Fahrwerk), `schuppe`
 - Runde Teile bekommen das Bild um den Umfang gelegt (`rund`), der Rumpf zeigt unten Metall statt des Bilds von oben (`bauch=False`), Bauchplatten holen sich Lack von anderer Stelle (`leihe`)
 
+## Zerstörer und Träger (`waran.py`, `klapperschlange.py`, `raptor.py`, Baukasten `gross.py`)
+
+- **Keine Aufbauten mit Fensterreihen** (Wunsch des Nutzers, 01.01.2027). Die Brücke sitzt in `kommandoturm`: ein gepanzerter Hals, darauf ein Kopf wie bei einer Schlange, die Brücke schaut durch einen schmalen Schlitz hinaus.
+  `fenster` baut nur noch eine einzelne Zeile schmaler Sehschlitze.
+- `haut.GROSS = True`: Lackfarbe halb aus der Umgebung im Bild, halb aus der Grundfarbe des Schiffs. Sonst werden Seitenflächen fleckig, weil auf 64 cm je Bildpunkt jede gemalte Leuchte zum Fleck wird.
+- Türme stehen wie auf einer Treppe: jede Reihe etwas höher als die davor, damit alle über die vorderen hinwegschießen. `WEIT` in der Schiffsdatei sagt `schussbahn.py`, ab welcher Entfernung ein Hindernis nicht mehr zählt (Raptor: 320 m).
+- `TAFELN = [1560, 3290]` teilt sehr lange Schiffe beim Rechnen in mehrere Dateien (`raptor-1.glb` bis `raptor-3.glb`), jede mit eigenen Bildern in voller Größe.
+- Der Raptor ist ein Träger: Zwischen Ober- und Unterkiefer klafft an jeder Seite das Maul (y 1566 bis 3290), darin liegen fünf beleuchtete Hangars je Seite (`HALLEN`).
+- Schwere Türme: `turm_l.py` mit gemeinsamem Unterbau, je Art ein kleines Modul (`turm_l_plasma.py` …). Das Raketensilo ist fest eingebaut und hat keinen Teil `rohr`.
+
 ## Große Schiffe (`dragon.py`, `cobra.py`)
 
 - `F` ist hier klein (rund 0,2), deshalb sind Piloten und Figuren winzig und die Schiffe wirken groß. `meter(F)` rechnet Meter in Bildpunkte um.
@@ -80,7 +94,7 @@ im Spiel: Balaur, Dragon und Cobra sind dort schon umgebaut, das 3D-Modell würd
 - **Echte Teile nicht doppelt zeigen:** Was als Körper gebaut ist (Raketen, Sockel), darf nicht zusätzlich als flache Platte oder als Malerei danebenliegen. Von der Seite ansehen, nicht nur von oben.
 - **Nichts darf angeklebt aussehen.** Kanonen, Ausleger und Flossen brauchen eine Halterung, die in den Rumpf übergeht: Gehäuse (`kissen`), Schellen (`drehteil`), Platte mit Bolzen darüber.
 - **Jedes bemannte Schiff hat ein Cockpit oder eine Brücke im richtigen Maßstab.** Länge aus `X4_LENGTH` (`src/minigames/loadout.ts`) durch die Bildpunkte teilen. Mamba: 32 m, 1 Punkt = 3,3 cm,
-  die Haube ist 1,1 m breit und 3,8 m lang, der Pilot sitzt sichtbar darin. Bei großen Schiffen ist die Brücke entsprechend winzig; Fensterreihen zeigen dann die Größe.
+  die Haube ist 1,1 m breit und 3,8 m lang, der Pilot sitzt sichtbar darin. Bei großen Schiffen ist die Brücke entsprechend winzig; die Größe zeigen dann Geländer, Leitern, abgestellte Jäger und Hangars, keine Fensterreihen.
 - **Unterseite:** Bei Jägern darf sie der Oberseite gleichen. Ab M-Schiffen bekommt sie eigene Platten, Hangars, Andockklammern, Tanks und Leitungen und eine eigene Bemalung, nicht das Bild von oben.
 - **Seitenansicht nicht gespiegelt:** Oben und unten dürfen verschieden hoch sein. Mal hängt unten der größere Aufbau (Frachtraum, Kiel, Geschütze), bei großen Zerstörern ragt oben die Brücke weit auf.
   In den Rumpfquerschnitten sind `zt` (oben) und `zb` (unten) dafür getrennt einstellbar.

@@ -186,15 +186,15 @@ def glas():
     return m
 
 
-def flamme(laenge):
-    """Abgasstrahl: innen hell, nach hinten und am Rand auslaufend; durchsichtig und selbstleuchtend."""
+def flamme(laenge, blau=False):
+    """Abgasstrahl: innen hell, nach hinten und am Rand auslaufend; durchsichtig und selbstleuchtend. blau: kaltes Triebwerkslicht wie am Waran."""
     m = bpy.data.materials.new('flamme')
     q = Netz(m)
     uv = q.n('ShaderNodeTexCoord').outputs['Generated']
     lang = q.n('ShaderNodeSeparateXYZ', {0: uv}).outputs[1]  # 1 an der Düse, 0 am Ende
     rand = q.rechne('SUBTRACT', 1.0, q.n('ShaderNodeLayerWeight', {0: 0.35}).outputs['Facing'])
     k = q.rechne('MULTIPLY', q.rechne('POWER', lang, 2.2), q.rechne('POWER', rand, 2.0))
-    farbe = q.misch(q.bereich(k, 0.1, 0.7), (1.0, 0.09, 0.006, 1), (1.0, 0.42, 0.10, 1))
+    farbe = q.misch(q.bereich(k, 0.1, 0.7), *(((0.01, 0.16, 1.0, 1), (0.25, 0.7, 1.0, 1)) if blau else ((1.0, 0.09, 0.006, 1), (1.0, 0.42, 0.10, 1))))
     e = q.n('ShaderNodeEmission', {0: farbe, 1: q.rechne('MULTIPLY', k, laenge)})
     d = q.n('ShaderNodeBsdfTransparent')
     q.n('ShaderNodeOutputMaterial', {0: q.n('ShaderNodeAddShader', {0: e.outputs[0], 1: d.outputs[0]}).outputs[0]})

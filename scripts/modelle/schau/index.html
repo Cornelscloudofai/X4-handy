@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Split-Schiffe in 3D</title>
-<meta name="claude:search" content="Drehbare 3D-Modelle von acht Split-Schiffen aus dem Weltraumspiel X4 Sektorbau: Dragon, Cobra, Mamba, Jaguar, Asp, Balaur, Chimera und Wolf. Dragon und Cobra haben leere Turmsockel, auf die man Puls-, Plasma-, Boson-, Neutron-, Tau- und Flaktürme setzt; die Türme schwenken und feuern. Man dreht das Schiff mit dem Finger, springt auf Brücke, Turm und Landeplatz, zündet das Triebwerk und vergleicht Größen. Auch bekannt als Split-Jäger in 3D, 3D-Schiffsschau oder Modellbetrachter.">
+<meta name="claude:search" content="Drehbare 3D-Modelle von elf Split-Schiffen aus dem Weltraumspiel X4 Sektorbau, vom 26 Meter langen Jäger Jaguar bis zum 3,2 Kilometer langen Träger Raptor. Ab der Dragon haben die Schiffe leere Turmsockel, auf die man leichte und schwere Türme setzt; sie schwenken und feuern. Man dreht das Schiff mit dem Finger, springt auf Brücke, Türme und Hangar, zündet das Triebwerk und stellt ein kleineres Schiff daneben. Auch bekannt als Split-Jäger in 3D, 3D-Schiffsschau oder Modellbetrachter.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Chakra+Petch:wght@600&display=swap">
 <style>
@@ -23,8 +23,9 @@ h2{font-size:clamp(24px,6vw,34px);margin-bottom:14px}
 #laden{position:absolute;inset:auto max(16px,4vw) 22px;pointer-events:none}
 #laden i{display:block;height:4px;background:#12313a;margin-top:8px}
 #laden i b{display:block;height:100%;width:0;background:var(--glut)}
-#schiffe{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#050d12}
-#schiffe button,#waffen button{padding:4px 0 8px;min-height:0;font-size:clamp(13px,3.5vw,16px);background:var(--tafel);color:var(--leise)}
+#schiffe{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;background:#050d12}
+#schiffe button{grid-column:span 3}#schiffe button:nth-child(n+9){grid-column:span 4}
+#schiffe button,#waffen button{padding:4px 0 8px;min-height:0;font-size:clamp(13px,3.3vw,16px);background:var(--tafel);color:var(--leise)}
 #schiffe button img,#waffen button img{aspect-ratio:1.6;object-fit:contain;background:none;margin-bottom:2px}
 #schiffe button[aria-pressed=true],#waffen button[aria-pressed=true]{background:#12313a;color:var(--ink);box-shadow:inset 0 3px var(--glut)}
 #pult{display:grid;gap:14px;padding:16px max(16px,4vw) 20px;background:var(--tafel)}
@@ -45,7 +46,7 @@ h2{font-size:clamp(24px,6vw,34px);margin-bottom:14px}
 #salve{flex:1 0 118px}
 #salve,#kanonen{background:#7a1f12}
 #salve:disabled{opacity:.4;cursor:default}
-@media(min-width:700px){#schiffe{grid-template-columns:repeat(11,1fr)}#pult>#ansichten{grid-template-columns:repeat(6,1fr)}#pult>#ansichten.gross{grid-template-columns:repeat(8,1fr)}#tuerme p{min-height:0}}
+@media(min-width:700px){#schiffe{grid-template-columns:repeat(11,1fr)}#schiffe button,#schiffe button:nth-child(n+9){grid-column:auto}#pult>#ansichten{grid-template-columns:repeat(6,1fr)}#pult>#ansichten.gross{grid-template-columns:repeat(8,1fr)}#tuerme p{min-height:0}}
 button{font:500 16px Barlow,system-ui,sans-serif;color:var(--ink);background:#12313a;border:0;min-height:46px;padding:0 16px;flex:1 1 auto;cursor:pointer}
 button[aria-pressed=true]{background:var(--glut);color:#1a0800}
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -76,6 +77,10 @@ figure{margin:0}figcaption{padding-top:8px;color:var(--leise)}
     <label for="sonne">Sonne <input id="sonne" type="range" min="-180" max="180" value="35"></label></div>
 </div>
 </main>
+<section>
+  <h2>Die Flotte</h2>
+  <figure><img src="flotte.webp" alt="Der Träger Raptor, davor Klapperschlange, Waran, Cobra, Dragon und sechs winzige Jäger" loading="lazy"><figcaption>Alle elf Schiffe im echten Größenverhältnis: oben der Raptor mit 3.191 Metern, darunter von links Klapperschlange (906 Meter), Waran (400 Meter), Cobra und Dragon. Die sechs hellen Punkte rechts unten sind die Jäger.</figcaption></figure>
+</section>
 <section>
   <h2>Der Verband</h2>
   <figure><img src="verband.webp" alt="Dragon und Cobra mit Türmen, begleitet von fünf Jägern" loading="lazy"><figcaption>Dragon und Cobra neben ihren Jägern, alles im echten Größenverhältnis. Über dem Deck der Cobra setzt gerade ein Jaguar zur Landung an.</figcaption></figure>

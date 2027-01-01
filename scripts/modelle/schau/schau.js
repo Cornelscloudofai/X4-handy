@@ -27,7 +27,7 @@ const SCHIFFE = {
   // Ab L: Maße, Sockel und Mündungen stehen in gelesen.js. gruppen: Sockel nach Größe; teile: Schiff aus mehreren Dateien; kanzel: y und Höhe der Brücke, blick: Kamera davor
   waran: {
     name: 'Waran', art: 'Sturmfregatte', meter: '400 m', text: 'Zwei Bugrohre, zwei schwere und vier kleinere Turmsockel. Die Brücke sitzt im Kopf des Kommandoturms.', mb: 16, gross: true, riese: true, kanzel: [318, 100], blick: [-1.1, 0.5, -1.5], blau: true,
-    gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [880, 430, 40], schub: true },
+    gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [768, 540, 60], schub: true },
     nah: { Türme: [[413, 445, 60], [-1.5, 1.1, -1.9]], Rohre: [[512, 90, 2], [-1.5, 0.6, -1.7]] },
   },
   klapperschlange: {

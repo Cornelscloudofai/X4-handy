@@ -141,6 +141,8 @@ for o in glas:
         o.data.uv_layers.remove(o.data.uv_layers[n])
 grenzen = [-1e9] + list(getattr(mod, 'TAFELN', ())) + [1e9]
 for nr, (ob, datei) in enumerate(fertige):
+    if os.environ.get('NUR') and str(nr + 1) not in os.environ['NUR'].split(','):  # NUR=2,3: nur diese Abschnitte neu rechnen
+        continue
     auslegen(ob)
     farbe, licht = backen('farbe', 'farbe', N, True), backen('licht', 'licht', N // 2, True)
     metall, rau, ao = backen('metall', 'metall', N // 2), backen('rauheit', 'rau', N // 2), backen('AO', 'ao', N // 2, proben=24)

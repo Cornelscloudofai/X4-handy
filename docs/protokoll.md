@@ -154,6 +154,8 @@ Zeitlimit, erst die Stelle gezielt nachstellen, bevor man es auf den langsamen T
 und Kamera, Zoom, Aufzug, Schatten und Hülle aus der Jägerbucht funktionieren ohne eigene Werte. Die wahre Größe zeigen Dinge daneben: ein Jäger, Leute, Fenster, Lastwagen.
 0bk. **Ein Rundumbild braucht die richtige Entfernung.** Auf einer einfachen Kugel rutscht die Dockwand unter dem Gitterarm weg, sobald sich die Kamera bewegt. Liegt das Bild auf einer Fläche, die in jeder Richtung so weit weg ist
 wie das echte Dock, bleibt alles an seinem Platz. Oben und unten muss das Bild wirklich gerechnet sein; aufgefüllte Ränder werden beim Umsehen zu Streifen.
+0bl. **Je größer das Schiff, desto weniger darf das Bild allein die Farbe bestimmen.** Am Raptor ist ein Bildpunkt 64 cm groß; jede gemalte Leuchte und jeder Rostfleck wurde an den Seitenflächen zu einem goldgelben Klecks. Große Schiffe mischen die
+Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile (114 Türme) brauchen eine leichte Fassung, sonst rechnet das Telefon 3,4 Millionen Dreiecke statt 300.000.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -172,6 +174,23 @@ wie das echte Dock, bleibt alles an seinem Platz. Oben und unten muss das Bild w
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-01 – 3D: Waran, Klapperschlange und Raptor, schwere Türme, 2D-Bilder berichtigt
+**Was:** Die drei größten Split-Schiffe gibt es jetzt als echte 3D-Modelle auf der Drehseite, dazu sechs schwere Türme (Plasma, Boson, Neutron, Tau, Schlächter, Raketensilo) zum Aufsetzen. Waran: 400 m, zwei Bugrohre, zwei schwere und vier kleine Sockel.
+Klapperschlange: 906 m, vier Hauptrohre, vier schwere und zwölf kleine Sockel, unten ein offener Hangar. Raptor: 3.191 m, 114 kleine und acht schwere Sockel. Zwischen seinem Ober- und Unterkiefer klafft an jeder Seite das Maul,
+darin liegen fünf beleuchtete Hangars, in die die Schiffe hineinfliegen.
+**Warum:** Wünsche des Nutzers: „Bevor wir die L und XL docks machen, lass uns die waran, klapperschlange und raptor bauen“, „die ist ein Träger … ein Spalt in der Mitte, wie ein Maul“, „Die Aufbauten mit den Fenstern gefallen mir nicht“.
+**2D-Bilder berichtigt:** Waran: Die Bugrohre liefen schräg zusammen und die Klingen standen vor den Mündungen. Klapperschlange: Platten links und rechts verschieden, ein Lukenpaar zu viel, schiefe Luken, heller Schleier. Raptor: Das Bild bestand aus vier
+Stücken mit drei sichtbaren Nähten, zwei Turmringe waren ohne Turm, dazu heller Schleier. Die Türme sitzen im Spiel jetzt genau auf den gemalten Ringen.
+**Weg:** Eigener Baukasten `gross.py`. Türme stehen in Reihen, die nach hinten ansteigen, so schießt jeder über die vorderen hinweg (`schussbahn.py`: kein Rohr versperrt). Der Raptor besteht aus drei Dateien mit je eigenen Bildern in voller Größe.
+Sockel, Mündungen und Triebwerke liest `werkzeug/sockel.py` direkt aus den Modellen, damit Seite und Modell nicht auseinanderlaufen. Alle GLB-Dateien der Seite sind rund ein Viertel kleiner, ohne dass man es sieht (`werkzeug/schlank.mjs`).
+**Eigene Ideen:** Kommandotürme wie erhobene Schlangenköpfe, die Brücke schaut durch einen schmalen Schlitz. Fangzähne und Rasselringe an der Klapperschlange. Zähne, Leitlichter und abgestellte Schiffe im Maul des Raptors, am Bug ein leuchtendes Auge,
+auf seinem Landeplatz setzt die Dragon auf. Seine 114 Türme feuern als Welle vom Bug zum Heck. Raketen aus dem Silo steigen erst auf und drehen dann auf das Ziel ein. Das Bild „Die Flotte“ zeigt alle elf Schiffe im echten Größenverhältnis.
+**Verworfen:** Stufentürme mit Fensterreihen (gefielen dem Nutzer nicht, Regel steht jetzt in der Anleitung). Hohe Turmblöcke auf einer Ebene (vordere Türme standen den hinteren im Weg).
+**Nebenbei behoben:** In der „Stillen Fahrt“ brach das Spiel ab, wenn alle eigenen Schiffe verloren waren und man noch einmal auf die Karte tippte. Der Fehler war alt; aufgefallen ist er, weil die neuen Turmplätze den Verlauf im Test geändert haben.
+**Geprüft:** Typprüfung, Bau, alle 26 Testdateien, die diese Schiffe berühren, Schussbahn und lose Teile an allen Modellen, Drehseite mit allen drei Schiffen. Keine Browserprüfung des Spiels, weil sich dort nur drei Bilder und Turmplätze geändert haben.
+**Offen:** Tempo des Raptors auf dem Telefon des Nutzers. Danach die Docks für L- und XL-Schiffe.
+**Gelernt:** Erkenntnis 0bl.
 
 ## 2027-01-01 – 3D-Hangar: große Plattform für Dragon und Cobra, mit Türmen
 **Was:** Dragon und Cobra stehen jetzt auch als 3D-Modell im Hangar. Ihr Platz ist eine runde Plattform mit drei Krallen mitten im großen Dock, durch einen Gitterarm mit der Wand verbunden. In dieser Wand leuchten die Tore der
