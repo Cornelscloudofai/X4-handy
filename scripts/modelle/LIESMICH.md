@@ -33,7 +33,7 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Vorlage für ein gemaltes Bild | `python scripts/modelle/werft.py mamba <vorlage> <ziel.png>` |
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |
-| Seite zum Drehen | `schau/`: `drei-quelle.js` mit Vite zu `drei.js` bündeln, `index.html`, `schau.js`, je Schiff `<schiff>.glb` und `klein-<schiff>.webp` danebenlegen; Schiffe stehen oben in `schau.js` |
+| Seite zum Drehen | `schau/`: `drei-quelle.js` mit Vite zu `drei.js` bündeln, `index.html`, `schau.js`, je Schiff `<schiff>.glb` und `klein-<schiff>.webp` danebenlegen; Schiffe und Türme stehen in `daten.js`, Himmel, Abgasstrahlen und Geschosse in `kulisse.js` (beides nutzt auch der Flottenfilm) |
 | Sockel, Mündungen und Triebwerke der großen Schiffe auslesen | `python scripts/modelle/werkzeug/sockel.py scripts/modelle/schau/gelesen.js waran klapperschlange raptor` (nach jeder Änderung an Sockeln; Seite und Flottenbild lesen diese Datei) |
 | Leichte Fassung eines Turms | `python scripts/modelle/werkzeug/fern.py <turm-puls.glb> <turm-puls-fern.glb> 2600` (nur die Form, für die 114 Türme des Raptors; die Bilder kommen vom vollen Turm) |
 | GLB-Dateien ohne sichtbaren Verlust kleiner machen | `node scripts/modelle/werkzeug/schlank.mjs <ordner mit node_modules> <datei.glb> …` (rund ein Viertel kleiner, Bilder behalten ihre Größe; was es einmal braucht, steht oben im Skript) |
