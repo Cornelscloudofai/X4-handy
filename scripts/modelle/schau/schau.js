@@ -370,9 +370,9 @@ const feuern = (t) => {
 // Bordkanonen: reihum, links und rechts im Wechsel
 let salve = { offen: 0, naechster: 0, lauf: 0 };
 const kanone = ([x, y, z, r]) => {
-  const dick = r * 0.005, lang = dick * 16, farbe = [1.9, 0.75, 0.12];
-  for (const [d, l, v, leben] of [[dick, lang, 17, 1], [dick * 2.4, dick * (10 + 6 * Math.random()), 0, 0.1]]) { // Geschoss und Mündungsfeuer
-    const g = new T.Mesh(bolzen, leucht(farbe, v ? 3 : 2.2));
+  const dick = r * 0.0026, lang = dick * 24, farbe = [1.9, 0.75, 0.12];
+  for (const [d, l, v, leben] of [[dick, lang, 17, 1], [dick * 2.2, dick * (11 + 7 * Math.random()), 0, 0.08]]) { // Geschoss und Mündungsfeuer
+    const g = new T.Mesh(bolzen, leucht(farbe, v ? 1.7 : 1.1));
     g.scale.set(d, d, l);
     g.position.copy(ort(x, y, z));
     g.position.z -= l * 0.45;
