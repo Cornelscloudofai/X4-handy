@@ -16,6 +16,8 @@ import hangarDeckM from '../assets/hangar/hangar-deck-2.jpg';
 import grossDock from '../assets/hangar/grossdock.jpg';
 import { esc } from './dom';
 import { icon } from './icons';
+import { auge3dHtml, halle3d, halle3dHtml } from './hangar3d';
+import type { Blick } from '../hangar3d/szene';
 
 export type LoView = 'home' | 'ship' | 'weapon' | 'turret' | 'lturret' | 'missile' | 'shield' | 'wing' | 'mod' | 'art' | 'loadouts';
 export type LoMode = 'gear' | 'mods';
@@ -384,13 +386,13 @@ export function loadoutView(m: LoModal): string {
   const ref = len >= 100 ? `<span class="hgr-ref ${X4_LENGTH.mamba / len < 0.08 ? 'tiny' : ''}">${pic('mamba') ? `<img src="${pic('mamba')}" alt="" style="height:max(3px, calc(var(--hull) * ${(X4_LENGTH.mamba / len).toFixed(4)}))">` : ''}<small>Mamba · ${fmtLen(X4_LENGTH.mamba)}</small></span>` : '';
   const scale = `<div class="hgr-scale" aria-label="Länge ${fmtLen(len)}"><b>${fmtLen(len)}</b><i class="hgr-ruler"></i>${ref}</div>`;
 
-  return `<div class="modal full hgr ${open ? 'open' : ''} hgr-${mode} bay-${bay} ship-${lo.ship} ${cam ? 'cam' : ''}" role="dialog" aria-modal="true" aria-label="Hangar" style="${camVars(lo.ship)};--f:${f.toFixed(4)}">
-    ${old}<div class="hgr-bgl" data-key="bg-${lo.ship}"></div>
+  return `<div class="modal full hgr ${open ? 'open' : ''} hgr-${mode} bay-${bay} ship-${lo.ship} ${cam ? 'cam' : ''}" role="dialog" aria-modal="true" aria-label="Hangar" data-view="${view}" data-teil="${open ? anc[curKey]?.join(',') ?? '' : ''}" style="${camVars(lo.ship)};--f:${f.toFixed(4)}">
+    ${old}<div class="hgr-bgl" data-key="bg-${lo.ship}"></div>${halle3dHtml(lo.ship)}
     <div class="hgr-top">
       <button class="hgr-back" ${act(open ? 'lo-view' : 'mg-back', open ? { view: 'home' } : {})} aria-label="Zurück">${icon('back', 20)}</button>
       <div class="hgr-crumbs"><small>${esc(crumbs)}</small><b>${esc(where)}</b></div>
       <span class="hgr-parts">${icon('gift', 13)} ${ms.parts}</span>
-      <button class="hgr-iconbtn" ${act('lo-view', { view: 'art' })} aria-label="Darstellung">${icon('star', 18)}</button>
+      ${auge3dHtml(lo.ship)}<button class="hgr-iconbtn" ${act('lo-view', { view: 'art' })} aria-label="Darstellung">${icon('star', 18)}</button>
     </div>
     <div class="segment hgr-modes">
       <button class="${mode === 'gear' ? 'on' : ''}" ${act('lo-mode', { mode: 'gear' })}>Ausrüstung</button>
@@ -436,14 +438,18 @@ const swiped = new WeakSet<HTMLElement>();
  * Nach dem Zeichnen: Leitlinien von den Plaketten zu den Bauteilen am Schiff ziehen und Wischen zum Schiffswechsel
  * anmelden (einmal je Fenster)
  */
-export function layoutHangar(root: HTMLElement, onSwipe: (dir: number) => void): void {
+export function layoutHangar(root: HTMLElement, onSwipe: (dir: number) => void, ruhig = false): void {
   const hgr = root.querySelector<HTMLElement>('.hgr');
   if (!hgr) return;
   const stage = hgr.querySelector<HTMLElement>('.hgr-stage')!, svg = hgr.querySelector<SVGSVGElement>('.hgr-lines')!, ship = hgr.querySelector<HTMLImageElement>('.hgr-ship:not(.old) img');
   const hots = hgr.querySelector<HTMLElement>('.hgr-hots'), stats = hgr.querySelector<HTMLElement>('.hgr-stats');
   // Plakettenbereich endet über der Werteleiste (ihre Höhe hängt von Schrift und Gerät ab)
   if (stats) hgr.style.setProperty('--hgr-stats-h', `${stats.offsetHeight}px`);
+  // 3D-Halle (Probe: Mamba): Kamera schaut auf das gewählte Bauteil, Leitlinien folgen dem gedrehten Schiff
+  const teil = hgr.dataset.teil ? (hgr.dataset.teil.split(',').map(Number) as [number, number]) : null, blick: Blick = teil && !/^(ship|art|wing|loadouts)$/.test(hgr.dataset.view ?? '') ? { art: 'teil', punkt: teil } : { art: 'halle' };
+  const raum = hgr.querySelector('.hgr-3d') ? halle3d(hgr, blick, ruhig, () => { if (hgr.isConnected) layoutHangar(root, onSwipe, ruhig); }) : null;
   const draw = () => {
+    if (raum) { linien3d(hgr, stage, svg, hots, raum); return; }
     if (!ship || hgr.classList.contains('open')) { svg.innerHTML = ''; return; }
     const sr = stage.getBoundingClientRect(), ir = ship.getBoundingClientRect(), hr = hots?.getBoundingClientRect();
     svg.setAttribute('viewBox', `0 0 ${sr.width} ${sr.height}`);
@@ -469,9 +475,24 @@ export function layoutHangar(root: HTMLElement, onSwipe: (dir: number) => void):
       if (x0 == null || hgr.classList.contains('open')) return;
       const d = e.changedTouches[0].clientX - x0;
       x0 = null;
-      if (Math.abs(d) > 60) onSwipe(d < 0 ? 1 : -1);
+      if (Math.abs(d) > 60 && !hgr.querySelector('.h3d-an')) onSwipe(d < 0 ? 1 : -1); // in der 3D-Halle dreht Wischen das Schiff
     });
   }
+}
+
+/** Leitlinien in der 3D-Halle: je Bild nachgezogen, die Lage der Plaketten nur nach Neuzeichnen und Scrollen neu gemessen */
+function linien3d(hgr: HTMLElement, stage: HTMLElement, svg: SVGSVGElement, hots: HTMLElement | null, raum: NonNullable<ReturnType<typeof halle3d>>): void {
+  const zu = hgr.classList.contains('open'), sr = stage.getBoundingClientRect(), hr = hots?.getBoundingClientRect(); svg.setAttribute('viewBox', `0 0 ${sr.width} ${sr.height}`);
+  const plaketten = zu ? [] : [...hgr.querySelectorAll<HTMLElement>('.hgr-hot')].flatMap((b) => {
+    const r = b.getBoundingClientRect(); if (hr && (r.top < hr.top - 1 || r.top > hr.bottom - 12)) return [];
+    const [u, v] = (b.dataset.anchor ?? '0.5,0.5').split(',').map(Number); return [{ u, v, x: r.left - sr.left + r.width / 2, y: r.top - sr.top }];
+  });
+  svg.innerHTML = plaketten.map(() => '<g><polyline/><circle r="3"/></g>').join('');
+  const g = [...svg.children];
+  raum.nachBild = () => plaketten.forEach((p, i) => {
+    const q = raum.lage(p.u, p.v); if (!q) return; const [l, k] = g[i].children;
+    l.setAttribute('points', `${p.x.toFixed(1)},${p.y.toFixed(1)} ${p.x.toFixed(1)},${(p.y - 10).toFixed(1)} ${q[0].toFixed(1)},${q[1].toFixed(1)}`); k.setAttribute('cx', q[0].toFixed(1)); k.setAttribute('cy', q[1].toFixed(1));
+  });
 }
 
 /** Ausrüstung eines Begleitschiff-Typs im Hangar: Bordwaffe, Türme (nur M-Schiffe mit Türmen), Raketen (nur mit Werfern) */

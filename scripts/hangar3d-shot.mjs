@@ -1,0 +1,37 @@
+// 3D-Halle im Hangar (Probe: Mamba): lädt, Auftritt, Ansicht mit Plaketten, Bauteil näher, Umsehen, Drehen, Schiffswechsel.
+// node scripts/hangar3d-shot.mjs <outdir> [breite] [höhe] [bildpunkte]   (ADRESSE=http://… statt dist/)
+import { chromium } from 'playwright';
+import { launchOpts } from './browser.mjs';
+import { distUrl } from './serve.mjs';
+import { simTab } from './simNav.mjs';
+const out = process.argv[2] ?? '/tmp', B = Number(process.argv[3] ?? 412), H = Number(process.argv[4] ?? 758), P = Number(process.argv[5] ?? 1);
+const t00 = Date.now(), errors = [], browser = await chromium.launch(launchOpts());
+const page = await browser.newPage({ viewport: { width: B, height: H }, deviceScaleFactor: P, hasTouch: true, isMobile: true });
+if (process.env.AUFL !== '1') await page.addInitScript(() => { window.__halle3dAufl = 0.5; }); // halbe Auflösung: der Testbrowser zeichnet auf dem Prozessor; AUFL=1 für volle
+page.on('pageerror', (e) => errors.push(String(e))); page.on('console', (m) => { if (/3D-Halle|Shader Error/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+await page.goto(process.env.ADRESSE ?? await distUrl());
+await page.waitForTimeout(600);
+await page.click('.start-card[data-kind="mining"]');
+await page.evaluate(() => { const g = window.__game; g.state.help = { coachOff: true }; g.ui.modal = { type: 'minigames', level: 1, gear: 1 }; g.refresh(); });
+await page.waitForTimeout(300); await simTab(page, 'combat'); await page.waitForTimeout(300);
+await page.click('#modal [data-act="loadout-open"]');
+const stand = () => page.evaluate(() => { const { amZiel, ...s } = window.__halle3d?.() ?? {}; return s; });
+// Kamera ans Ziel und zwei Bilder abwarten (im Testbrowser dauert ein Bild bis zu einer Sekunde)
+const ruhig = async () => { await page.waitForTimeout(250); await page.evaluate(() => { window.__halle3d().amZiel(); return new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f))); }); };
+const t0 = Date.now();
+await page.waitForSelector('.h3d-lade', { timeout: 9000 }); await page.screenshot({ path: `${out}/h3d-laden.png` });
+await page.waitForFunction(() => { const s = window.__halle3d?.(); return s?.fehler || s?.geladen; }, null, { timeout: 60000 });
+if ((await stand()).fehler) errors.push('Halle nicht geladen');
+await page.waitForSelector('.h3d-an', { timeout: 15000 }); console.log('geladen nach', ((Date.now() - t0) / 1000).toFixed(1), 's'); await page.screenshot({ path: `${out}/h3d-auftritt.png` });
+// Auftritt abkürzen, dann Ansicht mit Plaketten
+await page.touchscreen.tap(B / 2, H * 0.3); await page.waitForTimeout(4600); await ruhig(); await page.screenshot({ path: `${out}/h3d-halle.png` });
+const linien = await page.$$eval('.hgr-lines polyline', (l) => l.map((x) => x.getAttribute('points'))); if (!linien.length || linien.some((p) => !p)) errors.push('Leitlinien fehlen');
+await page.mouse.move(B * 0.3, H * 0.34); await page.mouse.down(); await page.mouse.move(B * 0.7, H * 0.34, { steps: 4 }); await page.mouse.up(); await ruhig();
+const danach = await page.$$eval('.hgr-lines polyline', (l) => l.map((x) => x.getAttribute('points'))); if (danach[0] === linien[0]) errors.push('Ziehen dreht das Schiff nicht');
+await page.click('.hgr-hot[data-view="weapon"]'); await ruhig(); await page.screenshot({ path: `${out}/h3d-teil.png` });
+await page.click('.hgr-back'); await page.waitForTimeout(800); await page.click('.h3d-auge'); await page.waitForTimeout(700); await ruhig(); await page.screenshot({ path: `${out}/h3d-umsehen.png` });
+await page.click('.h3d-auge'); await page.waitForTimeout(900); await page.click('#modal .hgr-arrow.next'); await page.waitForTimeout(900);
+if (await page.$('.h3d-bild')) errors.push('3D-Bild bleibt beim Schiff ohne Modell stehen');
+console.log(JSON.stringify(await stand()), ((Date.now() - t00) / 1000).toFixed(0), 's'); await browser.close();
+if (errors.length) { console.error('Fehler:\n' + errors.join('\n')); process.exit(1); }
+console.log('3D-Halle: in Ordnung');

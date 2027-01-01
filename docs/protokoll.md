@@ -142,6 +142,8 @@ Teile, die schweben, findet ein Programm zuverlässiger als das Auge: nach jedem
 Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt bauen, dann passen sie auf jedes Schiff.
 0bc. **Was im Bild von oben stimmt, kann als Körper falsch sein.** Verdeckte Kanonen, halbe Raketen und durchgemalte Ringe sieht man erst von vorn, von der Seite und von unten. Was sich messen lässt
 0bd. **Ein Schiffsbild hat Anhänger im Programm.** Wer Kanonen oder Sockel im Bild versetzt, muss `gunPos`, `turrets` und `turretD` in `loadout.ts` und `slots`, `tur`, `turD` in `duelShip.ts` mitziehen. Umrechnung: (Bildpunkt − 512) / 1024 × Größe. Zur Kontrolle die Türme mit diesen Werten auf das Bild setzen; im Kampfbild verdeckt sie der Steuerkreis.
+0be. **Räume in 3D: Licht einmal gründlich rechnen, Echtzeit nur für das, was sich bewegt.** In der Halle ist das Licht der Wände und des Bodens fertig eingerechnet (Lichtkarten aus Blender). Echte Lampen treffen nur das Schiff. So sieht der Raum nach Film aus und kostet die Grafikkarte kaum etwas. Wird die Form geändert, müssen alle Lichtkarten neu gerechnet werden – Form zuerst fertig machen, Licht zuletzt.
+0bf. **Riesige Größenunterschiede: ein Ort in Stufen statt vier Hallen.** Der Platz der kleinen Schiffe ist im Platz der großen als leuchtendes Tor zu sehen. So bleibt der Maßstab echt, und man versteht die Größe ohne Zahlen.
 (freie Schussbahn, Abstand zum Landeplatz), prüft ein Programm, nicht das Auge. Vor dem Bauen fragen, was die Waffe ist und wie sie arbeitet, nicht nur, was das Bild zeigt.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
@@ -161,6 +163,25 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-01 – Probe: Hangar als echte 3D-Halle (Mamba)
+**Was:** Öffnet man den Hangar mit der Mamba, steht sie als 3D-Modell in einer Felsenhalle der Split auf einer Drehscheibe. Beim ersten Öffnen blickt die Kamera kurz
+durch das Tor in das große Dock und schwenkt dann auf das Schiff. Ziehen dreht das Schiff, zwei Finger holen es näher. Tippt man auf eine Plakette (z. B. Kanonen), fährt die
+Kamera zu diesem Bauteil; die Linien der Plaketten folgen dem gedrehten Schiff. Das Auge oben rechts blendet die Bedienung aus. Alle anderen Schiffe behalten vorerst ihr gemaltes Hallenbild.
+**Warum:** Wunsch des Nutzers: „Die 2D-Bilder gefallen mir eigentlich überhaupt nicht … richtig cooler Hangar … für S, M, L und XL wahrscheinlich verschiedene Hangars, oder wir überlegen, wie wir das in einem integrieren können.“
+**Größen:** Ein Ort in vier Stufen. S-Schiffe stehen in einer Jägerbucht (78 × 110 m). Diese Bucht ist eines der kleinen leuchtenden Tore in der Wand eines 55-mal größeren Docks. Dort stehen
+M-Schiffe auf Plattformen vor der Wand, L-Schiffe hängen an Krallenarmen, der Raptor (3.191 m) liegt in der Mitte. Das Dock ist als Modell fertig und dient zurzeit als Ausblick aus dem Tor.
+**Weg:** Halle und Dock in Blender per Python (`scripts/modelle/hangar`, Anleitung in `LIESMICH.md`). Licht eingerechnet in drei Karten (4096, 3072, 2048 Punkte), Ausblick 5120 Punkte breit. Im Spiel
+`src/hangar3d/` mit three.js: Spiegelungen aus einem Rundumbild der Halle, echte Bodenspiegelung, Schatten nur vom Schiff, Lichtkegel, Staub, Dampf, Schweißfunken, fahrender Kran, Lüfter,
+Verkehr im Dock, Überstrahlen und Filmkurve. Verbindung zum Fenster in `src/ui/hangar3d.ts`; three.js wird erst beim Öffnen geladen. Die Karte hinter der Halle wird solange nicht gezeichnet.
+Läuft es unter 50 Bildern je Sekunde, sinkt schrittweise nur die Auflösung; hilft das nicht, geht sie wieder hoch. Ohne WebGL 2 oder bei einem Ladefehler erscheint das alte Hallenbild.
+**Verworfen:** Alles in Echtzeit beleuchten (flach und teuer); gepackte 3D-Formate mit WebAssembly (im Artifact gesperrt) – stattdessen eigenes, mit gzip gepacktes Format (Halle 1,0 MB).
+**Fehler unterwegs:** Platten mit der Innenseite nach außen wurden beim Einrechnen schwarz (jetzt geprüft); Kamera im Lichtkegel machte das ganze Bild milchig (Kegel blenden nah aus); `LD_LIBRARY_PATH` für das
+Entrauschen verhindert den Start von Blender (nur beim Entrauschen setzen). Das Artifact nimmt `.bin` nicht an, das Packskript legt diese Dateien dort als `.wasm` ab.
+**Geprüft:** Typprüfung und Bau, 168 Tests (Ausrüstung, Minispiele, Großkampfschiffe, Zusagen), Browserprüfungen `hangar` (Maßstab aller Schiffe) und neu `hangar3d` (laden, Kamerafahrt, Linien, drehen,
+Bauteil, Umsehen, Schiffswechsel). Der Testbrowser zeichnet auf dem Prozessor, das Tempo sagt dort nichts aus.
+**Offen:** Tempo auf dem Telefon des Nutzers. Danach die übrigen S-Schiffe auf die Drehscheibe, dann Plattform (M) und Dock (L, XL).
+**Gelernt:** Erkenntnisse 0be und 0bf.
 
 ## 2027-01-01 – Sicherung geprüft: Was liegt auf GitHub?
 

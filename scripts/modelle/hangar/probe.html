@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%;overflow:hidden}canvas{width:100vw;height:100vh;display:block;touch-action:none}</style>
+<script type="module">
+// Probeseite nur für die Halle: npx vite, dann /scripts/modelle/hangar/probe.html?mitte=0.34&seite=-0.27&hoehe=0.145&naehe=1&dreh=…
+import { Halle } from '/src/hangar3d/szene.ts';
+const q = new URLSearchParams(location.search), z = (n, d) => (q.has(n) ? +q.get(n) : d);
+try {
+  const h = new Halle(); window.halle = h; document.body.append(h.flaeche); await h.lade(q.get('schiff') ?? 'mamba'); h.groesse(innerWidth, innerHeight); h.ruhig = true;
+  if (q.get('blick') === 'frei') h.zeige({ art: 'frei' }, z('mitte', 0.5));
+  if (q.has('teil')) h.zeige({ art: 'teil', punkt: q.get('teil').split(',').map(Number) }, z('mitte', 0.3));
+  if (q.has('mitte')) h.soll.mitte = z('mitte');
+  for (const k of ['seite', 'hoehe', 'naehe', 'dreh', 'weit']) if (q.has(k)) h.soll[k] = z(k);
+  Object.assign(h.ist, h.soll, { ziel: h.soll.ziel.clone() }); let t = performance.now(); h.letzt = t; h.uhr = z('zeit', 3);
+  for (let i = 0; i < 2; i++) h.takt((t += 16)); window.fertig = h.messung;
+} catch (e) { window.fertig = { fehler: String(e?.stack ?? e) }; }
+</script>

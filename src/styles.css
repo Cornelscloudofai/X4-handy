@@ -1306,6 +1306,27 @@ h3 .count { margin-right: auto; display: inline-grid; place-items: center; min-w
   transform-origin: 50% var(--sy); }
 .modal.hgr::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
   background: linear-gradient(180deg, rgba(3, 7, 12, 0.72), rgba(3, 7, 12, 0) 16%, rgba(3, 7, 12, 0) 52%, rgba(3, 7, 12, 0.55) 68%, rgba(3, 7, 12, 0.92) 100%); }
+/* 3D-Halle (src/hangar3d): liegt über dem gemalten Hallenbild und löst es ab, sobald sie geladen ist */
+.hgr-3d { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.h3d-bild { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.9s; }
+.h3d-bild.h3d-an { opacity: 1; }
+.h3d-mess { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font: 500 11.5px Barlow, sans-serif; color: rgba(255, 224, 190, 0.6); opacity: 0; transition: opacity 0.7s; pointer-events: none; }
+.h3d-frei ~ .h3d-mess { opacity: 1; }
+.hgr-3d:has(.h3d-lade) { background: radial-gradient(90% 46% at 50% 36%, #17110d, #07080a 78%); }
+.h3d-lade { position: absolute; left: 50%; top: 34%; width: 190px; margin-left: -95px; text-align: center; transition: opacity 0.6s; }
+.h3d-lade.h3d-weg { opacity: 0; }
+.h3d-lade small { display: block; margin-bottom: 9px; font: 500 12px Barlow, sans-serif; letter-spacing: 0.04em; color: #d9b48a; }
+.h3d-lade b { display: block; height: 3px; border-radius: 2px; background: rgba(255, 181, 71, 0.16); overflow: hidden; }
+.h3d-lade i { display: block; height: 100%; background: var(--amber, #ffb547); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s; }
+.hgr:has(.h3d-lade) :is(.hgr-ship, .hgr-scale, .hgr-lines) { opacity: 0; animation: none; }
+.modal.hgr::before, .hgr-top > *, .hgr-modes, .hgr-stats, .hgr-foot { transition: opacity 0.7s; }
+.hgr:has(.h3d-an) :is(.hgr-ship, .hgr-scale, .hgr-bgl) { opacity: 0; transition: opacity 0.9s; animation: none; }
+.hgr:has(.h3d-an) .hgr-stage { touch-action: none; cursor: grab; }
+.hgr:has(.h3d-an) .hgr-hots { touch-action: pan-y; }
+.modal.hgr:has(.h3d-an)::before { background: linear-gradient(180deg, rgba(3, 7, 12, 0.55), rgba(3, 7, 12, 0) 20%, rgba(3, 7, 12, 0) 50%, rgba(3, 7, 12, 0.35) 66%, rgba(3, 7, 12, 0.82) 100%); }
+.hgr:has(.h3d-kino, .h3d-frei) :is(.hgr-modes, .hgr-los, .hgr-lostate, .hgr-lines, .hgr-shipbar, .hgr-hots, .hgr-stats, .hgr-foot), .hgr:has(.h3d-kino) .hgr-top > *, .hgr:has(.h3d-frei) .hgr-top > *:not(.h3d-auge) { opacity: 0; pointer-events: none; }
+.modal.hgr:has(.h3d-kino, .h3d-frei)::before { opacity: 0.25; }
+.hgr:has(.h3d-frei) .h3d-auge { background: rgba(63, 224, 197, 0.22); }
 .hgr-top { position: absolute; z-index: 6; top: calc(var(--safe-top) + 10px); left: 12px; right: 12px; display: flex; align-items: center; gap: 8px; }
 .hgr-back, .hgr-iconbtn { width: 40px; height: 40px; flex: none; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(6, 16, 24, 0.82); color: var(--teal); display: grid; place-items: center; backdrop-filter: blur(4px); }
 .hgr-crumbs { min-width: 0; flex: 1; line-height: 1.12; text-shadow: 0 1px 6px #000; }

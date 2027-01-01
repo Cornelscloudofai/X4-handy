@@ -1,0 +1,135 @@
+// Oberflächen der Halle: kachelnde Bilder plus eingerechnetes Licht (Lichtkarte). Echte Lampen wirken hier nicht –
+// das Licht samt Schatten und Abstrahlung steckt schon in der Karte; dazu kommen Spiegelungen aus dem Rundumbild der Halle.
+import { AdditiveBlending, Color, DoubleSide, MeshStandardMaterial, ShaderChunk, ShaderMaterial, Vector2, type Texture } from 'three';
+
+/** gemeinsame Werte aller Stoffe, je Bild gesetzt */
+export const WERTE = {
+  zeit: { value: 0 },
+  /** Helligkeit der Leuchtkörper: im Bild gedämpft, beim Aufnehmen der Umgebung volle Kraft */
+  leucht: { value: 0.3 },
+  spiegel: { value: null as Texture | null },
+  aufl: { value: new Vector2(1, 1) },
+  /** im Spiegelbild selbst keine weitere Spiegelung */
+  spiegelnd: { value: 0 },
+};
+
+const LICHT_AUS = ShaderChunk.lights_fragment_begin.replace(/#if \( NUM_(DIR|POINT|SPOT|RECT_AREA|HEMI)_LIGHTS > 0 \)[^\n]*/g, '#if 0').replace(/#if \( NUM_\w+_LIGHTS > 0 \) && defined\([^\n]*/g, '#if 0');
+
+export interface StoffArt { farbe: Texture; relief: Texture; karte: Texture; metall: number; rau?: number; boden?: boolean; faerben?: number; dunkel?: number; tiefe?: number }
+
+export function gebacken(a: StoffArt): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ map: a.farbe, normalMap: a.relief, lightMap: a.karte, metalness: a.metall, roughness: a.rau ?? 1, vertexColors: true });
+  a.karte.channel = 1;
+  m.normalScale.setScalar(a.tiefe ?? 1);
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, WERTE, { faerben: { value: a.faerben ?? 0 }, dunkel: { value: a.dunkel ?? 1 } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;').replace('#include <project_vertex>', '#include <project_vertex>\nvWelt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vWelt; uniform float faerben, dunkel, spiegelnd; uniform sampler2D spiegel; uniform vec2 aufl;`)
+      .replace('#include <color_fragment>', `
+        float hell = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(min(hell * faerben, 1.0)), step(0.001, faerben)) * vColor.rgb * 2.0 * dunkel;`)
+      .replace('#include <roughnessmap_fragment>', `
+        vec3 relief = texture2D(normalMap, vNormalMapUv).xyz;
+        float roughnessFactor = clamp(roughness * relief.z, 0.08, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `
+        vec3 mapN = vec3((relief.xy * 2.0 - 1.0) * normalScale, 0.0); mapN.z = sqrt(max(0.05, 1.0 - dot(mapN.xy, mapN.xy)));
+        vec3 flach = normal; normal = normalize(tbn * mapN);`)
+      .replace('#include <lights_fragment_begin>', LICHT_AUS)
+      .replace('#include <lights_fragment_maps>', `
+        vec4 lmt = texture2D(lightMap, vLightMapUv); vec3 li = lmt.rgb * lmt.rgb * 8.0;
+        // Relief im eingerechneten Licht: Hauptrichtung schräg aus der Hallenmitte von oben
+        vec3 zurMitte = normalize((viewMatrix * vec4(normalize(vec3(-vWelt.x * 0.8, 30.0 - vWelt.y, 3.0)), 0.0)).xyz);
+        float gewicht = clamp(1.0 + 1.15 * (dot(normal, zurMitte) - dot(flach, zurMitte)), 0.25, 2.2);
+        irradiance += li * PI * gewicht;
+        // Spiegelung: Rundumbild auf die Hallenwände bezogen (Quader), im Dunkeln gedämpft
+        vec3 blick = normalize(vWelt - cameraPosition), nw = inverseTransformDirection(normal, viewMatrix), r = reflect(blick, nw);
+        r = normalize(mix(r, nw, material.roughness * material.roughness));
+        vec3 a1 = (vec3(40.0, 50.0, 58.0) - vWelt) / r, a2 = (vec3(-40.0, 0.0, -56.0) - vWelt) / r, am = max(a1, a2);
+        vec3 rb = vWelt + r * max(0.0, min(min(am.x, am.y), am.z)) - vec3(0.0, 9.0, 0.0);
+        vec3 glanz = textureCubeUV(envMap, rb, material.roughness).rgb;
+        float lum = dot(li, vec3(0.3, 0.5, 0.2));
+        glanz *= clamp(lum * 2.2 + 0.12, 0.0, 1.0);
+        ${a.boden ? `
+        if (spiegelnd > 0.5) {
+          vec2 su = gl_FragCoord.xy / aufl + (normal - flach).xy * 0.055;
+          float stufe = material.roughness * 7.5; vec2 w = exp2(stufe) * 0.75 / vec2(textureSize(spiegel, 0));
+          vec3 sp = (textureLod(spiegel, su + vec2(w.x, w.y * 0.4), stufe).rgb + textureLod(spiegel, su + vec2(-w.x, w.y), stufe).rgb + textureLod(spiegel, su + vec2(w.x * 0.3, -w.y), stufe).rgb + textureLod(spiegel, su - vec2(w.x * 0.6, w.y * 0.5), stufe).rgb) * 0.25;
+          float f = pow(1.0 - clamp(dot(-blick, nw), 0.0, 1.0), 4.0);
+          sp /= 1.0 + 0.55 * max(sp.r, max(sp.g, sp.b)); // Lampen spiegeln sich im nassen Metall, ohne den Boden zu überstrahlen
+          glanz = mix(glanz * 0.3, sp, 0.92) * (1.6 + 3.0 * f);
+        }` : ''}
+        radiance += glanz;`);
+  };
+  m.customProgramCacheKey = () => `halle-${a.boden ? 1 : 0}`;
+  return m;
+}
+
+/** Leuchtkörper: Farbe und Kraft stehen in den Ecken */
+export const leuchten = () => new ShaderMaterial({
+  uniforms: WERTE, vertexColors: true,
+  vertexShader: 'varying vec3 vF; void main() { vF = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'varying vec3 vF; uniform float leucht; void main() { gl_FragColor = vec4(vF * leucht, 1.0); }',
+});
+
+const RAUSCH = `
+float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float rausch(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float wolken(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * rausch(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }`;
+
+/** Glut hinter dem Schmiedetor: aufsteigende Hitze */
+export const glut = () => new ShaderMaterial({
+  uniforms: WERTE, side: DoubleSide,
+  vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec3 vP; uniform float zeit, leucht; ${RAUSCH}
+  void main() { float h = vP.z / 19.0, w = wolken(vec2(vP.x * 0.35, vP.z * 0.22 - zeit * 0.55)); float k = clamp(1.15 - h * 1.1 + (w - 0.5) * 0.9, 0.0, 1.5);
+    gl_FragColor = vec4(mix(vec3(0.10, 0.012, 0.003), vec3(1.0, 0.34, 0.06), k) * k * 14.0 * leucht, 1.0); }`,
+});
+
+/** Blick aus dem Tor: gerechnetes Bild des großen Docks (Wurzel aus Helligkeit / 6) */
+export const ausblick = (bild: Texture) => new ShaderMaterial({
+  uniforms: { bild: { value: bild }, zeit: WERTE.zeit }, side: DoubleSide, depthWrite: false,
+  vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'varying vec2 vU; uniform sampler2D bild; void main() { vec3 c = texture2D(bild, vU).rgb; gl_FragColor = vec4(c * c * 6.0, 1.0); }',
+});
+
+/** Lichtkegel unter den Deckenlampen: hell an der Lampe, weich am Rand, Staub zieht hindurch */
+export const kegel = () => new ShaderMaterial({
+  uniforms: WERTE, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
+  vertexShader: 'varying vec3 vN, vB, vW; varying float vT, vD; void main() { vT = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vD = -p.z; vN = normalize(normalMatrix * normal); vB = normalize(-p.xyz); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * p; }',
+  fragmentShader: `varying vec3 vN, vB, vW; varying float vT, vD; uniform float zeit; ${RAUSCH}
+  void main() { float k = pow(abs(dot(normalize(vN), normalize(vB))), 2.2); float s = 0.65 + 0.7 * wolken(vec2(vW.x * 0.10 + vW.z * 0.13, vW.y * 0.09 - zeit * 0.05)); gl_FragColor = vec4(vec3(1.0, 0.80, 0.58) * k * s * pow(vT, 1.6) * smoothstep(6.0, 34.0, vD) * 0.058, 1.0); }`,
+});
+
+/** Schwebeteilchen, Dampf, Funken und ferner Verkehr: alles rechnet die Grafikkarte aus Startwert und Zeit */
+export const punkte = (art: 'staub' | 'dampf' | 'funken' | 'verkehr') => new ShaderMaterial({
+  uniforms: { ...WERTE, px: { value: 1 } }, transparent: true, depthWrite: false, blending: AdditiveBlending,
+  defines: { [art.toUpperCase()]: 1 },
+  vertexShader: `attribute vec4 zufall; attribute vec3 ziel; uniform float zeit, px; varying vec4 vF; varying float vZ;
+  void main() { vec3 p = position; float g = 1.0, t = zeit; vZ = zufall.x;
+  #ifdef STAUB
+    p = mod(p + vec3(sin(t * 0.07 + zufall.x * 40.0) * 1.5 + t * 0.10 * (zufall.y - 0.5), t * 0.12 * (zufall.z - 0.35), t * 0.16 * (zufall.w - 0.4)) + vec3(28.0, 0.0, 44.0), vec3(56.0, 27.0, 92.0)) - vec3(28.0, 0.0, 44.0);
+    float licht = 0.25 + 1.2 * smoothstep(5.0, 24.0, p.y); g = 0.05 + 0.05 * zufall.w; vF = vec4(mix(vec3(1.0, 0.72, 0.45), vec3(0.45, 0.85, 1.0), smoothstep(5.0, -40.0, p.z)) * licht * 0.55, 1.0);
+  #endif
+  #ifdef DAMPF
+    float a = fract(t * (0.10 + 0.05 * zufall.y) + zufall.x); p += vec3((zufall.y - 0.5) * 2.4 * a + sin(t * 0.4 + zufall.z * 9.0) * a, a * 6.5, (zufall.w - 0.5) * 2.6 * a); g = 1.2 + 4.2 * a; vF = vec4(vec3(0.75, 0.62, 0.50) * 0.055 * smoothstep(0.0, 0.12, a) * pow(1.0 - a, 1.5), 1.0);
+  #endif
+  #ifdef FUNKEN
+    float takt = fract(t * 0.115 + 0.35), an = step(takt, 0.34) * step(0.35, fract(sin(floor(t * 9.0) * 12.9) * 43758.5)); float a = fract(t * 1.3 + zufall.x), l = a * (0.5 + 0.5 * zufall.w);
+    vec3 v = vec3((zufall.y - 0.5) * 5.5, 2.0 + 4.0 * zufall.z, (fract(zufall.x * 7.0) - 0.5) * 5.5); p += v * l - vec3(0.0, 5.2 * l * l, 0.0); p.y = max(p.y, 0.05); g = 0.055; vF = vec4(mix(vec3(6.0, 4.4, 2.6), vec3(2.4, 0.5, 0.06), a) * (1.0 - a) * an, 1.0);
+    if (zufall.x < 0.02) { p = position; g = 2.6; vF = vec4(vec3(1.3, 1.9, 3.2) * an * (0.4 + 0.6 * fract(sin(floor(t * 27.0)) * 999.0)), 1.0); }
+  #endif
+  #ifdef VERKEHR
+    float a = fract(t * (0.004 + 0.007 * zufall.y) + zufall.x); p = mix(position, ziel, a); p.y += sin(a * 9.0 + zufall.z * 6.0) * 6.0; g = 1.9; float b = zufall.w < 0.45 ? 1.0 : step(0.82, fract(t * 0.7 + zufall.z)) * 1.6; vF = vec4((zufall.w < 0.45 ? vec3(1.0, 0.72, 0.42) : zufall.w < 0.75 ? vec3(1.0, 0.10, 0.05) : vec3(0.4, 0.9, 1.0)) * 2.4 * b * smoothstep(0.0, 0.05, a) * smoothstep(1.0, 0.95, a), 1.0);
+  #endif
+    vec4 q = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = clamp(g * px / max(0.5, -q.z), 1.0, 700.0); }`,
+  fragmentShader: `varying vec4 vF; varying float vZ; uniform float zeit; ${RAUSCH}
+  void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; float k = pow(1.0 - d, 2.0);
+  #ifdef DAMPF
+    k *= 0.3 + 1.2 * wolken(q * 1.6 + vZ * 30.0 + vec2(0.0, zeit * 0.25));
+  #endif
+    gl_FragColor = vec4(vF.rgb * k, 1.0); }`,
+});
+
+export const DUNST = new Color(0.020, 0.032, 0.038);

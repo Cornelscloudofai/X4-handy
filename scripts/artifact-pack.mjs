@@ -157,6 +157,15 @@ if (draussen.size) for (const f of ['index.html', ...fs.readdirSync(path.join(ou
   if (neu !== alt) fs.writeFileSync(p, neu);
 }
 
+// 3D-Formen (.bin) nimmt das Artifact unter dieser Endung nicht an: wie die Pakete als .wasm ablegen, Inhalt unverändert
+const formen = fs.readdirSync(path.join(out, 'assets')).filter((n) => n.endsWith('.bin'));
+for (const n of formen) fs.renameSync(path.join(out, 'assets', n), path.join(out, 'assets', n.replace(/\.bin$/, '.wasm')));
+if (formen.length) for (const n of fs.readdirSync(path.join(out, 'assets')).filter((q) => q.endsWith('.js'))) {
+  const p = path.join(out, 'assets', n), alt = fs.readFileSync(p, 'utf8'); let neu = alt;
+  for (const f of formen) neu = neu.replaceAll(f, f.replace(/\.bin$/, '.wasm'));
+  if (neu !== alt) fs.writeFileSync(p, neu);
+}
+
 if (check) {
   for (const s of sounds) {
     const [name, at, len] = index[s.file];

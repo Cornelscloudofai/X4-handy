@@ -84,6 +84,7 @@ import type { Mission } from '../minigames/missions';
 import { setShipArt, shipArt, type FighterKind, type ShipArt } from '../render/shipArt';
 import { MODS, QUALITY, ackRefund, craft, fmtStat, remove as removeMod, type ModQuality, type ModSlot } from '../minigames/mods';
 import { hangarStats, layoutHangar, type LoMode, type LoView } from './loadoutView';
+import { halle3dDeckt } from './hangar3d';
 import { layoutZentrale } from './zentrale';
 import { COMBAT_KINDS, nextLevel, setSimGear, simGear, type SimGame, type SimMission } from './simView';
 import { duelStart, fitWave, keepWave, wavePick, type DuelView, type WaveView } from './battleView';
@@ -391,6 +392,8 @@ function frame(now: number): void {
   if (covered) {
     // Intro deckt alles ab: nur die Bilder des Startsektors schon laden
     preloadScene(ui.sector);
+  } else if (halle3dDeckt()) {
+    // die 3D-Halle füllt den Bildschirm: die Karte dahinter ruht, die Grafikkarte gehört der Halle
   } else if (ui.view === 'galaxy') {
     drawGalaxyBackdrop(ctx, galaxyCam, now);
     drawGalaxy(ctx, state, galaxyCam, ui.galaxySel, ui.sector, now);
@@ -822,7 +825,7 @@ function renderUI(): void {
   if (!ui.modal) zBack = false;
   if (ui.modal?.type === 'zentrale') layoutZentrale(modal);
   if (ui.modal?.type === 'duelHangar') layoutHangar(modal, () => undefined);
-  if (ui.modal?.type === 'loadout') layoutHangar(modal, (dir) => { const btn = modal.querySelector<HTMLElement>(`[data-act="lo-ship"][data-dir="${dir}"]`); btn?.click(); });
+  if (ui.modal?.type === 'loadout') layoutHangar(modal, (dir) => { const btn = modal.querySelector<HTMLElement>(`[data-act="lo-ship"][data-dir="${dir}"]`); btn?.click(); }, ui.reducedMotion);
   if (needFit && ui.modal?.type === 'planDiagram') { needFit = false; requestAnimationFrame(fitEditor); }
   document.documentElement.style.setProperty('--bottom-stack', (ui.modal ? 96 : $('bottom').offsetHeight) + 'px');
   document.documentElement.classList.toggle('calm', ui.reducedMotion);
