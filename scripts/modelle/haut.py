@@ -76,12 +76,16 @@ def _haut(ordner, staerke, farben=None):
     lack = q.misch(q.bereich(fein, 0.56, 0.72), lack, (0.075, 0.022, 0.012, 1))
     lack = q.misch(q.bereich(korn, 0.66, 0.74), lack, (0.36, 0.19, 0.09, 1))
     if farben:  # Farbe der Seitenflächen aus der Umgebung im Bild
-        lack = q.misch(1.0, bild('ton_lack', True), q.misch(q.bereich(grob, 0.35, 0.68), (0.62, 0.60, 0.60, 1), (1.05, 1.05, 1.05, 1)), 'MULTIPLY')
+        grund = q.misch(0.5, bild('ton_lack', True), (*farben['lack'], 1)) if GROSS else bild('ton_lack', True)
+        lack = q.misch(1.0, grund, q.misch(q.bereich(grob, 0.35, 0.68), (0.62, 0.60, 0.60, 1), (1.05, 1.05, 1.05, 1)), 'MULTIPLY')
         lack = q.misch(q.bereich(fein, 0.60, 0.74, 0, 0.7), lack, (0.05, 0.022, 0.014, 1))
         lack = q.misch(q.bereich(korn, 0.68, 0.76, 0, 0.6), lack, (*farben['hell'], 1))
-    stahl = q.misch(q.bereich(fein, 0.35, 0.7), (0.012, 0.0115, 0.012, 1), (0.045, 0.04, 0.038, 1))
-    stahl = q.misch(q.bereich(grob, 0.52, 0.74, 0, 0.6), stahl, (0.06, 0.028, 0.013, 1))
-    stahl = q.misch(q.bereich(korn, 0.68, 0.78), stahl, (0.2, 0.15, 0.1, 1))
+    if GROSS:  # große Flächen: ruhiger Stahl, sonst sieht er aus der Nähe wie Gestein aus
+        stahl = q.misch(q.bereich(fein, 0.25, 0.85), (0.020, 0.019, 0.020, 1), (0.036, 0.033, 0.032, 1))
+    else:
+        stahl = q.misch(q.bereich(fein, 0.35, 0.7), (0.012, 0.0115, 0.012, 1), (0.045, 0.04, 0.038, 1))
+    stahl = q.misch(q.bereich(grob, 0.52, 0.74, 0, 0.25 if GROSS else 0.6), stahl, (0.06, 0.028, 0.013, 1))
+    stahl = q.misch(q.bereich(korn, 0.68, 0.78, 0, 0.35 if GROSS else 1), stahl, (0.2, 0.15, 0.1, 1))
     # Blechstöße: Zellen mit geraden Kanten, daraus dunkle Fugen und leicht verschiedene Bleche
     zelle = q.n('ShaderNodeTexVoronoi', {'Vector': pos, 'Scale': 2.6 * FEIN, 'Randomness': 0.3}, distance='CHEBYCHEV')
     zelle2 = q.n('ShaderNodeTexVoronoi', {'Vector': pos, 'Scale': 2.6 * FEIN, 'Randomness': 0.3}, distance='CHEBYCHEV', feature='F2')
@@ -95,7 +99,7 @@ def _haut(ordner, staerke, farben=None):
     stahl = q.misch(1.0, stahl, q.misch(ton, (0.55, 0.55, 0.55, 1), (1.7, 1.6, 1.5, 1)), 'MULTIPLY')
     stahl = q.misch(fuge, (0.004, 0.004, 0.004, 1), stahl)
     if farben:
-        stahl = q.misch(0.55, stahl, q.misch(1.0, bild('ton_metall', True), q.misch(q.bereich(fein, 0.35, 0.7), (0.5, 0.5, 0.5, 1), (1.2, 1.2, 1.2, 1)), 'MULTIPLY'))
+        stahl = q.misch(0.55, stahl, q.misch(1.0, bild('ton_metall', True), q.misch(q.bereich(fein, 0.35, 0.7), (0.8, 0.8, 0.8, 1) if GROSS else (0.5, 0.5, 0.5, 1), (1.05, 1.05, 1.05, 1) if GROSS else (1.2, 1.2, 1.2, 1)), 'MULTIPLY'))
         stahl = q.misch(fuge, (0.005, 0.005, 0.005, 1), stahl)
     if GROSS:
         blech = q.misch(ton, (0.84, 0.84, 0.84, 1), (1.12, 1.10, 1.08, 1))

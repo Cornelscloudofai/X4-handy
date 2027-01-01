@@ -76,8 +76,9 @@ def rumpfwand(r):
 
 
 # ---- Fenster, Aufbauten ------------------------------------------------------------------------------------------------------------
-def fenster(name, wand, y0, y1, hoehen, f, breit=1.1, hoch=0.8, abstand=3.0, an=0.6, saat=0, innen=False, art=FENSTER, **kw):
-    """Fensterreihen in einer Wand: wand(y, z) → x, hoehen = Höhen der Reihen. Ein Teil der Räume ist dunkel. Maße der Fenster in Metern."""
+def fenster(name, wand, y0, y1, hoehen, f, breit=7.0, hoch=0.55, abstand=19.0, an=0.55, saat=0, innen=False, art=FENSTER, **kw):
+    """Schmale Sehschlitze in einer Panzerwand: wand(y, z) → x. Split bauen keine Fensterreihen, deshalb gibt es je Wand nur eine Zeile (die mittlere der hoehen). Maße in Metern."""
+    hoehen = (hoehen[len(hoehen) // 2],)
     m, z0 = meter(f), np.random.default_rng(saat + int(y0 * 7 + hoehen[0] * 3))
     hell, matt = [], []
     s = 1 if innen else -1
@@ -308,3 +309,54 @@ def bauchhangar(name, ziel, x0, x1, y0, y1, zu, tief, f, tore=True, **kw):
             schlauch(f'{name}_tor{s}', [[(x + s * 1.5, y, zu - 2), (x + s * (1.5 + b * 0.5), y, zu - b * 0.82), (x + s * (4.5 + b * 0.5), y, zu - b * 0.80), (x + s * 5.5, y, zu - 1)] for y in (y0 + 2, y1 - 2)], art=ROT, proj=False, fase=0.5, **o)
             for y in np.linspace(y0 + 8, y1 - 8, 4):
                 leiste(f'{name}_sch{s}{y:.0f}', (x + s * 2, y, zu), (x + s * (4 + b * 0.5), y, zu - b * 0.8), 2.2, 2.2, art=DUNKEL, **o)
+
+
+def kommandoturm(name, y0, y1, w, z0, z1, f, schuppen=4, hoch=3.4, reihen=1, hoerner=True, glasteil=2.4, schub=0.0):
+    """Gepanzerter Kommandoturm wie ein erhobener Schlangenkopf: schräger Hals aus übereinandergreifenden Schuppen, oben ein Helm mit schmalem Sehschlitz, dahinter
+    sitzt die Brücke mit Besatzung. Hörner ziehen nach hinten. Keine Fensterreihen. y0 vorn, y1 hinten, w halbe Breite am Fuß, z0 Fuß, z1 Scheitel; hoch: Sehschlitz in Metern."""
+    m, L, H = meter(f), y1 - y0, z1 - z0
+    Y, Z = (lambda t: y0 + L * t), (lambda h: z0 + H * h)
+    o = dict(spiegeln=False, proj=False)
+    def ring(z, v, r, b, vb, rb):  # Grundriss: schmale Stirn, breiteste Stelle bei einem Drittel, nach hinten verjüngt
+        l = [(vb, Y(v)), (b, Y(v + (r - v) * 0.34)), (b * 0.86, Y(v + (r - v) * 0.74)), (rb, Y(r))]
+        return [(M - a * w, y, z) for a, y in l] + [(M + a * w, y, z) for a, y in l[::-1]]
+    kopf = 0.66
+    schlauch(name + '_hals', [ring(Z(h), *p) for h, p in ((-0.06, (0.0, 1.0, 0.92, 0.34, 0.50)), (0.16, (0.07, 0.95, 0.80, 0.30, 0.42)), (0.44, (0.17, 0.84, 0.58, 0.24, 0.30)), (kopf, (0.22, 0.76, 0.48, 0.24, 0.26)))], art=DUNKEL, fase=1.0, **o)
+    zb = Z(0.755)  # Fußboden der Brücke
+    zt = zb + m(hoch)
+    schlauch(name + '_kiefer', [ring(z, *p) for z, p in ((Z(kopf) - 1, (0.20, 0.76, 0.50, 0.22, 0.26)), (Z(0.71), (0.10, 0.80, 0.84, 0.30, 0.36)), (zb - m(1.2), (0.06, 0.82, 0.96, 0.42, 0.40)), (zb - m(0.3), (0.07, 0.82, 0.94, 0.42, 0.40)))], art=ROT, fase=1.0, **o)
+    bruecke(name + '_bruecke', Y(0.10), Y(0.36), w * 0.80, zb, f, hoch=hoch, ecke=0.52, neig=0.5, dachdicke=0.6, reihen=reihen, glasteil=glasteil)
+    schlauch(name + '_hinterkopf', [ring(z, *p) for z, p in ((zb - m(1), (0.33, 0.82, 0.90, 0.80, 0.40)), (zt + m(0.6), (0.33, 0.84, 0.88, 0.80, 0.42)))], art=DUNKEL, fase=0.6, **o)
+    schlauch(name + '_helm', [ring(z, *p) for z, p in ((zt + m(0.2), (0.02, 0.84, 1.02, 0.42, 0.44)), (zt + m(1.5), (-0.01, 0.90, 1.06, 0.40, 0.46)), (zt + (z1 - zt) * 0.45, (0.15, 0.92, 0.84, 0.28, 0.36)), (z1, (0.44, 0.88, 0.30, 0.10, 0.16)))], art=ROT, fase=1.2, **o)
+    # Stirnkamm und Wangen
+    flosse(name + '_kamm', M, [(Y(0.06), zt + m(2)), (Y(0.46), z1 + H * 0.05), (Y(1.02), z1 + H * 0.13), (Y(0.90), zt + m(1.5)), (Y(0.5), zt + m(1))], w * 0.16, zt, 0, art=DUNKEL, spiegeln=False)
+    for k in range(schuppen):  # Schuppen am Hals: spitz und nach hinten gezogen, jede greift über die nächste, im Spalt dazwischen glimmt Licht
+        s = k / max(schuppen - 1, 1)
+        v, h = 0.0 + 0.50 * s, kopf + 0.05 - 0.30 * s
+        r = v + 0.44
+        neig = w * (0.46 - 0.10 * s) / (H * kopf)
+        x = M - w * (1.03 - 0.20 * s)
+        flosse(f'{name}_schuppe{k}', x, [(Y(v), Z(-0.05)), (Y(v + 0.02), Z(0.06)), (Y(v + 0.23), Z(h * 0.72)), (Y(v + 0.46), Z(h)), (Y(v + 0.43), Z(h * 0.62)), (Y(r), Z(0.12)), (Y(r - 0.04), Z(-0.05))], max(w * 0.11, m(1.4)), Z(0), neig, art=ROT if k % 2 == 0 else DUNKEL)
+        leiste(f'{name}_glimm{k}', (x + neig * H * 0.16 + w * 0.02, Y(r + 0.005), Z(0.16)), (x + neig * H * h * 0.58 + w * 0.02, Y(v + 0.437), Z(h * 0.58)), m(0.5), m(0.5), art=1.9, fase=0)
+    if hoerner:
+        for k, (a, b, c, d) in enumerate(((0.72, 1.34, 0.96, 1.30), (0.84, 1.20, 0.84, 1.04))):
+            flosse(f'{name}_horn{k}', M - w * a, [(Y(0.40), Z(c - 0.14)), (Y(0.52), Z(c - 0.02)), (Y(b), Z(d)), (Y(b + 0.015), Z(d - 0.02)), (Y(0.84), Z(c - 0.16))], w * 0.12, Z(c - 0.1), -w * 0.55 / (H * 0.4), art=ROT if k == 0 else DUNKEL)
+        x = M - w * 0.72 - w * 0.55 / 0.4 * (1.30 - 0.86)
+        leiste(name + '_hornlicht', (x, Y(1.338), Z(1.293)), (x, Y(1.35), Z(1.293)), m(0.4), m(0.4), art=2.5, fase=0)
+    # Bauchschuppen an der Stirnseite des Halses: waagerechte Panzerbänder, jedes steht über dem nächsten vor
+    n = 8
+    vorn = lambda h: (float(np.interp(h, [-0.06, 0.16, 0.44, kopf], [0.0, 0.07, 0.17, 0.22])), float(np.interp(h, [-0.06, 0.16, 0.44, kopf], [0.34, 0.30, 0.24, 0.24])))
+    for k in range(n):
+        ha, hb = 0.0 + k * 0.62 / n, 0.0 + (k + 1.25) * 0.62 / n
+        ring = []
+        for h, raus in ((ha, 0.050), (hb, 0.012)):
+            v, b = vorn(h)
+            ring.append([(M - b * w * 1.02, Y(v + 0.02), Z(h)), (M - b * w * 0.82, Y(v - raus), Z(h)), (M, Y(v - raus - 0.02), Z(h) - H * 0.012), (M + b * w * 0.82, Y(v - raus), Z(h)), (M + b * w * 1.02, Y(v + 0.02), Z(h)), (M, Y(v + 0.03), Z(h))])
+        schlauch(f'{name}_bauch{k}', ring, art=ROT if k % 2 else DUNKEL, fase=0.5, **o)
+    # Nacken: Rohre und Kühlrippen an der Rückseite
+    for s in (-1, 1):
+        rohrweg(f'{name}_nacken{s}', [(M + s * w * 0.20, Y(1.02), Z(0.0)), (M + s * w * 0.18, Y(0.93), Z(0.30)), (M + s * w * 0.15, Y(0.80), Z(0.62)), (M + s * w * 0.15, Y(0.78), Z(0.74))], w * 0.07, seiten=10, muffen=(0.2, 0.4, 0.6, 0.8), spiegeln=False, proj=False)
+    for k in range(7):
+        h = 0.12 + k * 0.075
+        y = Y(float(np.interp(h, [0.16, 0.44, kopf], [0.95, 0.84, 0.76])))
+        leiste(f'{name}_rippe{k}', (M - w * 0.34, y, Z(h)), (M + w * 0.34, y, Z(h)), m(1.6), H * 0.03, art=DUNKEL, spiegeln=False)

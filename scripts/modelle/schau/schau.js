@@ -1,6 +1,7 @@
 // Schiffe zum Drehen: lädt je Schiff eine GLB-Datei, dazu Nebelhimmel, Sonne mit Schatten, Leuchten und Abgasstrahlen.
 // Große Schiffe haben leere Turmsockel; Türme sind eigene Dateien, die man aufsetzt und abnimmt.
 import * as T from './drei.js';
+import { GELESEN } from './gelesen.js';
 
 const $ = (id) => document.getElementById(id);
 const buehne = $('buehne'), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,8 +24,29 @@ const SCHIFFE = {
     paare: ['Vorn', 'Hinten'], sockel: [[434, 510, 59, 20, 0], [590, 510, 59, 20, 0], [394, 728, 60, 20, 1], [630, 728, 60, 20, 1]], gast: { schiff: 'jaguar', knopf: 'Jaguar landet', ort: [512, 643, 84], schub: false },
     nah: { Turm: [[434, 488, 68], [-1.2, 0.8, -1.2]], Landeplatz: [[512, 643, 64], [-2.1, 1.8, -2.0]] },
   },
+  // Ab L: Maße, Sockel und Mündungen stehen in gelesen.js. gruppen: Sockel nach Größe; teile: Schiff aus mehreren Dateien; kanzel: y und Höhe der Brücke, blick: Kamera davor
+  waran: {
+    name: 'Waran', art: 'Sturmfregatte', meter: '400 m', text: 'Zwei Bugrohre, zwei schwere und vier kleinere Turmsockel. Die Brücke sitzt im Kopf des Kommandoturms.', mb: 16, gross: true, riese: true, kanzel: [318, 100], blick: [-1.1, 0.5, -1.5], blau: true,
+    gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [880, 430, 40], schub: true },
+    nah: { Türme: [[413, 445, 60], [-1.5, 1.1, -1.9]], Rohre: [[512, 90, 2], [-1.5, 0.6, -1.7]] },
+  },
+  klapperschlange: {
+    name: 'Klapperschlange', art: 'Zerstörer', meter: '906 m', text: 'Vier Hauptrohre im Bug, vier schwere und zwölf kleinere Turmsockel, unten ein offener Hangar. An drei Triebwerken sitzen die Rasselringe.', mb: 22, gross: true, riese: true, kanzel: [800, 140], blick: [-1.5, 0.6, -2.0],
+    gast: { schiff: 'dragon', knopf: 'Dragon daneben', ort: [830, 560, 60], schub: true },
+    nah: { Türme: [[450, 330, 55], [-1.2, 0.9, -1.6]], Hangar: [[512, 560, -60], [-1.6, -1.5, -1.9]], Rassel: [[600, 1060, 10], [1.7, 1.5, 1.9]] },
+  },
+  raptor: {
+    name: 'Raptor', art: 'Träger', meter: '3.191 m', text: '114 kleine und 8 schwere Turmsockel. An beiden Seiten klafft das Maul: Dort fliegen die Schiffe in fünf Hangars hinein.', mb: 52, gross: true, riese: true, teile: 3, fern: true, schuss: 3, kanzel: [3960, 285], blick: [-3.4, 1.3, -4.6],
+    gast: { schiff: 'dragon', knopf: 'Dragon landet', ort: [512, 3475, 162], schub: false },
+    nah: { Maul: [[200, 2330, 30], [-6.5, 1.5, -3.2]], Hangar: [[330, 2210, 25], [-2.7, 0.35, -0.5]], Landeplatz: [[512, 3475, 140], [-3.2, 2.6, -3.0]], Bug: [[512, 330, 50], [-4.5, 3.0, -6.5]] },
+  },
 };
-const CM = { mamba: 3.28, jaguar: 3.24, dragon: 16.99, cobra: 16.48 }; // Zentimeter je Bildpunkt, daraus das echte Größenverhältnis
+for (const [n, d] of Object.entries(GELESEN)) {
+  const s = Object.assign(SCHIFFE[n], d);
+  s.sockel = d.sockel.map((p) => [...p, p[3] > 14 ? 1 : 0]);
+  s.gruppen = ['Kleine Türme', 'Große Türme'];
+}
+const CM = { mamba: 3.28, jaguar: 3.24, dragon: 16.99, cobra: 16.48, waran: 39.8, klapperschlange: 73.3, raptor: 63.7 }; // Zentimeter je Bildpunkt, daraus das echte Größenverhältnis
 // Turmwaffen in Bildpunkten des Turmbilds. dreh: Drehpunkt; muendung: x, y, Höhe; schuss: Anzahl; takt: Sekunden; laenge, dick, tempo in Schiffseinheiten
 const TUERME = {
   puls: { name: 'Puls', text: 'Zwei Schienen, schnelle blaue Schüsse im Wechsel.', radius: 258, dreh: [512, 674], muendung: [[463, 40, 92], [561, 40, 92]], farbe: [0.08, 0.7, 1.6], schuss: 14, takt: 0.13, laenge: 0.5, dick: 0.02, tempo: 15, rueck: 0.25 },
@@ -33,6 +55,13 @@ const TUERME = {
   neutron: { name: 'Neutron', text: 'Gatling: Sechs Rohre im Kreis laufen an, drehen sich und feuern reihum. Die Munition kommt über einen Gurt aus dem Kasten.', radius: 338, dreh: [512, 590], muendung: [[512, 86, 175]], anlauf: 0.55, farbe: [1.8, 0.55, 0.08], schuss: 36, takt: 0.055, laenge: 0.26, dick: 0.012, tempo: 18, rueck: 0.12 },
   tau: { name: 'Tau', text: 'Glühende Spulen beschleunigen schwere Geschosse, zwei auf einmal.', radius: 276, dreh: [512, 655], muendung: [[474, 60, 96], [550, 60, 96]], farbe: [1.9, 0.3, 0.05], schuss: 5, takt: 0.42, laenge: 0.8, dick: 0.026, tempo: 21, rueck: 0.5, zugleich: true },
   flak: { name: 'Flak', text: 'Vier lange Rohre gegen Jäger. Die Granaten platzen in der Luft.', radius: 358, dreh: [512, 614], muendung: [[397, 10, 118], [474, 10, 118], [550, 10, 118], [627, 10, 118]], farbe: [1.6, 0.95, 0.25], schuss: 20, takt: 0.1, laenge: 0.16, dick: 0.013, tempo: 14, rueck: 0.45, platzt: 0.42 },
+  // Schwere Türme, nur auf großen Sockeln
+  'l-plasma': { name: 'Plasma', text: 'Schweres Plasmarohr: sehr große Kugeln in ruhigem Takt.', schwer: true, radius: 268, dreh: [512, 690], muendung: [[512, 34, 122]], farbe: [0.12, 1.5, 0.05], schuss: 3, takt: 0.9, laenge: 0.34, dick: 0.085, tempo: 7, rueck: 0.7 },
+  'l-boson': { name: 'Boson', text: 'Schwere Lanze: ein einziger greller Strahl, der sofort trifft.', schwer: true, radius: 268, dreh: [512, 690], muendung: [[512, 34, 122]], farbe: [0.5, 0.12, 2], schuss: 2, takt: 1.2, laenge: 16, dick: 0.03, tempo: 0, rueck: 0.3 },
+  'l-neutron': { name: 'Neutron', text: 'Schwere Gatling: Acht Rohre laufen an und feuern reihum.', schwer: true, radius: 268, dreh: [512, 690], muendung: [[512, 34, 155]], anlauf: 0.55, farbe: [1.8, 0.55, 0.08], schuss: 36, takt: 0.055, laenge: 0.3, dick: 0.016, tempo: 18, rueck: 0.1 },
+  'l-tau': { name: 'Tau', text: 'Spulen beschleunigen vier schwere Geschosse kurz nacheinander.', schwer: true, radius: 268, dreh: [512, 690], muendung: [[512, 34, 122]], farbe: [1.9, 0.3, 0.05], schuss: 8, takt: 0.16, laenge: 0.9, dick: 0.03, tempo: 22, rueck: 0.45 },
+  'l-schlaechter': { name: 'Schlächter', text: 'Plasmaschneider: Ein kurzer, greller Strahl brennt sich eine Sekunde lang ins Ziel.', schwer: true, radius: 268, dreh: [512, 690], muendung: [[512, 380, 122]], farbe: [2, 0.6, 0.1], schuss: 14, takt: 0.07, laenge: 6, dick: 0.05, tempo: 0, rueck: 0.05 },
+  'l-silo': { name: 'Silo', text: 'Raketensilo: Acht Raketen steigen kurz nacheinander auf und drehen dann auf das Ziel ein.', schwer: true, nur: 'raptor', fest: true, radius: 300, dreh: [512, 512], muendung: [376.9, 647.1].flatMap((x) => [267, 431, 594, 758].map((y) => [x, y, 140])), farbe: [1.9, 0.7, 0.15], schuss: 8, takt: 0.3, laenge: 0.5, dick: 0.04, tempo: 6, rueck: 0 },
 };
 // Mündungen der Bordkanonen: x, y, Höhe, Radius (aus bau.LAEUFE). Sie schießen genau nach vorn.
 const KANONEN = {
@@ -42,7 +71,7 @@ const KANONEN = {
   dragon: [[399, 141, 13, 8.8], [625, 141, 13, 8.8], [357, 273, 6, 8.8], [667, 273, 6, 8.8], [310, 404, 0, 8.8], [714, 404, 0, 8.8]],
 };
 for (const [kurz, s] of Object.entries(SCHIFFE)) {
-  s.kanonen = KANONEN[kurz];
+  s.kanonen ??= KANONEN[kurz];
   const [a, b, c, d] = s.kasten;
   s.k = 945 / Math.max(c - a, d - b); // alle Schiffe gleich groß im Bild
   s.mitte = [0, 0, (b + d) / 200 - 5.12];
@@ -55,7 +84,7 @@ const ANSICHT = {
 };
 const nahe = (p, v) => { const n = schiff.punkt(...p); return { ort: n.map((w, i) => w + v[i] * schiff.k), nah: n }; };
 const HERAN = { Vorn: 0.74, Heck: 0.88, Bauch: 0.88, Oben: 1.02, Seite: 0.94 }; // schmale, lange Schiffe füllen das Bild erst aus der Nähe
-const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].ort.map((w) => w * HERAN[name]) } : ANSICHT[name]) ?? (schiff.nah?.[name] ? nahe(...schiff.nah[name]) : nahe([512, ...schiff.kanzel], schiff.gross ? [-0.8, 0.85, -1.15] : [-1.55, 2.25, -1.7]));
+const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].ort.map((w) => w * HERAN[name]) } : ANSICHT[name]) ?? (schiff.nah?.[name] ? nahe(...schiff.nah[name]) : nahe([512, ...schiff.kanzel], schiff.blick ?? (schiff.gross ? [-0.8, 0.85, -1.15] : [-1.55, 2.25, -1.7])));
 
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 r.setPixelRatio(Math.min(devicePixelRatio, 3));
@@ -65,7 +94,7 @@ r.shadowMap.type = T.PCFShadowMap;
 buehne.prepend(r.domElement);
 r.domElement.setAttribute('aria-label', 'Drehbares 3D-Modell des gewählten Schiffs');
 
-const szene = new T.Scene(), kamera = new T.PerspectiveCamera(35, 1, 0.1, 400);
+const szene = new T.Scene(), kamera = new T.PerspectiveCamera(35, 1, 0.04, 400);
 const steuer = new T.OrbitControls(kamera, r.domElement);
 Object.assign(steuer, { enableDamping: true, dampingFactor: 0.06, enablePan: false, minDistance: 4.5, maxDistance: 34, autoRotate: !ruhig, autoRotateSpeed: 0.8, rotateSpeed: 0.8 });
 
@@ -119,24 +148,25 @@ const baueStrahlen = () => {
   schub.clear();
   strahl = [];
   feuer = [];
-  zuende(schub, schiff.duesen, schiff.punkt, schiff.k, an);
-  for (const [px, py] of schiff.duesen) {
-    const [x, y, z] = schiff.punkt(px, py, 0);
-    const l = new T.PointLight(0xff5a1c, 10, 6, 2);
+  zuende(schub, schiff.duesen, schiff.punkt, schiff.k, an, schiff.blau);
+  for (const [px, py, , pz = 0] of schiff.duesen) {
+    const [x, y, z] = schiff.punkt(px, py, pz);
+    const l = new T.PointLight(schiff.blau ? 0x4aa0ff : 0xff5a1c, 10, 6, 2);
     l.position.set(x, y + 0.1, z + 0.9);
     schub.add(l);
     feuer.push(l);
   }
 };
-function zuende(gruppe, duesen, punkt, k0, sichtbar) {
-  for (const [px, py, radius] of duesen) {
-    const [x, y, z] = punkt(px, py, 0), gross = (radius / 100) * 0.75 * k0;
+function zuende(gruppe, duesen, punkt, k0, sichtbar, blau) {
+  const kalt = blau ? 'vec3(.01,.16,1.),vec3(.25,.7,1.)' : 'vec3(1.,.09,.006),vec3(1.,.42,.1)';
+  for (const [px, py, radius, pz = 0] of duesen) {
+    const [x, y, z] = punkt(px, py, pz), gross = (radius / 100) * 0.75 * k0;
     for (const [b, l, k] of [[gross, gross * 15, 1.7], [gross * 0.53, gross * 7, 6]]) {
       const p = [...Array(24)].map((_, i) => { const t = i / 23; return new T.Vector2(Math.max(b * (1 + 0.25 * Math.sin(Math.PI * t)) * (1 - t) ** 0.7, 0.004), t * l); });
       const m = new T.ShaderMaterial({
         transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { k: { value: k }, z: { value: 0 } },
         vertexShader: 'varying vec3 n,e;varying float t;void main(){n=normalMatrix*normal;vec4 q=modelViewMatrix*vec4(position,1.);e=-q.xyz;t=uv.y;gl_Position=projectionMatrix*q;}',
-        fragmentShader: 'uniform float k,z;varying vec3 n,e;varying float t;void main(){float w=dot(n,e)/max(length(n)*length(e),1e-4);float f=pow(clamp(1.-t,1e-4,1.),2.2)*w*w*(1.+.12*sin(z*31.)+.07*sin(z*53.+t*9.));gl_FragColor=vec4(mix(vec3(1.,.09,.006),vec3(1.,.42,.1),smoothstep(.1,.7,f))*f*k,1.);}',
+        fragmentShader: `uniform float k,z;varying vec3 n,e;varying float t;void main(){float w=dot(n,e)/max(length(n)*length(e),1e-4);float f=pow(clamp(1.-t,1e-4,1.),2.2)*w*w*(1.+.12*sin(z*31.)+.07*sin(z*53.+t*9.));gl_FragColor=vec4(mix(${kalt},smoothstep(.1,.7,f))*f*k,1.);}`,
       });
       const g = new T.Mesh(new T.LatheGeometry(p, 32), m);
       g.rotation.x = Math.PI / 2;
@@ -189,7 +219,7 @@ const zeige = (name) => {
   $('daten').hidden = nah; // liegt sonst quer über dem Schiff
   const z = nah ? new T.Vector3(...a.ort).sub(mitte) : new T.Vector3(...a.ort).multiplyScalar(weit);
   flug = { von: new T.Spherical().setFromVector3(kamera.position.clone().sub(steuer.target)), nach: new T.Spherical().setFromVector3(z), ab: steuer.target.clone(), zu: mitte, t: ruhig ? 1 : 0 };
-  steuer.minDistance = nah ? (schiff.gross ? 0.6 : 1.1) : 4.5;
+  steuer.minDistance = nah ? (schiff.riese ? 1.1 * schiff.k : schiff.gross ? 0.6 : 1.1) : 4.5;
   glut();
   const d = flug.nach.theta - flug.von.theta; // immer den kurzen Weg herum
   flug.nach.theta -= Math.PI * 2 * Math.round(d / (Math.PI * 2));
@@ -210,21 +240,24 @@ steuer.addEventListener('start', () => { flug = null; drehen(false); });
 // ---- Modelle laden, mit echtem Fortschritt; das vorige Schiff gibt seinen Speicher frei
 const geholt = new Map(), lader = new T.GLTFLoader();
 let modell = null;
-const holen = async (kurz, s) => {
+const holen = async (kurz, s, nr = 0, anzahl = 1) => {
   if (geholt.has(kurz)) return geholt.get(kurz);
   const a = await fetch(`${kurz}.glb`);
   if (!a.ok) throw new Error(a.status);
-  const teile = [], leser = a.body.getReader(), voll = +a.headers.get('content-length') || s.mb * 1e6;
+  const teile = [], leser = a.body.getReader(), voll = +a.headers.get('content-length') || (s.mb * 1e6) / anzahl;
   let da = 0;
   for (;;) {
     const { done, value } = await leser.read();
     if (done) break;
     teile.push(value);
     da += value.length;
-    if (!s.meter || schiff === s) $('balken').style.width = `${Math.min(100, (100 * da) / Math.max(voll, da))}%`;
+    if (!s.meter || schiff === s) $('balken').style.width = `${Math.min(100, (100 * (nr + da / Math.max(voll, da))) / anzahl)}%`;
   }
   const puffer = await new Blob(teile).arrayBuffer();
   geholt.set(kurz, puffer);
+  let summe = 0; // höchstens rund 150 MB fertig bereithalten, das Älteste zuerst weg
+  for (const q of geholt.values()) summe += q.byteLength;
+  for (const [alt, q] of geholt) if (summe > 150e6 && alt !== kurz) { geholt.delete(alt); summe -= q.byteLength; }
   return puffer;
 };
 const weg = (o) => o.traverse((m) => {
@@ -260,10 +293,21 @@ const turmbau = async (art) => {
   })());
   try { return await vorlagen.get(art); } catch (e) { vorlagen.delete(art); throw e; }
 };
+const ferne = new Map();
+const fernbau = (art) => { // nur die Form, dazu die Bilder des vollen Turms
+  if (!ferne.has(art)) ferne.set(art, (async () => {
+    const voll = await turmbau(art), glb = await lader.parseAsync((await holen(`turm-${art}-fern`, { mb: 0.2 })).slice(0), '');
+    let stoff;
+    voll.traverse((o) => { if (o.isMesh) stoff ??= o.material; });
+    glb.scene.traverse((o) => { if (o.isMesh) o.material = stoff; });
+    return glb.scene;
+  })().catch((e) => { ferne.delete(art); throw e; }));
+  return ferne.get(art);
+};
 const nimmAb = (nr) => { if (tuerme[nr]) { bau.remove(tuerme[nr].gruppe); tuerme[nr] = null; } };
 const setzeAuf = async (nr, art, fall = true) => {
   const s = schiff, [x, y, z, r0] = s.sockel[nr], a = TUERME[art];
-  const vorlage = await turmbau(art);
+  const vorlage = await (s.fern && !a.schwer ? fernbau : turmbau)(art);
   if (schiff !== s || s.belegt[nr] !== art) return; // inzwischen umgewählt
   nimmAb(nr);
   const innen = vorlage.clone(true), gruppe = new T.Group();
@@ -272,17 +316,28 @@ const setzeAuf = async (nr, art, fall = true) => {
   gruppe.scale.setScalar((r0 * 4) / 3 / a.radius);
   gruppe.position.copy(ort(x, y, z));
   bau.add(gruppe);
-  const dreh = innen.getObjectByName('dreh'), rohr = innen.getObjectByName('rohr'), buendel = innen.getObjectByName('lauf');
-  tuerme[nr] = { art, a, gruppe, dreh, rohr, buendel, schwung: 0, fein: r0 / 29, rohrOrt: rohr.position.clone(), hoch: gruppe.position.y, fall: fall && !ruhig ? 1 : 0, seite: Math.sign(x - 512), gier: 0, nick: 0, naechster: 0, offen: 0, lauf: 0, stoss: 0 };
+  const dreh = innen.getObjectByName('dreh'), rohr = innen.getObjectByName('rohr') ?? dreh, buendel = innen.getObjectByName('lauf');
+  tuerme[nr] = { art, a, gruppe, dreh, rohr, buendel, schwung: 0, fein: (r0 / 29) * (s.schuss ?? 1), rohrOrt: rohr.position.clone(), hoch: gruppe.position.y, fall: fall && !ruhig ? 1 : 0, seite: Math.sign(x - 512), gier: 0, nick: 0, naechster: 0, offen: 0, lauf: 0, stoss: 0 };
 };
 const wahl = () => { // Knöpfe an den Zustand anpassen
   const nrn = schiff.sockel.map((s, i) => (paar < 0 || s[4] === paar ? i : -1)).filter((i) => i >= 0);
   const arten = new Set(nrn.map((i) => schiff.belegt[i])), art = arten.size === 1 ? [...arten][0] : 'verschieden';
   for (const b of $('waffen').children) b.setAttribute('aria-pressed', b.dataset.turm === (art ?? 'leer'));
-  [...$('paare').children].forEach((b, i) => b.setAttribute('aria-pressed', i - 1 === paar));
-  $('turmtext').textContent = art === 'verschieden' ? 'Hier stehen verschiedene Türme.' : art ? `${TUERME[art].name}-Turm: ${TUERME[art].text}` : 'Die Sockel sind leer. Tippe auf eine Waffe, um Türme aufzusetzen.';
+  [...$('paare').children].forEach((b, i) => b.setAttribute('aria-pressed', i - (schiff.gruppen ? 0 : 1) === paar));
+  $('turmtext').textContent = art === 'verschieden' ? 'Hier stehen verschiedene Türme.' : art ? (TUERME[art].schwer ? TUERME[art].text : `${TUERME[art].name}-Turm: ${TUERME[art].text}`) : 'Die Sockel sind leer. Tippe auf eine Waffe, um Türme aufzusetzen.';
   $('salve').disabled = !schiff.belegt.some(Boolean);
   return nrn;
+};
+const waffenliste = () => { // kleine und schwere Türme haben verschiedene Waffen
+  const schwer = !!schiff.gruppen && paar === 1, kurz = schiff.name.toLowerCase();
+  const liste = Object.entries(TUERME).filter(([, a]) => !!a.schwer === schwer && (!a.nur || a.nur === kurz));
+  $('waffen').replaceChildren();
+  for (const [art, name] of [['leer', 'Leer'], ...liste.map(([k, a]) => [k, a.name])]) {
+    const b = knopf('waffen', '', () => waffe(art === 'leer' ? null : art));
+    b.dataset.turm = art;
+    b.innerHTML = `<img src="turm-${art}.webp" alt="">${name}`;
+  }
+  $('waffen').style.gridTemplateColumns = `repeat(${liste.length + 1},1fr)`;
 };
 const waffe = async (art) => {
   const nrn = wahl();
@@ -295,11 +350,6 @@ const waffe = async (art) => {
     melde('');
   } catch (e) { melde(`Der Turm konnte nicht geladen werden (${e.message}). Bitte noch einmal antippen.`); }
 };
-for (const [art, name] of [['leer', 'Leer'], ...Object.entries(TUERME).map(([k, a]) => [k, a.name])]) {
-  const b = knopf('waffen', '', () => waffe(art === 'leer' ? null : art));
-  b.dataset.turm = art;
-  b.innerHTML = `<img src="turm-${art}.webp" alt="">${name}`;
-}
 // Nach dem Schiffswechsel: Knöpfe und Türme so, wie man sie dort zuletzt hatte
 const ausruesten = () => {
   tuerme.forEach((_, i) => nimmAb(i));
@@ -309,12 +359,15 @@ const ausruesten = () => {
   bau.scale.setScalar(schiff.k);
   bau.position.set(0, 0, -schiff.mitte[2] * schiff.k);
   $('tuerme').hidden = !schiff.sockel;
+  $('kanonen').hidden = !schiff.kanonen.length;
   $('gast').hidden = !schiff.gast;
   if (!schiff.sockel) return;
   schiff.belegt ??= schiff.sockel.map(() => null);
-  paar = -1;
+  paar = schiff.gruppen ? 1 : -1;
   $('paare').replaceChildren();
-  ['Alle', ...schiff.paare].forEach((n, i) => knopf('paare', n, () => { paar = i - 1; wahl(); }));
+  if (schiff.gruppen) schiff.gruppen.forEach((n, i) => knopf('paare', n, () => { paar = i; waffenliste(); wahl(); }));
+  else ['Alle', ...schiff.paare].forEach((n, i) => knopf('paare', n, () => { paar = i - 1; wahl(); }));
+  waffenliste();
   $('gast').textContent = schiff.gast.knopf;
   wahl();
   schiff.belegt.forEach((art, i) => { if (art) setzeAuf(i, art, false).catch(() => {}); });
@@ -342,7 +395,7 @@ $('gast').onclick = async () => {
 const bolzen = new T.LatheGeometry([...Array(12)].map((_, i) => { const t = i / 11; return new T.Vector2(Math.max(Math.sin(Math.PI * t) ** 0.6, 0.02), t - 0.5); }), 12).rotateX(Math.PI / 2);
 const ball = new T.SphereGeometry(1, 16, 12);
 const leucht = (farbe, staerke) => new T.MeshBasicMaterial({ color: new T.Color(...farbe.map((c) => c * staerke)), transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
-const flug1 = [];
+const flug1 = [], tuermeRuhe = new T.Vector3(), nachVorn = new T.Vector3(0, 0, 1);
 const los = (o, leben, bewegt) => { geschosse.add(o); flug1.push({ o, leben, alter: 0, ...bewegt }); };
 const feuern = (t) => {
   const { a, rohr } = t, dick = a.dick * t.fein, lang = a.tempo ? a.laenge * t.fein : a.laenge, laeufe = a.zugleich ? a.muendung : [a.muendung[t.lauf++ % a.muendung.length]];
@@ -352,6 +405,13 @@ const feuern = (t) => {
   welt.decompose(new T.Vector3(), dreh, new T.Vector3());
   const vor = new T.Vector3(0, 0, -1).applyQuaternion(dreh);
   for (const [mx, my, mz] of laeufe) {
+    if (a.fest) { // Silo
+      const o = new T.Mesh(bolzen, leucht(a.farbe, 3)), g = tuermeRuhe.set((mx - a.dreh[0]) / 100, mz / 100, (my - a.dreh[1]) / 100).multiplyScalar(t.gruppe.scale.x).add(t.gruppe.position);
+      o.position.copy(g);
+      o.scale.set(dick, dick, lang);
+      los(o, 2.6, { v: new T.Vector3(0, a.tempo * 0.55, 0), rakete: a.tempo * 2.4 });
+      continue;
+    }
     // Mündung vom Turmbild in die Maße des Rohrteils (dessen Nullpunkt ist der Zapfen)
     hier.set((mx - 512) / 100, mz / 100, (my - 512) / 100).sub(t.rohrOrt).sub(t.dreh.position).applyMatrix4(welt);
     const g = new T.Mesh(bolzen, leucht(a.farbe, 3));
@@ -380,7 +440,10 @@ const kanone = ([x, y, z, r]) => {
   }
 };
 $('kanonen').onclick = () => { salve = { offen: schiff.kanonen.length * 7, naechster: 0, lauf: 0 }; };
-$('salve').onclick = () => tuerme.forEach((t, i) => { if (t) { t.offen = t.a.schuss; t.naechster = i * t.a.takt * 0.5 + (t.a.anlauf ?? 0); } });
+$('salve').onclick = () => {
+  const da = tuerme.filter(Boolean), viele = da.length > 20; // sehr viele Türme: kurze Feuerstöße, die vom Bug zum Heck laufen
+  da.sort((a, b) => a.gruppe.position.z - b.gruppe.position.z).forEach((t, i) => { t.offen = viele && !t.a.schwer ? Math.ceil(t.a.schuss / 3) : t.a.schuss; t.naechster = i * (viele ? 0.045 : t.a.takt * 0.5) + (t.a.anlauf ?? 0); });
+};
 const bewegeTuerme = (z, dt) => {
   // Ein gemeinsames, unsichtbares Ziel zieht langsam vor dem Bug hin und her; alle Türme folgen ihm
   const w = ruhig ? 0.25 : 0.62 * Math.sin(z * 0.21) + 0.2 * Math.sin(z * 0.53), ziel = new T.Vector3(11 * Math.sin(w), 2.4 + 1.1 * Math.sin(z * 0.31), -11 * Math.cos(w));
@@ -393,8 +456,7 @@ const bewegeTuerme = (z, dt) => {
       t.gier = folge(t.gier, Math.max(-0.7, Math.min(0.7, Math.atan2(-d.x, -d.z))));
       t.nick = folge(t.nick, Math.max(0.07, Math.min(0.5, Math.atan2(d.y, Math.hypot(d.x, d.z)))));
     }
-    t.dreh.rotation.y = t.gier;
-    t.rohr.rotation.x = t.nick;
+    if (!t.a.fest) { t.dreh.rotation.y = t.gier; t.rohr.rotation.x = t.nick; }
     if (t.offen > 0 && (t.naechster -= dt) <= 0) { t.offen--; t.naechster += t.a.takt; feuern(t); }
     if (t.buendel) { // Gatling: läuft an, macht je Schuss eine Sechstel Umdrehung und läuft langsam aus
       t.schwung += ((t.offen > 0 ? 1 : 0) - t.schwung) * (1 - Math.exp(-dt / (t.offen > 0 ? 0.16 : 0.7)));
@@ -412,6 +474,10 @@ const bewegeTuerme = (z, dt) => {
   for (let i = flug1.length - 1; i >= 0; i--) {
     const g = flug1[i];
     g.alter += dt;
+    if (g.rakete) { // erst senkrecht hoch, nach 0,45 s dreht sie nach vorn ein und wird schneller
+      if (g.alter > 0.45) { g.v.y += (0.25 - g.v.y) * Math.min(1, dt * 3.2); g.v.z += (-g.rakete - g.v.z) * Math.min(1, dt * 2); }
+      g.o.quaternion.setFromUnitVectors(nachVorn, tuermeRuhe.copy(g.v).normalize());
+    }
     if (g.v) g.o.position.addScaledVector(g.v, dt);
     const rest = 1 - g.alter / g.leben;
     g.o.material.opacity = Math.max(0, g.strahl || g.klein ? rest : Math.min(1, rest * 4));
@@ -443,8 +509,11 @@ const waehle = async (kurz) => {
   $('daten').textContent = `${s.art}, ${s.meter} lang. ${s.text}`;
   melde(`${s.name} wird geladen …`);
   try {
-    const glb = await lader.parseAsync((await holen(kurz, s)).slice(0), '');
-    if (schiff !== s) return weg(glb.scene); // inzwischen ein anderes gewählt
+    const glb = { scene: new T.Group() }, n = s.teile ?? 1;
+    for (let i = 0; i < n; i++) {
+      glb.scene.add((await lader.parseAsync((await holen(s.teile ? `${kurz}-${i + 1}` : kurz, s, i, n)).slice(0), '')).scene);
+      if (schiff !== s) return weg(glb.scene); // inzwischen ein anderes gewählt
+    }
     glb.scene.traverse(fein);
     if (s.ton) glb.scene.traverse((o) => { if (o.isMesh && !o.material.transparent) o.material.color.setScalar(s.ton); });
     unten.intensity = s.gross ? 2.2 : 0.7; // die eigene Unterseite der großen Schiffe soll man sehen

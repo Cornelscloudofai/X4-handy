@@ -14,8 +14,7 @@ KANZEL = 320
 KALTGLUT = (7.0, 9.0, 9.0)
 R = Rumpf([(152, 4, 1.5, 3, -2, 2, -8), (170, 14, 4, 11, -2, 8, -16), (190, 24, 8, 17, -2, 12, -24), (215, 34, 12, 23, -2, 17, -32), (240, 41, 12, 29, -2, 21, -38), (267, 45, 12, 34, -2, 24, -44), (290, 45, 12, 36, -2, 26, -48), (306, 43, 14, 33, -2, 26, -50),
            (395, 43, 14, 35, -2, 26, -52), (412, 43, 13, 31, -2, 26, -52), (540, 43, 13, 31, -2, 26, -52), (600, 43, 13, 33, -2, 26, -50), (680, 41, 13, 32, -2, 25, -46), (740, 39, 13, 28, 0, 22, -42), (800, 37, 12, 25, 0, 20, -38), (890, 33, 12, 21, 0, 17, -32), (958, 26, 11, 15, 0, 11, -22)])
-T = Rumpf([(287, 54, 12, 21, 42, 24, 30), (294, 84, 13, 21, 46, 24, 30), (344, 86, 13, 21, 46, 24, 30), (350, 98, 13, 21, 46, 25, 30), (410, 97, 13, 21, 46, 25, 30), (416, 80, 13, 21, 46, 25, 30), (462, 78, 13, 21, 44, 25, 30), (467, 63, 13, 21, 44, 25, 30),
-           (541, 61, 13, 20, 44, 25, 30), (549, 50, 13, 19, 42, 24, 30), (606, 47, 13, 18, 40, 23, 30)], (0.94, 0.55, 0.7, 0.6))
+T = Rumpf([(287, 50, 12, 19, 40, 24, 30), (298, 57, 13, 21, 44, 24, 30), (350, 60, 13, 21, 46, 25, 30), (462, 60, 13, 21, 44, 25, 30), (467, 56, 13, 21, 44, 25, 30), (541, 55, 13, 20, 44, 25, 30), (549, 50, 13, 19, 42, 24, 30), (606, 47, 13, 18, 40, 23, 30)], (0.94, 0.55, 0.7, 0.6))
 K = Seite([(5, 474.6, 475.4, 476.0, 476.6, 3, 0, -3, 0.6), (30, 465, 473, 474, 476.4, 11, 0, -10, 1.5), (66, 449.5, 462, 463, 476, 20, 0, -19, 2.5), (109.5, 426.5, 450, 451, 470, 28, 0, -27, 4), (113, 430, 449, 450, 470, 28.5, 0, -27.5, 4), (140, 422, 442, 443, 467, 32, 0, -31, 5), (170, 413, 434, 435, 462, 35, 0, -34, 6),
            (180, 410, 431, 432.5, 440, 35, 0, -34, 6), (198, 404.5, 430, 431.5, 437.5, 35, 0, -34, 6), (236, 404.5, 425, 427, 431, 34, 0, -34, 6), (250, 408, 424, 429, 432, 34, 0, -34, 6), (272, 404, 424, 430, 446, 35, 0, -35, 6), (292, 399.5, 410, 453.5, 459, 35, 0, -36, 7), (311, 392, 401, 455.5, 459, 35, 0, -37, 7),
            (335, 399, 417, 454.5, 458, 35, 0, -36, 7), (346, 412, 420, 436, 448, 36, 0, -36, 7), (372, 403, 413, 419, 430, 38, 0, -36, 6), (390, 392, 406, 418, 424, 41, 0, -37, 6), (406, 377, 394, 438, 442, 44, 0, -39, 7), (421, 366, 370, 458, 462, 45, 0, -41, 8), (445, 362, 367.5, 459, 462, 45, 0, -42, 8),
@@ -30,7 +29,7 @@ q = lambda pts: [(x if x == M else x - 1.3, y) for x, y in pts]  # im Bild abgel
 def modell():
     bau.UNTERBILD[0], bau.STEIGUNG[0] = False, 0.1
     o, to = R.oben, T.oben
-    wr, wt = rumpfwand(R), rumpfwand(T)
+    wr = rumpfwand(R)
     R.bauen(art=ROT, seite=19)
     # ---- Mittelrumpf oben: Panzerstufen mit Lichtspalten dazwischen
     platte('haube1', voll(q([(M, 157), (510, 168), (502, 213), (M, 213)])), o, 5, 8, spiegeln=False)
@@ -51,36 +50,21 @@ def modell():
     fenster('fenster_rumpf', wr, 306, 540, (6, 13, 20, 27), F, saat=5)
     fenster('fenster_rumpf2', wr, 604, 742, (6, 13, 20), F, saat=8, an=0.6)
     kapseln('kapsel', wr, np.linspace(430, 530, 7), -12, F)
-    # ---- Stufenturm
-    T.bauen('turm', art=ROT, seite=17, bauch=True)
-    for z in (52, 59, 66, 73, 80):
-        fenster(f'fenster_turm{z}', wt, 300, 408 if z < 92 else 340, (z,), F, saat=z)
-    for z in (52, 59, 66):
-        fenster(f'fenster_turm_m{z}', wt, 418, 460 if z > 60 else 538, (z,), F, saat=z + 1, an=0.6)
-    for z, n in ((58, 11), (63.5, 11), (69, 11), (74.5, 11), (80, 11)):  # Stirnseite unter der Brücke
-        y = float(np.interp(z, [54, 84], [287, 294]))
-        kaesten(f'stirnfenster{z}', [klotz(M + (k - (n - 1) / 2) * 3.6, y, z - 0.9, z + 0.9, 1.0, 0.9) for k in range(n) if (k * 7 + int(z * 3)) % 7 > 2], art=FENSTER, spiegeln=False)
-    bruecke('bruecke', 296, 338, 20, 86, F, hoch=3.8, dachdicke=1.6)
-    for s in (-1, 1):  # Nocken: offene Ausgucke links und rechts der Brücke
-        schlauch(f'nock{s}', [[(M + s * a, y, z) for a, z in ((18, 84), (30, 84.5), (30, 86), (18, 86))] for y in (318, 334)], fase=0.4, proj=False, spiegeln=False)
-        leiste(f'nockstrebe{s}', (M + s * 28, 326, 85), (M + s * 17, 326, 68), 2.4, 2.4, art=DUNKEL, spiegeln=False)
-        gelaender(f'nockg{s}', [(M + s * 21, 318.6, 86), (M + s * 29.4, 318.6, 86), (M + s * 29.4, 333.4, 86), (M + s * 21, 333.4, 86)], F, spiegeln=False)
-    figur(M - 26, 324, 86, F, blick=-40)
-    platte('turmdach', voll(q([(M, 352), (502, 352), (502, 410), (M, 410)])), to, 4, 7, spiegeln=False)
-    platte('turmdach2', voll(q([(M, 486), (502, 486), (502, 540), (M, 540)])), to, 4, 7, spiegeln=False)
-    lichtzeile('spalt5', 502, 522, 478, 66, 6, F)
-    gitter('turmlueftung', [(503, 420), (521, 420), (521, 459), (503, 459)], lambda x, y: to(M, y) + 0.5, 9, 3, 2, spiegeln=False)
+    # ---- Panzerrücken und darauf der Kommandoturm: der erhobene Kopf der Echse
+    T.bauen('ruecken', art=ROT, seite=17, bauch=True)
+    zt = to(M, 340)
+    kommandoturm('ko', 300, 424, 21, zt - 2, 120, F, schuppen=3, hoch=3.6, reihen=1)
+    platte('rueckendach', voll(q([(M, 432), (502, 432), (502, 460), (M, 460)])), to, 3, 6, spiegeln=False)
+    platte('rueckendach2', voll(q([(M, 474), (502, 474), (502, 538), (M, 538)])), to, 4, 7, spiegeln=False)
     platte('achterdeck', voll(q([(M, 553), (505, 553), (504, 606), (M, 606)])), to, 3, 6, art=DUNKEL, voll=True, spiegeln=False)
-    # Mast mit Radar, Funkmaste, Suchradar
-    schlauch('mastfuss', [[(M - w, 380 - w, z), (M + w, 380 - w, z), (M + w, 380 + w, z), (M - w, 380 + w, z)] for w, z in ((9, 98), (6.5, 112), (5, 127.5))], fase=0.6, proj=False, spiegeln=False)
-    mast('hauptmast', M, 380, 122, MT(13), F, spiegeln=False)
-    drehteil('radararm', (M - 15, 376, 126), (M + 15, 376.01, 126), [(0, 1.2), (1, 1.2)], seiten=10, proj=False, spiegeln=False)
+    gitter('rueckenlueftung', [(504, 490), (520, 490), (520, 526), (504, 526)], lambda x, y: to(M, y) + 3.6, 9, 3, 2, spiegeln=False)
     for s in (-1, 1):
-        drehteil(f'radar{s}', (M + s * 15, 376, 126), (M + s * 15, 371, 127), [(0, 1.5), (0.3, 3.4), (1, 6.0), (1.02, 5.2), (0.5, 1.4)], seiten=18, proj=False, spiegeln=False)
-        mast(f'funk{s}', M + s * 11, 404, 100, MT(7), F, spiegeln=False)
-    kuppel('kuppel_t', M, 440, 79, 7.5, spiegeln=False)
-    gelaender('turm_g', [(500.5, 418, 79), (500.5, 460, 79)], F)
-    leiter('turm_l', (497, 470, 62), (497.2, 466, 78), F)
+        mast(f'funk{s}', M + s * 9, 446, to(M, 446) + 2, MT(12), F, spiegeln=False)
+    drehteil('radararm', (M - 13, 500, 66), (M + 13, 500.01, 66), [(0, 1.2), (1, 1.2)], seiten=10, proj=False, spiegeln=False)
+    leiste('radarfuss', (M, 500, 56), (M, 500.01, 66), 3, 3, art=DUNKEL, spiegeln=False)
+    for s in (-1, 1):
+        drehteil(f'radar{s}', (M + s * 13, 500, 66), (M + s * 13, 495, 67), [(0, 1.5), (0.3, 3.4), (1, 6.0), (1.02, 5.2), (0.5, 1.4)], seiten=18, proj=False, spiegeln=False)
+    kuppel('kuppel_t', M, 451, to(M, 451) + 3, 6, spiegeln=False)
     # ---- Panzerketten
     K.bauen('kette')
     fo = K.oben
@@ -123,7 +107,6 @@ def modell():
             for i in range(10):
                 a = 2 * np.pi * i / 10
                 leiste(f'barbettenrippe{i}', (x + 22.2 * np.sin(a), y + 22.2 * np.cos(a), zd + 1), (x + 19.8 * np.sin(a), y + 19.8 * np.cos(a), z - 12), 2.2, 2.2, art=DUNKEL)
-            kaesten('barbettenfenster', [klotz(x + 16.9 * np.sin(a), y + 16.9 * np.cos(a), z - 7.6, z - 5.8, 0.9, 0.9) for a in np.linspace(0, 2 * np.pi, 30, endpoint=False) if int(a * 100) % 3], art=FENSTER)
             leiter('barbettenleiter', (x - 2, y + 19, zd + 4), (x - 1.8, y + 18, z - 3), F)
             ring = 19
         trommel(f'turmring{k}', x, y, z - 2 if k == 2 else zd, [(ring, -5), (ring, (z - zd) * 0.45 if k < 2 else 1.0), (ring * 0.985, (z - zd) * 0.55 if k < 2 else 1.6), (ring * 0.83, (z - zd) * 0.55 if k < 2 else 1.6), (ring * 0.82, 0), (1, 0)], seiten=48, voll=True)

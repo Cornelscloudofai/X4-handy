@@ -21,16 +21,6 @@ SOCKEL = [(x - DX, y, 54 + 5.4 * k, 6.8) for k, (x, y) in enumerate(MTURM)]
 LTURM = [(515 - DX, 246, 32, 15.2), (474 - DX, 452, 34, 15.2)]
 
 
-def turm(name, stufen, **kw):
-    """Aufbau aus Stufen (y vorn, y hinten, halbe Breite unten, halbe Breite oben, Höhe unten, Höhe oben, Schräge der Stirnseite); gibt die Wände zurück."""
-    w = []
-    for k, (y0, y1, a, b, z0, z1, s) in enumerate(stufen):
-        ring = lambda y, h: [(M - a, y, z0), (M + a, y, z0), (M + b, y, h), (M + b * 0.92, y, h + 1.5), (M - b * 0.92, y, h + 1.5), (M - b, y, h)]
-        schlauch(f'{name}{k}', [[(x, y0 + s * (z - z0) / (z1 - z0), z) for x, _, z in ring(y0, z1)], ring(y0 + s + 2, z1), ring(y1 - 3, z1), [(x, y1 - 3 * (z - z0) / (z1 - z0), z) for x, _, z in ring(y1, z1)]], fase=0.7, spiegeln=False, **{'art': ROT, 'seite': b * 0.8, **kw})
-        w.append(lambda y, z, a=a, b=b, z0=z0, z1=z1: M - float(np.interp(z, [z0, z1], [a, b])))
-    return w
-
-
 def modell():
     bau.UNTERBILD[0], bau.STEIGUNG[0], bau.VERSATZ[0], bau.BILD[:] = False, 0.1, DX, [1254, 1254]
     o, u, wr = R.oben, R.unten, rumpfwand(R)
@@ -134,34 +124,12 @@ def modell():
         turmsockel(x, y, z, r, tief=5)
         if k > 1:
             leiter(f'barbettenleiter{k}', (x + 1, y + r * 1.9, zd), (x + 1.2, y + r * 1.4, z - 2), F)
-    # ---- Brückenturm
-    w = turm('bt', [(742, 1004, 29, 25, 62, 92, 10), (792, 984, 24, 21, 90, 116, 8), (846, 960, 20, 18, 114, 140, 6)])
-    for k, (zz, y0, y1) in enumerate((((72, 77, 82, 87), 756, 998), ((95, 100, 105, 110), 804, 976), ((119, 124, 129, 134), 856, 954))):
-        for z in zz:
-            fenster(f'fenster_bt{z}', w[k], y0, y1, (z,), F, saat=z)
-        y = (742, 792, 846)[k]
-        s, b, z0, z1 = ((10, 25, 62, 92), (8, 21, 90, 116), (6, 18, 114, 140))[k]
-        for z in zz:
-            n = int(b * 2 / 3.0)
-            kaesten(f'stirn{z}', [klotz(M + (i - (n - 1) / 2) * 2.8, y + s * (z - z0) / (z1 - z0), z - 0.6, z + 0.6, 0.85, 0.8) for i in range(n) if (i * 5 + int(z)) % 7 > 2], art=FENSTER, spiegeln=False)
-    bruecke('bruecke', 848, 884, 22, 141, F, hoch=5.0, dachdicke=2.0, reihen=2, glasteil=3.2)
+    # ---- Kommandoturm: der erhobene Kopf der Schlange
+    zf = o(M, 860) - 2
+    kommandoturm('ko', 742, 996, 34, zf, 176, F, schuppen=4, hoch=4.4, reihen=2)
     for s in (-1, 1):
-        schlauch(f'nock{s}', [[(M + s * a, y, z) for a, z in ((18, 139), (34, 139.5), (34, 140.6), (18, 140.6))] for y in (864, 880)], fase=0.3, proj=False, spiegeln=False)
-        leiste(f'nockstrebe{s}', (M + s * 32, 872, 139.6), (M + s * 18, 872, 124), 2, 2, art=DUNKEL, spiegeln=False)
-        gelaender(f'nockg{s}', [(M + s * 24, 864.4, 140.6), (M + s * 33.6, 864.4, 140.6), (M + s * 33.6, 879.6, 140.6), (M + s * 24, 879.6, 140.6)], F, spiegeln=False)
-        figur(M + s * 31, 868, 140.6, F, blick=-40 * s)
-    schlauch('kamin', [[(M - a, 925 - b, z), (M + a, 925 - b, z), (M + a, 925 + b, z), (M - a, 925 + b, z)] for a, b, z in ((13, 26, 140), (11, 22, 156), (8, 15, 170))], fase=0.8, art=DUNKEL, proj=False, spiegeln=False)
-    fenster('fenster_kamin', lambda y, z: M - float(np.interp(z, [140, 156], [13, 11])), 906, 944, (145, 150), F, saat=77)
-    mast('mast', M, 925, 169, MT(24), F, spiegeln=False)
-    drehteil('radararm', (M - 20, 920, 171), (M + 20, 920.01, 171), [(0, 1.1), (1, 1.1)], seiten=10, proj=False, spiegeln=False)
-    for s in (-1, 1):
-        drehteil(f'radar{s}', (M + s * 20, 920, 171), (M + s * 20, 914, 172), [(0, 1.5), (0.3, 4), (1, 7.5), (1.02, 6.6), (0.5, 1.6)], seiten=20, proj=False, spiegeln=False)
-        mast(f'funk{s}', M + s * 14, 950, 141, MT(13), F, spiegeln=False)
-        kuppel(f'kuppel{s}', M + s * 12, 820, 117.5, 6.5, spiegeln=False)
-        kuppel(f'kuppel_b{s}', M + s * 14, 770, 93.5, 6, spiegeln=False)
-    kleinkram('turmkram0', [(M - 20, 756), (M + 20, 756), (M + 20, 790), (M - 20, 790)], lambda x, y: 93, 10, F, 11, frei=[(M - 14, 770, 9), (M + 14, 770, 9)], spiegeln=False)
-    kleinkram('turmkram1', [(M - 16, 962), (M + 16, 962), (M + 16, 980), (M - 16, 980)], lambda x, y: 117, 9, F, 12, spiegeln=False)
-    gelaender('turm_g', [(M - 24, 752, 93), (M - 24, 790, 93)], F)
+        mast(f'funk{s}', M + s * 9, 962, 150, MT(20), F, spiegeln=False)
+        kuppel(f'kuppel{s}', M + s * 34, 1000, o(M + 34, 1000) + 3, 7, spiegeln=False)
     # ---- Heck: Rückenplatten, Zylinder, Ansaugkästen
     for n, y0, y1, ww, h in (('o', 1006, 1062, 22, 4), ('p', 1066, 1108, 22, 7)):
         rk(n, y0, y1, ww, h)

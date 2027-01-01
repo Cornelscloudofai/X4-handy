@@ -43,8 +43,10 @@ speichern('hoehe', 0.5 + 1.6 * (hell - nd.gaussian_filter(hell, 9 * K)))
 if ton:
     speichern('glut', glut * 0)
     fest = a > 0.98
+    rot = g / np.maximum(r, 1e-3)
+    rot = rot < 1.15 * np.median(rot[lack & fest])  # gelbe Markierungen und rostige Rohre sind kein Lackton
     schwer = lambda f, m: np.stack([nd.gaussian_filter(f[..., k] * m, 11 * K) for k in range(3)], -1) / np.maximum(nd.gaussian_filter(m, 11 * K), 1e-5)[..., None]
-    for name, maske in (('lack', lack & fest), ('metall', ~nd.binary_dilation(lack, iterations=4) & fest & (glut < 0.02) & (r < 0.75))):
+    for name, maske in (('lack', lack & fest & rot), ('metall', ~nd.binary_dilation(lack, iterations=4) & fest & (glut < 0.02) & (r < 0.75))):
         f = schwer(farbe, maske.astype(float))
         nah = nd.gaussian_filter(maske.astype(float), 11 * K) > 0.02
         _, (iy, ix) = nd.distance_transform_edt(~nah, return_indices=True)
