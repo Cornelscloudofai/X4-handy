@@ -1,12 +1,12 @@
-// 3D-Halle im Hangar (S-Jäger): lädt, Auftritt, Ansicht mit Plaketten, Bauteil näher, Umsehen, Drehen, Zoom in beide Richtungen,
-// Schiffswechsel auf der Scheibe, schnelles Weiterblättern, Schiff ohne 3D-Modell.
-// node scripts/hangar3d-shot.mjs <outdir> [breite] [höhe] [bildpunkte]   (ADRESSE=http://… statt dist/; TEIL=ansicht oder TEIL=wechsel: nur diese Hälfte)
+// 3D-Halle im Hangar (S-Jäger in der Jägerbucht, Dragon und Cobra auf der großen Plattform): lädt, Auftritt, Ansicht mit Plaketten, Bauteil näher, Umsehen, Drehen, Zoom in beide Richtungen,
+// Schiffswechsel auf der Scheibe, schnelles Weiterblättern, Schiff ohne 3D-Modell, Flug zur Plattform und zurück, Türme tauschen.
+// node scripts/hangar3d-shot.mjs <outdir> [breite] [höhe] [bildpunkte]   (ADRESSE=http://… statt dist/; TEIL=ansicht, wechsel oder plattform: nur dieser Teil)
 import { chromium } from 'playwright';
 import { launchOpts } from './browser.mjs';
 import { distUrl } from './serve.mjs';
 import { simTab } from './simNav.mjs';
 const out = process.argv[2] ?? '/tmp', B = Number(process.argv[3] ?? 412), H = Number(process.argv[4] ?? 758), P = Number(process.argv[5] ?? 1);
-const ansicht = process.env.TEIL !== 'wechsel', wechsel = process.env.TEIL !== 'ansicht';
+const teil = process.env.TEIL, ansicht = !teil || teil === 'ansicht', wechsel = !teil || teil === 'wechsel', plattform = !teil || teil === 'plattform';
 const t00 = Date.now(), errors = [], browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: { width: B, height: H }, deviceScaleFactor: P, hasTouch: true, isMobile: true });
 if (process.env.AUFL !== '1') await page.addInitScript(() => { window.__halle3dAufl = 0.3; }); // kleine Auflösung: der Testbrowser zeichnet auf dem Prozessor; AUFL=1 für volle
@@ -55,8 +55,19 @@ await weiter(); await page.waitForFunction(() => { const s = window.__halle3d();
 const drittes = await schiff(); await wartet(drittes); zeit(`beim Herauffahren weitergeblättert: ${zweites} → ${drittes}`);
 // schnell weiterblättern: nur das letzte zählt; beim ersten Schiff ohne 3D-Modell steht wieder das gemalte Bild
 await zurueck(); await zurueck(); const viertes = await schiff(); await wartet(viertes); if ((await stand()).fehler) errors.push('Fehler beim Blättern'); console.log('schnell geblättert:', drittes, '→', viertes);
-for (let i = 0; i < 6 && (await page.$('.hgr-3d')); i++) { await weiter(); await page.waitForTimeout(150); }
+for (let i = 0; i < 12 && (await page.$('.hgr-3d')); i++) { await weiter(); await page.waitForTimeout(150); }
 if (await page.$('.h3d-bild')) errors.push('3D-Bild bleibt beim Schiff ohne Modell stehen');
+}
+// Flug zur Plattform: weit weg von der Jägerbucht steht das M-Schiff mit den gewählten Türmen, von dort geht es auch wieder zurück
+if (plattform) {
+const geh = (name) => page.evaluate((n) => { for (let i = 0; i < 16 && document.querySelector('#modal .hgr').dataset.schiff !== n; i++) document.querySelector('#modal .hgr-arrow.next').click(); return document.querySelector('#modal .hgr').dataset.schiff; }, name);
+const da = (name) => page.waitForFunction((n) => { const s = window.__halle3d(); s.amZiel(); return s.fehler || s.steht === n; }, name, { timeout: 55000, polling: 250 }), tuerme = () => page.$eval('#modal .hgr', (e) => e.dataset.tuerme);
+if (!(await page.$('.hgr-3d'))) { await geh('mamba'); await page.waitForSelector('.h3d-an', { timeout: 20000 }); await da('mamba'); }
+if ((await geh('dragon')) !== 'dragon') errors.push('Dragon nicht im Hangar'); await da('dragon'); await ruhig(); let s = await stand(); if (s.fehler || s.wo !== 'plattform') errors.push(`Dragon steht nicht auf der Plattform (${JSON.stringify(s)})`); if (s.tuerme.join() !== (await tuerme())) errors.push(`Türme am Modell: ${s.tuerme.join()}, gewählt: ${await tuerme()}`);
+await page.screenshot({ path: `${out}/h3d-plattform.png` }); zeit('Flug zur Plattform');
+await page.evaluate(() => document.querySelector('#modal .hgr-hot[data-view="turret"]').click()); await page.waitForTimeout(300); const neu = (await tuerme()).startsWith('plasma') ? 'flak' : 'plasma'; await page.evaluate((v) => document.querySelector(`#modal .hgr-chip[data-value="${v}"]`).click(), neu);
+await page.waitForFunction((v) => { const q = window.__halle3d(); return q.fehler || q.tuerme[0] === v; }, neu, { timeout: 40000, polling: 250 }); await ruhig(); await page.screenshot({ path: `${out}/h3d-turm.png` }); s = await stand(); if (s.tuerme.join() !== (await tuerme())) errors.push(`Turm nicht getauscht: ${s.tuerme.join()}`); zeit(`Turm getauscht: ${s.tuerme.join()}`);
+await page.evaluate(() => document.querySelector('#modal .hgr-back').click()); await page.waitForTimeout(300); const jaeger = await geh('wolf'); await da(jaeger); await ruhig(); s = await stand(); if (s.fehler || s.wo !== 'bucht') errors.push(`Zurück in die Jägerbucht geht nicht (${JSON.stringify(s)})`); await page.screenshot({ path: `${out}/h3d-zurueck.png` }); zeit('zurück in der Jägerbucht');
 }
 console.log(JSON.stringify(await stand()), ((Date.now() - t00) / 1000).toFixed(0), 's'); await browser.close();
 if (errors.length) { console.error('Fehler:\n' + errors.join('\n')); process.exit(1); }

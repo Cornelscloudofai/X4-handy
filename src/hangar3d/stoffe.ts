@@ -13,11 +13,11 @@ export const WERTE = {
   spiegelnd: { value: 0 },
 };
 /** Was mit der Drehscheibe in den Schacht hinabfährt, versinkt im Dunkeln (im Spiegelbild steht alles auf dem Kopf, dort nicht) */
-const SCHACHT = 'if (spiegelnd > 0.5 && vWelt.y < 0.0) outgoingLight *= smoothstep(-15.0, -1.0, vWelt.y);\n';
+const SCHACHT = 'if (spiegelnd > 0.5 && vWelt.y < 0.0 && dot(vWelt.xz, vWelt.xz) < 370.0) outgoingLight *= smoothstep(-15.0, -1.0, vWelt.y);\n';
 
 const LICHT_AUS = ShaderChunk.lights_fragment_begin.replace(/#if \( NUM_(DIR|POINT|SPOT|RECT_AREA|HEMI)_LIGHTS > 0 \)[^\n]*/g, '#if 0').replace(/#if \( NUM_\w+_LIGHTS > 0 \) && defined\([^\n]*/g, '#if 0');
 
-export interface StoffArt { farbe: Texture; relief: Texture; karte: Texture; metall: number; rau?: number; boden?: boolean; faerben?: number; dunkel?: number; tiefe?: number }
+export interface StoffArt { farbe: Texture; relief: Texture; karte: Texture; metall: number; rau?: number; boden?: boolean; faerben?: number; dunkel?: number; tiefe?: number; /** unter freiem Himmel (Plattform): Spiegelung ohne Bezug auf Hallenwände */ offen?: boolean }
 
 export function gebacken(a: StoffArt): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ map: a.farbe, normalMap: a.relief, lightMap: a.karte, metalness: a.metall, roughness: a.rau ?? 1, vertexColors: true });
@@ -42,14 +42,14 @@ varying vec3 vWelt; uniform float faerben, dunkel, spiegelnd; uniform sampler2D 
       .replace('#include <lights_fragment_maps>', `
         vec4 lmt = texture2D(lightMap, vLightMapUv); vec3 li = lmt.rgb * lmt.rgb * 8.0;
         // Relief im eingerechneten Licht: Hauptrichtung schräg aus der Hallenmitte von oben
-        vec3 zurMitte = normalize((viewMatrix * vec4(normalize(vec3(-vWelt.x * 0.8, 30.0 - vWelt.y, 3.0)), 0.0)).xyz);
+        vec3 zurMitte = normalize((viewMatrix * vec4(normalize(vec3(-vWelt.x * 0.8, 30.0 - vWelt.y, ${a.offen ? '-vWelt.z * 0.6' : '3.0'})), 0.0)).xyz);
         float gewicht = clamp(1.0 + 1.15 * (dot(normal, zurMitte) - dot(flach, zurMitte)), 0.25, 2.2);
         irradiance += li * PI * gewicht;
         // Spiegelung: Rundumbild auf die Hallenwände bezogen (Quader), im Dunkeln gedämpft
         vec3 blick = normalize(vWelt - cameraPosition), nw = inverseTransformDirection(normal, viewMatrix), r = reflect(blick, nw);
         r = normalize(mix(r, nw, material.roughness * material.roughness));
-        vec3 a1 = (vec3(40.0, 50.0, 58.0) - vWelt) / r, a2 = (vec3(-40.0, 0.0, -56.0) - vWelt) / r, am = max(a1, a2);
-        vec3 rb = vWelt + r * max(0.0, min(min(am.x, am.y), am.z)) - vec3(0.0, 9.0, 0.0);
+        ${a.offen ? 'vec3 rb = vWelt * 0.02 + r;' : `vec3 a1 = (vec3(40.0, 50.0, 58.0) - vWelt) / r, a2 = (vec3(-40.0, 0.0, -56.0) - vWelt) / r, am = max(a1, a2);
+        vec3 rb = vWelt + r * max(0.0, min(min(am.x, am.y), am.z)) - vec3(0.0, 9.0, 0.0);`}
         vec3 glanz = textureCubeUV(envMap, rb, material.roughness).rgb;
         float lum = dot(li, vec3(0.3, 0.5, 0.2));
         glanz *= clamp(lum * 2.2 + 0.12, 0.0, 1.0);
@@ -65,26 +65,27 @@ varying vec3 vWelt; uniform float faerben, dunkel, spiegelnd; uniform sampler2D 
         radiance += glanz;`)
       .replace('#include <opaque_fragment>', SCHACHT + '#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `halle-${a.boden ? 1 : 0}`;
+  m.customProgramCacheKey = () => `halle-${a.boden ? 1 : 0}${a.offen ? 1 : 0}`;
   return m;
 }
 
 /**
  * Bemalter Rumpf. Aus der Nähe (unter 14 m) kommt eine feine Oberfläche dazu – Walzspuren, Kratzer, kleine Dellen –,
  * von drei Seiten aufgelegt, damit sie überall passt. So bleibt der Rumpf auch eine Armlänge vor der Kamera scharf.
+ * mass: wie viel feiner die Spuren werden (M-Schiffe stehen verkleinert da, ihre Kratzer müssen mitschrumpfen)
  */
-export function schiffsstoff(farbe: Texture, normal: Texture, orm: Texture, licht: Texture, fein: Texture): MeshStandardMaterial {
+export function schiffsstoff(farbe: Texture, normal: Texture, orm: Texture, licht: Texture, fein: Texture, mass = 1): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ map: farbe, normalMap: normal, aoMap: orm, roughnessMap: orm, metalnessMap: orm, metalness: 1, roughness: 1, emissive: new Color(1, 1, 1), emissiveMap: licht, emissiveIntensity: 2.2, side: DoubleSide });
   orm.channel = 0; m.aoMapIntensity = 0.9;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { zeit: WERTE.zeit, spiegelnd: WERTE.spiegelnd, fein: { value: fein } });
+    Object.assign(s.uniforms, { zeit: WERTE.zeit, spiegelnd: WERTE.spiegelnd, fein: { value: fein }, feinMass: { value: mass } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt, vOrt, vOrtN;').replace('#include <project_vertex>', '#include <project_vertex>\nvWelt = (modelMatrix * vec4(transformed, 1.0)).xyz; vOrt = transformed; vOrtN = objectNormal;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWelt, vOrt, vOrtN; uniform mat4 modelMatrix; uniform sampler2D fein; uniform float spiegelnd;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWelt, vOrt, vOrtN; uniform mat4 modelMatrix; uniform sampler2D fein; uniform float spiegelnd, feinMass;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         float nahe = spiegelnd * (1.0 - smoothstep(4.0, 15.0, vViewPosition.z));
         if (nahe > 0.002) {
-          vec3 g = pow(abs(normalize(vOrtN + 1e-4)), vec3(4.0)); g /= g.x + g.y + g.z; vec3 q = vOrt * 0.42, q2 = vOrt.yzx * 2.3 + 0.37;
+          vec3 g = pow(abs(normalize(vOrtN + 1e-4)), vec3(4.0)); g /= g.x + g.y + g.z; vec3 q = vOrt * 0.42 * feinMass, q2 = vOrt.yzx * 2.3 * feinMass + 0.37;
           vec3 fx = texture2D(fein, q.yz).xyz, fy = texture2D(fein, q.xz).xyz, fz = texture2D(fein, q.xy).xyz, gx = texture2D(fein, q2.xy).xyz, gy = texture2D(fein, q2.yz).xyz, gz = texture2D(fein, q2.xz).xyz;
           vec2 ex = (fx.xy + gx.xy * 0.7) * 2.0 - 1.7, ey = (fy.xy + gy.xy * 0.7) * 2.0 - 1.7, ez = (fz.xy + gz.xy * 0.7) * 2.0 - 1.7;
           vec3 hub = g.x * vec3(0.0, ex) + g.y * vec3(ey.x, 0.0, ey.y) + g.z * vec3(ez, 0.0);
@@ -133,6 +134,19 @@ export const glut = () => new ShaderMaterial({
     gl_FragColor = vec4(mix(vec3(0.10, 0.012, 0.003), vec3(1.0, 0.34, 0.06), k) * k * 14.0 * leucht, 1.0); }`,
 });
 
+/**
+ * Dock rund um die Plattform: scharfes Bild je Drittel; über und unter dem Streifen übernimmt das kleine Rundumbild.
+ * unten, oben: Ränder des Streifens (Grad), die Ecken tragen Höhe und Lage
+ */
+export const rundblick = (bild: Texture, rund: Texture, unten: number, oben: number) => new ShaderMaterial({
+  uniforms: { bild: { value: bild }, rund: { value: rund }, rand: { value: new Vector2(unten, oben) } }, side: DoubleSide, depthWrite: false,
+  vertexShader: 'varying vec3 vU; attribute float hoehe; attribute vec2 uv1; varying vec2 vR; void main() { vU = vec3(uv, hoehe); vR = uv1; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec3 vU; varying vec2 vR; uniform sampler2D bild, rund; uniform vec2 rand;
+  void main() { vec3 a = texture2D(rund, vR).rgb; float k = smoothstep(rand.x, rand.x + 5.0, vU.z) * (1.0 - smoothstep(rand.y - 5.0, rand.y, vU.z));
+    vec3 c = k > 0.0 ? mix(a, textureLod(bild, clamp(vU.xy, 0.0005, 0.9995), 0.0).rgb, k) : a; c *= c * 6.0; float m = max(max(c.r, c.g), c.b); c *= (m < 0.8 ? m : m < 3.0 ? 0.8 + (m - 0.8) * 0.4 : 1.68 + (m - 3.0) * 1.44) / max(m, 1e-4); // sonnenbeschienene Felsen zurücknehmen, Lampen nicht: das Schiff soll das Hellste sein
+    gl_FragColor = vec4(c, 1.0); }`,
+});
+
 /** Blick aus dem Tor: gerechnetes Bild des großen Docks (Wurzel aus Helligkeit / 6) */
 export const ausblick = (bild: Texture) => new ShaderMaterial({
   uniforms: { bild: { value: bild }, zeit: WERTE.zeit }, side: DoubleSide, depthWrite: false,
@@ -153,7 +167,7 @@ export const kegel = () => new ShaderMaterial({
 });
 
 /** Schwebeteilchen, Dampf, Funken und ferner Verkehr: alles rechnet die Grafikkarte aus Startwert und Zeit */
-export const punkte = (art: 'staub' | 'dampf' | 'funken' | 'verkehr') => new ShaderMaterial({
+export const punkte = (art: 'staub' | 'dampf' | 'funken' | 'verkehr' | 'strasse') => new ShaderMaterial({
   uniforms: { ...WERTE, px: { value: 1 } }, transparent: true, depthWrite: false, blending: AdditiveBlending,
   defines: { [art.toUpperCase()]: 1 },
   vertexShader: `attribute vec4 zufall; attribute vec3 ziel; uniform float zeit, px; varying vec4 vF; varying float vZ;
@@ -173,7 +187,14 @@ export const punkte = (art: 'staub' | 'dampf' | 'funken' | 'verkehr') => new Sha
   #ifdef VERKEHR
     float a = fract(t * (0.004 + 0.007 * zufall.y) + zufall.x); p = mix(position, ziel, a); p.y += sin(a * 9.0 + zufall.z * 6.0) * 6.0; g = 1.9; float b = zufall.w < 0.45 ? 1.0 : step(0.82, fract(t * 0.7 + zufall.z)) * 1.6; vF = vec4((zufall.w < 0.45 ? vec3(1.0, 0.72, 0.42) : zufall.w < 0.75 ? vec3(1.0, 0.10, 0.05) : vec3(0.4, 0.9, 1.0)) * 2.4 * b * smoothstep(0.0, 0.05, a) * smoothstep(1.0, 0.95, a), 1.0);
   #endif
-    vec4 q = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = clamp(g * px / max(0.5, -q.z), 1.0, 700.0); }`,
+  #ifdef STRASSE
+    float a = fract(t * (0.010 + 0.006 * zufall.y) + zufall.x); p = mix(position, ziel, a); g = 0.42; vF = vec4((zufall.w < 0.5 ? vec3(1.0, 0.86, 0.66) : vec3(1.0, 0.16, 0.06)) * 3.0 * smoothstep(0.0, 0.03, a) * smoothstep(1.0, 0.97, a), 1.0);
+  #endif
+    vec4 q = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = clamp(g * px / max(0.5, -q.z), 1.0, 700.0);
+  #ifdef STAUB
+    float gr = g * px / max(0.5, -q.z); vF.rgb *= min(1.0, gr * gr) * smoothstep(78.0, 34.0, -q.z); // von weitem verschwindet der Staub, statt als Flimmern zu stehen
+  #endif
+  }`,
   fragmentShader: `varying vec4 vF; varying float vZ; uniform float zeit; ${RAUSCH}
   void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; float k = pow(1.0 - d, 2.0);
   #ifdef DAMPF

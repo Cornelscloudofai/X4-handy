@@ -66,6 +66,7 @@ const RULES = [
   [/^src\/minigames\/(gas|gasDance|ore|cargo|pipes|pipesLogic|orbit|highway)\.ts$/, ['mg390', 'mg360']],
   // Ausrüstung, Hangar, Mods, Loadouts
   [/^src\/minigames\/(loadout|mods)\.ts$|^src\/ui\/loadoutView\.ts$/, ['hangar', 'mg390']],
+  [/^src\/hangar3d\/\w+\.ts$|^src\/ui\/hangar3d\.ts$/, ['hangar3d']],
   [/^src\/render\/shipArt\.ts$/, ['hangar', 'raptor']],
   // Speichern und Laden
   [/^src\/engine\/state\.ts$|^src\/ui\/(backup|saveGuard|undo|slots|slotView|saveFile)\.ts$/, ['oldsave', 'backup', 'save', 'slots']],

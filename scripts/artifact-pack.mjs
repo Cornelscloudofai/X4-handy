@@ -37,11 +37,11 @@ const LIMIT = { files: 511, bytes: 256 * 1024 * 1024 };
 
 /**
  * Ausgelagerte Bilder und Filme: Sie liegen im Zusatzspeicher des Artifacts (eigene Grenze, unabhängig von der Version) und
- * laden von dort als /_blob/<id>, unverändert. Nur Ordner, deren Bilder das Spiel bloß anzeigt; was auf eine Zeichenfläche
- * oder in WebGL kommt, bleibt in der Version. Welche Datei wo liegt, steht in artifact-auslagerung.json (Prüfsumme → id).
+ * laden von dort als /_blob/<id>, unverändert und unter derselben Adresse wie das Spiel, also auch für WebGL (hangar3d). Was das Spiel Punkt für Punkt
+ * ausliest (szenen, sektoren), bleibt bisher in der Version. Welche Datei wo liegt, steht in artifact-auslagerung.json (Prüfsumme → id).
  *   --auslagern   schreibt die Dateien, die noch hochgeladen werden müssen, nach <ausgabe>-auslagern.json
  */
-const AUSLAGERN = ['filme', 'menu', 'schiffe', 'hangar', 'gefecht', 'wellen', 'crew', 'story'], LISTE = new URL('./artifact-auslagerung.json', import.meta.url);
+const AUSLAGERN = ['filme', 'menu', 'schiffe', 'hangar', 'gefecht', 'wellen', 'crew', 'story', 'hangar3d'], LISTE = new URL('./artifact-auslagerung.json', import.meta.url);
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const blobs = fs.existsSync(LISTE) ? JSON.parse(fs.readFileSync(LISTE, 'utf8')).dateien : {};
 const kandidat = new Map(AUSLAGERN.flatMap((d) => fs.readdirSync(path.join('src/assets', d)).filter((n) => !n.startsWith('.')).map((n) => { const p = path.join('src/assets', d, n); return [sha(fs.readFileSync(p)), p]; })));

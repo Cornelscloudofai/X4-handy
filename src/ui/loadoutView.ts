@@ -386,7 +386,7 @@ export function loadoutView(m: LoModal): string {
   const ref = len >= 100 ? `<span class="hgr-ref ${X4_LENGTH.mamba / len < 0.08 ? 'tiny' : ''}">${pic('mamba') ? `<img src="${pic('mamba')}" alt="" style="height:max(3px, calc(var(--hull) * ${(X4_LENGTH.mamba / len).toFixed(4)}))">` : ''}<small>Mamba · ${fmtLen(X4_LENGTH.mamba)}</small></span>` : '';
   const scale = `<div class="hgr-scale" aria-label="Länge ${fmtLen(len)}"><b>${fmtLen(len)}</b><i class="hgr-ruler"></i>${ref}</div>`;
 
-  return `<div class="modal full hgr ${open ? 'open' : ''} hgr-${mode} bay-${bay} ship-${lo.ship} ${cam ? 'cam' : ''}" role="dialog" aria-modal="true" aria-label="Hangar" data-view="${view}" data-schiff="${lo.ship}" data-teil="${open ? anc[curKey]?.join(',') ?? '' : ''}" style="${camVars(lo.ship)};--f:${f.toFixed(4)}">
+  return `<div class="modal full hgr ${open ? 'open' : ''} hgr-${mode} bay-${bay} ship-${lo.ship} ${cam ? 'cam' : ''}" role="dialog" aria-modal="true" aria-label="Hangar" data-view="${view}" data-schiff="${lo.ship}" data-tuerme="${ship.turrets.map((_, i) => turretOf(lo, ship, i).id).join()}" data-teil="${open ? anc[curKey]?.join(',') ?? '' : ''}" style="${camVars(lo.ship)};--f:${f.toFixed(4)}">
     ${old}<div class="hgr-bgl" data-key="bg-${lo.ship}"></div>${halle3dHtml(lo.ship)}
     <div class="hgr-top">
       <button class="hgr-back" ${act(open ? 'lo-view' : 'mg-back', open ? { view: 'home' } : {})} aria-label="Zurück">${icon('back', 20)}</button>
@@ -445,7 +445,7 @@ export function layoutHangar(root: HTMLElement, onSwipe: (dir: number) => void, 
   const hots = hgr.querySelector<HTMLElement>('.hgr-hots'), stats = hgr.querySelector<HTMLElement>('.hgr-stats');
   // Plakettenbereich endet über der Werteleiste (ihre Höhe hängt von Schrift und Gerät ab)
   if (stats) hgr.style.setProperty('--hgr-stats-h', `${stats.offsetHeight}px`);
-  // 3D-Halle (S-Jäger): Kamera schaut auf das gewählte Bauteil, Leitlinien folgen dem gedrehten Schiff
+  // 3D-Halle (S- und M-Schiffe): Kamera schaut auf das gewählte Bauteil, Leitlinien folgen dem gedrehten Schiff
   const teil = hgr.dataset.teil ? (hgr.dataset.teil.split(',').map(Number) as [number, number]) : null, blick: Blick = teil && !/^(ship|art|wing|loadouts)$/.test(hgr.dataset.view ?? '') ? { art: 'teil', punkt: teil } : { art: 'halle' };
   const raum = hgr.querySelector('.hgr-3d') ? halle3d(hgr, hgr.dataset.schiff!, blick, ruhig, HULL_FRAC[hgr.dataset.schiff as ShipId], () => { if (hgr.isConnected) layoutHangar(root, onSwipe, ruhig); }) : null;
   const draw = () => {

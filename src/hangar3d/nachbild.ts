@@ -23,7 +23,7 @@ export class Nachbild {
     float korn(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + zeit) * 43758.5453); }
     void main() { vec3 c = texture2D(b, u).rgb + texture2D(g, u).rgb * 0.10; vec2 q = u - vec2(0.5, 0.56); c *= 1.0 - 0.75 * smoothstep(0.25, 0.95, dot(q, q) * 2.1);
       c = AgXToneMapping(c); float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(vec3(0.0), mix(vec3(l), c, 1.28)); c = pow(c, vec3(1.22)) * 1.14;
-      c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); c += (korn(u * 917.0) - 0.5) * 0.014; gl_FragColor = vec4(c * (1.0 - schwarz), 1.0); }` });
+      c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); c += (korn(u * 917.0) - 0.5) * 0.014; gl_FragColor = vec4(mix(c, vec3(0.020, 0.055, 0.068), schwarz), 1.0); }` });
 
   constructor(private r: WebGLRenderer) {
     this.flaeche = new Mesh(new PlaneGeometry(2, 2), this.runter); this.flaeche.frustumCulled = false; this.szene.add(this.flaeche);

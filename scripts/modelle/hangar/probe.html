@@ -4,10 +4,11 @@
 import { Halle } from '/src/hangar3d/szene.ts';
 const q = new URLSearchParams(location.search), z = (n, d) => (q.has(n) ? +q.get(n) : d);
 try {
-  const h = new Halle(); window.halle = h; document.body.append(h.flaeche); await h.lade(q.get('schiff') ?? 'mamba'); h.groesse(innerWidth, innerHeight); h.ruhig = true;
+  const h = new Halle(); window.halle = h; document.body.append(h.flaeche); h.tuerme((q.get('tuerme') ?? '').split(',')); await h.lade(q.get('schiff') ?? 'mamba'); h.groesse(innerWidth, innerHeight); h.ruhig = true;
   h.anteil = z('anteil', 0.953); const k = h.kam;
   if (q.get('blick') === 'frei') h.zeige({ art: 'frei' }, z('mitte', 0.5));
   if (q.has('teil')) h.zeige({ art: 'teil', punkt: q.get('teil').split(',').map(Number) }, z('mitte', 0.3));
+  if (q.has('turm')) h.zeige({ art: 'teil', punkt: h.turmort(z('turm', 0)), nah: true }, z('mitte', 0.5)); // Turmplatz wie im Menü
   k.soll.mitte = k.mitte = z('mitte', 0.5); for (const n of ['seite', 'hoehe', 'naehe', 'dreh']) if (q.has(n)) k.soll[n] = z(n);
   if (q.has('fokus')) k.soll.fokus.set(...q.get('fokus').split(',').map(Number)); k.amZiel(); let t = performance.now(); h.letzt = t; h.uhr = z('zeit', 3); h.takt((t += 16));
   if (q.has('tipp')) { h.doppelt(...q.get('tipp').split(',').map(Number)); if (q.has('nah')) k.soll.naehe = z('nah'); k.amZiel(); } // heran an eine Stelle im Bild

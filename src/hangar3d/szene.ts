@@ -1,18 +1,20 @@
-// 3D-Halle der Split für S-Schiffe: Jägerbucht mit Blick ins große Dock, Schiff auf der Drehscheibe.
-// Gebaut in scripts/modelle/hangar (Blender), Licht eingerechnet; hier laufen Kamera, Spiegelung, Leben in der Halle.
-// Maße in Metern, y nach oben, Tor zum Dock bei z = -56, Schmiede bei z = +56.
-import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, FogExp2, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, NoToneMapping, PMREMGenerator, Points, Raycaster, Scene, SpotLight, Vector2, Vector3, VSMShadowMap, WebGLRenderer, WebGLRenderTarget, type Material, type Object3D, type ShaderMaterial, type Texture } from 'three';
-import { ladeBild, ladeFormen, SRGBColorSpace } from './laden';
-import { ausblick, DUNST, gebacken, glut, kegel, leuchten, punkte, schachtwand, WERTE } from './stoffe';
-import { bild, form, ladeSchiff, pause, SCHIFF_DATEIEN, type Schiff } from './schiff';
-import { Kamera, type Blick } from './kamera';
+// 3D-Halle der Split: zeigt das gewählte Schiff an seinem Ort – S-Jäger in der Jägerbucht, M-Schiffe auf der Plattform im großen Dock.
+// Gebaut in scripts/modelle/hangar (Blender), Licht eingerechnet; hier laufen Kamera, Spiegelung, Schiffswechsel und der Flug
+// zwischen den Orten. y nach oben.
+import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MathUtils, NoToneMapping, Raycaster, Vector2, Vector3, VSMShadowMap, WebGLRenderer, WebGLRenderTarget } from 'three';
+import { ladeBild, SRGBColorSpace } from './laden';
+import { glut, leuchten, WERTE } from './stoffe';
+import { bild, ladeSchiff, ortFuer, pause, SCHIFF_DATEIEN, type Schiff } from './schiff';
+import { Kamera, sanft, type Blick } from './kamera';
 import { Nachbild } from './nachbild';
+import { STOFFE, tuch, type Ort, type OrtName, type Vorrat } from './ort';
+import { Bucht } from './bucht';
+import { Plattform } from './plattform';
+import { TURM_3D, Turmlager } from './tuerme';
 
 export type { Blick } from './kamera';
 /** gemessene Auflösung, gilt bis zum Neuladen der Seite */
 let gemerkt: number | null = null;
-/** So tief fährt die Drehscheibe zum Wechseln hinab (m); Dauer hinab und hinauf (s) */
-const TIEFE = 17, HINAB = 1.15, HINAUF = 1.75;
 
 export class Halle {
   readonly flaeche: HTMLCanvasElement;
@@ -22,22 +24,22 @@ export class Halle {
   messung = { ms: 0, aufl: 0, b: 0, h: 0, dreiecke: 0 };
   private r: WebGLRenderer;
   private nach: Nachbild;
-  private szene = new Scene();
-  private spiegelSzene = new Scene();
   private spiegelZiel = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true });
-  private kam = new Kamera();
-  private teller = [new Group(), new Group()];
-  private kraene: Object3D[] = [];
-  private luefter: Object3D[] = [];
+  private orte = new Map<OrtName, Promise<Ort>>();
+  private ort!: Ort; private vorrat!: Vorrat; private lager!: Turmlager;
+  private kam!: Kamera;
   private schiff: Schiff | null = null;
   /** Schiff, das oben stehen soll; solange ein anderes dasteht, läuft der Wechsel */
-  wunsch = ''; private wechselt = false; private bau: (name: string, platz?: Promise<void>) => Promise<Schiff> = () => Promise.reject(new Error('Halle nicht geladen'));
+  wunsch = ''; private wechselt = false;
   private hub = { t: 0, ziel: 0, tiefe: 0 }; private unten: (() => void) | null = null;
-  /** Klänge und Anzeige: 'los' die Scheibe sinkt, 'da' sie rastet oben ein */
-  beimHub: ((was: 'los' | 'da') => void) | null = null;
+  /** Abblenden zwischen den Orten: 0 klar, 1 nur noch Dunst */
+  private blende = { t: 0, ziel: 0 }; private geblendet: (() => void) | null = null;
+  /** Turmart je Turmplatz, wie im Menü gewählt */
+  private ruestung: string[] = [];
+  /** Klänge: 'los' die Scheibe sinkt, 'da' sie rastet oben ein, 'flug' Abflug zum anderen Ort, 'turm' ein Turm rastet ein */
+  beimHub: ((was: 'los' | 'da' | 'flug' | 'turm') => void) | null = null;
   /** Länge des Schiffs im alten Schiffsbild (Anteil der Bildhöhe), für die Lage der Bauteile */
   anteil = 0.953;
-  private px: ShaderMaterial[] = [];
   private strahl = new Raycaster();
   private uhr = 0; private letzt = 0; private lauf = 0;
   /** Bildpunkte je CSS-Punkt; __halle3dAufl senkt sie nur in Browserprüfungen, wo der Prozessor zeichnet */
@@ -49,104 +51,44 @@ export class Halle {
     this.r = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false });
     this.flaeche = this.r.domElement; this.flaeche.className = 'h3d-bild';
     this.r.toneMapping = NoToneMapping; this.r.shadowMap.enabled = true; this.r.shadowMap.type = VSMShadowMap; this.r.info.autoReset = false;
-    this.nach = new Nachbild(this.r); this.kam.triff = (x, y) => this.triff(x, y);
+    this.nach = new Nachbild(this.r);
+  }
+
+  private async machOrt(name: OrtName, mit: <T>(p: Promise<T>) => Promise<T> = (p) => p): Promise<Ort> {
+    let p = this.orte.get(name); if (!p) { const o = name === 'plattform' ? new Plattform(this.vorrat) : new Bucht(this.vorrat); p = o.lade(mit); this.orte.set(name, p); p.catch(() => this.orte.delete(name)); } return p;
+  }
+  /** Schiff mit Scheibe laden; was auf die Grafikkarte geht, wartet auf platz */
+  private async bau(ort: Ort | OrtName, name: string, platz?: Promise<void>, mit?: <T>(p: Promise<T>) => Promise<T>): Promise<Schiff> {
+    if (ortFuer(name) === 'plattform') for (const t of new Set(this.ruestung)) if (TURM_3D.has(t)) void this.lager.vorab(t); // Türme zugleich mit dem Schiff holen
+    const o = typeof ort === 'string' ? await this.machOrt(ort) : ort;
+    const s = await ladeSchiff(name, this.r, this.vorrat.kacheln[5], (teil, karte, f) => { const a = teil.split(':')[0]; if (a === 'stoff') tuch(f, 0.05, 0.05, 0.05); return o.stoff(a, karte); }, mit, platz, this.lager);
+    if (s.tuerme) { s.tuerme.beimEinbau = () => this.beimHub?.('turm'); await s.tuerme.setze(this.ruestung, true); } return s;
   }
 
   /** anteil: Fortschritt von 0 bis 1 */
   async lade(schiff: string, anteil: (a: number) => void = () => undefined): Promise<void> {
-    let da = 0; const mit = <T>(p: Promise<T>) => p.then((w) => { anteil(0.7 * (++da / (13 + SCHIFF_DATEIEN))); return w; });
+    const wo = ortFuer(schiff); let da = 0; const zahl = 10 + (wo === 'bucht' ? 4 : 7) + SCHIFF_DATEIEN, mit = <T>(p: Promise<T>) => p.then((w) => { anteil(0.7 * (++da / zahl)); return w; });
     const scharf = Math.min(8, this.r.capabilities.getMaxAnisotropy()), K = (n: string, farbe: boolean) => mit(ladeBild(bild(n), { kachel: true, schaerfe: scharf, farbraum: farbe ? SRGBColorSpace : undefined }));
-    const L = (n: string) => mit(ladeBild(bild(`licht-${n}.webp`), { stufen: false }));
-    const namen = ['wand', 'boden', 'lack', 'fels', 'metall'] as const;
-    let schiffDa!: (s: Schiff) => void, schiffFehlt!: (e: unknown) => void; const erstes = new Promise<Schiff>((f, g) => { schiffDa = f; schiffFehlt = g; }); erstes.catch(() => undefined);
-    const [halle, lg, lk, fern, ...kacheln] = await Promise.all([mit(ladeFormen(form('halle'))), L('gross'), L('klein'), mit(ladeBild(bild('ausblick.webp'), { stufen: false })), ...namen.flatMap((n) => [K(`${n}-farbe.webp`, true), K(`${n}-relief.webp`, false)])]);
-    this.alles.push(lg, lk, fern, ...kacheln);
-    // Bilder nacheinander auf die Grafikkarte legen, damit das Fenster dabei bedienbar bleibt
-    const bilder = [lg, lk, fern, ...kacheln]; for (const [i, t] of bilder.entries()) { this.r.initTexture(t); await pause(); anteil(0.7 * (da / (13 + SCHIFF_DATEIEN)) + (0.1 * (i + 1)) / bilder.length); }
-    const karten: Record<string, Texture> = { gross: lg, klein: lk };
-    const bau = (stoff: (typeof namen)[number], karte: Texture, o: Partial<Parameters<typeof gebacken>[0]>) => { const i = namen.indexOf(stoff) * 2; return gebacken({ farbe: kacheln[i], relief: kacheln[i + 1], karte, metall: 0.5, ...o }); };
-    const ART: Record<string, [(typeof namen)[number], Partial<Parameters<typeof gebacken>[0]>]> = {
-      wand: ['wand', { metall: 0.45 }], boden: ['boden', { metall: 0.35, boden: true, rau: 0.9 }], lack: ['lack', { metall: 0.2 }], fels: ['fels', { metall: 0, tiefe: 1.3 }], metall: ['metall', { metall: 0.6 }],
-      gelb: ['lack', { metall: 0.1, faerben: 4.2 }], zeichen: ['metall', { metall: 0, faerben: 5 }], xenon: ['metall', { metall: 0.7, dunkel: 0.45 }], stoff: ['metall', { metall: 0, rau: 1.4, faerben: 2.6 }],
-    };
-    const licht = leuchten(), hitze = glut(), wurzel = new Group(), gegen = new Group(), stoffe = new Map<string, Material>(); this.alles.push(licht, hitze);
-    const tuch = (g: BufferGeometry, r: number, k: number, b: number) => { const c = g.getAttribute('color'); for (let i = 0; i < c.count; i++) c.setXYZ(i, r, k, b); };
-    this.bau = (name, platz) => ladeSchiff(name, this.r, kacheln[5], (teil, karte, f) => { const s = teil.split(':')[0]; if (s === 'licht') return licht; if (s === 'stoff') tuch(f, 0.05, 0.05, 0.05); const m = bau(ART[s][0], karte, ART[s][1]); if (s === 'stoff') m.side = DoubleSide; return m; }, this.schiff ? undefined : mit, platz);
-    this.bau(schiff).then(schiffDa, schiffFehlt);
-    for (const t of halle) {
-      const [s, g, teil] = t.name.split(':');
-      if (!stoffe.has(`${s}:${g}`)) stoffe.set(`${s}:${g}`, s === 'licht' ? licht : s === 'glut' ? hitze : bau(ART[s][0], karten[g], ART[s][1]));
-      const m = stoffe.get(`${s}:${g}`)!; if (s === 'stoff') m.side = DoubleSide;
-      if (s === 'stoff') tuch(t.form, 0.30, 0.022, 0.016);
-      this.alles.push(t.form);
-      for (const [k, w] of [wurzel, gegen].entries()) {
-        if (k && s === 'boden') continue; // Böden selbst spiegeln sich nicht
-        const q = new Mesh(t.form, m); q.matrixAutoUpdate = teil !== ''; w.add(q);
-        if (teil === 'kran') this.kraene.push(q);
-        if (teil === 'luefter') { q.geometry = k ? q.geometry : q.geometry.translate(0, 55, -43.5); q.position.set(0, -55, 43.5); this.luefter.push(q); }
-      }
-    }
-    const rohr = new CylinderGeometry(19.1, 19.1, TIEFE + 1, 96, 1, true).rotateX(Math.PI / 2).translate(0, 0, -(TIEFE + 1) / 2), wand = schachtwand(); wurzel.add(new Mesh(rohr, wand)); this.alles.push(rohr, wand);
-    const s = this.schiff = await erstes; this.wunsch = schiff; this.teller[0].add(s.echt); this.teller[1].add(s.gespiegelt); this.passe(s);
-    for (const [k, w] of [wurzel, gegen].entries()) { w.add(this.teller[k]); w.rotation.x = -Math.PI / 2; }
-    const halter = new Group(); halter.scale.y = -1; halter.position.y = 0.88; halter.add(gegen, ...this.lampen(false)); this.spiegelSzene.add(halter);
-    this.szene.add(wurzel, ...this.lampen(true)); this.szene.fog = new FogExp2(DUNST.getHex(), 0.0042); this.spiegelSzene.fog = this.szene.fog;
-    const aus = this.fernbild(fern); this.szene.add(aus); const aus2 = aus.clone(); halter.add(aus2);
-    this.leben();
-    // Rundumbild der Halle für Spiegelungen: einmal aufnehmen, Lampen mit voller Kraft
-    wurzel.updateMatrixWorld(true); const pm = new PMREMGenerator(this.r), env = new Scene(); s.schale.visible = false;
-    WERTE.leucht.value = 1; WERTE.spiegelnd.value = 0; const eltern = [wurzel, aus]; env.add(...eltern); env.environment = pm.fromScene(new Scene()).texture; const um = pm.fromScene(env, 0.006, 0.5, 1200, { size: 256, position: new Vector3(0, 9, 0) });
-    this.szene.add(...eltern); s.schale.visible = true; WERTE.leucht.value = 0.3; WERTE.spiegelnd.value = 1; WERTE.spiegel.value = this.spiegelZiel.texture;
-    this.szene.environment = this.spiegelSzene.environment = um.texture; this.szene.environmentIntensity = this.spiegelSzene.environmentIntensity = 1; this.alles.push(um, pm);
-    wurzel.updateMatrixWorld(true); gegen.updateMatrixWorld(true);
+    const v: Vorrat = { r: this.r, kacheln: [], licht: leuchten(), hitze: glut() }; this.vorrat = v; this.alles.push(v.licht, v.hitze);
+    // Der Ort braucht die Kacheln schon beim Aufbau: erst alle Dateien anstoßen, dann zusammensetzen
+    const kacheln = Promise.all(STOFFE.flatMap((n) => [K(`${n}-farbe.webp`, true), K(`${n}-relief.webp`, false)])); kacheln.catch(() => undefined); v.kacheln = await kacheln; this.alles.push(...v.kacheln); this.lager = new Turmlager(this.r, v.kacheln[5]);
+    let frei!: () => void; const platz = new Promise<void>((f) => { frei = f; }), ortDa = this.machOrt(wo, mit), schiffDa = this.bau(wo, schiff, platz, mit); schiffDa.catch(() => undefined);
+    this.ort = await ortDa; this.kam = new Kamera(this.ort.kamera); this.kam.triff = (x, y) => this.triff(x, y); this.kam.groesse(this.messung.b || 1, this.messung.h || 1);
+    for (const [i, t] of v.kacheln.entries()) { this.r.initTexture(t); await pause(); anteil(0.7 + (0.05 * (i + 1)) / v.kacheln.length); } await this.ort.wecke((a) => anteil(0.75 + 0.05 * a)); frei();
+    const s = this.schiff = await schiffDa; this.wunsch = schiff; this.ort.stelle(s); this.passe(s); this.ort.umgib(s);
     // alles einmal zeichnen: Programme und Bilder sind dann fertig auf der Grafikkarte
-    anteil(0.94); await Promise.all([this.r.compileAsync(this.szene, this.kam.k), this.r.compileAsync(this.spiegelSzene, this.kam.k)]); anteil(1);
+    anteil(0.94); await this.uebersetze(); anteil(1);
   }
-
-  private lampen(schatten: boolean): Object3D[] {
-    const haupt = new SpotLight(new Color(1, 0.84, 0.66), 13500, 0, 0.62, 0.55, 2); haupt.position.set(-15, 37, 27); haupt.target.position.set(0, 4, 0);
-    if (schatten) { haupt.castShadow = true; haupt.shadow.mapSize.set(2048, 2048); haupt.shadow.camera.near = 18; haupt.shadow.camera.far = 70; haupt.shadow.bias = -0.0004; haupt.shadow.normalBias = 0.05; haupt.shadow.radius = 5; haupt.shadow.blurSamples = 12; }
-    const dock = new DirectionalLight(new Color(0.42, 0.80, 1), 4.4); dock.position.set(9, 21, -60); const esse = new DirectionalLight(new Color(1, 0.36, 0.12), 1.3); esse.position.set(5, 6, 60);
-    return [haupt, haupt.target, dock, esse];
-  }
-
-  /** Ausblick als gewölbte Fläche in 900 m Abstand: verschiebt sich beim Schwenken richtig gegen das Tor */
-  private fernbild(t: Texture): Mesh {
-    const g = new BufferGeometry(), nx = 90, ny = 44, P: number[] = [], U: number[] = [], I: number[] = [];
-    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx, v = j / ny, a = MathUtils.degToRad(-60 + 135 * u), e = MathUtils.degToRad(-25 + 65 * v), R = 900; P.push(Math.sin(a) * Math.cos(e) * R, 12 + Math.sin(e) * R, -30 - Math.cos(a) * Math.cos(e) * R); U.push(u, v); }
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i; I.push(k, k + 1, k + nx + 2, k, k + nx + 2, k + nx + 1); }
-    g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(U), 2)); g.setIndex(I);
-    const m = new Mesh(g, ausblick(t)); m.renderOrder = -10; m.frustumCulled = false; this.alles.push(g, m.material as Material); return m;
-  }
-
-  /** Staub, Dampf, Schweißfunken, Lichter im Dock, Lichtkegel */
-  private leben(): void {
-    let z = 7; const w = () => { z = (z * 16807) % 2147483647; return z / 2147483647; };
-    const wolke = (art: Parameters<typeof punkte>[0], n: number, ort: () => number[], ziel?: () => number[]) => {
-      const g = new BufferGeometry(), p: number[] = [], f: number[] = [], e: number[] = []; for (let i = 0; i < n; i++) { p.push(...ort()); f.push(w(), w(), w(), w()); e.push(...(ziel ? ziel() : [0, 0, 0])); }
-      g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('zufall', new BufferAttribute(new Float32Array(f), 4)); g.setAttribute('ziel', new BufferAttribute(new Float32Array(e), 3));
-      const m = punkte(art), q = new Points(g, m); q.frustumCulled = false; this.px.push(m); this.alles.push(g, m); this.szene.add(q);
-    };
-    wolke('staub', 900, () => [w() * 56 - 28, w() * 27, w() * 92 - 44]);
-    let d = 0; const loch = [[-29.3, -14], [29.3, 12], [-29.3, 30], [29.3, -30]]; wolke('dampf', 56, () => { const l = loch[d++ % 4]; return [l[0], 0.1, l[1]]; });
-    wolke('funken', 130, () => [-27.6, 1.15, -8.4]);
-    wolke('verkehr', 26, () => [w() * 900 - 500, w() * 190 - 50, -330 - w() * 420], () => [w() * 900 - 250, w() * 220 - 60, -330 - w() * 420]);
-    const g = new BufferGeometry(), P: number[] = [], N: number[] = [], U: number[] = [], k = 24;
-    for (const s of [-1, 1]) for (const z0 of [38, 22, 6, -10, -26, -42]) for (let i = 0; i < k; i++) {
-      const a = (i / k) * Math.PI * 2, b = ((i + 1) / k) * Math.PI * 2, e = (t: number, v: number) => { const rx = 2.1 + v * 6.5, rz = 4.0 + v * 8, x = s * (15.2 - v * 7.5), y = 38 - v * 33; return [[x + Math.cos(t) * rx, y, z0 + Math.sin(t) * rz], [Math.cos(t), 0.2, Math.sin(t)], [0, 1 - v]] as number[][]; };
-      for (const [t, v] of [[a, 0], [b, 0], [b, 1], [a, 0], [b, 1], [a, 1]]) { const [p, n, u] = e(t, v); P.push(...p); N.push(...n); U.push(...u); }
-    }
-    g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(U), 2));
-    const m = kegel(), q = new Mesh(g, m); q.frustumCulled = false; this.alles.push(g, m); this.szene.add(q);
-  }
+  private async uebersetze(): Promise<void> { const o = this.ort; await Promise.all([this.r.compileAsync(o.szene, this.kam.k), this.r.compileAsync(o.spiegelSzene, this.kam.k)]); }
 
   // ---------- Schiffswechsel ----------
   private passe(s: Schiff): void { this.ankerMerk.clear(); this.kam.radius = s.radius; this.kam.hoch = s.hoch; this.kam.huelle = s.huelle; }
   /** Scheibe hinab (1) oder hinauf (0) fahren, fertig, wenn sie angekommen ist */
   private fahre(ziel: 0 | 1): Promise<void> { return new Promise((f) => { if (ziel && !this.hub.t) this.beimHub?.('los'); this.hub.ziel = ziel; this.unten = f; if (this.hub.t === ziel) { this.unten = null; f(); } }); }
+  private blenden(ziel: 0 | 1): Promise<void> { return new Promise((f) => { this.geblendet?.(); this.blende.ziel = ziel; this.geblendet = f; if (this.blende.t === ziel) { this.geblendet = null; f(); } }); }
   /**
    * Anderes Schiff heraufholen. Wer schnell weiterblättert, bekommt nur das zuletzt gewählte; fährt die Scheibe gerade schon herauf,
-   * kehrt sie um. gleich: Halle ist gerade nicht zu sehen
+   * kehrt sie um. Steht das neue Schiff woanders (S oder M), fliegt die Kamera hinüber. gleich: Halle ist gerade nicht zu sehen
    */
   async wechsle(name: string, gleich = false): Promise<void> {
     this.wunsch = name; if (gleich && this.schiff?.name !== name) this.hub.t = 1;
@@ -154,8 +96,13 @@ export class Halle {
     try {
       do {
         while (this.wunsch !== this.schiff?.name) {
-          const n = this.wunsch, unten = this.fahre(1).then(() => { this.schiff?.weg(); this.schiff = null; }), s = await this.bau(n, unten); if (n !== this.wunsch) { s.weg(); continue; }
-          this.schiff = s; this.teller[0].add(s.echt); this.teller[1].add(s.gespiegelt); this.passe(s); await Promise.all([this.r.compileAsync(this.szene, this.kam.k), this.r.compileAsync(this.spiegelSzene, this.kam.k)]);
+          const n = this.wunsch, wo = ortFuer(n), fern = wo !== this.ort.name, alt = this.ort, unten = this.fahre(1).then(() => { this.schiff?.weg(); this.schiff = null; });
+          if (!fern) this.kam.zurueck(); else if (!gleich && !this.kam.ruhig) { if (!this.kam.fort) this.beimHub?.('flug'); this.kam.hinaus(wo === 'plattform' ? 1.9 : 1.6); }
+          // Bei weitem Wechsel: Dateien holen, abblenden, den alten Ort von der Grafikkarte nehmen, dann erst den neuen hinlegen
+          let platz = unten, drueben = false; if (fern) platz = Promise.all([this.machOrt(wo), unten, gleich ? null : this.kam.angekommen()]).then(async ([o]) => { if (n !== this.wunsch) return; drueben = true; if (gleich) this.blende.t = this.blende.ziel = 1; else await this.blenden(1); alt.schlafe(); await o.wecke(); this.ort = o; this.kam.wohin(o.kamera); });
+          const s = await this.bau(wo, n, platz); if (n !== this.wunsch) { s.weg(); if (drueben) void this.blenden(0); continue; }
+          this.schiff = s; this.ort.stelle(s); this.passe(s); this.ort.umgib(s); await this.uebersetze();
+          if (fern) { this.kam.herein(this.kam.ruhig ? 0.01 : wo === 'plattform' ? 3.2 : 2.4); void this.blenden(0); }
         }
         await this.fahre(0);
       } while (this.wunsch !== this.schiff?.name || this.hub.t);
@@ -163,31 +110,43 @@ export class Halle {
   }
   /** Die Scheibe ist unten und wartet auf ein Schiff, das noch geladen wird */
   get wartet(): boolean { return this.hub.t === 1; }
+  /** Was gerade geschieht, als kurzer Hinweis */
+  get ansage(): string { return this.wechselt && ortFuer(this.wunsch) !== this.ort.name ? (this.ort.name === 'bucht' ? 'Flug zur großen Plattform im Dock' : 'Zurück in die Jägerbucht') : 'Das Schiff kommt herauf'; }
   /** Die Scheibe fährt gerade mit dem neuen Schiff herauf */
   get hebt(): boolean { return this.wechselt && !this.hub.ziel && this.hub.t > 0; }
   /** Name des Schiffs, das fertig oben steht */
   get steht(): string { return this.hub.t === 0 && !this.wechselt ? (this.schiff?.name ?? '') : ''; }
+  get wo(): OrtName { return this.ort.name; }
+
+  /** Gewählte Turmarten, in der Reihenfolge der Turmplätze. Steht das Schiff schon da, werden sie sichtbar getauscht. Gibt den ersten geänderten Platz zurück oder -1 */
+  tuerme(arten: string[]): number { const i = arten.findIndex((a, k) => a !== this.ruestung[k]); if (arten.join() === this.ruestung.join()) return -1; this.ruestung = arten; if (this.schiff?.name === this.wunsch) this.schiff.tuerme?.setze(arten).catch((e) => console.warn('3D-Halle: Turm', e)); return i; }
+  /** Platz eines Turms als Stelle im alten Schiffsbild (Blickpunkt der Kamera) */
+  turmort(i: number): [number, number] | null { const s = this.schiff, o = s?.name === this.wunsch ? s.tuerme?.ort(i) : null; return s && o ? [0.5 + (o[0] * this.anteil) / s.lang, 0.5 + (o[1] * this.anteil) / s.lang] : null; }
+  get turmarten(): string[] { return this.schiff?.tuerme?.arten ?? []; }
+  /** kurze Funktionsprobe der Türme */
+  turmprobe(): void { this.schiff?.tuerme?.probe(); }
 
   // ---------- Kamera ----------
   set ruhig(r: boolean) { this.kam.ruhig = r; }
   zeige(b: Blick, mitte: number, immer = false): void { this.kam.zeige(b, mitte, b.art === 'teil' && this.schiff?.name === this.wunsch ? this.punktAmRumpf(b.punkt) : null, immer); }
-  auftritt(sek: number): void { this.kam.auftritt(sek); }
-  get imAuftritt(): boolean { return this.kam.rest > 1.2; }
+  auftritt(sek: number): void { this.kam.herein(sek); }
+  get imAuftritt(): boolean { return this.kam.rest > 1.2 || this.blende.ziel === 1; }
   abkuerzen(): void { this.kam.abkuerzen(); }
   /** wie weit herangezoomt: 1 ganzes Schiff, kleiner näher, größer weiter weg */
   get naehe(): number { return this.kam.soll.naehe; }
   /** Kamera und Scheibe sofort ans Ziel (Browserprüfungen: dort rechnet der Prozessor und jedes Bild dauert) */
-  amZiel(): void { this.kam.amZiel(); this.hub.t = this.hub.ziel; }
+  amZiel(): void { this.kam.amZiel(); this.hub.t = this.hub.ziel; this.blende.t = this.blende.ziel; }
 
   /** Punkt auf der Oberseite des Schiffs zu einer Stelle im alten Schiffsbild (Anteile, Bug oben), in Maßen des Drehtellers */
   private punktAmRumpf([u, v]: [number, number]): Vector3 {
     const k = `${u},${v}`, da = this.ankerMerk.get(k); if (da) return da;
-    const s = this.schiff!, lang = s.lang / this.anteil, x0 = (u - 0.5) * lang, z0 = (v - 0.5) * lang, hin = new Vector3(), runter = new Vector3(0, -1, 0); let best: Vector3 | null = null;
+    const s = this.schiff!, lang = s.lang / this.anteil, x0 = (u - 0.5) * lang, z0 = (v - 0.5) * lang, turm = s.tuerme?.nahe(x0, z0); if (turm) { this.ankerMerk.set(k, turm); return turm; }
+    const hin = new Vector3(), runter = new Vector3(0, -1, 0); let best: Vector3 | null = null;
     this.gerade(() => { for (let i = 0; i < 40 && !best; i++) { const a = i * 2.4, q = i * 0.16; hin.set(x0 + Math.cos(a) * q, 60, z0 + Math.sin(a) * q); this.strahl.set(hin, runter); best = this.strahl.intersectObjects(s.rumpf, false)[0]?.point.clone() ?? null; } }); // rundherum suchen, falls die Stelle neben dem Rumpf liegt
     best ??= new Vector3(x0, 6, z0); this.ankerMerk.set(k, best); return best;
   }
   /** etwas ausmessen, als stünde die Scheibe oben und ungedreht */
-  private gerade(tu: () => void): void { const t = this.teller[0], r = t.rotation.z, z = t.position.z; t.rotation.z = 0; t.position.z = 0; t.updateWorldMatrix(true, true); tu(); t.rotation.z = r; t.position.z = z; t.updateWorldMatrix(true, true); }
+  private gerade(tu: () => void): void { const t = this.ort.teller[0], r = t.rotation.z, z = t.position.z; t.rotation.z = 0; t.position.z = 0; t.updateWorldMatrix(true, true); tu(); t.rotation.z = r; t.position.z = z; t.updateWorldMatrix(true, true); }
 
   /** Stelle am Rumpf unter einem Punkt der Zeichenfläche (Fensterkoordinaten), fest am Schiff */
   private triff(x: number, y: number): Vector3 | null {
@@ -210,7 +169,7 @@ export class Halle {
 
   // ---------- Bild für Bild ----------
   groesse(b: number, h: number): void {
-    if (!b || !h) return; this.messung.b = b; this.messung.h = h; this.kam.groesse(b, h); this.r.setPixelRatio(this.dpr); this.r.setSize(b, h, false); const B = Math.round(b * this.dpr), H = Math.round(h * this.dpr);
+    if (!b || !h) return; this.messung.b = b; this.messung.h = h; this.kam?.groesse(b, h); this.r.setPixelRatio(this.dpr); this.r.setSize(b, h, false); const B = Math.round(b * this.dpr), H = Math.round(h * this.dpr);
     this.nach.groesse(B, H); this.spiegelZiel.setSize(B >> 1, H >> 1); this.messung.aufl = this.dpr;
   }
 
@@ -218,26 +177,28 @@ export class Halle {
   halt(): void { cancelAnimationFrame(this.lauf); this.lauf = 0; }
 
   takt(t: number): void {
-    const dt = Math.min(0.1, (t - this.letzt) / 1000); this.letzt = t; this.uhr += dt; this.miss(dt * 1000); this.hebe(dt); this.kam.stelle(dt, this.uhr);
-    for (const q of this.teller) q.rotation.z = this.kam.ist.dreh;
-    const px = (this.messung.h * this.dpr) / (2 * Math.tan(MathUtils.degToRad(this.kam.k.fov / 2))); for (const m of this.px) m.uniforms.px.value = px;
-    const ky = Math.sin(this.uhr * 0.045) * 13 - 5; for (const k of this.kraene) k.position.y = ky; for (const l of this.luefter) l.rotation.y = this.uhr * 0.9;
+    const dt = Math.min(0.1, (t - this.letzt) / 1000); this.letzt = t; this.uhr += dt; this.miss(dt * 1000); this.hebe(dt); this.blendeweiter(dt); this.kam.stelle(dt, this.uhr);
+    const o = this.ort; for (const q of o.teller) q.rotation.z = this.kam.ist.dreh;
+    const px = (this.messung.h * this.dpr) / (2 * Math.tan(MathUtils.degToRad(this.kam.k.fov / 2))); for (const m of o.px) m.uniforms.px.value = px;
+    o.takt(this.uhr, dt); this.schiff?.tuerme?.takt(dt, this.kam.ruhig);
     WERTE.zeit.value = this.uhr; this.zeichne();
     this.nachBild?.();
   }
 
   /** Drehscheibe im Schacht: schwer anfahren, schwer bremsen */
   private hebe(dt: number): void {
-    const h = this.hub, vor = h.t; if (h.t < h.ziel) h.t = Math.min(h.ziel, h.t + dt / HINAB); else if (h.t > h.ziel) h.t = Math.max(h.ziel, h.t - dt / HINAUF);
-    h.tiefe = TIEFE * h.t * h.t * (3 - 2 * h.t); this.teller[0].position.z = -h.tiefe; this.teller[1].visible = h.tiefe < 0.25;
+    const h = this.hub, m = this.ort.hub, vor = h.t; if (h.t < h.ziel) h.t = Math.min(h.ziel, h.t + dt / m.hinab); else if (h.t > h.ziel) h.t = Math.max(h.ziel, h.t - dt / m.hinauf);
+    h.tiefe = m.tiefe * sanft(h.t); this.ort.teller[0].position.z = -h.tiefe; this.ort.teller[1].visible = h.tiefe < 0.25;
     if (h.t !== h.ziel) return; if (vor && !h.t) { this.kam.ruck(); this.beimHub?.('da'); } const f = this.unten; this.unten = null; f?.();
   }
+  private blendeweiter(dt: number): void { const b = this.blende; b.t += MathUtils.clamp(b.ziel - b.t, -dt / 0.55, dt / 0.4); if (b.t === b.ziel) { const f = this.geblendet; this.geblendet = null; f?.(); } }
 
   private zeichne(): void {
-    const r = this.r; r.info.reset(); const auf = WERTE.aufl.value;
-    WERTE.spiegelnd.value = 0; WERTE.spiegel.value = null; r.setRenderTarget(this.spiegelZiel); r.shadowMap.autoUpdate = false; r.clear(); r.render(this.spiegelSzene, this.kam.k);
-    WERTE.spiegelnd.value = 1; WERTE.spiegel.value = this.spiegelZiel.texture; auf.set(this.nach.haupt.width, this.nach.haupt.height); r.shadowMap.autoUpdate = true; r.setRenderTarget(this.nach.haupt); r.clear(); r.render(this.szene, this.kam.k);
-    this.messung.dreiecke = r.info.render.triangles; this.nach.zeige(1.25, this.uhr, 0);
+    const r = this.r, o = this.ort; if (!o.szene.environment) { r.setRenderTarget(this.nach.haupt); r.clear(); this.nach.zeige(1.25, this.uhr, 1); return; } // neuer Ort, noch ohne Schiff: nur Dunst
+    r.info.reset(); const auf = WERTE.aufl.value;
+    WERTE.spiegelnd.value = 0; WERTE.spiegel.value = null; r.setRenderTarget(this.spiegelZiel); r.shadowMap.autoUpdate = false; r.clear(); r.render(o.spiegelSzene, this.kam.k);
+    WERTE.spiegelnd.value = 1; WERTE.spiegel.value = this.spiegelZiel.texture; auf.set(this.nach.haupt.width, this.nach.haupt.height); r.shadowMap.autoUpdate = true; r.setRenderTarget(this.nach.haupt); r.clear(); r.render(o.szene, this.kam.k);
+    this.messung.dreiecke = r.info.render.triangles; this.nach.zeige(1.25, this.uhr, sanft(this.blende.t));
   }
 
   /**
@@ -251,5 +212,5 @@ export class Halle {
     gemerkt = this.dpr; this.groesse(this.messung.b, this.messung.h);
   }
 
-  weg(): void { this.halt(); this.schiff?.weg(); for (const a of this.alles) a.dispose(); this.nach.weg(); this.spiegelZiel.dispose(); this.r.dispose(); this.r.forceContextLoss(); this.flaeche.remove(); }
+  weg(): void { this.halt(); if (this.kam) this.kam.zu = true; this.schiff?.weg(); this.lager?.weg(); for (const o of this.orte.values()) o.then((q) => q.weg()).catch(() => undefined); for (const a of this.alles) a.dispose(); this.nach.weg(); this.spiegelZiel.dispose(); this.r.dispose(); this.r.forceContextLoss(); this.flaeche.remove(); }
 }

@@ -3,7 +3,7 @@
 import { BufferAttribute, BufferGeometry, NoColorSpace, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Texture, type ColorSpace } from 'three';
 
 interface Feld { art: string; zahl: number; breit: number; ort: number; lang: number; min?: number[]; spanne?: number[] }
-interface Kopf { teile: { name: string; felder: Record<string, Feld> }[] }
+interface Kopf { teile: { name: string; felder: Record<string, Feld> }[]; sockel?: number[][]; radius?: number; achse?: number[]; gelenke?: Record<string, number[]> }
 export interface Teil { name: string; form: BufferGeometry }
 
 const FELDER = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, uint32: Uint32Array, float32: Float32Array } as const;
@@ -23,12 +23,13 @@ function mass({ a, f }: ReturnType<typeof lies>): Float32Array {
   return aus;
 }
 
-export async function ladeFormen(url: string): Promise<Teil[]> {
+/** Formen samt Angaben aus dem Kopf: Turmsockel eines Schiffs, Gelenke eines Turms */
+export async function ladeKoerper(url: string): Promise<{ teile: Teil[]; kopf: Omit<Kopf, 'teile'> }> {
   const r = await fetch(url);
   if (!r.ok || !r.body) throw new Error(`Form nicht geladen (${r.status})`);
   const roh = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   const lang = new DataView(roh.buffer).getUint32(0, true), kopf = JSON.parse(new TextDecoder().decode(roh.subarray(4, 4 + lang))) as Kopf, start = 4 + lang;
-  return kopf.teile.map(({ name, felder }) => {
+  const teile = kopf.teile.map(({ name, felder }) => {
     const g = new BufferGeometry(), h = (n: string) => (felder[n] ? lies(roh, start, felder[n]) : null);
     g.setAttribute('position', new BufferAttribute(mass(h('lage')!), 3));
     g.setAttribute('normal', new BufferAttribute(h('normale')!.a, 3, true));
@@ -39,13 +40,14 @@ export async function ladeFormen(url: string): Promise<Teil[]> {
     g.setIndex(new BufferAttribute(h('ecken')!.a as Uint32Array, 1));
     return { name, form: g };
   });
+  return { teile, kopf };
 }
+export const ladeFormen = async (url: string): Promise<Teil[]> => (await ladeKoerper(url)).teile;
 
 /** Bild als Textur; wird vor dem ersten Zeichnen fertig entpackt, damit nichts ruckelt */
 export async function ladeBild(url: string, o: { farbraum?: ColorSpace; kachel?: boolean; stufen?: boolean; drehen?: boolean; schaerfe?: number } = {}): Promise<Texture> {
-  const img = new Image();
-  img.decoding = 'async'; img.crossOrigin = 'anonymous'; img.src = url;
-  await img.decode();
+  const hole = async () => { const i = new Image(); i.decoding = 'async'; i.crossOrigin = 'anonymous'; i.src = url; await i.decode(); return i; };
+  const img = await hole().catch(hole); // ein Aussetzer der Verbindung soll nicht gleich die ganze Halle kosten
   const t = new Texture(img);
   t.colorSpace = o.farbraum ?? NoColorSpace; t.flipY = o.drehen ?? true; t.anisotropy = o.schaerfe ?? 1;
   if (o.kachel) t.wrapS = t.wrapT = RepeatWrapping;

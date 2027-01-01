@@ -15,7 +15,8 @@ Jäger ein Punkt. Statt vier beziehungsloser Hallen gibt es **einen Ort in vier 
 | L | Krallenarme im Dock | Plattformen und Jägerbuchten, winzig |
 | XL | Mitte des Docks, von Krallen gehalten | alles andere, dazu die Ausfahrt ins All |
 
-Gebaut und im Spiel ist die Jägerbucht. Das Dock gibt es als Modell (`dock.py`), zurzeit für den Ausblick aus dem Tor.
+Gebaut und im Spiel sind die Jägerbucht (S) und die Plattform (M, Dragon und Cobra). Das Dock gibt es als Modell (`dock.py`), zurzeit für den Ausblick aus dem Tor und für das
+Rundumbild der Plattform. Wechselt man im Hangar zwischen S- und M-Schiff, fliegt die Kamera aus dem Tor der Bucht hinaus zur Plattform und umgekehrt.
 Erkennungszeichen auf jeder Stufe: dieselbe Krallenform, warme Lichtkerben, kaltes Licht am Tor.
 
 ## Ablauf
@@ -34,6 +35,29 @@ python dock.py <kacheln> blick.exr blick 5120 16                      # Ausblick
 python schiff.py <name> <länge> <höhe> src/assets/hangar3d            # neues Schiff für die Drehscheibe
 ```
 
+### Plattform für M-Schiffe (`plattform.py`)
+
+Gebaut in echten Metern und beim Ablegen durch `G` = 4,7 geteilt. So ist ein 150-m-Schiff im Spiel so groß wie ein Jäger in seiner Bucht, und Kamera, Schacht und Schatten passen für beide.
+
+```sh
+python probe.py <kacheln> <schiff.glb> bild.png m-spiel 480 12        # Ansichten: m-spiel m-hoch m-seite m-nah m-mensch m-unten
+VON=-180 BIS=180 UNTEN=-90 OBEN=60 python dock.py <kacheln> rund.exr platz 1440 8   # ganzes Rund, grob (1 Minute)
+for m in -120 0 120; do VON=-63 BIS=63 UNTEN=-65 OBEN=45 MITTE=$m python dock.py <kacheln> platz$m.exr platz 3630 10; done   # scharfe Drittel (je 10 Minuten)
+python karten.py platz <ordner mit platz*.exr> src/assets/hangar3d rund.exr          # dock-links, -mitte, -rechts, -rund
+python karten.py rund rund.exr umgebung.exr                            # Licht aus dem Dock für Blender
+ORT=m BILD=umgebung.exr python backen.py <kacheln> <schiff.glb> <aus> form <länge in m>   # plattform.bin und teller.bin
+ORT=m BILD=umgebung.exr python backen.py … licht gross 4096 24         # ebenso klein 3072 20, teller 2048 40; danach karten.py licht
+python schiff.py dragon 31.744681 2.553191 src/assets/hangar3d         # Länge und Bauchhöhe (12 m) durch 4,7
+python schiff.py turm-plasma 0 0 src/assets/hangar3d                   # Turm mit beweglichen Teilen
+```
+
+- Im Spiel heißen die Lichtkarten `plattform-gross.webp`, `plattform-klein.webp` und je Schiff `<name>-boden.webp`; `karten.py` schreibt sie als `licht-….webp`, also in einen
+  eigenen Ordner rechnen und umbenennen, sonst überschreiben sie die der Jägerbucht.
+- Das Rundumbild liegt im Spiel auf einer Fläche, die so weit weg ist wie die Dockwand in dieser Richtung (`weite()` in `plattform.ts`). Lage der Plattform im Dock: `PLATZ` in `dock.py`
+  und `DOCK` in `plattform.ts` müssen zusammenpassen, ebenso die Richtungen der Krallen.
+- Die Turmsockel stehen in `schiff.py` (`SOCKEL`) und kommen mit der Schiffsform ins Spiel. Das Spiel setzt die gewählten Türme darauf (`tuerme.ts`).
+- Neues M-Schiff: wie oben, dazu ein Eintrag in `HALLE_3D` (`src/ui/hangar3d.ts`) und in `PLATTFORM` (`src/hangar3d/schiff.ts`).
+
 - **Nach einer Änderung an der Halle `gross` und `klein` neu rechnen** und `halle.bin` mitkopieren, sonst sitzt das Licht an der falschen Stelle.
   Die Drehscheiben hängen nicht davon ab.
 - **Jedes Schiff hat seine eigene Drehscheibe**, denn die Klauen greifen an seiner Unterseite und sein Schatten liegt auf dem Boden.
@@ -51,7 +75,7 @@ python schiff.py <name> <länge> <höhe> src/assets/hangar3d            # neues 
 ## Ansehen ohne das Spiel
 
 `npx vite --port 5199`, dann `/scripts/modelle/hangar/probe.html?mitte=0.34` (weitere Werte: `schiff`, `seite`, `hoehe`, `naehe`, `dreh`, `blick=frei`, `teil=0.3,0.4`,
-`tipp=200,300` mit `nah=0.1` für eine Nahaufnahme, `hub=0.5` für die Scheibe im Schacht).
+`tuerme=plasma,puls` und `turm=0` für den Blick auf einen Turmplatz, `tipp=200,300` mit `nah=0.1` für eine Nahaufnahme, `hub=0.5` für die Scheibe im Schacht).
 Prüfung im Spiel: `node scripts/hangar3d-shot.mjs <ordner>` (nach `npx vite build`).
 
 Bilder zum Nachsehen liegen in `grafik-vorrat/modelle/hangar/`: das Dock mit allen vier Größen (mit und ohne Beschriftung) und die Jägerbucht, wie sie im Spiel aussieht.

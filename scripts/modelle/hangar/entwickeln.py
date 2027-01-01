@@ -1,6 +1,6 @@
 """Nachbearbeitung der Dockbilder: Dunst nach Entfernung, Überstrahlen, Tonwerte.
 
-python entwickeln.py <bild.exr> <aus.png> blick|uebersicht [belichtung]   fertiges Bild
+python entwickeln.py <bild.exr> <aus.png> blick|uebersicht|platz [belichtung]   fertiges Bild
 """
 import os
 import sys
@@ -22,6 +22,8 @@ def strahlen(art, h, b, k=None):
     x, y = (np.arange(b) + .5) / b, (np.arange(h) + .5) / h
     if art == 'blick':
         az, el = np.meshgrid(np.radians(-60 + 135 * x), np.radians(40 - 65 * y)); return az, el, 12.0
+    if art == 'platz':
+        az, el = np.meshgrid(k[4] + k[0] + (k[1] - k[0]) * x, k[3] + (k[2] - k[3]) * y); return az, el, 0.0
     M, w = k[:4].astype(float), float(k[4, 0]); t = np.tan(w / 2); f = h / b; X, Y = np.meshgrid((2 * x - 1) * t, (1 - 2 * y) * t * f); d = np.stack([X, Y, -np.ones_like(X)], -1) @ M[:3, :3].T; d /= np.linalg.norm(d, axis=-1, keepdims=True)
     return np.arctan2(d[..., 0], d[..., 1]), np.arcsin(d[..., 2]), M[2, 3]
 

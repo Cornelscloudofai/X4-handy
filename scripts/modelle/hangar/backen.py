@@ -2,6 +2,7 @@
 
 python backen.py <kacheln> <schiff.glb> <ausgabe> form [länge]             halle.bin, teller.bin (Drehscheibe mit Klauen für dieses Schiff), szene.blend
 python backen.py <kacheln> <schiff.glb> <ausgabe> licht gross|klein|teller <größe> <proben>   Lichtkarte als EXR
+Mit ORT=m und BILD=<Rundumbild.exr> dasselbe für die Plattform der M-Schiffe (länge in Metern, abgelegt geteilt durch plattform.G).
 """
 import os
 import sys
@@ -9,10 +10,12 @@ import numpy as np
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.dirname(H)]
 import bpy
 import licht
+import plattform
 from packen import packen, mass, loch
 
 KA, GLB, AUS, WAS = sys.argv[1:5]
 GRUPPEN = ('gross', 'klein', 'teller')
+M = os.environ.get('ORT') == 'm'; HOCH = 12.0  # Plattform; Höhe des Schiffsbauchs über dem Deck (m)
 
 
 def gruppe(o):
@@ -34,6 +37,12 @@ def form(o):
     return aus
 
 
+def blick_m():
+    """Blickpunkte rund um die Plattform, dicht über dem Deck und von unten"""
+    from mathutils import Vector
+    return [Vector((*plattform.ort(r, a + v)[:2], z)) for r, z, n, v in ((46, 12, 12, 0), (46, 38, 12, 15), (80, 24, 12, 0), (44, -18, 12, 15), (75, -6, 12, 0), (33, 5, 12, 15), (20, 3, 8, 0), (20, 14, 8, 22), (10, 1.2, 6, 0), (23.6, 1.3, 12, 10)) for a in np.arange(n) * 360 / n] + [Vector((0, 0, 40))]
+
+
 def trennen(alle):
     """Flächen, die man aus der Halle nie sieht, abspalten: Sie werfen beim Einrechnen noch Schatten, kommen aber nicht ins Spiel."""
     import bmesh
@@ -43,7 +52,7 @@ def trennen(alle):
     for o in alle:
         if o['stoff'] in ('licht', 'glut'): continue
         V += [o.matrix_world @ v.co for v in o.data.vertices]; F += [[i + n for i in p.vertices] for p in o.data.polygons]; n += len(o.data.vertices)
-    baum = BVHTree.FromPolygons(V, F); blick = [Vector((x, y, z)) for y in (-50, -36, -20, -4, 12, 28, 44) for x in (-30, -12, 3, 18, 30) for z in (1.4, 9, 20, 31, 36)] + [Vector((x, y, .9)) for x, y in ((0, 9), (-8, -7), (8, -7), (-14, 3), (14, 3), (4, -2), (-4, 2))]
+    baum = BVHTree.FromPolygons(V, F); blick = blick_m() if M else [Vector((x, y, z)) for y in (-50, -36, -20, -4, 12, 28, 44) for x in (-30, -12, 3, 18, 30) for z in (1.4, 9, 20, 31, 36)] + [Vector((x, y, .9)) for x, y in ((0, 9), (-8, -7), (8, -7), (-14, 3), (14, 3), (4, -2), (-4, 2))]
     aus = []
     for o in alle:
         aus.append(o)
@@ -69,7 +78,10 @@ def trennen(alle):
 
 
 if WAS == 'form':
-    licht.szene(KA, 16, GLB, float(sys.argv[5]) if len(sys.argv) > 5 else 32.0); alle = [o for o in bpy.data.objects if o.type == 'MESH' and 'stoff' in o]
+    LG = float(sys.argv[5]) if len(sys.argv) > 5 else 32.0
+    if M: licht.szene_m(KA, 16, GLB, LG, HOCH, 0, os.environ['BILD'])
+    else: licht.szene(KA, 16, GLB, LG)
+    alle = [o for o in bpy.data.objects if o.type == 'MESH' and 'stoff' in o]
     alle = trennen(alle); bpy.context.view_layer.update()
     for g in GRUPPEN:
         bpy.ops.object.select_all(action='DESELECT'); q = [o for o in alle if gruppe(o) == g and o['stoff'] not in ('licht', 'glut')]
@@ -78,7 +90,7 @@ if WAS == 'form':
         bpy.ops.uv.smart_project(angle_limit=1.15, margin_method='FRACTION', island_margin={'gross': .0006, 'klein': .0005, 'teller': .0008}[g], area_weight=0.0, correct_aspect=False, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
         a = np.concatenate([np.array([c.uv[:] for c in o.data.uv_layers['karte'].data]) for o in q]); print('Abwicklung', g, a.min(0), a.max(0))
     bpy.ops.wm.save_as_mainfile(filepath=f'{AUS}/szene.blend', compress=True)
-    for datei, mit in (('halle', lambda o: gruppe(o) != 'teller'), ('teller', lambda o: gruppe(o) == 'teller')): packen([(n, loch(f, 19.1) if n == 'boden:gross:' else f) for n, f in ((f"{o['stoff']}:{gruppe(o)}:{o['teil']}", form(o)) for o in alle if mit(o))], f'{AUS}/{datei}.bin')
+    for datei, mit in (('plattform' if M else 'halle', lambda o: gruppe(o) != 'teller'), ('teller', lambda o: gruppe(o) == 'teller')): packen([(n, loch(f, 19.1) if n == 'boden:gross:' and not M else f) for n, f in ((f"{o['stoff']}:{gruppe(o)}:{o['teil']}", form(o)) for o in alle if mit(o))], f'{AUS}/{datei}.bin')
 else:
     G, B, PR = sys.argv[5], int(sys.argv[6]), int(sys.argv[7]); bpy.ops.wm.open_mainfile(filepath=f'{AUS}/szene.blend'); s = bpy.context.scene
     im = bpy.data.images.new('karte', B, B, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'

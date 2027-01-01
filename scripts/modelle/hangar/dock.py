@@ -3,9 +3,10 @@
 Die Jägerbucht (S) ist eines der kleinen leuchtenden Tore in seiner Seitenwand. M-Schiffe stehen auf Plattformen vor der Wand,
 L-Schiffe hängen an Klammern in der Schlucht, das XL-Schiff liegt in der Mitte. Örtliche Maße: x quer, y längs zur Öffnung, z hoch.
 
-python dock.py <kacheln> <aus> blick|uebersicht [breite] [proben]
+python dock.py <kacheln> <aus> blick|uebersicht|platz [breite] [proben]
   blick:      Rundumstreifen vom Tor der Jägerbucht aus (135 x 65 Grad), Hintergrund für das Spiel
   uebersicht: das ganze Dock mit allen vier Größen
+  platz:      Rundumblick von der Plattform für M-Schiffe (PLATZ), Ausschnitt in Grad: VON, BIS (ab Blickrichtung nach rechts), UNTEN, OBEN; MITTE dreht den Ausschnitt
 """
 import math
 import os
@@ -59,7 +60,7 @@ def kiste(b, stoff, p, n, u, g, **kw):
     l = np.cross(u, n); R = np.column_stack([l, u, n]); b.kasten(stoff, p + n * g[2] / 2, g, min(g) * 0.06, R, **kw)
 
 
-def kleinkram(b):
+def kleinkram(b, frei=330):
     """Aufbauten, Fensterreihen und kleine Buchten auf den Wänden: geben dem Dock seinen Maßstab."""
     V, T = [], []
     def fenster(p, l, u, n, g, ton):
@@ -67,7 +68,7 @@ def kleinkram(b):
     for s in (-1, 1):
         for _ in range(3400):
             t, y = Z.beta(1.3, 1.9) * 0.9 + 0.01, Z.uniform(-76, 77) * G; p, n, u = wandpunkt(s, t, y)
-            if s > 0 and abs(y) < 330 and abs(p[2] - ORT[2]) < 330: continue
+            if s > 0 and abs(y) < frei and abs(p[2] - ORT[2]) < frei: continue
             g = np.array([Z.choice([24, 40, 70, 120]), Z.choice([18, 30, 50, 90]), Z.choice([14, 26, 44])]) * Z.uniform(0.7, 1.3)
             kiste(b, 'wand', p - n * 6, n, u, g, ton=Z.uniform(0.6, 1.2), gross=True, skala=7)
             if Z.random() < 0.55:
@@ -78,7 +79,7 @@ def kleinkram(b):
         for t in (0.13, 0.24, 0.36, 0.5, 0.66):
             for y in np.arange(-75 * G, 77 * G, 38):
                 p, n, u = wandpunkt(s, t, y)
-                if s > 0 and abs(y) < 200 and abs(p[2] - ORT[2]) < 200: continue
+                if s > 0 and abs(y) < frei * .6 and abs(p[2] - ORT[2]) < frei * .6: continue
                 if Z.random() < .85: fenster(p + n * 24, np.cross(u, n), u, n, (9, 3.5), np.array(AMBER if t in (.24, .5) else WARM) * 26)
             p0, n, u = wandpunkt(s, t, -75 * G); p1, _, _ = wandpunkt(s, t, 77 * G); m = (p0 + p1) / 2
             if not (s > 0 and abs(m[2] - ORT[2]) < 240): kiste(b, 'metall', m, n, u, (152 * G, 9, 26), ton=0.6, skala=12)
@@ -86,7 +87,7 @@ def kleinkram(b):
         for t in (0.17, 0.285, 0.42):
             for y in np.arange(-70 * G, 74 * G, 210):
                 p, n, u = wandpunkt(s, t + Z.uniform(-.012, .012), y)
-                if min(abs(y / G - r) for r in RIPPEN + [ENDE]) < 2.6 or Z.random() < .25 or (s > 0 and abs(y) < 420 and abs(p[2] - ORT[2]) < 420): continue
+                if min(abs(y / G - r) for r in RIPPEN + [ENDE]) < 2.6 or Z.random() < .25 or (s > 0 and abs(y) < frei * 1.27 and abs(p[2] - ORT[2]) < frei * 1.27): continue
                 jaegertor(b, p, n, np.array([0, 0, 1.0]), Z.uniform(0.35, 1.1), Z.random())
     V = np.concatenate(V); b.netz('licht', V, [[4 * i + k for k in range(4)] for i in range(len(T))], ton=0); q = b._topf('licht', False); q['ton'][-len(T):] = T
 
@@ -149,12 +150,14 @@ def lege(o, ort, bug, oben):
 
 
 XL = dict(ort=np.array([-150.0, 950.0, 1180.0]), bug=(0.10, 1, 0.03), oben=(0.80, 0.05, 0.58))
-L = [dict(art='klapper', ort=np.array([900.0, 1750.0, 830.0]), bug=(0.0, 1, -0.04), oben=(0.72, 0, 0.7)), dict(art='waran', ort=np.array([1240.0, 420.0, 690.0]), bug=(-.25, 1, 0), oben=(0.6, 0, 0.8))]
+L = [dict(art='klapper', ort=np.array([900.0, 1750.0, 830.0]), bug=(0.0, 1, -0.04), oben=(0.72, 0, 0.7)), dict(art='waran', ort=np.array([1090.0, 560.0, 610.0]), bug=(-.25, 1, 0), oben=(0.6, 0, 0.8))]
+PLATZ = (np.array([1600.0, 250.0, 868.0]), 25.0)   # unsere Plattform (Mitte, Oberseite) und ihre Blickrichtung: Grad links von der Dockachse
 M = [('cobra', 1, 1600.0, 250.0, 868.0, 75), ('dragon', 1, 1560.0, 700.0, 900.0, 78), ('dragon', 1, 1560.0, -430.0, 850.0, 60), ('cobra', -1, -1700.0, 700.0, 980.0, 0)]
 
 
-def baue(mit_schiffen=True):
-    a = Bau()
+def baue(mit_schiffen=True, platz=False):
+    """platz: ohne unsere eigene Plattform, die steht im Spiel als echte Form da"""
+    M = [('dragon', 1, 1600, 1420, 1010, 60), *globals()['M'][2:]] if platz else globals()['M']; a = Bau()
     for y in RIPPEN: bucht.rippe(a, y, 1.0)
     for y in RIPPEN: a.kasten('lack', (0, y, 53.4), (10.5, 3.6, 5.2), 0.8, gross=True)
     bucht.fels(a, 0.0)  # Fels der Bucht, auf die Länge des Docks gezogen
@@ -165,14 +168,14 @@ def baue(mit_schiffen=True):
     c = Bau(); bucht.tor(c)  # Ausfahrt ins All: dasselbe Tor wie an der Bucht
     for k, p in c.t.items(): p['v'] = [v + [0, ENDE - 53, 0] for v in p['v']]
     del c.t[('boden', True)]; zusammen(a, c)
-    mal(a, G, 7.0, 1.6); b = Bau(); kleinkram(b)
+    mal(a, G, 7.0, 1.6); b = Bau(); kleinkram(b, 110 if platz else 330)
     for s, q in ((1, 0),):  # Boden der Schlucht mit Gräben und Lichtern
         b.kasten('boden', (0, 200, -30), (39.5 * 2 * G, 150 * G, 60), 4, gross=True, skala=24)
         for _ in range(900):
             g = Z.uniform(30, 190, 3) * [1, 1.6, .7]; p = np.array([Z.uniform(-1900, 1900), Z.uniform(-4000, 4100), g[2] / 2]); b.kasten('wand', p, g, 2, gross=True, skala=9, ton=Z.uniform(.5, 1.1))
             if Z.random() < .6: lampe_(b, p + [0, 0, g[2] / 2 + 3], (g[0] * .7, 5, 3), AMBER if Z.random() < .6 else WARM, 30)
     for art, s, x, y, z, w in M: plattform(b, np.array([x, y, z]), 300, 170, w if s > 0 else -90)
-    for art, s, x, y, z, w in M[:3]:
+    for art, s, x, y, z, w in [m for m in M if m[1] > 0]:
         R = dreh(z=w); p = np.array([x, y, z]); k = p + R @ np.array([0, -150, -14]); e, _, _ = wandpunkt(1, .33, y - 120); e[2] = z - 14
         for v in (-46, 46):
             for h in (0, -40): b.rohr('metall', [k + R @ np.array([v, 0, h]), e + [0, v, h]], 6, 8, ton=.8, skala=3)
@@ -190,7 +193,7 @@ def baue(mit_schiffen=True):
     for e in L:
         q = e['ort']; w = 1 if e['art'] == 'klapper' else .62
         for y in (-250 * w, 170 * w):
-            for o in (1, -1): arm(q + np.array([1960 - q[0], y + 260, o * 420 * w]), q + np.array([(1960 - q[0]) * .5, y + 150, o * 330 * w]), q + np.array([50 * w, y, o * 50 * w]), 17 * w)
+            for o in (1, -1) if w == 1 else (-.5, -1.6): arm(q + np.array([1960 - q[0], y + 260, o * 420 * w]), q + np.array([(1960 - q[0]) * .5, y + 150, o * 330 * w]), q + np.array([50 * w, y, o * 50 * w]), 17 * w)
     for (s, _), p in b.t.items(): pass
     zusammen(a, b)
     for p in a.t.values(): p['v'] = [welt(v) for v in p['v']]
@@ -225,17 +228,21 @@ if __name__ == '__main__':
     licht.szene(KA, PR, f'{W}/grafik-vorrat/modelle/mamba.glb' if ueber else None, winkel=180)
     if not ueber:
         for o in [o for o in bpy.data.objects if o.type == 'MESH']: bpy.data.objects.remove(o)
-    for o in baue(): o.data.materials.append(bpy.data.materials[o['stoff']])
+    for o in baue(platz=ART == 'platz'): o.data.materials.append(bpy.data.materials[o['stoff']])
     planet((24, 5.5), 17)
     s = bpy.context.scene; w = s.world.node_tree; h = w.nodes['Background']; h.inputs[1].default_value = .28; bpy.data.lights['sonne'].energy = 14; bpy.data.lights['dock'].energy = 0 if not ueber else 60000
     u = w.nodes.new('ShaderNodeTexEnvironment'); u.image = bpy.data.images.load(os.environ['HIMMEL']); g = w.nodes.new('ShaderNodeBackground'); g.inputs[1].default_value = .9; w.links.new(u.outputs[0], g.inputs[0]); lp = w.nodes.new('ShaderNodeLightPath'); mx = w.nodes.new('ShaderNodeMixShader')
     w.links.new(lp.outputs['Is Camera Ray'], mx.inputs[0]); w.links.new(h.outputs[0], mx.inputs[1]); w.links.new(g.outputs[0], mx.inputs[2]); w.links.new(mx.outputs[0], w.nodes['World Output'].inputs[0])
     c = bpy.data.cameras.new('k'); k = bpy.data.objects.new('k', c); s.collection.objects.link(k); s.camera = k; c.clip_end = 2e5; c.clip_start = 1; f = float(os.environ.get('F', 65 / 135 if not ueber else .5625))
-    if ART == 'blick':
+    if ART == 'platz':
+        lo, la = [np.radians([float(os.environ.get(n, v)) for n, v in q]) for q in ((('VON', -180), ('BIS', 180)), (('UNTEN', -90), ('OBEN', 60)))]; f = (la[1] - la[0]) / (lo[1] - lo[0]); f = float(os.environ.get('F', f))
+        k.location = welt(PLATZ[0] + [0, 0, 24]); k.rotation_euler = (math.radians(90), 0, math.radians(PLATZ[1] + WINKEL) - math.radians(float(os.environ.get('MITTE', 0)))); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; c.longitude_min, c.longitude_max = -lo[1], -lo[0]; c.latitude_min, c.latitude_max = la
+    elif ART == 'blick':
         k.location = (0, 30, 12); k.rotation_euler = (math.radians(90), 0, 0); c.type = 'PANO'; c.panorama_type = 'EQUIRECTANGULAR'; lo = np.radians([-60, 75]); la = np.radians([-25, 40]); c.longitude_min, c.longitude_max = -lo[1], -lo[0]; c.latitude_min, c.latitude_max = la
     else:
         o, z, v = {'uebersicht': ((-330, 250, 210), (330, 1000, 20), 78), 'vor': ((-60, 300, 60), (20, 60, 12), 50)}[ART]; k.location = o; k.rotation_euler = (Vector(z) - Vector(o)).to_track_quat('-Z', 'Y').to_euler(); c.angle = math.radians(v)
     s.render.resolution_x, s.render.resolution_y = B, int(B * f); s.render.threads_mode = 'FIXED'; s.render.threads = int(os.environ.get('T', 4)); vl = bpy.context.view_layer; vl.use_pass_z = True
     s.render.image_settings.media_type = 'MULTI_LAYER_IMAGE'; s.render.image_settings.file_format = 'OPEN_EXR_MULTILAYER'; s.render.image_settings.color_depth = '16'; s.render.filepath = AUS
     bpy.ops.render.render(write_still=True); print('fertig', AUS)
-    if ART != 'blick': np.save(AUS + '.npy', np.array([list(r) for r in k.matrix_world] + [[c.angle, 0, 0, 0]]))
+    if ART == 'platz': np.save(AUS + '.npy', np.array([*(lo + math.radians(float(os.environ.get('MITTE', 0)))), *la, -math.radians(PLATZ[1] + WINKEL)]))
+    elif ART != 'blick': np.save(AUS + '.npy', np.array([list(r) for r in k.matrix_world] + [[c.angle, 0, 0, 0]]))

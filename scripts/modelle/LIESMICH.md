@@ -65,7 +65,7 @@ im Spiel: Balaur, Dragon und Cobra sind dort schon umgebaut, das 3D-Modell würd
 - Größenzeichen aus `teile.py`: `fensterband`, `gelaender`, `leiter`, `luke`, `mast`, `figur` (stehend, am Pult oder winkend mit Leuchtstäben), dazu `trommel` für runde Aufbauten und `flosse`.
 - `turmsockel`: leerer Panzerring mit Zahnkranz. Lage und Radius stehen als `SOCKEL` in der Schiffsdatei und müssen mit `sockel` in `schau/schau.js` übereinstimmen.
 
-## Türme (`turm_puls.py`, `turm_plasma.py`, `turm_boson.py`, `turm_neutron.py`, `turm_tau.py`, `turm_flak.py`)
+## Türme (`turm_puls.py`, `turm_plasma.py`, `turm_boson.py`, `turm_neutron.py`, `turm_tau.py`, `turm_flak.py`, `turm_hetzer.py`, `turm_strahl.py`)
 
 - Jeder Turm ist ein eigenes Modell und passt auf jeden Sockel: Maßstab = Sockelradius · 4/3 / `RADIUS` des Turms, Nullhöhe = Oberkante des Sockels.
 - `bau.GRUPPE[0]` vor dem Bauen setzen: 0 steckt fest im Sockel, 1 dreht sich um `ACHSE`, 2 hebt sich mit den Rohren um `ZAPFEN`, 3 dreht sich beim Feuern um `LAUFACHSE` (Rohrbündel einer Gatling). `backen.py` macht daraus die Teile `dreh`, `rohr` und `lauf`.
