@@ -183,10 +183,11 @@ def modell():
     for k, p in enumerate(ROTE):
         platte(f'panzer{k}', q(p), deck, 9 + (k * 5) % 3, 10, kipp=(0, 0.004), fase=1.6, schraeg=3)
     def turmplatte(n, umriss, sp, ze, flaeche, unten=False, mitte=False):
-        """Flache Panzerplatte mit Türmen in versetzten Zeilen; folgt der Schräge des Decks und steigt von Zeile zu Zeile um gut einen Meter."""
+        """Flache Panzerplatte mit Türmen in versetzten Zeilen; liegt auf dem wirklich gebauten Deck auf (gemessen) und steigt von Zeile zu Zeile um einen halben Meter."""
         v, y0 = -1 if unten else 1, ze[0]
         e = bau.ebene(umriss, flaeche)
-        zf = lambda x, y: e(x, y) + v * (7 + 0.045 * (y - y0))
+        hoch = max(ueberstand(umriss, e, unten), 0) + 2.2
+        zf = lambda x, y: e(x, y) + v * (hoch + 0.016 * (y - y0))
         platte('turmplatte_' + n, umriss, zf, 0, 14, art=ROT, proj=False, fase=1.4, schraeg=-5, unten=unten, spiegeln=not mitte)
         sx = 0 if mitte else e(1, 0) - e(0, 0)
         grad = float(np.degrees(np.arctan2(-sx, -1) if unten else np.arctan(sx)))

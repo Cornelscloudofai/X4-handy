@@ -191,6 +191,8 @@ ein kleiner Turm zu dicht an der Schulterplatte, eine Kuppel vor den Bauchtürme
 Die Seitentürme der Klapperschlange standen zuerst in Kästen unter tischartigen Schulterplatten; der Nutzer fand das klobig. Zweiter Anlauf: `Wulst` formt die Flanke als lange, weich auslaufende Schwellung, `schmiege` legt
 gebogene Schuppen darauf, die pfeilförmig auf den Turm zulaufen und eine Rinne für das Rohr lassen; die Schulterplatte zieht sich als Braue darüber. Der Turm wirkt so wie das Auge der Schlange. Der hintere Turm steht nur noch 22 statt 39 Bildpunkte
 weiter außen als der vordere. Übrig ist ein gewollter toter Winkel: Der vordere Seitenturm kann nicht durch die Braue über sich schießen. `doppelflaechen.py` findet Flächen, die aufeinanderliegen und flimmern würden.
+Beim Ansehen der großen Bilder kamen weitere alte Fehler ans Licht: Drei Turmplatten des Raptors lagen tiefer als das Deck, sodass die gemalten Ringe durchschienen (jetzt wird das Deck gemessen, die Platten sind dabei fast eben geworden);
+am Waran standen Rippenblöcke und Platten als Keile über die Bordkante. Panzerbleche teilen sich jetzt am Knick der Wand, Platten am Rand biegen sich mit. `wasistdas.py` nennt zu einer Bildstelle das Teil.
 Turmzahlen: Waran +4 kleine (Wunsch des Nutzers, keine Sonderregel für einzelne Schiffe), Klapperschlange und Raptor unverändert.
 **Offen:** Freigabe der Entwürfe; danach fertig rechnen, Drehseite, 2D-Bilder und Turmplätze im Spiel, Ausgleich des Warans messen. Bauchtürme im 2D-Bild: Vorschlag verbergen, Schüsse kommen unter dem Rumpf hervor.
 **Gelernt:** Erkenntnis 0bm.

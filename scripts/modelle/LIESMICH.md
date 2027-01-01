@@ -26,6 +26,7 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Freie Schussbahn prüfen | `python scripts/modelle/schussbahn.py dragon balaur` (schickt Strahlen aus jeder Mündung nach vorn und nennt das Teil, das im Weg ist; Türme dürfen ihr Rohr dabei bis 15 Grad heben, die Ausgabe nennt den nötigen Winkel; Raptor rund 40 s, sonst wenige Sekunden) |
 | Schwenkbereich der Türme prüfen | `python scripts/modelle/werkzeug/turmprobe.py waran klapperschlange` (dreht jeden Turm mit den echten Rohrlängen einmal herum und nennt Teile und Nachbartürme, an denen das Rohr anstößt; 10 s je Schiff, Raptor 40 s) |
 | Aufeinanderliegende Flächen suchen | `python scripts/modelle/werkzeug/doppelflaechen.py waran klapperschlange raptor` |
+| Fremdes Teil im Probebild benennen | `python scripts/modelle/werkzeug/wasistdas.py waran "x,y,z>x,y,z@brennweite" 1400 875 755,468` (gleicher Blick wie beim Probebild, dann Bildpunkte) |
 | Vorlage für ein gemaltes Bild | `python scripts/modelle/werft.py mamba <vorlage> <ziel.png>` |
 | 3D-Datei (GLB) mit fertigen Bildern | `python scripts/modelle/backen.py mamba <vorlage> <ziel.glb>` (rund 4 min) |
 | Kamerafahrt (rund 6 s je Bild) | `python scripts/modelle/film.py <mamba.glb> <himmel.exr> <aus>` (der Himmel wird beim ersten Mal berechnet), dann `nachglanz.py` und `ffmpeg` |
@@ -73,6 +74,7 @@ im Spiel: Balaur, Dragon und Cobra sind dort schon umgebaut, das 3D-Modell würd
 - **Türme auch am Bauch und an der Bordwand:** `flachsockel(…, unten=True)` oder `turmsockel(…, grad=90)`. Der Kippwinkel (90 = linke Bordwand, 180 = Bauch) steht als fünfter Wert in `bau.PLAETZE` und `gelesen.js`. Alles im Block `with bau.kippen(x, z, grad):` wird mitgedreht.
 - Fällt ein Turm weg, den das Bild noch zeigt, kommt ein `blinddeckel` auf die gemalte Luke; Turmplatten mit eigenen Sockeln bekommen `proj=False`, sonst stehen gemalte Ringe neben den echten.
 - Türme an der Bordwand nie in Kästen oder Nischen mit Pfosten setzen: `Wulst` lässt die Wand wie einen Muskel anschwellen, der Turm liegt bündig darin. `schmiege` legt gebogene Platten auf jede Fläche (Schuppen, die auf den Turm zulaufen, darüber eine Braue).
+- Platten, die über eine Bordkante reichen, mit `schmiege(…, deckhaut(f), …)` bauen: Sie biegen sich mit, statt als Keil überzustehen. Turmplatten mit `ueberstand` auf das wirklich gebaute Deck legen, sonst versinken sie darin.
 - Nicht jedes Schiff braucht einen Turm als Brücke: Der Waran ist schnittig und hat ein langes Cockpit im Mittelrücken, Klapperschlange und Raptor haben den erhobenen Schlangenkopf.
 - `TAFELN = [1560, 3290]` teilt sehr lange Schiffe beim Rechnen in mehrere Dateien (`raptor-1.glb` bis `raptor-3.glb`), jede mit eigenen Bildern in voller Größe.
 - Der Raptor ist ein Träger: Zwischen Ober- und Unterkiefer klafft an jeder Seite das Maul (y 1566 bis 3290), darin liegen fünf beleuchtete Hangars je Seite (`HALLEN`).

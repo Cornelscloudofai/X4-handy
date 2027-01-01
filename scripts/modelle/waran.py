@@ -120,6 +120,9 @@ def modell():
           (q([(416, 591), (441, 609), (441, 616), (433, 606), (419, 601), (404, 606), (395, 618), (393, 620)]), 2, 7, 0), (q([(393, 627), (398, 637), (409, 645), (423, 645), (436, 636), (442, 627), (442, 637), (400, 667), (398, 650)]), 2, 7, 0),
           (q([(389, 626), (395, 648), (397, 670), (384, 672), (381, 640)]), 1, 7, 0), (q([(396, 674), (386, 688), (370, 708), (354, 728), (372, 692), (380, 676)]), 3, 7, 0)]
     for n, (p, h, d, kipp) in enumerate(K2):
+        if n in (8, 17):  # reichen über die Bordkante: biegen sich mit, statt als Keil überzustehen
+            schmiege(f'panzer{n}', p, deckhaut(fo), h, d, raster=(5, 5), proj=False)
+            continue
         platte(f'panzer{n}', p, fo, h, d, kipp=(0, kipp))
     lampe_y = ((415, 216), (415, 230))
     platte('lampenfeld', q([(408, 206), (420, 198), (421, 236), (414, 244), (408, 236)]), fo, 2, 9, art=DUNKEL, proj=False)
@@ -136,7 +139,7 @@ def modell():
         wandfeld('guertel_' + n, K.wand, y0, y1, zz, F, saat=len(n) + y0)
     wandfeld('guertel_u', K.wand, 424, 650, ((-40, -27),), F, saat=9)
     wandfeld('guertel_i', K.innenwand, 30, 168, ((-5, 7), (8, 17)), F, innen=True, saat=4)
-    for y, z in ((258, 0), (400, 22), (756, 4)):
+    for y, z in ((258, 0), (352, 20), (738, 4)):
         duesenblock(f'steuerduese{y}', K.wand(y, z) + 1, y, z, F)
     # Außenhaut zwischen den Turmplatten: dunkle Rippenbänder wie im Bild
     for n, p in (('v', [(399, 330), (412, 342), (415, 352), (397, 394), (368, 420), (366, 424), (384, 384), (397, 360)]), ('h', [(364, 486), (378, 494), (399, 530), (409, 562), (404, 590), (384, 622), (380, 622), (396, 590), (398, 556), (386, 524)])):
@@ -208,6 +211,9 @@ def modell():
     no = N.oben
     for n, (p, h) in enumerate(((q([(403, 699), (433, 699), (431, 705), (403, 705)]), 2), (q([(403, 708), (430, 708), (430, 784), (390, 803), (397, 760), (399, 735)]), 5), (q([(369, 731), (400, 708), (396, 734), (376, 749), (374, 766), (364, 779), (366, 750)]), 4),
                                (q([(395, 742), (396, 764), (389, 800), (362, 845), (344, 856), (342, 848), (346, 822), (362, 795), (378, 770), (384, 752)]), 3), (q([(390, 812), (390, 860), (373, 892), (364, 862), (370, 846)]), 4), (q([(433, 712), (444, 722), (441, 800), (434, 795), (433, 740)]), 2), (q([(441, 866), (452, 880), (460, 912), (446, 900), (440, 890)]), 2))):
+        if n == 3:
+            schmiege(f'gondelpanzer{n}', p, deckhaut(no), h, 7, raster=(5, 5))
+            continue
         platte(f'gondelpanzer{n}', p, no, h, 9, art=ROT)
     platte('nietenband', q([(392, 812), (399, 808), (399, 856), (392, 861)]), no, 5, 8)
     for y in (816, 826, 838, 850):
@@ -227,9 +233,8 @@ def modell():
     flosse('finne_o', 388, [(806, 50), (874, 92), (902, 96), (890, 48)], 6, 50, -0.25)
     flosse('finne_o2', 393, [(820, 50), (868, 80), (880, 80), (870, 48)], 10, 50, -0.25, art=DUNKEL)
     leiste('finnenlicht_o', (376.6, 896, 95.5), (376.6, 902, 95.5), 2.2, 2.2, art=2.4, fase=0)
-    for x, r in ((346, 0), ):
-        for k, y in enumerate((752, 762, 774, 790)):  # Kästen außen an der Gondel
-            kaesten(f'aussenkasten{k}', [klotz(x + 8 - k * 0.5, y, 18, 34, 7, 4.4, 0.6)], fase=0.5)
+    for k, y in enumerate((772, 782, 792, 802)):  # dunkle Rippen, in die Außenkante der Gondel eingelassen
+        schmiege(f'aussenkasten{k}', [(345.5 - k * 0.6, y - 4.2), (361, y - 4.2), (361, y + 4.2), (345.5 - k * 0.6, y + 4.2)], lambda a, b: ((a, b, N.oben(a, b)), (0, 0, 1)), 2.6, 7, raster=(4, 9), art=DUNKEL, proj=False, fase=0.5)
     # ---- Unterseite Mittelrumpf: Jägerluke, Kiel mit Tanks
     u = R.unten
     bauchhangar('luke', 'rumpf', M - 24, M + 24, 318, 396, -51, 34, F)

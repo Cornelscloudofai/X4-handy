@@ -95,8 +95,24 @@ def fenster(name, wand, y0, y1, hoehen, f, breit=7.0, hoch=0.55, abstand=19.0, a
     kaesten(name + '_aus', matt, art=DUNKEL, **kw)
 
 
+def _am_knick(wand, y0, y1, z0, z1, kurz, zu_viel):
+    """Teilt ein Blech längs, bis es überall an der Wand anliegt: am Knick der Wand, wenn sie dort weiter als zu_viel vom geraden Blech abweicht."""
+    if y1 - y0 < 2 * kurz:
+        return [(y0, y1)]
+    ab = []
+    for y in np.linspace(y0, y1, 13)[1:-1]:
+        t = (y - y0) / (y1 - y0)
+        ab.append((max(abs(wand(y, z) - wand(y0, z) * (1 - t) - wand(y1, z) * t) for z in (z0, (z0 + z1) / 2, z1)), y))
+    d, y = max(ab)
+    if d < zu_viel:
+        return [(y0, y1)]
+    y = float(np.clip(y, y0 + kurz, y1 - kurz))
+    return _am_knick(wand, y0, y, z0, z1, kurz, zu_viel) + _am_knick(wand, y, y1, z0, z1, kurz, zu_viel)
+
+
 def wandfeld(name, wand, y0, y1, reihen, f, laenge=(7, 16), dicke=(0.5, 1.0), luecke=0.35, fehlt=0.06, saat=1, innen=False, art=ROT, **kw):
-    """Panzergürtel: Reihen von Platten auf einer Wand, wand(y, z) → x. reihen = [(Höhe unten, Höhe oben)], Maße der Platten in Metern; ein paar fehlen."""
+    """Panzergürtel: Reihen von Platten auf einer Wand, wand(y, z) → x. reihen = [(Höhe unten, Höhe oben)], Maße der Platten in Metern; ein paar fehlen.
+    Wo die Wand knickt, wird die Platte geteilt, damit keine Ecke im Rumpf versinkt."""
     m, r, s = meter(f), np.random.default_rng(saat), (1 if innen else -1)
     li = []
     for z0, z1 in reihen:
@@ -105,9 +121,10 @@ def wandfeld(name, wand, y0, y1, reihen, f, laenge=(7, 16), dicke=(0.5, 1.0), lu
             e = min(y + m(r.uniform(*laenge)), y1)
             g, d, k = m(luecke) / 2, m(r.uniform(*dicke)), m(0.25)
             if r.random() > fehlt:
-                u = [(y + g, z0 + g), (e - g, z0 + g), (e - g, z1 - g), (y + g, z1 - g)]
-                i = [(y + g + k, z0 + g + k), (e - g - k, z0 + g + k), (e - g - k, z1 - g - k), (y + g + k, z1 - g - k)]
-                li.append([(wand(a, b) - s * m(0.6), a, b) for a, b in u] + [(wand(a, b) + s * d, a, b) for a, b in i])
+                for ya, ye in _am_knick(wand, y, e, z0, z1, m(2), d * 0.3):
+                    u = [(ya + g, z0 + g), (ye - g, z0 + g), (ye - g, z1 - g), (ya + g, z1 - g)]
+                    i = [(ya + g + k, z0 + g + k), (ye - g - k, z0 + g + k), (ye - g - k, z1 - g - k), (ya + g + k, z1 - g - k)]
+                    li.append([(wand(a, b) - s * m(0.6), a, b) for a, b in u] + [(wand(a, b) + s * d, a, b) for a, b in i])
             y = e
     kaesten(name, li, art=art, **{'fase': 0.25, **kw})
 

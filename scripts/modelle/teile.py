@@ -8,6 +8,7 @@ import os
 import cv2
 import numpy as np
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 import bau
 from bau import *  # noqa: F403
 
@@ -299,29 +300,44 @@ def trommel(name, x, y, z, profil, seiten=28, **kw):
     schlauch(name, [[(x + r * np.sin(q), y + r * np.cos(q), z + h) for q in w] for r, h in profil], **{'fase': 0, 'glatt': False, **kw})
 
 
-def auflage(x, y, r, unten=False, ohne=()):
-    """Ebene durch die schon gebaute Oberfläche unter einem Kreis: (Höhe in der Mitte, Steigung in x, Steigung in y, größter Überstand); unten: von der Bauchseite her."""
+def _hoehen(punkte, unten, ohne=()):
+    """Höhe der schon gebauten Oberfläche an den Punkten (x, y); unten: von der Bauchseite her. Wo nichts ist, fehlt der Punkt."""
     v = -1 if unten else 1
     bpy.context.view_layer.update()
-    netze, pkt = [], []
+    pkt = np.array(punkte, float)
+    (x0, y0), (x1, y1) = pkt.min(0), pkt.max(0)
+    netze, aus = [], []
     for o in TEILE:
         if not o.data.vertices or (ohne and o.name.startswith(tuple(ohne))):
             continue
         p = np.array([q.co for q in o.data.vertices]) * 100
-        if p[:, 0].min() + M - r < x < p[:, 0].max() + M + r and M - p[:, 1].max() - r < y < M - p[:, 1].min() + r:
+        if p[:, 0].min() + M < x1 and x0 < p[:, 0].max() + M and M - p[:, 1].max() < y1 and y0 < M - p[:, 1].min():
             netze.append(BVHTree.FromPolygons([q.co.copy() for q in o.data.vertices], [tuple(f.vertices) for f in o.data.polygons]))
-    for t in (0, 0.4, 0.7, 1.0):
-        for q in np.linspace(0, 2 * np.pi, 16 if t else 1, endpoint=False):
-            dx, dy = r * t * np.sin(q), r * t * np.cos(q)
-            tr = [c[0].z * 100 for c in (n.ray_cast(bau.welt(x + dx, y + dy, 900 * v), Vector((0, 0, -v))) for n in netze) if c[0] is not None]
-            if tr:
-                pkt.append((1, dx, dy, max(tr) if v > 0 else min(tr)))
-    p = np.array(pkt)
-    k, *_ = np.linalg.lstsq(p[:, :3], p[:, 3], rcond=None)
-    return float(k[0]), float(k[1]), float(k[2]), float(((p[:, 3] - p[:, :3] @ k) * v).max())
+    for x, y in pkt:
+        tr = [c[0].z * 100 for c in (n.ray_cast(bau.welt(x, y, 900 * v), Vector((0, 0, -v))) for n in netze) if c[0] is not None]
+        if tr:
+            aus.append((x, y, max(tr) if v > 0 else min(tr)))
+    return np.array(aus)
 
 
-def schmiege(name, poly, abb, hoch, dicke, raster=(6, 6), art=ROT, fase=0.9, **kw):
+def auflage(x, y, r, unten=False, ohne=()):
+    """Ebene durch die Oberfläche unter einem Kreis: (Höhe in der Mitte, Steigung in x, Steigung in y, größter Überstand)."""
+    p = _hoehen([(x, y)] + [(x + r * t * np.sin(q), y + r * t * np.cos(q)) for t in (0.4, 0.7, 1.0) for q in np.linspace(0, 2 * np.pi, 16, endpoint=False)], unten, ohne)
+    a = np.c_[np.ones(len(p)), p[:, 0] - x, p[:, 1] - y]
+    k, *_ = np.linalg.lstsq(a, p[:, 2], rcond=None)
+    return float(k[0]), float(k[1]), float(k[2]), float(((p[:, 2] - a @ k) * (-1 if unten else 1)).max())
+
+
+def ueberstand(poly, e, unten=False, ohne=()):
+    """So weit ragt die gebaute Oberfläche im Umriss höchstens über die Ebene e(x, y) hinaus; eine Platte darauf muss mindestens so hoch liegen."""
+    p = np.array(poly, float)
+    mitte = p.mean(0)
+    rand = np.concatenate([p + (np.roll(p, -1, 0) - p) * f for f in (0, 0.25, 0.5, 0.75)])
+    h = _hoehen([mitte, *(mitte + (q - mitte) * t for q in rand for t in np.linspace(0.14, 1, 9))], unten, ohne)
+    return float(max((z - e(x, y)) * (-1 if unten else 1) for x, y, z in h))
+
+
+def schmiege(name, poly, abb, hoch, dicke, raster=(6, 6), art=ROT, fase=0.9, spiegeln=True, **kw):
     """Gebogene Panzerplatte: Umriss in einer gedachten Ebene (u, v), abb(u, v) liefert dazu Punkt und Richtung nach außen. Die Platte folgt der Fläche darunter.
     hoch: Zahl oder Funktion (u, v), so weit liegt die Oberseite über der Fläche."""
     bm = bau.bmesh.new()
@@ -331,17 +347,32 @@ def schmiege(name, poly, abb, hoch, dicke, raster=(6, 6), art=ROT, fase=0.9, **k
         for k in np.arange(lo + raster[a] / 2, hi, raster[a]):
             bau.bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(k, 0, 0) if a == 0 else (0, k, 0), plane_no=(1, 0, 0) if a == 0 else (0, 1, 0))
     bm.verts.index_update()
-    oben, unten = [], []
+    oben, unten, dort = [], [], []
     for q in bm.verts:
         p, n = (np.array(w, float) for w in abb(q.co.x, q.co.y))
         h = hoch(q.co.x, q.co.y) if callable(hoch) else hoch
         oben.append(tuple(p + n * h))
+        dort.append(n)
         unten.append(tuple(p + n * (h - dicke)))
     m = len(oben)
     f = [[q.index for q in g.verts] for g in bm.faces]
     seiten = [(e.verts[0].index, e.verts[1].index) for e in bm.edges if len(e.link_faces) == 1]
     bm.free()
-    bau._objekt(name, oben + unten, f + [[i + m for i in reversed(g)] for g in f] + [[a, b, b + m, a + m] for a, b in seiten], art, fase, kw.pop('spiegeln', True), **{'duenn': True, 'glatt': True, **kw})
+    bau._objekt(name, oben + unten, f + [[i + m for i in reversed(g)] for g in f] + [[a, b, b + m, a + m] for a, b in seiten], art, fase, spiegeln, **{'duenn': True, 'glatt': True, **kw})
+    for ob, sp in zip(TEILE[-2:] if spiegeln else TEILE[-1:], (1, -1)):
+        baum = KDTree(m)
+        for i, (x, y, z) in enumerate(oben):
+            baum.insert(bau.welt(x if sp > 0 else 2 * M - x, y, z), i)
+        baum.balance()
+        bau.RINDE[ob.name] = baum, [Vector((n[0] * sp, -n[1], n[2])) for n in dort]
+
+
+def deckhaut(f, weit=1.5):
+    """Abbildung für schmiege auf ein Deck: f(x, y) → Höhe. Die Platte liegt rechtwinklig auf und biegt sich an der Bordkante mit."""
+    def abb(x, y):
+        n = np.array([(f(x - weit, y) - f(x + weit, y)) / (2 * weit), (f(x, y - weit) - f(x, y + weit)) / (2 * weit), 1.0])
+        return (x, y, f(x, y)), n / np.linalg.norm(n)
+    return abb
 
 
 class Wulst:

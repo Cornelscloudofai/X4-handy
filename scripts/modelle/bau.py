@@ -21,6 +21,7 @@ LAEUFE = []  # Mündungen (Name, x, y, z, Radius) für schussbahn.py
 PLAETZE = []  # Turmsockel (x, y, Oberkante, Radius[, Kippwinkel]) für schussbahn.py
 KIPPEN = []  # Drehungen um die Längsachse, siehe kippen
 LAGE = {}  # Teil → Funktion (x, y) → Stelle im Bild, wenn ein Teil nicht dort liegt, wo es gemalt ist
+RINDE = {}  # gebogene Platten (teile.schmiege): Name → (Punktbaum, Richtungen der Oberseite); was davon abweicht, ist Schmalseite
 FORM = []  # [(Namensanfänge, hin, her)]: gebaut wird in Bildpunkten, hin(x, y) verschiebt danach die Form, her(x, y) findet die Bemalung wieder
 VERSATZ = [0.0]  # Mitte des Bilds minus 512: gebaut wird immer um x = 512
 BILD = [1024, 1024]  # Breite und Höhe des Ausgangsbilds in Bildpunkten (Raptor: 1254 × 5016)
@@ -291,7 +292,11 @@ def fertig(name):
             f[fg] = ob['gruppe']
             steil = abs(nz) < 0.42
             f[fp] = 0.0 if (steil and not ob['seite']) or not ob['proj'] else 1.0
-            if ob['duenn'] and abs(nz) < 0.5 and (not ob['normale'][2] or abs(f.normal.dot(Vector(ob['normale']))) < 0.9):
+            if ob.name in RINDE:
+                baum, dort = RINDE[ob.name]
+                if f.normal.dot(dort[baum.find(f.calc_center_median())[1]]) < 0.6:
+                    f[fp] = -1.0
+            elif ob['duenn'] and abs(nz) < 0.5 and (not ob['normale'][2] or abs(f.normal.dot(Vector(ob['normale']))) < 0.9):
                 f[fp] = -1.0  # Schmalseite einer Platte: rohes, dunkles Metall statt Lack
             f.smooth = bool(ob['glatt'])
             if not ob['bauch'] and nz < 0.1 or not ob['unterbild'] and nz < -0.3:
@@ -327,7 +332,7 @@ def fertig(name):
     for ob in TEILE + SCHNEIDER:
         if ob not in glas:
             bpy.data.objects.remove(ob)
-    for merk in (TEILE, SCHNEIDER, LAEUFE, PLAETZE, LAGE, FORM):
+    for merk in (TEILE, SCHNEIDER, LAEUFE, PLAETZE, LAGE, FORM, RINDE):
         merk.clear()
     UNTERBILD[0], STEIGUNG[0], VERSATZ[0], BILD[:] = True, 0.7, 0.0, [1024, 1024]
     schiff = bpy.data.objects.new(name, me)
