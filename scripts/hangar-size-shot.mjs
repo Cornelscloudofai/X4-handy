@@ -11,6 +11,8 @@ const h = {};
 const browser = await chromium.launch(launchOpts());
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
 page.on('pageerror', (e) => errors.push(String(e)));
+// ohne 3D-Halle: geprüft wird das gemalte Hallenbild, das auch Geräte ohne passende Grafik zeigen (die 3D-Halle prüft hangar3d-shot.mjs)
+await page.addInitScript(() => { delete window.DecompressionStream; });
 await page.goto(await distUrl());
 await page.waitForTimeout(600);
 await page.click('.start-card[data-kind="mining"]');
@@ -31,6 +33,7 @@ for (const id of ships) {
   await page.screenshot({ path: `${out}/${id}.png` });
   h[id] = await page.evaluate(() => ({ box: document.querySelector('#modal .hgr-ship:not(.old)').getBoundingClientRect().height, len: document.querySelector('#modal .hgr-scale b')?.textContent, ref: !!document.querySelector('#modal .hgr-ref img'), dz: Number(getComputedStyle(document.querySelector('#modal .hgr')).getPropertyValue('--dz')) || 1, hf: Number(getComputedStyle(document.querySelector('#modal .hgr')).getPropertyValue('--hf')) || 0.95 }));
 }
+if (await page.$('.hgr-3d')) errors.push('3D-Halle trotz fehlender Technik');
 await browser.close();
 // Hallen im echten Maßstab: Meter je Bildpunkt auf dem Schirm wachsen mit der Schiffsgröße (die Kamera zoomt heraus),
 // innerhalb einer Halle passt der Zoom des Hallenbilds genau dazu (Meter je Bildpunkt des Hallenbilds gleich)

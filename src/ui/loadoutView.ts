@@ -386,7 +386,7 @@ export function loadoutView(m: LoModal): string {
   const ref = len >= 100 ? `<span class="hgr-ref ${X4_LENGTH.mamba / len < 0.08 ? 'tiny' : ''}">${pic('mamba') ? `<img src="${pic('mamba')}" alt="" style="height:max(3px, calc(var(--hull) * ${(X4_LENGTH.mamba / len).toFixed(4)}))">` : ''}<small>Mamba · ${fmtLen(X4_LENGTH.mamba)}</small></span>` : '';
   const scale = `<div class="hgr-scale" aria-label="Länge ${fmtLen(len)}"><b>${fmtLen(len)}</b><i class="hgr-ruler"></i>${ref}</div>`;
 
-  return `<div class="modal full hgr ${open ? 'open' : ''} hgr-${mode} bay-${bay} ship-${lo.ship} ${cam ? 'cam' : ''}" role="dialog" aria-modal="true" aria-label="Hangar" data-view="${view}" data-teil="${open ? anc[curKey]?.join(',') ?? '' : ''}" style="${camVars(lo.ship)};--f:${f.toFixed(4)}">
+  return `<div class="modal full hgr ${open ? 'open' : ''} hgr-${mode} bay-${bay} ship-${lo.ship} ${cam ? 'cam' : ''}" role="dialog" aria-modal="true" aria-label="Hangar" data-view="${view}" data-schiff="${lo.ship}" data-teil="${open ? anc[curKey]?.join(',') ?? '' : ''}" style="${camVars(lo.ship)};--f:${f.toFixed(4)}">
     ${old}<div class="hgr-bgl" data-key="bg-${lo.ship}"></div>${halle3dHtml(lo.ship)}
     <div class="hgr-top">
       <button class="hgr-back" ${act(open ? 'lo-view' : 'mg-back', open ? { view: 'home' } : {})} aria-label="Zurück">${icon('back', 20)}</button>
@@ -445,9 +445,9 @@ export function layoutHangar(root: HTMLElement, onSwipe: (dir: number) => void, 
   const hots = hgr.querySelector<HTMLElement>('.hgr-hots'), stats = hgr.querySelector<HTMLElement>('.hgr-stats');
   // Plakettenbereich endet über der Werteleiste (ihre Höhe hängt von Schrift und Gerät ab)
   if (stats) hgr.style.setProperty('--hgr-stats-h', `${stats.offsetHeight}px`);
-  // 3D-Halle (Probe: Mamba): Kamera schaut auf das gewählte Bauteil, Leitlinien folgen dem gedrehten Schiff
+  // 3D-Halle (S-Jäger): Kamera schaut auf das gewählte Bauteil, Leitlinien folgen dem gedrehten Schiff
   const teil = hgr.dataset.teil ? (hgr.dataset.teil.split(',').map(Number) as [number, number]) : null, blick: Blick = teil && !/^(ship|art|wing|loadouts)$/.test(hgr.dataset.view ?? '') ? { art: 'teil', punkt: teil } : { art: 'halle' };
-  const raum = hgr.querySelector('.hgr-3d') ? halle3d(hgr, blick, ruhig, () => { if (hgr.isConnected) layoutHangar(root, onSwipe, ruhig); }) : null;
+  const raum = hgr.querySelector('.hgr-3d') ? halle3d(hgr, hgr.dataset.schiff!, blick, ruhig, HULL_FRAC[hgr.dataset.schiff as ShipId], () => { if (hgr.isConnected) layoutHangar(root, onSwipe, ruhig); }) : null;
   const draw = () => {
     if (raum) { linien3d(hgr, stage, svg, hots, raum); return; }
     if (!ship || hgr.classList.contains('open')) { svg.innerHTML = ''; return; }
@@ -490,7 +490,7 @@ function linien3d(hgr: HTMLElement, stage: HTMLElement, svg: SVGSVGElement, hots
   svg.innerHTML = plaketten.map(() => '<g><polyline/><circle r="3"/></g>').join('');
   const g = [...svg.children];
   raum.nachBild = () => plaketten.forEach((p, i) => {
-    const q = raum.lage(p.u, p.v); if (!q) return; const [l, k] = g[i].children;
+    const q = raum.lage(p.u, p.v), [l, k] = g[i].children; (g[i] as SVGGElement).style.opacity = q ? '' : '0'; if (!q) return;
     l.setAttribute('points', `${p.x.toFixed(1)},${p.y.toFixed(1)} ${p.x.toFixed(1)},${(p.y - 10).toFixed(1)} ${q[0].toFixed(1)},${q[1].toFixed(1)}`); k.setAttribute('cx', q[0].toFixed(1)); k.setAttribute('cy', q[1].toFixed(1));
   });
 }

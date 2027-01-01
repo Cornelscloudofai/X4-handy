@@ -240,6 +240,354 @@
   "0d57ec0523874a5b3551434d269c39db5574e7ebbbb983a191ed02c6c6cfde32": {
    "id": "6e85b3dd7692c47ae96eadcaa0135c18",
    "datei": "src/assets/schiffe/tuatara_min.webp"
+  },
+  "a3283296394624c6593b68dac3ee6190817b9ba192d7f557d933ddbaa68a20a8": {
+   "id": "febfd9447170866cf1104edda4182e8f",
+   "datei": "src/assets/crew/ama-dravh.webp"
+  },
+  "7b1e1345be7eb8b3d2504d61af209328f83a1e70dca75e6e663c78d9d7c2b13c": {
+   "id": "e6a2a77d00cff3f9bb02b6e199d12148",
+   "datei": "src/assets/crew/blinder-passagier.webp"
+  },
+  "8e635c10268e314b3a7c5af994bee4b6526724d101de7733b2572ffd7f355f5f": {
+   "id": "6f69728763b44f03fa54eaa574330bdd",
+   "datei": "src/assets/crew/bo-kantor.webp"
+  },
+  "5ac0fde79c0aac7fba774c3595b56082b9a7ad553c30eed61acec85807b795e6": {
+   "id": "2aed3a79a8c5165aa66dcdbef224e874",
+   "datei": "src/assets/crew/borro.webp"
+  },
+  "f3c8082649ffc6391803dc21e269e89d0bebaca714e59cf02d3b8cce6cb949f9": {
+   "id": "262690d01eca20841faa4de45e1fb891",
+   "datei": "src/assets/crew/bram.webp"
+  },
+  "6d84af9a653226648d8dc34cf948237df5695ed4bcc206ad65d6b23ab18b5ed9": {
+   "id": "53b5790a8ec43ff1d038a4f74e7bd908",
+   "datei": "src/assets/crew/dal-rhan.webp"
+  },
+  "529b04d35ff1cdd86b1a3e7726df3f269af2d98bf7756f15ecbec69eefb9b7de": {
+   "id": "5a64bf506324a33ca6dd28989944c2dc",
+   "datei": "src/assets/crew/der-alte-joss.webp"
+  },
+  "315367cd8cf73b50e4b554b193d31007fde33baab3fb4347e56a3de236a57208": {
+   "id": "3f54f0cfd124d04c0e0f37abb17df104",
+   "datei": "src/assets/crew/doktor-ven.webp"
+  },
+  "19e92d77b8914f4fae6966fa2db0304e79df5a7869352a688ec9402ab595b05b": {
+   "id": "8783b1d87ef78a2d47e5eed81e695b96",
+   "datei": "src/assets/crew/dravo-rhy.webp"
+  },
+  "7f24fe0e08aac2da5a04c6074666b9a3e22c1549254012c69ffbbabfab7c8867": {
+   "id": "48f0487308da45784ffb191b8bee432f",
+   "datei": "src/assets/crew/dren.webp"
+  },
+  "bfe3ca2c49a42557ee3dac1253ab86916d62cabf9b0bd1fc8cbf565b23a74e1a": {
+   "id": "1571db3db1248e8c1935fac77fd0813f",
+   "datei": "src/assets/crew/flugleitung-reissbrett.webp"
+  },
+  "543a7cd5755aafe4c878a6fc86a782fc5689f4c02d668ff1e66d8edfe3585905": {
+   "id": "83fe3407325dfbff89dfbc93d635aa59",
+   "datei": "src/assets/crew/frachter.webp"
+  },
+  "1ea83faa81df214a2bb48fb18811a29deffd6200edd918fe5ed1e14779ebc1f4": {
+   "id": "16b0bf119b69a8339caaf8842b41c9eb",
+   "datei": "src/assets/crew/hanno-tkr.webp"
+  },
+  "5b0082ffbfbbc5f089ccf5be9c1e3c63c44f3992245e26442860bd566da52aa5": {
+   "id": "b9030ec487340573bc9f4be5b0efd747",
+   "datei": "src/assets/crew/hauptmann-sorra.webp"
+  },
+  "1294e9ec04c6d455c4ba96257d06a02c957f35f11a4c617b2d181059f080546e": {
+   "id": "e488ccb3f2da35f2adc0c6f177bc1091",
+   "datei": "src/assets/story/hegemonie-tor.webp"
+  },
+  "a072bb7158551fa9d86b177f82d3832f7773302d3e3b1bf96df55a6f1fcc3f03": {
+   "id": "20bf52d5ce9c3ccdb8c2944478fea80f",
+   "datei": "src/assets/crew/ilen-rhan.webp"
+  },
+  "4abd251fb540a3551b9eb643df9cc112d32a4512b86fd0ef89a5bc5768c3db11": {
+   "id": "35fa9772fa29385b0999b5c44e00d3fe",
+   "datei": "src/assets/crew/jorun-tkr.webp"
+  },
+  "7c380bf39d2f476150422038e3df37dd13c87538dd3c071d10c3c4bcd9686af2": {
+   "id": "9ad80546ccd683e28daf9d23de9119d6",
+   "datei": "src/assets/crew/kapitaen-urmeter.webp"
+  },
+  "9a1ae4794ccdb53232a7f38091d494f86f36541fed5fcd2ad937889555b02e97": {
+   "id": "b684d1d4a2a2a6707ec3c67bcd347905",
+   "datei": "src/assets/crew/karn.webp"
+  },
+  "806cb0d1b88db7e0a0f227e3d0f03171bc948b8c48ef6a5514dcd08884131ecc": {
+   "id": "07dc7718a4d01b8a2bb3a79ae8b4f717",
+   "datei": "src/assets/story/kerra-ernst.webp"
+  },
+  "5e9e73b37402caed4b0f8a954019acccf78cd0ca1b2374d4c46878dafc00e6be": {
+   "id": "410facfd32d7845b04435b5770ab0cc8",
+   "datei": "src/assets/story/kerra-kuehl.webp"
+  },
+  "4b438616cfd99b14982647e0e1e2a24464fd2e08eb52eaae942b11a4b399e92f": {
+   "id": "4c05e732cdd2c00e9c60b76a8eb15fcc",
+   "datei": "src/assets/story/kerra-nachdenklich.webp"
+  },
+  "aff3dfa7f86e05738feedb85a8ede00c1edda1e5819a6fed7c929525203f14c4": {
+   "id": "d403f4229b3e72455d58292f558df97d",
+   "datei": "src/assets/story/kerra-ruhig.webp"
+  },
+  "cba6657fd8c6c73bcf84f2e275aa8fefa02c1f1efe6c5ca856b66cd323aacffd": {
+   "id": "48261b9d2616b015a216634962bc92b7",
+   "datei": "src/assets/story/kerra-stolz.webp"
+  },
+  "d84ac8d7a2d62dadb3af66f2ac4af1940e848a0beaef21324ad80800c487ac19": {
+   "id": "90afd8b311ae7a90d0cdfa949979b311",
+   "datei": "src/assets/story/kerra-wuetend.webp"
+  },
+  "c19cfc056429d75716be2f57be65e2a246bba9e299fc4022ba2279ee7b0ab1cf": {
+   "id": "d76b8d3c819695d3a2769f68e5f09a90",
+   "datei": "src/assets/story/kerra-zornig.webp"
+  },
+  "7b92daacc55f0a7ecc213829ca4c5b89a64b50f374a38c3e3fa80a60fd3ea194": {
+   "id": "3671ec3fa90449c1b4139520e62e2f99",
+   "datei": "src/assets/story/kerra-zufrieden.webp"
+  },
+  "b20f205b92f13cc19e4f2803db703f66328621eaa3072f47f871a524dcb710f8": {
+   "id": "20c173ed7f811cf325688c47b7645d5b",
+   "datei": "src/assets/crew/kommandant-ahrens.webp"
+  },
+  "13bd413cfa69e7da65d955d9bff43f473c4ac720bb1895b1d00c6ceae244b42d": {
+   "id": "2636c10825bb5a974d79c5b7bfc61d9f",
+   "datei": "src/assets/crew/kommandant-brandis.webp"
+  },
+  "a78f630b961aa92ba718550cc2d74b3cb7e720ef540b09c8e11fa1f3b851261d": {
+   "id": "50f0c3121b8186136cd590212307c559",
+   "datei": "src/assets/crew/kommandant-brehm.webp"
+  },
+  "3330c5793e870024f03f360191ede6100bdc6b3943dafdd0ffcab5a0cb012b73": {
+   "id": "c9bc2af69dda664d3104177cfa71960f",
+   "datei": "src/assets/crew/kommandant-falk.webp"
+  },
+  "84d864fa783b54d1a48d9b3f0cd9abaafa856df6aacd53e6c99e85d5b26104b7": {
+   "id": "c3282b202fb4db4efc4d09088e2578ca",
+   "datei": "src/assets/crew/kommandant-halbeck.webp"
+  },
+  "fb29766e452ad0d6874d496e756429618db7863ef1ac9784aeec199def76bbb1": {
+   "id": "cac80363aa15596aaa0092778b6d1611",
+   "datei": "src/assets/crew/kommandant-kordes.webp"
+  },
+  "45a72322406979b0a7002d8bf2d52c105f0c6669da35443ca99b1329ae378cea": {
+   "id": "eb19dc8656e9ca1871c013f964e2b9a1",
+   "datei": "src/assets/crew/kommandant-lind.webp"
+  },
+  "f26be33cbb2bc91c41e8610946483132d60bdeadc9ce3f6150c28cdd6bb345cd": {
+   "id": "8e4a7989bc621320f9abfa08797098d6",
+   "datei": "src/assets/crew/kommandant-morgenroth.webp"
+  },
+  "902858901c1083dcfb29ce556bd8e559bb92ddd3b7bd5bb0f4340bef76c0fb3f": {
+   "id": "a3dd4347f486f1f3bf79cab32b777dd8",
+   "datei": "src/assets/crew/kommandant-ostrow.webp"
+  },
+  "2053bf7287e9911d71cb8f7ba4fd0a156c767dca5be3cbf1fe210fff26a35dfb": {
+   "id": "501ee51b6502280fa0f7b73c2739223d",
+   "datei": "src/assets/crew/kommandant-richtmass.webp"
+  },
+  "a82af0494d70a998d2ecfacf11f291759d6145680000abb7792decb12a4a8130": {
+   "id": "82c9b8190b8308c7954000cc7a458f16",
+   "datei": "src/assets/crew/kommandant-roth.webp"
+  },
+  "0a6cdc60222eb1a76ff8037d859da218f8bc3df130715d7532724b14139f24fe": {
+   "id": "1429ef2bfdd5807e24af2ec78a61f9ba",
+   "datei": "src/assets/crew/kommandant-sand.webp"
+  },
+  "6e0e592c35c82124461f95ce6b6e7de5be58a0f0a6f43725275e7ad676d6cb12": {
+   "id": "f2e2c83f10c9e1140008f6e6f06a7a5b",
+   "datei": "src/assets/crew/kommandant-senkblei.webp"
+  },
+  "813d6682fa1bfcab96a95cd37ec0bb6ac484992a62ecdaeec8f6d4b6404b5127": {
+   "id": "56fed99449ec6bf4a58ab5eed44c1530",
+   "datei": "src/assets/crew/kommandant-thom.webp"
+  },
+  "a4cd6974b83f069afa5412a637a1113fb6a08aae55b22b96f89c0e2129ecc946": {
+   "id": "62dde3c62485bd0fced1913fbded83c1",
+   "datei": "src/assets/crew/kro-tharka.webp"
+  },
+  "d34480183342654f413a8c508d9cc217d3f472726e7157ea21e6911f7aa2c6fe": {
+   "id": "5b6fb0e19dec64a154041bbaa3dc3a1e",
+   "datei": "src/assets/crew/leutnant-vossa.webp"
+  },
+  "91bea28dcf3eaf3423ef83ef5759d754be86d42c2bac541e27101f19cc20bfe9": {
+   "id": "a2327d0eb9b8442977ba6313782bd651",
+   "datei": "src/assets/crew/meister-gra-rhy.webp"
+  },
+  "ec4aa742d055bc4fd57ab2d792e03b3df75cb74ad133fb8eb54c1cdbc0054aa2": {
+   "id": "bdb24fc7fb5c08906abd321e66c964d1",
+   "datei": "src/assets/crew/meister-tuk.webp"
+  },
+  "e9e6dd2b0736114acd7c8f273c4f21dd92ec3227b2defa6b9b311b4f1f8e2a74": {
+   "id": "f5b0d1ad84539ed3d6321c214a4ebe52",
+   "datei": "src/assets/crew/meisterin-zor.webp"
+  },
+  "b29eb0724abcf5b679423966feb76041474f3a40506238aef8042a2500fefdf5": {
+   "id": "fa18b7b3e3388103c99cb436b9054503",
+   "datei": "src/assets/crew/mira-tal.webp"
+  },
+  "e673dceb6a77320114c05f13b5d4202ac89ff6634f1c9d6e72796cabfb7dcf3c": {
+   "id": "4d8df9389bfd5062c22c9ed6e37b4dac",
+   "datei": "src/assets/crew/nessa-rhy.webp"
+  },
+  "2e1105c33ea379083725efd365297d3db64dc3fbb2b66b74b5ad7cba065fc4e2": {
+   "id": "2cd09b85e752dfde482714b0848ca65b",
+   "datei": "src/assets/crew/nilai-rhy.webp"
+  },
+  "b6e297b0f2c423b388d09b7e8dab4c84cd885dba37fdeb8888058630afc9d459": {
+   "id": "57984eb2cd826a5105a9dbef8f3e252f",
+   "datei": "src/assets/crew/nim.webp"
+  },
+  "55e6ebec6a7a2a6ddf7b0c1ea1b2671537664b5567567cebf98fe92ec032add7": {
+   "id": "da59adae70e9784cd6e27eeb7f3a35d7",
+   "datei": "src/assets/crew/oda-rhy.webp"
+  },
+  "832780b310a72246852c652fddf2a2c53fbf084612f349def7c339062e8d2630": {
+   "id": "e2730c4b8b8e3ce46d5412f33e8a8ea2",
+   "datei": "src/assets/crew/ollo.webp"
+  },
+  "0ff2772e82cfcd2cd6444fb4071e24a7b8efe13d015175a35fc3c62870b84ae6": {
+   "id": "2c60964c40ea08d236b3fb05177227bc",
+   "datei": "src/assets/crew/orek.webp"
+  },
+  "979b63f674e8e530b27616ddd10b70c78224554e5199412879f9ff29969aeea4": {
+   "id": "ea91ef130e4487d8fc2214e641964b26",
+   "datei": "src/assets/crew/orrek-zhin.webp"
+  },
+  "1a2635f299a0ae7cc3c7314b6e510a322d93c197d26588dfd6bb1859e28ba95d": {
+   "id": "ce19a7b3bcb244c936726e1612f3d4c5",
+   "datei": "src/assets/crew/pell.webp"
+  },
+  "2f64c1d790f0b06a80a880c24cfa7fd9c4286a41bbee9f0e33a54d0d33809099": {
+   "id": "5ca26a8fdfe979e8d15784624adf70fc",
+   "datei": "src/assets/crew/rha-tkr.webp"
+  },
+  "297522711b8a18decff6edca1ab470137b2fc8e93e892eff0d969bb6c57a168b": {
+   "id": "da587d801d5ad22dc12af8948e5e4a53",
+   "datei": "src/assets/story/sae-besorgt.webp"
+  },
+  "0ec88492de603956114ca084171faacbf4989c7c8eb31dee310500fee12c10eb": {
+   "id": "2382337c312ff3df895363b286c088bd",
+   "datei": "src/assets/story/sae-ungeduldig.webp"
+  },
+  "476d0fd0959243b223869674d36121188fce4a1574c6890a5d73220efbde666a": {
+   "id": "25450bf5fafaf6979f928e81ffab8dc5",
+   "datei": "src/assets/story/sae-wuetend.webp"
+  },
+  "9febbaf6017094888b8b75cdbccc1c16fc1451f2dffd4c6199d25438b77df4e3": {
+   "id": "aed8a06c3a9692fcd3e2784411edee52",
+   "datei": "src/assets/story/sae-zufrieden.webp"
+  },
+  "73ef44467f55da5e768e3e09636d43c7429153ece65f0216503fae0316dd6a04": {
+   "id": "d56d027ac0b739359bd07660e19340c9",
+   "datei": "src/assets/crew/schwester-ilu.webp"
+  },
+  "87821ee49492ca16af2c8e2894e73901a8f570b51fc264e4176db030c584446d": {
+   "id": "24492df14f4cee944aeaeeefbcee8190",
+   "datei": "src/assets/crew/stille-funk.webp"
+  },
+  "5215012a27240298953b09f7503d7664df52df76a7b8524ced2396050131c901": {
+   "id": "d51dc19a45e175fbff965068e28342c0",
+   "datei": "src/assets/crew/stille-geschuetz.webp"
+  },
+  "153f1e823ab7cc453f081ff5319b461c0a35962f16d063e410c01a8789ab69ce": {
+   "id": "c2f6af110cca70f3b11893b31cb046c2",
+   "datei": "src/assets/crew/stille-maschine.webp"
+  },
+  "59a199aaa583833a16f8a6360aa524d5e0cbeaf4acaa55945a0cd4fe534f9d0e": {
+   "id": "07b49d2734889407bd324fb03189754b",
+   "datei": "src/assets/crew/stille-steuer.webp"
+  },
+  "a12d431c95e3c663e67b95c131722bbfcecf85840223476829cb16f567e2c485": {
+   "id": "f9b2eb462eb752f74ffff85aaa667dc8",
+   "datei": "src/assets/story/stimme-befehl.webp"
+  },
+  "f91b0e7b550027a58df0dacff52b83c63c726e7a5ff1071b120d61e46235627e": {
+   "id": "ca1f53696de2079dc205fa66222f3c9a",
+   "datei": "src/assets/story/stimme-befehl-hell.webp"
+  },
+  "f01236be5566039922c01a933b3d84d4c907046e75f7019f839246332ebf453a": {
+   "id": "8a0fcd99fdcfd78e20d8278ff9ec6d69",
+   "datei": "src/assets/story/stimme-ernst.webp"
+  },
+  "62e98ffdc368bb28c936a6cdf138e8d777cb322423abfc2f231fced40fe9a66d": {
+   "id": "0c1c98dcc6f49d3e3fe13aecf4c212e2",
+   "datei": "src/assets/story/stimme-frueher.webp"
+  },
+  "b70862e89d7165c69572a3953051a8ba1ee3745c2ef7c5eddc6cd0efe5f6bc14": {
+   "id": "1dc47a2a72c3800680c83cb683f6fc24",
+   "datei": "src/assets/story/stimme-lage.webp"
+  },
+  "9b7c2652c0349fba0ee6e471888ed9a0ada5958caf6c10ca59b9752aae33d634": {
+   "id": "7c0553a13fe0e1cce70c9ed4588ceb8c",
+   "datei": "src/assets/story/stimme-pilot.webp"
+  },
+  "c9be1195a3701e14056f3f06391994640bc20aeeef02551e9c076687c575753c": {
+   "id": "8a65482df7f976bd6cc9388f40f4dcb1",
+   "datei": "src/assets/story/stimme-ruhig.webp"
+  },
+  "2401498ab0034158e5c22455bf4929d6a458d77afcb78e409d1212c7f3edd152": {
+   "id": "987ba0ef30ecb83f15623a2d44d318dc",
+   "datei": "src/assets/story/stimme-wuetend.webp"
+  },
+  "735560e72d1da3e8d189630ab4b702a6d56025c653e65633859fafb8733a423e": {
+   "id": "a0c50eeb68bf51bfd91bdf3324c9278d",
+   "datei": "src/assets/story/stimme-zufrieden.webp"
+  },
+  "7f200cdb0e9211d661950e4ca916d10d1ac221ffc1fdcc7fc670a2596b7dd74c": {
+   "id": "64e41ec486bbd3c414fe6b7b34445d46",
+   "datei": "src/assets/crew/tar-zhin.webp"
+  },
+  "be8af48d1b14c338e7f6bfc590d3c15b40be99ebb5e7a64e224645c0b307cd31": {
+   "id": "1948eda10160aed3b5b22496d34e79ca",
+   "datei": "src/assets/crew/tesk.webp"
+  },
+  "4b87d56dbb2aa03786274286071e53d2b6831cc329e4dcd5039ed90501644e43": {
+   "id": "863879735a6bff8cce769bfa8e641d5d",
+   "datei": "src/assets/crew/tevka-rhy.webp"
+  },
+  "4e53ac14095e59dfd2a32b787546804f31dc77671c6224000ca4d42d2edec6e2": {
+   "id": "12f099ffd54c555774b345f33da1fb4a",
+   "datei": "src/assets/crew/thar-zyarth.webp"
+  },
+  "7bc09761f307888a28150374c3757ae963abcde410c5c82f2ffca8ca81082b41": {
+   "id": "dc620bb7165d5a5760019fded4bd088a",
+   "datei": "src/assets/crew/vaska-zhin.webp"
+  },
+  "94c7e4269f715c14c6b7905bd81b4d566a61dbc9c12008222cc70d4082da510e": {
+   "id": "23a9e06e0334ef6e093c3e47b664cbf0",
+   "datei": "src/assets/crew/vesh.webp"
+  },
+  "067ec9d20a0b86742f51ce11704a630ea76aacec9166e6346dc9cdb981f5f3ab": {
+   "id": "d2c9eaaff6b224cbd156c4252a656b68",
+   "datei": "src/assets/crew/vex-dravh.webp"
+  },
+  "64cd50be1f5e7bdb35a90189bc88f544c70b67723049ae199f2b32ad3cd1af2e": {
+   "id": "4aca5d6eca9d20cb1d315860259e1712",
+   "datei": "src/assets/crew/zeugmeister-drok.webp"
+  },
+  "0a61e083775d6a29d8c46644dbf15b7e81a87a90ac995bdb1512c52059599cbd": {
+   "id": "2f3983661e34e13c4d475e2499670d82",
+   "datei": "src/assets/story/zhin-angriff-1.webp"
+  },
+  "e0e15873b4bca542afdf5aa017170260130c707ae8806e3977c219d18bc66784": {
+   "id": "53e5e13ec37805a686298d98ba85076b",
+   "datei": "src/assets/story/zhin-angriff-2.webp"
+  },
+  "b79d2b45fcd87fd339240d69b8d98faa0e04f1259fb6aba484f5c501f106634b": {
+   "id": "82c8438b0a74e0db65bb93c3c3f328cb",
+   "datei": "src/assets/story/zhin-angriff-3.webp"
+  },
+  "e909c98460e1e02461acd2bb70ed7d0bc161bc80166ec116bbfd8ac2d03bf2a3": {
+   "id": "bbd12375954cc8d0c5e550eda786d16b",
+   "datei": "src/assets/story/zhin-werft-heute.webp"
+  },
+  "f65c13d5966b0ee585db6fe2ec902938ec6bed6772dd3df9cfe62bbcfc77e3e8": {
+   "id": "41d49f9de177a713e3694f336ef7ecd8",
+   "datei": "src/assets/crew/zyr-rhy.webp"
   }
  }
 }

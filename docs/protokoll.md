@@ -144,6 +144,9 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
 0bd. **Ein Schiffsbild hat Anhänger im Programm.** Wer Kanonen oder Sockel im Bild versetzt, muss `gunPos`, `turrets` und `turretD` in `loadout.ts` und `slots`, `tur`, `turD` in `duelShip.ts` mitziehen. Umrechnung: (Bildpunkt − 512) / 1024 × Größe. Zur Kontrolle die Türme mit diesen Werten auf das Bild setzen; im Kampfbild verdeckt sie der Steuerkreis.
 0be. **Räume in 3D: Licht einmal gründlich rechnen, Echtzeit nur für das, was sich bewegt.** In der Halle ist das Licht der Wände und des Bodens fertig eingerechnet (Lichtkarten aus Blender). Echte Lampen treffen nur das Schiff. So sieht der Raum nach Film aus und kostet die Grafikkarte kaum etwas. Wird die Form geändert, müssen alle Lichtkarten neu gerechnet werden – Form zuerst fertig machen, Licht zuletzt.
 0bf. **Riesige Größenunterschiede: ein Ort in Stufen statt vier Hallen.** Der Platz der kleinen Schiffe ist im Platz der großen als leuchtendes Tor zu sehen. So bleibt der Maßstab echt, und man versteht die Größe ohne Zahlen.
+0bg. **Auf dem Telefon rechnet die Kantenglättung am Flächenrand knapp über den Rand hinaus.** Ein Wert, der am PC nie unter 0 fällt, ist dort leicht negativ. `pow()`, `sqrt()` und `log()` liefern dann ungültige Zahlen, und die
+   leuchten als helle Ringe. Übergebene Werte deshalb immer mit `max(x, 0.0)` absichern; die Überstrahlung verwirft ungültige Werte zusätzlich. Im Testbrowser sieht man diesen Fehler nicht.
+0bh. **„Das sieht man nie“ muss großzügig gerechnet sein.** Weggelassene Flächen werden zu Löchern, sobald die Kamera an eine neue Stelle darf. Bei zusammenhängenden Flächen nur weglassen, was weit von allem Sichtbaren entfernt liegt.
 (freie Schussbahn, Abstand zum Landeplatz), prüft ein Programm, nicht das Auge. Vor dem Bauen fragen, was die Waffe ist und wie sie arbeitet, nicht nur, was das Bild zeigt.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
@@ -163,6 +166,20 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-01 – 3D-Hangar: alle sechs Split-Jäger, Schiffsaufzug, großer Zoom
+**Was:** Jaguar, Mamba, Asp, Balaur, Chimera und Wolf stehen jetzt alle in der 3D-Halle. Blättert man weiter, fährt die Drehscheibe mit dem Schiff in einen beleuchteten Schacht hinab und kommt mit dem nächsten wieder
+herauf. Der Zoom reicht von gut drei Metern vor dem Rumpf bis zur ganzen Halle. Zweimal tippen holt eine Stelle heran, noch einmal tippen führt zurück. Beim Zoomen verschwindet die Bedienung, das Auge („Zurück“) holt sie wieder.
+**Warum:** Wunsch des Nutzers: „Ja, stell die übrigen Split-Jäger auf die Drehscheibe. Zoomstufe noch größer in beide Richtungen ausbauen“. Dazu zwei Fehler vom Telefon: leuchtende Kreise auf dem Boden, Löcher in der Felswand.
+**Weg:** Jedes Schiff hat eine eigene Drehscheibe: Die Klauen greifen an seiner Unterseite, Licht und Schatten darauf sind dafür gerechnet. Die Halle wird nur einmal geladen, beim Wechsel nur das Schiff (rund 8 MB). Beim Heranholen
+bleibt die Stelle unter den Fingern stehen und dreht sich mit dem Schiff mit. Ein grobes Raster des Rumpfs hält die Kamera immer davor. Reicht beim Hinauszoomen der Platz bis zur Wand nicht, wird der Bildwinkel weiter. Aus der Nähe kommt
+eine feine Oberfläche dazu (Plattenfugen, Kratzer, Abrieb), weil die Bemalung allein dort unscharf wäre. Aufgeteilt in `kamera.ts`, `schiff.ts`, `huelle.ts` und `szene.ts`.
+**Fehler behoben:** Kreise: der untere Rand der Lichtkegel, siehe 0bg. Löcher: weggelassene Felsstücke, siehe 0bh; die Halle ist neu gerechnet.
+**Platz im Artifact:** Porträts und Szenenbilder (`crew`, `story`, 87 Dateien, 34 MB) liegen jetzt im Zusatzspeicher.
+**Eigene Ideen:** Schiffsaufzug, zweimal tippen, Bedienung beim Zoomen ausblenden, feine Oberfläche aus der Nähe.
+**Gemessen vom Nutzer:** 60 Bilder je Sekunde bei 1047 × 1930 Bildpunkten, also voller Auflösung.
+**Geprüft:** Typprüfung und Bau, Tests `loadouts` und `bild-auftraege`, Browserprüfungen `hangar` (gemaltes Hallenbild ohne 3D-Technik) und `hangar3d` (jetzt auch Zoom in beide Richtungen, Schiffswechsel, schnelles Weiterblättern).
+**Gelernt:** Erkenntnisse 0bg und 0bh.
 
 ## 2027-01-01 – Probe: Hangar als echte 3D-Halle (Mamba)
 **Was:** Öffnet man den Hangar mit der Mamba, steht sie als 3D-Modell in einer Felsenhalle der Split auf einer Drehscheibe. Beim ersten Öffnen blickt die Kamera kurz

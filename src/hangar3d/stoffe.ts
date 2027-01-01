@@ -12,6 +12,8 @@ export const WERTE = {
   /** im Spiegelbild selbst keine weitere Spiegelung */
   spiegelnd: { value: 0 },
 };
+/** Was mit der Drehscheibe in den Schacht hinabfährt, versinkt im Dunkeln (im Spiegelbild steht alles auf dem Kopf, dort nicht) */
+const SCHACHT = 'if (spiegelnd > 0.5 && vWelt.y < 0.0) outgoingLight *= smoothstep(-15.0, -1.0, vWelt.y);\n';
 
 const LICHT_AUS = ShaderChunk.lights_fragment_begin.replace(/#if \( NUM_(DIR|POINT|SPOT|RECT_AREA|HEMI)_LIGHTS > 0 \)[^\n]*/g, '#if 0').replace(/#if \( NUM_\w+_LIGHTS > 0 \) && defined\([^\n]*/g, '#if 0');
 
@@ -60,11 +62,55 @@ varying vec3 vWelt; uniform float faerben, dunkel, spiegelnd; uniform sampler2D 
           sp /= 1.0 + 0.55 * max(sp.r, max(sp.g, sp.b)); // Lampen spiegeln sich im nassen Metall, ohne den Boden zu überstrahlen
           glanz = mix(glanz * 0.3, sp, 0.92) * (1.6 + 3.0 * f);
         }` : ''}
-        radiance += glanz;`);
+        radiance += glanz;`)
+      .replace('#include <opaque_fragment>', SCHACHT + '#include <opaque_fragment>');
   };
   m.customProgramCacheKey = () => `halle-${a.boden ? 1 : 0}`;
   return m;
 }
+
+/**
+ * Bemalter Rumpf. Aus der Nähe (unter 14 m) kommt eine feine Oberfläche dazu – Walzspuren, Kratzer, kleine Dellen –,
+ * von drei Seiten aufgelegt, damit sie überall passt. So bleibt der Rumpf auch eine Armlänge vor der Kamera scharf.
+ */
+export function schiffsstoff(farbe: Texture, normal: Texture, orm: Texture, licht: Texture, fein: Texture): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ map: farbe, normalMap: normal, aoMap: orm, roughnessMap: orm, metalnessMap: orm, metalness: 1, roughness: 1, emissive: new Color(1, 1, 1), emissiveMap: licht, emissiveIntensity: 2.2, side: DoubleSide });
+  orm.channel = 0; m.aoMapIntensity = 0.9;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { zeit: WERTE.zeit, spiegelnd: WERTE.spiegelnd, fein: { value: fein } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt, vOrt, vOrtN;').replace('#include <project_vertex>', '#include <project_vertex>\nvWelt = (modelMatrix * vec4(transformed, 1.0)).xyz; vOrt = transformed; vOrtN = objectNormal;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWelt, vOrt, vOrtN; uniform mat4 modelMatrix; uniform sampler2D fein; uniform float spiegelnd;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        float nahe = spiegelnd * (1.0 - smoothstep(4.0, 15.0, vViewPosition.z));
+        if (nahe > 0.002) {
+          vec3 g = pow(abs(normalize(vOrtN + 1e-4)), vec3(4.0)); g /= g.x + g.y + g.z; vec3 q = vOrt * 0.42, q2 = vOrt.yzx * 2.3 + 0.37;
+          vec3 fx = texture2D(fein, q.yz).xyz, fy = texture2D(fein, q.xz).xyz, fz = texture2D(fein, q.xy).xyz, gx = texture2D(fein, q2.xy).xyz, gy = texture2D(fein, q2.yz).xyz, gz = texture2D(fein, q2.xz).xyz;
+          vec2 ex = (fx.xy + gx.xy * 0.7) * 2.0 - 1.7, ey = (fy.xy + gy.xy * 0.7) * 2.0 - 1.7, ez = (fz.xy + gz.xy * 0.7) * 2.0 - 1.7;
+          vec3 hub = g.x * vec3(0.0, ex) + g.y * vec3(ey.x, 0.0, ey.y) + g.z * vec3(ez, 0.0);
+          normal = normalize(normal + nahe * 0.55 * (viewMatrix * modelMatrix * vec4(hub, 0.0)).xyz * faceDirection);
+          float rauh = dot(g, vec3(fx.z + gx.z, fy.z + gy.z, fz.z + gz.z)) * 0.5; roughnessFactor = clamp(roughnessFactor * mix(1.0, 0.5 + rauh, nahe), 0.08, 1.0);
+          vec3 grob = texture2D(map, vMapUv, 2.5).rgb; diffuseColor.rgb = max(vec3(0.0), diffuseColor.rgb + (diffuseColor.rgb - grob) * 0.55 * nahe) * mix(1.0, 0.45 + rauh * 0.95, nahe); // Kanten der Bemalung nachschärfen, Abrieb
+        }`)
+      .replace('#include <opaque_fragment>', SCHACHT + '#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'schiff-fein';
+  return m;
+}
+
+/** Wand des Schachts unter der Drehscheibe: Platten, Führungsschienen, umlaufende Lichtringe; nach unten wird es dunkel */
+export const schachtwand = () => new ShaderMaterial({
+  uniforms: WERTE, side: DoubleSide,
+  vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec3 vP; uniform float leucht;
+  float fuge(float x, float b) { float f = abs(fract(x) - 0.5) * 2.0, w = fwidth(x) * 2.0; return smoothstep(1.0 - b - w, 1.0 - b + w, f); }
+  void main() { float a = atan(vP.y, vP.x) / 6.28318, t = -vP.z, ring = mod(t, 3.6) - 1.8, schiene = fuge(a * 12.0, 0.10);
+    float platte = fract(sin(dot(vec2(floor(a * 48.0), floor(t / 1.8 + 0.5)), vec2(12.9, 78.2))) * 43758.5);
+    vec3 c = vec3(0.10, 0.075, 0.06) * (0.6 + 0.6 * platte) * (1.0 - 0.7 * max(fuge(a * 48.0, 0.05), fuge(t / 1.8, 0.05))) * mix(1.0, 1.9, schiene);
+    vec3 amber = vec3(1.0, 0.44, 0.10); float b = 1.0 - smoothstep(0.07, 0.07 + fwidth(t) * 1.5, abs(ring));
+    vec3 aus = c * amber * (2.6 / (1.0 + 2.2 * ring * ring)) + c * vec3(1.0, 0.84, 0.66) * 2.5 * exp(-t * 0.5) + amber * 9.0 * b * (1.0 - schiene) * leucht / 0.3;
+    gl_FragColor = vec4(aus * smoothstep(17.5, 3.0, t), 1.0); }`,
+});
 
 /** Leuchtkörper: Farbe und Kraft stehen in den Ecken */
 export const leuchten = () => new ShaderMaterial({
@@ -94,12 +140,16 @@ export const ausblick = (bild: Texture) => new ShaderMaterial({
   fragmentShader: 'varying vec2 vU; uniform sampler2D bild; void main() { vec3 c = texture2D(bild, vU).rgb; gl_FragColor = vec4(c * c * 6.0, 1.0); }',
 });
 
-/** Lichtkegel unter den Deckenlampen: hell an der Lampe, weich am Rand, Staub zieht hindurch */
+/**
+ * Lichtkegel unter den Deckenlampen: hell an der Lampe, weich am Rand, Staub zieht hindurch.
+ * max(vT, 0): Beim Kantenglätten rechnen Telefone am Rand knapp über die Fläche hinaus; pow() aus einer negativen Zahl ist
+ * ungültig und leuchtete als heller Ring auf dem Boden.
+ */
 export const kegel = () => new ShaderMaterial({
   uniforms: WERTE, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
   vertexShader: 'varying vec3 vN, vB, vW; varying float vT, vD; void main() { vT = uv.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vD = -p.z; vN = normalize(normalMatrix * normal); vB = normalize(-p.xyz); vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * p; }',
   fragmentShader: `varying vec3 vN, vB, vW; varying float vT, vD; uniform float zeit; ${RAUSCH}
-  void main() { float k = pow(abs(dot(normalize(vN), normalize(vB))), 2.2); float s = 0.65 + 0.7 * wolken(vec2(vW.x * 0.10 + vW.z * 0.13, vW.y * 0.09 - zeit * 0.05)); gl_FragColor = vec4(vec3(1.0, 0.80, 0.58) * k * s * pow(vT, 1.6) * smoothstep(6.0, 34.0, vD) * 0.058, 1.0); }`,
+  void main() { float k = pow(abs(dot(normalize(vN), normalize(vB))), 2.2); float s = 0.65 + 0.7 * wolken(vec2(vW.x * 0.10 + vW.z * 0.13, vW.y * 0.09 - zeit * 0.05)); gl_FragColor = vec4(vec3(1.0, 0.80, 0.58) * k * s * pow(max(vT, 0.0), 1.6) * smoothstep(6.0, 34.0, vD) * 0.058, 1.0); }`,
 });
 
 /** Schwebeteilchen, Dampf, Funken und ferner Verkehr: alles rechnet die Grafikkarte aus Startwert und Zeit */

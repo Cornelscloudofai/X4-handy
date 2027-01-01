@@ -1312,6 +1312,8 @@ h3 .count { margin-right: auto; display: inline-grid; place-items: center; min-w
 .h3d-bild.h3d-an { opacity: 1; }
 .h3d-mess { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font: 500 11.5px Barlow, sans-serif; color: rgba(255, 224, 190, 0.6); opacity: 0; transition: opacity 0.7s; pointer-events: none; }
 .h3d-frei ~ .h3d-mess { opacity: 1; }
+.h3d-ruf { position: absolute; left: 0; right: 0; top: 35%; text-align: center; font: 500 12.5px Barlow, sans-serif; letter-spacing: 0.04em; color: #ffcf96; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+.h3d-wartet .h3d-ruf { opacity: 0.9; transition: opacity 0.5s 0.5s; }
 .hgr-3d:has(.h3d-lade) { background: radial-gradient(90% 46% at 50% 36%, #17110d, #07080a 78%); }
 .h3d-lade { position: absolute; left: 50%; top: 34%; width: 190px; margin-left: -95px; text-align: center; transition: opacity 0.6s; }
 .h3d-lade.h3d-weg { opacity: 0; }
@@ -1326,7 +1328,8 @@ h3 .count { margin-right: auto; display: inline-grid; place-items: center; min-w
 .modal.hgr:has(.h3d-an)::before { background: linear-gradient(180deg, rgba(3, 7, 12, 0.55), rgba(3, 7, 12, 0) 20%, rgba(3, 7, 12, 0) 50%, rgba(3, 7, 12, 0.35) 66%, rgba(3, 7, 12, 0.82) 100%); }
 .hgr:has(.h3d-kino, .h3d-frei) :is(.hgr-modes, .hgr-los, .hgr-lostate, .hgr-lines, .hgr-shipbar, .hgr-hots, .hgr-stats, .hgr-foot), .hgr:has(.h3d-kino) .hgr-top > *, .hgr:has(.h3d-frei) .hgr-top > *:not(.h3d-auge) { opacity: 0; pointer-events: none; }
 .modal.hgr:has(.h3d-kino, .h3d-frei)::before { opacity: 0.25; }
-.hgr:has(.h3d-frei) .h3d-auge { background: rgba(63, 224, 197, 0.22); }
+.hgr:has(.h3d-frei) .h3d-auge { position: relative; background: rgba(63, 224, 197, 0.22); }
+.hgr:has(.h3d-frei) .h3d-auge::after { content: 'Zurück'; position: absolute; right: calc(100% + 9px); top: 50%; transform: translateY(-50%); font: 600 13px Barlow, sans-serif; color: #c9f5ec; text-shadow: 0 1px 5px #000; white-space: nowrap; }
 .hgr-top { position: absolute; z-index: 6; top: calc(var(--safe-top) + 10px); left: 12px; right: 12px; display: flex; align-items: center; gap: 8px; }
 .hgr-back, .hgr-iconbtn { width: 40px; height: 40px; flex: none; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(6, 16, 24, 0.82); color: var(--teal); display: grid; place-items: center; backdrop-filter: blur(4px); }
 .hgr-crumbs { min-width: 0; flex: 1; line-height: 1.12; text-shadow: 0 1px 6px #000; }

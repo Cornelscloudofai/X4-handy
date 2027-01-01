@@ -12,7 +12,7 @@ export class Nachbild {
   haupt: WebGLRenderTarget;
   private runter = new ShaderMaterial({ blending: NoBlending, depthTest: false, depthWrite: false, uniforms: { b: { value: null }, s: { value: new Vector2() }, erst: { value: 0 } }, vertexShader: ECKEN, fragmentShader: `
     varying vec2 u; uniform sampler2D b; uniform vec2 s; uniform float erst;
-    vec3 h(vec2 o) { vec3 c = min(texture2D(b, u + o * s).rgb, vec3(24.0)); if (erst > 0.5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(0.55, 1.9, l); c /= 1.0 + l * 0.06; } return c; }
+    vec3 h(vec2 o) { vec3 c = min(texture2D(b, u + o * s).rgb, vec3(24.0)); if (erst > 0.5) { float l = max(c.r, max(c.g, c.b)); if (!(l >= 0.0 && l <= 24.0)) return vec3(0.0); /* ungültige Werte nie überstrahlen lassen */ c *= smoothstep(0.55, 1.9, l); c /= 1.0 + l * 0.06; } return c; }
     void main() { vec3 c = h(vec2(0.0)) * 0.125 + (h(vec2(-1., -1.)) + h(vec2(1., -1.)) + h(vec2(-1., 1.)) + h(vec2(1., 1.))) * 0.125 + (h(vec2(-2., 0.)) + h(vec2(2., 0.)) + h(vec2(0., -2.)) + h(vec2(0., 2.))) * 0.0625 + (h(vec2(-2., -2.)) + h(vec2(2., -2.)) + h(vec2(-2., 2.)) + h(vec2(2., 2.))) * 0.03125; gl_FragColor = vec4(c, 1.0); }` });
   private rauf = new ShaderMaterial({ transparent: true, blending: 2, depthTest: false, depthWrite: false, uniforms: { b: { value: null }, s: { value: new Vector2() }, k: { value: 1 } }, vertexShader: ECKEN, fragmentShader: `
     varying vec2 u; uniform sampler2D b; uniform vec2 s; uniform float k;

@@ -20,7 +20,7 @@ Dateien). Netlify und die App kennen diese Grenzen nicht; dort liegt das Spiel v
 Neben der Version hat das Artifact einen eigenen Speicher: **1.024 MiB und 5.000 Dateien**, je Datei 32 MiB. Er nimmt Bilder und Videos an, aber keine
 Musik und keine Klänge. Dateien darin bleiben Byte für Byte gleich und laden im Spiel als `/_blob/<id>`.
 
-- Ausgelagert sind die Ordner aus `AUSLAGERN` im Packskript (`filme`, `menu`, `schiffe`, `hangar`, `gefecht`, `wellen`). Dadurch hat die Version statt
+- Ausgelagert sind die Ordner aus `AUSLAGERN` im Packskript (`filme`, `menu`, `schiffe`, `hangar`, `gefecht`, `wellen`, seit dem 01.01.2027 auch `crew` und `story`). Dadurch hat die Version statt
   5 MiB jetzt rund **61 MiB und 195 Dateien** frei – genug für alle offenen Bilder aus `OFFENE-BILDER.md`.
 - `scripts/artifact-auslagerung.json` merkt sich je Datei Prüfsumme und Kennung. Das Packskript lässt diese Dateien weg und schreibt die Verweise um.
   Bleibt ein Verweis übrig, bricht es ab. Netlify und die App merken davon nichts, dort liegt alles wie bisher in `dist/`.
@@ -34,7 +34,8 @@ Musik und keine Klänge. Dateien darin bleiben Byte für Byte gleich und laden i
 
 ## Wenn der Platz knapp wird – in dieser Reihenfolge
 
-1. **Weitere Ordner auslagern:** `AUSLAGERN` im Packskript ergänzen (`story`, `crew`, `sektoren`, `szenen`), hochladen, eintragen. Kostet nichts an Qualität.
+1. **Weitere Ordner auslagern:** `AUSLAGERN` im Packskript ergänzen, hochladen, eintragen. Übrig sind `sektoren` und `szenen` (38 MB; `sceneBg.ts` liest
+   deren Bildpunkte aus – vorher im Artifact prüfen, ob das mit ausgelagerten Bildern geht) und die Schiffsbilder aus `hangar3d` (45 MB, gehen an WebGL, ebenso prüfen). Kostet nichts an Qualität.
 2. **Dateizahl:** weitere Sprite-Gruppen in Pakete nehmen (`IMG_GROUP` im Packskript).
 3. **Kampf-Simulator als eigenes Artifact.** Letzter Ausweg: getrennte Spielstände, ein Link statt eines Knopfs.
 

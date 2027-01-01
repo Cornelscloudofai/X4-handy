@@ -1,6 +1,6 @@
 """Licht der Jägerbucht einrechnen und Formen für das Spiel ablegen.
 
-python backen.py <kacheln> <schiff.glb> <ausgabe> form                     halle.bin (Formen mit zweiter Abwicklung), szene.blend
+python backen.py <kacheln> <schiff.glb> <ausgabe> form [länge]             halle.bin, teller.bin (Drehscheibe mit Klauen für dieses Schiff), szene.blend
 python backen.py <kacheln> <schiff.glb> <ausgabe> licht gross|klein|teller <größe> <proben>   Lichtkarte als EXR
 """
 import os
@@ -9,7 +9,7 @@ import numpy as np
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.dirname(H)]
 import bpy
 import licht
-from packen import packen, mass
+from packen import packen, mass, loch
 
 KA, GLB, AUS, WAS = sys.argv[1:5]
 GRUPPEN = ('gross', 'klein', 'teller')
@@ -43,7 +43,7 @@ def trennen(alle):
     for o in alle:
         if o['stoff'] in ('licht', 'glut'): continue
         V += [o.matrix_world @ v.co for v in o.data.vertices]; F += [[i + n for i in p.vertices] for p in o.data.polygons]; n += len(o.data.vertices)
-    baum = BVHTree.FromPolygons(V, F); blick = [Vector((x, y, z)) for y in (-50, -36, -20, -4, 12, 28, 44) for x in (-27, -12, 3, 18, 29) for z in (1.4, 9, 20, 31)] + [Vector((x, y, .9)) for x, y in ((0, 9), (-8, -7), (8, -7), (-14, 3), (14, 3), (4, -2), (-4, 2))]
+    baum = BVHTree.FromPolygons(V, F); blick = [Vector((x, y, z)) for y in (-50, -36, -20, -4, 12, 28, 44) for x in (-30, -12, 3, 18, 30) for z in (1.4, 9, 20, 31, 36)] + [Vector((x, y, .9)) for x, y in ((0, 9), (-8, -7), (8, -7), (-14, 3), (14, 3), (4, -2), (-4, 2))]
     aus = []
     for o in alle:
         aus.append(o)
@@ -59,6 +59,8 @@ def trennen(alle):
                     if baum.ray_cast(s, d / l, l)[0] is None: ok = True; break
                 if ok: break
             if not ok: weg.append(p.index)
+        if o['stoff'] == 'fels':  # zusammenhängende Fläche: nur weglassen, was weitab von allem Sichtbaren liegt, sonst bleiben Löcher
+            for _ in range(3): w = set(weg); gut = {i for p in o.data.polygons if p.index not in w for i in p.vertices}; weg = [k for k in weg if not gut & set(o.data.polygons[k].vertices)]
         if weg:
             k = o.copy(); k.data = o.data.copy(); k.name = 'dahinter-' + o.name; bpy.context.scene.collection.objects.link(k); k['stoff'] = 'dahinter'; w = set(weg); print(o.name, 'unsichtbar', len(weg), 'von', len(o.data.polygons))
             for m, behalten in ((o, False), (k, True)):
@@ -67,7 +69,7 @@ def trennen(alle):
 
 
 if WAS == 'form':
-    licht.szene(KA, 16, GLB); alle = [o for o in bpy.data.objects if o.type == 'MESH' and 'stoff' in o]
+    licht.szene(KA, 16, GLB, float(sys.argv[5]) if len(sys.argv) > 5 else 32.0); alle = [o for o in bpy.data.objects if o.type == 'MESH' and 'stoff' in o]
     alle = trennen(alle); bpy.context.view_layer.update()
     for g in GRUPPEN:
         bpy.ops.object.select_all(action='DESELECT'); q = [o for o in alle if gruppe(o) == g and o['stoff'] not in ('licht', 'glut')]
@@ -76,7 +78,7 @@ if WAS == 'form':
         bpy.ops.uv.smart_project(angle_limit=1.15, margin_method='FRACTION', island_margin={'gross': .0006, 'klein': .0005, 'teller': .0008}[g], area_weight=0.0, correct_aspect=False, scale_to_bounds=False); bpy.ops.object.mode_set(mode='OBJECT')
         a = np.concatenate([np.array([c.uv[:] for c in o.data.uv_layers['karte'].data]) for o in q]); print('Abwicklung', g, a.min(0), a.max(0))
     bpy.ops.wm.save_as_mainfile(filepath=f'{AUS}/szene.blend', compress=True)
-    packen([(f"{o['stoff']}:{gruppe(o)}:{o['teil']}", form(o)) for o in alle], f'{AUS}/halle.bin')
+    for datei, mit in (('halle', lambda o: gruppe(o) != 'teller'), ('teller', lambda o: gruppe(o) == 'teller')): packen([(n, loch(f, 19.1) if n == 'boden:gross:' else f) for n, f in ((f"{o['stoff']}:{gruppe(o)}:{o['teil']}", form(o)) for o in alle if mit(o))], f'{AUS}/{datei}.bin')
 else:
     G, B, PR = sys.argv[5], int(sys.argv[6]), int(sys.argv[7]); bpy.ops.wm.open_mainfile(filepath=f'{AUS}/szene.blend'); s = bpy.context.scene
     im = bpy.data.images.new('karte', B, B, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'

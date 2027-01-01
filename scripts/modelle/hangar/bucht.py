@@ -353,7 +353,14 @@ def drehteller(treffer):
     b.saeule('metall', (0, 0, 0.3), (3.0, 2.3), 0.7, 24, ton=0.7); b.saeule('wand', (0, 0, 0.9), 1.6, 0.5, 16, skala=0.4)
     lampe(b, (0, 2.9, 0.75), (1.2, 0.2, 0.12), KALT, 10); lampe(b, (0, -2.9, 0.75), (1.2, 0.2, 0.12), KALT, 10)
     # Halteklauen: Fuß auf der Scheibe, geknickter Arm, Kopf mit drei Fingern am Rumpf
-    for x, y, fx, fy in ((0.0, 7.2, 0.0, 11.6), (-4.6, -5.2, -9.0, -8.6), (4.6, -5.2, 9.0, -8.6)):
+    def paar():
+        """Griffstelle unter beiden Flügeln: nächste Stelle, an der links und rechts Rumpf ist (auch rund um den Kopf der Klaue)"""
+        for d in sorted(((a, c) for a in np.arange(-1.2, 2.5, .3) for c in np.arange(-1.5, 1.6, .3)), key=lambda q: q[0] ** 2 + q[1] ** 2):
+            x, y = 4.6 + d[0], -5.2 + d[1]
+            if all(treffer(s * x + u, y + v)[0] is not None for s in (-1, 1) for u, v in ((0, 0), (.6, 0), (-.6, 0), (0, .6), (0, -.6))): return x, y
+        return 4.6, -5.2
+    px, py = paar()
+    for x, y, fx, fy in ((0.0, 7.2, 0.0, 11.6), (-px, py, -px - 4.4, py - 3.4), (px, py, px + 4.4, py - 3.4)):
         z, n = treffer(x, y)
         if z is None: print('kein Rumpf bei', x, y); continue
         w = np.degrees(np.arctan2(y - fy, x - fx)); R = dreh(z=w); f = np.array([fx, fy, H]); k = np.array([x, y, z]); print('Klaue', x, y, 'Höhe', round(float(z), 2))

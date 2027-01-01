@@ -27,21 +27,31 @@ Python mit `bpy` 5.3, `numpy`, `Pillow`, `OpenEXR` und `oidn` (Entrauschen; brau
 ```sh
 python kacheln.py <poly-haven-ordner> <kacheln>                       # nahtlose Oberflächen (10 s)
 python probe.py <kacheln> <schiff.glb> bild.png spiel 480 12          # Ansicht prüfen: spiel vorn hinten seite halle zurueck hoch nah
-python backen.py <kacheln> <schiff.glb> <aus> form                    # Formen → halle.bin (20 s)
+python backen.py <kacheln> <schiff.glb> <aus> form <länge>            # Formen → halle.bin (ohne Scheibe) und teller.bin (20 s)
 python backen.py <kacheln> <schiff.glb> <aus> licht gross 4096 24     # Licht einrechnen: gross, klein 3072 20, teller 2048 40
 python karten.py licht <aus> src/assets/hangar3d gross                # entrauschen und als WebP ablegen
 python dock.py <kacheln> blick.exr blick 5120 16                      # Ausblick (gut 15 Minuten), dann: karten.py blick blick.exr <ziel>
 python schiff.py <name> <länge> <höhe> src/assets/hangar3d            # neues Schiff für die Drehscheibe
 ```
 
-- **Nach jedem neuen `form` alle drei Lichtkarten neu rechnen** und `halle.bin` mitkopieren, sonst sitzt das Licht an der falschen Stelle.
-- Ein weiteres S-Schiff braucht `schiff.py`, eine Lichtkarte `teller` (enthält seinen Schatten) und einen Eintrag in `HALLE_3D` (`src/ui/hangar3d.ts`).
+- **Nach einer Änderung an der Halle `gross` und `klein` neu rechnen** und `halle.bin` mitkopieren, sonst sitzt das Licht an der falschen Stelle.
+  Die Drehscheiben hängen nicht davon ab.
+- **Jedes Schiff hat seine eigene Drehscheibe**, denn die Klauen greifen an seiner Unterseite und sein Schatten liegt auf dem Boden.
+  Ein weiteres S-Schiff braucht:
+  1. `schiff.py <name> <länge> 2.9 src/assets/hangar3d`
+  2. `backen.py … <aus> form <länge>`, darin auf „Klaue …“ achten: Steht dort „kein Rumpf bei …“, fehlt eine Klaue. Die hinteren beiden suchen sich selbst
+     eine Stelle, an der links und rechts Rumpf ist.
+  3. `backen.py … <aus> licht teller 2048 40`, entrauschen, dann `teller.bin` als `<name>-teller.bin` und `licht-teller.webp` als `<name>-boden.webp` ablegen
+  4. einen Eintrag in `HALLE_3D` (`src/ui/hangar3d.ts`)
+- Unter der Scheibe ist ein rundes Loch im Boden (`loch()` in `packen.py`). Den Schacht darunter zeichnet das Spiel selbst (`schachtwand` in `stoffe.ts`).
+- `trennen()` lässt Flächen weg, die man nie sieht. Beim Fels bleibt alles stehen, was in der Nähe von Sichtbarem liegt; vorher gab es dort Löcher.
 - Maße in Metern, z nach oben, Tor bei y = +56, Schmiede bei y = −56, Drehscheibe im Ursprung.
 - Flächen mit der Innenseite nach außen werden beim Einrechnen schwarz. `formen.py` prüft geschlossene Körper selbst; einzelne Flächen von Hand prüfen.
 
 ## Ansehen ohne das Spiel
 
-`npx vite --port 5199`, dann `/scripts/modelle/hangar/probe.html?mitte=0.34` (weitere Werte: `seite`, `hoehe`, `naehe`, `dreh`, `blick=frei`, `teil=0.3,0.4`).
+`npx vite --port 5199`, dann `/scripts/modelle/hangar/probe.html?mitte=0.34` (weitere Werte: `schiff`, `seite`, `hoehe`, `naehe`, `dreh`, `blick=frei`, `teil=0.3,0.4`,
+`tipp=200,300` mit `nah=0.1` für eine Nahaufnahme, `hub=0.5` für die Scheibe im Schacht).
 Prüfung im Spiel: `node scripts/hangar3d-shot.mjs <ordner>` (nach `npx vite build`).
 
 Bilder zum Nachsehen liegen in `grafik-vorrat/modelle/hangar/`: das Dock mit allen vier Größen (mit und ohne Beschriftung) und die Jägerbucht, wie sie im Spiel aussieht.
