@@ -199,6 +199,7 @@ Die gemalten Turmringe sind aus dem Ausgangsbild entfernt. An der Klapperschlang
 und drei Panzerdeckel sind weg: Sie verdeckten nichts mehr, einer stand einem Turm im Weg.
 Auf Wunsch des Nutzers stehen die Entwürfe schon auf der Drehseite. Dort können Türme jetzt schräg, an der Bordwand und kopfüber sitzen; `heben.js` sagt jedem Turm, wie hoch er das Rohr über Nachbarn und Platten nehmen muss. Erst im Licht der Drehseite fiel auf,
 dass der neue Boden der Maschinennische 18 Bildpunkte ins Leere ragte und eine Halsschuppe ohne Rumpf darunter stand. `ueberhang.py` sucht solche Stellen seitdem von selbst.
+Alle drei Schiffe sind neu gerechnet und auf der Drehseite geprüft (Vorn, Brücke, Türme, Bauch, Feuern). Das Flottenbild, die 2D-Bilder und das Spiel zeigen noch die alten Fassungen, bis der Nutzer die Form freigibt.
 Turmzahlen: Waran +4 kleine (Wunsch des Nutzers, keine Sonderregel für einzelne Schiffe), Klapperschlange und Raptor unverändert.
 **Offen:** Freigabe der Entwürfe; danach fertig rechnen, Drehseite, 2D-Bilder und Turmplätze im Spiel, Ausgleich des Warans messen. Bauchtürme im 2D-Bild: Vorschlag verbergen, Schüsse kommen unter dem Rumpf hervor.
 **Gelernt:** Erkenntnisse 0bm bis 0bo.
