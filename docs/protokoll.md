@@ -141,7 +141,7 @@ Grundsätze, die aus Fehlern entstanden sind. Vor größeren Änderungen lesen.
 Teile, die schweben, findet ein Programm zuverlässiger als das Auge: nach jedem neuen Schiff `schwebt.py`.
 Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt bauen, dann passen sie auf jedes Schiff.
 0bc. **Was im Bild von oben stimmt, kann als Körper falsch sein.** Verdeckte Kanonen, halbe Raketen und durchgemalte Ringe sieht man erst von vorn, von der Seite und von unten. Was sich messen lässt
-(freie Schussbahn, Abstand zum Landeplatz), prüft ein Programm, nicht das Auge.
+(freie Schussbahn, Abstand zum Landeplatz), prüft ein Programm, nicht das Auge. Vor dem Bauen fragen, was die Waffe ist und wie sie arbeitet, nicht nur, was das Bild zeigt.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -169,6 +169,7 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
 - Cobra: Landeplatz 31 × 22 m statt 24 × 17 m. Der Jaguar (25,9 × 16,1 m) hat jetzt rundum fast 3 m Platz. Das Deck hat eine eigene Zeichnung statt des gestreckten Bilds.
 - Wolf: keine halben Raketen mehr über und unter den echten. Dafür sitzen die drei Flügelraketen in einem sichtbaren Startkasten.
 - Drehseite: Knopf „Kanonen feuern“ für alle acht Schiffe.
+- Neutron-Turm: jetzt eine echte Gatling. Sechs Rohre sitzen im Kreis um eine Mittelwelle, laufen vor dem Feuern an und drehen sich danach aus. Vorher lagen sie in zwei Reihen übereinander.
 
 **Warum:** Der Nutzer hat auf zwei Bildschirmfotos gezeigt, dass Flügel und Aufbauten vor den Kanonen liegen, und Türme, Landeplatz, Dragon-Unterseite und Wolf-Raketen bemängelt.
 
@@ -177,6 +178,8 @@ Bewegliche Teile (Türme) von Anfang an als eigene Modelle mit festem Drehpunkt 
 - Ursache der Ringe: Dunkle Flächen nach unten bekamen das Bild der Oberseite. Ursache der halben Raketen: Die Plattenerkennung hatte gemalte Raketen für Panzerplatten gehalten.
 - Der nach außen gebogene Flügel des Balaur sah erst wie eine dünne Kralle aus, deshalb die Innenwange.
 - Das gemalte Deck der Cobra wurde beim Strecken unscharf. Linien, Pfeile und Landefelder sind jetzt echte Teile.
+
+- Beim Neutron-Turm zeigt auch das gemalte Bild zwei Reihen zu drei Rohren. Ich hatte es wörtlich nachgebaut, obwohl die Waffe „Neutronen-Gatling“ heißt. `backen.py` trennt das Rohrbündel jetzt als eigenes Teil ab (Gruppe 3, `LAUFACHSE`).
 
 **Gelernt:** Erkenntnis 0bc.
 

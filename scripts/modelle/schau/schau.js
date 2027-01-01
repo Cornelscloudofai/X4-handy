@@ -16,12 +16,12 @@ const SCHIFFE = {
   dragon: {
     name: 'Dragon', art: 'Korvette', meter: '149 m', text: 'Sechs Bugkanonen, ein Raketenwerfer, Torpedos im Kiel, zwei Turmsockel.', mb: 16.7, gross: true, ton: 0.8, kasten: [281, 72, 743, 945], duesen: [[512, 922, 46]], kanzel: [655, 74],
     paare: ['Links', 'Rechts'], sockel: [[438.5, 572, 59, 21, 0], [585.5, 572, 59, 21, 1]], gast: { schiff: 'mamba', knopf: 'Mamba daneben', ort: [806, 430, 96], schub: true },
-    nah: { Turm: [[438.5, 548, 68], [-1.6, 1.0, -1.6]], Torpedos: [[512, 350, -52], [-1.5, -0.7, -2.4]] },
+    nah: { Turm: [[438.5, 548, 68], [-1.2, 0.8, -1.2]], Torpedos: [[512, 350, -52], [-1.5, -0.7, -2.4]] },
   },
   cobra: {
     name: 'Cobra', art: 'Fregatte', meter: '148 m', text: 'Ein schweres Buggeschütz, Landeplatz für einen Jäger, vier Turmsockel.', mb: 16.5, gross: true, kasten: [248, 45, 776, 941], duesen: [[428, 916, 33], [512, 930, 37], [596, 916, 33]], kanzel: [300, 46],
     paare: ['Vorn', 'Hinten'], sockel: [[434, 510, 59, 20, 0], [590, 510, 59, 20, 0], [394, 728, 60, 20, 1], [630, 728, 60, 20, 1]], gast: { schiff: 'jaguar', knopf: 'Jaguar landet', ort: [512, 643, 84], schub: false },
-    nah: { Turm: [[434, 488, 68], [-1.6, 1.0, -1.6]], Landeplatz: [[512, 643, 64], [-2.1, 1.8, -2.0]] },
+    nah: { Turm: [[434, 488, 68], [-1.2, 0.8, -1.2]], Landeplatz: [[512, 643, 64], [-2.1, 1.8, -2.0]] },
   },
 };
 const CM = { mamba: 3.28, jaguar: 3.24, dragon: 16.99, cobra: 16.48 }; // Zentimeter je Bildpunkt, daraus das echte Größenverhältnis
@@ -30,7 +30,7 @@ const TUERME = {
   puls: { name: 'Puls', text: 'Zwei Schienen, schnelle blaue Schüsse im Wechsel.', radius: 258, dreh: [512, 674], muendung: [[463, 40, 92], [561, 40, 92]], farbe: [0.08, 0.7, 1.6], schuss: 14, takt: 0.13, laenge: 0.5, dick: 0.02, tempo: 15, rueck: 0.25 },
   plasma: { name: 'Plasma', text: 'Ein dickes Rohr, langsame Plasmakugeln mit viel Wucht.', radius: 276, dreh: [512, 673], muendung: [[512, 40, 108]], farbe: [0.12, 1.5, 0.05], schuss: 3, takt: 0.75, laenge: 0.3, dick: 0.075, tempo: 7, rueck: 0.7 },
   boson: { name: 'Boson', text: 'Lange Lanze, ein gebündelter Strahl mit großer Reichweite.', radius: 180, dreh: [512, 768], muendung: [[512, 60, 82]], farbe: [0.5, 0.12, 2], schuss: 2, takt: 1.1, laenge: 14, dick: 0.022, tempo: 0, rueck: 0.2 },
-  neutron: { name: 'Neutron', text: 'Sechs Rohre, Munition läuft über einen Gurt aus dem Kasten zu.', radius: 338, dreh: [512, 590], muendung: [[450, 88, 92], [512, 102, 92], [576, 88, 92], [450, 196, 142], [512, 206, 142], [576, 196, 142]], farbe: [1.8, 0.55, 0.08], schuss: 36, takt: 0.055, laenge: 0.26, dick: 0.012, tempo: 18, rueck: 0.12 },
+  neutron: { name: 'Neutron', text: 'Gatling: Sechs Rohre im Kreis laufen an, drehen sich und feuern reihum. Die Munition kommt über einen Gurt aus dem Kasten.', radius: 338, dreh: [512, 590], muendung: [[512, 86, 175]], anlauf: 0.55, farbe: [1.8, 0.55, 0.08], schuss: 36, takt: 0.055, laenge: 0.26, dick: 0.012, tempo: 18, rueck: 0.12 },
   tau: { name: 'Tau', text: 'Glühende Spulen beschleunigen schwere Geschosse, zwei auf einmal.', radius: 276, dreh: [512, 655], muendung: [[474, 60, 96], [550, 60, 96]], farbe: [1.9, 0.3, 0.05], schuss: 5, takt: 0.42, laenge: 0.8, dick: 0.026, tempo: 21, rueck: 0.5, zugleich: true },
   flak: { name: 'Flak', text: 'Vier lange Rohre gegen Jäger. Die Granaten platzen in der Luft.', radius: 358, dreh: [512, 614], muendung: [[397, 10, 118], [474, 10, 118], [550, 10, 118], [627, 10, 118]], farbe: [1.6, 0.95, 0.25], schuss: 20, takt: 0.1, laenge: 0.16, dick: 0.013, tempo: 14, rueck: 0.45, platzt: 0.42 },
 };
@@ -272,8 +272,8 @@ const setzeAuf = async (nr, art, fall = true) => {
   gruppe.scale.setScalar((r0 * 4) / 3 / a.radius);
   gruppe.position.copy(ort(x, y, z));
   bau.add(gruppe);
-  const dreh = innen.getObjectByName('dreh'), rohr = innen.getObjectByName('rohr');
-  tuerme[nr] = { art, a, gruppe, dreh, rohr, rohrOrt: rohr.position.clone(), hoch: gruppe.position.y, fall: fall && !ruhig ? 1 : 0, seite: Math.sign(x - 512), gier: 0, nick: 0, naechster: 0, offen: 0, lauf: 0, stoss: 0 };
+  const dreh = innen.getObjectByName('dreh'), rohr = innen.getObjectByName('rohr'), buendel = innen.getObjectByName('lauf');
+  tuerme[nr] = { art, a, gruppe, dreh, rohr, buendel, schwung: 0, fein: r0 / 29, rohrOrt: rohr.position.clone(), hoch: gruppe.position.y, fall: fall && !ruhig ? 1 : 0, seite: Math.sign(x - 512), gier: 0, nick: 0, naechster: 0, offen: 0, lauf: 0, stoss: 0 };
 };
 const wahl = () => { // Knöpfe an den Zustand anpassen
   const nrn = schiff.sockel.map((s, i) => (paar < 0 || s[4] === paar ? i : -1)).filter((i) => i >= 0);
@@ -345,7 +345,7 @@ const leucht = (farbe, staerke) => new T.MeshBasicMaterial({ color: new T.Color(
 const flug1 = [];
 const los = (o, leben, bewegt) => { geschosse.add(o); flug1.push({ o, leben, alter: 0, ...bewegt }); };
 const feuern = (t) => {
-  const { a, rohr } = t, laeufe = a.zugleich ? a.muendung : [a.muendung[t.lauf++ % a.muendung.length]];
+  const { a, rohr } = t, dick = a.dick * t.fein, lang = a.tempo ? a.laenge * t.fein : a.laenge, laeufe = a.zugleich ? a.muendung : [a.muendung[t.lauf++ % a.muendung.length]];
   bau.updateMatrixWorld(true);
   const welt = new T.Matrix4().copy(bau.matrixWorld).invert().multiply(rohr.matrixWorld);
   const dreh = new T.Quaternion(), hier = new T.Vector3();
@@ -355,12 +355,12 @@ const feuern = (t) => {
     // Mündung vom Turmbild in die Maße des Rohrteils (dessen Nullpunkt ist der Zapfen)
     hier.set((mx - 512) / 100, mz / 100, (my - 512) / 100).sub(t.rohrOrt).sub(t.dreh.position).applyMatrix4(welt);
     const g = new T.Mesh(bolzen, leucht(a.farbe, 3));
-    g.scale.set(a.dick, a.dick, a.laenge);
+    g.scale.set(dick, dick, lang);
     g.quaternion.copy(dreh);
-    g.position.copy(hier).addScaledVector(vor, a.laenge / 2);
+    g.position.copy(hier).addScaledVector(vor, lang / 2);
     los(g, a.tempo ? a.platzt ?? 1.1 : 0.32, { v: vor.clone().multiplyScalar(a.tempo), platzt: a.platzt && a.farbe, strahl: !a.tempo });
-    const f = new T.Mesh(bolzen, leucht(a.farbe, 2.4)), l = a.dick * (7 + 5 * Math.random()); // Mündungsfeuer
-    f.scale.set(a.dick * 1.9, a.dick * 1.9, l);
+    const f = new T.Mesh(bolzen, leucht(a.farbe, 2.4)), l = dick * (7 + 5 * Math.random()); // Mündungsfeuer
+    f.scale.set(dick * 1.6, dick * 1.6, l);
     f.quaternion.copy(dreh);
     f.position.copy(hier).addScaledVector(vor, l * 0.4);
     los(f, 0.09, { klein: true });
@@ -380,7 +380,7 @@ const kanone = ([x, y, z, r]) => {
   }
 };
 $('kanonen').onclick = () => { salve = { offen: schiff.kanonen.length * 7, naechster: 0, lauf: 0 }; };
-$('salve').onclick = () => tuerme.forEach((t, i) => { if (t) { t.offen = t.a.schuss; t.naechster = i * t.a.takt * 0.5; } });
+$('salve').onclick = () => tuerme.forEach((t, i) => { if (t) { t.offen = t.a.schuss; t.naechster = i * t.a.takt * 0.5 + (t.a.anlauf ?? 0); } });
 const bewegeTuerme = (z, dt) => {
   // Ein gemeinsames, unsichtbares Ziel zieht langsam vor dem Bug hin und her; alle Türme folgen ihm
   const w = ruhig ? 0.25 : 0.62 * Math.sin(z * 0.21) + 0.2 * Math.sin(z * 0.53), ziel = new T.Vector3(11 * Math.sin(w), 2.4 + 1.1 * Math.sin(z * 0.31), -11 * Math.cos(w));
@@ -396,6 +396,10 @@ const bewegeTuerme = (z, dt) => {
     t.dreh.rotation.y = t.gier;
     t.rohr.rotation.x = t.nick;
     if (t.offen > 0 && (t.naechster -= dt) <= 0) { t.offen--; t.naechster += t.a.takt; feuern(t); }
+    if (t.buendel) { // Gatling: läuft an, macht je Schuss eine Sechstel Umdrehung und läuft langsam aus
+      t.schwung += ((t.offen > 0 ? 1 : 0) - t.schwung) * (1 - Math.exp(-dt / (t.offen > 0 ? 0.16 : 0.7)));
+      t.buendel.rotation.z += (t.schwung * dt * Math.PI) / 3 / t.a.takt;
+    }
     t.stoss *= Math.exp(-dt / 0.09);
     t.rohr.position.copy(t.rohrOrt);
     t.rohr.position.z += t.a.rueck * t.stoss;

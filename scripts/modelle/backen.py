@@ -67,14 +67,14 @@ def feld(im):
 
 
 def trennen():
-    """Turm in drei Teile zerlegen: fester Fuß, drehbares Haus (dreh), hebbare Rohre (rohr) mit Drehpunkten an der richtigen Stelle."""
+    """Turm in drei Teile zerlegen: fester Fuß, drehbares Haus (dreh), hebbare Rohre (rohr) und, falls vorhanden, ein drehendes Rohrbündel (lauf) mit Drehpunkten an der richtigen Stelle."""
     import bmesh
     from mathutils import Matrix
     mod = sys.modules[schiff]
     nr = np.empty(len(ob.data.polygons), np.int32)
     ob.data.attributes['gruppe'].data.foreach_get('value', nr)
     eltern = ob
-    for g, name in ((1, 'dreh'), (2, 'rohr')):
+    for g, name in ((1, 'dreh'), (2, 'rohr'), (3, 'lauf')):
         if not (nr == g).any():
             continue
         me = ob.data.copy()
@@ -87,7 +87,7 @@ def trennen():
             bmesh.ops.delete(bm, geom=[f for f in bm.faces if weg(f[lage])], context='FACES')
             bm.to_mesh(o.data)
             bm.free()
-        ort = bau.welt(*(mod.ACHSE if g == 1 else mod.ZAPFEN))
+        ort = bau.welt(*(mod.ACHSE if g == 1 else mod.ZAPFEN if g == 2 else mod.LAUFACHSE))
         neu.data.transform(Matrix.Translation(-ort))
         neu.matrix_world = Matrix.Translation(ort)
         neu.parent = eltern

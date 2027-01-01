@@ -61,7 +61,7 @@ Fertige Dateien: `grafik-vorrat/modelle/<schiff>.glb`.
 ## Türme (`turm_puls.py`, `turm_plasma.py`, `turm_boson.py`, `turm_neutron.py`, `turm_tau.py`, `turm_flak.py`)
 
 - Jeder Turm ist ein eigenes Modell und passt auf jeden Sockel: Maßstab = Sockelradius · 4/3 / `RADIUS` des Turms, Nullhöhe = Oberkante des Sockels.
-- `bau.GRUPPE[0]` vor dem Bauen setzen: 0 steckt fest im Sockel, 1 dreht sich um `ACHSE`, 2 hebt sich mit den Rohren um `ZAPFEN`. `backen.py` macht daraus die Teile `dreh` und `rohr`.
+- `bau.GRUPPE[0]` vor dem Bauen setzen: 0 steckt fest im Sockel, 1 dreht sich um `ACHSE`, 2 hebt sich mit den Rohren um `ZAPFEN`, 3 dreht sich beim Feuern um `LAUFACHSE` (Rohrbündel einer Gatling). `backen.py` macht daraus die Teile `dreh`, `rohr` und `lauf`.
 - `Relief` (in `teile.py`): Man baut nur grobe Blöcke, die erkannten Panzerplatten des Bilds legen sich selbst in der richtigen Höhe darauf.
 - Leuchtfarben: `art=GRUEN` (Plasma), `BLAU` (Puls), `VIOLETT` (Boson), Zahlen von 1,6 bis 2,6 leuchten orange.
 
