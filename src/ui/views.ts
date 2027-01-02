@@ -2192,10 +2192,10 @@ function modulesModal(state: GameState, ui: UIState, m: Extract<Modal, { type: '
   const sun = sector(st.sector).sunlight;
   const q = ui.search.modules ?? '';
   const inCat = (d: ModuleDef) => (m.cat === 'production' || m.cat === 'storage' || m.cat === 'shipyard' || m.cat === 'habitat' || m.cat === 'cooling' ? d.kind === m.cat : d.kind === 'dock' || d.kind === 'pier');
-  // Mit Suchtext wird über alle Kategorien gesucht; immer alphabetisch
+  // Mit Suchtext wird über alle Kategorien gesucht; wer das Wort selbst im Namen trägt, steht dann vorn
   // Rhak-Baupläne erst, wenn die Familie entdeckt ist
   const list = MODULES.filter((d) => d.kind !== 'core' && (!d.rhak || !!SECTOR_MAP['f-rhak']) && (q ? true : inCat(d)) && (!ui.ownedOnly || state.blueprints.includes(d.id)) && matches(q, d.name, d.ware && WARES[d.ware].name, d.ware && GROUP_LABEL[WARES[d.ware].group]))
-    .sort(byName);
+    .sort((a, b) => (q ? Number(matches(q, b.name)) - Number(matches(q, a.name)) : 0) || (ui.modulFolge === 'preis' ? a.cost - b.cost : 0) || (ui.modulFolge === 'za' ? byName(b, a) : byName(a, b)));
   const cards = list.map((d) => {
     const bp = blueprintState(state, d.id);
     const afford = state.credits >= d.cost;
@@ -2222,6 +2222,7 @@ function modulesModal(state: GameState, ui: UIState, m: Extract<Modal, { type: '
   const nBuy = list.filter((d) => blueprintState(state, d.id) === 'buyable').length;
   const body = `${searchBox('modules', q, 'Modul oder Ware suchen …')}
     ${q ? `<p class="small muted" style="margin:-4px 0 10px">Suche in allen Kategorien · ${list.length} Treffer</p>` : `<div class="tabs wrap" style="padding:0 0 12px">${cats.map(([c, l]) => `<button class="${m.cat === c ? 'active' : ''}" ${act('modules-cat', { cat: c })}>${l}</button>`).join('')}</div>`}
+    <div class="folge"><span>Sortieren</span><div class="segment" role="group" aria-label="Liste sortieren">${([['az', 'A–Z'], ['za', 'Z–A'], ['preis', 'Günstigste']] as const).map(([f, l]) => `<button class="${ui.modulFolge === f ? 'on' : ''}" aria-pressed="${ui.modulFolge === f}" ${act('modul-folge', { folge: f })}>${l}</button>`).join('')}</div></div>
     <div class="pills" style="margin-bottom:12px"><button class="pill ${ui.ownedOnly ? 'amber' : ''}" ${act('owned-only')}>${icon('check', 13)} Nur mit Bauplan</button></div>
     ${nBuy ? `<button class="bp-hint" ${act('open-blueprints')}>${icon('lock', 16)}<span>${nBuy === 1 ? '1 Bauplan' : `${nBuy} Baupläne`} hier kaufbar – bei den Vertretern vor Ort</span>${icon('chev', 16)}</button>` : ''}
     ${cards ? `<div style="display:grid;gap:10px">${cards}</div>` : `<div class="box empty-search">Nichts gefunden${q ? ` für „${esc(q)}“` : ''}.</div>`}`;

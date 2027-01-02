@@ -1397,6 +1397,14 @@ function initBackButton(): void {
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) goBack();
+    // Lupe auf der Bildschirmtastatur: Tastatur weg, damit man die Treffer sieht
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement && e.target.type === 'search') e.target.blur();
+  });
+  // Die Bildschirmtastatur liegt über der Seite: Fenster rücken so weit nach oben, dass ihr unterer Teil erreichbar bleibt
+  const vv = window.visualViewport;
+  vv?.addEventListener('resize', () => {
+    const h = vv.scale > 1.01 ? 0 : window.innerHeight - vv.height;
+    document.documentElement.style.setProperty('--tastatur', h > 120 ? `${Math.round(h / hudScale())}px` : '0px');
   });
 }
 
@@ -2244,7 +2252,7 @@ function onClick(e: MouseEvent): void {
         refresh();
         break;
       }
-      case 'modal-modules': ui.modal = { type: 'modules', station: d.st!, cat: d.cat ?? 'production', at: d.at !== undefined ? Number(d.at) : undefined }; refresh(); break;
+      case 'modal-modules': ui.search.modules = ''; ui.modal = { type: 'modules', station: d.st!, cat: d.cat ?? 'production', at: d.at !== undefined ? Number(d.at) : undefined }; refresh(); break;
       case 'modules-cat': if (ui.modal?.type === 'modules') { ui.modal = { ...ui.modal, cat: d.cat! }; refresh(); } break;
       case 'queue': {
         const at = d.at !== undefined ? Number(d.at) : undefined;
@@ -2261,6 +2269,7 @@ function onClick(e: MouseEvent): void {
       case 'open-vendor': ui.modal = { type: 'vendor', sector: d.sector!, npc: d.npc }; ui.search.vendor = ''; refresh(); break;
       case 'vendor-pick': if (ui.modal?.type === 'vendor') { ui.modal = { ...ui.modal, vendor: d.id }; refresh(); } break;
       case 'goto-vendor': gotoVendor(d.id!); break;
+      case 'modul-folge': ui.modulFolge = d.folge as typeof ui.modulFolge; refresh(); break;
       case 'owned-only': ui.ownedOnly = !ui.ownedOnly; refresh(); break;
       case 'search-clear': ui.search[d.scope!] = ''; refresh(); break;
       case 'open-blueprints': ui.modal = null; openPanel('blueprints', undefined, 'buy', !!ui.panel); break;

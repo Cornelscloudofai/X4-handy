@@ -27,7 +27,7 @@ let kasten: HTMLElement, antworten: HTMLElement, ring: HTMLElement;
 let jetzt: { kap: string; schritt: Schritt; zeilen: Zeile[]; i: number } | null = null;
 /** „Vesh fragen“ und Nachklang: wird vor allem anderen gezeigt */
 let zusatz: Zeile[] = [];
-let bitte: Bitte | null = null, bitteText = '', zu = false, gescrollt = '';
+let bitte: Bitte | null = null, bitteText = '', zu = false, gescrollt = '', rollt = 0, rollBis = 0;
 let stufe = 0, stufeKap = '';
 let gezeigt = '';
 /** gehört zu diesem Spielstand – nach Laden oder Neubeginn von vorn schauen */
@@ -45,8 +45,10 @@ export function initGespraech(ctx: Ctx, app: HTMLElement): void {
 const gehoert = (s: GameState, id: string): boolean => !!s.funk?.includes(id);
 const zeile = (): Zeile | null => zusatz[0] ?? jetzt?.zeilen[jetzt.i] ?? null;
 
+/** Gehört der laufende Schritt zu dem Fenster, das gerade offen ist (z. B. die Liste der Module)? Dann wird darüber weitergeredet */
+const imFenster = (): boolean => !!c.ui.modal && jetzt?.schritt.fenster === c.ui.modal.type;
 /** Solange etwas anderes den Bildschirm füllt, wartet der Funk */
-const verdeckt = (): boolean => !!c.ui.modal || !!c.ui.placing || c.ui.panel?.type === 'more' || c.ui.view === 'galaxy' || /\b(banner-on|sc-on|sc-map|cine-on|intro-on)\b/.test(document.body.className);
+const verdeckt = (): boolean => (!!c.ui.modal && !imFenster()) || !!c.ui.placing || c.ui.panel?.type === 'more' || c.ui.view === 'galaxy' || /\b(banner-on|sc-on|sc-map|cine-on|intro-on)\b/.test(document.body.className);
 
 function fertig(): void {
   const s = c.state(), j = jetzt;
@@ -59,7 +61,8 @@ function fertig(): void {
 
 /** Nächsten Schritt suchen und beginnen, erfüllte Bitten abhaken */
 function weiter(): void {
-  const s = c.state(), ui = c.ui, l: Lage = { fp: ui.fp ?? null, panel: ui.panel?.type ?? null, tab: ui.panel?.tab, sektorenkarte: ui.view === 'galaxy' };
+  const s = c.state(), ui = c.ui, l: Lage = { fp: ui.fp ?? null, panel: ui.panel?.type ?? null, tab: ui.panel?.tab, sektorenkarte: ui.view === 'galaxy', fenster: ui.modal?.type ?? null, reiter: ui.modal?.type === 'modules' ? ui.modal.cat : undefined, suche: ui.search.modules ?? '', folge: ui.modulFolge };
+  let vorher: Bitte | null = null;
   for (let n = 0; n < 8; n++) {
     const kap = currentMission(s)?.id;
     if (!kap) { jetzt = null; break; }
@@ -71,17 +74,19 @@ function weiter(): void {
     }
     if (!jetzt) {
       const q = schritteVon(s, kap).find((x) => !gehoert(s, x.id));
-      if (!q || (q.ab && !q.ab(s))) break;
+      if (!q || (q.ab && !q.ab(s, l))) { vorher = q?.vorher?.(s, l) ?? null; break; }
       schalteEin(q.oeffnet);
       q.beginn?.(s);
-      jetzt = { kap, schritt: q, zeilen: q.rede?.(s) ?? [], i: 0 };
+      jetzt = { kap, schritt: q, zeilen: q.rede?.(s, l) ?? [], i: 0 };
       zu = false;
     }
+    // Wer im Fenster schon weiter ist, als gerade erklärt wird, muss sich den Rest nicht anhören
+    if (jetzt.schritt.fenster && jetzt.schritt.bis?.(s, l)) { fertig(); continue; }
     if (jetzt.i < jetzt.zeilen.length) break;
     if (!jetzt.schritt.bis || jetzt.schritt.bis(s, l)) { fertig(); continue; }
     break;
   }
-  bitte = jetzt && jetzt.i >= jetzt.zeilen.length ? jetzt.schritt.bitte?.(s, l) ?? null : null;
+  bitte = jetzt && jetzt.i >= jetzt.zeilen.length ? jetzt.schritt.bitte?.(s, l) ?? null : jetzt ? null : vorher;
 }
 
 /** Teile der Oberfläche einschalten; das neue Feld in der Leiste leuchtet eine Weile */
@@ -125,6 +130,7 @@ export function zeichneFunk(): void {
   morph(antworten, wahl);
   antworten.hidden = !wahl;
   document.body.classList.toggle('funk-wahl-an', !!wahl);
+  document.body.classList.toggle('funk-fenster', !!html && !!c.ui.modal);
   const h = html && !(klein && zu) ? kasten.offsetHeight : 0;
   // Höhe der Leiste unten, damit in jedem Blatt der letzte Knopf darüber stehen bleibt
   const leiste = document.getElementById('nav')?.offsetHeight ?? 0;
@@ -181,11 +187,16 @@ export function richteFunk(): void {
     }
   } else if (b?.ziel) {
     const el = document.querySelector<HTMLElement>(b.ziel), q = el?.getBoundingClientRect(), da = q?.width ? b.ziel + b.text : '';
-    if (da !== zielDa) { zielDa = da; gescrollt = ''; }
+    if (da !== zielDa) { zielDa = da; gescrollt = ''; rollt = rollBis = 0; }
     if (el && q?.width) {
-      // einmal hinscrollen, wenn das Ziel im offenen Blatt weiter unten steht
-      const blatt = el.closest('.sheet-body')?.getBoundingClientRect();
-      if (blatt && gescrollt !== b.ziel + b.text) { gescrollt = b.ziel + b.text; if (q.top < blatt.top || q.bottom > blatt.bottom - (document.getElementById('nav')?.offsetHeight ?? 80) - 8) el.scrollIntoView({ block: blatt.height < 420 ? 'nearest' : 'center', behavior: c.ui.reducedMotion ? 'auto' : 'smooth' }); }
+      // hinscrollen, wenn das Ziel im offenen Blatt weiter unten steht. Die Bewegung kann unterbrochen werden (neue Trefferliste, Tastatur geht zu):
+      // dann noch einmal, bis das Ziel einmal ganz zu sehen war – danach scrollt der Spieler, wohin er will
+      const blatt = el.closest('.sheet-body, #card > .card')?.getBoundingClientRect(), unten = el.closest('#modal, #card') ? 0 : document.getElementById('nav')?.offsetHeight ?? 80;
+      if (blatt && gescrollt !== b.ziel + b.text) {
+        const zeit = performance.now();
+        if ((q.top >= blatt.top && q.bottom <= blatt.bottom - unten - 8) || rollt >= 4) gescrollt = b.ziel + b.text;
+        else if (zeit > rollBis) { rollt++; rollBis = zeit + 700; el.scrollIntoView({ block: blatt.height < 420 ? 'nearest' : 'center', behavior: c.ui.reducedMotion ? 'auto' : 'smooth' }); }
+      }
       if (!blatt || (q.bottom > blatt.top + 8 && q.top < blatt.bottom)) r = [q.left - 5, q.top - 5, q.width + 10, q.height + 10];
     }
   }

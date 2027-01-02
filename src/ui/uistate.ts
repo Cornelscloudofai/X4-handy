@@ -140,6 +140,8 @@ export interface UIState {
   search: Record<string, string>;
   /** Moduldialog: nur Module mit Bauplan */
   ownedOnly: boolean;
+  /** Moduldialog: Reihenfolge der Liste */
+  modulFolge: 'az' | 'za' | 'preis';
   planEnergy: boolean;
   planSource: string;
   planDetails: boolean;
@@ -182,6 +184,7 @@ export const ui: UIState = {
   planChain: false,
   search: {},
   ownedOnly: false,
+  modulFolge: 'az',
   planEnergy: true,
   planSource: 'draft',
   planDetails: false,

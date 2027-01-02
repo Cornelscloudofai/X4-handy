@@ -169,6 +169,8 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
 0bu. **Bei großen Größenunterschieden den Raum verkleinern, nicht das Schiff.** Im Dock ist jedes Schiff 32 Einheiten lang und steht im Ursprung; Wände, Kräne und Nachbarschiffe schrumpfen um es herum. So passen Kamera, Schatten, Zoom und Bedienung für 400 m wie für 3.191 m.
 0bv. **Flugwege als Test rechnen.** `tests/dock.test.ts` prüft 61 Punkte je Flug gegen Rumpfkästen, Wand und Ausfahrt, hochkant und quer. Ein Kontaktbogen zeigt nur einzelne Augenblicke, der Test jede Verbindung.
 0bw. **Kleine bewegte Dinge einmal aus der Nähe ansehen.** Die Jägerstaffel war im Gesamtbild „da“, aber nur als Lichtpunkte: Der Shader kannte die Lage der einzelnen Jäger nicht. Erst die Kamera direkt daneben zeigte es.
+0bx. **Eine Führung hört erst auf, wenn die Aufgabe erledigt ist, nicht am letzten Knopf davor.** Steckt der schwierige Teil in einem Fenster (lange Liste, Suche), muss dort weitergeredet werden: Schritt mit `fenster: '…'` in `fuehrung.ts`. Automatisches Hinscrollen wiederholen, bis das Ziel wirklich zu sehen war; eine neue Trefferliste bricht die Bewegung ab.
+0by. **„Zeit abgelaufen“ ist kein Beweis für einen langsamen Rechner.** Erst den Abschnitt allein laufen lassen und mit dem alten Stand vergleichen (`git worktree`, `DIST=…`); dahinter steckte ein verdecktes Gespräch. Prüfskripte sollen sagen, welcher Knopf nicht antippbar war.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -187,6 +189,22 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-02 – Führung geht in der Modulauswahl weiter (sortieren und suchen)
+**Was:** Beim Bau der ersten eigenen Halle (Veredelte Metalle) reden Nim und Sae jetzt auch in der Liste „Modul einplanen“ weiter. Nacheinander: Die Liste steht nach dem Alphabet →
+mit „Z–A“ umdrehen, weil „Veredelte“ fast am Ende steht → oben ins Suchfeld „Metall“ schreiben → Halle ansehen und „Einplanen“ → „Fertig“. Neu in der Liste: Sortierzeile „A–Z / Z–A / Günstigste“.
+**Warum:** Wunsch des Nutzers: Bisher endete das Gespräch beim Öffnen der Liste, und genau dort stehen 48 Fabriken untereinander.
+**Weg:** Der Funk war bei jedem offenen Fenster ausgeblendet (`verdeckt()`). Ein Schritt kann jetzt ein Fenster nennen, über dem er weiterspricht (`fenster`), und weiß, was dort eingestellt ist (Reiter, Suchtext, Reihenfolge).
+Hochkant macht das Fenster oben Platz für den Kasten, quer steht der Kasten links daneben. Wer die Halle schon findet und einplant, muss sich den Rest nicht anhören. Wer die Liste zwischendurch schließt oder neu lädt,
+wird wieder hingeführt (`vorher`). Spielstände mitten in dieser Aufgabe bekommen die neuen Schritte, solange die Halle noch nicht eingeplant ist.
+Die Liste war schon immer alphabetisch sortiert, nur stand das nirgends; ohne sichtbare Sortierung hätte das Gespräch nichts zum Zeigen gehabt.
+**Eigene Ideen dabei:** Sortierzeile; beim Suchen stehen Treffer im Namen vor Treffern in der Warengruppe; das Suchfeld ist beim Öffnen leer (sonst wundert man sich über den alten Suchtext);
+die Lupe auf der Handytastatur klappt die Tastatur zu, und Fenster rücken über die Tastatur (`--tastatur`), damit „Einplanen“ und „Fertig“ erreichbar bleiben; beim Graphen erinnert Vesh kurz ans Suchfeld.
+**Gefundener Fehler:** Quer blieb der Rahmen um „Einplanen“ aus, weil die neue Trefferliste das Hinscrollen abgebrochen hatte (Erkenntnis 0bx).
+**Beim Prüfen gefunden (älter als diese Änderung):** Im Kapitel „Werftbedarf“ war das Gespräch mit Tar Zhin von der hohen Info-Karte des Handelspostens verdeckt und ließ sich nicht weitertippen; quer rutschten die Antwortknöpfe aus dem Bild,
+weil die Höhe der dann unsichtbaren Karte mitgerechnet wurde. Jetzt macht die Karte hochkant Platz, quer steht der Kasten rechts daneben, Antworten sitzen immer direkt über der Leiste, Meldungen nicht mehr auf dem Text. Die Prüfung `spaet` bricht nun sofort mit Bild ab,
+wenn sich ein Satz oder eine Antwort nicht antippen lässt; vorher lief nur die Uhr ab, und das sah nach „zu langsam“ aus.
+**Geprüft:** neue Browserprüfung `bauliste` (hochkant und quer, mit falschem Suchwort, geschlossener Liste und Neuladen), Führung von Anfang an, spätere Kapitel ab Graphen, Hangar mit großem Dock, betroffene Testdateien, `npm run build`.
 
 ## 2027-01-02 – 3D-Hangar: großes Dock für Waran, Klapperschlange und Raptor
 **Was:** Auch die drei großen Split-Schiffe stehen jetzt als 3D-Modelle im Hangar. Waran und Klapperschlange hängen an Krallenbügeln vor der Dockwand, der Raptor ruht in der Mitte auf drei Paar Tragkrallen. Blättert man weiter, fliegt die Kamera

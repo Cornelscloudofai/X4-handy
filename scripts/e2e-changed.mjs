@@ -41,12 +41,14 @@ const S = {
   wirtschaft: 'wirtschaft-shot.mjs /tmp/x4-wirtschaft', wirtschaftQuer: 'wirtschaft-shot.mjs /tmp/x4-wirtschaft 758 412 bord',
   fuehrung: 'fuehrung-shot.mjs /tmp/x4-fuehrung', fuehrungQuer: 'fuehrung-shot.mjs /tmp/x4-fuehrung-quer 870 412 bord',
   spaet1: 'fuehrung-spaet-shot.mjs /tmp/x4-spaet 412 758 metals graphene', spaet2: 'fuehrung-spaet-shot.mjs /tmp/x4-spaet 412 758 graphene license', spaetQuer: 'fuehrung-spaet-shot.mjs /tmp/x4-spaet-quer 870 412 graphene hull',
+  bauliste: 'bauliste-shot.mjs /tmp/x4-bauliste',
   laden: 'laden-shot.mjs /tmp', ladenKampf: 'laden-kampf.mjs',
 };
 const RULES = [
   // Geführter Anfang und Flugplan: einmal durchspielen (hochkant und quer)
   [/^src\/ui\/(flugplan\w*|schildPlatz|orte)\.ts$|^src\/engine\/(fahrt|angebote|guide)\.ts$|^src\/flugplan\.css$/, ['flugplan', 'flugplanQuer']],
   [/^src\/ui\/(fuehrung|gespraech|flugplan\w*|planTeile)\.ts$|^src\/engine\/(guide|anfang|fahrt|story|npc)\.ts$|^src\/data\/gespraeche\.ts$|^src\/flugplan\.css$/, ['fuehrung', 'fuehrungQuer', 'spaet1', 'spaet2', 'spaetQuer']],
+  [/^src\/ui\/(fuehrung|gespraech|views|search)\.ts$/, ['bauliste']],
   // Mengen, Handelscomputer, Forschung
   [/^src\/ui\/einsatzTeile\.ts$|^src\/engine\/(einsatz|reparatur)\.ts$|^src\/einsatz\.css$/, ['einsatz']],
   [/^src\/ui\/unterwegs\.ts$|^src\/engine\/(kontakte|steuern|signale|flotten|haendler|werften|vorhaben)\.ts$|^src\/data\/(personen|begegnungen)\.ts$|^src\/unterwegs\.css$/, ['unterwegs']],

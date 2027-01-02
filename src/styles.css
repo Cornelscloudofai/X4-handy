@@ -174,7 +174,7 @@ input, select, textarea { font: inherit; color: var(--text); }
 
 #card { margin: 0 10px 8px; }
 /* Nie höher als der Platz zwischen Kopfzeile und Leiste (quer war der Schließen-Knopf sonst oben aus dem Bild): Inhalt scrollt, Kopf bleibt stehen */
-#card > .card:not(.gx-card) { box-sizing: border-box; max-height: calc(100vh / var(--hud) - var(--safe-top) - var(--nav-h) - 72px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#card > .card:not(.gx-card) { box-sizing: border-box; max-height: calc(100vh / var(--hud) - var(--safe-top) - var(--nav-h) - 72px - var(--funk-h, 0px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 #card > .card:not(.gx-card) > .card-head { position: sticky; top: -12px; z-index: 2; margin: -12px -12px 0; padding: 12px 12px 10px; background: var(--panel-solid); }
 #objective { margin: 0 10px 8px; position: relative; }
 .objective .chev { color: var(--muted); }
@@ -454,7 +454,7 @@ select.compact { width: auto; max-width: 52%; min-height: 38px; font-size: 13.5p
 .empty .btn { margin-top: 12px; }
 
 /* ---------- Modal ---------- */
-#modal { position: absolute; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(1, 5, 10, 0.6); backdrop-filter: blur(3px); animation: fade 0.18s; }
+#modal { position: absolute; inset: 0 0 var(--tastatur, 0px); z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(1, 5, 10, 0.6); backdrop-filter: blur(3px); animation: fade 0.18s; }
 @keyframes fade { from { opacity: 0; } }
 .modal { width: min(100%, 560px); max-height: calc(100% - var(--safe-top) - 40px); display: flex; flex-direction: column; background: linear-gradient(180deg, #0d2032, #07131f); border: 1px solid var(--line-2); border-radius: 22px 22px 0 0; box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.6); animation: sheet 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .modal .sheet-body { padding-bottom: calc(var(--safe-bottom) + 18px); }
@@ -529,6 +529,8 @@ a.link { color: var(--teal); text-decoration: underline; text-underline-offset: 
 .searchbox:focus-within { border-color: var(--teal); color: var(--teal); }
 .searchbox input { flex: 1; min-width: 0; height: 42px; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 16px; }
 .searchbox input::-webkit-search-cancel-button { display: none; }
+.folge { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.folge .segment { flex: 1; } .folge .segment button { min-height: 40px; padding: 6px 4px; }
 .empty-search { padding: 18px; text-align: center; color: var(--muted); font-size: 14px; }
 /* Planer: fehlende Baupläne */
 .plan-missing { display: flex; gap: 10px; margin: 0 0 14px; padding: 12px; border-radius: 14px; border: 1px solid rgba(255, 181, 71, 0.4); background: rgba(255, 181, 71, 0.07); color: var(--text-2); font-size: 13.5px; }

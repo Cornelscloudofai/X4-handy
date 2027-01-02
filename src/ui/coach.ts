@@ -239,7 +239,7 @@ function chapterStep(state: GameState, ui: UIState): CoachStep | null {
   if (m.id === 'refinery') {
     const queued = st0.queue.some((q) => q.def === 'prod_refinedmetals') || st0.build?.def === 'prod_refinedmetals';
     if (!queued) {
-      if (ui.modal?.type === 'modules') return { id: 'ref-pick', sel: '#modal [data-act="queue"][data-def="prod_refinedmetals"]', text: 'Die Fabrik für Veredelte Metalle macht aus Erz und Energiezellen Metall. Tippe auf „Einplanen“.' };
+      if (ui.modal?.type === 'modules') return { id: 'ref-pick', sel: '#modal [data-act="queue"][data-def="prod_refinedmetals"]', text: 'Die Fabrik für Veredelte Metalle macht aus Erz und Energiezellen Metall. Tippe auf „Einplanen“. Andere Module findest du schneller, wenn du oben ins Suchfeld tippst oder die Liste umsortierst.' };
       if (ui.modal) return null;
       if (ui.panel?.type === 'station' && ui.panel.id === st0.id) {
         if (ui.panel.tab === 'modules') return { id: 'ref-add', sel: '#panel [data-act="modal-modules"]', text: 'Hier planst du neue Module ein. Tippe auf „Modul einplanen“.' };

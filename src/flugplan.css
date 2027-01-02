@@ -355,7 +355,8 @@ body[data-terminal='bord'] .sl-linien .weg { stroke-dasharray: 5 6; stroke-width
 .fu-weiter { position: absolute; right: 12px; bottom: 11px; width: 0; height: 0; border: 6px solid transparent; border-top: 8px solid var(--f); border-bottom: 0; animation: fu-weiter 0.9s ease-in-out infinite alternate; }
 @keyframes fu-weiter { to { transform: translateY(4px); opacity: 0.45; } }
 .fu.klein { width: auto; min-height: 40px; margin-right: auto; padding: 0 14px 0 12px; display: flex; align-items: center; gap: 8px; color: var(--f); }
-#funkwahl { position: absolute; left: 0; right: 0; bottom: calc(var(--bottom-stack, 90px) + 10px); z-index: 52; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; zoom: var(--hud); }
+/* über der Leiste, nicht über der Info-Karte: Die ist bei einer Antwortwahl unsichtbar, ihre Höhe schob die Knöpfe quer aus dem Bild */
+#funkwahl { position: absolute; left: 0; right: 0; bottom: calc(var(--nav-h) + 10px); z-index: 52; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 12px; pointer-events: none; zoom: var(--hud); }
 #funkwahl button { pointer-events: auto; width: 100%; max-width: 560px; min-height: 52px; padding: 10px 16px; text-align: left; color: var(--t-hell); background: var(--t-grund); border: 1px solid var(--t-linie-2); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   font: 500 calc(16.5px * var(--t-groesse)) / 1.3 var(--t-text); animation: fp-auf 0.3s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
 #funkwahl button:nth-child(2) { animation-delay: 0.07s; }
@@ -376,7 +377,24 @@ body[data-terminal='bord'] .fu { border: 1px solid var(--t-linie-2); border-left
 }
 #hud .tool-row { margin-top: var(--funk-h, 0px); transition: margin-top 0.2s; pointer-events: none; }
 #hud .tool-row > * { pointer-events: auto; }
+/* Meldungen stehen sonst über der Info-Karte und damit mitten im Gespräch: dann lieber direkt unter den Kasten */
+@media (max-width: 759.9px) { #app:has(#funk:not([hidden])):has(#card:not([hidden]) > .card) #toasts { bottom: auto; top: calc(var(--safe-top) + 62px + var(--funk-h, 0px)); } }
+/* Breit mit offener Info-Karte (links unten, 440 breit): Der Kasten steht rechts daneben, die Karte behält ihre Höhe */
+@media (min-width: 760px) {
+  body:not(.funk-wahl-an) #app:has(#card:not([hidden]) > .card):has(#panel[hidden]):has(#flugplan[hidden]) #funk { left: 456px; }
+  #app:has(#panel[hidden]):has(#flugplan[hidden]) #card > .card:not(.gx-card) { max-height: calc(100vh / var(--hud) - var(--safe-top) - var(--nav-h) - 72px); }
+}
 body.banner-on #funk { visibility: hidden; }
+/* Gespräch über einem offenen Fenster: Kasten ganz oben, das Fenster macht ihm Platz */
+body.funk-fenster #app:has(#modal) #funk { z-index: 62; top: calc(var(--safe-top) + 8px); right: 0; }
+body.funk-fenster #modal .modal { max-height: calc(100% - var(--safe-top) - max(56px, var(--funk-h, 0px) + 12px)); }
+@media (min-width: 700px) { body.funk-fenster #modal { align-items: flex-end; } }
+/* quer auf dem Telefon: Fenster rechts, Kasten links daneben */
+@media (orientation: landscape) and (max-height: 560px) {
+  body.funk-fenster #modal { justify-content: flex-end; }
+  body.funk-fenster #modal .modal { width: min(64%, 560px); max-height: calc(100% - var(--safe-top) - 8px); }
+  body.funk-fenster #app:has(#modal) #funk { right: min(64%, 560px); }
+}
 
 /* Leiste: noch dunkle und gerade eingeschaltete Felder */
 #nav button.zu { color: rgba(150, 180, 190, 0.26); }

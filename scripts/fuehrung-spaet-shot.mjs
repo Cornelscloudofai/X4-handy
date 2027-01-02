@@ -26,6 +26,8 @@ await page.evaluate((von) => {
   s.story = { ...s.story, index: 9 + ['metals', 'miners', 'trader', 'graphene', 'second', 'hull', 'license'].indexOf(von), id: von, claimed: false, startedAt: s.time, base: { ...s.totals.produced } };
   // Wer später einsteigt, hat schon einen Miner und einen Transporter, der für die Station arbeitet
   if (von !== 'metals') { g.actions.buyShip(s, 'tuatara_min', st.id); g.actions.buyShip(s, 'tuatara', st.id); }
+  // Der Lieferauftrag entsteht sonst beim Beginn des Kapitels
+  if (von === 'hull') s.contracts.push({ id: s.nextId++, sector: 'zhin', ware: 'hullparts', amount: 1500, delivered: 0, reward: 0, rep: 0, deadline: 0, duration: 0, status: 'active', title: 'Werftbedarf: Hüllenteile', story: true });
   s.funk = []; s.rep.frf = Math.max(s.rep.frf, 2); g.refresh();
 }, von);
 const lage = () => page.evaluate(() => {
@@ -36,6 +38,16 @@ const lage = () => page.evaluate(() => {
 });
 const klick = async (sel) => { try { await page.locator(sel).first().click({ timeout: 2000 }); return true; } catch { return false; } };
 const kaufe = async (cls) => { if (!(await klick(`#modal [data-act="buyship"][data-cls="${cls}"]`))) { await klick(`#modal [data-act="buyship-sel"][data-cls="${cls}"]`); await page.waitForTimeout(250); await klick(`#modal [data-act="buyship"][data-cls="${cls}"]`); } await klick('#modal [data-act="modal-close"]'); };
+// Tipp auf einen Gesprächskasten: dreimal daneben beim selben Satz heißt verdeckt (einmal kann an einem langsamen Rechner liegen)
+let daneben = ['', 0];
+const tippe = async (sel, l, was) => {
+  if (await klick(sel)) return true;
+  daneben = daneben[0] === l.text ? [l.text, daneben[1] + 1] : [l.text, 1];
+  if (daneben[1] < 3) return true;
+  errors.push(`${was} lässt sich nicht antippen (verdeckt?): ${l.text}`);
+  await page.screenshot({ path: `${out}/spaet-verdeckt.png` });
+  return false;
+};
 const kapitel = [], fotos = new Set(), t0 = Date.now();
 let alt = '', haengt = 0, fertig = false;
 while (Date.now() - t0 < 90000 && !fertig) {
@@ -47,8 +59,8 @@ while (Date.now() - t0 < 90000 && !fertig) {
   if (l.kap === bis && bis !== 'license') { fertig = true; break; }
   if (l.kap === 'license' && l.view === 'galaxy') { fertig = true; await page.screenshot({ path: `${out}/spaet-karte.png` }); break; }
   if (l.ring && !l.rede && !fotos.has(l.kap)) { fotos.add(l.kap); await page.screenshot({ path: `${out}/spaet-${l.kap}.png` }); }
-  if (l.wahl) await klick('#funkwahl button');
-  else if (l.rede) await klick('#funk .fu.rede');
+  if (l.wahl) { if (!fotos.has('wahl')) { fotos.add('wahl'); await page.screenshot({ path: `${out}/spaet-wahl.png` }); } if (!(await tippe('#funkwahl button', l, 'Antwort'))) break; }
+  else if (l.rede) { if (!(await tippe('#funk .fu.rede', l, 'Gespräch'))) break; }
   else if (l.modal === 'buyShip') await kaufe(l.kap === 'graphene' ? 'alligator_gas' : 'tuatara_min');
   else if (l.modal === 'modules') {
     const def = l.tank ? 'prod_graphene' : 'storage_liquid';

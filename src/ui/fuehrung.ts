@@ -14,18 +14,27 @@ import type { GameState, Ship } from '../engine/types';
 import { gleichPause, istMiner, kannFlugplan, rechnungVon, wartet, type FlugplanUI } from './flugplan';
 import { fmtInt } from './format';
 import { der, gross, vom } from './orte';
+import { matches } from './search';
 
 /** Was der Spieler gerade offen hat */
-export interface Lage { fp: FlugplanUI | null; panel: string | null; tab?: string; sektorenkarte?: boolean }
+export interface Lage {
+  fp: FlugplanUI | null; panel: string | null; tab?: string; sektorenkarte?: boolean;
+  /** offenes Fenster; bei der Liste der Module auch Reiter, Suchtext und Reihenfolge */
+  fenster?: string | null; reiter?: string; suche?: string; folge?: string;
+}
 /** Bitte an den Spieler: Satz, dazu ein leuchtender Rahmen um ein Teil der Oberfläche (Selektor) oder ein Schiff auf der Karte */
 export interface Bitte { wer: Wer; text: string; ziel?: string; schiff?: string }
 export interface Schritt {
   id: string;
   /** beginnt erst, wenn das gilt */
-  ab?: (s: GameState) => boolean;
+  ab?: (s: GameState, l: Lage) => boolean;
+  /** Bitte, solange `ab` noch nicht gilt (z. B. nach dem Laden eines Spielstands mitten in der Aufgabe) */
+  vorher?: (s: GameState, l: Lage) => Bitte | null;
+  /** spricht auch über diesem offenen Fenster weiter (sonst wartet der Funk, bis es zu ist) */
+  fenster?: string;
   oeffnet?: Teil[];
   beginn?: (s: GameState) => void;
-  rede?: (s: GameState) => Zeile[];
+  rede?: (s: GameState, l: Lage) => Zeile[];
   bitte?: (s: GameState, l: Lage) => Bitte | null;
   bis?: (s: GameState, l: Lage) => boolean;
   danach?: (s: GameState) => void;
@@ -444,7 +453,7 @@ const SPAETER: Record<string, (s: GameState) => Schritt[]> = {
       bitte: (q, l) => {
         const st = (q.stations.find((x) => x.modules.some((m) => /^storage_liquid/.test(m.def))) ?? q.stations[0])?.id;
         if (!modulDa(q, /^storage_liquid/)) return planen(l, st, 'vesh', ['Fang mit dem Flüssiglager an, sonst weiß das Schiff nachher nicht, wohin mit dem Methan. Das geht wieder über die Stationen.', 'Dann mal rein da.', 'Wieder oben auf „Module“.', 'Unter „Modul einplanen“ gibt es bei den Lagern auch eins für Flüssiges.']);
-        if (!modulDa(q, /^prod_graphene/)) return planen(l, st, 'vesh', ['Gut, das Lager ist bestellt. Jetzt fehlt noch die Halle, die aus dem Methan Graphen macht.', 'Nimm dieselbe Station, da kommt ja auch das Lager hin.', 'Und auf „Module“.', 'Das Graphen steht in der Liste bei der Produktion.']);
+        if (!modulDa(q, /^prod_graphene/)) return planen(l, st, 'vesh', ['Gut, das Lager ist bestellt. Jetzt fehlt noch die Halle, die aus dem Methan Graphen macht.', 'Nimm dieselbe Station, da kommt ja auch das Lager hin.', 'Und auf „Module“.', 'Das Graphen steht in der Liste bei der Produktion. Oder du tippst es oben ins Suchfeld, das kennst du ja schon.']);
         if (l.fp) return null;
         return l.panel === 'fleet' ? { wer: 'vesh', text: 'Bei den Minern sind auch welche für Gas dabei. So einen brauchst du für das Methan.', ziel: '#panel [data-act="buyship-modal"]' }
           : { wer: 'vesh', text: 'Fehlt nur noch das Schiff, das dir das Methan holt. Ein Gas-Miner, den kaufst du wie immer in der Flotte.', ziel: '#nav [data-tab="fleet"]' };
@@ -492,15 +501,52 @@ const SPAETER: Record<string, (s: GameState) => Schritt[]> = {
   ],
 };
 
-/** Beim ersten eigenen Bau: wo man das Modul einplant und woher das Material kommt */
+/** Steht die Halle für Metall bei diesem Suchtext in der Liste? */
+const zeigtMetall = (suche: string): boolean => matches(suche, MODULE_MAP.prod_refinedmetals.name, WARES.refinedmetals.name);
+
+/** Beim ersten eigenen Bau: wo man das Modul einplant, wie man es in der langen Liste findet und woher das Material kommt */
 const bauSchritte = (s: GameState): Schritt[] => {
-  const st = s.stations[0], geplant = (q: GameState): boolean => missionComplete(q) || q.stations.some((x) => x.build || x.queue?.length);
+  const st = s.stations[0], geplant = (q: GameState): boolean => missionComplete(q) || modulDa(q, /^prod_refinedmetals/);
+  // Liste zwischendurch zugemacht: wieder dorthin führen
+  const zurListe = (l: Lage): Bitte | null => planen(l, st?.id, 'sae', ['Wir waren noch gar nicht fertig mit der Halle. Geh noch mal zu den Stationen.', `Und wieder auf ${st?.name ?? 'deine Station'}.`, 'Da oben auf „Module“.', 'Hier auf „Modul einplanen“, dann geht die Liste wieder auf.']);
+  const liste = (q: GameState, l: Lage): boolean => geplant(q) || l.fenster === 'modules', knopf = '#modal [data-act="queue"][data-def="prod_refinedmetals"]', feld = '#modal .searchbox';
   return [
     {
-      id: 'bau-planen', bis: geplant,
+      id: 'bau-planen', bis: liste,
       bitte: (_, l) => planen(l, st?.id, 'sae', [
         'Unten sind jetzt die Stationen angegangen. Da legen wir fest, wo die Halle hinkommt.', `Da ist ja ${st?.name ?? 'deine Station'}. Tipp mal drauf.`,
-        'Jetzt oben auf „Module“.', 'Hier auf „Modul einplanen“, und dann suchst du dir die Veredelten Metalle raus.']),
+        'Jetzt oben auf „Module“.', 'Hier auf „Modul einplanen“. Dann siehst du alles, was man bauen kann.']),
+    },
+    {
+      id: 'bau-liste', fenster: 'modules', ab: liste, vorher: (_, l) => zurListe(l), bis: (q, l) => geplant(q) || l.folge === 'za',
+      rede: (q) => (geplant(q) ? [] : [
+        nim('Das sind aber viele! Müssen wir die jetzt alle durchlesen?'),
+        sae('Um Himmels willen, nein, da sitzen wir ja morgen noch hier. Die stehen nach dem Alphabet, also A ganz oben und Z ganz unten.'),
+        nim('Aber Veredelte Metalle fängt doch mit V an. Dann steht das ja fast am Ende!'),
+      ]),
+      bitte: (_, l) => (l.fenster !== 'modules' ? zurListe(l)
+        : { wer: 'sae', ziel: '#modal [data-act="modul-folge"][data-folge="za"]', text: l.folge === 'preis' ? 'So stehen die billigsten oben, das ist auch manchmal praktisch. Jetzt tipp aber mal auf „Z–A“.' : 'Ja, eben. Deshalb drehst du die Liste einfach um. Tipp da mal auf „Z–A“.' }),
+    },
+    {
+      id: 'bau-suche', fenster: 'modules', ab: liste, vorher: (_, l) => zurListe(l), bis: (q, l) => geplant(q) || ((l.suche ?? '').trim().length > 2 && zeigtMetall(l.suche!)),
+      rede: (q, l) => (geplant(q) ? [] : [
+        // nach dem Laden steht die Liste wieder auf A–Z, dann passt Nims Satz nicht
+        ...(l.folge === 'za' ? [nim('Jetzt fängt es hinten an! Da muss man nur noch ein kleines Stück schieben, dann kommt es schon.')] : []),
+        sae('Und wenn du weißt, wie das Ding heißt, geht es noch schneller. Ganz oben ist ein Suchfeld, da schreibst du einfach ein Stück vom Namen rein.'),
+      ]),
+      bitte: (_, l) => (l.fenster !== 'modules' ? zurListe(l)
+        : { wer: 'sae', ziel: feld, text: (l.suche ?? '').trim().length > 2 ? 'Nein, damit findest du sie nicht. Schreib einfach „Metall“.' : 'Tipp mal in das Feld und schreib „Metall“. Den ganzen Namen brauchst du gar nicht.' }),
+    },
+    {
+      id: 'bau-nehmen', fenster: 'modules', ab: liste, vorher: (_, l) => zurListe(l), bis: geplant,
+      bitte: (_, l) => (l.fenster !== 'modules' ? zurListe(l)
+        : l.suche && !zeigtMetall(l.suche) ? { wer: 'sae', ziel: feld, text: 'Jetzt ist sie wieder weg. Schreib noch mal „Metall“ in das Feld.' }
+          : !l.suche && l.reiter !== 'production' ? { wer: 'sae', ziel: '#modal [data-act="modules-cat"][data-cat="production"]', text: 'Die Halle steht bei „Produktion“.' }
+            : { wer: 'sae', ziel: knopf, text: 'Da ist sie ja. Da steht auch gleich, was die Halle in der Stunde verbraucht und was dabei rauskommt, und darunter, was du zum Bauen brauchst. Jetzt nur noch auf „Einplanen“.' }),
+    },
+    {
+      id: 'bau-zu', fenster: 'modules', bis: (_, l) => l.fenster !== 'modules',
+      bitte: () => ({ wer: 'sae', ziel: '#modal .modal-foot [data-act="modal-close"]', text: 'Das war es schon, die Halle ist eingeplant. Mit „Fertig“ machst du die Liste wieder zu.' }),
     },
     {
       id: 'bau-holen', rede: (q) => (missionComplete(q) ? [] : [
