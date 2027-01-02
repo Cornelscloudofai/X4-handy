@@ -157,7 +157,7 @@ class Staffel {
     for (let i = 0; i < 3; i++) {
       const v = klemm(k * 1.08 - i * 0.022, 0, 1), u = hin ? v ** 1.9 : 1 - (1 - v) ** 1.7, b = hin ? this.hin : this.her, p = b.getPointAt(u), z = b.getTangentAt(klemm(u, 0.002, 0.998)), quer = new Vector3().crossVectors(z, AUF).normalize(), vorn = b.getTangentAt(klemm(u + 0.02, 0.002, 0.998)), neig = klemm(vorn.sub(z).dot(quer) * 9, -0.8, 0.8), hoch = new Vector3().crossVectors(quer, z); // in Kurven legen sie sich schräg
       hoch.multiplyScalar(Math.cos(neig)).addScaledVector(quer, Math.sin(neig)); quer.crossVectors(z, hoch); p.addScaledVector(quer, (i - 1) * 38 * sanft(klemm(Math.min(u, 1 - u) * 9, 0, 1))).addScaledVector(z, i === 1 ? 26 : 0);
-      this.m.makeBasis(quer, z, hoch).setPosition(p); this.netz.setMatrixAt(i, this.m); for (const s of [0, 1]) { const o = (i * 2 + s) * 3; this.q.position.set(s ? 2.9 : -2.9, -15.5, 0.2).applyMatrix4(this.m).toArray(this.ort, o); }
+      this.m.makeBasis(quer, z, hoch).setPosition(p); this.netz.setMatrixAt(i, this.m); for (const s of [0, 1]) { const o = (i * 2 + s) * 3; this.q.position.set(s ? 2.9 : -2.9, -14.4, 0.2).applyMatrix4(this.m).toArray(this.ort, o); }
     }
     this.netz.instanceMatrix.needsUpdate = true; this.feuerform.getAttribute('position').needsUpdate = true;
   }

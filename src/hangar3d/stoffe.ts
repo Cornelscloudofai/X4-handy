@@ -203,10 +203,10 @@ export const kegel = () => new ShaderMaterial({
 });
 
 /** Schwebeteilchen, Dampf, Funken und ferner Verkehr: alles rechnet die Grafikkarte aus Startwert und Zeit */
-/** Triebwerksglut der Jägerstaffel im Dock: ein heller Punkt je Düse, gut 4 m groß */
+/** Triebwerksglut der Jägerstaffel im Dock: ein heller Punkt je Düse, knapp 3 m groß */
 export const gluehen = () => new ShaderMaterial({
   uniforms: { ...WERTE, px: { value: 1 } }, transparent: true, depthWrite: false, blending: AdditiveBlending,
-  vertexShader: 'uniform float px; void main() { vec4 q = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = clamp(4.2 * length(modelViewMatrix[0].xyz) * px / max(0.1, -q.z), 2.0, 300.0); }',
+  vertexShader: 'uniform float px; void main() { vec4 q = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * q; gl_PointSize = clamp(2.7 * length(modelViewMatrix[0].xyz) * px / max(0.1, -q.z), 2.0, 300.0); }',
   fragmentShader: 'void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q); if (d > 1.0) discard; float k = pow(1.0 - d, 2.0); gl_FragColor = vec4(mix(vec3(1.0, 0.30, 0.06), vec3(1.0, 0.82, 0.55), k) * k * 5.0, 1.0); }',
 });
 

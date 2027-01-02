@@ -166,6 +166,9 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
 0br. **Neue Waffen sofort am Ausgleich messen.** Vier kleine Türme mehr am Waran senkten den erlittenen Schaden um rund ein Drittel. Erst messen, dann Hülle und Schild so weit zurücknehmen, bis Siege und Resthülle wie vorher sind.
 0bs. **Lange Bildrechnungen vor dem Ende ansehen.** Der Filmfehler aus 0bp fiel erst nach zwei Dritteln auf. Künftig nach den ersten fünf Prozent einen Kontaktbogen und drei Bilder in voller Größe ansehen, mit Flammen, mit Schüssen und im Dunkeln.
 0bt. **Zufall und Startwerte nie an die Ladereihenfolge hängen.** Wird ein Film in Abschnitten gerechnet, muss jeder Abschnitt dieselben Werte benutzen. Prüfung vor dem langen Lauf: dasselbe Bild zweimal in getrennten Läufen rechnen und vergleichen; nach dem Lauf den Unterschied an jeder Abschnittsgrenze messen.
+0bu. **Bei großen Größenunterschieden den Raum verkleinern, nicht das Schiff.** Im Dock ist jedes Schiff 32 Einheiten lang und steht im Ursprung; Wände, Kräne und Nachbarschiffe schrumpfen um es herum. So passen Kamera, Schatten, Zoom und Bedienung für 400 m wie für 3.191 m.
+0bv. **Flugwege als Test rechnen.** `tests/dock.test.ts` prüft 61 Punkte je Flug gegen Rumpfkästen, Wand und Ausfahrt, hochkant und quer. Ein Kontaktbogen zeigt nur einzelne Augenblicke, der Test jede Verbindung.
+0bw. **Kleine bewegte Dinge einmal aus der Nähe ansehen.** Die Jägerstaffel war im Gesamtbild „da“, aber nur als Lichtpunkte: Der Shader kannte die Lage der einzelnen Jäger nicht. Erst die Kamera direkt daneben zeigte es.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -184,6 +187,22 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-02 – 3D-Hangar: großes Dock für Waran, Klapperschlange und Raptor
+**Was:** Auch die drei großen Split-Schiffe stehen jetzt als 3D-Modelle im Hangar. Waran und Klapperschlange hängen an Krallenbügeln vor der Dockwand, der Raptor ruht in der Mitte auf drei Paar Tragkrallen. Blättert man weiter, fliegt die Kamera
+aus der Jägerbucht oder von der Plattform ins Dock und dort von Liegeplatz zu Liegeplatz. Die gewählten Türme sitzen an Rücken, Bordwand und Bauch; tippt man ein Bauteil an, fährt die Kamera dorthin, bei Bauchtürmen unter das Schiff.
+**Warum:** Auftrag des Nutzers („mach weiter mit den docks“). Damit haben alle Split-Schiffe des Hangars eine 3D-Ansicht, und die vier Größen hängen als ein Ort zusammen.
+**Weg:** Das Dock gab es schon als Kulisse für die Ausblicke (`dock.py`). Neu sind die Liegeplätze mit Halterungen (`liegeplatz.py`) und `dock_backen.py`, das Formen, Licht, Himmel und die Lagen für das Spiel schreibt (`src/hangar3d/dockdaten.ts`).
+Im Spiel ist das Dock ein dritter Ort (`src/hangar3d/dock.ts`). Alle drei Schiffe liegen immer sichtbar an ihrem Platz, als leichte Fassung mit eingerechnetem Licht; das gewählte wird nach der Ankunft gegen das volle Modell getauscht, dabei flammen die Strahler auf.
+Türme (`tuerme.ts`, neu geschrieben): Kippwinkel für Bordwand und Bauch, schwere Türme, leichte Formen für die Ferne. Beim Raptor mit 122 Türmen werden nur die nahen voll gezeichnet. Turmtausch läuft als Welle über die Gruppe.
+Schatten im Dock werden nur jedes vierte Bild neu gerechnet, weil sich dort nur die Türme bewegen.
+Verworfen: gleicher Maßstab für alle Schiffe (Erkenntnis 0bu); ein Krallenpaar am Raptor traf die Bauchtürme und wurde verschoben; drei Lichtrechnungen zugleich sprengten den Speicher, sie laufen jetzt nacheinander (je rund 15 Minuten).
+Gefundene Fehler: Ein-Bild-Sprung beim Wechsel des Maßstabs im Flug (Umschalten jetzt vor dem Umrechnen der Kamera); große helle Scheiben, wenn Verkehr dicht an der Kamera vorbeikommt (Punktgröße begrenzt); Jägerstaffel unsichtbar (Erkenntnis 0bw).
+Geprüft: Typprüfung und Bau ohne Fehler; 19 betroffene Testdateien (314 Tests) und der neue `tests/dock.test.ts` (Turmplätze, Dateien, Flugwege); Hangar im Browser mit allen vier Teilen (Ansicht, Wechsel, Plattform, Dock) und die Schiffsgrößen.
+Bilder der drei Liegeplätze hochkant, Raptor quer, die Flüge Bucht → Raptor, Raptor → Plattform und Waran → Klapperschlange in Einzelbildern angesehen. Artifact: 88 Bilder in den Zusatzspeicher verlegt, dadurch 218,7 statt 292,6 von 256 MiB.
+Eigene Ideen: Eine Staffel Mambas startet immer wieder aus dem Hangar des Raptors und fliegt zur Ausfahrt; Drohnen arbeiten an den Rümpfen; in der Ferne fahren Straßen und glüht der Hochofen; ein Lichtschein von unten und eine Lampe an der Kamera machen die Bauchtürme sichtbar.
+Offen: Der Raketen-Vierling zeigt vorerst ein kleines Silo, ein eigenes 3D-Modell fehlt. Bildrate auf dem Telefon muss der Nutzer messen (Raptor braucht rund 512 MB Grafikspeicher, das Dock rund 250 MB; reicht er nicht, zeigt der Hangar das 2D-Bild).
+**Gelernt:** Erkenntnisse 0bu bis 0bw.
 
 ## 2027-01-02 – Große Split-Schiffe im Spiel, Flottenfilm, Helmkamera beim Entern
 **Was:** Die freigegebenen Formen von Waran, Klapperschlange und Raptor stehen jetzt als neue Bilder im Spiel, samt Türmen an den richtigen Stellen. Türme am Bauch sieht man von oben nicht; ihre Schüsse kommen unter dem Rumpfrand hervor,
