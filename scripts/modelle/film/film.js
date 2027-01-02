@@ -179,7 +179,7 @@ const baue = async (name, f) => {
   const mittel = s.duesen.reduce((a, d) => a.add(ort(d[0], d[1], d[3] ?? 0)), V()).divideScalar(s.duesen.length), seite = m / s.k;
   lampen.push({ innen, ort: mittel.add(V(0, 0.1, 0.9 / s.k)), farbe: s.blau ? 0x4aa0ff : 0xff5a1c, stark: (s.gross ? 2 : 8) * seite ** 2, weit: 6 * seite, zuckt: true });
   for (const h of s.hallen ?? []) for (const x of [h[0], 1024 - h[0]]) lampen.push({ innen, ort: ort(x, h[1], h[2]), farbe: 0xbfe0ff, stark: 0.045 * seite ** 2, weit: 0.9 * seite });
-  const eintrag = (flotte[name] = { name, s, m, f, aussen, innen, kanonen: { offen: 0, naechster: 0, lauf: 0 }, phase: Object.keys(flotte).length * 1.7 });
+  const eintrag = (flotte[name] = { name, s, m, f, aussen, innen, kanonen: { offen: 0, naechster: 0, lauf: 0 }, phase: Object.keys(FLOTTE).indexOf(name) * 1.7 });
   await Promise.all(turmwahl(name).map(async ([art, [x, y, z, r0, art4, grad = 0, heben]], i) => {
     const gross = !!s.gruppen && art4 === 1, a = TUERME[art];
     const gruppe = new T.Group(), formen = [];
@@ -276,6 +276,7 @@ kette.addPass(new T.OutputPass());
 const geschosse = new Geschosse(9000), ereignisse = []; // ereignisse: für den Ton
 for (const g of geschosse.children) g.material.fog = false; // Leuchtspuren sollen in der Ferne nicht blau werden
 szene.add(geschosse);
+geschosse.auge = kamera.position;
 const blitze = [0, 1].map(() => { const l = new T.PointLight(0xffffff, 0, 100, 2); szene.add(l); return Object.assign(l, { kraft: 0 }); });
 const blitz = (wo, farbe, radius) => {
   const l = blitze.reduce((a, b) => (a.kraft < b.kraft ? a : b)), nah = wo.distanceTo(kamera.position);
@@ -442,6 +443,9 @@ window.fertig = (async () => {
   await Promise.all(['600 54px "Chakra Petch"', '500 27px Barlow'].map((f) => document.fonts.load(f)));
   const nur = frage.get('nur')?.split(',');
   await Promise.all(Object.entries(FLOTTE).filter(([n]) => !nur || nur.includes(n)).map(([n, f]) => baue(n, f)));
+  // Die Modelle kommen in wechselnder Reihenfolge an. Ohne feste Reihenfolge verteilt jeder Abschnitt die Zufallszahlen anders, und an den Grenzen springt das Bild
+  for (const n of Object.keys(FLOTTE)) if (flotte[n]) { const e = flotte[n]; delete flotte[n]; flotte[n] = e; }
+  tuerme.sort((x, y) => x.schiff.phase - y.schiff.phase || x.nr - y.nr);
   if (!nur || nur.includes('raptor')) await baueStarter();
   if (nur) for (const n of Object.keys(flotte)) if (!nur.includes(n)) delete flotte[n];
   return { umgekehrt, tuerme: tuerme.length, bilder: bedarf };

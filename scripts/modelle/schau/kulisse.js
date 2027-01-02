@@ -71,11 +71,12 @@ export function lichtkurve(abzug = 0.62, farbkraft = 1.5, hell = 1.1) {
 \tcolor = max( vec3( 0.0 ), mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, mix( ${farbkraft.toFixed(3)}, ${hell.toFixed(3)}, smoothstep( 0.12, 0.7, x ) ) ) );`);
 }
 const tuch = () => new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
-const nachVorn = new T.Vector3(0, 0, 1), m4 = new T.Matrix4(), v3 = new T.Vector3(), q4 = new T.Quaternion();
+const nachVorn = new T.Vector3(0, 0, 1), m4 = new T.Matrix4(), v3 = new T.Vector3(), q4 = new T.Quaternion(), achse = new T.Vector3(), ab = new T.Vector3();
 export class Geschosse extends T.Group {
   constructor(platz = 5000) {
     super();
     this.fliegend = [];
+    this.auge = null; // Ort der Kamera; gesetzt nur im Film
     this.formen = { bolzen: new T.InstancedMesh(bolzen, tuch(), platz), ball: new T.InstancedMesh(ball, tuch(), 400) };
     for (const f of Object.values(this.formen)) {
       f.instanceColor = new T.InstancedBufferAttribute(new Float32Array(f.instanceMatrix.count * 3), 3);
@@ -111,6 +112,10 @@ export class Geschosse extends T.Group {
       const hell = g.strahl || g.klein || g.waechst ? rest : Math.min(1, rest * 4);
       const dick = g.v ? 1 + 0.3 * g.alter : 1; // mit der Entfernung etwas dicker, sonst verschwinden sie im Bildraster
       if (g.waechst) v3.setScalar(g.waechst * (1 - rest * rest)); else v3.set(g.mass[0] * dick, g.mass[1] * dick, g.mass[2]);
+      if (this.auge && g.v) { // fliegt ein Schuss dicht an der Kamera vorbei, füllt er sonst für ein, zwei Bilder den halben Schirm
+        const laengs = achse.copy(nachVorn).applyQuaternion(g.dreh), lage = ab.copy(this.auge).sub(g.ort), t = Math.max(-0.5, Math.min(0.5, lage.dot(laengs) / g.mass[2]));
+        v3.multiplyScalar(Math.min(1, (0.018 * lage.addScaledVector(laengs, -t * g.mass[2]).length()) / v3.x));
+      }
       form.setMatrixAt(nr, m4.compose(g.ort, g.dreh ?? q4, v3));
       form.instanceColor.setXYZ(nr, g.farbe[0] * hell, g.farbe[1] * hell, g.farbe[2] * hell);
     }

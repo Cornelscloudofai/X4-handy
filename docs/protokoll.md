@@ -165,6 +165,7 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
 0bq. **Lagen aus dem Modell lesen, nicht am Bild messen.** `turmplaetze.py` schreibt Turmplätze, Umriss, Rohre und Düsen aus dem 3D-Modell ins Spiel. Ändert sich das Schiff, genügt ein neuer Lauf.
 0br. **Neue Waffen sofort am Ausgleich messen.** Vier kleine Türme mehr am Waran senkten den erlittenen Schaden um rund ein Drittel. Erst messen, dann Hülle und Schild so weit zurücknehmen, bis Siege und Resthülle wie vorher sind.
 0bs. **Lange Bildrechnungen vor dem Ende ansehen.** Der Filmfehler aus 0bp fiel erst nach zwei Dritteln auf. Künftig nach den ersten fünf Prozent einen Kontaktbogen und drei Bilder in voller Größe ansehen, mit Flammen, mit Schüssen und im Dunkeln.
+0bt. **Zufall und Startwerte nie an die Ladereihenfolge hängen.** Wird ein Film in Abschnitten gerechnet, muss jeder Abschnitt dieselben Werte benutzen. Prüfung vor dem langen Lauf: dasselbe Bild zweimal in getrennten Läufen rechnen und vergleichen; nach dem Lauf den Unterschied an jeder Abschnittsgrenze messen.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -197,8 +198,11 @@ sind entfernt, sie hätten das neue Bild überschrieben. Die Landepunkte richten
 Helmkamera: Das Bild liegt hochkant oben über Funk und Fragen, quer links daneben; die Gefechtskamera rückt entsprechend, damit beide Schiffe zu sehen bleiben. Die Bilder laden schon auf dem Weg längsseits.
 Film: gemeinsame Kulisse mit der Drehseite (`schau/kulisse.js`), Drehbuch in `film/plan.js`, Musik in `film/musik.py`, jeder Schuss bekommt in `film/ton.py` seinen eigenen Ton. Der erste Durchlauf hatte schwarze Löcher im Nebel rund um die Flammen
 (Erkenntnis 0bp) und wurde neu gerechnet. Dieselbe Kurve hat jetzt auch die Drehseite.
+Der zweite Durchlauf sprang an drei Stellen, am deutlichsten bei Sekunde 5: Die Mamba rückte zwischen zwei Bildern um etwa einen Meter. Der Film wird in Abschnitten von 150 Bildern gerechnet, und das Schaukeln der Schiffe hing davon ab, welches Modell
+zuerst geladen war (Erkenntnis 0bt). Seit die Reihenfolge fest ist, liefern zwei getrennte Läufe dasselbe Bild. Außerdem wird ein Schuss, der dicht an der Kamera vorbeifliegt, kleiner gezeichnet; vorher füllte er für ein bis zwei Bilder ein Viertel des Schirms.
+Im Hangar lagen die Markierungspunkte der großen Schiffe teils neben dem Rumpf. Sie kommen jetzt aus derselben Tabelle wie die Türme. Gruppenbild `split-flotte.webp` mit allen Türmen neu gerechnet, Spiel-Artifact aktualisiert (220 von 256 MiB).
 Eigene Ideen: Aus dem Raptor starten vier Jäger, die Musik wächst mit der Größe der Schiffe, blaue Triebwerke am Waran wie im Modell, Helmkamera mit Bildstörung und Alarmlicht.
-**Gelernt:** Erkenntnisse 0bp bis 0bs.
+**Gelernt:** Erkenntnisse 0bp bis 0bt.
 
 ## 2027-01-01 – 3D-Entwürfe: flache Turmsockel, Türme am Bauch und an der Bordwand, Waran mit Cockpit
 **Was:** Drei Entwürfe, noch nicht im Spiel und nicht auf der Drehseite. Waran: langes Cockpit im Mittelrücken statt Kommandoturm, acht kleine statt vier kleine Türme (vier davon am Bauch), zwei schwere.
