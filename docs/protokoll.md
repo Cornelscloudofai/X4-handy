@@ -192,6 +192,8 @@ eine Kamerafahrt ohne Schnitt durch die ganze Flotte.
 **Weg:** `schiff_oben.py` rechnet das Bild von oben, `turmplaetze.py` liest die Turmplätze aus dem Modell und schreibt `src/data/turmplaetze.ts`; Wellenkampf, Schweres Gefecht, Stille Fahrt und Hangar lesen alle dieselbe Tabelle.
 Der Waran hat nun zehn Türme. Messung im Schweren Gefecht (geübter Testspieler, Stufe 3, 16 Duelle): Hülle 2400 → 1850 und Schild 290 → 230 stellen das alte Ergebnis wieder her (Senkblei 16 von 16 Siegen, Resthülle 63 %, Spanne 21 bis 100;
 Urmeter 12 von 16, 30 %, Spanne 0 bis 78). Im Wellenkampf blieb die Zahl der Abschüsse gleich, der erlittene Schaden sank ohne Ausgleich um rund ein Drittel; dort Hülle 90.000 → 72.000 und vier auf zwei Schildstufen.
+Beim Raptor kommt die obere Rumpfebene (Jäger fliegen darunter in die Hallen) jetzt aus demselben Lauf: Das Modell wird in Höhe der Hallendecke geschnitten, die Farben stimmen deshalb genau überein. Die alten Skripte `raptor-sprite.mjs`, `raptor-deck.mjs` und `raptor-ebenen.mjs`
+sind entfernt, sie hätten das neue Bild überschrieben. Die Landepunkte richten sich nach der Kante im Modell; zwei lagen nach dem Bildwechsel unter dem Panzerdeck.
 Helmkamera: Das Bild liegt hochkant oben über Funk und Fragen, quer links daneben; die Gefechtskamera rückt entsprechend, damit beide Schiffe zu sehen bleiben. Die Bilder laden schon auf dem Weg längsseits.
 Film: gemeinsame Kulisse mit der Drehseite (`schau/kulisse.js`), Drehbuch in `film/plan.js`, Musik in `film/musik.py`, jeder Schuss bekommt in `film/ton.py` seinen eigenen Ton. Der erste Durchlauf hatte schwarze Löcher im Nebel rund um die Flammen
 (Erkenntnis 0bp) und wurde neu gerechnet. Dieselbe Kurve hat jetzt auch die Drehseite.
