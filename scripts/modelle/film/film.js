@@ -1,7 +1,7 @@
 // Flottenfilm: baut die ganze Split-Flotte auf und rechnet jedes Bild einzeln. window.bild(nr) liefert Bild nr; gleiche Nummer, gleiches Bild, egal in welchem Lauf.
 import * as T from '../schau/drei.js';
 import { SCHIFFE, CM, TUERME } from '../schau/daten.js';
-import { Geschosse, himmelbild, umgebung, zuende } from '../schau/kulisse.js';
+import { Geschosse, himmelbild, lichtkurve, umgebung, zuende } from '../schau/kulisse.js';
 import { BPS, FLOTTE, FEUER, NAMEN, STARTER, DAUER, kameraBei, turmwahl, weltpunkt } from './plan.js';
 
 const frage = new URLSearchParams(location.search), B = +(frage.get('b') ?? 1920), H = Math.round((B * 9) / 16), FEIN = frage.get('fein') !== '0';
@@ -25,6 +25,7 @@ const zufall = () => { saat = (saat * 1664525 + 1013904223) >>> 0; return saat /
     #endif`);
 }
 
+lichtkurve();
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', reversedDepthBuffer: true, preserveDrawingBuffer: true });
 r.setPixelRatio(1);
 r.setSize(B, H, false);

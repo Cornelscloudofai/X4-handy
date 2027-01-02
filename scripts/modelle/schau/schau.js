@@ -2,7 +2,7 @@
 // Große Schiffe haben leere Turmsockel; Türme sind eigene Dateien, die man aufsetzt und abnimmt.
 import * as T from './drei.js';
 import { SCHIFFE, CM, TUERME } from './daten.js';
-import { Geschosse, himmelbild, umgebung, zuende } from './kulisse.js';
+import { Geschosse, himmelbild, lichtkurve, umgebung, zuende } from './kulisse.js';
 
 const $ = (id) => document.getElementById(id);
 const buehne = $('buehne'), ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -18,6 +18,7 @@ const ansicht = (name) => (ANSICHT[name] && schiff.gross ? { ort: ANSICHT[name].
 const r = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 r.setPixelRatio(Math.min(devicePixelRatio, 3));
 r.toneMapping = T.NeutralToneMapping;
+lichtkurve(); // sonst werden dunkle Nebel rund um die Flammen schwarz
 r.shadowMap.enabled = true;
 r.shadowMap.type = T.PCFShadowMap;
 buehne.prepend(r.domElement);

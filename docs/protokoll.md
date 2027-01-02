@@ -160,6 +160,11 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
    stimmt (ein Turm kann das Rohr heben und schwenken), dann das Modell danach bauen. Und: Türme rechtwinklig zur Panzerung setzen, nicht waagerecht – dann brauchen sie keinen Sockel.
 0bn. **Anbauten müssen aus dem Rumpf wachsen.** Kasten, Pfosten und Dachplatte wirken klobig, auch wenn jedes Maß stimmt. Erst die Fläche formen (lange Ausläufe, am Ende im Rumpf versenkt), dann Platten darauflegen, die ihrer Rundung folgen.
 0bo. **Gemaltes im Ausgangsbild entfernen, nicht im Modell verdecken.** Wandert ein Bauteil, bleibt sein Bild an der alten Stelle stehen. Deckel und dickere Platten darüber schaffen neue Hindernisse; `ringe_weg.py` hat die 114 gemalten Ringe des Raptors in 6 Sekunden sauber entfernt.
+0bp. **Zusätzliches Licht darf nirgends dunkler machen.** Die „neutrale“ Helligkeitskurve von three.js zieht jedem Bildpunkt seinen kleinsten Farbanteil ab. Oranges Licht auf blaugrünem Nebel ergab deshalb
+   schwarze Löcher rund um jede Flamme. Prüfen: dasselbe Bild mit und ohne Licht vergleichen. Eigene Kurve: `lichtkurve` in `schau/kulisse.js`.
+0bq. **Lagen aus dem Modell lesen, nicht am Bild messen.** `turmplaetze.py` schreibt Turmplätze, Umriss, Rohre und Düsen aus dem 3D-Modell ins Spiel. Ändert sich das Schiff, genügt ein neuer Lauf.
+0br. **Neue Waffen sofort am Ausgleich messen.** Vier kleine Türme mehr am Waran senkten den erlittenen Schaden um rund ein Drittel. Erst messen, dann Hülle und Schild so weit zurücknehmen, bis Siege und Resthülle wie vorher sind.
+0bs. **Lange Bildrechnungen vor dem Ende ansehen.** Der Filmfehler aus 0bp fiel erst nach zwei Dritteln auf. Künftig nach den ersten fünf Prozent einen Kontaktbogen und drei Bilder in voller Größe ansehen, mit Flammen, mit Schüssen und im Dunkeln.
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -178,6 +183,20 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-02 – Große Split-Schiffe im Spiel, Flottenfilm, Helmkamera beim Entern
+**Was:** Die freigegebenen Formen von Waran, Klapperschlange und Raptor stehen jetzt als neue Bilder im Spiel, samt Türmen an den richtigen Stellen. Türme am Bauch sieht man von oben nicht; ihre Schüsse kommen unter dem Rumpfrand hervor,
+mit einem kurzen Lichtschein an der Kante. Beim Entern im „Schweren Gefecht“ zeigt ein Fenster die Helmkamera des Kommandos; das Bild wechselt mit jedem Abschnitt und jeder Entscheidung. 35 neue Porträts. Dazu ein Film von 130 Sekunden:
+eine Kamerafahrt ohne Schnitt durch die ganze Flotte.
+**Warum:** Wünsche des Nutzers nach der Freigabe („Form passt“, Bauchtürme im 2D-Bild verborgen, ein Film durch die Flotte mit gelandeten Schiffen und Schusstest). Die Enterbilder hat er mit ChatGPT erstellt.
+**Weg:** `schiff_oben.py` rechnet das Bild von oben, `turmplaetze.py` liest die Turmplätze aus dem Modell und schreibt `src/data/turmplaetze.ts`; Wellenkampf, Schweres Gefecht, Stille Fahrt und Hangar lesen alle dieselbe Tabelle.
+Der Waran hat nun zehn Türme. Messung im Schweren Gefecht (geübter Testspieler, Stufe 3, 16 Duelle): Hülle 2400 → 1850 und Schild 290 → 230 stellen das alte Ergebnis wieder her (Senkblei 16 von 16 Siegen, Resthülle 63 %, Spanne 21 bis 100;
+Urmeter 12 von 16, 30 %, Spanne 0 bis 78). Im Wellenkampf blieb die Zahl der Abschüsse gleich, der erlittene Schaden sank ohne Ausgleich um rund ein Drittel; dort Hülle 90.000 → 72.000 und vier auf zwei Schildstufen.
+Helmkamera: Das Bild liegt hochkant oben über Funk und Fragen, quer links daneben; die Gefechtskamera rückt entsprechend, damit beide Schiffe zu sehen bleiben. Die Bilder laden schon auf dem Weg längsseits.
+Film: gemeinsame Kulisse mit der Drehseite (`schau/kulisse.js`), Drehbuch in `film/plan.js`, Musik in `film/musik.py`, jeder Schuss bekommt in `film/ton.py` seinen eigenen Ton. Der erste Durchlauf hatte schwarze Löcher im Nebel rund um die Flammen
+(Erkenntnis 0bp) und wurde neu gerechnet. Dieselbe Kurve hat jetzt auch die Drehseite.
+Eigene Ideen: Aus dem Raptor starten vier Jäger, die Musik wächst mit der Größe der Schiffe, blaue Triebwerke am Waran wie im Modell, Helmkamera mit Bildstörung und Alarmlicht.
+**Gelernt:** Erkenntnisse 0bp bis 0bs.
 
 ## 2027-01-01 – 3D-Entwürfe: flache Turmsockel, Türme am Bauch und an der Bordwand, Waran mit Cockpit
 **Was:** Drei Entwürfe, noch nicht im Spiel und nicht auf der Drehseite. Waran: langes Cockpit im Mittelrücken statt Kommandoturm, acht kleine statt vier kleine Türme (vier davon am Bauch), zwei schwere.

@@ -58,6 +58,18 @@ export function zuende(gruppe, duesen, punkt, k0, sichtbar, blau) {
 // ---- Geschosse: alle zusammen in zwei Zeichenaufrufen, egal wie viele Türme feuern
 const bolzen = new T.LatheGeometry([...Array(12)].map((_, i) => { const t = i / 11; return new T.Vector2(Math.max(Math.sin(Math.PI * t) ** 0.6, 0.02), t - 0.5); }), 12).rotateX(Math.PI / 2);
 const ball = new T.SphereGeometry(1, 16, 12);
+/**
+ * Eigene Helligkeitskurve statt der von three.js (vor dem ersten Bild aufrufen). Die mitgelieferte „neutrale“ Kurve zieht von
+ * jedem Bildpunkt seinen kleinsten Farbanteil ab. Fällt oranges Licht auf blaugrünen Nebel, wird er dadurch dunkler statt heller:
+ * Rund um jede Flamme entsteht ein schwarzes Loch. Hier richtet sich der Abzug nach dem größten Anteil, also macht zusätzliches
+ * Licht nie dunkler. Die Farbkraft kommt danach bei gleicher Helligkeit zurück, in hellen Stellen weniger, damit Flammen orange bleiben.
+ */
+export function lichtkurve(abzug = 0.62, farbkraft = 1.5, hell = 1.1) {
+  const c = T.ShaderChunk.tonemapping_pars_fragment, teile = [/float x = min\( color\.r, min\( color\.g, color\.b \) \);/, /color -= offset;/];
+  if (!teile.every((t) => t.test(c))) throw new Error('Helligkeitskurve von three.js nicht gefunden');
+  T.ShaderChunk.tonemapping_pars_fragment = c.replace(teile[0], 'float x = max( color.r, max( color.g, color.b ) );').replace(teile[1], `color *= 1.0 - ${abzug.toFixed(3)} * offset / max( x, 1e-5 );
+\tcolor = max( vec3( 0.0 ), mix( vec3( dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ) ), color, mix( ${farbkraft.toFixed(3)}, ${hell.toFixed(3)}, smoothstep( 0.12, 0.7, x ) ) ) );`);
+}
 const tuch = () => new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false });
 const nachVorn = new T.Vector3(0, 0, 1), m4 = new T.Matrix4(), v3 = new T.Vector3(), q4 = new T.Quaternion();
 export class Geschosse extends T.Group {
