@@ -294,8 +294,8 @@ export const SHIPS: Record<ShipId, ShipDef> = {
   // Klapperschlange. Schnell und wendig für ein L-Schiff: anfliegen, zuschlagen, abdrehen. Werte angenommen.
   sturmfregatte: ship('L', {
     name: 'Waran', role: 'Sturmfregatte', desc: 'Schlanke Sturmfregatte der Split (eigener Entwurf, gut 400 m): zwei feste L-Bugwaffen, zwei L-Türme mittschiffs, je ein M-Turmpaar davor und dahinter und vier M-Türme am Bauch. Schnell und wendig für ihre Größe – anfliegen, zuschlagen, abdrehen; die Hülle hält aber weit weniger aus als ein Zerstörer. Durchbrand: die Bugkanonen sind sofort geladen, und acht Sekunden lang brennen sich ihre Geschosse durch Jäger hindurch ins nächste Ziel.',
-    // eigener Entwurf: 2 L-Triebwerke, 1 L- und 4 M-Schilde, 2 L-Bugwaffen, 2 L- und 8 M-Türme (4 am Bauch), keine Raketen
-    x4: { hull: 90000, engines: 2, shields: 1, mShields: 4, weapons: 2, launchers: 0, turrets: 10, missiles: 0, v: 360, dragYaw: 60 },
+    // eigener Entwurf: 2 L-Triebwerke, 1 L- und 2 M-Schilde (bis zu den Bauchtürmen 4 und 90.000 Hülle; gemessen steckt er mit ihnen ein Drittel weniger ein), 2 L-Bugwaffen, 2 L- und 8 M-Türme (4 am Bauch), keine Raketen
+    x4: { hull: 72000, engines: 2, shields: 1, mShields: 2, weapons: 2, launchers: 0, turrets: 10, missiles: 0, v: 360, dragYaw: 60 },
     agility: { yaw: 0.5, spool: 0.4 },
     // Bild, Bugrohre und Turmplätze aus dem 3D-Modell: oben zwei Paar kleine und ein Paar schwere Türme, am Bauch vier kleine
     gunWidth: 0, gunPos: bugrohre('waran', SF_SIZE), gunFwd: 0.473,
