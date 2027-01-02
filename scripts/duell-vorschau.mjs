@@ -1,6 +1,6 @@
 // Bilder vom „Schweren Gefecht“: node scripts/duell-vorschau.mjs <ordner> [--quer] [--stufe 3] [--start 105] [--dpr 2] [--koennen 0.6]
 // --nur w1-breitseite,w3-schaden: nur diese Augenblicke (w…: seltenere, nur auf Wunsch). Ein Testspieler (tests/duelBot.ts) spielt das Duell durch; festgehalten werden markante Augenblicke, dazu Bild- und
-// Rechenzeiten. Baut nicht selbst: vorher `npx vite build`.
+// --entern: nur das Entern mit der Helmkamera (e1 bis e3). Rechenzeiten. Baut nicht selbst: vorher `npx vite build`.
 import { chromium } from 'playwright';
 import { mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { build } from 'vite';
@@ -29,7 +29,7 @@ await page.evaluate((r) => { Math.random0 = Math.random; const f = Math.floor; M
 await playSim(page, 'duell', { level: arg('stufe', 3) });
 await page.waitForSelector('#minigame [data-mg="start"]');
 await page.waitForTimeout(600);
-const shot = async (n) => { if (!only || only.includes(n)) { await page.waitForTimeout(120); await page.screenshot({ path: `${out}/${n}.png` }); } };
+const shot = async (n) => { if (!only || only.includes(n) || n.startsWith('e')) { await page.waitForTimeout(120); await page.screenshot({ path: `${out}/${n}.png` }); } };
 await shot('00-start');
 await page.evaluate(botJs);
 await page.click('#minigame [data-mg="start"]');
@@ -46,8 +46,18 @@ const list = [
   ['01-anruf', 's.ask'], ['02-laden', "s.mode !== 'anflug' && s.charge > 0.8"], ['03-salve', 's.bolts.filter((b) => b.from === "p").length >= 5 && s.bolts.some((b) => b.life < 1.05)'],
   ['04-speer', "s.act && s.act.kind === 'speer' && s.act.locked"], ['05-breitseite', "s.act && s.act.kind === 'breitseite' && s.act.run > 0.45"], ['06-torpedos', 's.torps.some((q) => q.t > 1.2)'],
   ['07-seite-offen', 's.e.down.some((d) => d >= 0 && d < 0.5)'], ['08-rumpf', 's.e.hull < s.e.hullMax * 0.62 && g.plates.length > 1'], ['09-system', 's.e.sys.some((q) => q.hp <= 0)'],
-  ['w1-breitseite', "s.act && s.act.kind === 'breitseite' && s.act.locked"], ['w2-rammen', "s.act && s.act.kind === 'rammen' && s.act.locked"], ['w3-schaden', 's.broken && !s.over'], ['w4-uebergabe', "s.mode === 'ergeben' && s.ask"],
+  ['w1-breitseite', "s.act && s.act.kind === 'breitseite' && s.act.locked"], ['w2-rammen', "s.act && s.act.kind === 'rammen' && s.act.locked"], ['w3-schaden', 's.broken && !s.over'], ['w4-uebergabe', "s.mode === 'ergeben' && s.ask"], ['w5-helmkamera', 's.board && s.board.t > 1.5 && !s.ask'], ['w6-schott', 's.board && s.ask && s.ask.left < 7'],
 ].filter(([n]) => (only ? only.includes(n) || n === '01-anruf' : !n.startsWith('w')));
+if (process.argv.includes('--entern')) {
+  // Enterkommando sofort hinüberschicken (Antrieb aus, Schilde unten) und jeden Abschnitt der Helmkamera festhalten
+  await until('s.open', 200);
+  await page.evaluate(() => { const g = window.__mg.game, s = g.sim; g.auto = () => ({ mx: 0, my: 0, aim: null, charge: false }); s.p.shield.fill(999); for (const q of s.e.sys) if (q.id === 'antrieb') { q.hp = 0; for (const k of q.parts) { k.hp = 0; k.gone = true; } } s.ask = null; s.act = null; for (let i = 1; i <= 5; i++) g.camPic(i); });
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => { const s = window.__mg.game.sim; s.boardGoal = 'generator'; s.dock(s.free[0]); });
+  await run(2.5); await shot('e1-hinein'); await until('s.ask && s.ask.left < 7.4', 30); await shot('e2-schott');
+  await page.evaluate(() => window.__mg.game.sim.answer(1)); await run(2); await shot('e3-weiter');
+  await browser.close(); process.exit(errors.length ? 1 : 0);
+}
 for (const [n, c] of list) { if (await until(c, 200)) await shot(n); else console.log('nicht erreicht:', n); }
 if (await until('s.over', 400)) {
   await run(1.2); await shot('10-untergang'); await run(1.6); await shot('11-bruch'); await run(2.2); await shot('12-truemmer');

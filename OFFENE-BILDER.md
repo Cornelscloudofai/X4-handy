@@ -1,6 +1,6 @@
 # OFFENE BILDER – diese Bilder müssen noch erstellt werden
 
-**Stand: 16 offen, 102 fertig.** Alles unter „Offene Bildaufträge“ hat noch kein Bild.
+**Stand: 15 offen, 103 fertig.** Alles unter „Offene Bildaufträge“ hat noch kein Bild.
 
 > Diese Datei wird von `node scripts/bild-auftraege.mjs` geschrieben. Neue Aufträge kommen in `bild-auftraege/liste.mjs`,
 > das Aussehen der Hauptfiguren steht in `bild-auftraege/figuren/<name>/profil.md`.
@@ -52,7 +52,7 @@ Split-Kleidung soll die kämpferische Kultur durch robuste, kantige und abgenutz
 | 3 | Besatzung und Gegner in „Schweres Gefecht“ und „Stille Fahrt“ | 0 | 15 |
 | 4 | Kommandanten der Hegemonie („Stille Fahrt“) | 0 | 12 |
 | 5 | Waffen | 4 | 0 |
-| 6 | Szenenbilder | 12 | 3 |
+| 6 | Szenenbilder | 11 | 4 |
 | 7 | Nebenrollen | 0 | 28 |
 
 ---
@@ -202,15 +202,6 @@ Bergungsschlepper der Split: kurzer, bulliger Rumpf mit großen Triebwerken, vor
 Eine Flotte der Hegemonie kommt in geordneten Reihen aus einem riesigen, kalt leuchtenden Sprungtor: anthrazitfarbene und stahlgraue Schiffe mit wenigen dunkelroten Streifen und kleinen bernsteinfarbenen Lichtern, vorn ein schwerer Zerstörer. Darunter ein dunkler Industrieplanet mit glühenden Rissen. Kühl, streng, bedrohlich. Filmische Weltraumszene, realistisch gemalt, das linke untere Drittel bleibt dunkel und ruhig, dort steht später Schrift, im Bild selbst kein Text, Querformat 3:2 (1536 × 1024).
 ```
 
-### OFFEN: Entern im „Schweren Gefecht“
-
-- **Dateiname:** `entern.png`
-- **Vorlage:** bild-auftraege/figuren/orrek-zhin/vorlage.… (sobald vorhanden), sonst bild-auftraege/figuren/sae-zhin/vorlage.jpg
-
-```text
-Ein Enterkommando aus fünf Split-Kriegern stürmt durch einen aufgeschweißten Rand in ein feindliches Schiff. Haarlose Schädel mit Knochenkämmen, ockergelbe Haut, dunkelrote Westen über zerkratzten grauen Panzern, Gewehre im Anschlag. Vorn hält eine Kriegerin einen schweren Schild, Funken und Rauch, rote Alarmlampen im Gang der Hegemonie, an der Wand anthrazitfarbene Platten mit dunkelroten Streifen. Niemand ist verletzt zu sehen, kein Blut. Filmische Szene, realistisch gemalt, starkes Gegenlicht aus der Öffnung, kein Text, Querformat 3:2 (1536 × 1024).
-```
-
 ---
 
 # Fertig
@@ -289,6 +280,7 @@ Ein Enterkommando aus fünf Split-Kriegern stürmt durch einen aufgeschweißten 
 - Tuatara (Bild in der Werft) (`tuatara`)
 - Tuatara (Mineral) (Bild in der Werft) (`tuatara_min`)
 - Jaguar (Bild in der Werft) (`jaguar`)
+- Entern im „Schweren Gefecht“ (`entern`)
 - Ollis, Frachter „Rückenwind“ (`ollis`)
 - Hebamme Ruka (`hebamme-ruka`)
 - Notar Feld (`notar-feld`)

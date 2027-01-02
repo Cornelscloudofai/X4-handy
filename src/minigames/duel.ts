@@ -23,6 +23,7 @@ import { DATA, GOALS, JOBS, JOB_COLOR, JOB_NAME, type Job } from './duelCrew';
 import { DuelFilm, type Cam } from './duelFilm';
 import { LTURRETS, X4_LENGTH } from './loadout';
 import { drawFace, slug, type Face } from '../render/portraits';
+import { storyPic } from './stille/who';
 import { FOES, SCENES, oddsOf, canScene, duelFoe, duelScene, duelWing, wingSetup, type Foe } from './duelFoe';
 import { CMD_DT, CMD_SLOW, recognize, type Pt } from './gestures';
 import { ARMS, bears, mountAng, muzzle, newMounts, type ArmId, type Mount } from './duelArms';
@@ -610,7 +611,7 @@ export class DuelGame implements MiniGame {
     // ein Riese passt nicht ins Bild: Die Kamera hält sich an die nächste Stelle seines Rumpfs, der Rest ragt hinaus
     const e = E0.hl > 300 && !this.sim.over && !this.sim.board ? { ...E0, ...this.sim.hullAt(p.x, p.y), hl: p.hl > 300 ? E0.hl * 0.5 : E0.hw + 70 } : E0;
     const q = this.quer, gone = this.looks.e.hidden && !this.halves.length;
-    const x0 = q ? 190 : 8, x1 = this.w - (q ? 190 : 8), y0 = q ? 58 : TOP + 56, y1 = this.h - (q && this.cmd?.full ? 118 : q || (this.sim.over && this.sim.outcome !== 'entkommen') ? 8 : this.cmd?.full ? 286 : this.stickR * 2 + 66);
+    const x0 = (q ? 190 : 8) + (this.sim.board && !this.sim.over && q ? 110 : 0), x1 = this.w - (q ? 190 : 8), y0 = (q ? 58 : TOP + 56) + (this.sim.board && !this.sim.over && !q ? this.camSize()[1] + 6 : 0), y1 = this.h - (q && this.cmd?.full ? 118 : q || (this.sim.over && this.sim.outcome !== 'entkommen') ? 8 : this.cmd?.full ? 286 : this.stickR * 2 + 66);
     const A = this.sim.wreck ? undefined : this.sim.bridge === 'a' ? this.sim.p : this.sim.ally?.s, wide = (u: 'x' | 'y') => { const lo = Math.min(p[u], e[u]), hi = Math.max(p[u], e[u]); return hi - lo + (A ? Math.min(this.cmd?.full ? 420 : 130, Math.max(0, lo - A[u], A[u] - hi)) : 0); };
     const dx = wide('x'), dy = wide('y'), d = Math.hypot(p.x - e.x, p.y - e.y);
     // Rand nach der Länge beider Schiffe; die Drehung zählt nur halb, damit der Zoom nicht mitpendelt
@@ -1651,7 +1652,7 @@ export class DuelGame implements MiniGame {
     if (!s.over) {
       this.drawPlate(ctx); this.drawPointer(ctx); this.drawAllyCard(ctx, t); this.drawFloats(ctx); this.drawOwn(ctx, t); this.drawCrisis(ctx, t); this.drawEnergy(ctx); this.drawSticks(ctx, t);
     }
-    if (!this.cmd?.strokes.length) this.drawRadio(ctx, t);
+    if (!this.cmd?.strokes.length) { if (!s.over) this.drawHelmet(ctx, t); this.drawRadio(ctx, t); }
     this.drawCmdHud(ctx, t);
   }
 
@@ -1962,7 +1963,7 @@ export class DuelGame implements MiniGame {
    */
   private drawTicker(ctx: CanvasRenderingContext2D, t: number): void {
     const s = this.sim, r = this.radio!, M = r.from === 'crew' ? this.mateFace(r.job ?? 'funk') : null, col = M?.face.color ?? (r.as ? '#ffc890' : this.foe.shield);
-    const x = this.safeL + 8, y = this.quer ? this.topBar + (s.ally ? 62 : 4) : this.topBar + (s.gate ? 84 : 74), P = 24, W = this.quer ? 262 : Math.min(262, this.w * 0.66), tx = x + P + 8;
+    const [gx, gy] = this.camGap, x = this.safeL + 8 + gx, y = (this.quer ? this.topBar + (s.ally ? 62 : 4) : this.topBar + (s.gate ? 84 : 74)) + gy, P = 24, W = this.quer ? 262 : Math.min(262, this.w * 0.66), tx = x + P + 8;
     const who = M ? M.name.split(' ')[0] : r.as ? r.as.name : this.foe.crew ? this.foe.name : this.foe.plate, said = M && r.text.startsWith(`${M.name}: `) ? r.text.slice(M.name.length + 2).replace(/^„(.*)“$/, '$1') : r.text;
     ctx.save(); ctx.font = `500 12px ${TEXT}`; ctx.textAlign = 'left';
     const lines = wrapText(ctx, `${who}  ${said}`, W - P - 12), pages = Math.ceil(lines.length / 2), total = 2.4 + r.text.length * 0.045, page = Math.min(pages - 1, Math.floor((r.t / total) * pages)), show = lines.slice(page * 2, page * 2 + 2), H = Math.max(P, show.length * 15) + 8;
@@ -1983,11 +1984,63 @@ export class DuelGame implements MiniGame {
     ctx.restore();
   }
 
+  /** Helmkamera beim Entern: Bilder aus dem Gang, je Abschnitt und Entscheidung ein anderes */
+  private cams = new Map<string, HTMLImageElement>();
+  private cam = { k: 0, n: 0, at: 0, old: 0 };
+  private camPic(n: number): HTMLImageElement | null {
+    const u = storyPic(n > 1 ? `entern-${n}` : 'entern');
+    if (!u || typeof Image === 'undefined') return null;
+    let q = this.cams.get(u);
+    if (!q) { q = new Image(); q.src = u; void q.decode?.().catch(() => undefined); this.cams.set(u, q); }
+    return q.complete && q.naturalWidth ? q : null;
+  }
+  /** Größe des Kamerabilds: hochkant über die ganze Breite, quer links neben den Antworten */
+  private camSize(): [number, number] { const W = this.quer ? clamp(this.w * 0.33, 200, 300) : Math.min(this.w - 20, 430); return [W, Math.round(W * (this.quer ? 0.62 : 0.5))]; }
+  private drawHelmet(ctx: CanvasRenderingContext2D, t: number): void {
+    const s = this.sim, b = s.board, c = this.cam, on = !!b && !s.over;
+    // schon auf dem Weg längsseits laden, damit beim Anlegen nichts nachkommt
+    if (s.canBoard || s.ask?.id === 'entern' || s.ask?.id === 'wer' || on) for (let i = 1; i <= 5; i++) this.camPic(i);
+    c.k = clamp(c.k + (on ? 0.05 : -0.07), 0, 1);
+    if (b) {
+      // hinein; Halt am Schott; weiter; eingekeilt; Durchbruch
+      const n = b.step === 0 ? 1 : b.step === 1 ? (s.ask ? 5 : 3) : s.ask ? 4 : 2;
+      if (n !== c.n) { c.old = c.n; c.n = n; c.at = t; }
+    }
+    if (c.k <= 0) { c.n = 0; return; }
+    const [W, H0] = this.camSize(), e = 1 - (1 - c.k) ** 3, H = Math.max(2, H0 * e), x = this.quer ? this.safeL + 10 : this.w / 2 - W / 2, y = (this.quer ? this.topBar + 30 : this.radioY()) + (H0 - H) / 2;
+    ctx.save(); ctx.globalAlpha = e; ctx.beginPath(); ctx.roundRect(x, y, W, H, 10); ctx.fillStyle = '#05080c'; ctx.fill(); ctx.clip();
+    const age = t - c.at, heat = b?.heat ?? 0.3, jolt = Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 5.1)) * (1.5 + 4 * heat);
+    const put = (n: number, a: number): void => {
+      const q = this.camPic(n); if (!q || a <= 0) return;
+      // langsam näher heran, dazu das Wackeln des Helms
+      const z = Math.max(W / q.naturalWidth, H0 / q.naturalHeight) * (1.07 + 0.012 * Math.min(8, age)), w = q.naturalWidth * z, h = q.naturalHeight * z;
+      ctx.globalAlpha = e * a; ctx.drawImage(q, x + (W - w) / 2 + Math.sin(t * 7.3) * jolt, y + (H - h) * 0.42 + Math.cos(t * 9.1) * jolt, w, h);
+    };
+    const cut = clamp(age / 0.35, 0, 1); if (c.old && cut < 1) put(c.old, 1); put(c.n, c.old ? cut : 1);
+    ctx.globalAlpha = e;
+    // Bildstörung beim Umschalten, Alarmlicht, dunkler Rand
+    if (age < 0.3) for (let i = 0; i < 7; i++) { ctx.fillStyle = `rgba(190,225,255,${0.22 * (1 - age / 0.3)})`; ctx.fillRect(x, y + this.rnd() * H, W, 1 + this.rnd() * 5); }
+    ctx.fillStyle = `rgba(200,20,10,${0.07 * (1 + Math.sin(t * 4.4))})`; ctx.fillRect(x, y, W, H);
+    const g = ctx.createLinearGradient(0, y, 0, y + H); g.addColorStop(0, 'rgba(3,7,12,0.55)'); g.addColorStop(0.24, 'rgba(3,7,12,0)'); g.addColorStop(0.74, 'rgba(3,7,12,0)'); g.addColorStop(1, 'rgba(3,7,12,0.72)'); ctx.fillStyle = g; ctx.fillRect(x, y, W, H);
+    if (b && e > 0.9) {
+      ctx.fillStyle = rgba(RED, Math.sin(t * 5) > 0 ? 0.95 : 0.25); ctx.beginPath(); ctx.arc(x + 14, y + 14, 3.6, 0, 7); ctx.fill();
+      ctx.font = `700 11px ${FONT}`; ctx.fillStyle = 'rgba(232,240,248,0.92)'; ctx.textAlign = 'left'; ctx.fillText(`Helmkamera ${b.who.name}`, x + 23, y + 18, W - 34);
+      // wie weit sie sind und wie viele noch stehen
+      const f = clamp(b.t / b.dur, 0, 1), mw = ctx.measureText(`${b.men} von ${b.start} Leuten`).width;
+      ctx.fillText(`${b.men} von ${b.start} Leuten`, x + 12, y + H - 12); ctx.fillStyle = 'rgba(232,240,248,0.25)'; ctx.fillRect(x + 22 + mw, y + H - 17, W - mw - 34, 4); ctx.fillStyle = TEAL; ctx.fillRect(x + 22 + mw, y + H - 17, (W - mw - 34) * f, 4);
+    }
+    ctx.restore(); ctx.save(); ctx.globalAlpha = e; ctx.strokeStyle = rgba(s.ask && b ? AMBER : TEAL, 0.55); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(x, y, W, H, 10); ctx.stroke(); ctx.restore();
+  }
+  /** Oberkante der Funkkarte hochkant (ohne Kamerabild) */
+  private radioY(): number { const s = this.sim; return this.topBar + (s.open || s.scene !== 'offen' ? (s.gate ? 84 : 74) : 16); }
+  /** wie weit Funk und Fragen dem Kamerabild ausweichen: hochkant nach unten, quer nach rechts */
+  private get camGap(): [number, number] { if (this.cam.k <= 0 || this.sim.over) return [0, 0]; const [W, H] = this.camSize(), e = 1 - (1 - this.cam.k) ** 3; return this.quer ? [(W + 10) * e, 0] : [0, (H + 6) * e]; }
+
   private drawRadio(ctx: CanvasRenderingContext2D, t: number): void {
     const s = this.sim, ask = s.ask, r = this.radio;
     if (!r && !ask) return;
     if (!ask && this.small) { this.drawTicker(ctx, t); return; }
-    const from = ask ? ask.from : r!.from, text = ask ? ask.text : r!.text, side = this.quer && !ask, by = side && s.ally && !s.over ? 200 : 0, W = Math.min(this.w - 20, side ? (by ? 232 : 300) : 430), x = side ? this.safeL + 10 + by : this.w / 2 - W / 2, rows = ask ? Math.ceil(ask.opts.length / 2) : 0, y = this.quer ? this.topBar + (side ? 4 : 30) : this.topBar + (s.open || s.scene !== 'offen' ? (s.gate ? 84 : 74) : 16), col = from === 'e' ? STEEL : TEAL;
+    const from = ask ? ask.from : r!.from, text = ask ? ask.text : r!.text, side = this.quer && !ask, by = side && s.ally && !s.over ? 200 : 0, W = Math.min(this.w - 20, side ? (by ? 232 : 300) : 430), [gx, gy] = this.camGap, x = side ? this.safeL + 10 + by + gx : Math.max(this.w / 2 - W / 2, gx ? this.safeL + 10 + gx : 0), rows = ask ? Math.ceil(ask.opts.length / 2) : 0, y = this.quer ? this.topBar + (side ? 4 : 30) : this.radioY() + gy, col = from === 'e' ? STEEL : TEAL;
     const a = ask ? 1 : Math.min(1, r!.t * 5);
     ctx.save(); ctx.globalAlpha = a; ctx.font = `500 14px ${TEXT}`;
 // wer spricht: Gesicht links, Name darüber; steht der Name schon im Text, fällt er dort weg
