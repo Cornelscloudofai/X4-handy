@@ -293,8 +293,8 @@ export function loadoutView(m: LoModal): string {
     }).join('')}</div><div class="hgr-desc"><b>${esc(td.name)}:</b> ${esc(td.desc)}<small>${esc(td.flak ? gunData({ ...td.gun, dmg: flakX4Dmg() }).replace(' Schaden', ' Schaden je Ziel in der Wolke') : gunData(td.gun, td.beam))}</small></div>`;
   } else if (view === 'lturret') {
     const n = ship.lMounts?.length ?? 0, curDps = n * sustainedDps(ltd.gun);
-    title = 'Schwere Türme'; sub = `${n} × L an den Schultern · Werte angenommen`;
-    // das Silo braucht einen Sockel im Rumpf (Träger), nicht für die Schulterrohre
+    title = 'Schwere Türme'; sub = `${n} × L in der Bordwand, zwei je Seite · Werte angenommen`;
+    // das Silo braucht einen Sockel im Rumpf (Träger), nicht für die Türme in der Bordwand
     body = `${sortBar}<div class="hgr-cards">${ordered(LTURRET_IDS.filter((id) => !LTURRETS[id].missile && !LTURRETS[id].cutter), (id) => LTURRET_ROLE[id], (id) => sustainedDps(LTURRETS[id].gun), sort).map((id) => {
       const t = LTURRETS[id], dps = n * sustainedDps(t.gun);
       return card({ key: 'lturret', value: id, on: (lo.lturret ?? 'plasma') === id, name: t.name, big: `${num(dps)}/s`, sm: `${num(km(t.gun), 1)} km · ${t.turn}°/s`, img: spriteUrl(t.barrel), role: LTURRET_ROLE[id], ds: `${delta(dps, curDps, (x) => `${num(x)}/s`)}${delta(km(t.gun), km(ltd.gun), (x) => `${num(x, 1)} km`)}` });

@@ -51,6 +51,7 @@ import { ZAP_COLOR, hitFx, muzzleFx } from '../render/weaponFx';
 import { type Wreck, anomalyPull, dropWreckCache, makePiece, warmWreck, wreckGap as gapToWreck, clearHeading, coverHit, drawAnomaly, drawWreck, drawWreckIntro, crystalGlow, makeWreck, spriteFill, markHit, preloadCover, pushOut, steerAround, updateWrecks, wreckAt, type Anomaly, type Wreck as CoverWreck } from './cover';
 import { drawHudIcon, drawSpecialIcon } from './specialIcons';
 import { hullGap, hullMaskOf, type HullMask } from './hullMask';
+import { bisZumRand } from '../data/turmplaetze';
 import { CMD_DT, CMD_SLOW, MAN_HELP, MAN_K, MAN_NAME, STURM_CD, STURM_T, distTo, inside, manIcon, recognize, resample, smooth as smoothLine, type ManKind, type Pt } from './gestures';
 import { CAP_HP, CORE_AT, CORE_K, REBOOT, ScarSheet, SYS_COLOR, TEAR, newCapState, hullContour, scheme, segSeg, sysIcon, sysPos, type CapKey, type CapState, type SysDef, type SysKind } from './capital';
 import type { PrologHud } from './prologHud';
@@ -373,7 +374,7 @@ function gameGun(g: X4Gun, o: { spreadUp?: GameGun['spreadUp']; cutter?: GameGun
   };
 }
 
-interface Bullet { /** Muster des Plasmaballs */ seed?: number; /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** Hetzer: glühende Leuchtspur */ glow?: boolean; /** Durchbrand: durchschlägt S-Schiffe mit voller Wucht (jedes nur einmal) */ pierceS?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
+interface Bullet { /** aus einem Bauchturm: Punkt am Rumpfrand, an dem der Schuss hervorkam (die Leuchtspur beginnt erst dort) */ ex?: number; ey?: number; /** Muster des Plasmaballs */ seed?: number; /** Kampfprotokoll: Quelle des eigenen Schusses */ src?: string; x: number; y: number; vx: number; vy: number; dmg: number; from: 'p' | 'e'; life: number; color: string; w: number; pierce: number; hit?: Set<Enemy>; /** Flächenschaden beim Einschlag (Torpedo) */ splash?: number; /** Anteil, der den Schild umgeht und sofort auf die Hülle geht (Thermal-Desintegrator) */ hullPierce?: number; /** Flakgranate: zündet in der Nähe des Ziels oder am Ende ihrer Flugbahn und trifft im Umkreis */ flak?: boolean; /** Mass-Driver-Projektil: lange Leuchtspur, beim Durchschlag halbe Wucht */ slug?: boolean; /** Reißzahn: zieht einen brennenden Schweif hinter sich her */ burn?: boolean; /** Hetzer: glühende Leuchtspur */ glow?: boolean; /** Durchbrand: durchschlägt S-Schiffe mit voller Wucht (jedes nur einmal) */ pierceS?: boolean; /** eigene Flakgranate (Flakturm) */ pflak?: boolean; /** Flak: bisher geringster Abstand zu einem Gegner (Annäherungszünder) */ near?: number; /** Wirkung auf Schild und Hülle */ kS?: number; kH?: number; /** Splittergranate: zerlegt sich nach so vielen Sekunden in eine Garbe */ split?: number; /** Granate des XL-Drillingsturms */ xl?: boolean; /** Panzerbrechergranate der L-Zwillingskanone */ ap?: boolean; /** abgefeuert von der Hegemonie (Test „Fraktionen gegeneinander“) */ fac?: 'heg'; /** Splitter der Garbe: Wirkung nach Größe des Getroffenen (Jäger voll, M ein Drittel, L kaum) */ shard?: boolean; /** Schrot: Startpunkt und Reichweite (Schaden fällt mit der Entfernung), Wucht */ x0?: number; y0?: number; reach?: number; knock?: number }
 /** Eigene Rakete: Art (Schaden, Tempo, Lenkkraft, Besonderheit), Schwarmrakete zerfällt nach split Sekunden */
 interface Missile { /** Kampfprotokoll: Quelle */ src?: string; x: number; y: number; vx: number; vy: number; target: Enemy | null; life: number; def: MissileDef; dmg: number; split?: number; mini?: boolean;
   /** Silo: Senkrechtstart – rise Sekunden bis zum Abflug (erst auf die Kamera zu, dann im Bogen über), ra = Abflugrichtung */
@@ -1869,7 +1870,7 @@ export class ShooterGame implements MiniGame {
   private foesOn = false;
   private tuneVer = enemyTuneVersion();
   /** Türme des eigenen Schiffs: Pause und Richtung; beim Träger je Turm eigene Art (Waffe, Drehtempo, Bild, L-Turm) */
-  private pTur: ({ cd: number; a: number; mag: number; w?: GameGun; turn?: number; type?: string; L?: boolean; g?: number; /** Raketenturm: noch zu startende Raketen der Salve und Vorrat */ salvo?: number; ammo?: number; /** nächstes Rohr (Mehrlingstürme) */ barrel?: number; /** Sekunden seit dem letzten Schuss (Nachladen in Ruhe) */ idle?: number; /** Hetzer: Schüsse der laufenden Kette */ seq?: number; /** Schlächter: Restzeit des Feuerstoßes, zusammenhängende Kontaktzeit und ihr Ziel */ burn?: number; cut?: number; cutE?: Enemy | null; /** Schlächter: Glut des Strahlkopfs (1 = eben abgeschaltet, kühlt ab) */ heat?: number } & TurretMem)[] = [];
+  private pTur: ({ cd: number; a: number; mag: number; w?: GameGun; turn?: number; type?: string; L?: boolean; g?: number; /** Raketenturm: noch zu startende Raketen der Salve und Vorrat */ salvo?: number; ammo?: number; /** nächstes Rohr (Mehrlingstürme) */ barrel?: number; /** Sekunden seit dem letzten Schuss (Nachladen in Ruhe) */ idle?: number; /** Hetzer: Schüsse der laufenden Kette */ seq?: number; /** Schlächter: Restzeit des Feuerstoßes, zusammenhängende Kontaktzeit und ihr Ziel */ burn?: number; cut?: number; cutE?: Enemy | null; /** Schlächter: Glut des Strahlkopfs (1 = eben abgeschaltet, kühlt ab) */ heat?: number; /** Turm am Bauch (unter dem Rumpf verborgen) */ b?: boolean; /** Bauchturm: Lichtschein am Rumpfrand (Schiffslage in Spielpunkten, Restzeit 1 … 0) */ gl?: { x: number; y: number; t: number; col: string; k: number } } & TurretMem)[] = [];
   /** Drehtempo der Türme (rad/s) und Turmart (für das Bild) */
   private turTurn = 5;
   private turType = 'puls';
@@ -2102,7 +2103,7 @@ export class ShooterGame implements MiniGame {
       // Träger: Art je Turmgruppe
       const t = turretOf(lo, this.ship, i), w = gameGun(t.def.gun, t.def);
       w.dmg *= nativeK(this.ship, t.id);
-      return { cd: w.missile ? this.rv() * 0.6 : 0, a: -Math.PI / 2, mag: w.mag, w, turn: (5 * t.def.turn) / 180, type: t.id, L: t.L, g: this.ship.turretGroup?.[i], ammo: w.missile ? w.missile.salvos * w.missile.n : undefined };
+      return { cd: w.missile ? this.rv() * 0.6 : 0, a: -Math.PI / 2, mag: w.mag, w, turn: (5 * t.def.turn) / 180, type: t.id, L: t.L, b: this.ship.belly?.[i], g: this.ship.turretGroup?.[i], ammo: w.missile ? w.missile.salvos * w.missile.n : undefined };
     });
     // Staffel: Begleitschiffe aus dem Hangar (Träger) bzw. Flügelleute in Formation
     this.initWings(lo);
@@ -9973,7 +9974,8 @@ export class ShooterGame implements MiniGame {
         // Dauerstrahl: trifft sofort, solange der Turm auf dem Ziel liegt (Schaden pro Sekunde wie die Bordstrahler)
         if (Math.abs(wrapA(want - t.a)) > 0.08) continue;
         const dps = (this.tDmg * w.dmg) / TIME / this.tempo;
-        this.tBeams.push([x + Math.cos(t.a) * 6, y + Math.sin(t.a) * 6, tgt.x, tgt.y]);
+        const [bx, by] = t.b ? this.bellyExit(t, i, x, y, t.a, w.color, 0.6) : [x + Math.cos(t.a) * 6, y + Math.sin(t.a) * 6];
+        this.tBeams.push([bx, by, tgt.x, tgt.y]);
         if (this.eMissiles.includes(tgt as EMissile)) {
           const m = tgt as EMissile;
           m.hp -= dps * dt;
@@ -9998,7 +10000,8 @@ export class ShooterGame implements MiniGame {
         t.idle = 0;
         // Mehrlingsturm: jeder Schuss kommt aus dem nächsten Rohr (Mündung laut Turmbild), mit Mündungsfeuer
         let mx = x, my = y, fwd = 8;
-        const mz = turretMuzzles(t.type ?? this.turType, this.ship.sprite);
+        const mz = t.b ? null : turretMuzzles(t.type ?? this.turType, this.ship.sprite);
+        if (t.b) { [mx, my] = this.bellyExit(t, i, x, y, t.a, w.color, t.L ? 1.8 : 1); fwd = 2; }
         if (mz) {
           const Wt = (this.ship.size * ((t.L ? this.ship.turretDL : undefined) ?? this.ship.turretD ?? 0.1)) / mz.d;
           const [side, ahead] = mz.pts[(t.barrel = ((t.barrel ?? -1) + 1) % mz.pts.length)];
@@ -10014,11 +10017,11 @@ export class ShooterGame implements MiniGame {
           const a = t.a + (this.r() - 0.5) * 2 * jit;
           // L-Türme des Trägers: schwere Lanze (orange, dick, langes Nachglühen)
           this.logSrc = key; this.logShot();
-          if (w.rail) { this.fireRail(x + Math.cos(a) * 8, y + Math.sin(a) * 8, a, this.tDmg * w.dmg, range, w.color, !!t.L); continue; }
+          if (w.rail) { this.fireRail((t.b ? mx : x) + Math.cos(a) * 8, (t.b ? my : y) + Math.sin(a) * 8, a, this.tDmg * w.dmg, range, w.color, !!t.L); continue; }
           // Flak: Zeitzünder knapp hinter dem Ziel, dazu der Annäherungszünder (siehe updateShots)
           // Flak: Zeitzünder knapp hinter dem Abfangpunkt; vorher zündet meist schon der Annäherungszünder
           const life = w.flak ? Math.min(w.life * this.tRangeMul, (Math.hypot(tgt.x + aim.vx * lt - mx, tgt.y + aim.vy * lt - my) + 20) / w.speed) : w.life * this.tRangeMul;
-          this.bullets.push({ x: mx + Math.cos(a) * fwd, y: my + Math.sin(a) * fwd, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: this.tDmg * w.dmg, from: 'p', src: key, life, color: w.color, w: Math.min(w.w, 4), pierce: 0, pflak: w.flak || undefined, glow: w.spreadUp ? true : undefined, hullPierce: w.hullPierce || undefined, splash: w.splash, kS: w.shieldK, kH: w.hullK });
+          this.bullets.push({ x: mx + Math.cos(a) * fwd, y: my + Math.sin(a) * fwd, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: this.tDmg * w.dmg, from: 'p', src: key, life, color: w.color, w: Math.min(w.w, 4), ex: t.b ? mx : undefined, ey: t.b ? my : undefined, pierce: 0, pflak: w.flak || undefined, glow: w.spreadUp ? true : undefined, hullPierce: w.hullPierce || undefined, splash: w.splash, kS: w.shieldK, kH: w.hullK });
         }
         t.cd = (w.interval * this.tempo) / this.tRateMul;
         if (w.mag && --t.mag <= 0) { t.mag = w.mag; t.cd = w.reload * this.tempo; }
@@ -10027,6 +10030,35 @@ export class ShooterGame implements MiniGame {
       }
     }
   }
+
+  /**
+   * Bauchturm: Der Turm sitzt unter dem Rumpf und ist von oben nicht zu sehen. Sein Schuss kommt dort hervor, wo die
+   * Schussrichtung den Rumpfrand kreuzt; an dieser Stelle scheint kurz Licht unter dem Rand heraus (drawBellyGlow).
+   */
+  private bellyExit(t: (typeof this.pTur)[number], i: number, x: number, y: number, a: number, col: string, k: number): [number, number] {
+    const S = this.ship.size, [tx, ty] = this.ship.turrets[i], l = a - this.aimA - Math.PI / 2, dx = Math.cos(l), dy = Math.sin(l);
+    const d = this.ship.modell ? bisZumRand(this.ship.modell, tx / S, ty / S, dx, dy) * S : 0;
+    t.gl = { x: tx + dx * d, y: ty + dy * d, t: 1, col, k };
+    return [x + Math.cos(a) * d, y + Math.sin(a) * d];
+  }
+  /** Lichtschein der Bauchtürme: in Schiffslage unter dem Schiffsbild gezeichnet, so ist nur zu sehen, was über den Rand hinausscheint */
+  private drawBellyGlow(ctx: CanvasRenderingContext2D): void {
+    if (!this.ship.belly) return;
+    const S = this.ship.size, dt = Math.min(0.1, Math.max(0, this.time - this.bellyAt));
+    this.bellyAt = this.time;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const t of this.pTur) {
+      const g = t.gl;
+      if (!g) continue;
+      const im = glowSprite(g.col), r = (S ** 0.5 * 0.75 + 3) * g.k * (0.7 + 0.3 * g.t);
+      if (im) { ctx.globalAlpha = Math.min(1, g.t * 1.2); ctx.drawImage(im, g.x - r, g.y - r, r * 2, r * 2); ctx.globalAlpha *= 0.8; ctx.drawImage(im, g.x - r / 2, g.y - r / 2, r, r); }
+      g.t -= dt / 0.16;
+      if (g.t <= 0) t.gl = undefined;
+    }
+    ctx.restore();
+  }
+  private bellyAt = 0;
 
   /**
    * Feuerleitung: feine Zielleitlinien von jedem Turm zum markierten Ziel, pulsierende Klammern um das Ziel und das
@@ -10121,14 +10153,16 @@ export class ShooterGame implements MiniGame {
     const off = Math.abs(wrapA(want - t.a));
     if (w.beam) {
       if (off > 0.08) return;
-      this.tBeams.push([x + Math.cos(t.a) * 6, y + Math.sin(t.a) * 6, e.x, e.y]);
+      const [bx, by] = t.b ? this.bellyExit(t, this.pTur.indexOf(t), x, y, t.a, w.color, 0.6) : [x + Math.cos(t.a) * 6, y + Math.sin(t.a) * 6];
+      this.tBeams.push([bx, by, e.x, e.y]);
       this.logSrc = key; this.damageEnemy(e, ((this.tDmg * w.dmg) / TIME / this.tempo) * dt, 0.3);
       return;
     }
     if (t.cd > 0 || off > 0.06) return;
     t.idle = 0;
     let mx = x, my = y, fwd = 8;
-    const mz = turretMuzzles(t.type ?? this.turType, this.ship.sprite);
+    const mz = t.b ? null : turretMuzzles(t.type ?? this.turType, this.ship.sprite);
+    if (t.b) { [mx, my] = this.bellyExit(t, this.pTur.indexOf(t), x, y, t.a, w.color, t.L ? 1.8 : 1); fwd = 2; }
     if (mz) {
       const Wt = (this.ship.size * ((t.L ? this.ship.turretDL : undefined) ?? this.ship.turretD ?? 0.1)) / mz.d;
       const [side, ahead] = mz.pts[(t.barrel = ((t.barrel ?? -1) + 1) % mz.pts.length)];
@@ -10142,7 +10176,7 @@ export class ShooterGame implements MiniGame {
       this.logSrc = key; this.logShot();
       if (w.rail) { this.fireRail(mx + Math.cos(a) * 8, my + Math.sin(a) * 8, a, this.tDmg * w.dmg, range, w.color, !!t.L); continue; }
       const life = w.flak ? Math.min(w.life * FL_RANGE * this.tRangeMul, (Math.hypot(e.x + e.vx * tt - mx, e.y + e.vy * tt - my) + 20) / w.speed) : w.life * FL_RANGE * this.tRangeMul;
-      this.bullets.push({ x: mx + Math.cos(a) * fwd, y: my + Math.sin(a) * fwd, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: this.tDmg * w.dmg, from: 'p', src: key, life, color: w.color, w: Math.min(w.w, 4), pierce: 0, pflak: w.flak || undefined, glow: w.spreadUp ? true : undefined, hullPierce: w.hullPierce || undefined, splash: w.splash, kS: w.shieldK, kH: w.hullK });
+      this.bullets.push({ x: mx + Math.cos(a) * fwd, y: my + Math.sin(a) * fwd, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, dmg: this.tDmg * w.dmg, from: 'p', src: key, life, color: w.color, w: Math.min(w.w, 4), ex: t.b ? mx : undefined, ey: t.b ? my : undefined, pierce: 0, pflak: w.flak || undefined, glow: w.spreadUp ? true : undefined, hullPierce: w.hullPierce || undefined, splash: w.splash, kS: w.shieldK, kH: w.hullK });
     }
     t.cd = (w.interval * this.tempo) / this.tRateMul;
     if (w.mag && --t.mag <= 0) { t.mag = w.mag; t.cd = w.reload * this.tempo; }
@@ -10184,7 +10218,7 @@ export class ShooterGame implements MiniGame {
     const mz = turretMuzzles(t.type ?? 'schlaechter', this.ship.sprite);
     const Wt = mz ? (this.ship.size * ((t.L ? this.ship.turretDL : undefined) ?? this.ship.turretD ?? 0.1)) / mz.d : 0;
     const ahead = mz ? mz.pts[0][1] * Wt : 8;
-    const ox = x + ca * ahead, oy = y + sa * ahead;
+    const [ox, oy] = t.b ? this.bellyExit(t, this.pTur.indexOf(t), x, y, t.a, w.color, 1.6) : [x + ca * ahead, y + sa * ahead];
     const hit = this.beamHit(ox, oy, t.a, range);
     // Kontaktzeit am selben Ziel
     if (hit.e && hit.e === t.cutE) t.cut = (t.cut ?? 0) + dt;
@@ -10311,13 +10345,13 @@ export class ShooterGame implements MiniGame {
     const n = Math.min(m.gap > 0 ? 1 : t.salvo, need, t.ammo ?? Infinity);
     for (let k = 0; k < n; k++) {
       const [tx, ty] = tubes[(m.n - t.salvo) % tubes.length];
-      const ox = x + (rx * tx - ux * ty) * s, oy = y + (ry * tx - uy * ty) * s;
       // Silo: senkrechter Start, dann zum Ziel; Vierling: aus den Rohren in Turmrichtung
       const a = m.fixed ? want + (this.r() - 0.5) * 0.6 : t.a + (this.r() - 0.5) * 0.12;
+      const [ox, oy] = t.b ? this.bellyExit(t, this.pTur.indexOf(t), x, y, a, '#ffb070', 1.3) : [x + (rx * tx - ux * ty) * s, y + (ry * tx - uy * ty) * s];
       this.logSrc = key; this.logShot();
       // Silo: steigt erst senkrecht auf (auf die Kamera zu), kippt dann im Bogen zum Ziel über
-      if (m.fixed) this.missiles.push({ x: ox, y: oy, vx: 0, vy: 0, target: tgt, life: md.life * m.range + SILO_RISE, def: md, dmg, src: key, rise: SILO_RISE, riseMax: SILO_RISE, ra: a });
-      else this.missiles.push({ x: ox, y: oy, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, target: tgt, life: md.life * m.range, def: md, dmg, src: key });
+      if (m.fixed && !t.b) this.missiles.push({ x: ox, y: oy, vx: 0, vy: 0, target: tgt, life: md.life * m.range + SILO_RISE, def: md, dmg, src: key, rise: SILO_RISE, riseMax: SILO_RISE, ra: a });
+      else this.missiles.push({ x: ox, y: oy, vx: Math.cos(a) * (m.fixed ? 220 : 160), vy: Math.sin(a) * (m.fixed ? 220 : 160), target: tgt, life: md.life * m.range, def: md, dmg, src: key });
       t.salvo--;
       if (t.ammo != null) t.ammo--;
     }
@@ -14035,6 +14069,7 @@ export class ShooterGame implements MiniGame {
       }
       // lange Schiffe (Träger): Bild im eigenen Seitenverhältnis, size ist die Länge
       const sw = size * (asp ?? 1);
+      this.drawBellyGlow(ctx);
       ctx.drawImage(sprite.img, -sw / 2, -size / 2, sw, size);
       if (this.prolog?.still) { const ch = charred(sprite.img); if (ch) { ctx.globalAlpha = 0.28; ctx.drawImage(ch, -sw / 2, -size / 2, sw, size); ctx.globalAlpha = 1; } }
       // Träger: startende und landende Schiffe liegen zwischen Schiffsbild und Rumpf-Ebene – auf dem Flugdeck
@@ -14078,9 +14113,11 @@ export class ShooterGame implements MiniGame {
         ctx.lineWidth = 1.6 / this.zoom;
         ctx.beginPath();
         ctx.arc(0, 0, rr, 0, Math.PI * 2);
-        ctx.fill();
+        if (tur.b) ctx.setLineDash([3 / this.zoom, 2.5 / this.zoom]); // gestrichelt: dieser Turm sitzt unter dem Rumpf
+        else ctx.fill();
         ctx.stroke();
       }
+      if (tur.b) { ctx.restore(); continue; }
       // Turmbild in der Farbe, die zum Rumpf passt; der runde Sockel deckt den Sockel im Schiffsbild
       const ts = turretSprite(tur.type ?? this.turType, this.ship.sprite);
       if (ts) {
@@ -14892,13 +14929,15 @@ export class ShooterGame implements MiniGame {
     for (const b of this.bullets) {
       if (b.x < vx0 || b.x > vx1 || b.y < vy0 || b.y > vy1) continue;
       const v = Math.hypot(b.vx, b.vy) || 1, ang = Math.atan2(b.vy, b.vx), sd = (b.x * 0.37 + b.y * 0.11) % 1;
-      if (b.slug) { put(b.x, b.y, ang, Math.min(190, v * 0.11), b.w * 0.45, b.w * 1.7, 0, sd, b.color, 1); continue; }
-      if (b.glow) { put(b.x, b.y, ang, 38, b.w * 0.5, b.w * 1.4 + 1.5, 0, sd, b.color, 1); continue; }
+      // Bauchturm: nur das Stück der Leuchtspur, das schon unter dem Rumpf hervorgekommen ist
+      const spur = (L: number) => (b.ex == null ? L : Math.min(L, Math.hypot(b.x - b.ex, b.y - b.ey!)));
+      if (b.slug) { put(b.x, b.y, ang, spur(Math.min(190, v * 0.11)), b.w * 0.45, b.w * 1.7, 0, sd, b.color, 1); continue; }
+      if (b.glow) { put(b.x, b.y, ang, spur(38), b.w * 0.5, b.w * 1.4 + 1.5, 0, sd, b.color, 1); continue; }
       // Reißzahn: Speergeschoss mit Flammenschweif
-      if (b.burn) { put(b.x, b.y, ang, 72 + 12 * Math.sin(this.time * 23 + b.x), b.w * 1.3, b.w * 1.7, 1, sd, b.color, 1); continue; }
+      if (b.burn) { put(b.x, b.y, ang, spur(72 + 12 * Math.sin(this.time * 23 + b.x)), b.w * 1.3, b.w * 1.7, 1, sd, b.color, 1); continue; }
       // Plasma: kochender Ball – eigener deutlich größer als sein Kaliber, gegnerische (Kaliber 11) etwa wie ihr Kaliber
-      if (b.w >= 5) { const R = b.w * (b.from === 'p' ? 1.75 : 1); put(b.x, b.y, ang, R * 4.2, R, R * 0.9, 5, b.seed ??= Math.random(), b.color, 1); continue; }
-      if (b.split != null) { put(b.x, b.y, ang, 30, b.w * 0.55, b.w * 1.8, 0, sd, '#ffc070', 1); continue; }
+      if (b.w >= 5) { const R = b.w * (b.from === 'p' ? 1.75 : 1); put(b.x, b.y, ang, spur(R * 4.2), R, R * 0.9, 5, b.seed ??= Math.random(), b.color, 1); continue; }
+      if (b.split != null) { put(b.x, b.y, ang, spur(30), b.w * 0.55, b.w * 1.8, 0, sd, '#ffc070', 1); continue; }
       if (b.shard) {
         const age = clamp(1 - b.life / SHARD_LIFE, 0, 1);
         put(b.x, b.y, ang, 10 + 12 * (1 - age), 0.6, 1.5, 0, sd, shardColor(age), 1 - age * age);
@@ -14906,7 +14945,7 @@ export class ShooterGame implements MiniGame {
       }
       // Standard: Spur nach Tempo, Kern und Hof nach Kaliber; Flakgranate mit langer, warmer Spur
       const L = b.pflak ? 30 : Math.max(b.from === 'p' ? 16 : 11, Math.min(36, v * 0.016));
-      put(b.x, b.y, ang, L, b.w * 0.5, b.w * (b.pflak ? 2.2 : 1.6) + 1, 0, sd, b.color, 1);
+      put(b.x, b.y, ang, spur(L), b.w * 0.5, b.w * (b.pflak ? 2.2 : 1.6) + 1, 0, sd, b.color, 1);
     }
     // Laser (Xenon) und Kyon-Strahlen (Kha'ak): breiter Schein, flackernder Kern; Kyon mit Energiekugeln, die zum Ziel
     // fließen, und gleißendem Austritt am Turm

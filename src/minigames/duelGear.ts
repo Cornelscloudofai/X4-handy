@@ -113,7 +113,7 @@ export const START: Record<DuelShipId, DuelGear> = {
   chimera: { ship: 'chimera', guns: ['puls', 'plasma', 'bolzen'], tur: [], shield: 'leicht', missile: 'lenk' },
   klapperschlange: { ship: 'klapperschlange', guns: ['massdriver', 'plasmasalve'], tur: ['hetzer', 'boson', 'puls', 'flak'], shield: 'schwer', missile: 'lenk' },
   cobra: { ship: 'cobra', guns: ['puls', 'plasma', 'bolzen'], tur: ['flak', 'puls'], shield: 'schwer', missile: 'lenk' },
-  sturmfregatte: { ship: 'sturmfregatte', guns: ['reisszahn', 'plasmasalve'], tur: ['hetzer', 'schlaechter', 'flak'], shield: 'schwer', missile: 'lenk' },
+  sturmfregatte: { ship: 'sturmfregatte', guns: ['reisszahn', 'plasmasalve'], tur: ['hetzer', 'schlaechter', 'flak', 'puls'], shield: 'schwer', missile: 'lenk' },
 };
 /** gleiche Waffen auf mehreren Plätzen feuern gemeinsam: etwas stärkere Salve */
 export const twin = (g: DuelGear, id: GunId): number => 1 + 0.08 * (Math.max(1, g.guns.filter((q) => q === id).length) - 1);

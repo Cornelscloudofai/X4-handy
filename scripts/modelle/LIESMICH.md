@@ -41,6 +41,9 @@ python3 -m venv <ordner>/bl && <ordner>/bl/bin/pip install bpy numpy pillow scip
 | Seite fertig zusammenstellen | `bash scripts/modelle/schau/packen.sh <zielordner> <ordner mit node_modules>` (nimmt alles aus dem Projekt, ergibt genau die Seite, die online liegt) |
 | Seite im Browser prüfen | `node scripts/modelle/werkzeug/schau-pruefen.mjs <seitenordner> <ausgabe> dragon "Vorn,turm:neutron,feuer,bild:probe"` |
 | Mehrere Ansichten zugleich | `ARBEIT=<ordner> bash scripts/modelle/werkzeug/vorschau.sh dragon vorn,hinten seite,unten` (Übersicht nach `<ordner>/z-dragon.png`) |
+| Großes Schiff genau von oben fürs Spiel | `python scripts/modelle/schiff_oben.py raptor <vorlage> <ziel.png> 1254 60` (durchsichtiger Hintergrund; eine Höhe als letzte Angabe schneidet alles darunter weg, so entsteht die obere Rumpfebene des Raptors), dann `node scripts/import-sprite.mjs <ziel.png> split-<name>-ki - <Breite>` |
+| Turmplätze fürs Spiel aus den Modellen lesen | `python scripts/modelle/werkzeug/turmplaetze.py <ordner mit waran.png, klapperschlange.png, raptor.png>` schreibt `src/data/turmplaetze.ts` (Plätze, Umriss des Rumpfs, Rohre, Triebwerke; nach `sockel.py` und neuen Bildern laufen lassen) |
+| Flottenfilm | `bash scripts/modelle/film/drehen.sh <bilderordner> <schriften>` rechnet 3.900 Bilder (rund 60 je Minute), holt verlorene und schwarze Bilder selbst nach. Vorher prüfen: `kollision.py` (kommt die Kamera einem Schiff zu nah?), `schwenk.mjs` (dreht sie zu schnell?), `bogen.sh` (Kontaktbogen). Musik und Ton: `musik.py`, `ton.py`. Aufstellung und Kameraweg stehen in `plan.js`. Solange gerechnet wird, nichts Speicherhungriges daneben starten |
 
 Fertige Dateien: `grafik-vorrat/modelle/<schiff>.glb`.
 

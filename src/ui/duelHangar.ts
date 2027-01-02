@@ -23,7 +23,7 @@ const act = (a: string, data: Record<string, string | number> = {}) => `data-act
 /** Bild einer Waffe; ohne eigenes Bild das der nächstverwandten */
 const VERWANDT: Partial<Record<GunId, string>> = { stoerblitz: 'blitz', massdriver: 'boson', reisszahn: 'plasmasalve' };
 const gunImg = (id: GunId): string | undefined => spriteUrl(`waffe-${id}-ki`) ?? (VERWANDT[id] ? spriteUrl(`waffe-${VERWANDT[id]}-ki`) : undefined);
-/** Rohr eines Schulterturms (nur das Rohr ist zu sehen) */
+/** Rohr eines Turms in der Bordwand (nur das Rohr ist zu sehen) */
 const rohrImg = (id: TurId): string | undefined => (id in LTURRETS ? spriteUrl(LTURRETS[id as keyof typeof LTURRETS].barrel) : undefined);
 const turImg = (id: TurId, art = 'split-dragon'): string | undefined => turretSprite(id, art)?.img.src;
 const misImg = (): string | undefined => spriteUrl('split-rakete-ki');
@@ -72,12 +72,14 @@ function rig(g: DuelGear, slot?: GearSlot): string {
     const solo = slot === `g${i}`, quiet = !!slot && !solo;
     return D.slots[i].us.map((u) => `<i class="dh-mount ${solo ? 'on' : ''}" style="left:${pct(0.5 + u)};top:${pct(D.slots[i].v)};--c:${GUNS[id].color}"></i>`).join('') + (quiet ? '' : shots(D, id, i, solo));
   }).join('');
-  // Schultertürme: Rohre über dem Rumpf, darüber noch einmal die Panzerplatten
+  // Türme in der Bordwand: erst die Rohre, darüber noch einmal der Rumpf bis zur Kante
   const wings = D.tur.flatMap((q, i) => (q.wing ? [{ q, i, wing: q.wing }] : []));
   const rohre = wings.map(({ q, i }) => { const on = slot === `t${q.g}`, sd = q.u < 0 ? -1 : 1; return `<img class="dh-rohr ${on ? 'on' : ''}" src="${rohrImg(g.tur[q.g]) ?? ''}" alt="" style="left:${pct(0.5 + q.u)};top:${pct(0.5 + q.v - ROHR.len * (1 - ROHR.root))};height:${pct(ROHR.len)};transform-origin:50% ${pct(1 - ROHR.root)};--a:${sd * 8}deg;--b:${sd * 62}deg;animation-delay:${i * -1.7}s">`; }).join('')
     + wings.map(({ wing }) => `<img class="dh-platte" src="${spriteUrl(`${D.art}-ki`) ?? ''}" alt="" style="clip-path:polygon(${wing.cover.map(([x, y]) => `${pct(0.5 + x)} ${pct(0.5 + y)}`).join(',')})">`).join('');
-  const turs = rohre + D.tur.map(({ u, v, g: grp, big, wing }, i) => {
+  const turs = rohre + D.tur.map(({ u, v, g: grp, big, wing, belly }, i) => {
     if (wing) return '';
+    // Bauchtürme liegen unter dem Rumpf: nur ein gestrichelter Kreis, solange ihr Platz gewählt ist
+    if (belly) return slot === `t${grp}` ? `<i class="dh-bauch" style="left:${pct(0.5 + u)};top:${pct(0.5 + v)};width:${pct(D.turD * 1.3)}"></i>` : '';
     const id = g.tur[grp], t = turretSprite(id, D.art);
     if (!t) return '';
     const w = (D.turD * (big ? 1.75 : 1)) / t.d;

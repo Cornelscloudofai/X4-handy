@@ -1,6 +1,8 @@
 // Ausrüstung für das Kampf-Minispiel: welches Schiff du fliegst, welche Waffen und Türme es trägt, welcher Schild.
 // Vorerst frei wählbar (im Kampfmenü); später kommen Schiffe und Teile aus Werft und eigener Produktion.
 
+import { amBauch, GROSS, type GrossId } from '../data/turmplaetze';
+
 export type ShipId = 'jaguar' | 'mamba' | 'asp' | 'balaur' | 'chimera' | 'wolf' | 'dragon' | 'cobra' | 'klapperschlange' | 'raptor' | 'argon' | 'sturmfregatte';
 export type WeaponId = 'puls' | 'bolzen' | 'schrot' | 'strahl' | 'plasma' | 'neutron' | 'tau' | 'thermal' | 'boson' | 'massdriver' | 'blitz' | 'stoerblitz' | 'schnellplasma' | 'plasmasalve' | 'reisszahn';
 export type TurretId = 'puls' | 'strahl' | 'neutron' | 'tau' | 'plasma' | 'boson' | 'rakete' | 'flak' | 'hetzer';
@@ -116,6 +118,10 @@ export interface ShipDef {
   turrets: [number, number][];
   /** Sockeldurchmesser der M-Türme (Anteil der Zeichengröße; sonst 0,1) */
   turretD?: number;
+  /** Türme am Bauch (je Turm): im Bild von oben verborgen, ihre Schüsse kommen unter dem Rumpfrand hervor */
+  belly?: boolean[];
+  /** große Schiffe mit 3D-Modell: Name in src/data/turmplaetze.ts (Umriss für die Schüsse der Bauchtürme) */
+  modell?: GrossId;
   /** schwere L-Türme an der Bordwand (Zerstörer) */
   lMounts?: LMount[];
   /** Raketenwerfer: seitliche Lage in Spielpunkten wie im Bild (sonst alle in der Mitte) */
@@ -176,78 +182,63 @@ function ship(cls: 'S' | 'M' | 'L' | 'XL', base: ShipBase): ShipDef {
   };
 }
 
-// ---- Träger Raptor: Bild 1254 × 5016 px (Bug oben), Lagen aus dem Bild gemessen (scripts/raptor-sprite.mjs) ----
-/** Bildmaße; Länge im Spiel nach dem M-Landeplatz auf dem Rumpf (330 px ≈ ein M-Schiff, etwa 80 Spielpunkte) */
-const RP_W = 1254, RP_H = 5016, RP_LEN = 1200;
-/** M-Cluster einer Seite (linke Seite, Bildpunkte) – die rechte ist gespiegelt; Spalten- und Zeilenlagen */
-const RP_PAIRS: { name: string; cols: number[]; rows: number[] }[] = [
-  { name: 'Bugflanken', cols: [328, 364], rows: [751, 791, 832] },
-  { name: 'Vordere Schultern', cols: [303, 340], rows: [1237, 1280, 1324] },
-  { name: 'Seitendeck vorn', cols: [247, 282], rows: [1918, 1961, 2006] },
-  { name: 'Mittelrumpf', cols: [461, 498], rows: [2394, 2433, 2472, 2511, 2550, 2589] },
-  { name: 'Hinterer Rumpf', cols: [439, 476], rows: [2953, 2996, 3040, 3084] },
-  { name: 'Seitendeck hinten', cols: [221, 258], rows: [3746, 3788, 3830, 3872] },
-  { name: 'Heck', cols: [434, 472], rows: [4392, 4436, 4483] },
-];
-/** Rumpfmitte (Symmetrieachse) im Bild */
-const RP_AXIS = 625.5;
-const rp = (x: number, y: number): [number, number] => [Math.round(((x - RP_W / 2) / RP_H) * RP_LEN * 10) / 10, Math.round(((y - RP_H / 2) / RP_H) * RP_LEN * 10) / 10];
-function raptorTurrets(): { pos: [number, number][]; group: number[]; groups: TurretGroup[] } {
-  const pos: [number, number][] = [], group: number[] = [], groups: TurretGroup[] = [];
-  const add = (g: number, x: number, y: number) => { pos.push(rp(x, y)); group.push(g); };
-  // Bug-Cluster in der Mitte (2 × 5)
-  groups.push({ name: 'Bug-Cluster', kind: 'M' });
-  for (const y of [330, 369, 409, 450, 490]) for (const x of [607, 643]) add(0, x, y);
-  for (const p of RP_PAIRS) {
-    const g = groups.push({ name: p.name, kind: 'M' }) - 1;
-    for (const y of p.rows) for (const x of p.cols) { add(g, x, y); add(g, 2 * RP_AXIS - x, y); }
-  }
-  // L-Türme: sechs vorn (eine Gruppe), zwei hinten neben dem Landeplatz (je einzeln)
-  const lf = groups.push({ name: 'L-Türme vorn', kind: 'L' }) - 1;
-  for (const [x, y] of [[502, 1160], [482, 1550], [448, 1938]]) { add(lf, x, y); add(lf, 2 * RP_AXIS - x, y); }
-  add(groups.push({ name: 'L-Turm hinten links', kind: 'L' }) - 1, 327, 3350);
-  add(groups.push({ name: 'L-Turm hinten rechts', kind: 'L' }) - 1, 918, 3350);
-  return { pos, group, groups };
+// ---- Waran, Klapperschlange und Raptor: Bilder und Turmplätze kommen aus den 3D-Modellen (src/data/turmplaetze.ts) ----
+/** Zeichengröße (Bildhöhe in Spielpunkten); beim Raptor nach dem M-Landeplatz auf dem Rumpf */
+const SF_SIZE = 120, RS_SIZE = 200, RP_LEN = 1200;
+/** Bildmaße des Raptors: 1254 × 5016 Punkte, Längsachse in der Bildmitte */
+const RP_W = 1254, RP_H = 5016;
+const zehntel = (v: number): number => Math.round(v * 10) / 10;
+type Platz = (typeof GROSS)[GrossId]['plaetze'][number];
+/** Türme eines großen Schiffs: Lage in Spielpunkten, Gruppe je Turm, dazu welche am Bauch sitzen; gruppe = -1 lässt einen Platz aus */
+function grosseTuerme(id: GrossId, size: number, gruppe: (p: Platz) => number): { turrets: [number, number][]; turretGroup: number[]; belly: boolean[] } {
+  const P = GROSS[id].plaetze.filter((p) => gruppe(p) >= 0);
+  return { turrets: P.map(([u, v]) => [zehntel(u * size), zehntel(v * size)]), turretGroup: P.map(gruppe), belly: P.map((p) => amBauch(p[3])) };
 }
-const RP_T = raptorTurrets();
-/**
- * Hangarbuchten: je Seite fünf Stellen auf der Deckbahn (Bildpunkte, linke Seite; die rechte gespiegelt), frei von der
- * Turmplatte. Anflug draußen im freien Raum, über das Außengitter (liegt mit dem Deck in der unteren Ebene) zur
- * Deckmitte, dann unter die Panzerplatten. Deckmitte und Panzerkante aus scripts/raptor-deck.mjs (Vorschlag C).
- */
-const RP_BAYS: { y: number; deck: number; in: number }[] = [
-  { y: 1660, deck: 323, in: 479 }, { y: 2180, deck: 289, in: 444 }, { y: 2500, deck: 287, in: 434 },
-  { y: 2820, deck: 234, in: 385 }, { y: 3140, deck: 203, in: 338 },
+/** Durchmesser der kleinen (M) und der schweren (L) Türme als Anteil der Zeichengröße */
+const turmgroesse = (id: GrossId): { turretD: number; turretDL: number } => { const d = GROSS[id].plaetze.map((p) => p[2]); return { turretD: Math.min(...d), turretDL: Math.max(...d) }; };
+/** Bugrohre: Lage quer in Spielpunkten */
+const bugrohre = (id: GrossId, size: number): number[] => GROSS[id].rohre.map(([u]) => zehntel(u * size)).sort((x, y) => x - y);
+/** ab diesem Durchmesser (Anteil der Länge) ist es am Raptor ein schwerer Turm */
+const RP_SCHWER = 0.01;
+const RP_GRUPPEN: TurretGroup[] = [
+  { name: 'Bug-Cluster', kind: 'M' }, { name: 'Bauch vorn', kind: 'M' }, { name: 'Bauch Mitte', kind: 'M' }, { name: 'Mittelrumpf', kind: 'M' },
+  { name: 'Hinterer Rumpf', kind: 'M' }, { name: 'Bauch hinten', kind: 'M' }, { name: 'Seitendeck hinten', kind: 'M' }, { name: 'Heck', kind: 'M' },
+  { name: 'L-Türme vorn', kind: 'L' }, { name: 'L-Türme am Bauch', kind: 'L' }, { name: 'L-Türme hinten', kind: 'L' },
 ];
+/** Gruppe je Turm: kleine Türme nach Deck und Lage vom Bug zum Heck, schwere vorn, am Bauch und hinten */
+const raptorGruppe = ([, v, d, k]: Platz): number => {
+  const y = v * RP_H + RP_H / 2, unten = amBauch(k);
+  if (d > RP_SCHWER) return unten ? 9 : y < 2000 ? 8 : 10;
+  if (unten) return y < 1400 ? 1 : y < 2400 ? 2 : 5;
+  return y < 600 ? 0 : y < 2700 ? 3 : y < 3300 ? 4 : y < 4000 ? 6 : 7;
+};
+const rp = (x: number, y: number): [number, number] => [zehntel(((x - RP_W / 2) / RP_H) * RP_LEN), zehntel(((y - RP_H / 2) / RP_H) * RP_LEN)];
+/**
+ * Hangarbuchten: je Seite fünf Hallen im Maul zwischen Ober- und Unterkiefer (Bildpunkte, linke Seite; die rechte
+ * gespiegelt). Anflug draußen im freien Raum, unter den Rand des Oberkiefers, dann in die Halle.
+ */
+const RP_BAYS: { y: number; deck: number; in: number }[] = [1706, 2210, 2508, 2828, 3141].map((y) => ({ y, deck: 330, in: 450 }));
 function raptorBays(): NonNullable<ShipDef['bays']> {
   const out: NonNullable<ShipDef['bays']> = [];
   for (const b of RP_BAYS) for (const side of [1, -1]) {
-    const x = (px: number) => (side > 0 ? px : 2 * RP_AXIS - px);
+    const x = (px: number) => (side > 0 ? px : RP_W - px);
     out.push({ out: rp(x(18), b.y), deck: rp(x(b.deck), b.y), in: rp(x(b.in), b.y) });
   }
   return out;
 }
 
-/** Lagen aus einem Schiffsbild (Bildpunkte, Bildgröße img) in Spielpunkte bei Zeichengröße size umrechnen */
-function fromImage(img: number, size: number, pts: [number, number][]): [number, number][] {
-  return pts.map(([x, y]) => [Math.round(((x - img / 2) / img) * size * 10) / 10, Math.round(((y - img / 2) / img) * size * 10) / 10]);
-}
-
-/** L-Türme der linken Seite (Bildpunkte) übernehmen und für die rechte Seite spiegeln */
-function lMounts(img: number, left: { pivot: [number, number]; min: number; max: number; cover: [number, number][] }[]): LMount[] {
-  const f = (v: number) => (v - img / 2) / img;
-  const out: LMount[] = [];
-  for (const side of [1, -1]) for (const m of left) out.push({
-    x: side * f(m.pivot[0]), y: f(m.pivot[1]), min: m.min, max: m.max,
-    cover: m.cover.map(([x, y]) => [side * f(x), f(y)]),
+/**
+ * Schwere Türme in der Bordwand der Klapperschlange: Das Rohr schwenkt neben dem Rumpf von vorn nach hinten. cover ist der
+ * Rumpf von der Mitte bis zur Bordkante; er liegt über dem Rohr, so kommt es unter der Kante hervor.
+ */
+function bordtuerme(id: GrossId, min: number, max: number): LMount[] {
+  const U = GROSS[id].umriss, n = U.length;
+  return GROSS[id].plaetze.filter((p) => Math.abs(p[3]) === 90).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(([u, v]) => {
+    const side = Math.sign(u), i0 = Math.max(0, Math.floor((v + 0.5 - 0.14) * n)), i1 = Math.min(n - 1, Math.ceil((v + 0.5 + 0.14) * n));
+    const kante = Array.from({ length: i1 - i0 + 1 }, (_, k): [number, number] => [side * U[i0 + k], (i0 + k + 0.5) / n - 0.5]);
+    return { x: u, y: v, min, max, cover: [[0, kante[0][1]], ...kante, [0, kante[kante.length - 1][1]]] };
   });
-  return out;
 }
-
-/** Bildmaße der Sturmfregatte (quadratisch, Bug oben) und Zeichengröße im bisherigen Maßstab */
-const SF_IMG = 1536, SF_SIZE = 120;
-/** Bildmaße der Klapperschlange (KI-Bild 1254 px, Bug oben) */
-const RS_IMG = 1254, RS_SIZE = 200;
 
 // Split-Militärschiffe nach den X4-Spieldaten 9.0. Verhältnisse von Hülle, Schild, Tempo, Wendigkeit und Bewaffnung
 // wie im Original; die Gegner werden bei stärkeren Schiffen entsprechend zahlreicher und zäher.
@@ -302,48 +293,38 @@ export const SHIPS: Record<ShipId, ShipDef> = {
   // „sturmfregatte“, damit gespeicherte Ausrüstungen gültig bleiben) – zwischen Cobra und
   // Klapperschlange. Schnell und wendig für ein L-Schiff: anfliegen, zuschlagen, abdrehen. Werte angenommen.
   sturmfregatte: ship('L', {
-    name: 'Waran', role: 'Sturmfregatte', desc: 'Schlanke Sturmfregatte der Split (eigener Entwurf, gut 400 m): zwei feste L-Bugwaffen, zwei L-Türme mittschiffs und je ein M-Turmpaar davor und dahinter. Schnell und wendig für ihre Größe – anfliegen, zuschlagen, abdrehen; die Hülle hält aber weit weniger aus als ein Zerstörer. Durchbrand: die Bugkanonen sind sofort geladen, und acht Sekunden lang brennen sich ihre Geschosse durch Jäger hindurch ins nächste Ziel.',
-    // eigener Entwurf: 2 L-Triebwerke, 1 L- und 4 M-Schilde, 2 L-Bugwaffen, 2 L- und 4 M-Türme, keine Raketen
-    x4: { hull: 90000, engines: 2, shields: 1, mShields: 4, weapons: 2, launchers: 0, turrets: 6, missiles: 0, v: 360, dragYaw: 60 },
+    name: 'Waran', role: 'Sturmfregatte', desc: 'Schlanke Sturmfregatte der Split (eigener Entwurf, gut 400 m): zwei feste L-Bugwaffen, zwei L-Türme mittschiffs, je ein M-Turmpaar davor und dahinter und vier M-Türme am Bauch. Schnell und wendig für ihre Größe – anfliegen, zuschlagen, abdrehen; die Hülle hält aber weit weniger aus als ein Zerstörer. Durchbrand: die Bugkanonen sind sofort geladen, und acht Sekunden lang brennen sich ihre Geschosse durch Jäger hindurch ins nächste Ziel.',
+    // eigener Entwurf: 2 L-Triebwerke, 1 L- und 4 M-Schilde, 2 L-Bugwaffen, 2 L- und 8 M-Türme (4 am Bauch), keine Raketen
+    x4: { hull: 90000, engines: 2, shields: 1, mShields: 4, weapons: 2, launchers: 0, turrets: 10, missiles: 0, v: 360, dragYaw: 60 },
     agility: { yaw: 0.5, spool: 0.4 },
-    // Bild 1536 px (Original 1024 × 1536 quadratisch aufgefüllt, Rumpf 1472 px ≈ 400 m); Bugrohre an den Innenkanten der Bugspitzen
-    gunWidth: 0, gunPos: fromImage(SF_IMG, SF_SIZE, [[729, 0], [807, 0]]).map(([x]) => x), gunFwd: (768 - 40) / SF_IMG,
-    turrets: fromImage(SF_IMG, SF_SIZE, [[647, 463], [889, 463], [616, 668], [915, 668], [634, 930], [908, 930]]),
-    turretD: 64 / SF_IMG, turretDL: 118 / SF_IMG,
-    turretGroup: [0, 0, 1, 1, 2, 2], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'L-Türme', kind: 'L' }, { name: 'Hecktürme', kind: 'M' }],
+    // Bild, Bugrohre und Turmplätze aus dem 3D-Modell: oben zwei Paar kleine und ein Paar schwere Türme, am Bauch vier kleine
+    gunWidth: 0, gunPos: bugrohre('waran', SF_SIZE), gunFwd: 0.473,
+    ...grosseTuerme('waran', SF_SIZE, ([, v, d, k]) => (amBauch(k) ? 3 : d > 0.05 ? 1 : v < 0 ? 0 : 2)), ...turmgroesse('waran'), modell: 'waran',
+    groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'L-Türme', kind: 'L' }, { name: 'Hecktürme', kind: 'M' }, { name: 'Bauchtürme', kind: 'M' }],
     groupDefault: { M: 'hetzer', L: 'schlaechter' }, native: { weapon: 'reisszahn', turrets: ['hetzer', 'schlaechter'], bonus: 0.15 },
     r: 26, size: SF_SIZE, special: 'speer', sprite: 'split-sturmfregatte', fallback: 'split-jaeger-s',
   }),
   klapperschlange: ship('L', {
     rocketGroups: 1,
-    name: 'Klapperschlange', role: 'Zerstörer', desc: 'Zerstörer der Split: vier schwere Hauptkanonen im Bug, je zwei schwenkbare L-Türme unter den Schulterplatten, die auch spitz nach vorn über den Bug feuern, dazu zwölf M-Türme. Riesige Hülle und starke Schilde, aber träge. Waffenüberladung: kurz doppelte Feuerrate.',
+    name: 'Klapperschlange', role: 'Zerstörer', desc: 'Zerstörer der Split: vier schwere Hauptkanonen im Bug, in jeder Bordwand zwei schwenkbare L-Türme, die von vorn bis nach hinten feuern, dazu acht M-Türme auf dem Rücken und vier am Bauch. Riesige Hülle und starke Schilde, aber träge. Waffenüberladung: kurz doppelte Feuerrate.',
     // X4 9.0: 3 L-Triebwerke, 1 L- und 15 M-Schilde, 4 L-Waffen (Hauptbatterie); Türme: hier 4 L (zwei je Seite) und
     // 12 M; Raketenlager 160, aber kein Werfer – daher ohne Raketen.
     x4: { hull: 242650, engines: 3, shields: 1, mShields: 15, weapons: 4, launchers: 0, turrets: 16, missiles: 0, v: 217, dragYaw: 123 },
-    gunWidth: 18, gunPos: fromImage(RS_IMG, RS_SIZE, [[572, 0], [600, 0], [653, 0], [681, 0]]).map(([x]) => x), gunFwd: 0.47,
-    // M-Türme genau auf den runden Luken der Panzerplatten (Achse im Bild bei x = 627,5)
-    turrets: fromImage(RS_IMG, RS_SIZE, [[566, 307.5], [689, 307.5], [565, 390], [690, 390], [557.5, 582.5], [697.5, 582.5], [549.5, 696.5], [705.5, 696.5], [541.5, 795], [713.5, 795], [538.5, 923], [716.5, 923]]),
-    // M-Türme so groß wie die runden Luken im Bild (21 von 1 254 px ≈ 15 m, wie bei Dragon und Cobra)
-    turretD: 21 / 1254,
-    // drei Turmgruppen zu je vier: Bug, Mitte, Heck
-    turretGroup: [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2], groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'Mittschiffs', kind: 'M' }, { name: 'Hecktürme', kind: 'M' }],
-    lMounts: lMounts(RS_IMG, [
-      // vorderer Flügel (L-förmige Platte mit schräger Außenfläche), Rohr kommt darunter hervor
-      { pivot: [515, 246], min: -25, max: 140, cover: [[476, 262], [486, 229], [505, 226], [555, 204], [558, 300], [533, 305], [532, 246], [478, 267]] },
-      // hinterer Flügel (sechseckige Platte)
-      { pivot: [505, 440], min: -25, max: 130, cover: [[463, 494], [468, 440], [493, 420], [530, 387], [537, 392], [536, 448]] },
-    ]),
+    gunWidth: 18, gunPos: bugrohre('klapperschlange', RS_SIZE), gunFwd: 0.48,
+    // zwölf kleine Türme in drei Gruppen zu je vier: vorn und hinten auf dem Rücken, dazwischen am Bauch
+    ...grosseTuerme('klapperschlange', RS_SIZE, ([, v, , k]) => (Math.abs(k) === 90 ? -1 : amBauch(k) ? 1 : v < 0 ? 0 : 2)), turretD: turmgroesse('klapperschlange').turretD, modell: 'klapperschlange',
+    groups: [{ name: 'Bugtürme', kind: 'M' }, { name: 'Bauchtürme', kind: 'M' }, { name: 'Hecktürme', kind: 'M' }],
+    lMounts: bordtuerme('klapperschlange', -8, 168),
     r: 46, size: RS_SIZE, special: 'overdrive', sprite: 'split-klapperschlange', fallback: 'split-jaeger-s',
   }),
   raptor: ship('XL', {
     rocketGroups: 4, siloGroups: 1,
-    name: 'Raptor', role: 'Träger', desc: 'Träger der Split, 3,2 km lang: 114 M-Türme in Clustern entlang des Rumpfs und acht schwere L-Türme – je Cluster wählst du die Turmart. Keine Bordkanonen, keine Raketen; sehr langsam, aber kaum zu knacken. Waffenüberladung: kurz doppelte Feuerrate aller Türme.',
+    name: 'Raptor', role: 'Träger', desc: 'Träger der Split, 3,2 km lang: 114 M-Türme in Clustern und acht schwere L-Türme, ein Drittel davon am Bauch – je Cluster wählst du die Turmart. Keine Bordkanonen, keine Raketen; sehr langsam, aber kaum zu knacken. Waffenüberladung: kurz doppelte Feuerrate aller Türme.',
     // X4 9.0: 1 XL-Triebwerk, 1 XL- und 49 M-Schilde, keine Bordwaffen, 8 L- und 93 M-Türme; Tempo aus Schub
     // 13 715 / Luftwiderstand 120,6. Türme hier nach den Sockeln im Bild: 114 M und 8 L.
     x4: { hull: 590000, engines: 1, shields: 1, mShields: 49, weapons: 0, launchers: 0, turrets: 122, missiles: 0, v: 114, dragYaw: 867 },
     gunWidth: 0, gunPos: [], aspect: RP_W / RP_H,
-    turrets: RP_T.pos, turretGroup: RP_T.group, groups: RP_T.groups, groupDefault: { M: 'puls' },
-    turretD: 22 / RP_H, turretDL: 66 / RP_H,
+    ...grosseTuerme('raptor', RP_LEN, raptorGruppe), ...turmgroesse('raptor'), modell: 'raptor', groups: RP_GRUPPEN, groupDefault: { M: 'puls' },
     // 3,2 km Rumpf: deutlich träger, als die Datenwerte allein ergeben (Spieltest: zu wendig und etwas zu schnell)
     handling: { speed: 0.7, turn: 0.15, accel: 0.5 },
     bays: raptorBays(), hullLayer: 'split-raptor-rumpf', hangar: { S: 40, M: 4 },
@@ -907,7 +888,7 @@ function valid(l: (Partial<Record<Exclude<keyof Loadout, 'groups' | 'wing' | 'wi
     // Raketen-Vierling als Grundart nur auf Schiffen, die ihn tragen dürfen
     turret: turret && turret in TURRETS ? (turret === 'rakete' && !rocketCap(l?.ship && l.ship in SHIPS ? (l.ship as ShipId) : DEFAULT_LOADOUT.ship) ? 'tau' : (turret as TurretId)) : DEFAULT_LOADOUT.turret,
     shield: l?.shield && l.shield in SHIELDS ? (l.shield as ShieldId) : DEFAULT_LOADOUT.shield,
-    // das Silo braucht einen Sockel im Rumpf – die Schulterrohre des Zerstörers tragen es nicht
+    // das Silo braucht einen Sockel im Rumpf – die Türme in der Bordwand des Zerstörers tragen es nicht
     lturret: l?.lturret && l.lturret in LTURRETS && !LTURRETS[l.lturret as LTurretId].missile && !LTURRETS[l.lturret as LTurretId].cutter ? (l.lturret as LTurretId) : DEFAULT_LOADOUT.lturret,
     missile: l?.missile && l.missile in MISSILES ? (l.missile as MissileId) : DEFAULT_LOADOUT.missile,
     groups: validGroups(l?.groups, l?.ship && l.ship in SHIPS ? (l.ship as ShipId) : DEFAULT_LOADOUT.ship, turret && turret in TURRETS ? (turret as TurretId) : DEFAULT_LOADOUT.turret),
@@ -985,7 +966,8 @@ export const wingCount = (w: Loadout['wing']): number => Object.values(w ?? {}).
 function validGroups(g: unknown, ship: ShipId, turret: TurretId): string[] {
   const gs = SHIPS[ship].groups ?? [];
   const raw = Array.isArray(g) ? g : [];
-  const list = ship === 'raptor' || raw.length === gs.length ? raw : [];
+  // Der Waran hatte früher drei Gruppen; die vierte (Bauchtürme) kam später dazu, die Wahl der anderen bleibt
+  const list = ship === 'raptor' || raw.length === gs.length || (ship === 'sturmfregatte' && raw.length === 3) ? raw : [];
   // Raketen-Vierlinge: nur so viele Gruppen wie erlaubt, vom Bug an gezählt; die übrigen werden Tau-Türme
   let rockets = 0, silos = 0;
   const cap = rocketCap(ship);

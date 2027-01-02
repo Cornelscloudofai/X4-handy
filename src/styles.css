@@ -2294,6 +2294,7 @@ body.cine-on .cine-bar { transform: none; }
 @keyframes dh-breathe { 50% { opacity: 0.45; } }
 .dh-rig { position: absolute; inset: 0; animation: hgr-float 5s ease-in-out infinite; }
 .dh-mount { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: radial-gradient(circle, #fff, var(--c) 55%, transparent 72%); box-shadow: 0 0 10px 2px color-mix(in srgb, var(--c) 75%, transparent); animation: dh-glow 2.4s ease-in-out infinite; }
+.dh-bauch { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; border: 1.5px dashed #ffd27a; box-shadow: 0 0 10px 1px rgba(255, 210, 122, 0.45); animation: dh-glow 2.4s ease-in-out infinite; }
 .dh-mount.on { width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; box-shadow: 0 0 18px 5px color-mix(in srgb, var(--c) 85%, transparent); }
 @keyframes dh-glow { 50% { opacity: 0.55; } }
 .hgr-ship .dh-tur { position: absolute; height: auto; object-fit: initial; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8)); animation: dh-scan 9s ease-in-out infinite; }

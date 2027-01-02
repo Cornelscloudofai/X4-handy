@@ -7,6 +7,7 @@
  *
  * Gesteuert wird nur mit Befehlen (Kurs, Fahrstufe, Haltung, Ziel, Waffen, Energie …). Die Einsätze stehen in missions.ts.
  */
+import { bisZumRand } from '../../data/turmplaetze';
 import { clamp, rng, type Level, type StilleCfg } from '../common';
 import type { SysId } from '../duelSim';
 import { CLASSES, GUNS4, SWARM, TORP, WING, reachOf, type BowDef, type Class4, type ClassId, type Folk, type OwnId } from './ships';
@@ -447,7 +448,7 @@ export class Sim {
         if (!X(T)) { let bd = g.range; let best: ReturnType<Sim['sight']> = null; for (const q of this.units) { if (q.dead || q.gone || q.beaten || q.side === u.side || q.side === 'frei' || q.mute || q.id === u.target) continue; const e = dist(q, p); if (e < bd) { const k = this.sight(u, q.id); if (k) { bd = e; best = k; } } } X(best); }
       }
       const goal = A ? wrap((A as { a: number }).a - u.ang) : D.c * 0.7; m.goal = goal; const cw = wrap(goal - m.ang); m.ang = wrap(m.ang + clamp(cw, -g.turn * dt, g.turn * dt));
-      if (m.left > 0) { m.gap -= dt; if (m.gap <= 0) { m.gap = 0.09; m.left--; const s = (m.left - (g.n - 1) / 2) * D.r * 0.5, S = u.cls.L / (2 * u.cls.hl), b = u.ang + m.ang, q = { x: p.x + Math.cos(b) * D.tip * S - Math.sin(b) * s * S, y: p.y + Math.sin(b) * D.tip * S + Math.cos(b) * s * S }; m.rec = 1; const K = A as { a: number; pd: number | null; q: number; id: number | null } | null; this.shoot(u, q, K && Math.abs(wrap(K.a - b)) < 0.2 ? K.a : b, trio ? { ...g, dmg: g.dmg * u.cls.salvo!.k } : g, { big: g.dmg * (trio ? 1.5 : 1), bow: false, n: i, q: K?.q ?? 1.4, pd: K?.pd ?? null, tgt: K?.id ?? null }); } }
+      if (m.left > 0) { m.gap -= dt; if (m.gap <= 0) { m.gap = 0.09; m.left--; const s = (m.left - (g.n - 1) / 2) * D.r * 0.5, S = u.cls.L / (2 * u.cls.hl), b = u.ang + m.ang, tip = D.belly ? bisZumRand(D.belly, D.u, D.v, Math.sin(m.ang), -Math.cos(m.ang)) : D.tip, q = { x: p.x + Math.cos(b) * tip * S - Math.sin(b) * s * S, y: p.y + Math.sin(b) * tip * S + Math.cos(b) * s * S }; m.rec = 1; const K = A as { a: number; pd: number | null; q: number; id: number | null } | null; this.shoot(u, q, K && Math.abs(wrap(K.a - b)) < 0.2 ? K.a : b, trio ? { ...g, dmg: g.dmg * u.cls.salvo!.k } : g, { big: g.dmg * (trio ? 1.5 : 1), bow: false, n: i, q: K?.q ?? 1.4, pd: K?.pd ?? null, tgt: K?.id ?? null }); } }
       else if (trio ? u.volley && A && Math.abs(cw) < 0.12 && m.cd <= 0 : A && m.cd <= 0 && Math.abs(cw) < 0.06) { m.left = g.n; m.gap = 0; m.cd = trio ? 6 : g.reload * (0.92 + this.r() * 0.16) * ((A as { pd: number | null }).pd != null ? 0.55 : 1); }
     }
   }

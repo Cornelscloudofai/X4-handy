@@ -68,7 +68,7 @@ it('Gefechtshangar: jeder Platz öffnet Karten für alles, was dort hineinpasst,
     if (slot !== 'beute') expect(html.match(/hgr-badge/g), slot).toHaveLength(1);
     expect(html).not.toMatch(/undefined|NaN|\[object/);
   }
-  for (const [ship, hots] of [['mamba', 6], ['cobra', 8], ['sturmfregatte', 8], ['balaur', 5], ['chimera', 6], ['klapperschlange', 9], ['dragon', 9]] as const) {
+  for (const [ship, hots] of [['mamba', 6], ['cobra', 8], ['sturmfregatte', 9], ['balaur', 5], ['chimera', 6], ['klapperschlange', 9], ['dragon', 9]] as const) {
     localStorage.setItem('x4-sektorbau-duell-schiff', ship);
     for (const slot of [undefined, 'g0', 'g1', 'shield'] as const) { const h = duelHangarView({ level: 3, slot }); expect(h, ship).not.toMatch(/undefined|NaN|\[object|src=""/); if (!slot) expect(h.match(/data-act="duel-slot" data-slot=/g), ship).toHaveLength(hots); }
   }

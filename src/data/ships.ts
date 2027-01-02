@@ -127,9 +127,9 @@ const own = (d: OwnDef): ShipClassDef => ({
   combat: { type: d.type, hull: d.hull, shield: d.shield, dps: d.dps, power: Math.round(d.hull / 100 + d.shield / 50 + d.dps / 10), guns: d.guns, turrets: d.turrets, missiles: 0 },
 });
 const WARAN = own({
-  id: 'sturmfregatte', name: 'Waran', size: 'L', type: 'Sturmfregatte', speed: 2.55, v: 360, price: 9_480_000, crew: 48, hull: 90_000, shield: 54_237, dps: 1260, guns: 2, turrets: 6,
-  materials: { energycells: 6200, hullparts: 6900, antimatterconverters: 190, engineparts: 170, fieldcoils: 34, shieldcomponents: 36, advancedelectronics: 310, weaponscomponents: 290, turretcomponents: 96, advancedcomposites: 10 },
-  description: 'Sturmfregatte, 400 Meter: zwei schwere Bugrohre, sechs Türme, dicke Panzerung, dreht träge. Im Schweren Gefecht das einzige eigene Schiff, das der Senkblei ebenbürtig ist. Wird er niedergekämpft, bleibt er liegen und muss abgeschleppt werden.',
+  id: 'sturmfregatte', name: 'Waran', size: 'L', type: 'Sturmfregatte', speed: 2.55, v: 360, price: 9_480_000, crew: 48, hull: 90_000, shield: 54_237, dps: 1420, guns: 2, turrets: 10,
+  materials: { energycells: 6200, hullparts: 6900, antimatterconverters: 190, engineparts: 170, fieldcoils: 34, shieldcomponents: 36, advancedelectronics: 310, weaponscomponents: 290, turretcomponents: 132, advancedcomposites: 10 },
+  description: 'Sturmfregatte, 400 Meter: zwei schwere Bugrohre, zehn Türme, vier davon am Bauch, dicke Panzerung, dreht träge. Im Schweren Gefecht das einzige eigene Schiff, das der Senkblei ebenbürtig ist. Wird er niedergekämpft, bleibt er liegen und muss abgeschleppt werden.',
 });
 const PRIZE_CLASSES: ShipClassDef[] = [
   own({ id: 'beute_rate', name: 'Piratenfregatte', size: 'M', type: 'Beuteschiff', speed: 2.5, v: 430, price: 980_000, crew: 19, hull: 24_000, shield: 3850, dps: 700, guns: 1, turrets: 3, materials: { energycells: 600, hullparts: 1250, engineparts: 30, fieldcoils: 5, shieldcomponents: 5, advancedelectronics: 18, weaponscomponents: 16, turretcomponents: 24 }, description: 'Früher die Letzte Rate. Bo Kantor hat sie dreimal selbst geschweißt, man findet die Nähte noch.' }),

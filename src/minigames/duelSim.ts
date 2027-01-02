@@ -4,9 +4,11 @@
  * Welleneinsatz (shooter.ts): hier gelten eigene Werte und ein eigenes Gegnerverhalten.
  * Winkel: ang zeigt, wohin der Bug weist (0 = rechts, y nach unten); im Schiff gilt vorn (f) und rechts (r).
  */
+import { bisZumRand } from '../data/turmplaetze';
 import { clamp, rng, type Level } from './common';
 import { DEFAULT_GEAR, FISH, GUNS, homeK, ORDERS, PLAIN, SHIELD_K, TURS, twin, type DuelGear, type GunId, type MisId, type Mod, type Order, type TurId } from './duelGear';
 import { FOES, TURNCOAT, type Carry, type Foe, type FoeSay, type Scene, type Setup, type Wing } from './duelFoe';
+import { SHIPS } from './loadout';
 import { DUEL_M, DUEL_SHIPS, ROHR, SPECIAL, sizeOf, type DuelShipDef, type Special } from './duelShip';
 import { BOHR, bankK, bounce, gore, guard, isTorp, newTricks, partAt, ready, scatter, start, tick } from './duelTricks';
 import type { ModStat, ModStats } from './mods';
@@ -1714,7 +1716,7 @@ export class DuelSim {
   private turShot(i: number, id: TurId, x: number, y: number, a: number, dist: number, g: TurState['tgt']): void {
     const K = TURS[id], p = this.p, q = this.tur[i], big = this.me.tur[i].big ? 2.1 : 1, dm = K.dmg * big * this.me.tdmg * this.k('tdmg') * homeK(this.me.id, id) * (K.cutter ? 0.5 + (K.n - q.left) / K.n : 1), df = K.def * (big > 1 ? 1.3 : 1) * (this.me.tur.length > 2 ? 0.7 : 1), n = K.n - q.left, c = Math.cos(a), s = Math.sin(a);
     // abwechselnd aus den Rohren
-    const lat = K.look === 'granate' ? [-0.012, 0.004, -0.004, 0.012][n % 4] : n % 2 ? 0.006 : -0.006, out = this.me.tur[i].wing ? ROHR.len * (1 - ROHR.root) : 0.045, x0 = x + c * p.size * out - s * lat * p.size, y0 = y + s * p.size * out + c * lat * p.size;
+    const lat = K.look === 'granate' ? [-0.012, 0.004, -0.004, 0.012][n % 4] : n % 2 ? 0.006 : -0.006, M = this.me.tur[i], la = a - p.ang, form = SHIPS[this.me.id].modell, out = M.belly && form ? bisZumRand(form, M.u, M.v, Math.sin(la), -Math.cos(la)) + 0.01 : M.wing ? ROHR.len * (1 - ROHR.root) : 0.045, x0 = x + c * p.size * out - s * lat * p.size, y0 = y + s * p.size * out + c * lat * p.size;
     this.count(K.name, 0, 0, 1);
     this.events.push({ t: 'tur', i, x: x0, y: y0, ang: a, id });
     // „Niederhalten“ zielt auf den Schild, nur „Systeme“ zerlegt Bauteile

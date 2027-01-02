@@ -43,12 +43,16 @@ describe('Sturmfregatte', () => {
     expect(d.cls).toBe('L');
     expect(d.gunSize).toBe('l');
     expect(d.guns.length).toBe(2);
-    expect(d.turrets.length).toBe(6);
+    expect(d.turrets.length).toBe(10);
     const ids = d.turrets.map((_, i) => turretOf(lo(), d, i).id);
-    expect(ids).toEqual(['hetzer', 'hetzer', 'schlaechter', 'schlaechter', 'hetzer', 'hetzer']);
+    expect(ids.filter((q) => q === 'schlaechter').length).toBe(2);
+    expect(ids.filter((q) => q === 'hetzer').length).toBe(8);
+    // vier kleine Türme sitzen am Bauch und bilden eine eigene Gruppe
+    expect(d.belly!.filter(Boolean).length).toBe(4);
+    expect(d.turretGroup!.every((g, i) => (g === 3) === d.belly![i])).toBe(true);
     // Sockel liegen spiegelbildlich
-    for (let i = 0; i < 6; i += 2) expect(Math.abs(d.turrets[i][0] + d.turrets[i + 1][0])).toBeLessThan(d.size * 0.01);
-    // der Schlächter passt nicht an die Schulterrohre des Zerstörers (eigene Strahllogik nur für Türme auf Sockeln)
+    for (let i = 0; i < 10; i += 2) expect(Math.abs(d.turrets[i][0] + d.turrets[i + 1][0])).toBeLessThan(d.size * 0.01);
+    // der Schlächter passt nicht an die Türme in der Bordwand des Zerstörers (eigene Strahllogik nur für Türme auf Sockeln)
     expect(LTURRETS.schlaechter.cutter).toBeTruthy();
   });
 });
@@ -59,7 +63,10 @@ describe('Werftwaffen', () => {
     setLoadout({ weapon: 'plasmasalve', groups: ['flak', 'neutron', 'tau'] });
     const l = setLoadout({ ship: 'sturmfregatte' });
     expect(l.weapon).toBe('reisszahn');
-    expect(l.groups).toEqual(['hetzer', 'schlaechter', 'hetzer']);
+    expect(l.groups).toEqual(['hetzer', 'schlaechter', 'hetzer', 'hetzer']);
+    // gespeicherte Ausrüstung aus der Zeit mit drei Gruppen: die Wahl bleibt, die Bauchtürme kommen dazu
+    expect(setLoadout({ groups: ['flak', 'plasma', 'tau'] }).groups).toEqual(['flak', 'plasma', 'tau', 'hetzer']);
+    setLoadout({ groups: ['hetzer', 'schlaechter', 'hetzer', 'hetzer'] });
     // eigene Wahl bleibt beim Schiff, auch nach einem Wechsel
     setLoadout({ weapon: 'plasmasalve' });
     setLoadout({ ship: 'klapperschlange' });

@@ -7,6 +7,7 @@
  * man fliegt: Ausgeglichen wird über die Lage (Vorsprung, Überraschung, Geleit in der Jagd), nicht über versteckte Werte.
  */
 import type { SysId } from './duelSim';
+import { amBauch, GROSS, type GrossId } from '../data/turmplaetze';
 import { SHIPS, X4_LENGTH } from './loadout';
 
 /** Spielpunkte je Meter: gilt für alle Schiffe des Schweren Gefechts, eigene wie fremde */
@@ -25,7 +26,7 @@ export interface DuelShipDef {
   /** Waffenplätze: Rohre quer zum Bug und Höhe der Mündung (Bildanteile; 0 = Bug) */
   slots: { name: string; us: number[]; v: number }[];
   /** Türme (Bildanteile, Mitte = 0), Turmgruppe und schwere Türme */
-  tur: { u: number; v: number; g: number; big?: boolean; /** Rohr unter einer Panzerplatte (Umriss cover): dreht sich seitlich heraus, Schwenk in Grad ab geradeaus, positiv nach außen */ wing?: WingTur }[]; groups: string[]; /** Turmgröße (Anteil des Schiffsbilds) */ turD: number;
+  tur: { u: number; v: number; g: number; big?: boolean; /** am Bauch: im Bild verborgen, die Schüsse kommen unter dem Rumpfrand hervor */ belly?: boolean; /** Rohr unter einer Panzerplatte (Umriss cover): dreht sich seitlich heraus, Schwenk in Grad ab geradeaus, positiv nach außen */ wing?: WingTur }[]; groups: string[]; /** Turmgröße (Anteil des Schiffsbilds) */ turD: number;
   missiles: boolean; torps: number;
   special: Special; /** Faktoren: Wucht der Salve, Turmschaden, Ladezeit, Nachladezeit */ dmg: number; tdmg: number; charge: number; reload: number;
   dodge: { v: number; cd: number }; /** Enterkommando an Bord */ board: boolean;
@@ -57,8 +58,12 @@ export const SPECIAL: Record<Special, { name: string; short: string; text: strin
 };
 /** Länge des Rohrs unter der Platte (Anteil des Schiffsbilds), Anteil hinter dem Drehpunkt, Breite; wie im Welleneinsatz */
 export const ROHR = { len: 0.12, root: 0.12, wide: 1.6 };
-/** Klapperschlange: die vier L-Türme sitzen wie im Welleneinsatz unter den Schulterplatten */
+/** Klapperschlange: die vier L-Türme sitzen wie im Welleneinsatz in der Bordwand, ihre Rohre kommen unter der Kante hervor */
 const WINGS = (SHIPS.klapperschlange.lMounts ?? []).map((q) => ({ u: q.x, v: q.y, g: 1, big: true, wing: { min: q.min, max: q.max, cover: q.cover } }));
+/** Turmplätze aus dem 3D-Modell, dieselben wie im Welleneinsatz; gruppe: Turmgruppe, -1 lässt den Platz aus */
+const plaetze = (id: GrossId, gruppe: (v: number, d: number, kipp: number) => number): DuelShipDef['tur'] => GROSS[id].plaetze.flatMap(([u, v, d, k]) => { const g = gruppe(v, d, k); return g < 0 ? [] : [{ u, v, g, ...(d > 0.05 ? { big: true } : {}), ...(amBauch(k) ? { belly: true } : {}) }]; });
+/** Bugrohre aus dem 3D-Modell: quer, und Höhe der Mündung im Bild (0 = Bug) */
+const rohre = (id: GrossId, innen: boolean): { us: number[]; v: number } => { const R = GROSS[id].rohre.filter(([u], _, a) => innen === Math.abs(u) <= Math.min(...a.map((q) => Math.abs(q[0]))) + 0.001); return { us: R.map((q) => q[0]).sort((a, b) => a - b), v: R[0][1] + 0.5 }; };
 export const DUEL_SHIPS: Record<DuelShipId, DuelShipDef> = {
   mamba: {
     id: 'mamba', name: 'Mamba', role: 'Jäger', text: 'Klein, schnell, dünne Haut. Mit Fahrt schwer zu treffen, von hinten 60 % mehr Schaden. Keine Türme', art: 'split-jaeger-s',
@@ -93,18 +98,18 @@ export const DUEL_SHIPS: Record<DuelShipId, DuelShipDef> = {
     missiles: false, torps: 0, special: 'feuerleitung', dmg: 0.8, tdmg: 1.15, charge: 1, reload: 1, dodge: { v: 215, cd: 6.5 }, board: true, fx: 0.95, pace: 0, sight: 0.6, kits: 6,
   },
   sturmfregatte: {
-    id: 'sturmfregatte', name: 'Waran', role: 'Sturmfregatte', text: 'Zwei schwere Bugrohre, sechs Türme, dicke Panzerung. Träge: Wer zu spät dreht, wird getroffen', art: 'split-sturmfregatte',
-    body: { size: sizeOf(X4_LENGTH.sturmfregatte, 0.479), hl: 0.479, hw: 0.14, mass: 7, accel: 58, vmax: 88, turn: 0.6, shMax: 290, hull: 2400, sysHp: 520, at: { bug: [0.5, 0.15], turmL: [0.41, 0.43], turmR: [0.59, 0.43], antrieb: [0.5, 0.9], schild: [0.5, 0.6] } },
-    slots: [{ name: 'Bugrohr Backbord', us: [-0.03], v: 0.025 }, { name: 'Bugrohr Steuerbord', us: [0.028], v: 0.025 }],
-    tur: [{ u: -0.078, v: -0.197, g: 0 }, { u: 0.078, v: -0.197, g: 0 }, { u: -0.097, v: -0.067, g: 1, big: true }, { u: 0.097, v: -0.067, g: 1, big: true }, { u: -0.093, v: 0.108, g: 2 }, { u: 0.093, v: 0.108, g: 2 }],
-    groups: ['Bugtürme', 'Schwere Türme', 'Hecktürme'], turD: 0.046, missiles: false, torps: 0, special: 'durchbrand', dmg: 1.95, tdmg: 1.05, charge: 1.2, reload: 1.15, dodge: { v: 120, cd: 9 }, board: true, fx: 1.45, pace: -1, sight: 1, kits: 8,
+    id: 'sturmfregatte', name: 'Waran', role: 'Sturmfregatte', text: 'Zwei schwere Bugrohre, zehn Türme, vier davon am Bauch, dicke Panzerung. Träge: Wer zu spät dreht, wird getroffen', art: 'split-sturmfregatte',
+    body: { size: sizeOf(X4_LENGTH.sturmfregatte, 0.479), hl: 0.479, hw: 0.14, mass: 7, accel: 58, vmax: 88, turn: 0.6, shMax: 230, hull: 1850, sysHp: 520, at: { bug: [0.5, 0.15], turmL: [0.41, 0.43], turmR: [0.59, 0.43], antrieb: [0.5, 0.9], schild: [0.5, 0.6] } },
+    slots: [{ name: 'Bugrohr Backbord', us: [rohre('waran', true).us[0]], v: 0.027 }, { name: 'Bugrohr Steuerbord', us: [rohre('waran', true).us[1]], v: 0.027 }],
+    tur: plaetze('waran', (v, d, k) => (amBauch(k) ? 3 : d > 0.05 ? 1 : v < 0 ? 0 : 2)),
+    groups: ['Bugtürme', 'Schwere Türme', 'Hecktürme', 'Bauchtürme'], turD: SHIPS.sturmfregatte.turretD!, missiles: false, torps: 0, special: 'durchbrand', dmg: 1.95, tdmg: 1.05, charge: 1.2, reload: 1.15, dodge: { v: 120, cd: 9 }, board: true, fx: 1.45, pace: -1, sight: 1, kits: 8,
   },
   klapperschlange: {
     id: 'klapperschlange', name: 'Klapperschlange', role: 'Zerstörer', text: '906 Meter, vier Hauptkanonen, sechzehn Türme. Dreht sehr langsam: weit vorhalten', art: 'split-klapperschlange',
     body: { size: sizeOf(X4_LENGTH.klapperschlange, 0.488), hl: 0.488, hw: 0.135, mass: 16, accel: 30, vmax: 60, turn: 0.3, shMax: 560, hull: 6200, sysHp: 1250, at: { bug: [0.5, 0.1], turmL: [0.42, 0.42], turmR: [0.58, 0.42], antrieb: [0.5, 0.92], schild: [0.5, 0.56] } },
-    slots: [{ name: 'Hauptkanonen innen', us: [-0.0215, 0.0207], v: 0.012 }, { name: 'Hauptkanonen außen', us: [-0.0439, 0.0431], v: 0.035 }],
-    tur: [{ u: -0.0494, v: -0.2552, g: 0 }, { u: 0.0494, v: -0.2552, g: 0 }, { u: -0.0494, v: -0.1914, g: 0 }, { u: 0.0494, v: -0.1914, g: 0 }, ...WINGS, { u: -0.0558, v: -0.0375, g: 2 }, { u: 0.0558, v: -0.0375, g: 2 }, { u: -0.0622, v: 0.0518, g: 2 }, { u: 0.0622, v: 0.0518, g: 2 }, { u: -0.0686, v: 0.1316, g: 3 }, { u: 0.0686, v: 0.1316, g: 3 }, { u: -0.0710, v: 0.2329, g: 3 }, { u: 0.0710, v: 0.2329, g: 3 }],
-    groups: ['Bugtürme', 'Schultertürme', 'Mittschiffs', 'Hecktürme'], turD: 0.0205, missiles: false, torps: 0, special: 'ueberladung', dmg: 3.6, tdmg: 0.62, charge: 1.45, reload: 1.25, dodge: { v: 62, cd: 14 }, board: true, fx: 1.9, pace: -2, sight: 1, kits: 10,
+    slots: [{ name: 'Hauptkanonen innen', ...rohre('klapperschlange', true) }, { name: 'Hauptkanonen außen', ...rohre('klapperschlange', false) }],
+    tur: [...plaetze('klapperschlange', (v, _, k) => (Math.abs(k) === 90 ? -1 : amBauch(k) ? 2 : v < 0 ? 0 : 3)), ...WINGS],
+    groups: ['Bugtürme', 'Seitentürme', 'Bauchtürme', 'Hecktürme'], turD: SHIPS.klapperschlange.turretD!, missiles: false, torps: 0, special: 'ueberladung', dmg: 3.6, tdmg: 0.62, charge: 1.45, reload: 1.25, dodge: { v: 62, cd: 14 }, board: true, fx: 1.9, pace: -2, sight: 1, kits: 10,
   },
 };
 /** Kräfteverhältnis: wie gut man dasteht, gemessen auf Stufe 3 mit einem geübten Testspieler; k: Punkte für das Wagnis */

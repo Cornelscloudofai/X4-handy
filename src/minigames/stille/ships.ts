@@ -3,6 +3,7 @@
  * stammt aus dem Schweren Gefecht (duelShip.ts, duelFoe.ts), die Werte gelten nur hier: Geschosse sind sekundenlang
  * unterwegs, eine Seite des Schilds hält mehrere Salven.
  */
+import type { GrossId } from '../../data/turmplaetze';
 import { DUEL_SHIPS, ROHR, type DuelShipId } from '../duelShip';
 import { SHIPS } from '../loadout';
 import { FOES } from '../duelFoe';
@@ -21,7 +22,7 @@ export const GUNS4: Record<GunSize, GunDef> = {
   l: { name: 'Schwere Türme', n: 2, reload: 7, dmg: 84, v: 1150, range: 5600, spread: 0.026, turn: 0.55, color: '#ffa04a' },
   xl: { name: 'Drillingstürme', n: 3, reload: 17, dmg: 88, v: 1200, range: 8200, spread: 0.024, turn: 0.28, color: '#a8dcff' },
 };
-export interface Mount4 { u: number; v: number; size: GunSize; sys: SysId; /** Mitte und halbe Breite des Schwenkbereichs (rad, 0 = voraus) */ c: number; arc: number; /** Sockelhalbmesser (Anteil des Schiffsbilds) */ r: number; art: string; /** Mündung: Abstand vom Drehpunkt (Anteil des Schiffsbilds) */ tip: number; /** Rohr unter einer Panzerplatte: Umriss der Platte, die darüber liegt */ cover?: [number, number][] }
+export interface Mount4 { u: number; v: number; size: GunSize; sys: SysId; /** Mitte und halbe Breite des Schwenkbereichs (rad, 0 = voraus) */ c: number; arc: number; /** Sockelhalbmesser (Anteil des Schiffsbilds) */ r: number; art: string; /** Mündung: Abstand vom Drehpunkt (Anteil des Schiffsbilds) */ tip: number; /** Rohr unter einer Panzerplatte: Umriss der Platte, die darüber liegt */ cover?: [number, number][]; /** Turm am Bauch: von oben verborgen, Schüsse kommen unter dem Rumpfrand hervor (Umriss dieses Schiffs) */ belly?: GrossId }
 /** Hauptkanonen im Bug: nur nach vorn, aber weit und schwer */
 export interface BowDef { name: string; at: [number, number][]; n: number; gap: number; reload: number; dmg: number; v: number; range: number; spread: number; arc: number; color: string }
 export interface Class4 {
@@ -37,9 +38,9 @@ const TIP: Record<string, number> = { puls: 2.5, hetzer: 2.3, schlaechter: 1.15,
 const mount = (u: number, v: number, size: GunSize, sys: SysId, r: number, art: string): Mount4 => ({ u, v, size, sys, r, art, tip: r * (TIP[art] ?? 2), ...(Math.abs(u) < 0.02 ? { c: v < 0.1 ? 0 : Math.PI, arc: 2.5 } : { c: Math.sign(u) * HALF, arc: 1.3 }) });
 /**
  * Türme eines eigenen Schiffs: Plätze aus dem Schweren Gefecht, Bilder und Größe wie im Welleneinsatz (nie größer als der Sockel im
- * Schiffsbild). big: L-Türme; an der Klapperschlange liegen deren Rohre unter den Schulterplatten
+ * Schiffsbild). big: L-Türme; an der Klapperschlange sitzen sie in der Bordwand, ihre Rohre kommen unter der Kante hervor
  */
-const own = (id: OwnId): Mount4[] => { const D = DUEL_SHIPS[id], W = SHIPS[id], m = Math.min(D.turD, W.turretD ?? 1) / 2, l = Math.min(D.turD * 1.75, W.turretDL ?? 1) / 2; return D.tur.map((t) => { const sys = t.u > 0 ? 'turmR' : 'turmL'; if (t.wing) return { ...mount(t.u, t.v, 'l', sys, ROHR.len / 8, 'rohr'), tip: ROHR.len * (1 - ROHR.root), cover: t.wing.cover }; return mount(t.u, t.v, t.big ? 'l' : 'm', sys, t.big ? l : m, t.big ? 'schlaechter' : W.groupDefault?.M === 'hetzer' ? 'hetzer' : 'puls'); }); };
+const own = (id: OwnId): Mount4[] => { const D = DUEL_SHIPS[id], W = SHIPS[id], m = Math.min(D.turD, W.turretD ?? 1) / 2, l = Math.min(D.turD * 1.75, W.turretDL ?? 1) / 2; return D.tur.map((t) => { const sys = t.u > 0 ? 'turmR' : 'turmL'; if (t.wing) return { ...mount(t.u, t.v, 'l', sys, ROHR.len / 8, 'rohr'), tip: ROHR.len * (1 - ROHR.root), cover: t.wing.cover }; return { ...(t.belly && W.modell ? { belly: W.modell } : {}), ...mount(t.u, t.v, t.big ? 'l' : 'm', sys, t.big ? l : m, t.big ? 'schlaechter' : W.groupDefault?.M === 'hetzer' ? 'hetzer' : 'puls') }; }); };
 const SIZE_OF: Record<string, GunSize> = { xl: 'xl', lkanone: 'l', zwilling: 'm' };
 const heg = (id: 'richtmass' | 'senkblei' | 'urmeter'): Mount4[] => FOES[id].turrets.map((t) => mount(t.u, t.v, SIZE_OF[t.arm] ?? 'm', t.sys, t.r, t.arm === 'xl' ? 'turret-xl' : t.arm === 'lkanone' ? 'turret-lgun' : 'turret-splitter'));
 const bow = (id: OwnId, o: Omit<BowDef, 'at'>): BowDef => ({ ...o, at: DUEL_SHIPS[id].slots.flatMap((s) => s.us.map((u): [number, number] => [u, s.v - 0.5])) });
@@ -56,7 +57,7 @@ export const CLASSES: Record<ClassId, Class4> = {
     bow: bow('dragon', { name: 'Bugkanonen', n: 6, gap: 0.12, reload: 6.5, dmg: 28, v: 1250, range: 4600, spread: 0.024, arc: 0.36, color: '#7ffff0' }), text: 'Schnell und schwer zu entdecken. Sechs Torpedos. Hält im offenen Kampf nicht lange durch' },
   cobra: { ...body('cobra'), id: 'cobra', name: 'Cobra', kind: 'Fregatte', m: 160, L: 480, v: 225, acc: 20, turn: 0.21, loud: 0.88, ear: 1.35, hull: 1900, shield: 400, regen: 9, sysHp: 330, mounts: own('cobra'), torps: 2, crews: 2, pref: 3300,
     bow: bow('cobra', { name: 'Bugkanonen', n: 3, gap: 0.2, reload: 6, dmg: 44, v: 1200, range: 4800, spread: 0.023, arc: 0.34, color: '#a6ff6b' }), text: 'Die besten Empfänger der Flotte und ein starker Schild. Ideal, um vorauszufahren' },
-  sturmfregatte: { ...body('sturmfregatte'), id: 'sturmfregatte', name: 'Waran', kind: 'Sturmfregatte', m: 400, L: 780, v: 155, acc: 28, turn: 0.105, loud: 1.05, ear: 1, hull: 4600, shield: 640, regen: 11, sysHp: 900, mounts: own('sturmfregatte'), torps: 3, crews: 2, pref: 4600,
+  sturmfregatte: { ...body('sturmfregatte'), id: 'sturmfregatte', name: 'Waran', kind: 'Sturmfregatte', m: 400, L: 780, v: 155, acc: 28, turn: 0.105, loud: 1.05, ear: 1, hull: 4100, shield: 570, regen: 11, sysHp: 900, mounts: own('sturmfregatte'), torps: 3, crews: 2, pref: 4600,
     bow: bow('sturmfregatte', { name: 'Schwere Bugrohre', n: 4, gap: 0.35, reload: 9, dmg: 100, v: 1350, range: 6600, spread: 0.02, arc: 0.3, color: '#ff9a3c' }), text: 'Zwei schwere Bugrohre mit großer Reichweite, dicke Panzerung. Der Rückhalt jeder Gruppe' },
   klapperschlange: { ...body('klapperschlange'), id: 'klapperschlange', name: 'Klapperschlange', kind: 'Zerstörer', m: 906, L: 1250, v: 100, acc: 40, turn: 0.05, loud: 1.3, ear: 0.9, hull: 10500, shield: 1150, regen: 17, sysHp: 2100, mounts: own('klapperschlange'), torps: 0, crews: 3, pref: 5600,
     bow: bow('klapperschlange', { name: 'Hauptkanonen', n: 4, gap: 0.45, reload: 12, dmg: 180, v: 1450, range: 8200, spread: 0.018, arc: 0.26, color: '#ffb46b' }), text: 'Trifft aus acht Kilometern. Weithin zu entdecken, dreht sehr langsam, keine Torpedos' },

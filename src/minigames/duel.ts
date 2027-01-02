@@ -1193,8 +1193,8 @@ export class DuelGame implements MiniGame {
     const S = s.size;
     if (who === 'p') {
       this.drawWingBarrels(ctx, s, hull);
-      this.sim.me.tur.forEach(({ u, v, g, big, wing }, i) => {
-        if (wing) return;
+      this.sim.me.tur.forEach(({ u, v, g, big, wing, belly }, i) => {
+        if (wing || belly) return; // Bauchtürme liegen unter dem Rumpf
         const ts = turretSprite(this.gear.tur[g], this.sim.me.art);
         if (!ts || !ts.img.complete || !ts.img.naturalWidth) return;
         const w = (S * this.sim.me.turD * (big ? 1.75 : 1)) / ts.d, dead = !this.sim.mine(i);
@@ -1208,7 +1208,7 @@ export class DuelGame implements MiniGame {
     const G = who === 'a' && this.allyF ? this.allyF : this.foe;
     this.sim.mounts[who].forEach((m) => this.drawMount(ctx, G.side, S, m, who === 'e' ? !this.sim.up(m.def) : !alive(s, m.def.sys)));
   }
-  /** Schultertürme wie im Welleneinsatz: Rohre über dem tieferen Rumpf, darüber noch einmal die erhöhten Platten aus dem Schiffsbild */
+  /** Türme in der Bordwand wie im Welleneinsatz: erst die Rohre, darüber noch einmal der Rumpf bis zur Bordkante aus dem Schiffsbild */
   private drawWingBarrels(ctx: CanvasRenderingContext2D, s: DuelShip, hull: CanvasImageSource | null): void {
     const S = s.size, L = S * ROHR.len, T = this.sim.me.tur.flatMap((q, i) => (q.wing ? [{ q, i, wing: q.wing }] : []));
     if (!T.length || !hull) return;
