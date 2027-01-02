@@ -1,6 +1,6 @@
 # OFFENE BILDER – diese Bilder müssen noch erstellt werden
 
-**Stand: 36 offen, 82 fertig.** Alles unter „Offene Bildaufträge“ hat noch kein Bild.
+**Stand: 26 offen, 92 fertig.** Alles unter „Offene Bildaufträge“ hat noch kein Bild.
 
 > Diese Datei wird von `node scripts/bild-auftraege.mjs` geschrieben. Neue Aufträge kommen in `bild-auftraege/liste.mjs`,
 > das Aussehen der Hauptfiguren steht in `bild-auftraege/figuren/<name>/profil.md`.
@@ -53,7 +53,7 @@ Split-Kleidung soll die kämpferische Kultur durch robuste, kantige und abgenutz
 | 4 | Kommandanten der Hegemonie („Stille Fahrt“) | 0 | 12 |
 | 5 | Waffen | 4 | 0 |
 | 6 | Szenenbilder | 12 | 3 |
-| 7 | Nebenrollen | 20 | 8 |
+| 7 | Nebenrollen | 10 | 18 |
 
 ---
 
@@ -214,96 +214,6 @@ Ein Enterkommando aus fünf Split-Kriegern stürmt durch einen aufgeschweißten 
 ## Stufe 7: Nebenrollen
 
 Sie erscheinen seltener. Diese Bilder haben Zeit.
-
-### OFFEN: Ketta, leitet ein neu gegründetes Werk
-
-- **Dateiname:** `ketta.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Schichtleiterin, um die sechzig, dünn, listiges Lächeln, ein Ohrring aus einer alten Schraubenmutter. Violettgraue Jacke. Hintergrund unscharf: neue Fabrikhalle, in der noch Kisten herumstehen. Violettes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Alder, leitet ein neu gegründetes Werk
-
-- **Dateiname:** `alder.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt eines Menschen auf einer Raumstation, gleiche Malweise wie in der Vorlage. Werksleiter, um die siebzig, langes graues Haar im Nacken gebunden, ruhige blaue Augen, tiefe Falten. Grauer Arbeitskittel, eine Kaffeetasse in der Hand. Hintergrund unscharf: neue Fabrikhalle, in der noch Kisten herumstehen. Kühles Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Jun, leitet ein neu gegründetes Werk
-
-- **Dateiname:** `jun.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt eines Menschen auf einer Raumstation, gleiche Malweise wie in der Vorlage. Schichtleitung, Anfang dreißig, rundes Gesicht, kurzes schwarzes Haar, verschmitzter Blick, Farbspritzer auf der Wange. Gelbe Latzhose über weißem Hemd. Hintergrund unscharf: neue Fabrikhalle, in der noch Kisten herumstehen. Gelbes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Brea, leitet ein neu gegründetes Werk
-
-- **Dateiname:** `brea.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Werksleiterin, um die vierzig, breites Lachen, große Zahnlücke, kräftige Knochenkämme. Rote Arbeitsjacke, ein Brecheisen über der Schulter, mit dem sie gerade Kisten öffnet. Hintergrund unscharf: neue Fabrikhalle, in der noch Kisten herumstehen. Rötliches Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Bansa Tkr, rückt im „Schweren Gefecht“ nach (Geschütze)
-
-- **Dateiname:** `bansa-tkr.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Geschützmeisterin, um die vierzig, muskulös, zwei rote Striche auf der Stirn, selbstbewusstes Grinsen. Abgetragene dunkelrote Weste über grauem Metallpanzer. Hintergrund unscharf: enger Geschützraum. Warmes bernsteinfarbenes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Murro Zhin, rückt im „Schweren Gefecht“ nach (Geschütze)
-
-- **Dateiname:** `murro-zhin.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Geschützmeister, um die fünfzig, schwerer Kiefer, ein Auge ist weißlich trüb, brummiger Blick. Abgetragene dunkelrote Weste über grauem Metallpanzer. Hintergrund unscharf: enger Geschützraum. Warmes bernsteinfarbenes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Ketta Rhak, rückt im „Schweren Gefecht“ nach (Geschütze)
-
-- **Dateiname:** `ketta-rhak.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Geschützmeisterin, Ende zwanzig, schmal, sehr gespannter Blick, eine Kerbe in jedem Ohr. Abgetragene dunkelrote Weste über grauem Metallpanzer. Hintergrund unscharf: enger Geschützraum. Warmes bernsteinfarbenes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Dalvo Zhin, rückt im „Schweren Gefecht“ nach (Geschütze)
-
-- **Dateiname:** `dalvo-zhin.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Geschützmeister, Anfang zwanzig, zu großer Helm im Nacken, nervös und tapfer. Abgetragene dunkelrote Weste über grauem Metallpanzer. Hintergrund unscharf: enger Geschützraum. Warmes bernsteinfarbenes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Dorro Rhy, rückt im „Schweren Gefecht“ nach (Maschine)
-
-- **Dateiname:** `dorro-rhy.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Maschinist, Ende fünfzig, rundlich, goldener Ohrring, zufriedenes Gesicht, ein Schraubenschlüssel über der Schulter. Fleckiger dunkelroter Arbeitskittel mit Werkzeugriemen. Hintergrund unscharf: Maschinenraum mit Rohren und Dampf. Orangerotes Glühen von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Senna Tkr, rückt im „Schweren Gefecht“ nach (Maschine)
-
-- **Dateiname:** `senna-tkr.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Maschinistin, Anfang dreißig, verbundene linke Hand, trotziger Blick, eine gelötete Halskette. Fleckiger dunkelroter Arbeitskittel mit Werkzeugriemen. Hintergrund unscharf: Maschinenraum mit Rohren und Dampf. Orangerotes Glühen von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
 
 ### OFFEN: Hurl Zhin, rückt im „Schweren Gefecht“ nach (Maschine)
 
@@ -481,3 +391,13 @@ Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdis
 - Marta Quen, leitet ein neu gegründetes Werk (`marta-quen`)
 - Sefa, leitet ein neu gegründetes Werk (`sefa`)
 - Runo, leitet ein neu gegründetes Werk (`runo`)
+- Ketta, leitet ein neu gegründetes Werk (`ketta`)
+- Alder, leitet ein neu gegründetes Werk (`alder`)
+- Jun, leitet ein neu gegründetes Werk (`jun`)
+- Brea, leitet ein neu gegründetes Werk (`brea`)
+- Bansa Tkr, rückt im „Schweren Gefecht“ nach (Geschütze) (`bansa-tkr`)
+- Murro Zhin, rückt im „Schweren Gefecht“ nach (Geschütze) (`murro-zhin`)
+- Ketta Rhak, rückt im „Schweren Gefecht“ nach (Geschütze) (`ketta-rhak`)
+- Dalvo Zhin, rückt im „Schweren Gefecht“ nach (Geschütze) (`dalvo-zhin`)
+- Dorro Rhy, rückt im „Schweren Gefecht“ nach (Maschine) (`dorro-rhy`)
+- Senna Tkr, rückt im „Schweren Gefecht“ nach (Maschine) (`senna-tkr`)
