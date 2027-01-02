@@ -1,8 +1,9 @@
 // Plattform für M-Schiffe: schwerer Ring mit drei Krallen mitten im großen Dock, durch einen Gitterarm mit der Wand verbunden.
 // Gebaut in scripts/modelle/hangar/plattform.py. Eine Einheit sind 4,7 m; y nach oben, -z ist die Blickrichtung des Rundumbilds.
 // Richtungen in Grad ab -z nach rechts: Tor des Docks 25, Dockwand mit den Jägerbuchten 115.
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DirectionalLight, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, SpotLight, Vector3, type Material, type Object3D, type Texture } from 'three';
-import { ladeBild, ladeFormen, SRGBColorSpace } from './laden';
+import { Texture, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DirectionalLight, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, SpotLight, Vector3, type Material, type Object3D } from 'three';
+import { hole } from './dateien';
+import { ladeFormen, SRGBColorSpace } from './laden';
 import { rundblick } from './stoffe';
 import { Ort } from './ort';
 import { bild, form } from './schiff';
@@ -35,8 +36,8 @@ export class Plattform extends Ort {
   };
   private gast: Gast | null = null;
 
-  async lade(mit?: <T>(p: Promise<T>) => Promise<T>): Promise<this> {
-    await super.lade(mit); this.gast = new Gast(); this.szene.add(this.gast.gruppe); this.alles.push(this.gast); return this;
+  async lade(): Promise<this> {
+    await super.lade(); this.gast = new Gast(); this.szene.add(this.gast.gruppe); this.alles.push(this.gast); return this;
   }
   takt(uhr: number): void { this.gast?.takt(uhr); }
 
@@ -97,8 +98,8 @@ class Gast {
     this.heim.copy(this.blick(ort(1, 26, 0))); this.gruppe.visible = false; this.lade().catch((e) => console.warn('3D-Halle: Jäger', e));
   }
   private async lade(): Promise<void> {
-    const klein = async (n: string, farbe: boolean) => { const t = await ladeBild(bild(n), { drehen: false, schaerfe: 4, farbraum: farbe ? SRGBColorSpace : undefined }), b = await createImageBitmap(t.image as HTMLImageElement, { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' }); t.image = b; t.needsUpdate = true; return t; };
-    const [teile, farbe, licht] = await Promise.all([ladeFormen(form('mamba-form')), klein('mamba-farbe.jpg', true), klein('mamba-licht.jpg', true)]);
+    const klein = async (n: string) => { const t = new Texture(await createImageBitmap(await hole(bild(n)), { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' })); t.colorSpace = SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; return t; };
+    const [teile, farbe, licht] = await Promise.all([ladeFormen(form('mamba-form')), klein('mamba-farbe.jpg'), klein('mamba-licht.jpg')]);
     const lack = new MeshStandardMaterial({ map: farbe, emissiveMap: licht, emissive: new Color(1, 1, 1), emissiveIntensity: 2, metalness: 0.45, roughness: 0.55 }), glas = new MeshStandardMaterial({ color: new Color(0.04, 0.02, 0.01), roughness: 0.06 }), rumpf = new Group(); rumpf.rotation.x = -Math.PI / 2; rumpf.scale.setScalar(1 / G); rumpf.position.y = -2.9 / G;
     for (const t of teile) rumpf.add(new Mesh(t.form, t.name === 'glas' ? glas : lack)); const kugel = new SphereGeometry(0.2, 14, 10); for (const s of [-1, 1]) { const f = new Mesh(kugel, this.glut); f.position.set(s * 0.62, 0.5, 3.15); f.scale.set(1, 0.8, 1.6); this.feuer.push(f); }
     this.weg_.push(farbe, licht, lack, glas, kugel, ...teile.map((t) => t.form)); this.gruppe.add(rumpf, ...this.feuer); this.gruppe.visible = true;

@@ -47,7 +47,7 @@ export class Dock extends Ort {
   /** Sekunden, seit das Schiff fertig dasteht: In diesem Augenblick flammen die Strahler auf */
   private hell = 9; private da: string | null = null; private neu: Schiff | null = null;
 
-  get dateiZahl(): number { return 6; }
+  get urls(): string[] { return [form('dock'), form('dock-schiffe'), ...['dock-weit.webp', 'dock-platz.webp', 'dock-fern.webp', 'dock-himmel.webp'].map(bild)]; }
 
   // ---------- Kamera ----------
   private frei(p: Vector3, rand: number): boolean { return p.z > 45 + rand * 0.25 && Math.abs(p.x) < wand(p.z) - 70 - rand && p.y > DOCK.laenge[0] + 260 + rand && p.y < DOCK.laenge[1] - 40; }
@@ -68,9 +68,9 @@ export class Dock extends Ort {
   get kamera(): KameraOrt { return this.kameraFuer(this.rahmen.name); }
 
   // ---------- Aufbau ----------
-  async lade(mit: <T>(p: Promise<T>) => Promise<T> = (p) => p): Promise<this> {
-    const L = (n: string, o = {}) => mit(ladeBild(bild(n), { stufen: false, ...o }));
-    const [teile, leicht, weit, platz, schiffe, himmel] = await Promise.all([mit(ladeFormen(form('dock'))), mit(ladeFormen(form('dock-schiffe'))), L('dock-weit.webp'), L('dock-platz.webp'), L('dock-fern.webp'), L('dock-himmel.webp')]);
+  async lade(): Promise<this> {
+    const L = (n: string) => ladeBild(bild(n), { stufen: false });
+    const [teile, leicht, weit, platz, schiffe, himmel] = await Promise.all([ladeFormen(form('dock')), ladeFormen(form('dock-schiffe')), L('dock-weit.webp'), L('dock-platz.webp'), L('dock-fern.webp'), L('dock-himmel.webp')]);
     this.bilder = [weit, platz, schiffe, himmel]; const wurzel = new Group(); wurzel.rotation.x = -Math.PI / 2; wurzel.add(this.raum, this.teller[0]); this.szene.add(wurzel);
     const stoffe = new Map<string, Material>(), licht = dockleuchten(), ferne = dockschiff(schiffe); this.alles.push(licht, ferne);
     for (const t of teile) {

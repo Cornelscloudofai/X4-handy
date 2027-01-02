@@ -3,9 +3,9 @@
 // Aussicht und welches Leben dazukommen, sagt der jeweilige Ort. Längen sind überall gleich groß im Bild; auf der Plattform steht
 // eine Einheit für 4,7 m, so bleibt die Kameraführung dieselbe.
 import { BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, FogExp2, Group, Mesh, PMREMGenerator, Points, Scene, Vector3, type Color, type Material, type Object3D, type ShaderMaterial, type Texture, type WebGLRenderer } from 'three';
-import { ladeBild, ladeFormen, type Teil } from './laden';
+import { ladeBild, ladeFormen, lege, nimmWeg, type Teil } from './laden';
 import { gebacken, kegel, punkte, schachtwand, WERTE } from './stoffe';
-import { bild, form, pause, type Schiff } from './schiff';
+import { bild, form, type Schiff } from './schiff';
 import type { KameraOrt } from './kamera';
 
 export type OrtName = 'bucht' | 'plattform' | 'dock';
@@ -13,7 +13,6 @@ export const STOFFE = ['wand', 'boden', 'lack', 'fels', 'metall'] as const;
 /** Was sich alle Orte teilen: Kacheln (je Stoff Farbe und Relief) und Leuchtstoffe */
 export interface Vorrat { r: WebGLRenderer; kacheln: Texture[]; licht: Material; hitze: Material }
 type Stoffart = Parameters<typeof gebacken>[0];
-type Zaehler = <T>(p: Promise<T>) => Promise<T>;
 
 const ART: Record<string, [(typeof STOFFE)[number], Partial<Stoffart>]> = {
   wand: ['wand', { metall: 0.45 }], boden: ['boden', { metall: 0.35, boden: true, rau: 0.9 }], lack: ['lack', { metall: 0.2 }], fels: ['fels', { metall: 0, tiefe: 1.3 }], metall: ['metall', { metall: 0.6 }],
@@ -43,7 +42,8 @@ export abstract class Ort {
   private z = 7;
 
   constructor(protected v: Vorrat) {}
-  get dateiZahl(): number { return 3 + this.dateien.fern.length; }
+  /** alle Dateien, die der Ort braucht */
+  get urls(): string[] { const d = this.dateien; return [form(d.form), ...[`${d.licht}-gross.webp`, `${d.licht}-klein.webp`, ...d.fern].map(bild)]; }
 
   protected abstract lampen(schatten: boolean): Object3D[];
   /** Aussicht; kopie: dieselbe noch einmal für das Spiegelbild */
@@ -62,15 +62,15 @@ export abstract class Ort {
 
   /** Bilder auf die Grafikkarte legen, eines nach dem anderen, damit das Fenster dabei bedienbar bleibt */
   async wecke(nach: (anteil: number) => void = () => undefined): Promise<void> {
-    if (this.wach) return; this.wach = true; for (const [i, t] of this.bilder.entries()) { this.v.r.initTexture(t); await pause(); nach((i + 1) / this.bilder.length); }
+    if (this.wach) return; this.wach = true; let n = 0; await lege(this.v.r, this.bilder, () => this.wach, () => nach(++n / this.bilder.length)).catch((e) => { this.schlafe(); throw e; });
   }
   /** Speicher der Grafikkarte freigeben; die Dateien bleiben da, wecke() holt alles schnell zurück */
-  schlafe(): void { if (!this.wach) return; this.wach = false; for (const t of this.bilder) t.dispose(); for (const f of this.formen) f.dispose(); }
+  schlafe(): void { if (!this.wach) return; this.wach = false; for (const t of this.bilder) nimmWeg(t); for (const f of this.formen) f.dispose(); }
 
   /** Dateien holen und die Szene aufbauen; auf die Grafikkarte kommt noch nichts */
-  async lade(mit: Zaehler = (p) => p): Promise<this> {
-    const d = this.dateien, L = (n: string) => mit(ladeBild(bild(n), { stufen: false }));
-    const [teile, lg, lk, ...fern] = await Promise.all([mit(ladeFormen(form(d.form))), L(`${d.licht}-gross.webp`), L(`${d.licht}-klein.webp`), ...d.fern.map(L)]);
+  async lade(): Promise<this> {
+    const d = this.dateien, L = (n: string) => ladeBild(bild(n), { stufen: false });
+    const [teile, lg, lk, ...fern] = await Promise.all([ladeFormen(form(d.form)), L(`${d.licht}-gross.webp`), L(`${d.licht}-klein.webp`), ...d.fern.map(L)]);
     this.bilder = [lg, lk, ...fern]; const wurzel = new Group(), gegen = new Group(); this.baue(teile, { gross: lg, klein: lk }, wurzel, gegen);
     const { tiefe } = this.hub, rohr = new CylinderGeometry(SCHACHT_R, SCHACHT_R, tiefe + 1, 96, 1, true).rotateX(Math.PI / 2).translate(0, 0, -(tiefe + 1) / 2), wand = schachtwand(); wurzel.add(new Mesh(rohr, wand)); this.alles.push(rohr, wand);
     for (const [k, w] of [wurzel, gegen].entries()) { w.add(this.teller[k]); w.rotation.x = -Math.PI / 2; }

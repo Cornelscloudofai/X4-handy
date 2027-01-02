@@ -33,7 +33,7 @@ const S = {
   sectortabs: 'sectortabs-shot.mjs /tmp', incident: 'incident-shot.mjs /tmp', command: 'command-shot.mjs /tmp',
   guide: 'guide-shot.mjs /tmp', tow: 'tow-shot.mjs /tmp', gross: 'grossschiff-shot.mjs /tmp', jagd: 'jagd-shot.mjs /tmp', flugbuch: 'flugbuch-shot.mjs /tmp', stille: 'stille-shot.mjs /tmp', szene: 'szene-shot.mjs /tmp', clip: 'clip-audit.mjs', raptor: 'raptor-shot.mjs /tmp',
   hangar: 'hangar-size-shot.mjs /tmp',
-  hangar3d: 'hangar3d-shot.mjs /tmp', battleBg: 'battle-bg-shot.mjs /tmp', quer: 'quer-shot.mjs /tmp',
+  hangar3d: 'hangar3d-shot.mjs /tmp', hangarladen: 'hangar3d-laden-shot.mjs /tmp', battleBg: 'battle-bg-shot.mjs /tmp', quer: 'quer-shot.mjs /tmp',
   sound: 'sound-demo-shot.mjs /tmp', pack: 'artifact-pack-shot.mjs /tmp/x4-artifact-pack',
   mg390: 'minigame-shot.mjs /tmp 390', mg360: 'minigame-shot.mjs /tmp 360', filme: 'filme-shot.mjs /tmp', prolog: 'prolog-shot.mjs /tmp',
   flugplan: 'flugplan-shot.mjs /tmp/x4-flugplan', flugplanQuer: 'flugplan-shot.mjs /tmp/x4-flugplan 758 412 bord',
@@ -69,6 +69,7 @@ const RULES = [
   // Ausrüstung, Hangar, Mods, Loadouts
   [/^src\/minigames\/(loadout|mods)\.ts$|^src\/ui\/loadoutView\.ts$/, ['hangar', 'mg390']],
   [/^src\/hangar3d\/\w+\.ts$|^src\/ui\/hangar3d\.ts$/, ['hangar3d']],
+  [/^src\/hangar3d\/(dateien|laden|lager|ruhe|schiff|szene)\.ts$|^src\/ui\/hangar3d\.ts$/, ['hangarladen']],
   [/^src\/render\/shipArt\.ts$/, ['hangar', 'raptor']],
   // Speichern und Laden
   [/^src\/engine\/state\.ts$|^src\/ui\/(backup|saveGuard|undo|slots|slotView|saveFile)\.ts$/, ['oldsave', 'backup', 'save', 'slots']],

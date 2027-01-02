@@ -84,7 +84,7 @@ import type { Mission } from '../minigames/missions';
 import { setShipArt, shipArt, type FighterKind, type ShipArt } from '../render/shipArt';
 import { MODS, QUALITY, ackRefund, craft, fmtStat, remove as removeMod, type ModQuality, type ModSlot } from '../minigames/mods';
 import { hangarStats, layoutHangar, type LoMode, type LoView } from './loadoutView';
-import { halle3dDeckt } from './hangar3d';
+import { halle3dDeckt, halle3dVorab } from './hangar3d';
 import { layoutZentrale } from './zentrale';
 import { COMBAT_KINDS, nextLevel, setSimGear, simGear, type SimGame, type SimMission } from './simView';
 import { duelStart, fitWave, keepWave, wavePick, type DuelView, type WaveView } from './battleView';
@@ -826,6 +826,7 @@ function renderUI(): void {
   if (ui.modal?.type === 'zentrale') layoutZentrale(modal);
   if (ui.modal?.type === 'duelHangar') layoutHangar(modal, () => undefined);
   if (ui.modal?.type === 'loadout') layoutHangar(modal, (dir) => { const btn = modal.querySelector<HTMLElement>(`[data-act="lo-ship"][data-dir="${dir}"]`); btn?.click(); }, ui.reducedMotion);
+  if (modal.querySelector('[data-act="loadout-open"]')) halle3dVorab(loadout().ship); // der Hangar ist einen Tipp entfernt: 3D-Dateien schon holen
   if (needFit && ui.modal?.type === 'planDiagram') { needFit = false; requestAnimationFrame(fitEditor); }
   document.documentElement.style.setProperty('--bottom-stack', (ui.modal ? 96 : $('bottom').offsetHeight) + 'px');
   document.documentElement.classList.toggle('calm', ui.reducedMotion);

@@ -1316,12 +1316,16 @@ h3 .count { margin-right: auto; display: inline-grid; place-items: center; min-w
 .h3d-frei ~ .h3d-mess { opacity: 1; }
 .h3d-ruf { position: absolute; left: 0; right: 0; top: 35%; text-align: center; font: 500 12.5px Barlow, sans-serif; letter-spacing: 0.04em; color: #ffcf96; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 .h3d-wartet .h3d-ruf { opacity: 0.9; transition: opacity 0.5s 0.5s; }
+.h3d-laedt .h3d-ruf { visibility: hidden; }
 .hgr-3d:has(.h3d-lade) { background: radial-gradient(90% 46% at 50% 36%, #17110d, #07080a 78%); }
-.h3d-lade { position: absolute; left: 50%; top: 34%; width: 190px; margin-left: -95px; text-align: center; transition: opacity 0.6s; }
+.h3d-lade { position: absolute; left: 50%; top: 32%; width: 236px; margin-left: -118px; padding: 14px 16px 12px; text-align: center; border-radius: 14px; border: 1px solid rgba(255, 181, 71, 0.28); background: rgba(8, 9, 11, 0.8); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); animation: h3d-her 0.25s; transition: opacity 0.6s; pointer-events: none; }
+@keyframes h3d-her { from { opacity: 0; } }
 .h3d-lade.h3d-weg { opacity: 0; }
-.h3d-lade small { display: block; margin-bottom: 9px; font: 500 12px Barlow, sans-serif; letter-spacing: 0.04em; color: #d9b48a; }
-.h3d-lade b { display: block; height: 3px; border-radius: 2px; background: rgba(255, 181, 71, 0.16); overflow: hidden; }
-.h3d-lade i { display: block; height: 100%; background: var(--amber, #ffb547); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s; }
+.h3d-lade strong { display: block; font: 600 16px Barlow, sans-serif; letter-spacing: 0.03em; color: #ffe0b8; }
+.h3d-lade small { display: block; margin: 3px 0 11px; font: 500 13px/1.3 Barlow, sans-serif; color: #d9b48a; }
+.h3d-lade b { display: block; height: 6px; border-radius: 3px; background: rgba(255, 181, 71, 0.18); overflow: hidden; }
+.h3d-lade i { display: block; height: 100%; border-radius: 3px; background: var(--amber, #ffb547); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s linear; }
+.h3d-lade em { display: block; margin-top: 7px; font: 500 12px Barlow, sans-serif; font-style: normal; font-variant-numeric: tabular-nums; color: rgba(255, 224, 184, 0.75); }
 .hgr:has(.h3d-lade) :is(.hgr-ship, .hgr-scale, .hgr-lines) { opacity: 0; animation: none; }
 .modal.hgr::before, .hgr-top > *, .hgr-modes, .hgr-stats, .hgr-foot { transition: opacity 0.7s; }
 .hgr:has(.h3d-an) :is(.hgr-ship, .hgr-scale, .hgr-bgl) { opacity: 0; transition: opacity 0.9s; animation: none; }

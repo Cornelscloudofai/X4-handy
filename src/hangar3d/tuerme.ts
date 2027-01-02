@@ -3,9 +3,10 @@
 // Große Schiffe tragen bis zu 122 Türme, auch in der Bordwand und am Bauch: Aus der Ferne zeichnet jede Turmart alle ihre Türme
 // in einem Zug mit einer leichten Form, aus der Nähe tritt das volle Modell an ihre Stelle.
 import { Group, InstancedMesh, MathUtils, Matrix4, Mesh, type BufferGeometry, type Material, type Object3D, type Texture, Vector3, type WebGLRenderer } from 'three';
-import { ladeBild, ladeKoerper, SRGBColorSpace } from './laden';
-import { bild, form, pause } from './schiff';
+import { ladeKoerper, lege, nimmWeg, SRGBColorSpace, textur } from './laden';
+import { bild, form } from './schiff';
 import { schiffsstoff } from './stoffe';
+import { pause } from './ruhe';
 import type { Stelle } from './kamera';
 
 interface Vorlage { teile: { name: string; mesh: Mesh }[]; /** leichte Formen für die Ferne */ fern: { name: string; form: BufferGeometry }[] | null; stoff: Material; radius: number; achse: number[]; gelenke: Record<string, number[]>; hoch: number; bilder: Texture[]; weg(): void }
@@ -17,25 +18,34 @@ export const TURM_3D: ReadonlySet<string> = new Set(['puls', 'strahl', 'plasma',
 const FERN: ReadonlySet<string> = new Set(['puls', 'strahl', 'plasma', 'boson', 'neutron', 'tau', 'flak', 'hetzer']);
 /** Näher als so viele Halbmesser: volles Modell */
 const NAHE = 42;
+/** So lange (ms) bleiben unbenutzte Türme noch auf der Grafikkarte: Meist trägt das nächste Schiff dieselben */
+const RUHEZEIT = 8000;
+
+const BILDER = ['farbe', 'normal', 'orm', 'licht'] as const, turmbild = (n: string, w: string): string => bild(`turm-${n}-${w}.jpg`) ?? bild(`turm-${n}-${w}.webp`);
+/** alle Dateien einer Turmart */
+export const turmdateien = (art: string): string[] => { const n = MODELL[art] ?? art; return [form(`turm-${n}-form`), ...(FERN.has(art) ? [form(`turm-${n}-fern-form`)] : []), ...BILDER.map((w) => turmbild(n, w))]; };
 
 /** Modelle bleiben geladen; auf der Grafikkarte liegen nur die, die gerade auf einem Schiff stehen */
 export class Turmlager {
-  private da = new Map<string, Promise<Vorlage>>(); private genutzt = new Map<string, number>();
+  private da = new Map<string, Promise<Vorlage>>(); private genutzt = new Map<string, number>(); private liegt = new Map<string, Promise<unknown>>();
   constructor(private r: WebGLRenderer, private fein: Texture) {}
 
   private async lade(art: string): Promise<Vorlage> {
-    const n = MODELL[art] ?? art, S = (w: string, farbe: boolean) => ladeBild(bild(`turm-${n}-${w}.jpg`) ?? bild(`turm-${n}-${w}.webp`), { drehen: false, schaerfe: 8, farbraum: farbe ? SRGBColorSpace : undefined });
-    const [{ teile, kopf }, farbe, normal, orm, licht, fern] = await Promise.all([ladeKoerper(form(`turm-${n}-form`)), S('farbe', true), S('normal', false), S('orm', false), S('licht', true), FERN.has(art) ? ladeKoerper(form(`turm-${n}-fern-form`)) : null]), m = schiffsstoff(farbe, normal, orm, licht, this.fein, 2.4, false); let hoch = 1;
+    const n = MODELL[art] ?? art, [{ teile, kopf }, fern] = await Promise.all([ladeKoerper(form(`turm-${n}-form`)), FERN.has(art) ? ladeKoerper(form(`turm-${n}-fern-form`)) : null]);
+    const [farbe, normal, orm, licht] = BILDER.map((w) => textur(turmbild(n, w), { drehen: false, schaerfe: 8, farbraum: w === 'farbe' || w === 'licht' ? SRGBColorSpace : undefined, zwei: w === 'normal' })), m = schiffsstoff(farbe, normal, orm, licht, this.fein, 2.4, false); let hoch = 1;
     for (const t of teile) { t.form.computeBoundingBox(); hoch = Math.max(hoch, t.form.boundingBox!.max.z); }
     return { teile: teile.map((t) => { const q = new Mesh(t.form, m); q.castShadow = q.receiveShadow = true; return { name: t.name, mesh: q }; }), fern: fern?.teile ?? null, stoff: m, radius: kopf.radius!, achse: kopf.achse!, gelenke: kopf.gelenke!, hoch: hoch + 1.4, bilder: [farbe, normal, orm, licht], weg: () => { m.dispose(); for (const b of [farbe, normal, orm, licht]) b.dispose(); for (const t of [...teile, ...(fern?.teile ?? [])]) t.form.dispose(); } };
   }
-  /** Dateien schon einmal holen, noch nichts auf die Grafikkarte legen */
+  /** Modell auspacken und zusammensetzen, noch nichts auf die Grafikkarte legen */
   vorab(art: string): Promise<Vorlage> { let p = this.da.get(art); if (!p) { p = this.lade(art); this.da.set(art, p); p.catch(() => this.da.delete(art)); } return p; }
+  /** Modell samt Bildern auf der Grafikkarte; wer es bekommt, meldet es mit nimm() an */
   async hole(art: string): Promise<Vorlage> {
-    const v = await this.vorab(art); if (!this.genutzt.get(art)) for (const b of v.bilder) { this.r.initTexture(b); await pause(); } return v;
+    this.nimm(art); // schon beim Laden vorgemerkt, damit es nicht gleichzeitig jemand freigibt
+    try { const v = await this.vorab(art); let p = this.liegt.get(art); if (!p) { p = lege(this.r, v.bilder); this.liegt.set(art, p); p.catch(() => this.frei(art, v)); } await p; return v; } finally { setTimeout(() => void this.gib(art), 0); }
   }
   nimm(art: string): void { this.genutzt.set(art, (this.genutzt.get(art) ?? 0) + 1); }
-  async gib(art: string): Promise<void> { const n = (this.genutzt.get(art) ?? 1) - 1; this.genutzt.set(art, n); if (!n) { const v = await this.da.get(art); if (!this.genutzt.get(art)) for (const b of v?.bilder ?? []) b.dispose(); } }
+  async gib(art: string): Promise<void> { const n = (this.genutzt.get(art) ?? 1) - 1; this.genutzt.set(art, n); if (n) return; const v = await this.da.get(art); await pause(RUHEZEIT); if (v && !this.genutzt.get(art)) this.frei(art, v); }
+  private frei(art: string, v: Vorlage): void { this.liegt.delete(art); for (const b of v.bilder) nimmWeg(b); }
   weg(): void { for (const p of this.da.values()) p.then((v) => v.weg()).catch(() => undefined); this.da.clear(); }
 }
 

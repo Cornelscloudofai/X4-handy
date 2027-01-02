@@ -80,6 +80,8 @@ export class Kamera {
 
   private flug: { t: number; dauer: number; a: Vector3; b: Vector3; c: Vector3; d: Vector3; von: Vector3; nach: Vector3; mitte: number; welt(p: Vector3): void; halb: (() => void) | null; da: () => void } | null = null;
   get fliegt(): boolean { return !!this.flug; }
+  /** Tempo des laufenden Flugs: schneller, wenn der Spieler inzwischen woandershin will */
+  eile = 1;
   /**
    * Flug durchs Dock zu einem anderen Liegeplatz. Alle Punkte in Dockmaßen: bahn mit Start und Ziel der Kamera und zwei Stützpunkten,
    * von und nach sind die Blickpunkte; welt() rechnet nach dem gerade geltenden Maßstab um. halb: auf halbem Weg, da: angekommen
@@ -165,10 +167,10 @@ export class Kamera {
     this.weg = frei; k.position.copy(r).multiplyScalar(frei).add(schau); k.position.y += 0.6 * Math.min(1, frei / 30); this.o.grenze(k.position); schau.y += Math.max(0, i.naehe - 1) * 7; let mitte = i.mitte;
     const f = this.flug;
     if (f) { // von Liegeplatz zu Liegeplatz, gerechnet in Dockmaßen: So bleibt das Bild gleich, wenn unterwegs der Maßstab wechselt
-      f.t = Math.min(f.t + dt, f.dauer); const t = f.t / f.dauer; if (t >= 0.5 && f.halb) { const h = f.halb; f.halb = null; h(); } // erst umschalten, dann umrechnen
+      f.t = Math.min(f.t + dt * this.eile, f.dauer); const t = f.t / f.dauer; if (t >= 0.5 && f.halb) { const h = f.halb; f.halb = null; h(); } // erst umschalten, dann umrechnen
       const u = sanft(t) * 0.45 + t * t * t * (t * (t * 6 - 15) + 10) * 0.55, v = 1 - u, zu = sanft(klemm((t - 0.72) / 0.28, 0, 1)), ort = new Vector3().addScaledVector(f.a, v * v * v).addScaledVector(f.b, 3 * v * v * u).addScaledVector(f.c, 3 * v * u * u).addScaledVector(f.d, u * u * u), blick = f.von.clone().lerp(f.nach, sanft(klemm(t * 1.25 - 0.08, 0, 1)));
       f.welt(ort); f.welt(blick); k.position.lerpVectors(ort, k.position, zu); schau.lerpVectors(blick, schau, zu); mitte = MathUtils.lerp(0.5, MathUtils.lerp(f.mitte, mitte, sanft(t)), Math.abs(2 * t - 1) ** 1.5); weit = MathUtils.lerp(66, weit, Math.abs(2 * t - 1)); this.weg = 0;
-      if (t >= 1) { this.flug = null; f.da(); }
+      if (t >= 1) { this.flug = null; this.eile = 1; f.da(); }
     }
     const q = this.reise;
     if (q) {

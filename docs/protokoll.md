@@ -171,6 +171,9 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
 0bw. **Kleine bewegte Dinge einmal aus der Nähe ansehen.** Die Jägerstaffel war im Gesamtbild „da“, aber nur als Lichtpunkte: Der Shader kannte die Lage der einzelnen Jäger nicht. Erst die Kamera direkt daneben zeigte es.
 0bx. **Eine Führung hört erst auf, wenn die Aufgabe erledigt ist, nicht am letzten Knopf davor.** Steckt der schwierige Teil in einem Fenster (lange Liste, Suche), muss dort weitergeredet werden: Schritt mit `fenster: '…'` in `fuehrung.ts`. Automatisches Hinscrollen wiederholen, bis das Ziel wirklich zu sehen war; eine neue Trefferliste bricht die Bewegung ab.
 0by. **„Zeit abgelaufen“ ist kein Beweis für einen langsamen Rechner.** Erst den Abschnitt allein laufen lassen und mit dem alten Stand vergleichen (`git worktree`, `DIST=…`); dahinter steckte ein verdecktes Gespräch. Prüfskripte sollen sagen, welcher Knopf nicht antippbar war.
+0bz. **Was der Spieler wieder sehen will, nicht wegwerfen.** Dateien gepackt und Formen ausgepackt im Speicher behalten, fertige Dinge nach „zuletzt gesehen“ auf der Grafikkarte lassen (`hangar3d/lager.ts`). Bilder nie am Stück hochladen: entpacken mit `createImageBitmap`, dann in Streifen mit `copyTextureToTexture` (`laden.ts`, `lege`). Rechnen nur in Zeitstücken (`ruhe.ts`).
+0ca. **Ein Ladefehler ist kein Grund, eine Ansicht für immer abzuschalten.** Aussetzer wiederholen, nach `webglcontextlost` neu aufbauen (Android nimmt Seiten im Hintergrund die Grafikkarte weg), und solange gewartet wird, das auch sagen. Eine Variable `fehler = true` ohne Rückweg ist fast immer falsch.
+0cb. **Ladepausen messen, ohne dass gezeichnet wird.** Der Testbrowser braucht für ein 3D-Bild eine halbe Sekunde, darin verschwindet jeder Hänger. Mit abgeschalteten `draw…`-Aufrufen bleiben nur die Pausen des Ladens übrig (`MESSEN=1 node scripts/hangar3d-laden-shot.mjs`).
 
 1. **Bildrate auf dem Gerät messen, nicht im Testbrowser vermuten.** Der Testbrowser hat keine Grafikkarte und zeigt
    andere Engpässe. Bei Ruckeln zuerst eine Messanzeige auf dem Gerät des Nutzers, dann ändern. (Hive, Dezember 2026:
@@ -189,6 +192,23 @@ Bildfarbe deshalb mit der Grundfarbe ihres Lacks. Dazu: sehr viele gleiche Teile
    Glut und Lichtbilder.
 
 ---
+
+## 2027-01-02 – 3D-Hangar: Laden im Hintergrund, Ladebalken beim Wechsel, kein Umspringen auf 2D
+**Was:** Beim Schiffswechsel steht sofort „Bitte warten – Asp wird bereitgestellt“ mit Balken und Prozent, solange wirklich etwas lädt. Während man sich das erste Schiff ansieht, kommen die übrigen Schiffe,
+Orte und Türme im Hintergrund dazu, die Nachbarn in der Schiffsleiste zuerst. Zurück zum vorigen Schiff geht ohne neues Laden. Die Ansicht bleibt dreidimensional, auch wenn die Verbindung aussetzt oder das Telefon der Seite die Grafikkarte wegnimmt.
+**Warum:** Rückmeldung des Nutzers: „Manchmal stockt es, manchmal passiert nichts, wenn ich das Schiff wechsle. Manchmal kommt der Ladebalken, manchmal kommt keiner. Manchmal wechselt es zum 2D-Hangar.“
+**Ursachen:** (1) Ein einziger Ladefehler oder ein Verlust der Grafikkarte setzte `fehler = true` bis zum Neuladen der Seite. (2) Ein überholter Wunsch wurde erst ganz fertig geladen und dann verworfen; so lange geschah nichts.
+(3) Den Balken gab es nur beim allerersten Aufbau. (4) Jeder Wechsel warf das alte Schiff samt Formen und Bildern weg, und 20 s nach dem Schließen die ganze Halle. (5) Formen umrechnen, Rumpfhülle füllen und Bilder mit 4096 Punkten hochladen lief am Stück.
+(6) Beim Ortswechsel wurde der alte Ort noch gezeichnet, während seine Bilder schon freigegeben waren: Three.js lud sie dabei unbemerkt wieder hoch.
+**Weg:** `dateien.ts` (jede Datei einmal, gepackt im Speicher, Wiederholung bei Aussetzern, Wunsch des Spielers unterbricht stilles Laden), `ruhe.ts` (Zeitstücke: im Hintergrund höchstens ein Viertel der Bildzeit und gar nicht beim Drehen und Zoomen),
+`laden.ts` (Entpacken nebenher, Hochladen in Streifen), `schiff.ts` (Rohling bleibt im Speicher, Schiff wird daraus nur zusammengesetzt), `lager.ts` (auf der Grafikkarte höchstens 620 MB Schiffe: drei Jäger oder der Raptor, der allein schon so viel brauchte),
+`szene.ts` (`wechsle` gilt sofort, `bisAnders`, `vorladen`, `ladung`), `ui/hangar3d.ts` (Ladekasten, `bruch` baut nach Verlust neu auf; 2D nur ohne WebGL 2 oder nach fünf Fehlschlägen kurz hintereinander, dann für eine Minute).
+Die Normalen der kleinen Schiffe und Türme liegen jetzt auch mit zwei Kanälen auf der Grafikkarte (je Schiff 45 MB weniger, kein sichtbarer Unterschied).
+**Eigene Ideen dabei:** Schon auf der Simulator-Seite werden die Dateien für den Hangar geholt. Die Halle bleibt nach dem Schließen drei Minuten stehen, aber nur, bis ein Kampf beginnt. Liegt das Spiel im Hintergrund, bleibt nur das sichtbare Schiff auf der Grafikkarte.
+Während geladen wird, zählt die Bildzeit nicht für die automatische Auflösung, sonst würde das Bild nach dem Laden dauerhaft unschärfer.
+**Gemessen** (Testbrowser ohne Zeichnen, 250 ms Verzögerung je Datei): erster Wechsel 3,2 → 2,5 s, längster Stillstand 398 → 74 ms; zurück 2,5 → 1,85 s (reine Fahrt der Scheibe), Stillstand 203 → 0 ms.
+**Geprüft:** `tests/hangar3d-laden.test.ts` (neu), `tests/dock.test.ts`, `hangar3d-laden-shot.mjs` (neu: langsames Netz, Umentscheiden, Vorladen, verlorene Grafikkarte, abgerissene Verbindung, Bilder ohne `fetch`), `hangar3d-shot.mjs` alle vier Teile, Bildvergleich alt/neu.
+**Offen:** Auf dem Telefon des Nutzers ansehen, ob das Vorladen die Bildrate spürbar drückt (Messanzeige unter dem Auge).
 
 ## 2027-01-02 – Führung geht in der Modulauswahl weiter (sortieren und suchen)
 **Was:** Beim Bau der ersten eigenen Halle (Veredelte Metalle) reden Nim und Sae jetzt auch in der Liste „Modul einplanen“ weiter. Nacheinander: Die Liste steht nach dem Alphabet →
