@@ -2,6 +2,7 @@
 
 python karten.py licht <ordner> <ziel> gross|klein|teller    Lichtkarte: Wurzel aus (Helligkeit / 8), damit dunkle Stellen fein bleiben
 python karten.py kacheln <kacheln> <ziel>                     je Stoff Farbe und „relief“ (Normale x, y und Rauheit)
+python karten.py himmel <himmel.exr> <ziel>                   Himmel vor der Ausfahrt: Wurzel aus (Helligkeit / 6)
 python karten.py blick <blick.exr> <ziel>                     Ausblick aus dem Tor: Wurzel aus (Helligkeit / 6)
 python karten.py rund <platz.exr> <aus.exr>                   Rundumbild des Docks als Umgebungslicht für Blender (licht.himmel)
 python karten.py platz <ordner> <ziel> <klein.exr>             Dock rund um die Plattform: platz-120, platz0, platz120 (je 126 Grad breit) zu drei Bildern, dazu das ganze Rund klein
@@ -53,6 +54,10 @@ elif ART == 'platz':
     for i, n in enumerate(('links', 'mitte', 'rechts')): webp(f'{ZIEL}/dock-{n}.webp', kode(w[:, i * b // 3:(i + 1) * b // 3]), 92)
     u, o = np.degrees(k[2:4]); B = 2048; f, k = teil(sys.argv[4]); q = schein(f, ((.004, .3), (.012, .16))); hoch = 90 - (np.arange(B // 2) + .5) / (B // 2) * 180; ku, ko = np.degrees(k[2:4]); x, y = np.meshgrid((np.arange(B) + .5) / B * q.shape[1] - .5, np.clip((ko - hoch) / (ko - ku), 0, 1) * q.shape[0] - .5)
     rund = cv2.remap(cv2.GaussianBlur(q, (0, 0), 1.0), x.astype(np.float32), y.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); fein = cv2.resize(w, (B, round((o - u) / 180 * B / 2)), interpolation=cv2.INTER_AREA); z0 = round((90 - o) / 180 * B / 2); rund[z0:z0 + len(fein)] = fein; oben = hoch > ko - 4; rund[oben] = cv2.GaussianBlur(rund, (0, 0), 24)[oben]; webp(f'{ZIEL}/dock-rund.webp', kode(rund), 92)
+elif ART == 'himmel':
+    import OpenEXR
+    from dunst import schein
+    f = OpenEXR.File(EIN).channels()['RGBA'].pixels[..., :3].astype(np.float32); print('Himmel', f.shape, np.percentile(f, (50, 90, 99, 99.9)), f.max()); webp(f'{ZIEL}/dock-himmel.webp', (np.sqrt(np.clip(schein(f, ((.002, .3), (.008, .14))) / 6, 0, 1))[..., ::-1] * 255 + .5).astype(np.uint8), 94)
 elif ART == 'rund':
     import OpenEXR
     from entwickeln import lies, strahlen

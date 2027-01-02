@@ -43,6 +43,9 @@ class Bau:
     def kasten(self, stoff, mitte, gr, fase=0.06, R=None, **kw):
         """Quader mit gebrochenen Kanten."""
         h = np.asarray(gr, float) / 2; c = min(fase, h.min() * 0.45)
+        if fase <= 0:  # schlichter Quader für alles Ferne: ein Viertel der Dreiecke
+            v = np.array([(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) * h; v = v if R is None else v @ np.asarray(R).T
+            self.netz(stoff, v + np.asarray(mitte, float), [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]], **kw); return
         if self.ECKEN is None: Bau.ECKEN, Bau.SEITEN = self._quader()
         v = self.ECKEN[0] * h - self.ECKEN[1] * c
         if R is not None: v = v @ np.asarray(R).T
