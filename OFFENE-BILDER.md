@@ -1,6 +1,6 @@
 # OFFENE BILDER – diese Bilder müssen noch erstellt werden
 
-**Stand: 26 offen, 92 fertig.** Alles unter „Offene Bildaufträge“ hat noch kein Bild.
+**Stand: 16 offen, 102 fertig.** Alles unter „Offene Bildaufträge“ hat noch kein Bild.
 
 > Diese Datei wird von `node scripts/bild-auftraege.mjs` geschrieben. Neue Aufträge kommen in `bild-auftraege/liste.mjs`,
 > das Aussehen der Hauptfiguren steht in `bild-auftraege/figuren/<name>/profil.md`.
@@ -53,7 +53,7 @@ Split-Kleidung soll die kämpferische Kultur durch robuste, kantige und abgenutz
 | 4 | Kommandanten der Hegemonie („Stille Fahrt“) | 0 | 12 |
 | 5 | Waffen | 4 | 0 |
 | 6 | Szenenbilder | 12 | 3 |
-| 7 | Nebenrollen | 10 | 18 |
+| 7 | Nebenrollen | 0 | 28 |
 
 ---
 
@@ -211,100 +211,6 @@ Eine Flotte der Hegemonie kommt in geordneten Reihen aus einem riesigen, kalt le
 Ein Enterkommando aus fünf Split-Kriegern stürmt durch einen aufgeschweißten Rand in ein feindliches Schiff. Haarlose Schädel mit Knochenkämmen, ockergelbe Haut, dunkelrote Westen über zerkratzten grauen Panzern, Gewehre im Anschlag. Vorn hält eine Kriegerin einen schweren Schild, Funken und Rauch, rote Alarmlampen im Gang der Hegemonie, an der Wand anthrazitfarbene Platten mit dunkelroten Streifen. Niemand ist verletzt zu sehen, kein Blut. Filmische Szene, realistisch gemalt, starkes Gegenlicht aus der Öffnung, kein Text, Querformat 3:2 (1536 × 1024).
 ```
 
-## Stufe 7: Nebenrollen
-
-Sie erscheinen seltener. Diese Bilder haben Zeit.
-
-### OFFEN: Hurl Zhin, rückt im „Schweren Gefecht“ nach (Maschine)
-
-- **Dateiname:** `hurl-zhin.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Maschinist, um die vierzig, riesig, angesengte Ohrspitzen, sanfter Blick. Fleckiger dunkelroter Arbeitskittel mit Werkzeugriemen. Hintergrund unscharf: Maschinenraum mit Rohren und Dampf. Orangerotes Glühen von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Mavi Rhak, rückt im „Schweren Gefecht“ nach (Maschine)
-
-- **Dateiname:** `mavi-rhak.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Maschinistin, um die sechzig, winzig und zäh, Atemschutz unter dem Kinn, strenger Blick. Fleckiger dunkelroter Arbeitskittel mit Werkzeugriemen. Hintergrund unscharf: Maschinenraum mit Rohren und Dampf. Orangerotes Glühen von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Liska Zhin, rückt im „Schweren Gefecht“ nach (Steuer)
-
-- **Dateiname:** `liska-zhin.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Steuerfrau, um die dreißig, scharf geschnittenes Gesicht, ein blauer Strich vom Auge zum Ohr, kühler Blick. Gurtzeug über dunkelgrauer Fliegerjacke mit rotem Kragen. Hintergrund unscharf: dunkle Brücke mit Sternen im Fenster. Kühles blaues Instrumentenlicht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Arrek Rhy, rückt im „Schweren Gefecht“ nach (Steuer)
-
-- **Dateiname:** `arrek-rhy.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Steuermann, um die fünfzig, gepflegt, silberne Kappe auf einer Ohrspitze, gelassener Blick. Gurtzeug über dunkelgrauer Fliegerjacke mit rotem Kragen. Hintergrund unscharf: dunkle Brücke mit Sternen im Fenster. Kühles blaues Instrumentenlicht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Toma Rhak, rückt im „Schweren Gefecht“ nach (Steuer)
-
-- **Dateiname:** `toma-rhak.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Steuermann, Mitte dreißig, breite Nase, eine Glücksmünze an der Schnur, schiefes Lächeln. Gurtzeug über dunkelgrauer Fliegerjacke mit rotem Kragen. Hintergrund unscharf: dunkle Brücke mit Sternen im Fenster. Kühles blaues Instrumentenlicht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Benno Tkr, rückt im „Schweren Gefecht“ nach (Steuer)
-
-- **Dateiname:** `benno-tkr.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Steuermann, Ende fünfzig, tiefe Augenringe, abgewetzte Knochenkämme, müder, treuer Blick. Gurtzeug über dunkelgrauer Fliegerjacke mit rotem Kragen. Hintergrund unscharf: dunkle Brücke mit Sternen im Fenster. Kühles blaues Instrumentenlicht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Perrin Zhin, rückt im „Schweren Gefecht“ nach (Funk)
-
-- **Dateiname:** `perrin-zhin.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Funker, Mitte zwanzig, schlaksig, zwei Kopfhörer übereinander, konzentriert verzogener Mund. Graue Jacke mit roten Nähten. Hintergrund unscharf: Funkraum mit Wellenanzeigen. Türkisfarbenes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Sulka Tkr, rückt im „Schweren Gefecht“ nach (Funk)
-
-- **Dateiname:** `sulka-tkr.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Funkerin, um die fünfzig, kräftige Stimme, roter Schal, eine Augenbraue hochgezogen. Graue Jacke mit roten Nähten. Hintergrund unscharf: Funkraum mit Wellenanzeigen. Türkisfarbenes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Olva Rhy, rückt im „Schweren Gefecht“ nach (Funk)
-
-- **Dateiname:** `olva-rhy.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Funkerin, Ende dreißig, goldgelbes Halstuch, feines Lächeln, ein Notizzettel klemmt am Kopfhörer. Graue Jacke mit roten Nähten. Hintergrund unscharf: Funkraum mit Wellenanzeigen. Türkisfarbenes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Fenn Zhin, rückt im „Schweren Gefecht“ nach (Funk)
-
-- **Dateiname:** `fenn-zhin.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Funker, um die sechzig, beinahe taub auf einem Ohr, ein altes Hörrohr aus Messing um den Hals, gutmütiger Blick. Graue Jacke mit roten Nähten. Hintergrund unscharf: Funkraum mit Wellenanzeigen. Türkisfarbenes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
 ---
 
 # Fertig
@@ -401,3 +307,13 @@ Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdis
 - Dalvo Zhin, rückt im „Schweren Gefecht“ nach (Geschütze) (`dalvo-zhin`)
 - Dorro Rhy, rückt im „Schweren Gefecht“ nach (Maschine) (`dorro-rhy`)
 - Senna Tkr, rückt im „Schweren Gefecht“ nach (Maschine) (`senna-tkr`)
+- Hurl Zhin, rückt im „Schweren Gefecht“ nach (Maschine) (`hurl-zhin`)
+- Mavi Rhak, rückt im „Schweren Gefecht“ nach (Maschine) (`mavi-rhak`)
+- Liska Zhin, rückt im „Schweren Gefecht“ nach (Steuer) (`liska-zhin`)
+- Arrek Rhy, rückt im „Schweren Gefecht“ nach (Steuer) (`arrek-rhy`)
+- Toma Rhak, rückt im „Schweren Gefecht“ nach (Steuer) (`toma-rhak`)
+- Benno Tkr, rückt im „Schweren Gefecht“ nach (Steuer) (`benno-tkr`)
+- Perrin Zhin, rückt im „Schweren Gefecht“ nach (Funk) (`perrin-zhin`)
+- Sulka Tkr, rückt im „Schweren Gefecht“ nach (Funk) (`sulka-tkr`)
+- Olva Rhy, rückt im „Schweren Gefecht“ nach (Funk) (`olva-rhy`)
+- Fenn Zhin, rückt im „Schweren Gefecht“ nach (Funk) (`fenn-zhin`)
