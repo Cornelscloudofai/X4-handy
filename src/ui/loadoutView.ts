@@ -3,6 +3,7 @@
 // bleibt darüber sichtbar); jede Karte zeigt die Änderung zum Eingebauten, Antippen baut sofort ein. Die Werteleiste
 // zeigt die Änderung seit dem letzten Einbau. Zwei Modi: Ausrüstung (Waffen, Raketen, Schild, Türme) und Werkstatt
 // (vier Mod-Sockel). Navigation: höchstens eine Ebene (Hangar → Schublade); Zurück schließt immer zuerst die Schublade.
+import { amBauch, GROSS, type GrossId } from '../data/turmplaetze';
 import {
   LTURRET_IDS, LTURRETS, RELOAD, MISSILE_DMG, MISSILE_IDS, MISSILES, SHIELD_IDS, SHIELDS, SHIP_IDS, SHIPS, SPECIALS, TURRET_IDS, TURRETS, WEAPON_IDS, WEAPONS,
   WING_IDS, X4_LENGTH, groupDefault, isNative, nativeK, flakX4Dmg, loadout, rocketCap, siloCap, sustainedDps, turretDps, turretOf, weaponGun, wingCount, wingGearOf, wingOptions, wingRoom, type Loadout, type ShipId, type X4Gun,
@@ -122,11 +123,24 @@ function turretSum(lo: Loadout): number {
   return d.turrets.reduce((sum, _, i) => { const t = turretOf(lo, d, i); return sum + turretDps(t.def) * nativeK(d, t.id); }, 0);
 }
 
+/** Große Schiffe: Lage der Bauteile aus dem 3D-Modell, damit jeder Punkt auf dem Turm oder dem Rumpf sitzt (der Rahmen ist quadratisch, auch beim schmalen Raptor) */
+function grosseAnker(id: GrossId): Record<string, [number, number]> {
+  const G = GROSS[id], n = G.umriss.length, schwer = Math.max(...G.plaetze.map((p) => p[2]));
+  const ort = (u: number, v: number): [number, number] => [0.5 + u, 0.5 + v], rand = (v: number) => G.umriss[Math.min(n - 1, Math.floor((v + 0.5) * n))];
+  const oben = G.plaetze.filter((p) => !amBauch(p[3]) && p[0] < 0), turm = (gross: boolean) => { const p = oben.find((q) => (q[2] === schwer) === gross) ?? G.plaetze[0]; return ort(p[0], p[1]); };
+  const rohr = [...G.rohre].sort((a, b) => a[0] - b[0])[0] ?? [0, -0.4], kern = (v: number) => ort(0, v), seite = (k: number, v: number) => ort(rand(v) * k, v);
+  return {
+    weapon: ort(rohr[0], rohr[1] + 0.03), missile: seite(0.4, 0), turret: turm(false), lturret: turm(true), shield: seite(-0.55, 0.1), wing: seite(0.7, 0.2), engine: ort(0, G.duesen[0][1] - 0.02), chassis: seite(0.5, 0.05),
+    'mod-weapon': kern(-0.2), 'mod-engine': ort(0, G.duesen[0][1] - 0.04), 'mod-shield': seite(-0.55, 0.1), 'mod-chassis': seite(0.55, 0.1), 'mod-turret': turm(false), 'mod-missile': seite(0.5, -0.05), 'mod-hangar': seite(0.7, 0.2), 'mod-targeting': kern(-0.36),
+  };
+}
+
 /** Lage der Bauteile im Schiffsbild (Anteile des Bildes, Bug oben) */
 function anchors(id: ShipId): Record<string, [number, number]> {
   const d = SHIPS[id], s = d.size;
   const gx = d.guns.length ? Math.min(...d.guns.map(Math.abs)) : 0;
   const t = d.turrets[0] ?? [0, 0];
+  if (d.modell) return grosseAnker(d.modell);
   return {
     weapon: [0.5 - Math.min(0.2, (gx / s) * 0.87), 0.5 - (d.gunFwd ?? 0.3) * 0.87],
     missile: [0.5 + Math.min(0.2, ((d.launcherPos?.[d.launcherPos.length - 1] ?? 0) / s) * 0.87), 0.5],
