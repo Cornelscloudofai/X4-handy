@@ -19,6 +19,9 @@ PLATZ = {
 }
 
 
+SPUR = []  # Strahlerbänke und Griffstellen in Schiffsmaßen: daraus entstehen im Spiel Lichtkegel und Schweißfunken
+
+
 class Rumpf:
     """Schiff laden und abtasten: oben(x, y), unten(x, y), seite(s, y, z) geben die Rumpffläche in Metern zurück"""
 
@@ -69,14 +72,14 @@ def kralle(b, weg, breit, tief, quer, innen, licht=1.0, schuppen=7, n=44, bank=(
         for v in (1, -1): b.rohr('licht', [k[i] + quer * v * (w[i] + breit * .115) + q[i] * .25 * h[i] for i in range(a + 1, z)], breit * .022, 5, ton=np.array(AMBER) * 15 * licht)
     for u0, m in bank:  # Strahler auf der Innenseite, auf das Schiff gerichtet
         i = int(u0 * (n - 1)); R = np.stack([quer, -q[i], np.cross(quer, -q[i])], 1); c = k[i] + q[i] * h[i] * 1.28; g = 1.7 * w[i] / m
-        b.kasten('metall', c, (2 * w[i], h[i] * .30, g * 1.25), breit * .03, R, ton=.5)
+        b.kasten('metall', c, (2 * w[i], h[i] * .30, g * 1.25), breit * .03, R, ton=.5); SPUR.append(('strahler', c, q[i], w[i]))
         for j in range(m): lampe(b, c + R @ np.array([(j - (m - 1) / 2) * g * 1.1, -h[i] * .17, 0]), (g * .8, breit * .02, g * .8), WARM, 120 * licht, R)
     return k, q
 
 
 def finger(b, p, n, r, quer):
     """Greifkissen mit drei kurzen Krallen an der Stelle p; n zeigt vom Rumpf weg"""
-    n = np.asarray(n, float); n /= np.linalg.norm(n); u = np.cross(n, quer); u /= np.linalg.norm(u); R = np.stack([np.cross(u, n), u, n], 1)
+    n = np.asarray(n, float); n /= np.linalg.norm(n); SPUR.append(('griff', np.array(p, float), n, r)); u = np.cross(n, quer); u /= np.linalg.norm(u); R = np.stack([np.cross(u, n), u, n], 1)
     b.saeule('metall', p + n * r * .18, (r * .62, r * .9), r * .8, 14, R=R, ton=.6, fase=r * .05, skala=2); b.saeule('stoff', p - n * r * .03, r * .78, r * .22, 16, R=R, ton=.2, fase=r * .03)
     for k in range(3):
         A = R @ dreh(z=k * 120 + 30); b.rohr('lack', [p + A @ np.array(q) * r for q in ((.5, 0, .9), (1.15, 0, .55), (1.25, 0, .02))], [r * .24, r * .19, r * .05], 6, glatt=False, skala=2)

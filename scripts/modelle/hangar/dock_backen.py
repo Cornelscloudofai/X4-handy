@@ -2,6 +2,7 @@
 
 python dock_backen.py <kacheln> <aus> form                                dock.bin, dock-schiffe.bin, szene.blend (2 Minuten)
 python dock_backen.py <kacheln> <aus> licht weit|platz|schiffe <größe> <proben>   Lichtkarte karte-<gruppe>.npy
+python dock_backen.py <kacheln> <datei.ts> daten                          Lagen, Maßstäbe, Strahler für src/hangar3d/dockdaten.ts
 python dock_backen.py <kacheln> <aus> himmel <breite> <proben>            Himmel vor der Ausfahrt (Rundumbild, 160 x 115 Grad)
 HIMMEL=<himmel.exr> wie bei dock.py. Danach karten.py licht … weit|platz|schiffe und karten.py himmel.
 
@@ -127,6 +128,11 @@ if WAS == 'form':
     l = leicht(); gast = {'dragon-g': 'klapperschlange', 'mamba-g': 'waran'}; abwickeln(l, .00035, lambda o: ort.get(gast.get(o['leicht'], o['leicht'].split('-')[0]), (dock.welt((0, 0, 0)), 1 / 40)))
     licht_an(); bpy.ops.wm.save_as_mainfile(filepath=f'{AUS}/szene.blend', compress=True)
     packen([(f"{o['stoff']}:{GRUPPE(o)}:{o['teil']}", form(o)) for o in alle if len(o.data.polygons)], f'{AUS}/dock.bin'); packen([(o['leicht'], form(o, True)) for o in l], f'{AUS}/dock-schiffe.bin')
+elif WAS == 'daten':
+    import json
+    bpy.ops.wm.read_factory_settings(use_empty=True); dock.formen_(); r = lambda a, k=1: np.round(np.asarray(a, float), k).tolist(); z = np.arange(0, 2801, 100); s = np.array(licht.SONNE) @ R0; s /= np.linalg.norm(s)
+    d = dict(plaetze={n: dict(ort=r(p['ort']), g=p['g'], lampen=[[r(o, 2), r(w, 2), r(f, 2), e, k] for o, w, f, e, k in dock.STRAHLER[n]], strahler=[[*r(p_), *r(d_, 3), *r([w])] for a, p_, d_, w in dock.SPUREN[n] if a == 'strahler'], griffe=[[*r(p_), *r(d_, 3), *r([w])] for a, p_, d_, w in dock.SPUREN[n] if a == 'griff']) for n, p in liegeplatz.PLATZ.items()}, ring=r(dock.PLATZ[0]), sonne=r(s, 4), laenge=[r(dock.HINTEN), r(dock.ENDE * dock.G)], wand=[round(dock.wand_x(h)) for h in z], himmel=[-80, 80, -50, 65])
+    open(AUS, 'w').write('// Von scripts/modelle/hangar/dock_backen.py geschrieben, nicht von Hand ändern. Alles in Metern: x quer, y zur Ausfahrt, z hoch.\n// plaetze: Mitte des Schiffs, Meter je Längeneinheit, Lampen (Ort und Ziel ab Schiffsmitte in Längeneinheiten, Farbe, W/m², halber Winkel),\n// strahler und griffe: Ort, Richtung, Halbmesser; wand: Abstand der Dockwand von der Mitte je 100 m Höhe; himmel: Ausschnitt in Grad\nexport type Dockplatz = { ort: number[]; g: number; lampen: [number[], number[], number[], number, number][]; strahler: number[][]; griffe: number[][] };\nexport const DOCK: { plaetze: Record<string, Dockplatz>; ring: number[]; sonne: number[]; laenge: number[]; wand: number[]; himmel: number[] } = ' + json.dumps(d, separators=(', ', ': ')) + ';\n')
 elif WAS == 'licht':
     G, B, PR = sys.argv[4], int(sys.argv[5]), int(sys.argv[6]); bpy.ops.wm.open_mainfile(filepath=f'{AUS}/szene.blend'); s = bpy.context.scene; schiffe = G == 'schiffe'
     im = bpy.data.images.new('karte', B, B, alpha=False, float_buffer=True); im.colorspace_settings.name = 'Non-Color'; q = [o for o in bpy.data.objects if o.type == 'MESH' and (o.get('leicht') if schiffe else 'stoff' in o and o['stoff'] not in ('licht', 'dahinter') and GRUPPE(o) == G)]

@@ -6,7 +6,7 @@
 import { amBauch, GROSS, type GrossId } from '../data/turmplaetze';
 import {
   LTURRET_IDS, LTURRETS, RELOAD, MISSILE_DMG, MISSILE_IDS, MISSILES, SHIELD_IDS, SHIELDS, SHIP_IDS, SHIPS, SPECIALS, TURRET_IDS, TURRETS, WEAPON_IDS, WEAPONS,
-  WING_IDS, X4_LENGTH, groupDefault, isNative, nativeK, flakX4Dmg, loadout, rocketCap, siloCap, sustainedDps, turretDps, turretOf, weaponGun, wingCount, wingGearOf, wingOptions, wingRoom, type Loadout, type ShipId, type X4Gun,
+  WING_IDS, X4_LENGTH, groupDefault, isNative, nativeK, flakX4Dmg, loadout, rocketCap, siloCap, sustainedDps, turretDps, turretOf, weaponGun, wingCount, wingGearOf, wingOptions, wingRoom, type Loadout, type ShipDef, type ShipId, type X4Gun,
   LO_TAGS, LOADOUT_SLOTS, LTURRET_ROLE, MISSILE_ROLE, ROLES, TURRET_ROLE, WEAPON_ROLE, loadoutChanged, savedLoadouts, type Role,
 } from '../minigames/loadout';
 import { MODS, MOD_IDS, QUALITY, SLOT_INFO, fmtRange, fmtStat, modRange, modState, modStats, refundOf, shipMods, shipSlots, type ModSlot, type ModStat } from '../minigames/mods';
@@ -133,6 +133,12 @@ function grosseAnker(id: GrossId): Record<string, [number, number]> {
     weapon: ort(rohr[0], rohr[1] + 0.03), missile: seite(0.4, 0), turret: turm(false), lturret: turm(true), shield: seite(-0.55, 0.1), wing: seite(0.7, 0.2), engine: ort(0, G.duesen[0][1] - 0.02), chassis: seite(0.5, 0.05),
     'mod-weapon': kern(-0.2), 'mod-engine': ort(0, G.duesen[0][1] - 0.04), 'mod-shield': seite(-0.55, 0.1), 'mod-chassis': seite(0.55, 0.1), 'mod-turret': turm(false), 'mod-missile': seite(0.5, -0.05), 'mod-hangar': seite(0.7, 0.2), 'mod-targeting': kern(-0.36),
   };
+}
+
+/** Turmart je Turmplatz für die 3D-Halle, bei den großen Schiffen in der Reihenfolge des 3D-Modells samt Bordwandtürmen; schwere Türme als l-… */
+function turmarten(lo: Loadout, d: ShipDef): string[] {
+  const art = (i: number) => { const t = turretOf(lo, d, i); return t.L ? `l-${t.id}` : t.id; }; if (!d.modell) return d.turrets.map((_, i) => art(i));
+  let k = 0; return GROSS[d.modell].plaetze.map((p) => (d.lMounts && Math.abs(p[3]) === 90 ? `l-${lo.lturret}` : art(k++)));
 }
 
 /** Lage der Bauteile im Schiffsbild (Anteile des Bildes, Bug oben) */
@@ -400,7 +406,7 @@ export function loadoutView(m: LoModal): string {
   const ref = len >= 100 ? `<span class="hgr-ref ${X4_LENGTH.mamba / len < 0.08 ? 'tiny' : ''}">${pic('mamba') ? `<img src="${pic('mamba')}" alt="" style="height:max(3px, calc(var(--hull) * ${(X4_LENGTH.mamba / len).toFixed(4)}))">` : ''}<small>Mamba · ${fmtLen(X4_LENGTH.mamba)}</small></span>` : '';
   const scale = `<div class="hgr-scale" aria-label="Länge ${fmtLen(len)}"><b>${fmtLen(len)}</b><i class="hgr-ruler"></i>${ref}</div>`;
 
-  return `<div class="modal full hgr ${open ? 'open' : ''} hgr-${mode} bay-${bay} ship-${lo.ship} ${cam ? 'cam' : ''}" role="dialog" aria-modal="true" aria-label="Hangar" data-view="${view}" data-schiff="${lo.ship}" data-tuerme="${ship.turrets.map((_, i) => turretOf(lo, ship, i).id).join()}" data-teil="${open ? anc[curKey]?.join(',') ?? '' : ''}" style="${camVars(lo.ship)};--f:${f.toFixed(4)}">
+  return `<div class="modal full hgr ${open ? 'open' : ''} hgr-${mode} bay-${bay} ship-${lo.ship} ${cam ? 'cam' : ''}" role="dialog" aria-modal="true" aria-label="Hangar" data-view="${view}" data-schiff="${lo.ship}" data-tuerme="${turmarten(lo, ship).join()}" data-teil="${open ? anc[curKey]?.join(',') ?? '' : ''}" style="${camVars(lo.ship)};--f:${f.toFixed(4)}">
     ${old}<div class="hgr-bgl" data-key="bg-${lo.ship}"></div>${halle3dHtml(lo.ship)}
     <div class="hgr-top">
       <button class="hgr-back" ${act(open ? 'lo-view' : 'mg-back', open ? { view: 'home' } : {})} aria-label="Zurück">${icon('back', 20)}</button>

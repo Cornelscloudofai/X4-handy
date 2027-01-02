@@ -1,4 +1,4 @@
-// Ein Ort, an dem Schiffe stehen: die Jägerbucht (S-Schiffe) oder die Plattform im großen Dock (M-Schiffe).
+// Ein Ort, an dem Schiffe stehen: die Jägerbucht (S-Schiffe), die Plattform im großen Dock (M-Schiffe) oder das Dock selbst (L und XL, dock.ts).
 // Gemeinsam sind Drehscheibe, Spiegelbild im Boden, eingerechnetes Licht und das Rundumbild für Spiegelungen. Welche Formen, Lampen,
 // Aussicht und welches Leben dazukommen, sagt der jeweilige Ort. Längen sind überall gleich groß im Bild; auf der Plattform steht
 // eine Einheit für 4,7 m, so bleibt die Kameraführung dieselbe.
@@ -8,7 +8,7 @@ import { gebacken, kegel, punkte, schachtwand, WERTE } from './stoffe';
 import { bild, form, pause, type Schiff } from './schiff';
 import type { KameraOrt } from './kamera';
 
-export type OrtName = 'bucht' | 'plattform';
+export type OrtName = 'bucht' | 'plattform' | 'dock';
 export const STOFFE = ['wand', 'boden', 'lack', 'fels', 'metall'] as const;
 /** Was sich alle Orte teilen: Kacheln (je Stoff Farbe und Relief) und Leuchtstoffe */
 export interface Vorrat { r: WebGLRenderer; kacheln: Texture[]; licht: Material; hitze: Material }
@@ -39,7 +39,7 @@ export abstract class Ort {
   /** Teilchen, deren Größe vom Bildwinkel abhängt */
   readonly px: ShaderMaterial[] = [];
   protected alles: { dispose(): void }[] = [];
-  private bilder: Texture[] = []; private formen: BufferGeometry[] = []; private umgebung: Object3D[] = []; private wach = false;
+  protected bilder: Texture[] = []; protected formen: BufferGeometry[] = []; private umgebung: Object3D[] = []; private wach = false;
   private z = 7;
 
   constructor(protected v: Vorrat) {}
@@ -52,10 +52,12 @@ export abstract class Ort {
   /** bewegliche Teile der gebackenen Formen (Kran, Lüfter) */
   protected beweglich(_teil: string, _q: Mesh, _spiegel: boolean): void { /* nichts */ }
   takt(_uhr: number, _dt: number): void { /* nichts */ }
+  /** je Bild nach der Kamera: ihr Ort und ihr Abstand vom Blickpunkt */
+  begleite(_kamera: Object3D, _weg: number): void { /* nichts */ }
 
   stoff(art: string, karte: Texture): Material {
     if (art === 'licht') return this.v.licht; if (art === 'glut') return this.v.hitze;
-    const [k, o] = ART[art], i = STOFFE.indexOf(k) * 2, m = gebacken({ farbe: this.v.kacheln[i], relief: this.v.kacheln[i + 1], karte, metall: 0.5, offen: this.offen, ...o }); if (art === 'stoff') m.side = DoubleSide; return m;
+    const [k, o] = ART[art], i = STOFFE.indexOf(k) * 2, m = gebacken({ farbe: this.v.kacheln[i], relief: this.v.kacheln[i + 1], karte, metall: 0.5, offen: this.offen, ...o, ...(this.name === 'dock' ? { dock: true, boden: false } : {}) }); if (art === 'stoff') m.side = DoubleSide; return m;
   }
 
   /** Bilder auf die Grafikkarte legen, eines nach dem anderen, damit das Fenster dabei bedienbar bleibt */
@@ -90,12 +92,16 @@ export abstract class Ort {
     }
   }
 
+  /** Platz für dieses Schiff herrichten, bevor es da ist (Dock: Liegeplatz wählen) */
+  richte(_schiff: string): void { /* nichts */ }
+  /** das aufgestellte Schiff ist fertig und darf zu sehen sein */
+  zeig(): void { /* nichts */ }
   /** Schiff samt Scheibe aufstellen */
   stelle(s: Schiff): void { this.teller[0].add(s.echt); this.teller[1].add(s.gespiegelt); }
 
   /** Rundumbild des Orts für Spiegelungen: einmal aufnehmen, Lampen mit voller Kraft, ohne das Schiff selbst */
-  umgib(s: Schiff): void {
-    if (this.szene.environment) return; const pm = new PMREMGenerator(this.v.r), env = new Scene(), spiegel = WERTE.spiegel.value; this.szene.updateMatrixWorld(true); s.schale.visible = false;
+  umgib(s: Schiff | null): void {
+    if (this.szene.environment || !s) return; const pm = new PMREMGenerator(this.v.r), env = new Scene(), spiegel = WERTE.spiegel.value; this.szene.updateMatrixWorld(true); s.schale.visible = false;
     WERTE.leucht.value = 1; WERTE.spiegelnd.value = 0; WERTE.spiegel.value = null; env.add(...this.umgebung); env.environment = pm.fromScene(new Scene()).texture; const um = pm.fromScene(env, 0.006, 0.5, 1200, { size: 256, position: new Vector3(0, 9, 0) });
     this.szene.add(...this.umgebung); s.schale.visible = true; WERTE.leucht.value = 0.3; WERTE.spiegelnd.value = 1; WERTE.spiegel.value = spiegel;
     this.szene.environment = this.spiegelSzene.environment = um.texture; this.alles.push(um, pm); this.szene.updateMatrixWorld(true); this.spiegelSzene.updateMatrixWorld(true);
@@ -103,20 +109,20 @@ export abstract class Ort {
 
   // ---------- Bausteine für das Leben am Ort ----------
   protected zufall(): number { this.z = (this.z * 16807) % 2147483647; return this.z / 2147483647; }
-  protected wolke(art: Parameters<typeof punkte>[0], n: number, ort: () => number[], ziel?: () => number[]): void {
+  protected wolke(art: Parameters<typeof punkte>[0], n: number, ort: () => number[], ziel?: () => number[], gr = 1, wohin: Object3D = this.szene): void {
     const w = () => this.zufall(), g = new BufferGeometry(), p: number[] = [], f: number[] = [], e: number[] = []; for (let i = 0; i < n; i++) { p.push(...ort()); f.push(w(), w(), w(), w()); e.push(...(ziel ? ziel() : [0, 0, 0])); }
     g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('zufall', new BufferAttribute(new Float32Array(f), 4)); g.setAttribute('ziel', new BufferAttribute(new Float32Array(e), 3));
-    const m = punkte(art), q = new Points(g, m); q.frustumCulled = false; this.px.push(m); this.alles.push(g, m); this.szene.add(q);
+    const m = punkte(art, gr), q = new Points(g, m); q.frustumCulled = false; this.px.push(m); this.alles.push(g, m); wohin.add(q);
   }
   /** Lichtkegel: stelle(Winkel, 0 an der Lampe bis 1 am Ende) gibt Ort und Richtung nach außen */
-  protected lichtkegel(liste: ((winkel: number, v: number) => [Vector3, Vector3])[]): void {
+  protected lichtkegel(liste: ((winkel: number, v: number) => [Vector3, Vector3])[], wohin: Object3D = this.szene): void {
     const P: number[] = [], N: number[] = [], U: number[] = [], k = 24;
     for (const e of liste) for (let i = 0; i < k; i++) {
       const a = (i / k) * Math.PI * 2, b = ((i + 1) / k) * Math.PI * 2;
       for (const [t, v] of [[a, 0], [b, 0], [b, 1], [a, 0], [b, 1], [a, 1]]) { const [p, n] = e(t, v); P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); U.push(0, 1 - v); }
     }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(N), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(U), 2));
-    const m = kegel(), q = new Mesh(g, m); q.frustumCulled = false; this.alles.push(g, m); this.szene.add(q);
+    const m = kegel(), q = new Mesh(g, m); q.frustumCulled = false; this.alles.push(g, m); wohin.add(q);
   }
 
   weg(): void { for (const a of this.alles) a.dispose(); }

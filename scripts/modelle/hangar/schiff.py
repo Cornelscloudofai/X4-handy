@@ -42,7 +42,7 @@ else:
 aus = []
 for name, p in teile:
     N = dreh(p['normale']); N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); q = dict(lage=mass(dreh(p['lage']) * f - c), normale=(np.round(N * 32767).astype(np.int16), {}), ecken=(p['ecken'], {}))
-    if p['uv'] is not None and not ('-fern' in NAME): q['uv'] = mass(p['uv'])
+    if p['uv'] is not None: q['uv'] = mass(p['uv'])
     aus.append((name, q)); print(name, {k: v[0].shape for k, v in q.items()})
 packen(aus, f'{ZIEL}/{NAME}-form.bin', mehr)
 if '-fern' not in NAME:

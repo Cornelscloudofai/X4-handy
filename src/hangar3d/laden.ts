@@ -1,6 +1,6 @@
 // Formen und Bilder der 3D-Halle laden. Das Ablageformat schreibt scripts/modelle/hangar/packen.py:
 // gzip( Länge, JSON-Kopf, Felder ) – je Feld byteweise umsortiert, ganze Zahlen als Unterschied zum Vorgänger.
-import { BufferAttribute, BufferGeometry, NoColorSpace, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Texture, type ColorSpace } from 'three';
+import { BufferAttribute, BufferGeometry, NoColorSpace, LinearFilter, RGFormat, LinearMipmapLinearFilter, RepeatWrapping, SRGBColorSpace, Texture, type ColorSpace } from 'three';
 
 interface Feld { art: string; zahl: number; breit: number; ort: number; lang: number; min?: number[]; spanne?: number[] }
 interface Kopf { teile: { name: string; felder: Record<string, Feld> }[]; sockel?: number[][]; radius?: number; achse?: number[]; gelenke?: Record<string, number[]> }
@@ -45,13 +45,14 @@ export async function ladeKoerper(url: string): Promise<{ teile: Teil[]; kopf: O
 export const ladeFormen = async (url: string): Promise<Teil[]> => (await ladeKoerper(url)).teile;
 
 /** Bild als Textur; wird vor dem ersten Zeichnen fertig entpackt, damit nichts ruckelt */
-export async function ladeBild(url: string, o: { farbraum?: ColorSpace; kachel?: boolean; stufen?: boolean; drehen?: boolean; schaerfe?: number } = {}): Promise<Texture> {
+export async function ladeBild(url: string, o: { farbraum?: ColorSpace; kachel?: boolean; stufen?: boolean; drehen?: boolean; schaerfe?: number; /** nur Rot und Grün ablegen (Normalen): halber Speicher */ zwei?: boolean } = {}): Promise<Texture> {
   const hole = async () => { const i = new Image(); i.decoding = 'async'; i.crossOrigin = 'anonymous'; i.src = url; await i.decode(); return i; };
   const img = await hole().catch(hole); // ein Aussetzer der Verbindung soll nicht gleich die ganze Halle kosten
   const t = new Texture(img);
   t.colorSpace = o.farbraum ?? NoColorSpace; t.flipY = o.drehen ?? true; t.anisotropy = o.schaerfe ?? 1;
   if (o.kachel) t.wrapS = t.wrapT = RepeatWrapping;
   if (o.stufen === false) { t.generateMipmaps = false; t.minFilter = LinearFilter; } else t.minFilter = LinearMipmapLinearFilter;
+  if (o.zwei) t.format = RGFormat;
   t.needsUpdate = true;
   return t;
 }

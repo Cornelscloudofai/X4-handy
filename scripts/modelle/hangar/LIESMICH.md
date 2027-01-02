@@ -15,8 +15,8 @@ Jäger ein Punkt. Statt vier beziehungsloser Hallen gibt es **einen Ort in vier 
 | L | Krallenarme im Dock | Plattformen und Jägerbuchten, winzig |
 | XL | Mitte des Docks, von Krallen gehalten | alles andere, dazu die Ausfahrt ins All |
 
-Gebaut und im Spiel sind die Jägerbucht (S) und die Plattform (M, Dragon und Cobra). Das Dock gibt es als Modell (`dock.py`), zurzeit für den Ausblick aus dem Tor und für das
-Rundumbild der Plattform. Wechselt man im Hangar zwischen S- und M-Schiff, fliegt die Kamera aus dem Tor der Bucht hinaus zur Plattform und umgekehrt.
+Alle vier Stufen sind gebaut und im Spiel. Jägerbucht und Plattform zeigen das Dock als gerechnetes Bild; für Waran, Klapperschlange und Raptor ist das Dock
+selbst der Ort (`src/hangar3d/dock.ts`), als echte Form mit eingerechnetem Licht. Die Kamera fliegt aus der Bucht zur Plattform oder ins Dock und dort von Liegeplatz zu Liegeplatz.
 Erkennungszeichen auf jeder Stufe: dieselbe Krallenform, warme Lichtkerben, kaltes Licht am Tor.
 
 ## Ablauf
@@ -34,6 +34,27 @@ python karten.py licht <aus> src/assets/hangar3d gross                # entrausc
 python dock.py <kacheln> blick.exr blick 5120 16                      # Ausblick (gut 15 Minuten), dann: karten.py blick blick.exr <ziel>
 python schiff.py <name> <länge> <höhe> src/assets/hangar3d            # neues Schiff für die Drehscheibe
 ```
+
+### Großes Dock für L- und XL-Schiffe (`dock.py`, `liegeplatz.py`, `dock_backen.py`)
+
+Gebaut in echten Metern: x quer, y zur Ausfahrt, z hoch. `liegeplatz.PLATZ` sagt, wo jedes Schiff liegt und wie viele Meter eine Längeneinheit im Spiel sind
+(Waran 12,5, Klapperschlange 28,3, Raptor 99,7): Im Spiel ist jedes Schiff 32 Einheiten lang und steht im Ursprung, **verkleinert wird der Raum darum herum**.
+
+```sh
+python dock.py <kacheln> <aus.exr> waran+klapperschlange+raptor 480 24     # Vorschau, auch mit WINKEL= HOEHE= ABSTAND= ZIEL= FOV=
+python dock_backen.py <kacheln> <aus> form                                  # dock.bin, dock-schiffe.bin, szene.blend
+python dock_backen.py <kacheln> <aus> licht schiffe 4096 24                 # dann platz 4096 20 und weit 4096 16 (je rund 15 Minuten, nie zwei zugleich: Speicher)
+python dock_backen.py <kacheln> <aus> himmel 4096 24                        # Himmel vor der Ausfahrt
+python karten.py licht <aus> <ziel> schiffe|platz|weit                      # entrauschen; im Spiel dock-fern, dock-platz, dock-weit
+python karten.py himmel <aus>/himmel.exr <ziel>                             # dock-himmel.webp
+python dock_backen.py <kacheln> ../../../src/hangar3d/dockdaten.ts daten    # Lagen, Lampen, Strahler, Griffe für das Spiel
+python schiff.py waran|klapperschlange|raptor 32 mitte <ziel>               # Schiff mit Turmsockeln samt Kippwinkel (Bordwand, Bauch)
+python schiff.py turm-l-<art> 0 0 <ziel>, python schiff.py turm-<art>-fern 0 0 <ziel>   # schwere Türme; leichte Formen für die Ferne (werkzeug/fern.py)
+```
+
+- **Liegende Schiffe** sind leichte Fassungen mit fertig gerechnetem Licht (`dock-schiffe.bin`, eine gemeinsame Bildtafel). Nur das gewählte Schiff wird in voller Güte
+  geladen, sobald die Kamera angekommen ist; beim Austausch flammen die Strahler auf.
+- **Neuer Liegeplatz:** Eintrag in `PLATZ`, Halterung in `liegeplatz.py`, Strahler in `dock.STRAHLER`, Ansicht in `dock.ts` (`SICHT`); dann form, licht und daten neu.
 
 ### Plattform für M-Schiffe (`plattform.py`)
 

@@ -288,6 +288,7 @@ def strahler():
         for o, z, f, e, w in liste: a, c = q['ort'] + np.array(o) * q['g'], q['ort'] + np.array(z) * q['g']; licht.lampe('strahler-' + n, 'SPOT', e * 4 * math.pi * float(((a - c) ** 2).sum()), f, welt(a), welt(c), spot_size=math.radians(2 * w), spot_blend=.6, shadow_soft_size=q['g'] * .5)
 
 
+SPUREN = {}  # Strahler und Griffstellen je Liegeplatz in Dockmaßen
 GAESTE = {}  # Platz für Vergleichsschiffe an den Liegeplätzen: Name des Schiffs -> Ort im Dock
 
 
@@ -296,11 +297,11 @@ def formen_(ring=True):
     a = waende(); b = Bau(); kleinkram(b, 110); boden(b); rueckwand(b); zungen(b, M); rumpf, teile = {}, {}
     if ring: ring_platz(b)
     for n, q in liegeplatz.PLATZ.items():
-        r = rumpf[n] = liegeplatz.Rumpf(n); c = Bau(); o = q['ort']
+        r = rumpf[n] = liegeplatz.Rumpf(n); c = Bau(); o = q['ort']; liegeplatz.SPUR.clear()
         g = liegeplatz.raptor(c, r, -o[2], -wand_x(o[2]) - o[0]) if n == 'raptor' else getattr(liegeplatz, n)(c, r, wand_x(o[2]) - o[0])
         for art, (x, y, z, w) in g.items(): GAESTE[art] = (o + [x, y, z], w)
         for p in c.t.values(): p['v'] = [np.asarray(v) + o for v in p['v']]
-        teile[n] = c
+        teile[n] = c; SPUREN[n] = [(a, p + o, d, w) for a, p, d, w in liegeplatz.SPUR]
     return dict(weit=zusammen(a, b), **teile), rumpf
 
 

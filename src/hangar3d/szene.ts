@@ -1,15 +1,17 @@
-// 3D-Halle der Split: zeigt das gewählte Schiff an seinem Ort – S-Jäger in der Jägerbucht, M-Schiffe auf der Plattform im großen Dock.
+// 3D-Halle der Split: zeigt das gewählte Schiff an seinem Ort – S-Jäger in der Jägerbucht, M-Schiffe auf der Plattform im großen Dock,
+// Waran, Klapperschlange und Raptor an ihren Liegeplätzen im Dock.
 // Gebaut in scripts/modelle/hangar (Blender), Licht eingerechnet; hier laufen Kamera, Spiegelung, Schiffswechsel und der Flug
 // zwischen den Orten. y nach oben.
 import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MathUtils, NoToneMapping, Raycaster, Vector2, Vector3, VSMShadowMap, WebGLRenderer, WebGLRenderTarget } from 'three';
 import { ladeBild, SRGBColorSpace } from './laden';
-import { glut, leuchten, WERTE } from './stoffe';
-import { bild, ladeSchiff, ortFuer, pause, SCHIFF_DATEIEN, type Schiff } from './schiff';
+import { DOCKWERTE, glut, leuchten, WERTE } from './stoffe';
+import { bild, dockname, ladeGross, ladeSchiff, ortFuer, pause, schiffsDateien, type Schiff } from './schiff';
 import { Kamera, sanft, type Blick } from './kamera';
 import { Nachbild } from './nachbild';
 import { STOFFE, tuch, type Ort, type OrtName, type Vorrat } from './ort';
 import { Bucht } from './bucht';
 import { Plattform } from './plattform';
+import { Dock, flugbahn, RAHMEN } from './dock';
 import { TURM_3D, Turmlager } from './tuerme';
 
 export type { Blick } from './kamera';
@@ -41,7 +43,7 @@ export class Halle {
   /** Länge des Schiffs im alten Schiffsbild (Anteil der Bildhöhe), für die Lage der Bauteile */
   anteil = 0.953;
   private strahl = new Raycaster();
-  private uhr = 0; private letzt = 0; private lauf = 0;
+  private uhr = 0; private letzt = 0; private lauf = 0; private bilder = 0;
   /** Bildpunkte je CSS-Punkt; __halle3dAufl senkt sie nur in Browserprüfungen, wo der Prozessor zeichnet */
   private dpr = (globalThis as { __halle3dAufl?: number }).__halle3dAufl ?? gemerkt ?? Math.min(3, window.devicePixelRatio || 1); private probe: number[] = []; private stufe: { ms: number; dpr: number } | null = null; private fest = false;
   private ankerMerk = new Map<string, Vector3>();
@@ -55,34 +57,34 @@ export class Halle {
   }
 
   private async machOrt(name: OrtName, mit: <T>(p: Promise<T>) => Promise<T> = (p) => p): Promise<Ort> {
-    let p = this.orte.get(name); if (!p) { const o = name === 'plattform' ? new Plattform(this.vorrat) : new Bucht(this.vorrat); p = o.lade(mit); this.orte.set(name, p); p.catch(() => this.orte.delete(name)); } return p;
+    let p = this.orte.get(name); if (!p) { const o = name === 'dock' ? new Dock(this.vorrat) : name === 'plattform' ? new Plattform(this.vorrat) : new Bucht(this.vorrat); p = o.lade(mit); this.orte.set(name, p); p.catch(() => this.orte.delete(name)); } return p;
   }
   /** Schiff mit Scheibe laden; was auf die Grafikkarte geht, wartet auf platz */
   private async bau(ort: Ort | OrtName, name: string, platz?: Promise<void>, mit?: <T>(p: Promise<T>) => Promise<T>): Promise<Schiff> {
-    if (ortFuer(name) === 'plattform') for (const t of new Set(this.ruestung)) if (TURM_3D.has(t)) void this.lager.vorab(t); // Türme zugleich mit dem Schiff holen
+    if (ortFuer(name) !== 'bucht') for (const t of new Set(this.ruestung)) if (TURM_3D.has(t)) void this.lager.vorab(t); // Türme zugleich mit dem Schiff holen
     const o = typeof ort === 'string' ? await this.machOrt(ort) : ort;
-    const s = await ladeSchiff(name, this.r, this.vorrat.kacheln[5], (teil, karte, f) => { const a = teil.split(':')[0]; if (a === 'stoff') tuch(f, 0.05, 0.05, 0.05); return o.stoff(a, karte); }, mit, platz, this.lager);
+    const s = o.name === 'dock' ? await ladeGross(name, this.r, this.vorrat.kacheln[5], mit ?? ((p) => p), platz ?? Promise.resolve(), this.lager) : await ladeSchiff(name, this.r, this.vorrat.kacheln[5], (teil, karte, f) => { const a = teil.split(':')[0]; if (a === 'stoff') tuch(f, 0.05, 0.05, 0.05); return o.stoff(a, karte); }, mit, platz, this.lager);
     if (s.tuerme) { s.tuerme.beimEinbau = () => this.beimHub?.('turm'); await s.tuerme.setze(this.ruestung, true); } return s;
   }
 
   /** anteil: Fortschritt von 0 bis 1 */
   async lade(schiff: string, anteil: (a: number) => void = () => undefined): Promise<void> {
-    const wo = ortFuer(schiff); let da = 0; const zahl = 10 + (wo === 'bucht' ? 4 : 7) + SCHIFF_DATEIEN, mit = <T>(p: Promise<T>) => p.then((w) => { anteil(0.7 * (++da / zahl)); return w; });
+    const wo = ortFuer(schiff); let da = 0; const zahl = 10 + { bucht: 4, plattform: 7, dock: 6 }[wo] + schiffsDateien(schiff), mit = <T>(p: Promise<T>) => p.then((w) => { anteil(0.7 * (++da / zahl)); return w; });
     const scharf = Math.min(8, this.r.capabilities.getMaxAnisotropy()), K = (n: string, farbe: boolean) => mit(ladeBild(bild(n), { kachel: true, schaerfe: scharf, farbraum: farbe ? SRGBColorSpace : undefined }));
     const v: Vorrat = { r: this.r, kacheln: [], licht: leuchten(), hitze: glut() }; this.vorrat = v; this.alles.push(v.licht, v.hitze);
     // Der Ort braucht die Kacheln schon beim Aufbau: erst alle Dateien anstoßen, dann zusammensetzen
     const kacheln = Promise.all(STOFFE.flatMap((n) => [K(`${n}-farbe.webp`, true), K(`${n}-relief.webp`, false)])); kacheln.catch(() => undefined); v.kacheln = await kacheln; this.alles.push(...v.kacheln); this.lager = new Turmlager(this.r, v.kacheln[5]);
     let frei!: () => void; const platz = new Promise<void>((f) => { frei = f; }), ortDa = this.machOrt(wo, mit), schiffDa = this.bau(wo, schiff, platz, mit); schiffDa.catch(() => undefined);
-    this.ort = await ortDa; this.kam = new Kamera(this.ort.kamera); this.kam.triff = (x, y) => this.triff(x, y); this.kam.groesse(this.messung.b || 1, this.messung.h || 1);
+    this.ort = await ortDa; this.ort.richte(schiff); this.kam = new Kamera(this.ort.kamera); this.kam.triff = (x, y) => this.triff(x, y); this.kam.groesse(this.messung.b || 1, this.messung.h || 1);
     for (const [i, t] of v.kacheln.entries()) { this.r.initTexture(t); await pause(); anteil(0.7 + (0.05 * (i + 1)) / v.kacheln.length); } await this.ort.wecke((a) => anteil(0.75 + 0.05 * a)); frei();
     const s = this.schiff = await schiffDa; this.wunsch = schiff; this.ort.stelle(s); this.passe(s); this.ort.umgib(s);
     // alles einmal zeichnen: Programme und Bilder sind dann fertig auf der Grafikkarte
-    anteil(0.94); await this.uebersetze(); anteil(1);
+    anteil(0.94); await this.uebersetze(); this.ort.zeig(); anteil(1);
   }
-  private async uebersetze(): Promise<void> { const o = this.ort; await Promise.all([this.r.compileAsync(o.szene, this.kam.k), this.r.compileAsync(o.spiegelSzene, this.kam.k)]); }
+  private async uebersetze(): Promise<void> { const o = this.ort; await Promise.all([this.r.compileAsync(o.szene, this.kam.k), o.name === 'dock' ? null : this.r.compileAsync(o.spiegelSzene, this.kam.k)]); }
 
   // ---------- Schiffswechsel ----------
-  private passe(s: Schiff): void { this.ankerMerk.clear(); this.kam.radius = s.radius; this.kam.hoch = s.hoch; this.kam.huelle = s.huelle; }
+  private passe(s: Schiff): void { this.ankerMerk.clear(); this.kam.radius = s.radius; this.kam.hoch = s.hoch; this.kam.huelle = s.huelle; this.kam.nah = s.nah; }
   /** Scheibe hinab (1) oder hinauf (0) fahren, fertig, wenn sie angekommen ist */
   private fahre(ziel: 0 | 1): Promise<void> { return new Promise((f) => { if (ziel && !this.hub.t) this.beimHub?.('los'); this.hub.ziel = ziel; this.unten = f; if (this.hub.t === ziel) { this.unten = null; f(); } }); }
   private blenden(ziel: 0 | 1): Promise<void> { return new Promise((f) => { this.geblendet?.(); this.blende.ziel = ziel; this.geblendet = f; if (this.blende.t === ziel) { this.geblendet = null; f(); } }); }
@@ -91,27 +93,51 @@ export class Halle {
    * kehrt sie um. Steht das neue Schiff woanders (S oder M), fliegt die Kamera hinüber. gleich: Halle ist gerade nicht zu sehen
    */
   async wechsle(name: string, gleich = false): Promise<void> {
-    this.wunsch = name; if (gleich && this.schiff?.name !== name) this.hub.t = 1;
+    this.wunsch = name; if (gleich && this.schiff?.name !== name && this.ort.name !== 'dock') this.hub.t = 1;
     if (this.wechselt) { if (this.hebt) { const f = this.unten; this.unten = null; f?.(); } return; } this.wechselt = true;
     try {
       do {
         while (this.wunsch !== this.schiff?.name) {
-          const n = this.wunsch, wo = ortFuer(n), fern = wo !== this.ort.name, alt = this.ort, unten = this.fahre(1).then(() => { this.schiff?.weg(); this.schiff = null; });
+          const n = this.wunsch, wo = ortFuer(n); if (wo === 'dock') { if (this.ort.name === 'dock' || (await this.zumDock(gleich))) await this.imDock(n, gleich); continue; }
+          // Im Dock versinkt nichts: Das Schiff bleibt liegen, bis die Kamera fort ist
+          const fern = wo !== this.ort.name, alt = this.ort, ausDock = alt.name === 'dock', unten = ausDock ? Promise.resolve() : this.fahre(1).then(() => this.raeume());
           if (!fern) this.kam.zurueck(); else if (!gleich && !this.kam.ruhig) { if (!this.kam.fort) this.beimHub?.('flug'); this.kam.hinaus(wo === 'plattform' ? 1.9 : 1.6); }
           // Bei weitem Wechsel: Dateien holen, abblenden, den alten Ort von der Grafikkarte nehmen, dann erst den neuen hinlegen
-          let platz = unten, drueben = false; if (fern) platz = Promise.all([this.machOrt(wo), unten, gleich ? null : this.kam.angekommen()]).then(async ([o]) => { if (n !== this.wunsch) return; drueben = true; if (gleich) this.blende.t = this.blende.ziel = 1; else await this.blenden(1); alt.schlafe(); await o.wecke(); this.ort = o; this.kam.wohin(o.kamera); });
+          let platz = unten, drueben = false; if (fern) platz = Promise.all([this.machOrt(wo), unten, gleich ? null : this.kam.angekommen()]).then(async ([o]) => { if (n !== this.wunsch) return; drueben = true; if (gleich) this.blende.t = this.blende.ziel = 1; else await this.blenden(1); if (ausDock) { this.raeume(); this.hub.t = this.hub.ziel = 1; } alt.schlafe(); await o.wecke(); this.ort = o; this.kam.wohin(o.kamera); });
           const s = await this.bau(wo, n, platz); if (n !== this.wunsch) { s.weg(); if (drueben) void this.blenden(0); continue; }
           this.schiff = s; this.ort.stelle(s); this.passe(s); this.ort.umgib(s); await this.uebersetze();
           if (fern) { this.kam.herein(this.kam.ruhig ? 0.01 : wo === 'plattform' ? 3.2 : 2.4); void this.blenden(0); }
         }
+        if (this.kam.fort) this.kam.zurueck(); // es sich anders überlegt, bevor das Schiff im Dock verschwunden war
         await this.fahre(0);
       } while (this.wunsch !== this.schiff?.name || this.hub.t);
     } finally { this.wechselt = false; }
   }
+  private raeume(): void { this.schiff?.weg(); this.schiff = null; this.ankerMerk.clear(); if (this.ort.name === 'dock') (this.ort as Dock).raeume(); }
+  /** Von der Bucht oder der Plattform ins Dock. Dort liegen schon alle Schiffe; das gewählte wird danach in voller Güte geladen. false: inzwischen anders entschieden */
+  private async zumDock(gleich: boolean): Promise<boolean> {
+    const alt = this.ort, unten = this.fahre(1).then(() => this.raeume()); if (!gleich && !this.kam.ruhig) { if (!this.kam.fort) this.beimHub?.('flug'); this.kam.hinaus(1.9); }
+    const [o] = await Promise.all([this.machOrt('dock'), unten, gleich ? null : this.kam.angekommen()]); if (ortFuer(this.wunsch) !== 'dock') return false;
+    if (gleich) this.blende.t = this.blende.ziel = 1; else await this.blenden(1);
+    alt.schlafe(); await o.wecke(); const n = ortFuer(this.wunsch) === 'dock' ? this.wunsch : 'klapperschlange'; o.richte(n); this.ort = o; this.hub = { t: 0, ziel: 0, tiefe: 0 }; this.kam.huelle = null; this.kam.wohin(o.kamera); o.umgib(null); await this.uebersetze();
+    this.kam.herein(this.kam.ruhig ? 0.01 : 4.2); void this.blenden(0); return true;
+  }
+  /** Im Dock: zum Liegeplatz fliegen, dort die leichte Fassung des Schiffs gegen die volle tauschen; die Strahler flammen dabei auf */
+  private async imDock(n: string, gleich: boolean): Promise<void> {
+    const d = this.ort as Dock, alt = d.rahmen, ziel = RAHMEN[dockname(n)]; let da!: () => void; const platz = new Promise<void>((f) => { da = f; }), laedt = this.bau(d, n, platz); laedt.catch(() => undefined);
+    const umschalten = () => { this.raeume(); d.richte(n); this.kam.huelle = null; this.kam.wohin(d.kamera); };
+    if (alt === ziel) { if (this.schiff) this.raeume(); } else if (gleich) umschalten();
+    else {
+      const k = this.kam, g = k.grundbild(d.kameraFuer(ziel.name)), a = alt.dock(k.k.position.clone()), von = alt.dock(k.ist.fokus.clone()), e = ziel.dock(g.ort); this.beimHub?.('flug');
+      await k.fliege(MathUtils.clamp(3.6 + a.distanceTo(e) / 1500, 4.5, 7), flugbahn(a, e), von, ziel.dock(g.schau), (p) => { d.rahmen.welt(p); }, umschalten);
+    }
+    da(); const s = await laedt; if (n !== this.wunsch) { s.weg(); return; }
+    this.schiff = s; d.stelle(s); this.passe(s); await this.uebersetze(); d.zeig(); if (!gleich) this.beimHub?.('da');
+  }
   /** Die Scheibe ist unten und wartet auf ein Schiff, das noch geladen wird */
-  get wartet(): boolean { return this.hub.t === 1; }
+  get wartet(): boolean { return this.hub.t === 1 || (this.wechselt && this.ort.name === 'dock' && ortFuer(this.wunsch) === 'dock' && !this.kam.fliegt && !this.schiff); }
   /** Was gerade geschieht, als kurzer Hinweis */
-  get ansage(): string { return this.wechselt && ortFuer(this.wunsch) !== this.ort.name ? (this.ort.name === 'bucht' ? 'Flug zur großen Plattform im Dock' : 'Zurück in die Jägerbucht') : 'Das Schiff kommt herauf'; }
+  get ansage(): string { const wo = ortFuer(this.wunsch); return this.wechselt && wo !== this.ort.name ? { bucht: 'Zurück in die Jägerbucht', plattform: 'Flug zur großen Plattform im Dock', dock: 'Flug ins große Dock' }[wo] : wo === 'dock' ? 'Das Schiff wird noch geladen' : 'Das Schiff kommt herauf'; }
   /** Die Scheibe fährt gerade mit dem neuen Schiff herauf */
   get hebt(): boolean { return this.wechselt && !this.hub.ziel && this.hub.t > 0; }
   /** Name des Schiffs, das fertig oben steht */
@@ -121,14 +147,16 @@ export class Halle {
   /** Gewählte Turmarten, in der Reihenfolge der Turmplätze. Steht das Schiff schon da, werden sie sichtbar getauscht. Gibt den ersten geänderten Platz zurück oder -1 */
   tuerme(arten: string[]): number { const i = arten.findIndex((a, k) => a !== this.ruestung[k]); if (arten.join() === this.ruestung.join()) return -1; this.ruestung = arten; if (this.schiff?.name === this.wunsch) this.schiff.tuerme?.setze(arten).catch((e) => console.warn('3D-Halle: Turm', e)); return i; }
   /** Platz eines Turms als Stelle im alten Schiffsbild (Blickpunkt der Kamera) */
-  turmort(i: number): [number, number] | null { const s = this.schiff, o = s?.name === this.wunsch ? s.tuerme?.ort(i) : null; return s && o ? [0.5 + (o[0] * this.anteil) / s.lang, 0.5 + (o[1] * this.anteil) / s.lang] : null; }
+  turmort(i: number): [number, number] | null { const s = this.schiff, o = s?.name === this.wunsch ? s.tuerme?.stelle(i) : null; return s && o ? [0.5 + (o.p.x * this.anteil) / s.lang, 0.5 + (o.p.z * this.anteil) / s.lang] : null; }
   get turmarten(): string[] { return this.schiff?.tuerme?.arten ?? []; }
   /** kurze Funktionsprobe der Türme */
   turmprobe(): void { this.schiff?.tuerme?.probe(); }
 
   // ---------- Kamera ----------
   set ruhig(r: boolean) { this.kam.ruhig = r; }
-  zeige(b: Blick, mitte: number, immer = false): void { this.kam.zeige(b, mitte, b.art === 'teil' && this.schiff?.name === this.wunsch ? this.punktAmRumpf(b.punkt) : null, immer); }
+  zeige(b: Blick, mitte: number, immer = false): void {
+    const s = this.schiff, da = b.art === 'teil' && s?.name === this.wunsch; this.kam.zeige(b, mitte, !da ? null : (b.turm != null && this.ort.name === 'dock' ? s.tuerme?.stelle(b.turm) : null) ?? { p: this.punktAmRumpf(b.punkt) }, immer);
+  }
   auftritt(sek: number): void { this.kam.herein(sek); }
   get imAuftritt(): boolean { return this.kam.rest > 1.2 || this.blende.ziel === 1; }
   abkuerzen(): void { this.kam.abkuerzen(); }
@@ -151,12 +179,12 @@ export class Halle {
   /** Stelle am Rumpf unter einem Punkt der Zeichenfläche (Fensterkoordinaten), fest am Schiff */
   private triff(x: number, y: number): Vector3 | null {
     const s = this.schiff; if (!s || this.hub.t) return null; const r = this.flaeche.getBoundingClientRect(); this.strahl.setFromCamera(new Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), this.kam.k);
-    return this.strahl.intersectObjects(s.rumpf, false)[0]?.point.clone().applyAxisAngle(new Vector3(0, 1, 0), -this.kam.ist.dreh) ?? null;
+    return this.strahl.intersectObjects(s.rumpf, false)[0]?.point.clone().applyAxisAngle(new Vector3(0, 1, 0), -this.kam.teller) ?? null;
   }
 
   /** Bildschirmlage (CSS-Punkte, ab oberer linker Ecke der Fläche) einer Stelle am Schiff; null, solange es nicht oben steht */
   lage(u: number, v: number): [number, number] | null {
-    if (!this.steht) return null; const p = this.punktAmRumpf([u, v]).clone().applyAxisAngle(new Vector3(0, 1, 0), this.kam.ist.dreh).project(this.kam.k);
+    if (!this.steht || this.kam.fliegt) return null; const p = this.punktAmRumpf([u, v]).clone().applyAxisAngle(new Vector3(0, 1, 0), this.kam.teller).project(this.kam.k);
     return p.z > 1 ? null : [((p.x + 1) / 2) * this.messung.b, ((1 - p.y) / 2) * this.messung.h];
   }
 
@@ -178,9 +206,9 @@ export class Halle {
 
   takt(t: number): void {
     const dt = Math.min(0.1, (t - this.letzt) / 1000); this.letzt = t; this.uhr += dt; this.miss(dt * 1000); this.hebe(dt); this.blendeweiter(dt); this.kam.stelle(dt, this.uhr);
-    const o = this.ort; for (const q of o.teller) q.rotation.z = this.kam.ist.dreh;
+    const o = this.ort; for (const q of o.teller) q.rotation.z = this.kam.teller; DOCKWERTE.loese.value = o.name === 'dock' ? 0.28 * this.kam.weg : 0;
     const px = (this.messung.h * this.dpr) / (2 * Math.tan(MathUtils.degToRad(this.kam.k.fov / 2))); for (const m of o.px) m.uniforms.px.value = px;
-    o.takt(this.uhr, dt); this.schiff?.tuerme?.takt(dt, this.kam.ruhig);
+    o.takt(this.uhr, dt); o.begleite(this.kam.k, this.kam.weg); const tuerme = this.schiff?.tuerme; tuerme?.takt(dt, this.kam.ruhig); tuerme?.teile(this.kam.k.position);
     WERTE.zeit.value = this.uhr; this.zeichne();
     this.nachBild?.();
   }
@@ -196,8 +224,9 @@ export class Halle {
   private zeichne(): void {
     const r = this.r, o = this.ort; if (!o.szene.environment) { r.setRenderTarget(this.nach.haupt); r.clear(); this.nach.zeige(1.25, this.uhr, 1); return; } // neuer Ort, noch ohne Schiff: nur Dunst
     r.info.reset(); const auf = WERTE.aufl.value;
-    WERTE.spiegelnd.value = 0; WERTE.spiegel.value = null; r.setRenderTarget(this.spiegelZiel); r.shadowMap.autoUpdate = false; r.clear(); r.render(o.spiegelSzene, this.kam.k);
-    WERTE.spiegelnd.value = 1; WERTE.spiegel.value = this.spiegelZiel.texture; auf.set(this.nach.haupt.width, this.nach.haupt.height); r.shadowMap.autoUpdate = true; r.setRenderTarget(this.nach.haupt); r.clear(); r.render(o.szene, this.kam.k);
+    if (o.name !== 'dock') { WERTE.spiegelnd.value = 0; WERTE.spiegel.value = null; r.setRenderTarget(this.spiegelZiel); r.shadowMap.autoUpdate = false; r.clear(); r.render(o.spiegelSzene, this.kam.k); } // im Dock spiegelt kein Boden
+    WERTE.spiegelnd.value = 1; WERTE.spiegel.value = this.spiegelZiel.texture; auf.set(this.nach.haupt.width, this.nach.haupt.height); r.shadowMap.autoUpdate = o.name !== 'dock'; if (o.name === 'dock' && !(this.bilder++ & 3)) r.shadowMap.needsUpdate = true; // im Dock steht das Schiff still: Schatten nur jedes vierte Bild neu, es bewegen sich ja nur die Türme
+    r.setRenderTarget(this.nach.haupt); r.clear(); r.render(o.szene, this.kam.k);
     this.messung.dreiecke = r.info.render.triangles; this.nach.zeige(1.25, this.uhr, sanft(this.blende.t));
   }
 
