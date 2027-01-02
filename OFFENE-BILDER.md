@@ -1,6 +1,6 @@
 # OFFENE BILDER – diese Bilder müssen noch erstellt werden
 
-**Stand: 51 offen, 67 fertig.** Alles unter „Offene Bildaufträge“ hat noch kein Bild.
+**Stand: 36 offen, 82 fertig.** Alles unter „Offene Bildaufträge“ hat noch kein Bild.
 
 > Diese Datei wird von `node scripts/bild-auftraege.mjs` geschrieben. Neue Aufträge kommen in `bild-auftraege/liste.mjs`,
 > das Aussehen der Hauptfiguren steht in `bild-auftraege/figuren/<name>/profil.md`.
@@ -48,83 +48,16 @@ Split-Kleidung soll die kämpferische Kultur durch robuste, kantige und abgenutz
 | Stufe | Worum es geht | offen | fertig |
 |---|---|---|---|
 | 1 | Hauptfiguren | 0 | 9 |
-| 2 | Leute auf den Stationen | 7 | 28 |
+| 2 | Leute auf den Stationen | 0 | 35 |
 | 3 | Besatzung und Gegner in „Schweres Gefecht“ und „Stille Fahrt“ | 0 | 15 |
 | 4 | Kommandanten der Hegemonie („Stille Fahrt“) | 0 | 12 |
 | 5 | Waffen | 4 | 0 |
 | 6 | Szenenbilder | 12 | 3 |
-| 7 | Nebenrollen | 28 | 0 |
+| 7 | Nebenrollen | 20 | 8 |
 
 ---
 
 # Offene Bildaufträge
-
-## Stufe 2: Leute auf den Stationen
-
-Sie begrüßen dich beim ersten Andocken und melden sich später wieder. Am besten mit Familie Zhin anfangen, dort startet jedes Spiel.
-
-### OFFEN: Wenka Tkr, Legierungswerk
-
-- **Dateiname:** `wenka-tkr.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Schmelzmeisterin, Mitte fünfzig, kräftig, rundes, gerötetes Gesicht, redet gerade, der Mund ist halb offen und freundlich. Eine angesengte Augenbraue fehlt zur Hälfte. Schweißbrille auf die Stirn geschoben, hitzefester silbergrauer Kittel mit orangefarbenen Funkenlöchern, dicke Handschuhe unter dem Arm. Hintergrund unscharf: Schmelzhalle mit weiß glühendem Metall, im Hintergrund hängt ein halb zersägter Schiffsrumpf. Heißes orangeweißes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Mirel Rhan, Labor in der Kaskade
-
-- **Dateiname:** `mirel-rhan.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Forscherin, Ende dreißig, zierlich, übernächtigt, zerstreuter, freundlicher Blick, dunkle Ringe unter den Augen. Vier Stifte stecken zwischen den Knochenkämmen, einen fünften sucht sie gerade. Heller türkisfarbener Laborkittel, eine Tasse mit kaltem Kaffee in der Hand. Hintergrund unscharf: enges Labor, hinter Glas wachsen schwarze, blau schimmernde Rechnerplatten in Becken. Kühles türkises Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Krel Tharka, Halbleiterwerk in der Schlucht
-
-- **Dateiname:** `krel-tharka.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Werksleiter, Mitte fünfzig, sieht seinem Bruder Kro ähnlich: grobes, herzliches Gesicht, aber schmaler. Die Augen haben einen ungewöhnlichen, leicht milchig blauen Schimmer. Weißer Reinraumanzug, die Haube in den Nacken geschoben, er hält eine spiegelnde Siliziumscheibe dicht vor sein Gesicht. Hintergrund unscharf: saubere Halle in einem ausgehöhlten Felsen, vor dem Fenster treiben Gesteinsbrocken. Kaltes blauweißes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Mutter Harka, Schluchthof
-
-- **Dateiname:** `mutter-harka.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Alte Bäuerin, um die achtzig, klein und krumm, tausend Falten, pfiffige, wache Augen, verschmitztes Lächeln mit einer Zahnlücke. Weiche, abgenutzte Knochenkämme unter einem gestrickten grünen Kopftuch. Mehrere Schultertücher übereinander, in der Hand eine dampfende Teekanne. Hintergrund unscharf: verstecktes Gewächshaus in einer Felshöhle, große feuchte Sumpfpflanzen, gestapelte Säcke im Schatten. Gedämpftes grünes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Tamo Rhy, Brennerei
-
-- **Dateiname:** `tamo-rhy.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Brennmeister, Mitte vierzig, rund und vergnügt, rote Nase, breites einladendes Lächeln, kurzer gepflegter Spitzbart am Kinn. Um die Ohren gebundenes goldgelbes Tuch, Lederschürze über weißem Hemd mit hochgekrempelten Ärmeln, er hält einen kleinen Probierlöffel hin. Hintergrund unscharf: Brennkeller mit kupfernen Kesseln und Rohren, Fässer bis unter die Decke. Warmes kupferfarbenes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Tolla Dravh, Algenwerk
-
-- **Dateiname:** `tolla-dravh.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Leiterin, Mitte dreißig, begeistertes Gesicht, große strahlende Augen, sie hält stolz ein Glas mit leuchtend grünem Plankton hoch. Kurze Knochenkämme mit grünen Algenspritzern. Wasserfeste gelbe Latzhose über dunkelgrünem Pullover, nasse Ärmel. Hintergrund unscharf: Halle mit hohen, von innen leuchtenden Algenbecken. Sattes grünes Leuchten von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Ulvar, Schneckenmeister im Garten des Throns
-
-- **Dateiname:** `ulvar.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Hofgärtner, um die siebzig, lang und dünn, würdevoll, halb geschlossene Augen, sanftes Gesicht. Lange, glatt polierte Knochenkämme. Dunkelgrüne Samtjacke mit goldenen Knöpfen und weißen Handschuhen, auf seinem Unterarm sitzt eine große Schnecke mit perlmuttfarbenem Haus. Hintergrund unscharf: stiller Palastgarten unter einer Glaskuppel, Beete mit Bohnenranken, Moos und flache Wasserbecken. Weiches goldgrünes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
 
 ## Stufe 5: Waffen
 
@@ -281,78 +214,6 @@ Ein Enterkommando aus fünf Split-Kriegern stürmt durch einen aufgeschweißten 
 ## Stufe 7: Nebenrollen
 
 Sie erscheinen seltener. Diese Bilder haben Zeit.
-
-### OFFEN: Ollis, Frachter „Rückenwind“
-
-- **Dateiname:** `ollis.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt eines Menschen auf einer Raumstation, gleiche Malweise wie in der Vorlage. Frachterfahrer, um die fünfzig, rundlich, sonnenverbrannte Nase, hellblonder Schnauzbart, bittender und fröhlicher Blick. Ausgebeulte orangefarbene Weste, Mütze mit abgeknicktem Schirm. Hintergrund unscharf: unordentliches Frachtercockpit mit baumelnden Wimpeln. Warmes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Hebamme Ruka
-
-- **Dateiname:** `hebamme-ruka.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Hebamme, um die fünfundfünfzig, energisches, freundliches Gesicht, hochgekrempelte Ärmel. Ein helles Tuch um den Schädel, eine große Ledertasche unter dem Arm, warmes braunes Kleid mit Schürze. Hintergrund unscharf: Andockschleuse. Warmes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Notar Feld
-
-- **Dateiname:** `notar-feld.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt eines Menschen auf einer Raumstation, gleiche Malweise wie in der Vorlage. Notar, Ende sechzig, dünn, lange Nase, akkurat gescheiteltes weißes Haar, nervöser Blick auf eine Taschenuhr. Altmodischer dunkelblauer Anzug, eine versiegelte Aktenmappe an die Brust gedrückt. Hintergrund unscharf: Wartehalle einer Raumstation. Kühles Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Sängerin Mirelle
-
-- **Dateiname:** `saengerin-mirelle.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt eines Menschen auf einer Raumstation, gleiche Malweise wie in der Vorlage. Sängerin, Mitte vierzig, dunkle Haut, hochgestecktes schwarzes Haar mit silberner Spange, große Geste, amüsierter Blick. Langer violetter Mantel mit hohem Kragen und Stickerei. Hintergrund unscharf: Gang hinter einer Bühne mit rotem Vorhang. Warmes Bühnenlicht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Lio, leitet ein neu gegründetes Werk
-
-- **Dateiname:** `lio.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Junger Werksleiter, Mitte zwanzig, aufgeregt, breites Lächeln, kurze Knochenkämme. Grüne Arbeitsjacke, in der Hand ein Schlüsselbund mit viel zu vielen Schlüsseln. Hintergrund unscharf: neue Fabrikhalle, in der noch Kisten herumstehen. Grünliches Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Marta Quen, leitet ein neu gegründetes Werk
-
-- **Dateiname:** `marta-quen.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt eines Menschen auf einer Raumstation, gleiche Malweise wie in der Vorlage. Werksleiterin, um die fünfzig, kräftig, graue Locken, praktischer Blick. Beige Arbeitsjacke, ein Bleistift steckt im Haar. Hintergrund unscharf: neue Fabrikhalle, in der noch Kisten herumstehen. Warmes Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Sefa, leitet ein neu gegründetes Werk
-
-- **Dateiname:** `sefa.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Schichtleiterin, Ende zwanzig, lebhafte Augen, schmale Knochenkämme mit türkisen Farbpunkten. Türkisfarbener Arbeitsanzug, sie steht auf einer Leiter. Hintergrund unscharf: neue Fabrikhalle, in der noch Kisten herumstehen. Türkises Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
-
-### OFFEN: Runo, leitet ein neu gegründetes Werk
-
-- **Dateiname:** `runo.png`
-- **Vorlage:** `bild-auftraege/figuren/kerra-zhin/vorlage.jpg` (nur für den Stil, es ist eine andere Person)
-
-```text
-Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdische: haarloser, länglicher Schädel mit Knochenkämmen, ledrige Haut in vielfältigen Ocker-, Braun- und Rottönen, spitze Ohren, dunkle Augen. Gesicht deutlich außerirdisch: flache, breite, organisch ins Gesicht übergehende Nase, fremdartig geformte Augen und Lider, markante knöcherne Wangen sowie eigenständig geformter Mund und Kiefer; keine menschlichen Gesichtszüge mit nur aufgesetzten Ohren. Werksleiter, Mitte vierzig, stämmig, plattgedrückte Nase, geduldiger Blick. Braune Weste, die Arme voller Pläne. Hintergrund unscharf: neue Fabrikhalle, in der noch Kisten herumstehen. Oranges Licht von der Seite. Kopf und Schultern, Gesicht in der oberen Bildmitte, Blick zum Betrachter, quadratisch (1024 × 1024), hohe Detailtiefe, kein Text, kein Rahmen.
-```
 
 ### OFFEN: Ketta, leitet ein neu gegründetes Werk
 
@@ -558,22 +419,29 @@ Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdis
 - Dal Rhan, Handelsposten der Kaskade (`dal-rhan`)
 - Meister Tuk, Kaskaden-Werft (Saes Lehrmeister) (`meister-tuk`)
 - Ilen Rhan, Elektronikwerk der Kaskade (`ilen-rhan`)
+- Wenka Tkr, Legierungswerk (`wenka-tkr`)
+- Mirel Rhan, Labor in der Kaskade (`mirel-rhan`)
 - Kro Tharka, Handelsposten in der Schlucht (`kro-tharka`)
+- Krel Tharka, Halbleiterwerk in der Schlucht (`krel-tharka`)
+- Mutter Harka, Schluchthof (`mutter-harka`)
 - Hauptmann Sorra, Schluchtbastion (`hauptmann-sorra`)
 - Tesk, Werkmeister im Verbundwerk (`tesk`)
 - Zyr Rhy, Handelsposten der Familie Rhy (`zyr-rhy`)
 - Meister Gra Rhy, Patriarchenwerft (`meister-gra-rhy`)
 - Oda Rhy, Raffinerie (`oda-rhy`)
 - Pell, Technikerin im Sonnenwerk Rhy (`pell`)
+- Tamo Rhy, Brennerei (`tamo-rhy`)
 - Nessa Rhy, Agrarring (`nessa-rhy`)
 - Vex Dravh, Handelsposten in Heart of Acrimony (`vex-dravh`)
 - Ama Dravh, Sprecherin der Bewohner (`ama-dravh`)
 - Doktor Ven, Chemiewerk (`doktor-ven`)
+- Tolla Dravh, Algenwerk (`tolla-dravh`)
 - Borro, Zuchtstation (`borro`)
 - Thar Zyarth, Handelshaus des Throns (`thar-zyarth`)
 - Meisterin Zor, Thronwerft (`meisterin-zor`)
 - Zeugmeister Drok, Arsenal (`zeugmeister-drok`)
 - Schwester Ilu, Thron-Sonnenwerk (`schwester-ilu`)
+- Ulvar, Schneckenmeister im Garten des Throns (`ulvar`)
 - Karn, Rüstungswerk (`karn`)
 - Orrek Zhin, Geschütze (`orrek-zhin`)
 - Vaska Zhin, Maschine (`vaska-zhin`)
@@ -605,3 +473,11 @@ Gemaltes, realistisches Porträt einer Figur aus dem Volk der Split, Außerirdis
 - Tuatara (Bild in der Werft) (`tuatara`)
 - Tuatara (Mineral) (Bild in der Werft) (`tuatara_min`)
 - Jaguar (Bild in der Werft) (`jaguar`)
+- Ollis, Frachter „Rückenwind“ (`ollis`)
+- Hebamme Ruka (`hebamme-ruka`)
+- Notar Feld (`notar-feld`)
+- Sängerin Mirelle (`saengerin-mirelle`)
+- Lio, leitet ein neu gegründetes Werk (`lio`)
+- Marta Quen, leitet ein neu gegründetes Werk (`marta-quen`)
+- Sefa, leitet ein neu gegründetes Werk (`sefa`)
+- Runo, leitet ein neu gegründetes Werk (`runo`)
