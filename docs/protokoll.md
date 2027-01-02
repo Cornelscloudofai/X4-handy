@@ -200,6 +200,8 @@ Film: gemeinsame Kulisse mit der Drehseite (`schau/kulisse.js`), Drehbuch in `fi
 (Erkenntnis 0bp) und wurde neu gerechnet. Dieselbe Kurve hat jetzt auch die Drehseite.
 Der zweite Durchlauf sprang an drei Stellen, am deutlichsten bei Sekunde 5: Die Mamba rückte zwischen zwei Bildern um etwa einen Meter. Der Film wird in Abschnitten von 150 Bildern gerechnet, und das Schaukeln der Schiffe hing davon ab, welches Modell
 zuerst geladen war (Erkenntnis 0bt). Seit die Reihenfolge fest ist, liefern zwei getrennte Läufe dasselbe Bild. Außerdem wird ein Schuss, der dicht an der Kamera vorbeifliegt, kleiner gezeichnet; vorher füllte er für ein bis zwei Bilder ein Viertel des Schirms.
+Zwei Fassungen: H.264 mit 87 MB zum Herunterladen, AV1 mit 29 MB für die Drehseite (dort sind höchstens 32 MiB je Datei und 256 MiB insgesamt erlaubt; jetzt 243,9). Im direkten Vergleich ist AV1 nur in der Schlussszene etwas weicher.
+Geprüft: alle 3.900 Bilder lesbar, keines schwarz, kein Sprung an den Abschnittsgrenzen, Ton ohne Lücken; Drehseite im Browser mit Triebwerken, Wiedergabe und Vorspulen des Films. Der Container startet neu, wenn länger niemand mit ihm arbeitet; lange Läufe deshalb im Vordergrund abwarten.
 Im Hangar lagen die Markierungspunkte der großen Schiffe teils neben dem Rumpf. Sie kommen jetzt aus derselben Tabelle wie die Türme. Gruppenbild `split-flotte.webp` mit allen Türmen neu gerechnet, Spiel-Artifact aktualisiert (220 von 256 MiB).
 Eigene Ideen: Aus dem Raptor starten vier Jäger, die Musik wächst mit der Größe der Schiffe, blaue Triebwerke am Waran wie im Modell, Helmkamera mit Bildstörung und Alarmlicht.
 **Gelernt:** Erkenntnisse 0bp bis 0bt.
