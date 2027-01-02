@@ -432,6 +432,7 @@ window.bild = (nr, nurLauf = false) => {
   kette.render();
   c.drawImage(r.domElement, 0, 0);
   schrift();
+  if (r.getContext().isContextLost()) throw new Error('Grafikspeicher verloren'); // sonst entstünden schwarze Bilder, ohne dass es jemand merkt
   return blatt.toDataURL('image/jpeg', +(frage.get('guete') ?? 0.95));
 };
 window.ereignisse = ereignisse;
