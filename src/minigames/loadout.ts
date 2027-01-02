@@ -215,9 +215,10 @@ const raptorGruppe = ([, v, d, k]: Platz): number => {
 const rp = (x: number, y: number): [number, number] => [zehntel(((x - RP_W / 2) / RP_H) * RP_LEN), zehntel(((y - RP_H / 2) / RP_H) * RP_LEN)];
 /**
  * Hangarbuchten: je Seite fünf Hallen im Maul zwischen Ober- und Unterkiefer (Bildpunkte, linke Seite; die rechte
- * gespiegelt). Anflug draußen im freien Raum, unter den Rand des Oberkiefers, dann in die Halle.
+ * gespiegelt). Anflug draußen im freien Raum, aufsetzen auf dem offenen Deck, dann unter den Rand des Oberkiefers in die Halle.
+ * y = Hallenmitte, kante = Rand des Oberkiefers dort (HALLEN und OBEN in scripts/modelle/raptor.py).
  */
-const RP_BAYS: { y: number; deck: number; in: number }[] = [1706, 2210, 2508, 2828, 3141].map((y) => ({ y, deck: 330, in: 450 }));
+const RP_BAYS: { y: number; deck: number; in: number }[] = [[1706, 416], [2210, 377], [2508, 373], [2828, 326], [3141, 276]].map(([y, kante]) => ({ y, deck: kante - 55, in: kante + 75 }));
 function raptorBays(): NonNullable<ShipDef['bays']> {
   const out: NonNullable<ShipDef['bays']> = [];
   for (const b of RP_BAYS) for (const side of [1, -1]) {

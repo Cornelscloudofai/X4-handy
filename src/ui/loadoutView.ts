@@ -152,7 +152,7 @@ export function bayOf(id: ShipId): Bay {
 /** Rumpflänge im Schiffsbild (Anteil der Bildhöhe, am Alphakanal gemessen) */
 export const HULL_FRAC: Record<ShipId, number> = {
   jaguar: 0.78, mamba: 0.953, asp: 0.746, balaur: 0.866, chimera: 0.793, wolf: 0.897, argon: 0.929,
-  dragon: 0.858, cobra: 0.876, sturmfregatte: 0.958, klapperschlange: 0.976, raptor: 0.988,
+  dragon: 0.858, cobra: 0.876, sturmfregatte: 0.96, klapperschlange: 0.976, raptor: 0.985,
 };
 /**
  * Rumpf auf dem Bildschirm (Anteile der Hallenhöhe, cqh): jedes Schiff erscheint etwa gleich groß – je Halle so, dass

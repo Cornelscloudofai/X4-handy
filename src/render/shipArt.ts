@@ -76,7 +76,7 @@ const ENGINES: Record<string, EngineDef> = {
   // Waran: blaue Triebwerke wie im 3D-Modell. Der Strahl setzt schmal in der Düsenglocke an und weitet sich dahinter (Lagen wie in src/data/turmplaetze.ts)
   'split-sturmfregatte-ki': { xs: [-0.0923, 0.0923], y: 0.445, color: '#5ab4ff', w: 0.03, neck: 0.55 },
   // Träger (Bild 1 : 4, Anteile der Länge): Flammen im Bild, das Spiel lässt die Spitzen flackern
-  'split-raptor-ki': { xs: [-0.022, 0, 0.022], y: 0.456, color: '#ff9a4a' },
+  'split-raptor-ki': { xs: [-0.022, 0, 0.022], y: 0.45, color: '#ff9a4a' },
   // Miner und Frachter auf der Sektorkarte
   'split-alligator-min-ki': { xs: [-0.059, 0.059], y: 0.37, color: '#ff9a4a' },
   'split-alligator-gas-ki': { xs: [-0.059, 0.059], y: 0.37, color: '#ff9a4a' },
