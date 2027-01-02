@@ -73,8 +73,8 @@ const ENGINES: Record<string, EngineDef> = {
   'split-cobra-ki': { xs: [-0.08, 0, 0.083], y: 0.384, color: '#ff9a4a' },
   'split-wolf-ki': { xs: [-0.124, 0.123], y: 0.389, color: '#ff9a4a' },
   'split-klapperschlange-ki': { xs: [-0.0986, 0, 0.0986], y: 0.474, color: '#ff9a4a', w: 0.05, neck: 0.55 },
-  // Waran: Der Strahl setzt schmal in der Düsenglocke an und weitet sich dahinter (Lagen wie in src/data/turmplaetze.ts)
-  'split-sturmfregatte-ki': { xs: [-0.0923, 0.0923], y: 0.445, color: '#ff9a4a', w: 0.03, neck: 0.55 },
+  // Waran: blaue Triebwerke wie im 3D-Modell. Der Strahl setzt schmal in der Düsenglocke an und weitet sich dahinter (Lagen wie in src/data/turmplaetze.ts)
+  'split-sturmfregatte-ki': { xs: [-0.0923, 0.0923], y: 0.445, color: '#5ab4ff', w: 0.03, neck: 0.55 },
   // Träger (Bild 1 : 4, Anteile der Länge): Flammen im Bild, das Spiel lässt die Spitzen flackern
   'split-raptor-ki': { xs: [-0.022, 0, 0.022], y: 0.456, color: '#ff9a4a' },
   // Miner und Frachter auf der Sektorkarte
