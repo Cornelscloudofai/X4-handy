@@ -209,6 +209,7 @@ Während geladen wird, zählt die Bildzeit nicht für die automatische Auflösun
 **Gemessen** (Testbrowser ohne Zeichnen, 250 ms Verzögerung je Datei): erster Wechsel 3,2 → 2,5 s, längster Stillstand 398 → 74 ms; zurück 2,5 → 1,85 s (reine Fahrt der Scheibe), Stillstand 203 → 0 ms.
 **Geprüft:** `tests/hangar3d-laden.test.ts` (neu), `tests/dock.test.ts`, `hangar3d-laden-shot.mjs` (neu: langsames Netz, Umentscheiden, Vorladen, verlorene Grafikkarte, abgerissene Verbindung, Bilder ohne `fetch`), `hangar3d-shot.mjs` alle vier Teile, Bildvergleich alt/neu.
 **Offen:** Auf dem Telefon des Nutzers ansehen, ob das Vorladen die Bildrate spürbar drückt (Messanzeige unter dem Auge).
+**Veröffentlicht:** am 2027-01-02 auf Netlify, auf Wunsch des Nutzers.
 
 ## 2027-01-02 – Führung geht in der Modulauswahl weiter (sortieren und suchen)
 **Was:** Beim Bau der ersten eigenen Halle (Veredelte Metalle) reden Nim und Sae jetzt auch in der Liste „Modul einplanen“ weiter. Nacheinander: Die Liste steht nach dem Alphabet →
